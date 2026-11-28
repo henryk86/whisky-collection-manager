@@ -1,3 +1,5 @@
+import {tagList} from '../ui/tags.js';
+import {entryTags} from '../../../shared/collection-tags.js';
 import {createSavedViewsController} from './collection-saved-views-controller.js';
 import {createCollectionFlavorController} from './collection-flavor-controller.js';
 import {statusText, inventoryBadges, collectionTableCell, collectionCardRating, pagerHtml} from './collection-presentation.js';
@@ -140,10 +142,12 @@ export function createHomeView({
         'flavor',
         'profileMissing',
         'profilePresent',
+        'tags',
       ].includes(key)) return;
       if (key === 'flavor') state.flavorCriteria = [];
       else if (key === 'profileMissing') state.profileMissing = false;
       else if (key === 'profilePresent') state.profilePresent = false;
+      else if (key === 'tags') {state.tags = []; state.tagMatch = 'all'; state.tagScope = 'both'; state.tagsMissing = false;}
       else state[key] = 'all';
       state.pageNumber = 1;
       updatePageUrl(true);
@@ -263,6 +267,7 @@ export function createHomeView({
           badge: bottle.volumeType === 'sample' ? renderTemplate('badge4') : '',
         }) :
           inventoryBadges(physicalBottles),
+        tags: tagList(entryTags(bottling, bottle), 3),
         incompleteBadge: bottling.completionStatus === 'incomplete' ? renderTemplate('badge5') : '',
       });
     }));
@@ -371,6 +376,8 @@ export function createHomeView({
             ['scoreAsc', 'home.sort.scoreAscending'],
             ['updatedDesc', 'home.sort.updatedDescending'],
             ['updatedAsc', 'home.sort.updatedAscending'],
+            ['tagsAsc', 'tags.sortAsc'],
+            ['tagsDesc', 'tags.sortDesc'],
             ['tastedDesc', 'home.sort.tastedDescending'],
             ['tastedAsc', 'home.sort.tastedAscending'],
             ['newest', 'home.sort.newestFirst'],
@@ -440,6 +447,7 @@ export function createHomeView({
           close: t('common.actions.close'),
           closeIcon: closeIcon,
           flavorEditorHtml: flavorEditorHtml(),
+          tagFilterButton: actionButton({label: t('tags.filter') + (state.tags?.length ? ` (${state.tags.length})` : state.tagsMissing ? ' •' : ''), action: 'collection-tag-filter'}),
           collectionFlavorOpenButton: actionButton({
             label: t('collection.flavor.filter') + ((state.flavorCriteria || []).length ? ` (${state.flavorCriteria.length})` : '') +
               (state.profileMissing || state.profilePresent ? ' •' : ''),
@@ -531,6 +539,15 @@ export function createHomeView({
       columnPickerOpen = picker.open;
     });
   }
+  /**
+   * Applies a complete tag-filter draft and updates the current page.
+   * @param {!Object} draft Selected names, match mode, scope and missing flag.
+   */
+  home.applyTagFilter = draft => {
+    Object.assign(state, draft, {pageNumber: 1});
+    updatePageUrl(true);
+    home();
+  };
   home.handleClick = handleClick;
   home.handleChange = handleChange;
   home.handleInput = handleInput;

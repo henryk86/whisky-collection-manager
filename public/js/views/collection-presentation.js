@@ -1,3 +1,5 @@
+import {tagList} from '../ui/tags.js';
+import {entryTags} from '../../../shared/collection-tags.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {t, currentLanguage} from '../i18n/index.js';
 import {chevronLeftIcon, chevronRightIcon, chevronsLeftIcon, chevronsRightIcon} from '../ui/action-icons.js';
@@ -72,6 +74,7 @@ export function collectionTableCell(columnId, model) {
   /** @type {import('../ui/render-plan.js').RenderPlan|string} */
   let value = '';
   switch (columnId) {
+    case 'tags': value = tagList(entryTags(bottling, bottle)); break;
     case 'name': value = renderTemplate('strong', {name: bottling.fullName ?? bottling.name, }); break;
     case 'inventory': value = bottle?.inventoryNumber ? `#${String(bottle.inventoryNumber ?? '')}` : t('imports.bottles.noInventoryNumber'); break;
     case 'distillery': value = String(origin ?? ''); break;

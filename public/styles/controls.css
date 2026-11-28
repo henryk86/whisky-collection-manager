@@ -378,3 +378,85 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   letter-spacing: normal;
   border-color: transparent;
 }
+
+/* Free-form labels are distinct from status badges. */
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  margin-block: 8px;
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  color: var(--navy);
+  background: var(--ds-color-badge-neutral-background);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.tag-list-compact {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tag-chip svg {
+  flex: 0 0 12px;
+  width: 12px;
+  height: 12px;
+  margin-inline-end: 3px;
+}
+
+.tag-list-compact .tag-name,
+.tag-list-compact .tag-chip {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tag-draft-chip {
+  gap: 4px;
+}
+
+.tag-editor > p,
+.tag-editor > label {
+  margin-block: 8px;
+}
+
+.tag-editor > input {
+  width: 100%;
+}
+
+.tag-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 6px;
+  max-height: 180px;
+  overflow: auto;
+  margin-block: 8px;
+}
+
+.tag-suggestions .btn {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.tag-management-table th {
+  overflow-wrap: anywhere;
+}
+
+.tag-without {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

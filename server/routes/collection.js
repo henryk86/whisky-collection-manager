@@ -2,12 +2,24 @@ import * as collection from '../services/collection.js';
 import * as bottlings from '../services/bottlings.js';
 import * as bottles from '../services/bottles.js';
 import * as exports from '../services/exports.js';
+import {updateTags} from '../services/tags.js';
 
 /**
  * Collection, bottling, bottle, document and JSON/CSV transfer routes.
  * @type {import('./contract.js').ApiRoute[]}
  */
 export const collectionRoutes = [
+  {
+    method: 'PATCH',
+    path: /^\/api\/tags$/,
+    /**
+     * Updates a derived tag name throughout the collection and saved filters.
+     * @param {string[]} _ Unused route captures.
+     * @param {*} body Old name and replacement name, or null to remove.
+     * @return {ReturnType<typeof updateTags>} Affected record counts.
+     */
+    run: (_, body) => updateTags(body),
+  },
   {
     method: 'GET',
     path: /^\/api\/collection$/,

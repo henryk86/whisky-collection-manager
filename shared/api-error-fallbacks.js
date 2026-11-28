@@ -1,6 +1,8 @@
 /** English API-only fallback messages for non-browser clients.
  * No backend import from the UI locale catalog is permitted. */
 export const apiErrorFallbacks = Object.freeze({
+  "api.errors.invalidTags": "Invalid tags. Up to 30 tags of 60 characters each are allowed.",
+  "api.errors.tagNotFound": "Tag not found.",
   "api.errors.anotherProfileIsAlreadyUsingThisBackupDestinationEachProfileRequiresItsOwnRepository": "Another profile is already using this backup destination. Each profile requires its own repository.",
   "api.errors.apiEndpointNotFound": "API endpoint not found.",
   "api.errors.atLeastOneRetentionRuleIsRequired": "At least one retention rule is required.",

@@ -60,6 +60,8 @@ export function exportCsv() {
     'Dateianhaenge (Pfade)',
     'Öffnungsdatum',
     'Leerdatum',
+    'Abfüllungstags',
+    'Flaschentags',
   ]];
   for (const b of db.bottlings) {
     for (const bottle of b.bottles) {
@@ -95,6 +97,8 @@ export function exportCsv() {
         (bottle.files || []).map(f => f.path).join(' | '),
         bottle.openedAt,
         bottle.emptiedAt,
+        (b.tags || []).join(' | '),
+        (bottle.tags || []).join(' | '),
       ]);
     }
   }

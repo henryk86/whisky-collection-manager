@@ -150,7 +150,7 @@ export async function openSettingsFromMenu(page) {
   await page.locator('#site-drawer [data-act="goto-settings-menu"]').click();
   await page.getByRole('heading', {name: 'Einstellungen & Datensicherung'}).waitFor();
 }
-// Settings now have four mutually exclusive panels. Tests must explicitly open
+// Settings have mutually exclusive panels. Tests must explicitly open
 // the required panel instead of interacting with controls hidden in another
 // one.
 // Use the same desktop navigation/mobile selector as a real user.

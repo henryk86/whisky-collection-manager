@@ -1,6 +1,7 @@
 import {createSettingsViewModel} from './models/settings.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {actionButton} from '../ui/buttons.js';
+import {tagManagement} from '../ui/tags.js';
 import {headingTitle, pageHeader} from '../ui/headers.js';
 import {addActionLabel} from '../ui/action-icons.js';
 import {t} from '../i18n/index.js';
@@ -96,6 +97,7 @@ export function createSettingsView(state, auth = {
         panel('backups', backups),
         panel('transfer', transfer),
         panel('distilleries', distilleryPanel),
+        panel('tags', tagManagement(state.collection)),
         (state.auth?.canManageUsers ?
           renderTemplate('settingsSection2', {
             usersAttributes: active === 'users' ? {} : {"hidden": true},
@@ -130,7 +132,7 @@ export function createSettingsView(state, auth = {
  * @return {boolean} True if the requested settings section was found and activated.
  */
 export function activateSettingsSection(id, container) {
-  if (!['general', 'backups', 'transfer', 'distilleries', 'users'].includes(id) || !container ||
+  if (!['general', 'backups', 'transfer', 'distilleries', 'tags', 'users'].includes(id) || !container ||
     !container.querySelector(`[data-settings-panel="${id}"]`)) return false;
   for (const button of container.querySelectorAll('[data-settings-section]')) {
     const active = button.dataset.settingsSection === id;

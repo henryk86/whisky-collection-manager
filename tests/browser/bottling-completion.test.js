@@ -15,7 +15,7 @@ test('browser: split edit action changes only completion, persists and supports 
     const before = await persisted(base, bottling.id);
     await open();
     await page.locator(`.whisky-card[data-id="${bottling.id}"]`).click();
-    const toggle = page.locator('[data-split-toggle]');
+    const toggle = page.locator('.detail-head-actions [data-split-toggle]');
     const menu = page.locator('#bottling-edit-actions');
     const item = menu.locator('[data-act="set-bottling-completion"]');
     const patches = [];
@@ -73,7 +73,7 @@ test('browser: completion disclosure stays touchable and a rejected PATCH leaves
     const {bottling} = await seed(base);
     await open();
     await page.locator(`.whisky-card[data-id="${bottling.id}"]`).click();
-    const toggle = page.locator('[data-split-toggle]');
+    const toggle = page.locator('.detail-head-actions [data-split-toggle]');
     const menu = page.locator('#bottling-edit-actions');
     const item = menu.locator('[data-act="set-bottling-completion"]');
     for (const width of [320, 390, 768, 1440]) {

@@ -1,0 +1,112 @@
+<!-- wcm-template:tagList -->
+<div class="{{attr:className}}" role="group" aria-label="{{t:tags.title}}">{{content:items}}</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:tagChip -->
+<span
+  class="tag-chip"
+  title="{{attr:accessibleName}}"
+  role="group"
+  aria-label="{{attr:accessibleName}}">{{content:icon}}<span class="tag-name">{{text:name}}</span></span>
+<!-- /wcm-template -->
+
+<!-- wcm-template:tagOverflow -->
+<span class="tag-chip" title="{{attr:names}}">{{text:count}}</span>
+<!-- /wcm-template -->
+
+<!-- wcm-template:tagEditor -->
+<div class="tag-editor" data-tag-editor>
+  <p class="muted">{{text:context}}</p>
+  {{content:filterControls}}
+  <p><strong>{{t:tags.selected}}</strong>
+  </p>
+  <div data-tag-selected>
+  </div>
+  <label for="tag-editor-search">{{text:searchLabel}}</label>
+  <input
+    id="tag-editor-search"
+    type="text"
+    maxlength="60"
+    autocomplete="off"
+    autofocus>
+  <div class="tag-suggestions" data-tag-suggestions aria-label="{{t:tags.title}}">
+  </div>
+  <p class="muted" role="status" data-tag-message>
+  </p>
+  {{content:footer}}
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:tagDraftChip -->
+<span class="tag-chip tag-draft-chip">{{text:name}}{{content:removeButton}}</span>
+<!-- /wcm-template -->
+
+<!-- wcm-template:tagEmpty -->
+<p class="muted">{{text:message}}</p>
+<!-- /wcm-template -->
+
+<!-- wcm-template:tagFilterControls -->
+<div class="two-col">
+  <label>{{t:tags.match}}
+    <select data-tag-match>
+      <option value="all"{{attrs:all}}>{{t:tags.all}}</option>
+      <option value="any"{{attrs:any}}>{{t:tags.any}}</option>
+    </select>
+  </label>
+  <label>{{t:tags.scope}}
+    <select data-tag-scope>
+      <option value="both"{{attrs:both}}>{{t:tags.allScopes}}</option>
+      <option value="bottling"{{attrs:bottling}}>{{t:tags.onlyBottling}}</option>
+      <option value="bottle"{{attrs:bottle}}>{{t:tags.onlyBottle}}</option>
+    </select>
+  </label>
+</div>
+<label class="tag-without"><input type="checkbox" data-tag-without{{attrs:without}}>{{t:tags.without}}</label>
+<!-- /wcm-template -->
+
+<!-- wcm-template:tagManagement -->
+<p class="muted">{{t:tags.manageHint}}</p>
+{{content:table}}
+<!-- /wcm-template -->
+
+<!-- wcm-template:tagManagementTable -->
+<div class="table-wrap tag-management-table">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">{{t:tags.title}}</th>
+        <th scope="col">{{t:tags.usageBottlings}}</th>
+        <th scope="col">{{t:tags.usageBottles}}</th>
+        <th scope="col">{{t:tags.manage}}</th>
+      </tr>
+    </thead>
+    <tbody>{{content:rows}}</tbody>
+  </table>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:tagManagementRow -->
+<tr>
+  <th scope="row">{{text:name}}</th>
+  <td>{{text:bottlings}}</td>
+  <td>{{text:bottles}}</td>
+  <td>{{content:actions}}</td>
+</tr>
+<!-- /wcm-template -->
+
+<!-- wcm-template:tagRename -->
+<div data-tag-rename>
+  <p>{{text:message}}</p>
+  <label for="tag-rename-name">{{t:tags.renameName}}</label>
+  <input
+    type="text"
+    id="tag-rename-name"
+    value="{{attr:name}}"
+    maxlength="60"
+    autofocus>
+  <p class="muted">{{t:tags.renameHint}}</p>
+  <p class="muted" role="status" data-tag-message>
+  </p>
+  {{content:footer}}
+</div>
+<!-- /wcm-template -->

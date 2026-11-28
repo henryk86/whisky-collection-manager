@@ -213,7 +213,7 @@ test(
     await session(async ({page, open}) => {
       await open();
       await openSettingsFromMenu(page);
-      assert.equal(await page.locator('.settings-page .section-nav-item').count(), 4);
+      assert.equal(await page.locator('.settings-page .section-nav-item').count(), 5);
       await page.locator('#established-year').fill('1998');
       await page.locator('.settings-page [data-settings-section="transfer"]').click();
       assert.equal(await page.locator('[data-settings-panel="general"]').isVisible(), false);

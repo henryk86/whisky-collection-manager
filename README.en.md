@@ -30,7 +30,7 @@ All data is stored locally in versioned JSON files. WCM is especially useful for
 
 | Area | Highlights |
 | --- | --- |
-| Collection and bottles | Bottlings, standard and sample bottles, inventory numbers, purchase and storage data, search, filters and scanner |
+| Collection and bottles | Bottlings, standard and sample bottles, inventory numbers, purchase and storage data, search, filters, custom bottling and bottle tags, scanner |
 | Tastings | Independent or bottling-linked; ratings with comments, flavour profile plus nose/palate/finish notes |
 | Tasting flights | Multiple planning strategies, shared flight notes, availability filters and optimised tasting order |
 | Photos and evidence | Bottle photo editing and ordering, optional local AI cutouts; documents per physical bottle with preview and download |

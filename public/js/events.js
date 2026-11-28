@@ -1,4 +1,5 @@
 import {createCollectionActions} from './events/collection-actions.js';
+import {createTagActions} from './events/tag-actions.js';
 import {createBackupActions} from './events/backup-actions.js';
 import {createAnalyticsActions} from './events/analytics-actions.js';
 import {createImportActions} from './events/import-actions.js';
@@ -164,6 +165,7 @@ export function bindEvents(
 
   const handlers = {
     ...createCollectionActions({home, tastingsView}),
+    ...createTagActions({state, modal, action, home}),
     ...createBackupActions({backup}),
     ...createAnalyticsActions({navigate, state, render}),
     ...createImportActions({externalImport, editors}),
