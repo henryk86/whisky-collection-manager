@@ -1,5 +1,5 @@
 import {tagList} from '../ui/tags.js';
-import {entryTags} from '../../../shared/collection-tags.js';
+import {entryTags, collectionTags, tagKey, TAG_LIMIT} from '../../../shared/collection-tags.js';
 import {createSavedViewsController} from './collection-saved-views-controller.js';
 import {createCollectionFlavorController} from './collection-flavor-controller.js';
 import {statusText, inventoryBadges, collectionTableCell, collectionCardRating, pagerHtml} from './collection-presentation.js';
@@ -50,6 +50,8 @@ export function createHomeView({
   let activeList = [];
   let activePageSize = 1;
   let filtersExpanded = false;
+  let tagsExpanded = false;
+  let tagSearch = '';
   let columnPickerOpen = false;
   const columnSelection = loadTableColumns();
   const {openSaveView, saveCurrentView, updateCurrentView, renameCurrentView, confirmRenameView, deleteCurrentView, applySavedView, savedViewsMenuHtml} = createSavedViewsController({state, columnSelection, refresh, home, showModal, closeModal, confirmModal, updatePageUrl});
@@ -103,6 +105,17 @@ export function createHomeView({
       const toolbar = /** @type {HTMLElement} */ (document.querySelector('.collection-filters'));
       if (toolbar) toolbar.dataset.expanded = String(filtersExpanded);
       button.setAttribute('aria-expanded', String(filtersExpanded));
+      if (!filtersExpanded && tagsExpanded) {
+        tagsExpanded = false;
+        tagSearch = '';
+        home();
+      }
+      return;
+    }
+    if (button.dataset.act === 'toggle-collection-tags') {
+      tagsExpanded = !tagsExpanded;
+      if (!tagsExpanded) tagSearch = '';
+      home();
       return;
     }
     if (button.dataset.act === 'collection-sort-column') {
@@ -184,6 +197,24 @@ export function createHomeView({
       home();
       return;
     }
+    if (input.hasAttribute?.('data-tag-filter-choice')) {
+      const names = state.tags || [];
+      if (input.checked && names.length >= TAG_LIMIT) {input.checked = false; return;}
+      state.tags = input.checked ? [...names, input.value] : names.filter(name => tagKey(name) !== tagKey(input.value));
+      state.tagsMissing = false;
+      state.pageNumber = 1;
+      updatePageUrl(true);
+      home();
+      return;
+    }
+    if (input.id === 'filter-tag-without') {
+      state.tagsMissing = input.checked;
+      if (input.checked) state.tags = [];
+      state.pageNumber = 1;
+      updatePageUrl(true);
+      home();
+      return;
+    }
     if (input.dataset?.flavorProfileStatus != null) {changeFlavorStatus(input.value); return;}
     if (input.id === 'collection-add-flavor-axis') {
       const button = input.closest('[data-collection-flavor-editor]')?.querySelector('[data-act="collection-flavor-add"]');
@@ -202,6 +233,8 @@ export function createHomeView({
         'filter-distillery': 'distillery',
         'filter-volume-type': 'volumeType',
         'filter-rating': 'rating',
+        'filter-tag-match': 'tagMatch',
+        'filter-tag-scope': 'tagScope',
       }[input.id];
       if (!field) return;
       state[field] = input.value;
@@ -221,7 +254,13 @@ export function createHomeView({
    * @param {*} input Input element or value to inspect.
    */
   function handleInput(input) {
-    if (state.page !== 'home' || input.id !== 'search') return;
+    if (state.page !== 'home') return;
+    if (input.id === 'filter-tag-search') {
+      tagSearch = input.value;
+      home();
+      return;
+    }
+    if (input.id !== 'search') return;
     state.search = input.value;
     state.pageNumber = 1;
     updatePageUrl(true);
@@ -229,6 +268,29 @@ export function createHomeView({
     home();
     const node = /** @type {HTMLInputElement} */ (document.getElementById('search'));
     if (node) {node.focus(); node.setSelectionRange(cursor, cursor);}
+  }
+
+  /**
+   * Builds the inline tag filter using the same collection state as other filters.
+   * @param {import('../../../shared/types.js').Collection} collection Current inventory.
+   * @return {import('../ui/render-plan.js').RenderPlan} Inline filter controls.
+   */
+  function tagFilterPanel(collection) {
+    const selected = new Set((state.tags || []).map(tagKey));
+    const catalog = new Map(tagsExpanded ? collectionTags(collection).map(item => [tagKey(item.name), item.name]) : []);
+    // A saved view may still contain a tag whose last assignment was removed.
+    for (const name of state.tags || []) if (!catalog.has(tagKey(name))) catalog.set(tagKey(name), name);
+    const names = [...catalog.values()].filter(name => tagKey(name).includes(tagKey(tagSearch)));
+    return renderTemplate('collectionTagFilterPanel', {
+      hidden: tagsExpanded ? {} : {hidden: true},
+      all: {selected: state.tagMatch !== 'any'}, any: {selected: state.tagMatch === 'any'},
+      both: {selected: !state.tagScope || state.tagScope === 'both'}, bottling: {selected: state.tagScope === 'bottling'}, bottle: {selected: state.tagScope === 'bottle'},
+      without: {checked: !!state.tagsMissing}, search: tagSearch,
+      choices: names.length ? composeMarkup(names.map(name => renderTemplate('collectionTagFilterChoice', {
+        name, checked: {checked: selected.has(tagKey(name))},
+        disabled: {disabled: !!state.tagsMissing || (selected.size >= TAG_LIMIT && !selected.has(tagKey(name)))},
+      }))) : renderTemplate('collectionTagFilterEmpty', {message: t(catalog.size ? 'tags.noMatches' : 'tags.noneAvailable')}),
+    });
   }
 
   /**
@@ -447,7 +509,12 @@ export function createHomeView({
           close: t('common.actions.close'),
           closeIcon: closeIcon,
           flavorEditorHtml: flavorEditorHtml(),
-          tagFilterButton: actionButton({label: t('tags.filter') + (state.tags?.length ? ` (${state.tags.length})` : state.tagsMissing ? ' •' : ''), action: 'collection-tag-filter'}),
+          tagFilterButton: renderTemplate('collectionTagFilterToggle', {
+            expanded: tagsExpanded,
+            label: t('tags.filter') + (state.tags?.length ? ` (${state.tags.length})` : state.tagsMissing ? ' •' : ''),
+            chevron: chevronDownIcon('collection-tag-chevron'),
+          }),
+          tagFilterPanel: tagFilterPanel(collection),
           collectionFlavorOpenButton: actionButton({
             label: t('collection.flavor.filter') + ((state.flavorCriteria || []).length ? ` (${state.flavorCriteria.length})` : '') +
               (state.profileMissing || state.profilePresent ? ' •' : ''),
@@ -520,9 +587,21 @@ export function createHomeView({
       'filter-distillery': state.distillery,
       'filter-rating': state.rating,
       'filter-volume-type': state.volumeType,
+      'filter-tag-match': state.tagMatch || 'all',
+      'filter-tag-scope': state.tagScope || 'both',
+      'filter-tag-search': tagSearch,
     })) {
       const field = /** @type {HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement} */ (typeof document !== 'undefined' ? document.getElementById?.(id) : null);
       if (field && field.value !== String(value)) field.value = String(value);
+    }
+
+    // Reconciliation updates attributes, but dirty checkbox properties must also
+    // reflect saved views, filter resets and the mutually exclusive missing flag.
+    if (typeof document !== 'undefined') {
+      const missing = /** @type {HTMLInputElement} */ (document.getElementById?.('filter-tag-without'));
+      if (missing) missing.checked = !!state.tagsMissing;
+      const selected = new Set((state.tags || []).map(tagKey));
+      for (const field of /** @type {Iterable<HTMLInputElement>} */ (document.querySelectorAll?.('[data-tag-filter-choice]') || [])) field.checked = selected.has(tagKey(field.value));
     }
 
     // A <details> element toggles natively when its summary is clicked.
@@ -539,15 +618,6 @@ export function createHomeView({
       columnPickerOpen = picker.open;
     });
   }
-  /**
-   * Applies a complete tag-filter draft and updates the current page.
-   * @param {!Object} draft Selected names, match mode, scope and missing flag.
-   */
-  home.applyTagFilter = draft => {
-    Object.assign(state, draft, {pageNumber: 1});
-    updatePageUrl(true);
-    home();
-  };
   home.handleClick = handleClick;
   home.handleChange = handleChange;
   home.handleInput = handleInput;

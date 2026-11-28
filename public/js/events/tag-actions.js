@@ -6,11 +6,11 @@ import {createSelectors} from '../domain/selectors.js';
 import {collectionTags, normalizeTags, tagKey} from '../../../shared/collection-tags.js';
 
 /**
- * Creates tag editing, filter and global-management actions using existing mutation and modal contracts.
- * @param {!Object} options Current UI state, modal, collection refresh action and home renderer.
+ * Creates tag editing and global-management actions using existing mutation and modal contracts.
+ * @param {!Object} options Current UI state, modal, collection refresh action.
  * @return {!Object} Delegated actions.
  */
-export function createTagActions({state, modal, action, home}) {
+export function createTagActions({state, modal, action}) {
   const pending = new Set();
   const {findBottle} = createSelectors(state);
   /**
@@ -66,18 +66,6 @@ export function createTagActions({state, modal, action, home}) {
   return {
     /** @param {HTMLElement} button Selected entity. */
     'edit-tags': edit,
-    /**
-     * Opens a draft filter without changing collection data.
-     * @return {void} Opens the dialog synchronously.
-     */
-    'collection-tag-filter': () => openTagPicker({modal, state, names: state.tags || [], context: '', filter: true,
-      /**
-       * Applies local tag criteria and resets pagination.
-       * @param {!Object} draft Filter configuration.
-       * @return {boolean} True to close the picker.
-       */
-      onSave: draft => {home.applyTagFilter(draft); return true;},
-    }),
     /**
      * Opens the global rename dialog for a currently used name.
      * @param {HTMLElement} button Selected label control.

@@ -392,6 +392,7 @@
     </details>
     {{content:collectionFlavorOpenButton}}
     {{content:tagFilterButton}}
+    {{content:tagFilterPanel}}
   </div>
   {{content:collectionFilterActive}}
 </div>
@@ -476,4 +477,65 @@
       {{attrs:disabledAttributes}}>{{content:flightPlanIcon}}<span>{{text:planFlight}}</span></button>
     {{content:view}}</div>
 </div>{{content:paginationTopline}}{{content:resultsContent}}{{content:total}}
+<!-- /wcm-template -->
+
+<!-- wcm-template:collectionTagFilterToggle -->
+<button
+  type="button"
+  class="btn collection-tag-toggle"
+  data-act="toggle-collection-tags"
+  aria-expanded="{{attr:expanded}}"
+  aria-controls="collection-tag-filter">{{text:label}}{{content:chevron}}</button>
+<!-- /wcm-template -->
+
+<!-- wcm-template:collectionTagFilterPanel -->
+<div
+  id="collection-tag-filter"
+  class="collection-tag-filter"
+  role="group"
+  aria-label="{{t:tags.filter}}"
+  {{attrs:hidden}}>
+  <div class="collection-tag-controls">
+    <div class="form-field">
+      <label for="filter-tag-match">{{t:tags.match}}</label>
+      <select id="filter-tag-match">
+        <option value="all" {{attrs:all}}>{{t:tags.all}}</option>
+        <option value="any" {{attrs:any}}>{{t:tags.any}}</option>
+      </select>
+    </div>
+    <div class="form-field">
+      <label for="filter-tag-scope">{{t:tags.scope}}</label>
+      <select id="filter-tag-scope">
+        <option value="both" {{attrs:both}}>{{t:tags.allScopes}}</option>
+        <option value="bottling" {{attrs:bottling}}>{{t:tags.onlyBottling}}</option>
+        <option value="bottle" {{attrs:bottle}}>{{t:tags.onlyBottle}}</option>
+      </select>
+    </div>
+    <div class="form-field">
+      <label for="filter-tag-search">{{t:tags.choose}}</label>
+      <input
+        id="filter-tag-search"
+        type="search"
+        autocomplete="off"
+        maxlength="60"
+        value="{{attr:search}}"
+        placeholder="{{t:tags.filterSearch}}">
+    </div>
+  </div>
+  <label class="ds-checkbox-field"><input id="filter-tag-without" type="checkbox" {{attrs:without}}><span>{{t:tags.without}}</span></label>
+  <div class="collection-tag-choices" role="group" aria-label="{{t:tags.title}}">{{content:choices}}</div>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:collectionTagFilterChoice -->
+<label class="ds-checkbox-field"><input
+    type="checkbox"
+    data-tag-filter-choice
+    value="{{attr:name}}"
+    {{attrs:checked}}
+    {{attrs:disabled}}><span>{{text:name}}</span></label>
+<!-- /wcm-template -->
+
+<!-- wcm-template:collectionTagFilterEmpty -->
+<p class="muted">{{text:message}}</p>
 <!-- /wcm-template -->

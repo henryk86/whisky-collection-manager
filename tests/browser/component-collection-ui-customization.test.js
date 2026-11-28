@@ -168,7 +168,7 @@ test(
   'settings exposes a persistent founding-year form next to existing backup controls',
   async () => {
     const html = createSettingsView({
-      collection: {settings: {establishedYear: 1989}, distilleries: []},
+      collection: {settings: {establishedYear: 1989}, distilleries: [], bottlings: []},
       backupDashboard: null,
     })();
     assert.ok((await domElements(html, '[id="collection-settings-form"]')).length > 0);

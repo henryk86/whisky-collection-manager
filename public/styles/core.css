@@ -2525,3 +2525,75 @@ tr.clickable:hover {
 .import-preview-actions {
   margin-top: var(--ds-space-6);
 }
+
+/* Tag criteria expand within the collection toolbar, never over the results. */
+.collection-filters .collection-tag-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex: 0 1 200px;
+  padding-inline: 12px;
+  background: var(--paper);
+  border-color: var(--ds-color-flavor-picker-border);
+  color: var(--ink);
+  font-weight: 400;
+  letter-spacing: normal;
+}
+
+.collection-tag-chevron {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+}
+
+.collection-tag-toggle[aria-expanded="true"] .collection-tag-chevron {
+  transform: rotate(180deg);
+}
+
+.collection-tag-filter {
+  flex: 1 1 100%;
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.collection-tag-filter[hidden] {
+  display: none;
+}
+
+.collection-tag-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr));
+  gap: 10px;
+}
+
+.collection-tag-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  max-height: 180px;
+  overflow: auto;
+}
+
+.collection-tag-filter .ds-checkbox-field {
+  justify-self: start;
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.collection-tag-filter .ds-checkbox-field > input[type="checkbox"] {
+  width: var(--ds-checkbox-size);
+  min-width: var(--ds-checkbox-size);
+  flex: 0 0 var(--ds-checkbox-size);
+}
+
+@media (max-width:767px) {
+  .collection-filters .collection-tag-toggle {
+    flex: 1 1 100%;
+  }
+}

@@ -3042,7 +3042,7 @@
 }
 
 @media (max-width: 380px) {
-  .bottle-entry-actions .btn {
+  .bottle-entry-actions > .btn {
     flex: 1 1 auto;
     justify-content: center;
   }

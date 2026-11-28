@@ -17,7 +17,6 @@
 <!-- wcm-template:tagEditor -->
 <div class="tag-editor" data-tag-editor>
   <p class="muted tag-context" data-tag-context>{{text:context}}</p>
-  {{content:filterControls}}
   <p><strong>{{t:tags.selected}}</strong>
   </p>
   <div data-tag-selected>
@@ -42,30 +41,21 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:tagDraftChip -->
-<span class="tag-chip tag-draft-chip">{{text:name}}{{content:removeButton}}</span>
+<span class="tag-chip tag-draft-chip"><span class="tag-name">{{text:name}}</span><button
+    type="button"
+    class="tag-remove"
+    data-tag-remove="{{attr:name}}"
+    aria-label="{{attr:removeLabel}}"
+    title="{{attr:removeLabel}}"
+    {{attrs:disabled}}>{{content:icon}}</button></span>
+<!-- /wcm-template -->
+
+<!-- wcm-template:tagSuggestion -->
+<button type="button" class="tag-chip tag-suggestion" data-tag-add="{{attr:name}}">{{content:icon}}<span>{{text:label}}</span></button>
 <!-- /wcm-template -->
 
 <!-- wcm-template:tagEmpty -->
 <p class="muted">{{text:message}}</p>
-<!-- /wcm-template -->
-
-<!-- wcm-template:tagFilterControls -->
-<div class="two-col">
-  <label class="form-field">{{t:tags.match}}
-    <select data-tag-match>
-      <option value="all"{{attrs:all}}>{{t:tags.all}}</option>
-      <option value="any"{{attrs:any}}>{{t:tags.any}}</option>
-    </select>
-  </label>
-  <label class="form-field">{{t:tags.scope}}
-    <select data-tag-scope>
-      <option value="both"{{attrs:both}}>{{t:tags.allScopes}}</option>
-      <option value="bottling"{{attrs:bottling}}>{{t:tags.onlyBottling}}</option>
-      <option value="bottle"{{attrs:bottle}}>{{t:tags.onlyBottle}}</option>
-    </select>
-  </label>
-</div>
-<label class="tag-without"><input type="checkbox" data-tag-without{{attrs:without}}>{{t:tags.without}}</label>
 <!-- /wcm-template -->
 
 <!-- wcm-template:tagManagement -->

@@ -341,8 +341,6 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 .ds-split-button > .ds-split-toggle {
   flex: 0 0 auto;
-  width: var(--ds-button-height);
-  min-width: var(--ds-button-height);
   margin-inline-start: -1px;
   border-start-start-radius: 0;
   border-end-start-radius: 0;
@@ -395,16 +393,27 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   min-width: 0;
   padding: 3px 7px;
   border: 1px solid var(--line);
-  border-radius: 2px;
-  color: var(--navy);
+  border-radius: 12px;
+  color: var(--ds-color-badge-neutral-text);
   background: var(--ds-color-badge-neutral-background);
   font-size: 12px;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
 .tag-list-compact {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 6px;
+  margin-block: 12px 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--ds-color-border);
+}
+
+.tag-list-compact .tag-chip {
+  background: transparent;
+  color: var(--ds-color-text);
+  border-color: var(--ds-color-control-border);
+  font-weight: 400;
+  padding: 2px 7px;
 }
 
 .tag-chip svg {
@@ -423,7 +432,52 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 .tag-draft-chip {
-  gap: 4px;
+  gap: 3px;
+  padding: 0 2px 0 8px;
+  border-radius: 12px;
+  color: var(--ds-color-badge-neutral-text);
+}
+
+.tag-draft-chip .tag-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tag-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+}
+
+.tag-remove svg {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  flex-basis: 14px;
+}
+
+.tag-remove:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--ds-color-button-hover-bg);
+}
+
+.tag-remove:focus-visible,
+.tag-suggestion:focus-visible {
+  outline: 2px solid var(--ds-color-accent);
+  outline-offset: 1px;
+}
+
+.tag-remove:disabled {
+  opacity: .5;
+  cursor: not-allowed;
 }
 
 .tag-editor > p,
@@ -439,20 +493,30 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   max-height: 180px;
   overflow: auto;
   margin-block: 8px;
+  padding: 3px;
 }
 
-.tag-suggestions .btn {
-  max-width: 100%;
+.tag-suggestion {
+  min-height: 26px;
+  border-radius: 15px;
+  padding: 3px 9px;
+  background: transparent;
+  color: var(--ds-color-text);
+  font-weight: 400;
+  text-align: start;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 
-.tag-management-table th {
-  overflow-wrap: anywhere;
+.tag-suggestion:hover {
+  background: var(--ds-color-button-hover-bg);
+  border-color: var(--gold);
 }
 
-.tag-without {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.tag-suggestion span {
+  min-width: 0;
+}
+
+.tag-management-table th {
+  overflow-wrap: anywhere;
 }

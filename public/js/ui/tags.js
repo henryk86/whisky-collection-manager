@@ -2,7 +2,7 @@ import {t} from '../i18n/index.js';
 import {composeMarkup} from './render-plan.js';
 import {loadTemplates} from './templates.js';
 import {actionButton} from './buttons.js';
-import {closeIcon, editIcon, deleteIcon, tagIcon, analysisInventoryIcon} from './action-icons.js';
+import {closeIcon, plusIcon, editIcon, deleteIcon, tagIcon, analysisInventoryIcon} from './action-icons.js';
 import {modalFooter} from './modal-layout.js';
 import {replaceContent} from './dom-renderer.js';
 import {collectionTags, normalizeTagName, normalizeTags, tagKey, TAG_LIMIT} from '../../../shared/collection-tags.js';
@@ -57,22 +57,16 @@ export function tagManagement(collection) {
  * Builds a picker draft. The only mutation of inventory is the supplied save callback.
  * @param {!Object} options Catalog, modal, initial labels and save callback.
  */
-export function openTagPicker({modal, state, names, context, filter = false, onSave}) {
+export function openTagPicker({modal, state, names, context, onSave}) {
   let selected = [...names];
   const known = new Map(collectionTags(state.collection).map(item => [tagKey(item.name), item.name]));
-  // Saved filters may reference a label whose last assignment was removed.
+  // Retain the display spelling of all initially assigned labels.
   for (const name of selected) if (!known.has(tagKey(name))) known.set(tagKey(name), name);
-  const filterControls = filter ? renderTemplate('tagFilterControls', {
-    all: {selected: state.tagMatch !== 'any'}, any: {selected: state.tagMatch === 'any'},
-    both: {selected: !state.tagScope || state.tagScope === 'both'}, bottling: {selected: state.tagScope === 'bottling'}, bottle: {selected: state.tagScope === 'bottle'},
-    without: {checked: !!state.tagsMissing},
-  }) : '';
-  modal.showModal(t(filter ? 'tags.filter' : 'tags.edit'), renderTemplate('tagEditor', {
-    context, filterControls, searchLabel: t(filter ? 'tags.choose' : 'tags.search'),
-    searchHint: t(filter ? 'tags.filterHint' : 'tags.searchHint'),
+  modal.showModal(t('tags.edit'), renderTemplate('tagEditor', {
+    context, searchLabel: t('tags.search'), searchHint: t('tags.searchHint'),
     footer: modalFooter(composeMarkup(
       actionButton({label: t('common.actions.cancel'), action: 'close-modal'}),
-      actionButton({label: t(filter ? 'tags.apply' : 'common.actions.save'), variant: 'primary', attributes: {'data-tag-save': ''}})
+      actionButton({label: t('common.actions.save'), variant: 'primary', attributes: {'data-tag-save': ''}})
     )),
   }));
   const modalIdentity = state.modal;
@@ -82,7 +76,6 @@ export function openTagPicker({modal, state, names, context, filter = false, onS
   const chips = root.querySelector('[data-tag-selected]');
   const suggestions = root.querySelector('[data-tag-suggestions]');
   const message = root.querySelector('[data-tag-message]');
-  const without = /** @type {HTMLInputElement} */ (root.querySelector('[data-tag-without]'));
   const save = /** @type {HTMLButtonElement} */ (root.querySelector('[data-tag-save]'));
   let busy = false;
 
@@ -91,16 +84,16 @@ export function openTagPicker({modal, state, names, context, filter = false, onS
    */
   function renderDraft() {
     const keys = new Set(selected.map(tagKey));
-    input.disabled = busy || !!without?.checked || selected.length >= TAG_LIMIT;
+    input.disabled = busy || selected.length >= TAG_LIMIT;
     replaceContent(chips, selected.length ? renderTemplate('tagList', {className: 'tag-list', items: composeMarkup(selected.map(name => renderTemplate('tagDraftChip', {
-      name, removeButton: actionButton({label: t('tags.remove', {name}), icon: closeIcon, iconOnly: true, size: 'small', variant: 'text', attributes: {'data-tag-remove': name}, disabled: busy}),
+      name, removeLabel: t('tags.remove', {name}), icon: closeIcon, disabled: {disabled: busy},
     })))}) : renderTemplate('tagEmpty', {message: t('tags.empty')}));
     const text = input.value.trim();
     const key = tagKey(text);
     const options = [...known.entries()].filter(([id]) => !keys.has(id) && id.includes(key));
-    const buttons = input.disabled ? [] : options.map(([, name]) => actionButton({label: name, attributes: {'data-tag-add': name}, size: 'small'}));
-    if (!input.disabled && !filter && text && !known.has(key) && !keys.has(key)) {
-      buttons.push(actionButton({label: t('tags.createNamed', {name: text}), attributes: {'data-tag-add': text}, size: 'small'}));
+    const buttons = input.disabled ? [] : options.map(([, name]) => renderTemplate('tagSuggestion', {name, label: name, icon: ''}));
+    if (!input.disabled && text && !known.has(key) && !keys.has(key)) {
+      buttons.push(renderTemplate('tagSuggestion', {name: text, label: t('tags.createNamed', {name: text}), icon: plusIcon}));
     }
     replaceContent(suggestions, composeMarkup(buttons));
   }
@@ -110,10 +103,9 @@ export function openTagPicker({modal, state, names, context, filter = false, onS
    * @param {string} raw Selected suggestion or new input.
    */
   function add(raw) {
-    if (busy || without?.checked) return;
+    if (busy) return;
     try {
       const name = normalizeTagName(raw);
-      if (filter && !known.has(tagKey(name))) return;
       if (!selected.some(value => tagKey(value) === tagKey(name))) selected = normalizeTags([...selected, name], known);
       input.value = '';
       message.textContent = '';
@@ -128,10 +120,6 @@ export function openTagPicker({modal, state, names, context, filter = false, onS
     event.preventDefault();
     if (input.value.trim()) add(input.value);
   });
-  without?.addEventListener('change', () => {
-    if (without.checked) selected = [];
-    renderDraft();
-  });
   root.addEventListener('click', async event => {
     const target = /** @type {HTMLElement} */ (/** @type {Element} */ (event.target).closest('button'));
     if (!target || busy) return;
@@ -141,14 +129,13 @@ export function openTagPicker({modal, state, names, context, filter = false, onS
     }
     if (Object.hasOwn(target.dataset, 'tagAdd')) {add(target.dataset.tagAdd); return;}
     if (!Object.hasOwn(target.dataset, 'tagSave')) return;
-    if (input.value.trim() && !filter && !without?.checked) {
+    if (input.value.trim()) {
       message.textContent = t('tags.chooseBeforeSave');
       return;
     }
     busy = true; save.disabled = true; renderDraft();
     try {
-      const result = await onSave({tags: [...selected], tagMatch: /** @type {HTMLSelectElement} */ (root.querySelector('[data-tag-match]'))?.value || 'all',
-        tagScope: /** @type {HTMLSelectElement} */ (root.querySelector('[data-tag-scope]'))?.value || 'both', tagsMissing: !!without?.checked});
+      const result = await onSave({tags: [...selected]});
       if (result && state.modal === modalIdentity) modal.closeModal();
     } finally {
       busy = false; save.disabled = false;

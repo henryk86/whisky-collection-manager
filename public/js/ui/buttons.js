@@ -103,7 +103,7 @@ export function splitActionButton({id, label, primary, menu}) {
   return renderTemplate('splitActionButton', {
     primary: actionButton(primary),
     toggle: actionButton({
-      label, icon: chevronDownIcon(), iconOnly: true, className: 'ds-split-toggle',
+      label, size: primary.size, icon: chevronDownIcon(), iconOnly: true, className: 'ds-split-toggle',
       attributes: {'aria-expanded': 'false', 'aria-controls': id, 'data-split-toggle': ''},
     }),
     id, menu,

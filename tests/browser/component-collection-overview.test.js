@@ -169,8 +169,10 @@ test(
       await assertDom(html, "option[value=\"sample\"]", {"text": new RegExp("^Samples$")});
       const toolbar = domScope(html, '.toolbar.collection-filters');
       assert.ok(toolbar, 'overview toolbar must exist');
-      assert.equal((await domElements(toolbar, 'select[id^="filter-"]')).length, 6,
-        'all six existing selectors remain available');
+      for (const id of ['sort', 'status', 'completion', 'distillery', 'rating', 'volume-type']) {
+        assert.equal((await domElements(toolbar, `select[id="filter-${id}"]`)).length, 1, `existing ${id} selector remains available`);
+      }
+      assert.equal((await domElements(toolbar, '#collection-tag-filter select')).length, 2);
       assert.ok((await domElements(toolbar, '[data-flavor-profile-status]')).length > 0, 'profile status lives in the flavor overlay');
       assert.ok((await domElements(toolbar, '[data-act="toggle-collection-filters"][aria-expanded="false"]')).length > 0);
       assert.ok((await domElements(toolbar, '[id="collection-filter-extra"]')).length > 0);
