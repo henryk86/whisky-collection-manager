@@ -69,6 +69,7 @@ export function openTagPicker({modal, state, names, context, filter = false, onS
   }) : '';
   modal.showModal(t(filter ? 'tags.filter' : 'tags.edit'), renderTemplate('tagEditor', {
     context, filterControls, searchLabel: t(filter ? 'tags.choose' : 'tags.search'),
+    searchHint: t(filter ? 'tags.filterHint' : 'tags.searchHint'),
     footer: modalFooter(composeMarkup(
       actionButton({label: t('common.actions.cancel'), action: 'close-modal'}),
       actionButton({label: t(filter ? 'tags.apply' : 'common.actions.save'), variant: 'primary', attributes: {'data-tag-save': ''}})

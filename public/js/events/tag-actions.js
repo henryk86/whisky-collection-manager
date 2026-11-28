@@ -2,6 +2,7 @@ import {request} from '../api.js';
 import {t} from '../i18n/index.js';
 import {toast} from '../ui/notifications.js';
 import {openTagPicker, openTagRename} from '../ui/tags.js';
+import {createSelectors} from '../domain/selectors.js';
 import {collectionTags, normalizeTags, tagKey} from '../../../shared/collection-tags.js';
 
 /**
@@ -11,6 +12,7 @@ import {collectionTags, normalizeTags, tagKey} from '../../../shared/collection-
  */
 export function createTagActions({state, modal, action, home}) {
   const pending = new Set();
+  const {findBottle} = createSelectors(state);
   /**
    * Opens a tag editor for the exact inventory entity selected in the split menu.
    * @param {HTMLElement} button Originating control with entity level and ID.
@@ -20,9 +22,14 @@ export function createTagActions({state, modal, action, home}) {
     const kind = physical ? 'bottles' : 'bottlings';
     const id = button.dataset.id;
     const key = `${kind}:${id}`;
-    const record = (physical ? state.collection.bottlings.flatMap(item => item.bottles) : state.collection.bottlings).find(item => item.id === id);
-    if (!record || pending.has(key)) return;
-    openTagPicker({modal, state, names: record.tags || [], context: `${t(physical ? 'tags.bottle' : 'tags.bottling')} · ${physical ? record.inventoryNumber || record.id : record.fullName || record.name}`,
+    const owner = physical ? findBottle(id) : null;
+    const bottling = physical ? owner?.bottling : state.collection.bottlings.find(item => item.id === id);
+    const record = physical ? owner?.bottle : bottling;
+    if (!record || !bottling || pending.has(key)) return;
+    const name = bottling.fullName || bottling.name;
+    const inventory = physical ? record.inventoryNumber ? `#${record.inventoryNumber}` : t('imports.bottles.noInventoryNumber') : '';
+    const context = [t(physical ? 'tags.bottle' : 'tags.bottling'), name, inventory].filter(Boolean).join(' · ');
+    openTagPicker({modal, state, names: record.tags || [], context,
       /**
        * Persists only the selected entity's tag array and refreshes the collection.
        * @param {!Object} draft Local tag draft.

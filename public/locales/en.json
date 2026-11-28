@@ -2315,6 +2315,8 @@
   "tags.saved": "Tags saved.",
   "tags.scope": "Assignment",
   "tags.search": "Find or create a tag",
+  "tags.searchHint": "Enter a name, then select an existing tag or create a new one. Save to apply.",
+  "tags.filterHint": "Select existing tags or search by name.",
   "tags.selected": "Assigned tags",
   "tags.sortAsc": "Tags (A–Z)",
   "tags.sortDesc": "Tags (Z–A)",

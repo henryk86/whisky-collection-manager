@@ -427,12 +427,8 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 .tag-editor > p,
-.tag-editor > label {
+.tag-editor > .form-field {
   margin-block: 8px;
-}
-
-.tag-editor > input {
-  width: 100%;
 }
 
 .tag-suggestions {

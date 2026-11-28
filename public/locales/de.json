@@ -2315,6 +2315,8 @@
   "tags.saved": "Tags gespeichert.",
   "tags.scope": "Zuordnung",
   "tags.search": "Tag suchen oder neu anlegen",
+  "tags.searchHint": "Namen eingeben, dann einen vorhandenen Tag oder „neu anlegen“ auswählen. Mit Speichern übernehmen.",
+  "tags.filterHint": "Vorhandene Tags auswählen oder nach ihrem Namen suchen.",
   "tags.selected": "Zugeordnete Tags",
   "tags.sortAsc": "Tags (A–Z)",
   "tags.sortDesc": "Tags (Z–A)",

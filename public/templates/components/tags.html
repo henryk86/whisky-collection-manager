@@ -16,19 +16,23 @@
 
 <!-- wcm-template:tagEditor -->
 <div class="tag-editor" data-tag-editor>
-  <p class="muted">{{text:context}}</p>
+  <p class="muted tag-context" data-tag-context>{{text:context}}</p>
   {{content:filterControls}}
   <p><strong>{{t:tags.selected}}</strong>
   </p>
   <div data-tag-selected>
   </div>
-  <label for="tag-editor-search">{{text:searchLabel}}</label>
-  <input
-    id="tag-editor-search"
-    type="text"
-    maxlength="60"
-    autocomplete="off"
-    autofocus>
+  <div class="form-field">
+    <label for="tag-editor-search">{{text:searchLabel}}</label>
+    <input
+      id="tag-editor-search"
+      type="text"
+      maxlength="60"
+      autocomplete="off"
+      aria-describedby="tag-editor-hint"
+      autofocus>
+    <span class="ds-field-description" id="tag-editor-hint">{{text:searchHint}}</span>
+  </div>
   <div class="tag-suggestions" data-tag-suggestions aria-label="{{t:tags.title}}">
   </div>
   <p class="muted" role="status" data-tag-message>
@@ -47,13 +51,13 @@
 
 <!-- wcm-template:tagFilterControls -->
 <div class="two-col">
-  <label>{{t:tags.match}}
+  <label class="form-field">{{t:tags.match}}
     <select data-tag-match>
       <option value="all"{{attrs:all}}>{{t:tags.all}}</option>
       <option value="any"{{attrs:any}}>{{t:tags.any}}</option>
     </select>
   </label>
-  <label>{{t:tags.scope}}
+  <label class="form-field">{{t:tags.scope}}
     <select data-tag-scope>
       <option value="both"{{attrs:both}}>{{t:tags.allScopes}}</option>
       <option value="bottling"{{attrs:bottling}}>{{t:tags.onlyBottling}}</option>
@@ -97,14 +101,17 @@
 <!-- wcm-template:tagRename -->
 <div data-tag-rename>
   <p>{{text:message}}</p>
-  <label for="tag-rename-name">{{t:tags.renameName}}</label>
-  <input
-    type="text"
-    id="tag-rename-name"
-    value="{{attr:name}}"
-    maxlength="60"
-    autofocus>
-  <p class="muted">{{t:tags.renameHint}}</p>
+  <div class="form-field">
+    <label for="tag-rename-name">{{t:tags.renameName}}</label>
+    <input
+      type="text"
+      id="tag-rename-name"
+      value="{{attr:name}}"
+      maxlength="60"
+      aria-describedby="tag-rename-hint"
+      autofocus>
+    <span class="ds-field-description" id="tag-rename-hint">{{t:tags.renameHint}}</span>
+  </div>
   <p class="muted" role="status" data-tag-message>
   </p>
   {{content:footer}}
