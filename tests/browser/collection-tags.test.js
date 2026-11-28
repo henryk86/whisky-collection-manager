@@ -253,6 +253,32 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
         await page.setViewportSize({width, height: 900});
         const headingHeights = await page.locator('.collection-mode-button,.collection-saved-menu > summary').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().height));
         assert.equal(new Set(headingHeights).size, 1, 'header controls have equal heights');
+        const generalLayout = await page.locator('#collection-general-filter').evaluate(element => {
+          const gap = parseFloat(getComputedStyle(element).columnGap);
+          const fields = [...element.querySelectorAll('select')].map(field => field.getBoundingClientRect());
+          return {gap, fields: fields.map(({x, y, width, height, right}) => ({x, y, width, height, right}))};
+        });
+        assert.equal(new Set(generalLayout.fields.map(field => field.height)).size, 1);
+        for (let i = 1; i < generalLayout.fields.length; i++) {
+          const previous = generalLayout.fields[i - 1];
+          const next = generalLayout.fields[i];
+          if (Math.abs(previous.y - next.y) < 1) assert.ok(Math.abs(next.x - previous.right - generalLayout.gap) < 1, 'uniform general filter spacing');
+        }
+        const sortLayout = await page.locator('#filter-sort').evaluate(element => {
+          const bounds = element.getBoundingClientRect();
+          const style = getComputedStyle(element);
+          const icon = element.parentElement.querySelector('.collection-sort-icon').getBoundingClientRect();
+          const arrow = element.parentElement.querySelector('.collection-sort-chevron').getBoundingClientRect();
+          const context = document.createElement('canvas').getContext('2d');
+          context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+          const textWidth = context.measureText(element.selectedOptions[0].textContent).width;
+          const available = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+          return {width: bounds.width, height: bounds.height, right: bounds.right, textWidth, available, iconRight: icon.right, arrowLeft: arrow.left, textLeft: bounds.left + parseFloat(style.paddingLeft), textRight: bounds.right - parseFloat(style.paddingRight)};
+        });
+        assert.equal(sortLayout.height, 38);
+        assert.ok(sortLayout.right <= width + 1, 'sort control fits viewport');
+        assert.ok(sortLayout.textWidth <= sortLayout.available + 1, 'sort label fits without clipping');
+        assert.ok(sortLayout.iconRight <= sortLayout.textLeft && sortLayout.arrowLeft >= sortLayout.textRight, 'sort icons do not overlap label');
         assert.equal((await flavorToggle.boundingBox()).height, (await tagToggle.boundingBox()).height);
         assert.equal((await flavorToggle.boundingBox()).height, 32);
         let previous;

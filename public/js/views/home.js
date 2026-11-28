@@ -503,7 +503,8 @@ export function createHomeView({
         const tagCount = state.tagsMissing ? 1 : (state.tags || []).length;
         const filterCount = generalCount + flavorCount + tagCount;
         return renderTemplate('toolbar', {
-          filterButtonLabel: t('home.filters.filters') + (filterCount ? ` (${filterCount})` : ''),
+          filterButtonLabel: t('home.filters.filters'),
+          filterButtonCount: filterCount ? ` (${filterCount})` : '',
           activePanel: activeFilterPanel,
           generalHidden: activeFilterPanel === 'general' ? {} : {hidden: true},
           generalFilterButton: filterPanelToggle('general', t('home.filters.general'), generalCount),

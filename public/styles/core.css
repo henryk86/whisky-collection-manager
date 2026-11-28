@@ -447,16 +447,6 @@ h3 {
   background: var(--ds-color-control-bg);
 }
 
-/* All five selectors share the same toolbar row, when the viewport allows
-   it. */
-.toolbar #filter-distillery {
-  max-width: 185px;
-}
-
-.toolbar #filter-volume-type {
-  max-width: 170px;
-}
-
 .grid {
   display: grid;
   grid-template-columns: repeat(4,minmax(0,1fr));
@@ -1564,6 +1554,7 @@ tr.clickable:hover {
 /* Collection filters: compact primary controls with collapsible advanced
    filters. Width-dependent placement never changes the actual filter values. */
 .collection-filters {
+  --collection-filter-accent-text: color-mix(in srgb,var(--gold) 50%,var(--ink));
   display: flex;
   flex-direction: column;
   flex-wrap: nowrap;
@@ -1608,6 +1599,10 @@ tr.clickable:hover {
   align-items: center;
   gap: 8px;
   flex: 0 0 auto;
+}
+
+.collection-filter-count {
+  color: var(--collection-filter-accent-text);
 }
 
 .collection-filter-icon,
@@ -1672,9 +1667,9 @@ tr.clickable:hover {
   align-items: center;
   min-height: 29px;
   padding: 4px 9px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--gold);
   border-radius: 16px;
-  background: var(--paper);
+  background: color-mix(in srgb,var(--gold) 7%,var(--paper));
   color: var(--ink);
   font-size: 11px;
   cursor: pointer;
@@ -2177,8 +2172,8 @@ tr.clickable:hover {
 
 .collection-filter-choice[aria-pressed="true"],
 .collection-filter-choice-radio input:checked + .collection-filter-choice {
-  border-color: var(--muted);
-  background: color-mix(in srgb,var(--ink) 12%,var(--paper));
+  border-color: var(--gold);
+  background: color-mix(in srgb,var(--gold) 10%,var(--paper));
   color: var(--ink);
   font-weight: 600;
 }
@@ -2216,16 +2211,12 @@ tr.clickable:hover {
   padding-block: 3px;
 }
 
-.collection-flavor-criteria .dual-range {
-  --range-color: var(--muted);
-}
-
 .collection-flavor-axis-name {
   overflow-wrap: anywhere;
 }
 
 .collection-flavor-value {
-  color: var(--muted);
+  color: var(--collection-filter-accent-text);
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
@@ -2417,8 +2408,8 @@ tr.clickable:hover {
 }
 
 .collection-filters .collection-filter-sections button.collection-filter-panel-toggle[aria-pressed="true"] {
-  background: color-mix(in srgb,var(--ink) 12%,var(--paper));
-  color: var(--ink);
+  background: color-mix(in srgb,var(--gold) 8%,var(--paper));
+  color: var(--collection-filter-accent-text);
   font-weight: 650;
 }
 
@@ -2435,6 +2426,7 @@ tr.clickable:hover {
 
 .collection-general-filter {
   grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),220px));
+  justify-content: start;
 }
 
 .collection-filters .collection-filter-panel.collection-general-filter > select {
@@ -2464,14 +2456,43 @@ tr.clickable:hover {
   max-width: 100%;
 }
 
+.collection-sort-control {
+  position: relative;
+  display: inline-grid;
+  flex: 0 0 auto;
+  max-width: 100%;
+  min-width: 0;
+  color: var(--ds-color-control-text);
+}
+
 .collection-display-controls #filter-sort {
+  appearance: none;
   width: auto;
   max-width: 100%;
   min-width: 0;
   height: 38px;
   min-height: 38px;
+  padding: 0 32px 0 36px;
+  line-height: normal;
   font-size: 13px;
   margin: 0;
+  cursor: pointer;
+}
+
+.collection-sort-icon,
+.collection-sort-chevron {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.collection-sort-icon {
+  inset-inline-start: 13px;
+}
+
+.collection-sort-chevron {
+  inset-inline-end: 12px;
 }
 
 .collection-display-switch {
@@ -2514,12 +2535,15 @@ tr.clickable:hover {
 
 @media (max-width:767px) {
   .collection-display-controls {
-    flex-wrap: nowrap;
     width: 100%;
   }
 
+  .collection-sort-control {
+    flex: 1 1 auto;
+  }
+
   .collection-display-controls #filter-sort {
-    flex: 1 1 0;
+    width: 100%;
   }
 
   .collection-display-switch {
