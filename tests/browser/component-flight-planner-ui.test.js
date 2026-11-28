@@ -142,9 +142,16 @@ test(
       },
     });
     home();
-    assert.ok((await domElements(html, '[data-act="toggle-collection-filter-panel"][data-filter-panel="flavor"]')).length > 0);
-    assert.ok((await domElements(html, '[class="ui-symbol collection-filter-panel-chevron"]')).length > 0);
-    assert.ok((await domElements(html, '[class="ui-symbol collection-menu-chevron"]')).length > 0);
+    const filterToggle = '[data-act="toggle-collection-filters"]';
+    const tabs = '[data-act="toggle-collection-filter-panel"]';
+    assert.equal((await domElements(html, `${filterToggle}[aria-expanded="false"][aria-controls="collection-filter-extra"]`)).length, 1);
+    assert.equal((await domElements(html, `${filterToggle} > svg.collection-filter-chevron`)).length, 1);
+    assert.equal((await domElements(html, `#collection-filter-extra ${tabs}`)).length, 3);
+    assert.equal((await domElements(html, `${tabs}[data-filter-panel="general"][aria-pressed="true"][aria-controls="collection-general-filter"]`)).length, 1);
+    assert.equal((await domElements(html, `${tabs}[data-filter-panel="flavor"][aria-pressed="false"][aria-controls="collection-flavor-filter"]`)).length, 1);
+    assert.equal((await domElements(html, `${tabs}[data-filter-panel="tags"][aria-pressed="false"][aria-controls="collection-tag-filter"]`)).length, 1);
+    assert.equal((await domElements(html, `${tabs} svg`)).length, 0);
+    assert.equal((await domElements(html, '#collection-saved-views > summary svg.collection-menu-chevron')).length, 1);
     await assertDom(html, "[aria-hidden=\"true\"]", {text: "⌄"}, true);
     assert.ok((await domElements(html, '[data-flavor-profile-status]')).length > 0);
     assert.ok((await domElements(html, '[value="with"][data-flavor-profile-status]')).length > 0);
