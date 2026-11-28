@@ -130,7 +130,8 @@ export function createActiveCollectionFilters(state, distilleries) {
         t('analytics.inventory.samples') : state.volumeType === 'standard' ? t('home.inventory.standardBottles') : null,
       t('home.filters.filterBottleType'),
     ],
-    ['tags', state.tagsMissing ? t('tags.without') : (state.tags || []).join(' · '), t('tags.title')],
+    ['tags', state.tagsMissing ? t('tags.without') : null, t('tags.title')],
+    ...(state.tags || []).map(name => [`tag:${name}`, name, t('tags.title')]),
     ...((state.flavorCriteria || []).map(item => [
       `flavor-axis:${item.axis}`,
       `${t(`flavor.axis.${item.axis}`)} ${item.min}–${item.max}`,

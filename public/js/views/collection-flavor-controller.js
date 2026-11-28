@@ -1,8 +1,6 @@
 
 
 import {composeMarkup} from '../ui/render-plan.js';
-import {replaceContent} from '../ui/dom-renderer.js';
-import {actionButton} from '../ui/buttons.js';
 
 import {FLAVOR_AXES} from '../../../shared/flavor-profile.js';
 import {normalizeFlavorCriteria}
@@ -14,12 +12,11 @@ import {closeIcon} from '../ui/action-icons.js';
 const renderTemplate = await loadTemplates('collection/home.html');
 
 /**
- * Owns the draft flavor filter and its dialog lifecycle.
+ * Renders and updates active flavor criteria directly.
  * @param {!Object} options Controller dependencies.
  * @return {!Object} Public controller actions and presentation.
  */
-export function createCollectionFlavorController({state, showModal, closeModal, home}) {
-  let flavorDraft = null;
+export function createCollectionFlavorController({state, applyFilters}) {
 
   /**
    * Derives the profile-presence filter from the current collection filter flags.
@@ -30,10 +27,10 @@ export function createCollectionFlavorController({state, showModal, closeModal, 
   }
 
   /**
-   * Creates an independent draft of the active flavor filter settings.
-   * @return {{status: 'without'|'with'|'all', criteria: import('../../../shared/collection-saved-views.js').FlavorCriterion[]}} Editable filter state.
+   * Reads a normalized snapshot of the active flavor filter settings.
+   * @return {{status: 'without'|'with'|'all', criteria: import('../../../shared/collection-saved-views.js').FlavorCriterion[]}} Active filter snapshot.
    */
-  function newFlavorDraft() {
+  function currentFlavor() {
     return {
       status: profileStatus(),
       criteria: normalizeFlavorCriteria(state.flavorCriteria || []),
@@ -45,8 +42,8 @@ export function createCollectionFlavorController({state, showModal, closeModal, 
    * @return {!import('../ui/render-plan.js').RenderPlan} Flavor criteria and profile-status filtering controls.
    */
   function flavorEditorContent() {
-    const draft = flavorDraft || newFlavorDraft();
-    const available = FLAVOR_AXES.filter(axis => !draft.criteria.some(item => item.axis === axis));
+    const current = currentFlavor();
+    const available = FLAVOR_AXES.filter(axis => !current.criteria.some(item => item.axis === axis));
     const statusOptions = [
       ['all', 'collection.flavor.any'],
       ['with', 'collection.flavor.with'],
@@ -72,11 +69,11 @@ export function createCollectionFlavorController({state, showModal, closeModal, 
         [value, label]) =>
         renderTemplate('flavorEditorContentLabel', {
           value: value,
-          checkedAttributes: draft.status === value ? {"checked": true} : {},
+          checkedAttributes: current.status === value ? {"checked": true} : {},
           t: t(label),
         }))),
-      withoutAttributes: draft.status === 'without' ? {"hidden": true} : {},
-      criteria: composeMarkup(draft.criteria.map(item => renderTemplate(
+      withoutAttributes: current.status === 'without' ? {"hidden": true} : {},
+      criteria: composeMarkup(current.criteria.map(item => renderTemplate(
         'collectionFlavorRow',
         {
           t: t(`flavor.axis.${item.axis}`),
@@ -104,15 +101,6 @@ export function createCollectionFlavorController({state, showModal, closeModal, 
           ))),
           add: t('collection.flavor.add'),
         }) : '',
-      collectionFlavorResetButton: actionButton({
-        label: t('analytics.filters.reset'),
-        action: 'collection-flavor-reset',
-      }),
-      collectionFlavorApplyButton: actionButton({
-        label: t('collection.flavor.apply'),
-        action: 'collection-flavor-apply',
-        variant: 'primary',
-      }),
     });
   }
 
@@ -124,116 +112,49 @@ export function createCollectionFlavorController({state, showModal, closeModal, 
     return renderTemplate('collectionFlavorEditor', {flavorEditorContent: flavorEditorContent(), });
   }
 
-  /**
-   * Updates the DOM elements managed by redraw flavor editor.
-   *
-   * @param {*=} focusSelector Optional selector to restore keyboard focus to after redrawing the editor.
-   */
-  function redrawFlavorEditor(focusSelector = null) {
-    const editor = document.querySelector('[data-collection-flavor-editor]');
-    if (!editor) return;
-    const scrollTop = editor.closest('.collection-flavor-popover, .dialog')?.scrollTop || 0;
-    replaceContent(editor, flavorEditorContent());
-    const scroller = editor.closest('.collection-flavor-popover, .dialog');
-    if (scroller) scroller.scrollTop = scrollTop;
-    if (focusSelector) editor.querySelector(focusSelector)?.focus();
-  }
-
-  /**
-   * Opens the flavor-filter dialog with a draft of the active criteria.
-   */
-  function openFlavorFilter() {
-    flavorDraft = newFlavorDraft();
-    showModal(t('collection.flavor.title'), flavorEditorHtml(), false);
-  }
-
-  /**
-   * Adds the selected unused flavor axis to the filter draft.
-   */
+  /** Adds the selected unused flavor axis and applies the filter immediately. */
   function addFlavorCriterion() {
-    const axis = /** @type {HTMLSelectElement|null} */ (document.querySelector('[data-collection-flavor-editor] #collection-add-flavor-axis'))?.value;
-    if (!flavorDraft || !FLAVOR_AXES.includes(axis) || flavorDraft.criteria.some(item => item.axis === axis)) return;
-    flavorDraft.criteria.push({axis, min: 0, max: 10});
-    if (flavorDraft.status === 'without') flavorDraft.status = 'with';
-    redrawFlavorEditor('[data-act="collection-flavor-remove"][data-axis="' + axis + '"]');
+    const axis = /** @type {HTMLSelectElement|null} */ (document.querySelector('#collection-add-flavor-axis'))?.value;
+    if (!FLAVOR_AXES.includes(axis) || state.profileMissing || (state.flavorCriteria || []).some(item => item.axis === axis)) return;
+    state.flavorCriteria = [...(state.flavorCriteria || []), {axis, min: 0, max: 10}];
+    applyFilters(`[data-flavor-axis="${axis}"][data-flavor-part="min"]`);
   }
 
   /**
-   * Removes or resets flavor criterion.
-   *
-   * @param {string} axis Identifier of the flavor criterion to remove from the draft.
+   * Removes one active axis and restores focus to the remaining controls.
+   * @param {string} axis Axis to remove.
    */
   function removeFlavorCriterion(axis) {
-    if (!flavorDraft) return;
-    flavorDraft.criteria = flavorDraft.criteria.filter(item => item.axis !== axis);
-    redrawFlavorEditor('#collection-add-flavor-axis');
+    state.flavorCriteria = (state.flavorCriteria || []).filter(item => item.axis !== axis);
+    applyFilters('#collection-add-flavor-axis');
   }
 
   /**
-   * Updates a flavor criterion from its editor control and redraws the draft.
-   *
-   * @param {*} input Input element or value to inspect.
+   * Updates an inclusive score range without allowing inverted bounds.
+   * @param {*} input Changed range select.
    */
   function changeFlavorCriterion(input) {
-    if (!flavorDraft) return;
-    const axis = input.dataset.flavorAxis;
-    const part = input.dataset.flavorPart;
-    const entry = flavorDraft.criteria.find(item => item.axis === axis);
+    const {flavorAxis: axis, flavorPart: part} = input.dataset;
     const value = Number(input.value);
-    if (!entry || !['min', 'max'].includes(part) || !Number.isInteger(value) || value < 0 || value > 10) return;
-    entry[part] = part === 'min' ? Math.min(value, entry.max) : Math.max(value, entry.min);
-    redrawFlavorEditor(`[data-flavor-axis="${axis}"][data-flavor-part="${part}"]`);
+    if (!['min', 'max'].includes(part) || !Number.isInteger(value) || value < 0 || value > 10) return;
+    state.flavorCriteria = (state.flavorCriteria || []).map(item => item.axis !== axis ? item : {
+      ...item,
+      [part]: part === 'min' ? Math.min(value, item.max) : Math.max(value, item.min),
+    });
+    applyFilters(`[data-flavor-axis="${axis}"][data-flavor-part="${part}"]`);
   }
 
   /**
-   * Changes the draft's profile-presence filter and redraws its controls.
-   *
-   * @param {*} value Value to process.
+   * Changes profile presence immediately; missing profiles cannot have axis constraints.
+   * @param {string} value Profile presence filter.
    */
   function changeFlavorStatus(value) {
-    if (!flavorDraft || !['all', 'with', 'without'].includes(value)) return;
-    flavorDraft.status = value;
-    redrawFlavorEditor(`[data-flavor-profile-status][value="${value}"]`);
+    if (!['all', 'with', 'without'].includes(value)) return;
+    state.profileMissing = value === 'without';
+    state.profilePresent = value === 'with';
+    if (state.profileMissing) state.flavorCriteria = [];
+    applyFilters(`[data-flavor-profile-status][value="${value}"]`);
   }
 
-  /**
-   * Removes or resets flavor draft.
-   */
-  function resetFlavorDraft() {
-    flavorDraft = {status: 'all', criteria: []};
-    redrawFlavorEditor('[data-flavor-profile-status][value="all"]');
-  }
-
-  /**
-   * Commits the flavor-filter draft to the collection filters and refreshes the overview.
-   */
-  function applyFlavorDraft() {
-    if (!flavorDraft) return;
-    state.profileMissing = flavorDraft.status === 'without';
-    state.profilePresent = flavorDraft.status === 'with';
-    state.flavorCriteria = state.profileMissing ? [] : normalizeFlavorCriteria(flavorDraft.criteria);
-    flavorDraft = null;
-    state.pageNumber = 1;
-    if (document.querySelector('#modal-root [data-collection-flavor-editor]'))
-      closeModal();
-    home();
-  }
-
-  /**
-   * Synchronizes the draft with a native details element.
-   * @param {boolean} open Whether the flavor picker is open.
-   */
-  function toggleFlavorPicker(open) {
-    if (open) {flavorDraft = newFlavorDraft(); redrawFlavorEditor();}
-    else flavorDraft = null;
-  }
-
-  /** Closes the inline flavor picker and discards its draft. */
-  function closeFlavorFilter() {
-    const picker = /** @type {HTMLDetailsElement|null} */ (document.querySelector('[data-collection-flavor-picker]'));
-    if (picker) picker.open = false;
-    flavorDraft = null;
-  }
-
-  return {flavorEditorHtml, openFlavorFilter, addFlavorCriterion, removeFlavorCriterion, changeFlavorCriterion, changeFlavorStatus, resetFlavorDraft, applyFlavorDraft, toggleFlavorPicker, closeFlavorFilter};
+  return {flavorEditorHtml, addFlavorCriterion, removeFlavorCriterion, changeFlavorCriterion, changeFlavorStatus};
 }

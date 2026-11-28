@@ -109,7 +109,7 @@ test('browser: tags are deliberately assigned, reused, displayed, filtered and m
       }
     }
     await page.locator('[data-act="toggle-collection-filters"]').click();
-    const toggle = page.locator('[data-act="toggle-collection-tags"]');
+    const toggle = page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="tags"]');
     const filter = page.locator('#collection-tag-filter');
     await toggle.click();
     assert.equal(await filter.isVisible(), true);
@@ -166,7 +166,7 @@ test('browser: tags are deliberately assigned, reused, displayed, filtered and m
     assert.equal(await filter.isVisible(), false);
     await toggle.click();
     assert.equal(await gift.isChecked(), true);
-    await page.locator('[data-reset-collection-filter="tags"]').click();
+    await page.locator('[data-reset-collection-tag="Geschenk"]').click();
     assert.equal(await gift.isChecked(), false);
     await openSettingsFromMenu(page);
     await openSettingsSection(page, 'tags');
@@ -198,5 +198,123 @@ test('browser: tag editor uses a human-readable bottle context without an invent
     await modal.waitFor({state: 'detached'});
     const db = (await requestJson(base, '/api/collection')).data;
     assert.deepEqual(db.bottlings.find(item => item.id === bottling.id).bottles.find(item => item.id === bottle.id).tags, ['Geschenk']);
+  });
+});
+
+test('browser: flavor and tag filters share inline panels, apply immediately and restore saved criteria', async () => {
+  await session(async ({page, open, base}) => {
+    const {bottling} = await seed(base);
+    const gentle = (await seed(base, '000124')).bottling;
+    const unknown = (await seed(base, '000125')).bottling;
+    for (const [record, smoky] of [[bottling, 8], [gentle, 2]]) {
+      const response = await requestJson(base, `/api/bottlings/${record.id}/tastings`, 'POST', {
+        tastedOn: '2026-11-25', flavorProfile: {woody: 2, smoky, cereal: 1, peaty: 3, fruity: 6, floral: 1, medicinal: 0, winey: 0, feinty: 0, sulphury: 0},
+      });
+      assert.equal(response.status, 201);
+    }
+    for (const record of [bottling, unknown]) {
+      assert.equal((await requestJson(base, `/api/bottlings/${record.id}`, 'PATCH', {tags: ['Rarität', 'Favorit']})).status, 200);
+    }
+    await open();
+    const cards = page.locator('.whisky-card');
+    const flavor = page.locator('#collection-flavor-filter');
+    const tags = page.locator('#collection-tag-filter');
+    const flavorToggle = page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="flavor"]');
+    const tagToggle = page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="tags"]');
+    const more = page.locator('[data-act="toggle-collection-filters"]');
+    await more.click();
+    assert.equal(await cards.count(), 3);
+    for (const theme of ['light', 'dark']) {
+      if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('header [data-act="toggle-theme"]').click();
+      for (const width of [320, 390, 768, 1440]) {
+        await page.setViewportSize({width, height: 900});
+        assert.equal((await flavorToggle.boundingBox()).height, (await tagToggle.boundingBox()).height);
+        let previous;
+        for (const [toggle, panel, other] of [[flavorToggle, flavor, tags], [tagToggle, tags, flavor]]) {
+          await toggle.click();
+          assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
+          assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+          assert.equal(await other.isVisible(), false);
+          assert.equal(await page.locator('#modal-root .dialog').count(), 0);
+          const layout = await panel.evaluate(element => {
+            const rect = element.getBoundingClientRect();
+            const style = getComputedStyle(element);
+            const head = element.querySelector('.collection-filter-panel-head').getBoundingClientRect();
+            return {x: rect.x, width: rect.width, height: rect.height, bottom: rect.bottom, headerHeight: head.height, padding: style.padding, border: style.border, background: style.backgroundColor};
+          });
+          assert.ok(layout.x >= 0 && layout.x + layout.width <= width + 1);
+          assert.ok(layout.bottom <= (await cards.first().boundingBox()).y);
+          if (previous) {
+            for (const key of ['x', 'width', 'headerHeight', 'padding', 'border', 'background']) assert.equal(layout[key], previous[key], `${theme} ${width}px: common panel ${key}`);
+          }
+          previous = layout;
+          await panel.locator('[data-act="close-collection-filter-panel"]').click();
+          assert.equal(await panel.isVisible(), false);
+          assert.equal(await toggle.evaluate(button => document.activeElement === button), true);
+        }
+      }
+    }
+    await flavorToggle.click();
+    await flavor.locator('label:has([data-flavor-profile-status][value="with"])').click();
+    assert.equal(await cards.count(), 2);
+    await flavor.locator('#collection-add-flavor-axis').selectOption('smoky');
+    await flavor.locator('[data-act="collection-flavor-add"]').click();
+    const min = flavor.locator('[data-flavor-axis="smoky"][data-flavor-part="min"]');
+    const max = flavor.locator('[data-flavor-axis="smoky"][data-flavor-part="max"]');
+    await min.selectOption('6');
+    assert.equal(await cards.count(), 1);
+    await max.selectOption('2');
+    assert.equal(await max.inputValue(), '6', 'clamp the maximum to the minimum');
+    assert.equal(await cards.count(), 0);
+    await max.selectOption('10');
+    assert.equal(await cards.count(), 1);
+    await tagToggle.click();
+    assert.equal(await flavor.isVisible(), false);
+    assert.equal(await tags.isVisible(), true);
+    await tags.locator('[data-tag-filter-choice][value="Rarität"]').check();
+    await tags.locator('[data-tag-filter-choice][value="Favorit"]').check();
+    assert.equal(await cards.count(), 1);
+    await page.locator('[data-reset-collection-tag="Favorit"]').click();
+    assert.equal(await tags.locator('[data-tag-filter-choice][value="Favorit"]').isChecked(), false);
+    assert.equal(await tags.locator('[data-tag-filter-choice][value="Rarität"]').isChecked(), true);
+    await flavorToggle.click();
+    assert.equal(await tags.isVisible(), false);
+    assert.equal(await min.inputValue(), '6');
+    assert.equal(await flavor.locator('[data-flavor-profile-status][value="with"]').isChecked(), true);
+    const saved = page.locator('#collection-saved-views');
+    await saved.locator('summary').click();
+    await saved.locator('[data-act="collection-view-save"]').click();
+    await page.locator('[data-view-name]').fill('Live filters');
+    await page.locator('[data-act="collection-view-save-confirm"]').click();
+    await saved.locator('summary', {hasText: 'Live filters'}).waitFor();
+    await flavor.locator('[data-act="reset-collection-filter-panel"]').click();
+    assert.equal(await cards.count(), 2, 'reset flavor only, tag remains');
+    assert.equal(await min.count(), 0);
+    await tagToggle.click();
+    await tags.locator('[data-act="reset-collection-filter-panel"]').click();
+    assert.equal(await cards.count(), 3);
+    await saved.locator('summary').click();
+    await saved.locator('[data-act="collection-view-apply"]', {hasText: 'Live filters'}).click();
+    assert.equal(await cards.count(), 1);
+    assert.equal(await tags.locator('[data-tag-filter-choice][value="Rarität"]').isChecked(), true);
+    await flavorToggle.click();
+    assert.equal(await min.inputValue(), '6');
+    assert.equal(await max.inputValue(), '10');
+    assert.equal(await flavor.locator('[data-flavor-profile-status][value="with"]').isChecked(), true);
+    await flavor.locator('label:has([data-flavor-profile-status][value="without"])').click();
+    assert.equal(await min.count(), 0);
+    assert.equal(await cards.count(), 1);
+    assert.equal(await cards.first().getAttribute('data-id'), unknown.id);
+    await page.keyboard.press('Escape');
+    assert.equal(await flavor.isVisible(), false);
+    assert.equal(await cards.count(), 1);
+    assert.equal(await flavorToggle.evaluate(button => document.activeElement === button), true);
+    await flavorToggle.click();
+    assert.equal(await flavor.locator('[data-flavor-profile-status][value="without"]').isChecked(), true);
+    await more.click();
+    assert.equal(await flavor.isVisible(), false);
+    await more.click();
+    assert.equal(await flavor.isVisible(), false);
+    assert.equal(await cards.count(), 1);
   });
 });

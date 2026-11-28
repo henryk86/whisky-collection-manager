@@ -44,30 +44,6 @@ export function createCollectionActions({home, tastingsView}) {
     'collection-view-delete': () => home.deleteCurrentView(),
 
     /**
-     * Opens the draft sensory filter editor.
-     * @return {*} Delegated completion or result; the event dispatcher does not consume the value.
-     */
-    'collection-flavor-open': () => home.openFlavorFilter(),
-
-    /**
-     * Closes the sensory filter editor.
-     * @return {*} Delegated completion or result; the event dispatcher does not consume the value.
-     */
-    'collection-flavor-close': () => home.closeFlavorFilter(),
-
-    /**
-     * Clears the criteria in the draft sensory filter.
-     * @return {*} Delegated completion or result; the event dispatcher does not consume the value.
-     */
-    'collection-flavor-reset': () => home.resetFlavorDraft(),
-
-    /**
-     * Applies the draft sensory criteria to the collection.
-     * @return {*} Delegated completion or result; the event dispatcher does not consume the value.
-     */
-    'collection-flavor-apply': () => home.applyFlavorDraft(),
-
-    /**
      * Restores the saved view identified by the selected action.
      * @param {!HTMLElement} button Action element carrying data-id.
      * @return {*} Delegated completion or result; the event dispatcher does not consume the value.
@@ -81,7 +57,7 @@ export function createCollectionActions({home, tastingsView}) {
     'collection-flavor-add': () => home.addFlavorCriterion(),
 
     /**
-     * Removes the draft criterion for the selected sensory axis.
+     * Removes the active criterion for the selected sensory axis.
      * @param {!HTMLElement} button Action element carrying data-axis.
      * @return {*} Delegated completion or result; the event dispatcher does not consume the value.
      */

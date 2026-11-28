@@ -114,8 +114,8 @@
       data-axis="{{attr:axis}}"
       aria-label="{{text:remove}}">{{content:closeIcon}}</button>
   </div>
-  <div class="collection-flavor-range"><label>{{text:min}}<select data-flavor-axis="{{attr:flavorAxis}}" data-flavor-part="min">{{content:scoreOptions}}</select></label>
-    <label>{{text:max}}<select data-flavor-axis="{{attr:maxAxis}}" data-flavor-part="max">{{content:maxScoreOptions}}</select></label>
+  <div class="collection-flavor-range"><label class="form-field">{{text:min}}<select data-flavor-axis="{{attr:flavorAxis}}" data-flavor-part="min">{{content:scoreOptions}}</select></label>
+    <label class="form-field">{{text:max}}<select data-flavor-axis="{{attr:maxAxis}}" data-flavor-part="max">{{content:maxScoreOptions}}</select></label>
   </div>
 </div>
 <!-- /wcm-template -->
@@ -143,8 +143,6 @@
   {{content:criteria}}
   {{content:collectionAddFlavorAxis}}
 </div>
-<div class="collection-flavor-actions">{{content:collectionFlavorResetButton}}
-            {{content:collectionFlavorApplyButton}}</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:collectionFlavorEditor -->
@@ -378,20 +376,9 @@
       <option value="standard" {{attrs:standardAttributes}}>{{t:home.inventory.standardBottles}}</option>
       <option value="sample" {{attrs:sampleAttributes}}>{{t:analytics.inventory.samples}}</option>
     </select>
-    <details class="collection-flavor-picker" data-collection-flavor-picker>
-      <summary class="collection-flavor-trigger">{{text:filter}}{{content:length}}{{content:profileMissing}}{{content:chevronDownIcon}}</summary>
-      <div class="collection-flavor-popover" role="group" aria-label="{{text:title}}">
-        <div class="collection-flavor-popover-head"><strong>{{text:flavorFilterTitle}}</strong><button
-            type="button"
-            class="collection-popover-close"
-            data-act="collection-flavor-close"
-            aria-label="{{text:close}}">{{content:closeIcon}}</button>
-        </div>
-        {{content:flavorEditorHtml}}
-      </div>
-    </details>
-    {{content:collectionFlavorOpenButton}}
+    {{content:flavorFilterButton}}
     {{content:tagFilterButton}}
+    {{content:flavorFilterPanel}}
     {{content:tagFilterPanel}}
   </div>
   {{content:collectionFilterActive}}
@@ -479,22 +466,44 @@
 </div>{{content:paginationTopline}}{{content:resultsContent}}{{content:total}}
 <!-- /wcm-template -->
 
-<!-- wcm-template:collectionTagFilterToggle -->
+<!-- wcm-template:collectionFilterPanelToggle -->
 <button
   type="button"
-  class="btn collection-tag-toggle"
-  data-act="toggle-collection-tags"
+  class="btn collection-filter-panel-toggle"
+  data-act="toggle-collection-filter-panel"
+  data-filter-panel="{{attr:panel}}"
   aria-expanded="{{attr:expanded}}"
-  aria-controls="collection-tag-filter">{{text:label}}{{content:chevron}}</button>
+  aria-controls="{{attr:id}}">{{text:label}}{{content:chevron}}</button>
+<!-- /wcm-template -->
+
+<!-- wcm-template:collectionFilterPanel -->
+<div
+  id="{{attr:id}}"
+  class="collection-filter-panel"
+  role="group"
+  aria-label="{{attr:title}}"
+  {{attrs:hidden}}>
+  <div class="collection-filter-panel-head">
+    <strong>{{text:title}}</strong>
+    <div class="collection-filter-panel-actions">
+      <button
+        type="button"
+        class="collection-filter-panel-reset"
+        data-act="reset-collection-filter-panel"
+        data-filter-panel="{{attr:panel}}">{{t:analytics.filters.reset}}</button>
+      <button
+        type="button"
+        class="collection-filter-panel-close"
+        data-act="close-collection-filter-panel"
+        aria-label="{{t:common.actions.close}}">{{content:closeIcon}}</button>
+    </div>
+  </div>
+  {{content:content}}
+</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:collectionTagFilterPanel -->
-<div
-  id="collection-tag-filter"
-  class="collection-tag-filter"
-  role="group"
-  aria-label="{{t:tags.filter}}"
-  {{attrs:hidden}}>
+<div class="collection-tag-editor">
   <div class="collection-tag-controls">
     <div class="form-field">
       <label for="filter-tag-match">{{t:tags.match}}</label>

@@ -1591,12 +1591,10 @@ test(
         const overflow = await page.evaluate(() => document.body.scrollWidth - document.body.getBoundingClientRect().width);
         assert.ok(overflow <= 1, `${width}px: overview quick filters must not overflow`);
         const layout = await page.locator('.collection-filters').evaluate(toolbar => {
-          // The flavor filter is a <summary> on desktop and a modal button
-          // on mobile. Exactly one of those two controls must be visible.
-          const controls = [...toolbar.querySelectorAll('input#search, select, button.btn, .collection-flavor-picker > summary')];
+          // Both advanced filter triggers use the same responsive control.
+          const controls = [...toolbar.querySelectorAll('input#search, select, button.btn')];
           return controls.filter(element => element.getClientRects().length > 0).map(element => ({
-            id: element.id || element.dataset.act ||
-              (element.matches('.collection-flavor-trigger') ? 'collection-flavor-trigger' : ''),
+            id: element.dataset.filterPanel || element.id || element.dataset.act,
             top: element.getBoundingClientRect().top,
             height: element.getBoundingClientRect().height,
           }));
@@ -1611,10 +1609,11 @@ test(
           assert.equal(layout.filter(item => item.id === id).length, 1, `${width}px: ${id} is visible exactly once`);
         }
         assert.equal(
-          layout.filter(item => item.id === 'collection-flavor-trigger' || item.id === 'collection-flavor-open').length,
+          layout.filter(item => item.id === 'flavor').length,
           1,
           `${width}px: exactly one flavor filter trigger is visible`
         );
+        assert.equal(layout.filter(item => item.id === 'tags').length, 1);
         assert.ok(layout.every(item => Math.abs(item.height - 44) <= 1),
           `${width}px: all visible controls including More filters and flavor must be 44px high`);
         if (width === 1366) {

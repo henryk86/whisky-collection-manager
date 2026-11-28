@@ -542,15 +542,14 @@ export function bindEvents(
   bindFlightSorting(root, (from, to, after) => tastingsView.reorderFlightMember(from, to, after));
   root.addEventListener('click', async (/** @type {MouseEvent} */ event) => {
     const target = /** @type {Element} */ (event.target);
-    // Treat the flavor and saved-view pickers like anchored menus: clicking
-    // elsewhere closes them without affecting the document layout.
-    for (const picker of /** @type {Iterable<HTMLDetailsElement>} */ (root.querySelectorAll('.collection-saved-menu[open], .collection-flavor-picker[open]'))) {
+    // Close the saved-view menu on outside clicks. Inline filters remain open.
+    for (const picker of /** @type {Iterable<HTMLDetailsElement>} */ (root.querySelectorAll('.collection-saved-menu[open]'))) {
       if (!picker.contains(target)) picker.open = false;
     }
     const mapButton = target.closest?.('[data-map-focus], [data-map-page], [data-map-bottling], [data-map-edit]');
     if (state.page === 'map' && mapButton) {mapView.handleClick(mapButton); return;}
     const overviewButton = target.closest?.(
-      '[data-collection-mode], [data-page-to], [data-act="toggle-collection-filters"], [data-act="toggle-collection-tags"], [data-act="collection-sort-column"], [data-act="collection-columns-default"], [data-reset-collection-filter], [data-reset-collection-flavor-axis]');
+      '[data-collection-mode], [data-page-to], [data-act="toggle-collection-filters"], [data-act="toggle-collection-filter-panel"], [data-act="close-collection-filter-panel"], [data-act="reset-collection-filter-panel"], [data-reset-collection-tag], [data-act="collection-sort-column"], [data-act="collection-columns-default"], [data-reset-collection-filter], [data-reset-collection-flavor-axis]');
     if (overviewButton && state.page === 'home') {home.handleClick(overviewButton); return;}
     const button = /** @type {(HTMLElement|SVGElement) & {disabled?: boolean}} */ (target.closest('[data-act]'));
     if (!button || button.disabled) {
@@ -860,10 +859,11 @@ export function bindEvents(
       }
     }
     if (event.key === 'Escape' && state.page === 'home' && !state.modal) {
-      const openPicker = /** @type {HTMLDetailsElement} */ (document.querySelector('.collection-flavor-picker[open], .collection-saved-menu[open]'));
+      const openPicker = /** @type {HTMLDetailsElement} */ (document.querySelector('.collection-saved-menu[open]'));
       if (openPicker) {
         openPicker.open = false; openPicker.querySelector('summary')?.focus(); return;
       }
+      if (home.closeFilterPanel()) {event.preventDefault(); return;}
     }
     if (event.key === 'Escape' && state.modal) {
       modal.closeModal();

@@ -2170,73 +2170,22 @@ tr.clickable:hover {
   color: var(--ds-color-action-danger);
 }
 
-.collection-flavor-picker {
-  position: relative;
-  flex: 0 1 200px;
-  min-width: 180px;
-  z-index: 11;
-}
-
-.collection-flavor-picker > summary {
-  box-sizing: border-box;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  height: 44px;
-  padding: 0 12px;
-  background: var(--paper);
-  border: 1px solid var(--ds-color-flavor-picker-border);
-  border-radius: 2px;
-  color: var(--ink);
-  cursor: pointer;
-  list-style: none;
-  font-size: 13px;
-}
-
-.collection-flavor-picker > summary::-webkit-details-marker {
-  display: none;
-}
-
-.collection-flavor-chevron {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 16px;
-  transition: transform .16s ease;
-}
-
-.collection-flavor-picker[open] .collection-flavor-chevron {
-  transform: rotate(180deg);
-}
-
-.collection-flavor-popover {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
-  box-sizing: border-box;
-  width: min(390px,calc(100vw - 38px));
-  max-height: min(485px,75vh);
-  overflow-y: auto;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  box-shadow: 0 12px 28px var(--ds-color-flavor-popover-shadow);
-  padding: 14px;
-  z-index: 20;
-}
-
-.collection-flavor-picker:not([open]) .collection-flavor-popover {
-  display: none;
-}
-
-.collection-flavor-popover-head {
+.collection-filter-panel-head,
+.collection-filter-panel-actions {
   display: flex;
   align-items: center;
+  gap: 8px;
+}
+
+.collection-filter-panel-head {
   justify-content: space-between;
-  margin: 0 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
   font-size: 15px;
 }
 
-.collection-popover-close,
+.collection-filter-panel-reset,
+.collection-filter-panel-close,
 .collection-flavor-remove {
   background: transparent;
   border: 0;
@@ -2247,15 +2196,20 @@ tr.clickable:hover {
   cursor: pointer;
 }
 
-.collection-popover-close:hover,
+.collection-filter-panel-reset:hover,
+.collection-filter-panel-close:hover,
 .collection-flavor-remove:hover {
   color: var(--ink);
 }
 
-.collection-popover-close .ui-symbol,
+.collection-filter-panel-close .ui-symbol,
 .collection-flavor-remove .ui-symbol {
   width: 17px;
   height: 17px;
+}
+
+.collection-filter-panel-reset {
+  font-size: 13px;
 }
 
 .collection-flavor-editor {
@@ -2274,6 +2228,8 @@ tr.clickable:hover {
 
 .collection-flavor-status legend {
   font-size: 12px;
+  font-weight: 700;
+  color: var(--ds-color-form-label);
   margin-bottom: 7px;
 }
 
@@ -2304,7 +2260,7 @@ tr.clickable:hover {
   align-items: center;
   justify-content: center;
   width: 100%;
-  min-height: 37px;
+  min-height: 42px;
   padding: 5px;
   text-align: center;
   border-right: 1px solid var(--line);
@@ -2353,24 +2309,12 @@ tr.clickable:hover {
   gap: 10px;
 }
 
-.collection-flavor-range label {
-  display: grid;
-  gap: 5px;
-  font-size: 12px;
+.collection-filter-panel .form-field {
+  gap: 8px;
 }
 
-/* Scope these overrides to the editor: no tall full-width controls in the
-   dropdown. */
-.collection-filters .collection-flavor-editor select,
-.collection-flavor-editor select {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  height: 38px;
-  min-height: 38px;
-  max-height: 38px;
-  font-size: 13px;
+.collection-filter-panel .form-field > :is(input,select) {
+  font-weight: 400;
 }
 
 .collection-flavor-add {
@@ -2383,31 +2327,9 @@ tr.clickable:hover {
   flex: 1 1 145px;
 }
 
-.collection-filters .collection-flavor-editor button.btn,
-.collection-flavor-editor button.btn {
-  box-sizing: border-box;
+.collection-filters .collection-flavor-add > button.btn {
   flex: 0 0 auto;
   width: auto;
-  max-width: 100%;
-  min-width: 0;
-  height: 38px;
-  min-height: 38px;
-  max-height: 38px;
-  padding: 0 10px;
-  margin: 0;
-  font-size: 12px;
-}
-
-.collection-flavor-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  border-top: 1px solid var(--line);
-  padding-top: 12px;
-}
-
-.collection-flavor-mobile-trigger {
-  display: none;
 }
 
 .collection-results-heading {
@@ -2482,15 +2404,6 @@ tr.clickable:hover {
     display: none;
   }
 
-  .collection-filter-extra .collection-flavor-picker {
-    display: none;
-  }
-
-  .collection-filter-extra .collection-flavor-mobile-trigger {
-    display: flex;
-    flex: 1 1 100%;
-  }
-
   .collection-results-heading {
     align-items: flex-start;
   }
@@ -2502,10 +2415,6 @@ tr.clickable:hover {
 
   .collection-flavor-editor {
     gap: 15px;
-  }
-
-  .collection-flavor-status-options span {
-    min-height: 42px;
   }
 
   .collection-flavor-add {
@@ -2526,8 +2435,9 @@ tr.clickable:hover {
   margin-top: var(--ds-space-6);
 }
 
-/* Tag criteria expand within the collection toolbar, never over the results. */
-.collection-filters .collection-tag-toggle {
+/* Shared inline panels expand within the collection toolbar, never over the
+   results. */
+.collection-filters .collection-filter-panel-toggle {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -2541,17 +2451,17 @@ tr.clickable:hover {
   letter-spacing: normal;
 }
 
-.collection-tag-chevron {
+.collection-filter-panel-chevron {
   width: 16px;
   height: 16px;
   flex: 0 0 16px;
 }
 
-.collection-tag-toggle[aria-expanded="true"] .collection-tag-chevron {
+.collection-filter-panel-toggle[aria-expanded="true"] .collection-filter-panel-chevron {
   transform: rotate(180deg);
 }
 
-.collection-tag-filter {
+.collection-filter-panel {
   flex: 1 1 100%;
   min-width: 0;
   display: grid;
@@ -2561,8 +2471,15 @@ tr.clickable:hover {
   background: var(--paper);
 }
 
-.collection-tag-filter[hidden] {
+.collection-filter-panel[hidden] {
   display: none;
+}
+
+.collection-tag-editor {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  font-size: 13px;
 }
 
 .collection-tag-controls {
@@ -2574,26 +2491,39 @@ tr.clickable:hover {
 .collection-tag-choices {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: 6px;
   max-height: 180px;
   overflow: auto;
 }
 
-.collection-tag-filter .ds-checkbox-field {
+.collection-tag-editor .ds-checkbox-field {
   justify-self: start;
   min-width: 0;
   font-size: 13px;
   overflow-wrap: anywhere;
 }
 
-.collection-tag-filter .ds-checkbox-field > input[type="checkbox"] {
+.collection-tag-choices .ds-checkbox-field {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 9px;
+  background: transparent;
+}
+
+.collection-tag-choices .ds-checkbox-field:has(input:checked) {
+  border-color: var(--gold);
+  background: var(--navy);
+  color: var(--ds-color-filter-chip-selected-text);
+}
+
+.collection-tag-editor .ds-checkbox-field > input[type="checkbox"] {
   width: var(--ds-checkbox-size);
   min-width: var(--ds-checkbox-size);
   flex: 0 0 var(--ds-checkbox-size);
 }
 
 @media (max-width:767px) {
-  .collection-filters .collection-tag-toggle {
+  .collection-filters .collection-filter-panel-toggle {
     flex: 1 1 100%;
   }
 }

@@ -50,12 +50,12 @@ export function createHomeView({
   let activeList = [];
   let activePageSize = 1;
   let filtersExpanded = false;
-  let tagsExpanded = false;
+  let activeFilterPanel = '';
   let tagSearch = '';
   let columnPickerOpen = false;
   const columnSelection = loadTableColumns();
   const {openSaveView, saveCurrentView, updateCurrentView, renameCurrentView, confirmRenameView, deleteCurrentView, applySavedView, savedViewsMenuHtml} = createSavedViewsController({state, columnSelection, refresh, home, showModal, closeModal, confirmModal, updatePageUrl});
-  const {flavorEditorHtml, openFlavorFilter, addFlavorCriterion, removeFlavorCriterion, changeFlavorCriterion, changeFlavorStatus, resetFlavorDraft, applyFlavorDraft, toggleFlavorPicker, closeFlavorFilter} = createCollectionFlavorController({state, showModal, closeModal, home});
+  const {flavorEditorHtml, addFlavorCriterion, removeFlavorCriterion, changeFlavorCriterion, changeFlavorStatus} = createCollectionFlavorController({state, applyFilters});
 
   /**
    * Synchronizes collection pagination and display mode with browser history.
@@ -105,17 +105,44 @@ export function createHomeView({
       const toolbar = /** @type {HTMLElement} */ (document.querySelector('.collection-filters'));
       if (toolbar) toolbar.dataset.expanded = String(filtersExpanded);
       button.setAttribute('aria-expanded', String(filtersExpanded));
-      if (!filtersExpanded && tagsExpanded) {
-        tagsExpanded = false;
+      if (!filtersExpanded && activeFilterPanel) {
+        activeFilterPanel = '';
         tagSearch = '';
         home();
       }
       return;
     }
-    if (button.dataset.act === 'toggle-collection-tags') {
-      tagsExpanded = !tagsExpanded;
-      if (!tagsExpanded) tagSearch = '';
+    if (button.dataset.act === 'toggle-collection-filter-panel') {
+      const panel = button.dataset.filterPanel;
+      if (!['flavor', 'tags'].includes(panel)) return;
+      activeFilterPanel = activeFilterPanel === panel ? '' : panel;
+      tagSearch = '';
       home();
+      focusFilterTrigger(panel);
+      return;
+    }
+    if (button.dataset.act === 'close-collection-filter-panel') {
+      closeFilterPanel();
+      return;
+    }
+    if (button.dataset.act === 'reset-collection-filter-panel') {
+      if (button.dataset.filterPanel === 'flavor') {
+        state.flavorCriteria = [];
+        state.profilePresent = false;
+        state.profileMissing = false;
+      } else if (button.dataset.filterPanel === 'tags') {
+        state.tags = [];
+        state.tagMatch = 'all';
+        state.tagScope = 'both';
+        state.tagsMissing = false;
+        tagSearch = '';
+      } else return;
+      applyFilters();
+      return;
+    }
+    if (button.dataset.resetCollectionTag != null) {
+      state.tags = (state.tags || []).filter(name => tagKey(name) !== tagKey(button.dataset.resetCollectionTag));
+      applyFilters();
       return;
     }
     if (button.dataset.act === 'collection-sort-column') {
@@ -142,7 +169,7 @@ export function createHomeView({
     if (button.dataset.resetCollectionFlavorAxis) {
       const axis = button.dataset.resetCollectionFlavorAxis;
       state.flavorCriteria = (state.flavorCriteria || []).filter(item => item.axis !== axis);
-      state.pageNumber = 1; home(); return;
+      applyFilters(); return;
     }
     if (button.dataset.resetCollectionFilter) {
       const key = button.dataset.resetCollectionFilter;
@@ -202,17 +229,13 @@ export function createHomeView({
       if (input.checked && names.length >= TAG_LIMIT) {input.checked = false; return;}
       state.tags = input.checked ? [...names, input.value] : names.filter(name => tagKey(name) !== tagKey(input.value));
       state.tagsMissing = false;
-      state.pageNumber = 1;
-      updatePageUrl(true);
-      home();
+      applyFilters();
       return;
     }
     if (input.id === 'filter-tag-without') {
       state.tagsMissing = input.checked;
       if (input.checked) state.tags = [];
-      state.pageNumber = 1;
-      updatePageUrl(true);
-      home();
+      applyFilters();
       return;
     }
     if (input.dataset?.flavorProfileStatus != null) {changeFlavorStatus(input.value); return;}
@@ -271,18 +294,79 @@ export function createHomeView({
   }
 
   /**
+   * Applies a live filter change, resets pagination and optionally restores focus.
+   * @param {string=} focusSelector Control to focus after rendering.
+   */
+  function applyFilters(focusSelector) {
+    state.pageNumber = 1;
+    updatePageUrl(true);
+    home();
+    if (focusSelector) /** @type {HTMLElement|null} */ (document.querySelector(focusSelector))?.focus();
+  }
+
+  /**
+   * Focuses the trigger for the specified inline panel.
+   * @param {string} panel Panel identifier.
+   */
+  function focusFilterTrigger(panel) {
+    /** @type {HTMLElement|null} */ (document.querySelector(`[data-act="toggle-collection-filter-panel"][data-filter-panel="${panel}"]`))?.focus();
+  }
+
+  /**
+   * Closes the open filter panel without changing active criteria.
+   * @return {boolean} Whether a panel was closed.
+   */
+  function closeFilterPanel() {
+    if (!activeFilterPanel) return false;
+    const panel = activeFilterPanel;
+    activeFilterPanel = '';
+    tagSearch = '';
+    home();
+    focusFilterTrigger(panel);
+    return true;
+  }
+
+  /**
+   * Renders the common trigger for an extended filter.
+   * @param {string} panel Panel identifier.
+   * @param {string} title Localized filter title.
+   * @param {number} count Active criterion count.
+   * @return {import('../ui/render-plan.js').RenderPlan} Filter trigger.
+   */
+  function filterPanelToggle(panel, title, count) {
+    return renderTemplate('collectionFilterPanelToggle', {
+      panel, id: `collection-${panel === 'tags' ? 'tag' : panel}-filter`,
+      expanded: activeFilterPanel === panel, label: title + (count ? ` (${count})` : ''),
+      chevron: chevronDownIcon('collection-filter-panel-chevron'),
+    });
+  }
+
+  /**
+   * Wraps each extended filter in the same inline panel layout and actions.
+   * @param {string} panel Panel identifier.
+   * @param {string} title Localized filter title.
+   * @param {import('../ui/render-plan.js').RenderPlan} content Filter-specific controls.
+   * @return {import('../ui/render-plan.js').RenderPlan} Shared panel markup.
+   */
+  function filterPanel(panel, title, content) {
+    return renderTemplate('collectionFilterPanel', {
+      panel, id: `collection-${panel === 'tags' ? 'tag' : panel}-filter`, title,
+      hidden: activeFilterPanel === panel ? {} : {hidden: true}, content, closeIcon,
+    });
+  }
+
+  /**
    * Builds the inline tag filter using the same collection state as other filters.
    * @param {import('../../../shared/types.js').Collection} collection Current inventory.
    * @return {import('../ui/render-plan.js').RenderPlan} Inline filter controls.
    */
   function tagFilterPanel(collection) {
     const selected = new Set((state.tags || []).map(tagKey));
-    const catalog = new Map(tagsExpanded ? collectionTags(collection).map(item => [tagKey(item.name), item.name]) : []);
+    const catalog = new Map(activeFilterPanel === 'tags' ? collectionTags(collection).map(item => [tagKey(item.name), item.name]) : []);
     // A saved view may still contain a tag whose last assignment was removed.
     for (const name of state.tags || []) if (!catalog.has(tagKey(name))) catalog.set(tagKey(name), name);
     const names = [...catalog.values()].filter(name => tagKey(name).includes(tagKey(tagSearch)));
     return renderTemplate('collectionTagFilterPanel', {
-      hidden: tagsExpanded ? {} : {hidden: true},
       all: {selected: state.tagMatch !== 'any'}, any: {selected: state.tagMatch === 'any'},
       both: {selected: !state.tagScope || state.tagScope === 'both'}, bottling: {selected: state.tagScope === 'bottling'}, bottle: {selected: state.tagScope === 'bottle'},
       without: {checked: !!state.tagsMissing}, search: tagSearch,
@@ -500,34 +584,17 @@ export function createHomeView({
           allVolumesSelected: state.volumeType === 'all' ? {"selected": true} : {},
           standardAttributes: state.volumeType === 'standard' ? {"selected": true} : {},
           sampleAttributes: state.volumeType === 'sample' ? {"selected": true} : {},
-          filter: t('collection.flavor.filter'),
-          length: (state.flavorCriteria || []).length ? ` (${state.flavorCriteria.length})` : '',
-          profileMissing: state.profileMissing || state.profilePresent ? ' •' : '',
-          chevronDownIcon: chevronDownIcon('collection-flavor-chevron'),
-          title: t('collection.flavor.title'),
-          flavorFilterTitle: t('collection.flavor.filter'),
-          close: t('common.actions.close'),
-          closeIcon: closeIcon,
-          flavorEditorHtml: flavorEditorHtml(),
-          tagFilterButton: renderTemplate('collectionTagFilterToggle', {
-            expanded: tagsExpanded,
-            label: t('tags.filter') + (state.tags?.length ? ` (${state.tags.length})` : state.tagsMissing ? ' •' : ''),
-            chevron: chevronDownIcon('collection-tag-chevron'),
-          }),
-          tagFilterPanel: tagFilterPanel(collection),
-          collectionFlavorOpenButton: actionButton({
-            label: t('collection.flavor.filter') + ((state.flavorCriteria || []).length ? ` (${state.flavorCriteria.length})` : '') +
-              (state.profileMissing || state.profilePresent ? ' •' : ''),
-            action: 'collection-flavor-open',
-            className: 'collection-flavor-mobile-trigger',
-          }),
+          flavorFilterButton: filterPanelToggle('flavor', t('collection.flavor.title'), (state.flavorCriteria || []).length + Number(!!(state.profileMissing || state.profilePresent))),
+          tagFilterButton: filterPanelToggle('tags', t('tags.title'), state.tagsMissing ? 1 : (state.tags || []).length),
+          flavorFilterPanel: filterPanel('flavor', t('collection.flavor.title'), flavorEditorHtml()),
+          tagFilterPanel: filterPanel('tags', t('tags.title'), tagFilterPanel(collection)),
           collectionFilterActive: active.length ? renderTemplate(
             'collectionFilterActive',
             {
               active: composeMarkup(active.map(([key, value,
                 label]) =>
                 renderTemplate('collectionFilterChip', {
-                  dataResetCollectionFlavorAxisAttributes: key.startsWith('flavor-axis:') ? {"data-reset-collection-flavor-axis": key.slice(12)} : {"data-reset-collection-filter": key},
+                  dataResetCollectionFlavorAxisAttributes: key.startsWith('flavor-axis:') ? {"data-reset-collection-flavor-axis": key.slice(12)} : key.startsWith('tag:') ? {"data-reset-collection-tag": key.slice(4)} : {"data-reset-collection-filter": key},
                   removeFilter: t('home.filters.removeFilter', {name: `${label}: ${value}`, }),
                   value: value,
                   closeIcon: closeIcon,
@@ -604,14 +671,20 @@ export function createHomeView({
       for (const field of /** @type {Iterable<HTMLInputElement>} */ (document.querySelectorAll?.('[data-tag-filter-choice]') || [])) field.checked = selected.has(tagKey(field.value));
     }
 
-    // A <details> element toggles natively when its summary is clicked.
-    // Keep the view state aligned with the actual open/closed state, so a
-    // subsequent table sort or filter render cannot reopen a closed picker.
-    const flavorPicker = /** @type {HTMLDetailsElement} */ (typeof document === 'undefined' ? null : document.querySelector?.('[data-collection-flavor-picker]'));
-    flavorPicker?.addEventListener?.('toggle', () => {
-      if (flavorPicker.isConnected === false) return;
-      toggleFlavorPicker(flavorPicker.open);
-    });
+    // Preserve saved-view and live filter values even when native form nodes are reused.
+    if (typeof document !== 'undefined') {
+      const status = state.profileMissing ? 'without' : state.profilePresent ? 'with' : 'all';
+      for (const field of /** @type {Iterable<HTMLInputElement>} */ (document.querySelectorAll?.('[data-flavor-profile-status]') || [])) field.checked = field.value === status;
+      for (const field of /** @type {Iterable<HTMLSelectElement>} */ (document.querySelectorAll?.('[data-flavor-axis]') || [])) {
+        const criterion = (state.flavorCriteria || []).find(item => item.axis === field.dataset.flavorAxis);
+        if (criterion) field.value = String(criterion[field.dataset.flavorPart]);
+      }
+      const addAxis = /** @type {HTMLSelectElement|null} */ (document.getElementById?.('collection-add-flavor-axis'));
+      const addButton = /** @type {HTMLButtonElement|null} */ (document.querySelector?.('[data-act="collection-flavor-add"]'));
+      if (addButton) addButton.disabled = !FLAVOR_AXES.includes(addAxis?.value);
+    }
+
+    // Retain the native table-column picker state across rendering.
     const picker = /** @type {HTMLDetailsElement} */ (typeof document === 'undefined' ? null : document.querySelector?.('.collection-table-columns'));
     picker?.addEventListener?.('toggle', () => {
       if (picker.isConnected === false) return; // Ignore retired render trees.
@@ -628,10 +701,7 @@ export function createHomeView({
   home.confirmRenameView = confirmRenameView;
   home.deleteCurrentView = deleteCurrentView;
   home.addFlavorCriterion = addFlavorCriterion;
-  home.openFlavorFilter = openFlavorFilter;
-  home.resetFlavorDraft = resetFlavorDraft;
-  home.applyFlavorDraft = applyFlavorDraft;
-  home.closeFlavorFilter = closeFlavorFilter;
+  home.closeFilterPanel = closeFilterPanel;
   home.changeFlavorStatus = changeFlavorStatus;
   home.applySavedView = applySavedView;
   home.removeFlavorCriterion = removeFlavorCriterion;

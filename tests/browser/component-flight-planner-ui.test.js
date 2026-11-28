@@ -87,7 +87,7 @@ test(
 );
 
 test(
-  'collection view integrates flavor overlay, saved views header and contextual flight action',
+  'collection view integrates inline flavor panel, saved views header and contextual flight action',
   async () => {
     const collection = structuredClone(base);
     const state = {
@@ -142,16 +142,16 @@ test(
       },
     });
     home();
-    assert.ok((await domElements(html, '[data-collection-flavor-picker]')).length > 0);
-    assert.ok((await domElements(html, '[class="ui-symbol collection-flavor-chevron"]')).length > 0);
+    assert.ok((await domElements(html, '[data-act="toggle-collection-filter-panel"][data-filter-panel="flavor"]')).length > 0);
+    assert.ok((await domElements(html, '[class="ui-symbol collection-filter-panel-chevron"]')).length > 0);
     assert.ok((await domElements(html, '[class="ui-symbol collection-menu-chevron"]')).length > 0);
     await assertDom(html, "[aria-hidden=\"true\"]", {text: "⌄"}, true);
     assert.ok((await domElements(html, '[data-flavor-profile-status]')).length > 0);
     assert.ok((await domElements(html, '[value="with"][data-flavor-profile-status]')).length > 0);
     assert.equal((await domElements(html, 'select[data-flavor-axis="smoky"][data-flavor-part="min"]'))[0].value, '6');
     assert.ok((await domElements(html, '[data-act="collection-flavor-add"]')).length > 0);
-    assert.ok((await domElements(html, '[data-act="collection-flavor-apply"]')).length > 0);
-    assert.ok((await domElements(html, '[data-act="collection-flavor-open"]')).length > 0);
+    assert.equal((await domElements(html, '[data-act="collection-flavor-apply"]')).length, 0);
+    assert.equal((await domElements(html, '.collection-filter-panel[hidden]')).length, 2);
     await assertDom(html, ".collection-flavor-filter", {}, true);
     assert.ok((await domElements(html, '[id="collection-saved-views"]')).length > 0);
     assert.ok((await domElements(html, '[data-act="collection-view-save"]')).length > 0);
