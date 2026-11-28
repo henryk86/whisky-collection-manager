@@ -240,7 +240,7 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
     assert.equal(await cards.count(), 3);
     for (const theme of ['light', 'dark']) {
       if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('header [data-act="toggle-theme"]').click();
-      for (const width of [320, 390, 768, 1440]) {
+      for (const width of [320, 390, 768, 1024, 1440, 1920]) {
         await page.setViewportSize({width, height: 900});
         assert.equal((await flavorToggle.boundingBox()).height, (await tagToggle.boundingBox()).height);
         let previous;
@@ -254,9 +254,17 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
             const rect = element.getBoundingClientRect();
             const style = getComputedStyle(element);
             const head = element.querySelector('.collection-filter-panel-head').getBoundingClientRect();
-            return {x: rect.x, width: rect.width, height: rect.height, bottom: rect.bottom, headerHeight: head.height, padding: style.padding, border: style.border, background: style.backgroundColor};
+            const parent = element.parentElement;
+            const parentStyle = getComputedStyle(parent);
+            const available = parent.clientWidth - parseFloat(parentStyle.paddingLeft) - parseFloat(parentStyle.paddingRight);
+            return {x: rect.x, width: rect.width, available, height: rect.height, bottom: rect.bottom, headerHeight: head.height, padding: style.padding, border: style.border, background: style.backgroundColor};
           });
           assert.ok(layout.x >= 0 && layout.x + layout.width <= width + 1);
+          assert.ok(Math.abs(layout.width - layout.available) <= 1, `panel fills available space: ${theme}, ${width}px`);
+          if (width >= 1440) {
+            const fields = await panel.locator('.collection-tag-controls > .form-field, .collection-flavor-add').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().width));
+            assert.ok(fields.length && fields.every(fieldWidth => fieldWidth < layout.width / 2), `controls remain compact: ${theme}, ${width}px`);
+          }
           assert.ok(layout.bottom <= (await cards.first().boundingBox()).y);
           const overflow = await panel.evaluate(element => ({width: element.clientWidth, scroll: element.scrollWidth, children: [...element.querySelectorAll('*')].filter(child => child.getBoundingClientRect().right > element.getBoundingClientRect().right + 1).map(child => [child.className, child.id, child.getBoundingClientRect().width])}));
           assert.ok(overflow.scroll <= overflow.width + 1, `${theme} ${width}px ${await panel.getAttribute('id')}: ${JSON.stringify(overflow)}`);
@@ -330,6 +338,23 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
     await page.setViewportSize({width: 1440, height: 900});
     await max.press('End');
     assert.equal(await cards.count(), 1);
+    await flavor.locator('#collection-add-flavor-axis').selectOption('fruity');
+    await flavor.locator('[data-act="collection-flavor-add"]').click();
+    const rows = flavor.locator('.collection-flavor-row');
+    const desktopRows = await rows.evaluateAll(elements => elements.map(element => {
+      const rect = element.getBoundingClientRect();
+      return {x: rect.x, y: rect.y, right: rect.right};
+    }));
+    assert.equal(desktopRows.length, 2);
+    assert.ok(Math.abs(desktopRows[0].y - desktopRows[1].y) <= 1 && desktopRows[0].right <= desktopRows[1].x, 'criteria use available horizontal space on desktop');
+    await page.setViewportSize({width: 390, height: 900});
+    const mobileRows = await rows.evaluateAll(elements => elements.map(element => {
+      const rect = element.getBoundingClientRect();
+      return {x: rect.x, y: rect.y, bottom: rect.bottom};
+    }));
+    assert.ok(Math.abs(mobileRows[0].x - mobileRows[1].x) <= 1 && mobileRows[0].bottom <= mobileRows[1].y, 'criteria stack on narrow screens');
+    await rows.nth(1).locator('[data-act="collection-flavor-remove"]').click();
+    await page.setViewportSize({width: 1440, height: 900});
     await tagToggle.click();
     assert.equal(await flavor.isVisible(), false);
     assert.equal(await tags.isVisible(), true);

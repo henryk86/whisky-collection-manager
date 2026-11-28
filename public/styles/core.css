@@ -2303,10 +2303,10 @@ tr.clickable:hover {
 
 .collection-flavor-criteria {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fill,minmax(min(100%,320px),1fr));
   min-width: 0;
-  gap: 5px;
-  justify-items: start;
+  gap: 5px 16px;
+  align-items: center;
 }
 
 .collection-flavor-criteria[hidden] {
@@ -2318,7 +2318,7 @@ tr.clickable:hover {
   grid-template-columns: minmax(65px, 100px) minmax(0, 1fr) 42px auto;
   align-items: center;
   gap: 8px;
-  width: min(100%, 480px);
+  width: 100%;
   border-top: 1px solid var(--line);
   padding-top: 5px;
 }
@@ -2360,7 +2360,7 @@ tr.clickable:hover {
   display: flex;
   gap: 6px;
   align-items: center;
-  width: min(100%, 480px);
+  width: 100%;
 }
 
 .collection-flavor-add > select {
@@ -2514,7 +2514,8 @@ tr.clickable:hover {
 .collection-filter-panel {
   flex: 1 1 100%;
   min-width: 0;
-  max-width: 740px;
+  width: 100%;
+  box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
@@ -2529,7 +2530,7 @@ tr.clickable:hover {
 
 .collection-tag-controls {
   display: grid;
-  grid-template-columns: repeat(auto-fit,minmax(min(100%,180px), 1fr));
+  grid-template-columns: repeat(auto-fill,minmax(min(100%,200px),1fr));
   gap: 8px;
   width: 100%;
 }
