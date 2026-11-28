@@ -153,7 +153,7 @@ test(
               status: top('#filter-status'),
               completion: top('#filter-completion'),
               toggle: top('.collection-filter-toggle'),
-              view: top('.collection-filter-view'),
+              view: top('.collection-display-switch'),
             }, scroll: document.documentElement.scrollWidth,
           };
         });
@@ -166,13 +166,8 @@ test(
           assert.equal(home.lines, 1, `${width}px: BOTH hero sentences must share ONE line`);
           assert.ok(home.right <= home.heroRight + 1, `${width}px: complete text must remain inside banner`);
         }
-        if (width === 1040) {
-          assert.equal(home.tops.search, home.tops.sort, 'tablet: search and sort share the first row');
-          assert.equal(home.tops.status, home.tops.completion);
-          assert.equal(home.tops.completion, home.tops.toggle);
-          assert.equal(home.tops.toggle, home.tops.view);
-          assert.ok(home.tops.search < home.tops.status, 'tablet: two compact control rows');
-        }
+        assert.ok(home.tops.sort >= home.tops.search && home.tops.sort > home.tops.toggle, 'sort belongs to the results, not the filters');
+        assert.ok(home.tops.view > home.tops.toggle, 'view switch belongs to the results');
         await page.locator('[data-act="toggle-menu"]').click();
         await page.locator('[data-act="goto-help"]').click();
         await page.locator('.help-steps').first().waitFor();
@@ -213,7 +208,7 @@ test(
     await session(async ({page, open}) => {
       await open();
       await openSettingsFromMenu(page);
-      assert.equal(await page.locator('.settings-page .section-nav-item').count(), 4);
+      assert.equal(await page.locator('.settings-page .section-nav-item').count(), 5);
       await page.locator('#established-year').fill('1998');
       await page.locator('.settings-page [data-settings-section="transfer"]').click();
       assert.equal(await page.locator('[data-settings-panel="general"]').isVisible(), false);

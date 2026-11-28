@@ -3,6 +3,7 @@
  * be patched.
  */
 import {fail} from './errors.js';
+import {writableTags} from './tags.js';
 import {requireField} from './validation.js';
 import {WHISKY_TYPES} from './collection.js';
 const fields = [
@@ -31,6 +32,7 @@ const fields = [
   'whiskybaseId',
   'description',
   'completionStatus',
+  'tags',
 ];
 const bottleFields = [
   'inventoryNumber',
@@ -44,6 +46,7 @@ const bottleFields = [
   'openedAt',
   'emptiedAt',
   'comment',
+  'tags',
 ];
 /**
  * Copies only the permitted own properties of an input record.
@@ -66,9 +69,10 @@ function filtered(source, keys) {
  *
  * @param {*} input Input to process.
  * @param {!Object=} old Previously stored bottling fields retained unless explicitly replaced.
+ * @param {import('../../shared/types.js').Collection=} collection Current collection for tag spelling.
  * @return {!Object} Normalized bottling fields merged with existing data where permitted.
  */
-export function normalizeBottling(input, old = {}) {
+export function normalizeBottling(input, old = {}, collection) {
   if (Object.hasOwn(input, 'volumeType')) {
     throw fail(
       'Der Flaschentyp gehört zu einer physischen Flasche, nicht zur Abfüllung',
@@ -79,6 +83,7 @@ export function normalizeBottling(input, old = {}) {
   const value = {
     ...old, ...filtered(input, fields),
   };
+  if (Object.hasOwn(input, 'tags')) value.tags = writableTags(input.tags, collection);
   value.name = requireField(value.name, 'name');
   if (Object.hasOwn(value, 'subtitle')) {
     if (value.subtitle != null && (typeof value.subtitle !== 'string' || value.subtitle.length > 180)) {
@@ -168,9 +173,10 @@ export function normalizeBottling(input, old = {}) {
  *
  * @param {*} input Input to process.
  * @param {!Object=} old Previously stored physical bottle fields retained unless explicitly replaced.
+ * @param {import('../../shared/types.js').Collection=} collection Current collection for tag spelling.
  * @return {!Object} Normalized physical-bottle fields merged with existing data where permitted.
  */
-export function normalizeBottle(input, old = {}) {
+export function normalizeBottle(input, old = {}, collection) {
   if (Object.hasOwn(input, 'labelCode')) {
     throw fail(
       'Nur Inventarnummer verwenden; separates Feld Etikettencode wurde entfernt. Bitte Anwendung aktualisieren.',
@@ -181,6 +187,7 @@ export function normalizeBottle(input, old = {}) {
   const val = {
     ...old, ...filtered(input, bottleFields),
   };
+  if (Object.hasOwn(input, 'tags')) val.tags = writableTags(input.tags, collection);
   // Sensory observations are owned by the bottling, including for legacy PATCH
   // callers.
   delete val.rating;

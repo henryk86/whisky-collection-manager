@@ -932,8 +932,7 @@ test(
       await page.locator('[data-act="back"]').first().click();
       await page.locator('[data-act="toggle-collection-filters"]').click();
       const toolbarHeights = await page.evaluate(() => [
-        '#search', '#filter-status', '#filter-completion', '#filter-sort',
-        '#filter-distillery', '#filter-volume-type', '[data-act="toggle-view"]',
+        '#filter-status', '#filter-completion', '#filter-distillery', '#filter-volume-type', '#filter-rating',
       ].map(selector => Math.round(document.querySelector(`.toolbar ${selector}`).getBoundingClientRect().height)));
       assert.equal(new Set(toolbarHeights).size, 1, `all toolbar elements should match: ${toolbarHeights}`);
       // Phone and narrow Android layouts must not force native selects/inputs

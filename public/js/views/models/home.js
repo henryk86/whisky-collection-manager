@@ -42,6 +42,7 @@ export function createCollectionViewModel(state, selectors, columnSelection) {
     flavorCriteria: state.flavorCriteria,
     profileMissing: state.profileMissing,
     profilePresent: state.profilePresent,
+    tags: state.tags, tagMatch: state.tagMatch, tagScope: state.tagScope, tagsMissing: state.tagsMissing,
     distilleryNames,
   });
   const pageSize = state.pageSize;
@@ -110,6 +111,7 @@ export function createActiveCollectionFilters(state, distilleries) {
       }
     ) : null;
   return [
+    ['search', state.search || null, t('home.filters.searchCollection')],
     [
       'status',
       state.status !== 'all' ? statusText(state.status) : null,
@@ -129,6 +131,8 @@ export function createActiveCollectionFilters(state, distilleries) {
         t('analytics.inventory.samples') : state.volumeType === 'standard' ? t('home.inventory.standardBottles') : null,
       t('home.filters.filterBottleType'),
     ],
+    ['tags', state.tagsMissing ? t('tags.without') : null, t('tags.title')],
+    ...(state.tags || []).map(name => [`tag:${name}`, name, t('tags.title')]),
     ...((state.flavorCriteria || []).map(item => [
       `flavor-axis:${item.axis}`,
       `${t(`flavor.axis.${item.axis}`)} ${item.min}–${item.max}`,

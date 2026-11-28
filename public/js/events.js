@@ -1,4 +1,5 @@
 import {createCollectionActions} from './events/collection-actions.js';
+import {createTagActions} from './events/tag-actions.js';
 import {createBackupActions} from './events/backup-actions.js';
 import {createAnalyticsActions} from './events/analytics-actions.js';
 import {createImportActions} from './events/import-actions.js';
@@ -10,6 +11,8 @@ import {destructiveFooter} from './ui/modal-layout.js';
 import {chooseLanguage, t} from './i18n/index.js';
 import {request} from './api.js';
 import {toast} from './ui/notifications.js';
+import {bindSplitButtons} from './ui/buttons.js';
+import {bindDualRanges} from './ui/dual-range.js';
 import {movePhoto} from './features/photo-order.js';
 import {bindFlightSorting} from './features/flight-order.js';
 import {preserveManualComposition, suggestSingleDistilleryComposition} from './features/forms/composition.js';
@@ -111,8 +114,59 @@ export function bindEvents(
     if (open) /** @type {HTMLElement} */ (drawer.querySelector('[data-act="close-menu"]'))?.focus();
     else button.focus();
   }
+  const pendingCompletion = new Set();
+  /**
+   * Saves only the completion flag, ignoring duplicate or obsolete actions.
+   * @param {string} id Bottling identity captured by the action, not the current selection.
+   * @param {string} status Requested completion status.
+   * @param {boolean=} offerUndo Whether to offer the inverse action on success.
+   * @param {HTMLButtonElement=} button Originating menu item, if invoked from the detail page.
+   * @return {!Promise<void>} Completion of the persisted change and view refresh.
+   */
+  async function setBottlingCompletion(id, status, offerUndo = true, button) {
+    if (!['complete', 'incomplete'].includes(status) || pendingCompletion.has(id)) return;
+    const bottling = state.collection.bottlings.find(entry => entry.id === id);
+    if (!bottling) return;
+    const previous = bottling.completionStatus === 'complete' ? 'complete' : 'incomplete';
+    if (previous === status) return;
+    pendingCompletion.add(id);
+    const group = button?.closest('.ds-split-button');
+    const controls = /** @type {!HTMLButtonElement[]} */ ([...group?.querySelectorAll('button') || []]);
+    const disabled = controls.map(control => control.disabled);
+    const restoreFocus = group?.contains(document.activeElement);
+    controls.forEach(control => {control.disabled = true;});
+    try {
+      const result = await action(() => request(`/api/bottlings/${encodeURIComponent(id)}`, {
+        method: 'PATCH', body: JSON.stringify({completionStatus: status}),
+      }), {scope: 'collection'});
+      if (!result.ok || result.refreshError) return;
+      const message = status === 'complete' ? t('detail.actions.markedComplete') : t('detail.actions.markedIncomplete');
+      toast(message, false, undefined, offerUndo ? {
+        label: t('common.actions.undo'),
+        /**
+         * Reverts the just-saved status if the record still has that value.
+         * @return {!Promise<void>} Completion of the inverse status change, if still applicable.
+         */
+        run: async () => {
+          // An undo refers to the original record and is valid only while
+          // the status still matches the change reported by this toast.
+          const current = state.collection.bottlings.find(entry => entry.id === id);
+          if (current?.completionStatus === status) await setBottlingCompletion(id, previous, false);
+        },
+      } : undefined);
+    } finally {
+      pendingCompletion.delete(id);
+      controls.forEach((control, index) => {control.disabled = disabled[index];});
+      if (restoreFocus && state.page === 'detail' && state.selected === id &&
+          (document.activeElement === document.body || group?.contains(document.activeElement))) {
+        /** @type {HTMLElement} */ (root.querySelector('.ds-split-button [data-split-toggle]'))?.focus();
+      }
+    }
+  }
+
   const handlers = {
     ...createCollectionActions({home, tastingsView}),
+    ...createTagActions({state, modal, action}),
     ...createBackupActions({backup}),
     ...createAnalyticsActions({navigate, state, render}),
     ...createImportActions({externalImport, editors}),
@@ -257,10 +311,13 @@ export function bindEvents(
       if (bottleId) document.getElementById(`bottle-${bottleId}`)?.scrollIntoView({block: 'center', behavior: 'auto'});
     },
     /**
-     * Handles the toggle view interaction.
+     * Sets the explicitly selected collection display mode.
+     * @param {!HTMLElement} button Selected display control.
      */
-    'toggle-view': () => {
-      state.view = state.view === 'cards' ? 'table' : 'cards';
+    'toggle-view': button => {
+      const view = button.dataset.displayView;
+      if (!['cards', 'table'].includes(view) || state.view === view) return;
+      state.view = view;
       saveCollectionViewPreference(state.view);
       render();
     },
@@ -269,6 +326,12 @@ export function bindEvents(
      * @return {*} Delegated completion or result; the event dispatcher does not consume the value.
      */
     'edit-bottling': () => editors.editBottling(),
+    /**
+     * Applies the explicitly selected completion status without opening the editor.
+     * @param {!HTMLButtonElement} button Menu item identifying the record and target status.
+     * @return {!Promise<void>} Completion of the guarded status change.
+     */
+    'set-bottling-completion': button => setBottlingCompletion(button.dataset.id, button.dataset.status, true, button),
     /**
      * Adds a physical bottle to the current bottling.
      * @return {*} Delegated completion or result; the event dispatcher does not consume the value.
@@ -479,18 +542,19 @@ export function bindEvents(
      */
     import: () => settings.importJSON(),
   };
+  bindSplitButtons(root);
+  bindDualRanges(root);
   bindFlightSorting(root, (from, to, after) => tastingsView.reorderFlightMember(from, to, after));
   root.addEventListener('click', async (/** @type {MouseEvent} */ event) => {
     const target = /** @type {Element} */ (event.target);
-    // Treat the flavor and saved-view pickers like anchored menus: clicking
-    // elsewhere closes them without affecting the document layout.
-    for (const picker of /** @type {Iterable<HTMLDetailsElement>} */ (root.querySelectorAll('.collection-saved-menu[open], .collection-flavor-picker[open]'))) {
+    // Close the saved-view menu on outside clicks. Inline filters remain open.
+    for (const picker of /** @type {Iterable<HTMLDetailsElement>} */ (root.querySelectorAll('.collection-saved-menu[open]'))) {
       if (!picker.contains(target)) picker.open = false;
     }
     const mapButton = target.closest?.('[data-map-focus], [data-map-page], [data-map-bottling], [data-map-edit]');
     if (state.page === 'map' && mapButton) {mapView.handleClick(mapButton); return;}
     const overviewButton = target.closest?.(
-      '[data-collection-mode], [data-page-to], [data-act="toggle-collection-filters"], [data-act="collection-sort-column"], [data-act="collection-columns-default"], [data-reset-collection-filter], [data-reset-collection-flavor-axis]');
+      '[data-collection-mode], [data-page-to], [data-act="toggle-collection-filters"], [data-act="toggle-collection-filter-panel"], [data-act="reset-collection-filter-panel"], [data-act="reset-all-collection-filters"], [data-reset-collection-tag], [data-act="collection-tag-choice"], [data-act="collection-tag-without"], [data-act="collection-sort-column"], [data-act="collection-columns-default"], [data-reset-collection-filter], [data-reset-collection-flavor-axis]');
     if (overviewButton && state.page === 'home') {home.handleClick(overviewButton); return;}
     const button = /** @type {(HTMLElement|SVGElement) & {disabled?: boolean}} */ (target.closest('[data-act]'));
     if (!button || button.disabled) {
@@ -743,7 +807,8 @@ export function bindEvents(
     if (state.page === 'map' && target.matches?.('#map-bottling-search, #map-missing-search')) {
       mapView.handleInput(target); return;
     }
-    if (state.page === 'home' && target.id === 'search') {home.handleInput(target); return;}
+    if (state.page === 'home' && target.matches?.('[data-flavor-axis]')) {home.handleChange(target); return;}
+    if (state.page === 'home' && ['search', 'filter-tag-search'].includes(target.id)) {home.handleInput(target); return;}
     if (target.id === 'warehouse-unassigned-wall-search') {
       warehouseView.setUnassignedWallSearch(target.value); return;
     }
@@ -800,10 +865,11 @@ export function bindEvents(
       }
     }
     if (event.key === 'Escape' && state.page === 'home' && !state.modal) {
-      const openPicker = /** @type {HTMLDetailsElement} */ (document.querySelector('.collection-flavor-picker[open], .collection-saved-menu[open]'));
+      const openPicker = /** @type {HTMLDetailsElement} */ (document.querySelector('.collection-saved-menu[open]'));
       if (openPicker) {
         openPicker.open = false; openPicker.querySelector('summary')?.focus(); return;
       }
+      if (home.closeFilterPanel()) {event.preventDefault(); return;}
     }
     if (event.key === 'Escape' && state.modal) {
       modal.closeModal();

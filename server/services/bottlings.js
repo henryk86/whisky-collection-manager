@@ -28,7 +28,7 @@ export function createBottling(input) {
   return change(collection => {
     const timestamp = now();
     const bottling = {
-      ...normalizeBottling(input),
+      ...normalizeBottling(input, {}, collection),
       id: uid(),
       bottles: [],
       tastings: [],
@@ -36,8 +36,9 @@ export function createBottling(input) {
       updatedAt: timestamp,
     };
     checkDistilleries(collection, bottling);
+    collection.bottlings.push(bottling);
     const bottle = {
-      ...normalizeBottle(input.firstBottle || {}),
+      ...normalizeBottle(input.firstBottle || {}, {}, collection),
       id: uid(),
       photos: [],
       files: [],
@@ -49,7 +50,6 @@ export function createBottling(input) {
     }
     markNumber(collection, bottle.inventoryNumber);
     bottling.bottles.push(bottle);
-    collection.bottlings.push(bottling);
     return {
       bottling: bottlingMetadata(bottling), bottle,
     };
@@ -81,7 +81,7 @@ export function updateBottling(id, input) {
         400,
         "api.errors.tastingDataRequiresTasting"
       );
-    const updated = normalizeBottling(input, bottling);
+    const updated = normalizeBottling(input, bottling, collection);
     checkDistilleries(collection, updated);
     Object.assign(bottling, updated, {updatedAt: now(), });
     return bottlingMetadata(bottling);

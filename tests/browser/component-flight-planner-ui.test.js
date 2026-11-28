@@ -87,7 +87,7 @@ test(
 );
 
 test(
-  'collection view integrates flavor overlay, saved views header and contextual flight action',
+  'collection view integrates inline flavor panel, saved views header and contextual flight action',
   async () => {
     const collection = structuredClone(base);
     const state = {
@@ -142,16 +142,23 @@ test(
       },
     });
     home();
-    assert.ok((await domElements(html, '[data-collection-flavor-picker]')).length > 0);
-    assert.ok((await domElements(html, '[class="ui-symbol collection-flavor-chevron"]')).length > 0);
-    assert.ok((await domElements(html, '[class="ui-symbol collection-menu-chevron"]')).length > 0);
+    const filterToggle = '[data-act="toggle-collection-filters"]';
+    const tabs = '[data-act="toggle-collection-filter-panel"]';
+    assert.equal((await domElements(html, `${filterToggle}[aria-expanded="false"][aria-controls="collection-filter-extra"]`)).length, 1);
+    assert.equal((await domElements(html, `${filterToggle} > svg.collection-filter-chevron`)).length, 1);
+    assert.equal((await domElements(html, `#collection-filter-extra ${tabs}`)).length, 3);
+    assert.equal((await domElements(html, `${tabs}[data-filter-panel="general"][aria-pressed="true"][aria-controls="collection-general-filter"]`)).length, 1);
+    assert.equal((await domElements(html, `${tabs}[data-filter-panel="flavor"][aria-pressed="false"][aria-controls="collection-flavor-filter"]`)).length, 1);
+    assert.equal((await domElements(html, `${tabs}[data-filter-panel="tags"][aria-pressed="false"][aria-controls="collection-tag-filter"]`)).length, 1);
+    assert.equal((await domElements(html, `${tabs} svg`)).length, 0);
+    assert.equal((await domElements(html, '#collection-saved-views > summary svg.collection-menu-chevron')).length, 1);
     await assertDom(html, "[aria-hidden=\"true\"]", {text: "⌄"}, true);
     assert.ok((await domElements(html, '[data-flavor-profile-status]')).length > 0);
     assert.ok((await domElements(html, '[value="with"][data-flavor-profile-status]')).length > 0);
-    assert.equal((await domElements(html, 'select[data-flavor-axis="smoky"][data-flavor-part="min"]'))[0].value, '6');
-    assert.ok((await domElements(html, '[data-act="collection-flavor-add"]')).length > 0);
-    assert.ok((await domElements(html, '[data-act="collection-flavor-apply"]')).length > 0);
-    assert.ok((await domElements(html, '[data-act="collection-flavor-open"]')).length > 0);
+    assert.equal((await domElements(html, 'input[type="range"][data-flavor-axis="smoky"][data-flavor-part="min"]'))[0].value, '6');
+    assert.ok((await domElements(html, 'select[id="collection-add-flavor-axis"]')).length > 0);
+    assert.equal((await domElements(html, '[data-act="collection-flavor-apply"]')).length, 0);
+    assert.equal((await domElements(html, '.collection-filter-panel[hidden]')).length, 2);
     await assertDom(html, ".collection-flavor-filter", {}, true);
     assert.ok((await domElements(html, '[id="collection-saved-views"]')).length > 0);
     assert.ok((await domElements(html, '[data-act="collection-view-save"]')).length > 0);

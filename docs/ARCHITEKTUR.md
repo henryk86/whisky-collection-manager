@@ -43,7 +43,7 @@ Die Fachmodule definieren Pfad, Methode, Metadaten und Serviceaufruf gemäß `co
 
 ## Persistenz
 
-- `collection.json`: **Schema 10**, Abfüllungen, physische Flaschen, Fotos/Nachweise als Metadaten, unabhängige `tastings[]`.
+- `collection.json`: **Schema 10**, Abfüllungen, physische Flaschen, Fotos/Nachweise als Metadaten, unabhängige `tastings[]`, optionale `tags: string[]` direkt an Abfüllungen und physischen Flaschen. Der Tag-Katalog wird abgeleitet; globale Änderungen einschließlich gespeicherter Filter erfolgen in einer Collection-Transaktion.
 - `settings.json`, `tastingFlights.json`, `distilleries.json`: jeweils **Schema 1**; `externalTastings.json`: **Schema 2**. Sammlungseinstellungen, externe Verkostungen, Flights und Destillerien liegen in getrennten Dateien. Die API und der JSON-Export führen die fünf Dateien zu einer vollständigen Sammlung zusammen.
 - `warehouse.json`: **Schema 1**, Räume, Möbel, Fächer und Zuweisungen anhand stabiler IDs; getrennt von der Sammlung.
 - `user.json`: optionale Login- und Kontenverwaltung; nicht im Repository veröffentlichen.

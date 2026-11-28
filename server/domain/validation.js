@@ -5,6 +5,7 @@ import {validateAdjustmentValues as validatePhotoAdjustments}
  * access.
  */
 import {assert} from './errors.js';
+import {validateStoredTags} from './tags.js';
 import {allBottles, WHISKY_TYPES} from './collection.js';
 import {normalizeTastingRecord} from '../../shared/tasting-records.js';
 import {normalizeStandaloneTasting} from '../../shared/standalone-tastings.js';
@@ -174,6 +175,7 @@ export function validate(collection) {
       400,
       "api.errors.invalidBottling"
     );
+    validateStoredTags(bottling.tags);
     assert(!bottlingIds.has(bottling.id), 'Doppelte Abfüllungs-ID', 400, "api.errors.duplicateBottlingID");
     assert(
       Array.isArray(bottling.bottles),
@@ -434,6 +436,7 @@ export function validate(collection) {
       400,
       "api.errors.invalidNestedBottle"
     );
+    validateStoredTags(bottle.tags);
     assert(!bottleIds.has(bottle.id), 'Doppelte Flaschen-ID', 400, "api.errors.duplicateBottleID");
     assert(
       ['closed', 'open', 'empty'].includes(bottle.status),

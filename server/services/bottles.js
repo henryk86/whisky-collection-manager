@@ -49,7 +49,7 @@ export function createBottle(input) {
       throw fail('Abfüllung nicht gefunden', 404, "api.errors.bottlingNotFound");
     }
     const bottle = {
-      ...normalizeBottle(input),
+      ...normalizeBottle(input, {}, collection),
       id: uid(),
       photos: [],
       files: [],
@@ -75,7 +75,7 @@ export function createBottle(input) {
 export function updateBottle(id, input) {
   return change(collection => {
     const {bottle} = requireBottle(collection, id);
-    const next = normalizeBottle(input, bottle);
+    const next = normalizeBottle(input, bottle, collection);
     if (next.inventoryNumber !== bottle.inventoryNumber) {
       markNumber(collection, next.inventoryNumber);
     }

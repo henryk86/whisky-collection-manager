@@ -43,6 +43,7 @@ Der Browser kann bei `POST`, `PUT`, `PATCH` und `DELETE` den optionalen Header `
 | DELETE | `/api/bottlings/:id` | Nur ohne enthaltene Flaschen möglich |
 | POST | `/api/bottles` | Neue physische Flasche, Status 201 |
 | PATCH | `/api/bottles/:id` | Aktualisierte Flasche |
+| PATCH | `/api/tags` | Globales Umbenennen, Zusammenführen oder Löschen eines Tags |
 | DELETE | `/api/bottles/:id` | Flasche entfernt; Inventarnummer bleibt im Verlauf (kein Auto-Vorschlag), darf manuell erneut vergeben werden, wenn frei |
 | POST | `/api/bottles/:id/photos` | Foto angehängt, Status 201 |
 | PUT | `/api/bottles/:id/photos/order` | Reihenfolge als `{ "photoIds": ["uuid", ...] }`; exakt dieselben Foto-IDs erforderlich |
@@ -64,6 +65,10 @@ Der Browser kann bei `POST`, `PUT`, `PATCH` und `DELETE` den optionalen Header `
 | POST | `/api/import/json` | Ersetzt Sammlung, erhält reservierte Nummern; Bilder und Nachweise separat |
 
 ### Eigenständige Verkostungen je Abfüllung
+
+Abfüllungen und physische Flaschen unterstützen optional `tags: ["Rarität", "Geschenk"]` in ihren POST-/PATCH-Daten. Ein PATCH ohne `tags` erhält die bisherigen Zuordnungen; `tags: []` entfernt alle Tags der betreffenden Entität. Maximal 30 Tags mit je 60 Zeichen werden akzeptiert. Namen werden getrimmt, Unicode-normalisiert und ohne Beachtung der Groß-/Kleinschreibung verglichen. Vorhandene Schreibweisen werden wiederverwendet. Es gibt keine separate Tag-Entität.
+
+`PATCH /api/tags` mit `{ "oldName": "Geschenk", "newName": "Geschenkidee" }` benennt alle Zuordnungen und gespeicherten Filter gemeinsam um; ein vorhandener Zielname führt die Tags zusammen. `newName: null` entfernt die Zuordnungen und den Namen aus gespeicherten Filtern. Die Änderung erfolgt in einer Collection-Transaktion und unterstützt Resource-Deltas.
 
 Eine Abfüllung kann 0–n unabhängige Verkostungen in `bottlings[].tastings[]`
 führen (`schemaVersion: 10`). Dieses Array ist Pflicht; historische

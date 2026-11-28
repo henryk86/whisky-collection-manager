@@ -31,6 +31,7 @@ export const themeMoonIcon = renderTemplate('themeIcon2');
  * Consistent edit/delete icons for bottlings, physical bottles and attachments.
  */
 export const editIcon = renderTemplate('actionIcon');
+export const tagIcon = renderTemplate('tagIcon');
 
 export const locationIcon = renderTemplate('actionIcon2');
 

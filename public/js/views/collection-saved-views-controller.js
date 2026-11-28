@@ -45,6 +45,7 @@ export function createSavedViewsController({state, columnSelection, refresh, hom
         flavorCriteria: normalizeFlavorCriteria(state.flavorCriteria || []),
         profileMissing: !!state.profileMissing,
         profilePresent: !!state.profilePresent,
+        tags: [...(state.tags || [])], tagMatch: state.tagMatch || 'all', tagScope: state.tagScope || 'both', tagsMissing: !!state.tagsMissing,
       },
       display: {
         sort: state.sort, view: state.view, mode: state.overviewMode,
@@ -186,6 +187,7 @@ export function createSavedViewsController({state, columnSelection, refresh, hom
     state.flavorCriteria = normalizeFlavorCriteria(item.filters.flavorCriteria);
     state.profileMissing = !!item.filters.profileMissing;
     state.profilePresent = !!item.filters.profilePresent;
+    state.tags = [...(item.filters.tags || [])]; state.tagMatch = item.filters.tagMatch || 'all'; state.tagScope = item.filters.tagScope || 'both'; state.tagsMissing = !!item.filters.tagsMissing;
     state.sort = item.display.sort;
     state.view = item.display.view;
     state.overviewMode = item.display.mode;
@@ -205,6 +207,7 @@ export function createSavedViewsController({state, columnSelection, refresh, hom
       'volumeType']) state[field] = 'all';
     state.search = ''; state.sort = 'name'; state.flavorCriteria = [];
     state.profileMissing = false; state.profilePresent = false;
+    state.tags = []; state.tagMatch = 'all'; state.tagScope = 'both'; state.tagsMissing = false;
     state.activeSavedViewId = null; state.pageNumber = 1;
     home();
   }
@@ -220,6 +223,7 @@ export function createSavedViewsController({state, columnSelection, refresh, hom
     return JSON.stringify(current.filters) !==
       JSON.stringify({
         ...saved.filters, profilePresent: !!saved.filters.profilePresent,
+        tags: saved.filters.tags || [], tagMatch: saved.filters.tagMatch || 'all', tagScope: saved.filters.tagScope || 'both', tagsMissing: !!saved.filters.tagsMissing,
       }) ||
       JSON.stringify(current.display) !== JSON.stringify(saved.display);
   }

@@ -8,6 +8,8 @@ import {displayedTastingRating, latestTasting, sortedTastings}
 import {normalizeFlavorCriteria}
   from '../../../shared/collection-saved-views.js';
 
+import {entryTags, matchesTags} from '../../../shared/collection-tags.js';
+
 export const OVERVIEW_MODES = Object.freeze(['bottlings', 'bottles']);
 
 /**
@@ -67,6 +69,7 @@ function matchingBottlingText(bottling, distilleryNames) {
     bottling.bottler,
     bottling.brand,
     whiskyTypeName(bottling),
+    ...(bottling.tags || []),
   ];
 }
 
@@ -84,6 +87,7 @@ function matchingBottleText(bottle) {
     bottle.volumeMl,
     bottle.purchaseDate,
     bottle.merchant,
+    ...(bottle.tags || []),
   ];
 }
 
@@ -163,6 +167,8 @@ function compareEntries(left, right, sort, distilleryNames) {
   const a = left.bottling;
   const b = right.bottling;
   switch (sort) {
+    case 'tagsAsc':
+    case 'tagsDesc': return comparePresent(entryTags(a, left.bottle).map(tag => tag.name).sort().join(' · ') || null, entryTags(b, right.bottle).map(tag => tag.name).sort().join(' · ') || null, sort === 'tagsDesc');
     case 'nameDesc': return (b.fullName ?? b.name).localeCompare(a.fullName ?? a.name, 'de');
     case 'inventoryAsc': return comparePresent(left.bottle?.inventoryNumber || null, right.bottle?.inventoryNumber || null);
     case 'inventoryDesc': return comparePresent(left.bottle?.inventoryNumber || null, right.bottle?.inventoryNumber || null, true);
@@ -242,6 +248,10 @@ export function collectionOverviewEntries(collection, {
   flavorCriteria = [],
   profileMissing = false,
   profilePresent = false,
+  tags = [],
+  tagMatch = 'all',
+  tagScope = 'both',
+  tagsMissing = false,
   distilleryNames = () => '',
 } = {}) {
   const needle = String(search).trim().toLocaleLowerCase('de');
@@ -258,13 +268,19 @@ export function collectionOverviewEntries(collection, {
       for (const bottle of relatedBottles) {
         if (status !== 'all' && bottle.status !== status) continue;
         if (!isMatchingBottleType(bottle, volumeType)) continue;
+        if (!matchesTags(bottling, bottle, tags, tagMatch, tagScope, tagsMissing)) continue;
         const text = [...common, ...matchingBottleText(bottle)].join(' ').toLocaleLowerCase('de');
         if (text.includes(needle)) entries.push({bottling, bottle});
       }
     } else {
-      const matchingBottles = relatedBottles.filter(bottle =>
+      const eligibleBottles = relatedBottles.filter(bottle =>
         (status === 'all' || bottle.status === status) && isMatchingBottleType(bottle, volumeType));
-      if ((status !== 'all' || volumeType !== 'all') && !matchingBottles.length) continue;
+      if ((status !== 'all' || volumeType !== 'all') && !eligibleBottles.length) continue;
+      const tagActive = tagsMissing || tags.length > 0;
+      const candidates = eligibleBottles.length ? eligibleBottles : [null];
+      if (tagsMissing && !candidates.every(bottle => matchesTags(bottling, bottle, tags, tagMatch, tagScope, true))) continue;
+      const matchingBottles = tagActive && !tagsMissing ? eligibleBottles.filter(bottle => matchesTags(bottling, bottle, tags, tagMatch, tagScope, false)) : eligibleBottles;
+      if (tagActive && !tagsMissing && !matchingBottles.length && (eligibleBottles.length || !matchesTags(bottling, null, tags, tagMatch, tagScope, false))) continue;
       const text = [...common, ...matchingBottles.flatMap(matchingBottleText)].join(' ').toLocaleLowerCase('de');
       if (text.includes(needle)) entries.push({bottling, bottle: null});
     }

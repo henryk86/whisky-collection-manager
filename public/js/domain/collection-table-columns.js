@@ -5,6 +5,7 @@ import {getBrowserStorage} from '../browser-storage.js';
 export const TABLE_COLUMNS = Object.freeze({
   bottlings: Object.freeze([
     {id: 'name', label: 'home.inventory.whisky', asc: 'name', desc: 'nameDesc'},
+    {id: 'tags', label: 'tags.title', asc: 'tagsAsc', desc: 'tagsDesc'},
     {
       id: 'distillery',
       label: 'home.filters.distilleryOrBottler',
@@ -69,6 +70,7 @@ export const TABLE_COLUMNS = Object.freeze({
   ]),
   bottles: Object.freeze([
     {id: 'name', label: 'home.inventory.whisky', asc: 'name', desc: 'nameDesc'},
+    {id: 'tags', label: 'tags.title', asc: 'tagsAsc', desc: 'tagsDesc'},
     {
       id: 'inventory',
       label: 'forms.bottle.title',

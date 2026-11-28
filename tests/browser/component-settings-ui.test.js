@@ -10,6 +10,7 @@ test(
     const state = {
       distillerySearch: 'Port',
       collection: {
+        bottlings: [],
         distilleries: [
           {id: 'a', name: 'Ardbeg'}, {id: 'b', name: 'Port Ellen'},
           {id: 'c', name: 'A <script>alert(1)</script>'},
@@ -35,7 +36,7 @@ test(
   async () => {
     const state = {
       backupUnlocked: false, backupDashboard: null,
-      collection: {distilleries: []}, distillerySearch: '',
+      collection: {distilleries: [], bottlings: []}, distillerySearch: '',
     };
     const view = createSettingsView(state)();
     assert.ok((await domElements(view, 'header[class="section-head ds-page-header settings-heading"]')).length > 0);

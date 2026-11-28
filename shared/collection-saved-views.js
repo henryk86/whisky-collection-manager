@@ -1,10 +1,11 @@
 import {FLAVOR_AXES} from './flavor-profile.js';
+import {normalizeTags} from './collection-tags.js';
 
 /** @typedef {{axis: string, min: number, max: number}} FlavorCriterion */
 /**
  * Collection filter and display state stored by a saved view.
  * @typedef {Object} SavedViewConfig
- * @property {{search: string, status: string, completion: string, distillery: string, rating: string, volumeType: string, flavorCriteria: FlavorCriterion[], profileMissing: boolean, profilePresent?: boolean}} filters
+ * @property {{search: string, status: string, completion: string, distillery: string, rating: string, volumeType: string, flavorCriteria: FlavorCriterion[], profileMissing: boolean, profilePresent?: boolean, tags?: string[], tagMatch?: string, tagScope?: string, tagsMissing?: boolean}} filters
  * @property {{sort: string, view: 'cards'|'table', mode: 'bottlings'|'bottles', columns: {bottlings: string[], bottles: string[]}}} display
  */
 /** @typedef {SavedViewConfig & {id: string, name: string}} SavedView */
@@ -20,6 +21,10 @@ export const VIEW_FILTER_KEYS = Object.freeze([
   'flavorCriteria',
   'profileMissing',
   'profilePresent',
+  'tags',
+  'tagMatch',
+  'tagScope',
+  'tagsMissing',
 ]);
 export const VIEW_DISPLAY_KEYS = Object.freeze(['sort', 'view', 'mode', 'columns']);
 
@@ -72,6 +77,11 @@ export function normalizeSavedViews(input) {
     }
     if (typeof f.profileMissing !== 'boolean' || (f.profilePresent !== undefined && typeof f.profilePresent !== 'boolean') ||
       (f.profileMissing && f.profilePresent)) throw new Error('Invalid profile filter');
+    if ((f.tagMatch !== undefined && !['all', 'any'].includes(f.tagMatch)) ||
+        (f.tagScope !== undefined && !['both', 'bottling', 'bottle'].includes(f.tagScope)) ||
+        (f.tagsMissing !== undefined && typeof f.tagsMissing !== 'boolean') ||
+        (f.tagsMissing && f.tags?.length)) throw Error('Invalid tag filter');
+    const tags = f.tags === undefined ? {} : {tags: normalizeTags(f.tags)};
     if (typeof d.sort !== 'string' || d.sort.length > 80 || !['cards', 'table'].includes(d.view) ||
       !['bottlings', 'bottles'].includes(d.mode) || !d.columns ||
       typeof d.columns !== 'object' || Array.isArray(d.columns) ||
@@ -83,7 +93,7 @@ export function normalizeSavedViews(input) {
       id: item.id,
       name: item.name.trim(),
       filters: {
-        ...f, flavorCriteria: normalizeFlavorCriteria(f.flavorCriteria),
+        ...f, ...tags, flavorCriteria: normalizeFlavorCriteria(f.flavorCriteria),
       },
       display: {
         ...d,

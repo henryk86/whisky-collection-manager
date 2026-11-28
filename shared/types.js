@@ -25,6 +25,7 @@
  * @property {boolean} [purchaseEvidence] User-designated purchase evidence, not independently verified.
  *
  * @typedef {Object} Bottle
+ * @property {string[]} [tags] User labels assigned to this physical bottle.
  * @property {string} id Stable UUID, independent of the inventory number.
  * @property {string} inventoryNumber Printed/scanned identifier; preserve
  * leading zeros.
@@ -62,6 +63,7 @@
  * @property {string} updatedAt ISO timestamp.
  *
  * @typedef {Object} Bottling
+ * @property {string[]} [tags] User labels assigned to this release.
  * @property {string} id
  * @property {string} name
  * @property {string|null} [subtitle] Optional release subtitle, up to 180 characters.

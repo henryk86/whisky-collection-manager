@@ -323,3 +323,288 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   background: var(--ds-color-header-action-hover);
   color: var(--ds-color-header-action-hover-text);
 }
+
+/* A split action keeps the primary button independent of its disclosure. */
+.ds-split-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  position: relative;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.ds-split-button > .btn:first-child {
+  flex: 1 1 auto;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.ds-split-button > .ds-split-toggle {
+  flex: 0 0 auto;
+  margin-inline-start: -1px;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.ds-split-button > .btn:focus-visible,
+.ds-split-button > .btn:hover {
+  z-index: 1;
+}
+
+.ds-split-menu {
+  position: absolute;
+  inset-block-start: calc(100% + 5px);
+  inset-inline-end: 0;
+  width: max-content;
+  max-width: min(290px,calc(100vw - 38px));
+  padding: 6px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 25px var(--ds-color-dropdown-shadow);
+  z-index: 20;
+}
+
+.ds-split-menu[hidden] {
+  display: none;
+}
+
+.ds-split-menu .btn.ds-split-menu-item {
+  width: 100%;
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: start;
+  letter-spacing: normal;
+  border-color: transparent;
+}
+
+/* Free-form labels are distinct from status badges. */
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  margin-block: 8px;
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ds-color-badge-neutral-text);
+  background: var(--ds-color-badge-neutral-background);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.tag-list-compact {
+  gap: 4px 6px;
+  margin-block: 12px 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--ds-color-border);
+}
+
+.tag-list-compact .tag-chip {
+  background: transparent;
+  color: var(--ds-color-text);
+  border-color: var(--ds-color-control-border);
+  font-weight: 400;
+  padding: 2px 7px;
+}
+
+.tag-chip svg {
+  flex: 0 0 12px;
+  width: 12px;
+  height: 12px;
+  margin-inline-end: 3px;
+}
+
+.tag-list-compact .tag-name,
+.tag-list-compact .tag-chip {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tag-draft-chip {
+  gap: 3px;
+  padding: 0 2px 0 8px;
+  border-radius: 12px;
+  color: var(--ds-color-badge-neutral-text);
+}
+
+.tag-draft-chip .tag-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tag-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+}
+
+.tag-remove svg {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  flex-basis: 14px;
+}
+
+.tag-remove:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--ds-color-button-hover-bg);
+}
+
+.tag-remove:focus-visible,
+.tag-suggestion:focus-visible {
+  outline: 2px solid var(--ds-color-accent);
+  outline-offset: 1px;
+}
+
+.tag-remove:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.tag-editor > p,
+.tag-editor > .form-field {
+  margin-block: 8px;
+}
+
+.tag-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 6px;
+  max-height: 180px;
+  overflow: auto;
+  margin-block: 8px;
+  padding: 3px;
+}
+
+.tag-suggestion {
+  min-height: 26px;
+  border-radius: 15px;
+  padding: 3px 9px;
+  background: transparent;
+  color: var(--ds-color-text);
+  font-weight: 400;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.tag-suggestion:hover {
+  background: var(--ds-color-button-hover-bg);
+  border-color: var(--gold);
+}
+
+.tag-suggestion span {
+  min-width: 0;
+}
+
+.tag-management-table th {
+  overflow-wrap: anywhere;
+}
+
+/* Paired native ranges share one track; only their thumbs are painted. */
+.dual-range {
+  --range-thumb-size: 16px;
+  --range-color: var(--gold);
+  position: relative;
+  height: 30px;
+  min-width: 0;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.dual-range-track {
+  position: absolute;
+  inset: 50% calc(var(--range-thumb-size) / 2) auto;
+  height: 4px;
+  transform: translateY(-50%);
+  border-radius: 4px;
+  background: var(--line);
+}
+
+.dual-range-track::after {
+  content: "";
+  position: absolute;
+  inset: 0 calc(100% - var(--range-end)) 0 var(--range-start);
+  border-radius: inherit;
+  background: var(--range-color);
+}
+
+.dual-range[data-dual-range] input[type="range"] {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.dual-range[data-dual-range] input[type="range"]::-webkit-slider-runnable-track {
+  background: transparent;
+}
+
+.dual-range[data-dual-range] input[type="range"]::-moz-range-track {
+  background: transparent;
+}
+
+.dual-range[data-dual-range] input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  width: var(--range-thumb-size);
+  height: var(--range-thumb-size);
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--range-color);
+  box-shadow: 0 0 0 1px var(--range-color);
+}
+
+.dual-range[data-dual-range] input[type="range"]::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--range-thumb-size);
+  height: var(--range-thumb-size);
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--range-color);
+  box-shadow: 0 0 0 1px var(--range-color);
+}
+
+.dual-range[data-dual-range] input[type="range"]:focus {
+  z-index: 1;
+  outline: 0;
+}
+
+.dual-range[data-dual-range] input[type="range"]:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.dual-range[data-dual-range] input[type="range"]:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}

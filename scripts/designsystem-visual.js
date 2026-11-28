@@ -34,6 +34,7 @@ if ((update || capture) && pixels === 'strict') {
 }
 const widths = [390, 768, 1024, 1440];
 const themes = ['light', 'dark'];
+const collectionFilterWidths = [320, ...widths];
 const date = '2026-11-20';
 const snapshotClock = '2026-11-23T12:00:00.000Z';
 // No global screenshot-area tolerance: even a small icon change must be
@@ -59,6 +60,11 @@ const scenarios = [
   ['modal-edit', null, '#bottling-form'],
   ['modal-confirm', null, '#modal-root .ds-modal-footer'],
   ['bottling-long', null, '.bottle-entry-facts'],
+  ['collection-filters-closed', '/', '.collection-filter-primary'],
+  ['collection-filters-general', '/', '#collection-general-filter'],
+  ['collection-filters-flavor', '/', '#collection-flavor-filter'],
+  ['collection-filters-tags', '/', '#collection-tag-filter'],
+  ['collection-filters-combined', '/', '#collection-tag-filter'],
 ];
 
 /** @type {import('node:child_process').ChildProcess|undefined} */
@@ -540,6 +546,82 @@ async function seedFixtures() {
   };
 }
 
+/**
+ * Seeds dedicated collection-filter fixtures after the existing scenarios so their images stay comparable.
+ * @return {Promise<void>} Completion of fixture creation.
+ */
+async function seedCollectionFilters() {
+  const labels = ['Favorit', 'Rarität', 'Eine lange Tag-Bezeichnung für den responsiven Umbruch', 'X'.repeat(60),
+    ...Array.from({length: 16}, (_, i) => `Sammlung ${String(i + 1).padStart(2, '0')}`)];
+  const created = await requestJson(server.base, '/api/bottlings', 'POST', {
+    name: 'Designsystem Filter Fixture', tags: labels,
+    firstBottle: {inventoryNumber: '001236', status: 'closed', tags: ['Geschenk', 'Favorit']},
+  });
+  if (created.status !== 201) throw new Error('Unable to seed collection filter fixture');
+  const tasting = await requestJson(server.base, `/api/bottlings/${created.data.bottling.id}/tastings`, 'POST', {
+    tastedOn: date, rating: 85, flavorProfile: {woody: 4, smoky: 7, cereal: 3, peaty: 5, fruity: 6, floral: 2, medicinal: 1, winey: 2, feinty: 0, sulphury: 0},
+  });
+  if (tasting.status !== 201) throw new Error('Unable to seed collection filter tasting');
+}
+
+/**
+ * Configures the actual filter controls, checking that the intended state was reached before capture.
+ * @param {string} name Filter scenario identifier.
+ * @return {Promise<void>} Completion of filter interactions.
+ */
+async function configureCollectionFilters(name) {
+  await until(`document.querySelector('.whisky-card')`, 'populated collection');
+  if (name === 'collection-filters-closed') {
+    await until(`document.querySelector('[data-act="toggle-collection-filters"]').getAttribute('aria-expanded') === 'false'`, 'closed filters');
+    return;
+  }
+  await evaluate(`document.querySelector('[data-act="toggle-collection-filters"]').click()`);
+  await until(`!document.querySelector('#collection-general-filter').hidden`, 'general filters');
+  if (name === 'collection-filters-general') return;
+  if (name !== 'collection-filters-tags') {
+    await evaluate(`document.querySelector('[data-act="toggle-collection-filter-panel"][data-filter-panel="flavor"]').click()`);
+    await until(`!document.querySelector('#collection-flavor-filter').hidden`, 'flavor filters');
+    await evaluate(`(()=>{
+      document.querySelector('label:has([data-flavor-profile-status][value="with"])').click();
+      for (const [axis, min, max] of [['smoky', 4, 9], ['fruity', 2, 8], ['peaty', 3, 7]]) {
+        const select = document.querySelector('#collection-add-flavor-axis');
+        select.value = axis; select.dispatchEvent(new Event('change', {bubbles: true}));
+        for (const [part, value] of [['min', min], ['max', max]]) {
+          const input = document.querySelector('[data-flavor-axis="' + axis + '"][data-flavor-part="' + part + '"]');
+          input.value = value; input.dispatchEvent(new Event('input', {bubbles: true}));
+          input.dispatchEvent(new Event('change', {bubbles: true}));
+        }
+      }
+    })()`);
+    await until(`document.querySelectorAll('.collection-flavor-row').length === 3 && document.querySelectorAll('.collection-filter-chip').length === 4 && document.querySelectorAll('.whisky-card').length === 1`, 'three active flavor ranges');
+    if (name === 'collection-filters-flavor') return;
+  }
+  await evaluate(`document.querySelector('[data-act="toggle-collection-filter-panel"][data-filter-panel="tags"]').click()`);
+  await until(`!document.querySelector('#collection-tag-filter').hidden && document.querySelectorAll('[data-tag-filter-choice]').length >= 20`, 'large tag catalog');
+  if (name === 'collection-filters-combined') {
+    await evaluate(`document.querySelector('[data-tag-filter-choice][value="' + 'X'.repeat(60) + '"]').click(); document.querySelector('[data-tag-filter-choice][value="Geschenk"]').click()`);
+    await until(`document.querySelectorAll('[data-tag-filter-choice][aria-pressed="true"]').length === 2 && document.querySelectorAll('.collection-filter-chip').length === 6 && document.querySelectorAll('.whisky-card').length === 1`, 'combined filters');
+  }
+}
+
+/**
+ * Validates the visible filter panel and its scrollable tag list at the actual screenshot width.
+ * @return {Promise<void>} Completion of overflow and stacking checks.
+ */
+async function checkCollectionFilterLayout() {
+  const issues = await evaluate(`(()=>{
+    const errors = [];
+    const visible = element => element && element.getClientRects().length > 0;
+    for (const element of document.querySelectorAll('.collection-filter-primary, .collection-filter-section-bar, .collection-filter-panel, .collection-tag-choices, .collection-filter-active')) {
+      if (visible(element) && element.scrollWidth > element.clientWidth + 1) errors.push(element.className + ': horizontal overflow');
+    }
+    const rows = [...document.querySelectorAll('.collection-flavor-row')].filter(visible).map(row => row.getBoundingClientRect());
+    if (rows.some((row, i) => i && row.top < rows[i - 1].bottom - 1)) errors.push('flavor axes must stack vertically');
+    return errors;
+  })()`);
+  if (issues.length) throw new Error(issues.join('; '));
+}
+
 try {
   mkdirSync(ARTIFACTS, {recursive: true});
   if (update) mkdirSync(BASELINES, {recursive: true});
@@ -563,7 +645,7 @@ try {
       description: 'Explicitly approved design-system baseline. Do not rewrite in CI.',
       source: 'corrected Phase-5 UI baseline', browser: browserVersion,
       snapshotClock, timezone: 'Europe/Berlin', locale: 'de-DE',
-      dimensions: {widths, height: 1100, scale: 1}, themes,
+      dimensions: {widths, collectionFilterWidths, height: 1100, scale: 1}, themes,
       scenarios: scenarios.map(([id]) => id),
       note: 'Arial/sans-serif fallback, animation/transition and caret suppression only during capture',
     }, null, 2) + '\n');
@@ -573,6 +655,8 @@ try {
     // Capture the genuinely empty collection before inserting deterministic
     // bottles.
     if (name === 'bottling-partial') fixture = await seedFixtures();
+    if (name === 'collection-filters-closed') await seedCollectionFilters();
+    const collectionFilterScenario = name.startsWith('collection-filters-');
     const routes = fixture ? {
       'bottling-partial': `/?bottling=${fixture.partialId}`,
       'bottling-full': `/?bottling=${fixture.fullId}`,
@@ -595,12 +679,13 @@ try {
     try {
       await render(route, selector, action, name);
       if (name === 'modal-flight-expanded') await expandFlightPlanner();
+      if (collectionFilterScenario) await configureCollectionFilters(name);
     }
     catch (error) {
       problems.push(`${name}: ${error.message}`);
       console.error('FAIL', name, error.message); continue;
     }
-    for (const width of widths) {
+    for (const width of collectionFilterScenario ? collectionFilterWidths : widths) {
       await command('Emulation.setDeviceMetricsOverride', {width, height: 1100, deviceScaleFactor: 1, mobile: false});
       for (const theme of themes) {
         const id = `${name}__${width}__${theme}`;
@@ -608,6 +693,13 @@ try {
           await evaluate(`document.documentElement.dataset.theme=${JSON.stringify(theme)};document.documentElement.style.colorScheme=${JSON.stringify(theme)}`);
           // Let viewport and theme changes reach the renderer before capture.
           await settleCapture();
+          if (collectionFilterScenario) {
+            await checkCollectionFilterLayout();
+            if (width <= 390) {
+              await evaluate(`document.querySelector('.collection-filter-primary').scrollIntoView({block: 'start'})`);
+              await settleCapture();
+            }
+          }
           let captureHeight = 1100;
           if (name === 'modal-flight-expanded') {
             captureHeight = await fitFlightPlanner(width);
@@ -713,6 +805,7 @@ try {
     timezone: 'Europe/Berlin',
     locale: 'de-DE',
     viewportWidths: widths,
+    collectionFilterWidths,
     themes,
     interactionChecks,
     total: results.length,

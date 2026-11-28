@@ -6,7 +6,7 @@ import {availableLanguages, currentLanguage, t} from '../../i18n/index.js';
  * @return {!Object} Prepared presentation data.
  */
 export function createSettingsViewModel(state) {
-  const tabs = [...['general', 'backups', 'transfer', 'distilleries'], ...(state.auth?.canManageUsers ? ['users'] : []),].map(id => ({
+  const tabs = [...['general', 'backups', 'transfer', 'distilleries', 'tags'], ...(state.auth?.canManageUsers ? ['users'] : []),].map(id => ({
     id,
     label: id === 'users' ? t('auth.users') : t(`settings.navigation.${id}`),
   }));

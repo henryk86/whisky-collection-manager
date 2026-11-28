@@ -830,7 +830,7 @@ test(
         return footer.top - pager.bottom;
       });
       assert.ok(footerGap <= 55, `Footer must follow pagination without excessive whitespace (${footerGap}px)`);
-      await page.locator('[data-act="toggle-view"]').click();
+      await page.locator('[data-act="toggle-view"][aria-pressed="false"]').click();
       assert.match(await page.locator('tbody tr').innerText(), /Signatory Vintage/);
       await page.locator('tbody tr').click();
       await page.locator('.detail-heading-meta').waitFor();
@@ -902,7 +902,7 @@ test(
       assert.match(await badges.innerText(), /1 Standardflasche/);
       assert.match(await badges.innerText(), /1 Sample/);
       assert.doesNotMatch(await badges.innerText(), /2 Flaschen/);
-      await page.locator('[data-act="toggle-view"]').click();
+      await page.locator('[data-act="toggle-view"][aria-pressed="false"]').click();
       const tableCounts = page.locator('tbody .inventory-badges');
       assert.match(await tableCounts.innerText(), /1 Standardflasche/);
       assert.match(await tableCounts.innerText(), /1 Sample/);
@@ -1313,9 +1313,9 @@ test(
       assert.match(await page.locator('.whisky-card').innerText(), /Malt 0450/);
       assert.equal(await page.locator('.pagination-summary').innerText(), '1–1 von 1 Abfüllungen');
       await page.locator('#search').fill('');
-      await page.locator('[data-act="toggle-view"]').click();
+      await page.locator('[data-act="toggle-view"][aria-pressed="false"]').click();
       assert.equal(await page.locator('tbody tr').count(), 24, 'table respects the same fixed 24 entries');
-      await page.locator('[data-act="toggle-view"]').click();
+      await page.locator('[data-act="toggle-view"][aria-pressed="false"]').click();
       assert.equal(await page.locator('#pagination-size').inputValue(), '24');
       await page.locator('#pagination-size').selectOption('48');
       assert.equal(await page.locator('.whisky-card').count(), 48);
@@ -1506,6 +1506,7 @@ test(
         await page.locator('.whisky-card').nth(1).waitFor();
         assert.equal(await page.locator('.whisky-card').count(), 2);
       }
+      await page.locator('[data-act="toggle-collection-filters"]').click();
       await page.locator('#filter-status').selectOption('open');
       assert.equal(await page.locator('.whisky-card').count(), 1);
       assert.match(await page.locator('.whisky-card').innerText(), /000702/);
@@ -1514,10 +1515,10 @@ test(
       assert.equal(await page.locator('.whisky-card').count(), 1);
       assert.match(await page.locator('.whisky-card').innerText(), /000701/);
       await page.locator('#search').fill('');
-      await page.locator('[data-act="toggle-view"]').click();
+      await page.locator('[data-act="toggle-view"][aria-pressed="false"]').click();
       assert.equal(await page.locator('tbody tr[data-bottle-id]').count(), 2);
       assert.match(await page.locator('thead').innerText(), /Flasche/i);
-      await page.locator('[data-act="toggle-view"]').click();
+      await page.locator('[data-act="toggle-view"][aria-pressed="false"]').click();
       await page.locator(`.whisky-card[data-bottle-id="${added.data.id}"]`).click();
       await page.waitForSelector(`#bottle-${added.data.id}.scanned-bottle`);
       await page.locator('[data-act="back"]').first().click();
@@ -1582,7 +1583,7 @@ test(
       await page.locator('#filter-status').selectOption('all');
       assert.equal(await page.locator('.whisky-card').count(), 1);
       assert.match(await page.locator('.whisky-card').innerText(), /086001/);
-      await page.locator('[data-act="toggle-view"]').click();
+      await page.locator('[data-act="toggle-view"][aria-pressed="false"]').click();
       assert.equal(await page.locator('tbody tr').count(), 1);
       await page.locator('#filter-distillery').selectOption(second.id);
       assert.match(await page.locator('tbody').innerText(), /086002/);
@@ -1591,12 +1592,10 @@ test(
         const overflow = await page.evaluate(() => document.body.scrollWidth - document.body.getBoundingClientRect().width);
         assert.ok(overflow <= 1, `${width}px: overview quick filters must not overflow`);
         const layout = await page.locator('.collection-filters').evaluate(toolbar => {
-          // The flavor filter is a <summary> on desktop and a modal button
-          // on mobile. Exactly one of those two controls must be visible.
-          const controls = [...toolbar.querySelectorAll('input#search, select, button.btn, .collection-flavor-picker > summary')];
+          // Both advanced filter triggers use the same responsive control.
+          const controls = [...toolbar.querySelectorAll('input#search, select, button.btn')];
           return controls.filter(element => element.getClientRects().length > 0).map(element => ({
-            id: element.id || element.dataset.act ||
-              (element.matches('.collection-flavor-trigger') ? 'collection-flavor-trigger' : ''),
+            id: element.dataset.filterPanel || element.id || element.dataset.act,
             top: element.getBoundingClientRect().top,
             height: element.getBoundingClientRect().height,
           }));
@@ -1604,22 +1603,31 @@ test(
         // Assert the actual controls, not an exact total: future additions
         // must not invalidate an otherwise accessible filter toolbar.
         for (const id of [
-          'search', 'filter-sort', 'filter-status', 'filter-completion',
-          'toggle-collection-filters', 'toggle-view',
+          'search', 'filter-status', 'filter-completion',
+          'toggle-collection-filters',
           'filter-distillery', 'filter-rating', 'filter-volume-type',
         ]) {
           assert.equal(layout.filter(item => item.id === id).length, 1, `${width}px: ${id} is visible exactly once`);
         }
         assert.equal(
-          layout.filter(item => item.id === 'collection-flavor-trigger' || item.id === 'collection-flavor-open').length,
+          layout.filter(item => item.id === 'flavor').length,
           1,
           `${width}px: exactly one flavor filter trigger is visible`
         );
-        assert.ok(layout.every(item => Math.abs(item.height - 44) <= 1),
-          `${width}px: all visible controls including More filters and flavor must be 44px high`);
+        assert.equal(layout.filter(item => item.id === 'tags').length, 1);
+        const primary = layout.filter(item => ['search', 'toggle-collection-filters'].includes(item.id));
+        const sections = layout.filter(item => ['general', 'flavor', 'tags'].includes(item.id));
+        const fields = layout.filter(item => item.id.startsWith('filter-'));
+        assert.ok(primary.every(item => Math.abs(item.height - 44) <= 1));
+        assert.ok(sections.length === 3 && sections.every(item => Math.abs(item.height - 32) <= 1));
+        assert.ok(fields.every(item => Math.abs(item.height - (width <= 767 ? 40 : 36)) <= 1));
+        assert.equal(await page.locator('.collection-filters #filter-sort, .collection-filters [data-act="toggle-view"]').count(), 0);
+        assert.equal(await page.locator('.collection-results-heading #filter-sort').count(), 1);
+        assert.equal(await page.locator('.collection-results-heading [data-act="toggle-view"]').count(), 2);
+        assert.equal(await page.locator('.collection-results-heading [data-display-view="table"]').getAttribute('aria-pressed'), 'true');
+        assert.ok((await page.locator('.collection-results-heading').boundingBox()).y >= (await page.locator('.collection-filters').boundingBox()).y + (await page.locator('.collection-filters').boundingBox()).height - 1);
         if (width === 1366) {
-          assert.equal(layout[0].top, layout[1].top, 'desktop: search and sort share the top row');
-          assert.ok(layout[2].top > layout[0].top, 'desktop: status is on the second row');
+          assert.equal(layout[0].top, layout[1].top, 'desktop: search and filter toggle share a row');
         }
       }
     });
@@ -1781,13 +1789,13 @@ test(
       await open();
       await page.locator('.whisky-card').waitFor();
       assert.equal(await page.locator('.collection-table-wrap').count(), 0);
-      await page.locator('[data-act="toggle-view"]').click();
+      await page.locator('[data-act="toggle-view"][aria-pressed="false"]').click();
       await page.locator('.collection-table-wrap').waitFor();
       assert.equal(await page.evaluate(() => localStorage.getItem('whisky-collection-view')), 'table');
       await page.reload();
       await page.locator('.collection-table-wrap').waitFor();
       assert.equal(await page.locator('.whisky-card').count(), 0, 'reload retains table view');
-      await page.locator('[data-act="toggle-view"]').click();
+      await page.locator('[data-act="toggle-view"][aria-pressed="false"]').click();
       await page.locator('.whisky-card').waitFor();
       assert.equal(await page.evaluate(() => localStorage.getItem('whisky-collection-view')), 'cards');
       await page.reload();
@@ -1809,7 +1817,7 @@ test(
         assert.equal(created.status, 201);
       }
       await open();
-      await page.locator('[data-act="toggle-view"]').click();
+      await page.locator('[data-act="toggle-view"][aria-pressed="false"]').click();
       assert.equal(await page.locator('thead [data-column="rating"]').count(), 1);
       assert.equal(await page.locator('thead [data-column="editing"]').count(), 0);
       // Playwright scrolls the document to bring the summary into view when

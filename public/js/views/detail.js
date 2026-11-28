@@ -1,7 +1,8 @@
 import {hasBottlingDetail} from '../domain/bottling-details.js';
 import {createDetailViewModel} from './models/detail.js';
 import {composeMarkup} from '../ui/render-plan.js';
-import {actionButton} from '../ui/buttons.js';
+import {actionButton, splitActionButton} from '../ui/buttons.js';
+import {directTagList} from '../ui/tags.js';
 import {headingTitle, headerActions, sectionHeader, pageHeader, backNavigation}
   from '../ui/headers.js';
 import {
@@ -54,7 +55,7 @@ const factLabel = label => FACT_KEYS[label] ? t(FACT_KEYS[label]) : label;
 import {
   editIcon, deleteIcon, arrowDownIcon, locationIcon, newBottlingIcon,
   addActionLabel, closeIcon, arrowLeftIcon, arrowRightIcon, gripIcon,
-  sparkleIcon
+  sparkleIcon, successIcon, minusIcon, tagIcon
 } from '../ui/action-icons.js';
 import {glencairnRatingSymbol} from '../ui/glencairn-icon.js';
 import {flavorChart} from '../ui/flavor-profile.js';
@@ -83,6 +84,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
     }
     const {bottling, latest, tastingCount, tastingNotes, physicalBottles, bottleRows, ratingFills, radar, cover,
       facts, originLabel, relatedDistilleries, statusText, description, whiskybaseUrl} = model;
+    const complete = bottling.completionStatus === 'complete';
     const tastingRadar = radar ? flavorChart(radar, {compact: true}) : '';
     const list = composeMarkup(bottleRows.map(({entry, entryPhotos, firstPhoto, storageShelfId, storageName, highlighted}) => {
       const photoGallery =
@@ -142,6 +144,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
         bottleStatusText: bottleStatusText(entry.status),
         badge: entry.volumeType === 'sample' ? renderTemplate('badge') : '',
         bottleSize: entry.volumeMl != null ? renderTemplate('bottleSize', {volumeMl: entry.volumeMl, }) : '',
+        tags: directTagList(entry.tags || [], true),
         actionToolbar: actionToolbar(
           composeMarkup(
             "\n                            ",
@@ -152,13 +155,11 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
               data: {id: entry.id},
             }),
             "\n                            ",
-            actionButton({
-              label: t('common.actions.edit'),
-              action: 'edit-bottle',
-              size: 'small',
-              data: {id: entry.id},
-              icon: editIcon,
-              wrapLabel: true,
+            splitActionButton({
+              id: `bottle-edit-actions-${entry.id}`,
+              label: t('detail.actions.moreEditActions'),
+              primary: {label: t('common.actions.edit'), action: 'edit-bottle', size: 'small', data: {id: entry.id}, icon: editIcon, wrapLabel: true},
+              menu: actionButton({label: t('tags.edit'), action: 'edit-tags', icon: tagIcon, data: {id: entry.id, kind: 'bottle'}, className: 'ds-split-menu-item'}),
             }),
             "\n                            ",
             actionButton({
@@ -286,11 +287,18 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
               title: t('detail.map.showRelatedDistilleries'),
               icon: locationIcon,
               wrapLabel: true,
-            }) : '', "\n    ", actionButton({
-              label: t('common.actions.edit'),
-              action: 'edit-bottling',
-              icon: editIcon,
-              wrapLabel: true,
+            }) : '', "\n    ", splitActionButton({
+              id: 'bottling-edit-actions',
+              label: t('detail.actions.moreEditActions'),
+              primary: {
+                label: t('common.actions.edit'), action: 'edit-bottling', icon: editIcon, wrapLabel: true,
+              },
+              menu: composeMarkup(actionButton({
+                label: complete ? t('detail.actions.markIncomplete') : t('detail.actions.markComplete'),
+                action: 'set-bottling-completion', icon: complete ? minusIcon : successIcon,
+                wrapLabel: true, className: 'ds-split-menu-item',
+                data: {id: bottling.id, status: complete ? 'incomplete' : 'complete'},
+              }), actionButton({label: t('tags.edit'), action: 'edit-tags', icon: tagIcon, data: {id: bottling.id, kind: 'bottling'}, className: 'ds-split-menu-item'})),
             }), "\n    ", actionButton({
               label: t('common.actions.delete'),
               action: 'delete-bottling',
@@ -301,6 +309,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
           {className: 'detail-head-actions'}
         ),
       }),
+      tags: directTagList(bottling.tags || [], false),
       openPhoto: cover ?
         renderTemplate('openPhoto2', {imageUrl: imageUrl(cover), }) : renderTemplate('heroPhoto'),
       panel: panel({

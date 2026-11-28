@@ -7,7 +7,7 @@
 | `npm run check` | JS-Syntax, Imports, Modulgrenzen, Übersetzungen, Dokumentationslinks und Deploymentkonfiguration |
 | `npm test` | Unit- und Integrationstests für Fachregeln, Persistenz, API, Backup, Migration, Negativfälle (ohne Browser) |
 | `npm run test:browser` | Playwright/Chromium: isolierte Komponenten, native DOM-Assertions, Navigation, Formularbedienung, Modals, Fokus, responsive Geometrie, Sprachen, Scroll |
-| `npm run test:visual` | 144 Aufnahmen: Überlauf und Modalinteraktion; PR-CI vergleicht frische Geometrie und Pixel |
+| `npm run test:visual` | 194 Aufnahmen: Überlauf und Modalinteraktion; PR-CI vergleicht frische Geometrie und Pixel |
 | GitHub Actions | Vollständige PR-/Push-Prüfungen mit Screenshots und Differenzbildern als Fehlerartefakte |
 
 UI-Assertions liegen unter `tests/browser/` und verwenden den produktiven DOM-Renderer in Chromium. Sie prüfen native DOM-Eigenschaften, nicht serialisiertes HTML. Reine Fachlogik-, Controller- und ViewModel-Tests unter `tests/unit/` laufen ohne Chromium. Chromium muss erst vor `npm run test:browser` installiert sein. Ein bestandener Unit-Test ersetzt keinen Browserlauf; Screenshots ersetzen keine Interaktionsprüfung. Der eingeschränkte Modus `WHISKY_BROWSER_DOM_ONLY=true` prüft kein echtes Vorwärts-/Rückwärts-/Neuladen im HTTP-Browser. Reale Mobilgeräte, Safari/Firefox, Screenreader, WebGL/GPU und Dauerbetrieb benötigen getrennte Abnahmen.

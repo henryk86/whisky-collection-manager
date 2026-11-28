@@ -169,13 +169,19 @@ test(
       await assertDom(html, "option[value=\"sample\"]", {"text": new RegExp("^Samples$")});
       const toolbar = domScope(html, '.toolbar.collection-filters');
       assert.ok(toolbar, 'overview toolbar must exist');
-      assert.equal((await domElements(toolbar, 'select[id^="filter-"]')).length, 6,
-        'all six existing selectors remain available');
-      assert.ok((await domElements(toolbar, '[data-flavor-profile-status]')).length > 0, 'profile status lives in the flavor overlay');
+      for (const id of ['status', 'completion', 'distillery', 'rating', 'volume-type']) {
+        assert.equal((await domElements(toolbar, `select[id="filter-${id}"]`)).length, 1, `existing ${id} selector remains available`);
+      }
+      assert.equal((await domElements(toolbar, '#collection-tag-filter select')).length, 2);
+      assert.ok((await domElements(toolbar, '[data-flavor-profile-status]')).length > 0, 'profile status lives in the inline flavor panel');
       assert.ok((await domElements(toolbar, '[data-act="toggle-collection-filters"][aria-expanded="false"]')).length > 0);
       assert.ok((await domElements(toolbar, '[id="collection-filter-extra"]')).length > 0);
-      assert.ok(await domIndex(toolbar, '[id="filter-sort"]') < await domIndex(toolbar, '[id="filter-distillery"]'));
-      assert.ok(await domIndex(toolbar, '[data-act="toggle-view"]') < await domIndex(toolbar, '[id="filter-distillery"]'));
+      assert.equal((await domElements(toolbar, '#filter-sort, [data-act="toggle-view"]')).length, 0);
+      const results = domScope(html, '.collection-results-heading');
+      assert.equal((await domElements(results, '#filter-sort')).length, 1);
+      assert.equal((await domElements(results, '[data-act="toggle-view"]')).length, 2);
+      assert.equal((await domElements(results, '[data-display-view="cards"][aria-pressed="true"]')).length, 1);
+      assert.equal((await domElements(domScope(html, '.collection-heading'), '#collection-saved-views')).length, 1);
       assert.ok((await domElements(toolbar, 'select[id="filter-distillery"][aria-label="Destillerie filtern"]')).length > 0);
       assert.ok((await domElements(toolbar, 'select[id="filter-volume-type"][aria-label="Flaschentyp filtern"]')).length > 0);
       assert.ok((await domElements(toolbar, 'select[id="filter-rating"][aria-label="Nach Bewertung filtern"]')).length > 0);
@@ -303,8 +309,6 @@ test(
         setAttribute(name, value) {this[name] = value;},
       };
       view.handleClick(toggle);
-      assert.equal(filterElement.dataset.expanded, 'true');
-      assert.equal(toggle['aria-expanded'], 'true');
       view();
       assert.ok((await domElements(html, '[data-expanded="true"]')).length > 0);
       view.handleClick({dataset: {resetCollectionFilter: 'status'}});

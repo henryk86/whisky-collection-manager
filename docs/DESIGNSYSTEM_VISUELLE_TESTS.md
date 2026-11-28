@@ -9,10 +9,18 @@ npm run test:visual:strict  # optionaler Vergleich mit historischen Baselines
 npm run visual:update       # nur lokal, für den optionalen historischen Vergleich
 ```
 
-Die visuelle Suite erzeugt 144 Aufnahmen (18 Zustände × vier Breiten
-390/768/1024/1440 px × Hell-/Dunkelmodus) mit festen Testdaten,
+Die visuelle Suite erzeugt 194 Aufnahmen (18 bisherige Zustände × vier Breiten
+390/768/1024/1440 px sowie fünf Sammlungsfilter-Zustände × fünf Breiten
+320/390/768/1024/1440 px, jeweils im Hell- und Dunkelmodus) mit festen Testdaten,
 Browserzeit, Locale, Fonts und deaktivierten Animationen. Sie prüft Überlauf,
 Modal-Fokus, Tab-Falle, Escape, verschachtelte Formulare und Hintergrundscroll.
+Die Sammlungsfilter-Szenarien erfassen die geschlossene Steuerung, Allgemein,
+Geschmack mit drei aktiven Wertebereichen, Tags mit langen Bezeichnungen und
+zahlreichen Einträgen sowie die Kombination von Geschmacks- und Tag-Filtern.
+Sie prüfen zusätzlich den horizontalen Überlauf innerhalb der Filtersteuerung
+und die vertikale Anordnung der Geschmacksachsen. Die neuen Szenarien werden
+über die reguläre PR-Freigabe geprüft; historische lokale Referenzen bleiben
+unverändert.
 Der zusätzliche Zustand `modal-flight-expanded` öffnet sämtliche Fassgruppen
 und Untertypen über die echten Bedienelemente, aktiviert die Altersspanne und
 harte Filter und erfasst den vollständigen Dialog mit bedarfsgerechter Höhe.

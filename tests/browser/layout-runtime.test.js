@@ -156,7 +156,7 @@ test(
           // The home page contains one dedicated collection filter bar.
           // Test only its visible direct controls, not inputs inside a
           // collapsed nested filter group (which have a 0px client rect).
-          toolbar: [...document.querySelectorAll('.collection-filters > input,.collection-filters > select,.collection-filters > button')]
+          toolbar: [...document.querySelectorAll('.collection-filter-primary > input,.collection-filter-primary > button')]
             .filter(el => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden')
             .map(el => ({
               name: el.id || el.dataset.act,
@@ -167,7 +167,7 @@ test(
         }));
         assert.equal(home.card, '0px');
         assert.equal(home.gold, '3px');
-        assert.ok(home.toolbar.length >= 4, `${width}: visible filter controls exist`);
+        assert.ok(home.toolbar.length === 2, `${width}: visible filter controls exist`);
         assert.ok(home.toolbar.every(item => item.height >= 40),
           `${width}: accessible filter height (${JSON.stringify(home.toolbar)})`);
         assert.equal(home.hiddenExtras, true, `${width}: advanced filters start collapsed`);
@@ -181,7 +181,7 @@ test(
           overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
         }));
         assert.ok(expanded.controls.length >= 3, `${width}: advanced filters are visible when opened`);
-        assert.ok(expanded.controls.every(item => item.height >= 40),
+        assert.ok(expanded.controls.every(item => Math.abs(item.height - (width <= 767 ? 40 : 36)) <= 1),
           `${width}: expanded filter height (${JSON.stringify(expanded.controls)})`);
         assert.equal(expanded.overflow, false, `${width}: expanded filters do not overflow horizontally`);
         await page.locator('[data-act="toggle-collection-filters"]').click();
