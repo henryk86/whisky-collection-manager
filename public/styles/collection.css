@@ -95,8 +95,10 @@
   justify-content: center;
   align-items: center;
   gap: 9px;
+  box-sizing: border-box;
+  height: 42px;
   min-height: 42px;
-  padding: 9px 15px;
+  padding: 0 15px;
   border: 1px solid var(--line);
   border-radius: 2px;
   background: var(--paper);

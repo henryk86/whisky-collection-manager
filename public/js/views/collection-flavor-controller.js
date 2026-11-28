@@ -85,7 +85,6 @@ export function createCollectionFlavorController({state, applyFilters}) {
               t: t(`flavor.axis.${axis}`),
             }
           ))),
-          add: t('collection.flavor.add'),
         }) : '',
     });
   }
@@ -98,9 +97,11 @@ export function createCollectionFlavorController({state, applyFilters}) {
     return renderTemplate('collectionFlavorEditor', {flavorEditorContent: flavorEditorContent(), });
   }
 
-  /** Adds the selected unused flavor axis and applies the filter immediately. */
-  function addFlavorCriterion() {
-    const axis = /** @type {HTMLSelectElement|null} */ (document.querySelector('#collection-add-flavor-axis'))?.value;
+  /**
+   * Adds the selected unused flavor axis and applies the filter immediately.
+   * @param {string} axis Selected flavor axis.
+   */
+  function addFlavorCriterion(axis) {
     if (!FLAVOR_AXES.includes(axis) || state.profileMissing || (state.flavorCriteria || []).some(item => item.axis === axis)) return;
     state.flavorCriteria = [...(state.flavorCriteria || []), {axis, min: 0, max: 10}];
     applyFilters(`[data-flavor-axis="${axis}"][data-flavor-part="min"]`);

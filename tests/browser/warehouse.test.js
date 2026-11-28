@@ -1308,7 +1308,7 @@ test(
     await session(async ({page, open}) => {
       await open({query: '?lang=en'});
       await page.locator('html[lang="en"]').waitFor();
-      const view = page.locator('[data-act="toggle-view"]');
+      const view = page.locator('[data-act="toggle-view"][aria-pressed="false"]');
       await view.waitFor();
       assert.match((await view.innerText()).trim(), /Table/);
       await view.click();

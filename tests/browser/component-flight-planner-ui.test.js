@@ -149,7 +149,7 @@ test(
     assert.ok((await domElements(html, '[data-flavor-profile-status]')).length > 0);
     assert.ok((await domElements(html, '[value="with"][data-flavor-profile-status]')).length > 0);
     assert.equal((await domElements(html, 'input[type="range"][data-flavor-axis="smoky"][data-flavor-part="min"]'))[0].value, '6');
-    assert.ok((await domElements(html, '[data-act="collection-flavor-add"]')).length > 0);
+    assert.ok((await domElements(html, 'select[id="collection-add-flavor-axis"]')).length > 0);
     assert.equal((await domElements(html, '[data-act="collection-flavor-apply"]')).length, 0);
     assert.equal((await domElements(html, '.collection-filter-panel[hidden]')).length, 2);
     await assertDom(html, ".collection-flavor-filter", {}, true);

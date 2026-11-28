@@ -111,6 +111,7 @@ export function createActiveCollectionFilters(state, distilleries) {
       }
     ) : null;
   return [
+    ['search', state.search || null, t('home.filters.searchCollection')],
     [
       'status',
       state.status !== 'all' ? statusText(state.status) : null,

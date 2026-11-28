@@ -311,10 +311,13 @@ export function bindEvents(
       if (bottleId) document.getElementById(`bottle-${bottleId}`)?.scrollIntoView({block: 'center', behavior: 'auto'});
     },
     /**
-     * Handles the toggle view interaction.
+     * Sets the explicitly selected collection display mode.
+     * @param {!HTMLElement} button Selected display control.
      */
-    'toggle-view': () => {
-      state.view = state.view === 'cards' ? 'table' : 'cards';
+    'toggle-view': button => {
+      const view = button.dataset.displayView;
+      if (!['cards', 'table'].includes(view) || state.view === view) return;
+      state.view = view;
       saveCollectionViewPreference(state.view);
       render();
     },
@@ -551,7 +554,7 @@ export function bindEvents(
     const mapButton = target.closest?.('[data-map-focus], [data-map-page], [data-map-bottling], [data-map-edit]');
     if (state.page === 'map' && mapButton) {mapView.handleClick(mapButton); return;}
     const overviewButton = target.closest?.(
-      '[data-collection-mode], [data-page-to], [data-act="toggle-collection-filters"], [data-act="toggle-collection-filter-panel"], [data-act="close-collection-filter-panel"], [data-act="reset-collection-filter-panel"], [data-reset-collection-tag], [data-act="collection-tag-choice"], [data-act="collection-tag-without"], [data-act="collection-sort-column"], [data-act="collection-columns-default"], [data-reset-collection-filter], [data-reset-collection-flavor-axis]');
+      '[data-collection-mode], [data-page-to], [data-act="toggle-collection-filters"], [data-act="toggle-collection-filter-panel"], [data-act="reset-collection-filter-panel"], [data-act="reset-all-collection-filters"], [data-reset-collection-tag], [data-act="collection-tag-choice"], [data-act="collection-tag-without"], [data-act="collection-sort-column"], [data-act="collection-columns-default"], [data-reset-collection-filter], [data-reset-collection-flavor-axis]');
     if (overviewButton && state.page === 'home') {home.handleClick(overviewButton); return;}
     const button = /** @type {(HTMLElement|SVGElement) & {disabled?: boolean}} */ (target.closest('[data-act]'));
     if (!button || button.disabled) {

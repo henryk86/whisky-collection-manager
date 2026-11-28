@@ -51,12 +51,6 @@ export function createCollectionActions({home, tastingsView}) {
     'collection-view-apply': button => home.applySavedView(button.dataset.id),
 
     /**
-     * Adds another sensory filter criterion.
-     * @return {*} Delegated completion or result; the event dispatcher does not consume the value.
-     */
-    'collection-flavor-add': () => home.addFlavorCriterion(),
-
-    /**
      * Removes the active criterion for the selected sensory axis.
      * @param {!HTMLElement} button Action element carrying data-axis.
      * @return {*} Delegated completion or result; the event dispatcher does not consume the value.

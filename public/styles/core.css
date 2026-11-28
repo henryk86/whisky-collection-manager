@@ -457,16 +457,6 @@ h3 {
   max-width: 170px;
 }
 
-/* The view switch is a full-height toolbar control, not a small action
-   button. */
-.toolbar [data-act="toggle-view"] {
-  height: 44px;
-  min-height: 44px;
-  padding: 0 12px;
-  white-space: nowrap;
-  flex: 0 0 auto;
-}
-
 .grid {
   display: grid;
   grid-template-columns: repeat(4,minmax(0,1fr));
@@ -1263,10 +1253,9 @@ tr.clickable:hover {
     grid-column: 1 / -1;
   }
 
-  /* Native iOS search/select controls and the view switch share one height. */
+  /* Native iOS search/select controls share one height. */
   .toolbar input[type="search"],
-  .toolbar select,
-  .toolbar [data-act="toggle-view"] {
+  .toolbar select {
     box-sizing: border-box;
     height: 44px;
     min-height: 44px;
@@ -1575,17 +1564,29 @@ tr.clickable:hover {
 /* Collection filters: compact primary controls with collapsible advanced
    filters. Width-dependent placement never changes the actual filter values. */
 .collection-filters {
-  display: grid;
-  grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(150px,190px);
-  gap: 9px;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 8px;
+  padding: 0 0 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  margin: 16px 0 12px;
+}
+
+.collection-filter-primary {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 8px;
 }
 
 .collection-filters #search,
 .collection-filters select,
 .collection-filters button.btn {
   box-sizing: border-box;
-  width: 100%;
   height: 44px;
   min-height: 44px;
   max-height: 44px;
@@ -1598,52 +1599,15 @@ tr.clickable:hover {
 }
 
 .collection-filters #search {
-  grid-column: 1 / 4;
-  grid-row: 2;
-}
-
-.collection-filters #filter-sort {
-  grid-column: 4;
-  grid-row: 2;
-}
-
-.collection-filters #filter-status {
-  grid-column: 1;
-  grid-row: 3;
-}
-
-.collection-filters #filter-completion {
-  grid-column: 2;
-  grid-row: 3;
+  flex: 1 1 260px;
+  min-width: 0;
 }
 
 .collection-filters .collection-filter-toggle {
-  grid-column: 3;
-  grid-row: 3;
-  width: 100%;
-  min-width: 0;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: 8px;
-}
-
-.collection-filters .collection-filter-view {
-  grid-column: 4;
-  grid-row: 3;
-  width: 100%;
-  min-width: 0;
-  white-space: nowrap;
-}
-
-.collection-filter-view .ui-symbol {
-  width: 17px;
-  height: 17px;
-  flex: 0 0 17px;
-}
-
-.collection-filter-toggle-mobile {
-  display: none;
+  flex: 0 0 auto;
 }
 
 .collection-filter-icon,
@@ -1666,23 +1630,36 @@ tr.clickable:hover {
 }
 
 .collection-filter-extra {
-  grid-column: 1 / -1;
   display: none;
-  flex-wrap: wrap;
-  gap: 9px;
-  align-items: center;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--paper);
+  min-width: 0;
 }
 
 .collection-filters[data-expanded="true"] .collection-filter-extra {
   display: flex;
 }
 
-.collection-filter-extra select {
-  flex: 0 1 200px;
+.collection-filter-section-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+
+.collection-filter-sections {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
 }
 
 .collection-filter-active {
-  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
@@ -1695,7 +1672,7 @@ tr.clickable:hover {
   align-items: center;
   min-height: 29px;
   padding: 4px 9px;
-  border: 1px solid var(--gold);
+  border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--paper);
   color: var(--ink);
@@ -1712,7 +1689,7 @@ tr.clickable:hover {
 }
 
 .collection-filter-chip:hover {
-  background: color-mix(in srgb,var(--gold) 12%,var(--paper));
+  background: color-mix(in srgb,var(--ink) 8%,var(--paper));
 }
 
 .collection-filter-chip:focus-visible {
@@ -1727,77 +1704,13 @@ tr.clickable:hover {
 }
 
 @media (max-width: 767px) {
-  .collection-filters {
-    grid-template-columns: minmax(0,1fr) minmax(0,1fr) 44px;
-    gap: 8px;
+  .collection-filter-primary {
+    flex-wrap: nowrap;
   }
 
-  .collection-filters #search {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-
-  .collection-filters #filter-sort {
-    grid-column: 2;
-    grid-row: 3;
-  }
-
-  .collection-filters .collection-filter-toggle {
-    grid-column: 1;
-    grid-row: 3;
-    min-width: 0;
-    width: 100%;
-  }
-
-  .collection-filter-toggle-desktop {
-    display: none;
-  }
-
-  .collection-filter-toggle-mobile {
-    display: inline;
-  }
-
-  .collection-filters .collection-filter-view {
-    grid-column: 3;
-    grid-row: 3;
-    width: 44px;
-    min-width: 44px;
-    padding: 0;
-  }
-
-  .collection-filter-view-text {
-    display: none;
-  }
-
-  .collection-filters #filter-status,
-  .collection-filters #filter-completion {
-    display: none;
-    grid-column: 1 / -1;
-  }
-
-  .collection-filters #filter-status {
-    grid-row: 4;
-  }
-
-  .collection-filters #filter-completion {
-    grid-row: 5;
-  }
-
-  .collection-filters[data-expanded="true"] #filter-status,
-  .collection-filters[data-expanded="true"] #filter-completion {
-    display: block;
-  }
-
-  .collection-filter-extra {
-    grid-row: 6;
-  }
-
-  .collection-filter-extra select {
-    flex: 1 1 100%;
-  }
-
-  .collection-filter-active {
-    grid-row: 7;
+  .collection-filter-primary #search {
+    flex: 1 1 0;
+    width: 0;
   }
 }
 
@@ -2045,23 +1958,18 @@ tr.clickable:hover {
 
 /* Collection overview: saved presets occupy one compact header; filters and
    their menus share the existing grid rather than creating full-width cards. */
-.collection-filter-heading {
-  grid-column: 1 / -1;
-  grid-row: 1;
+.collection-heading-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   min-width: 0;
-  min-height: 36px;
-  position: relative;
-  z-index: 12;
 }
 
-.collection-filter-heading-label {
+.collection-filter-active-label {
   font-size: 12px;
-  font-weight: 650;
-  color: var(--ink);
+  color: var(--muted);
 }
 
 .collection-saved-menu {
@@ -2079,7 +1987,9 @@ tr.clickable:hover {
   cursor: pointer;
   list-style: none;
   padding: 7px 10px;
-  min-height: 36px;
+  box-sizing: border-box;
+  height: 42px;
+  min-height: 42px;
   border: 1px solid var(--line);
   border-radius: 2px;
   background: var(--paper);
@@ -2170,22 +2080,7 @@ tr.clickable:hover {
   color: var(--ds-color-action-danger);
 }
 
-.collection-filter-panel-head,
-.collection-filter-panel-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.collection-filter-panel-head {
-  justify-content: space-between;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--line);
-  font-size: 13px;
-}
-
 .collection-filter-panel-reset,
-.collection-filter-panel-close,
 .collection-flavor-remove {
   background: transparent;
   border: 0;
@@ -2197,12 +2092,10 @@ tr.clickable:hover {
 }
 
 .collection-filter-panel-reset:hover,
-.collection-filter-panel-close:hover,
 .collection-flavor-remove:hover {
   color: var(--ink);
 }
 
-.collection-filter-panel-close .ui-symbol,
 .collection-flavor-remove .ui-symbol {
   width: 15px;
   height: 15px;
@@ -2279,13 +2172,13 @@ tr.clickable:hover {
 }
 
 .collection-filter-choice:hover {
-  border-color: var(--gold);
+  border-color: var(--muted);
 }
 
 .collection-filter-choice[aria-pressed="true"],
 .collection-filter-choice-radio input:checked + .collection-filter-choice {
-  border-color: var(--gold);
-  background: color-mix(in srgb,var(--gold) 23%,var(--paper));
+  border-color: var(--muted);
+  background: color-mix(in srgb,var(--ink) 12%,var(--paper));
   color: var(--ink);
   font-weight: 600;
 }
@@ -2303,7 +2196,8 @@ tr.clickable:hover {
 
 .collection-flavor-criteria {
   display: grid;
-  grid-template-columns: repeat(auto-fill,minmax(min(100%,320px),1fr));
+  grid-template-columns: minmax(0, 1fr);
+  width: min(100%, 42rem);
   min-width: 0;
   gap: 5px 16px;
   align-items: center;
@@ -2319,8 +2213,11 @@ tr.clickable:hover {
   align-items: center;
   gap: 8px;
   width: 100%;
-  border-top: 1px solid var(--line);
-  padding-top: 5px;
+  padding-block: 3px;
+}
+
+.collection-flavor-criteria .dual-range {
+  --range-color: var(--muted);
 }
 
 .collection-flavor-axis-name {
@@ -2342,11 +2239,11 @@ tr.clickable:hover {
 }
 
 .collection-filters .collection-filter-panel :is(input[type="search"],select,button.btn) {
-  height: 32px;
-  min-height: 32px;
-  max-height: 32px;
+  height: 36px;
+  min-height: 36px;
+  max-height: 36px;
   padding-block: 0;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 400;
 }
 
@@ -2360,18 +2257,13 @@ tr.clickable:hover {
   display: flex;
   gap: 6px;
   align-items: center;
-  width: 100%;
+  width: fit-content;
+  max-width: 100%;
 }
 
 .collection-flavor-add > select {
   flex: 1 1 145px;
   min-width: 0;
-}
-
-.collection-filters .collection-flavor-add > button.btn {
-  flex: 0 0 auto;
-  width: auto;
-  padding-inline: 10px;
 }
 
 .collection-results-heading {
@@ -2425,16 +2317,18 @@ tr.clickable:hover {
 }
 
 @media (max-width:767px) {
-  .collection-filter-heading {
-    grid-row: 1;
-  }
-
-  .collection-filter-heading-label {
-    font-size: 11px;
+  .collection-heading-actions {
+    width: 100%;
+    justify-content: flex-start;
   }
 
   .collection-saved-menu {
-    max-width: min(70%,300px);
+    max-width: 100%;
+  }
+
+  .collection-saved-dropdown {
+    right: auto;
+    left: 0;
   }
 
   .collection-saved-menu > summary {
@@ -2447,12 +2341,25 @@ tr.clickable:hover {
   }
 
   .collection-results-heading {
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: center;
+    gap: 8px;
   }
 
   .collection-results-actions {
-    width: 100%;
-    justify-content: space-between;
+    display: contents;
+  }
+
+  .collection-results-actions .collection-table-tools,
+  .collection-results-actions .collection-display-controls {
+    grid-column: 1 / -1;
+  }
+
+  .collection-filters .collection-filter-panel :is(input[type="search"],select,button.btn) {
+    height: 40px;
+    min-height: 40px;
+    max-height: 40px;
   }
 
   .collection-flavor-row {
@@ -2487,50 +2394,57 @@ tr.clickable:hover {
 
 /* Shared inline panels expand within the collection toolbar, never over the
    results. */
-.collection-filters .collection-filter-panel-toggle {
-  display: flex;
-  justify-content: space-between;
+.collection-filters .collection-filter-sections button.collection-filter-panel-toggle {
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  flex: 0 1 200px;
+  justify-content: center;
+  height: 32px;
+  min-height: 32px;
+  max-height: 32px;
   padding-inline: 12px;
-  background: var(--paper);
-  border-color: var(--ds-color-flavor-picker-border);
-  color: var(--ink);
-  font-weight: 400;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+  font-weight: 500;
   letter-spacing: normal;
+  cursor: pointer;
 }
 
-.collection-filter-panel-chevron {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 16px;
+.collection-filters .collection-filter-sections button.collection-filter-panel-toggle:hover {
+  background: color-mix(in srgb,var(--ink) 8%,var(--paper));
+  border-color: transparent;
+  color: var(--ink);
 }
 
-.collection-filter-panel-toggle[aria-expanded="true"] .collection-filter-panel-chevron {
-  transform: rotate(180deg);
+.collection-filters .collection-filter-sections button.collection-filter-panel-toggle[aria-pressed="true"] {
+  background: color-mix(in srgb,var(--ink) 12%,var(--paper));
+  color: var(--ink);
+  font-weight: 650;
 }
 
 .collection-filter-panel {
-  flex: 1 1 100%;
   min-width: 0;
-  width: 100%;
-  box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
-  padding: 9px 12px;
-  border: 1px solid var(--line);
-  background: var(--paper);
 }
 
 .collection-filter-panel[hidden] {
   display: none;
 }
 
+.collection-general-filter {
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),220px));
+}
+
+.collection-filters .collection-filter-panel.collection-general-filter > select {
+  width: 100%;
+  max-width: 100%;
+}
+
 .collection-tag-controls {
   display: grid;
-  grid-template-columns: repeat(auto-fill,minmax(min(100%,200px),1fr));
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,200px),220px));
   gap: 8px;
   width: 100%;
 }
@@ -2541,8 +2455,93 @@ tr.clickable:hover {
   padding: 3px;
 }
 
+.collection-display-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.collection-display-controls #filter-sort {
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  height: 38px;
+  min-height: 38px;
+  font-size: 13px;
+  margin: 0;
+}
+
+.collection-display-switch {
+  display: inline-flex;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+
+.collection-display-switch > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.collection-display-switch > button + button {
+  border-inline-start: 1px solid var(--line);
+}
+
+.collection-display-switch > button[aria-pressed="true"] {
+  background: var(--navy-deep);
+  color: var(--ds-color-collection-mode-active-text);
+  font-weight: 650;
+}
+
+.collection-display-switch > button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  z-index: 1;
+}
+
 @media (max-width:767px) {
-  .collection-filters .collection-filter-panel-toggle {
-    flex: 1 1 100%;
+  .collection-display-controls {
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+
+  .collection-display-controls #filter-sort {
+    flex: 1 1 0;
+  }
+
+  .collection-display-switch {
+    flex: 0 0 auto;
+  }
+
+  .collection-display-switch > button {
+    padding-inline: 7px;
+    gap: 4px;
+  }
+}
+
+@media (max-width:359px) {
+  .collection-display-switch > button > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .collection-display-switch > button {
+    min-width: 38px;
   }
 }

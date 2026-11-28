@@ -168,9 +168,9 @@ test('browser: tags are deliberately assigned, reused, displayed, filtered and m
     assert.equal(await filter.locator('#filter-tag-without').getAttribute('aria-pressed'), 'false');
     assert.equal(await filter.locator('#filter-tag-match').inputValue(), 'all');
     assert.equal(await filter.locator('#filter-tag-scope').inputValue(), 'both');
-    await toggle.click();
+    await page.locator('[data-filter-panel="general"][data-act="toggle-collection-filter-panel"]').click();
     assert.equal(await filter.isVisible(), false);
-    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
     await toggle.click();
     await gift.click();
     await page.locator('[data-act="toggle-collection-filters"]').click();
@@ -236,29 +236,42 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
     const flavorToggle = page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="flavor"]');
     const tagToggle = page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="tags"]');
     const more = page.locator('[data-act="toggle-collection-filters"]');
+    assert.equal(await page.locator('#collection-general-filter').isVisible(), false);
+    assert.equal(await page.locator('.collection-filter-primary input, .collection-filter-primary button').count(), 2);
     await more.click();
+    assert.equal(await page.locator('#collection-general-filter').isVisible(), true);
     assert.equal(await cards.count(), 3);
+    await page.locator('#filter-status').selectOption('open');
+    assert.equal(await cards.count(), 0);
+    assert.equal(await more.innerText(), 'Filter (1)');
+    await page.locator('[data-act="reset-collection-filter-panel"][data-filter-panel="general"]').click();
+    assert.equal(await cards.count(), 3);
+    assert.equal(await more.innerText(), 'Filter');
     for (const theme of ['light', 'dark']) {
       if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('header [data-act="toggle-theme"]').click();
       for (const width of [320, 390, 768, 1024, 1440, 1920]) {
         await page.setViewportSize({width, height: 900});
+        const headingHeights = await page.locator('.collection-mode-button,.collection-saved-menu > summary').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().height));
+        assert.equal(new Set(headingHeights).size, 1, 'header controls have equal heights');
         assert.equal((await flavorToggle.boundingBox()).height, (await tagToggle.boundingBox()).height);
+        assert.equal((await flavorToggle.boundingBox()).height, 32);
         let previous;
         for (const [toggle, panel, other] of [[flavorToggle, flavor, tags], [tagToggle, tags, flavor]]) {
           await toggle.click();
           assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
-          assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+          assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
           assert.equal(await other.isVisible(), false);
           assert.equal(await page.locator('#modal-root .dialog').count(), 0);
           const layout = await panel.evaluate(element => {
             const rect = element.getBoundingClientRect();
             const style = getComputedStyle(element);
-            const head = element.querySelector('.collection-filter-panel-head').getBoundingClientRect();
+            const head = element.parentElement.querySelector('.collection-filter-section-bar').getBoundingClientRect();
             const parent = element.parentElement;
             const parentStyle = getComputedStyle(parent);
             const available = parent.clientWidth - parseFloat(parentStyle.paddingLeft) - parseFloat(parentStyle.paddingRight);
             return {x: rect.x, width: rect.width, available, height: rect.height, bottom: rect.bottom, headerHeight: head.height, padding: style.padding, border: style.border, background: style.backgroundColor};
           });
+          assert.equal(await panel.evaluate(element => getComputedStyle(element).borderInlineStartWidth), '0px');
           assert.ok(layout.x >= 0 && layout.x + layout.width <= width + 1);
           assert.ok(Math.abs(layout.width - layout.available) <= 1, `panel fills available space: ${theme}, ${width}px`);
           if (width >= 1440) {
@@ -273,9 +286,9 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
             for (const key of ['x', 'width', 'headerHeight', 'padding', 'border', 'background']) assert.equal(layout[key], previous[key], `${theme} ${width}px: common panel ${key}`);
           }
           previous = layout;
-          await panel.locator('[data-act="close-collection-filter-panel"]').click();
+          await page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="general"]').click();
           assert.equal(await panel.isVisible(), false);
-          assert.equal(await toggle.evaluate(button => document.activeElement === button), true);
+          assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
         }
       }
     }
@@ -283,7 +296,6 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
     await flavor.locator('label:has([data-flavor-profile-status][value="with"])').click();
     assert.equal(await cards.count(), 2);
     await flavor.locator('#collection-add-flavor-axis').selectOption('smoky');
-    await flavor.locator('[data-act="collection-flavor-add"]').click();
     const min = flavor.locator('[data-flavor-axis="smoky"][data-flavor-part="min"]');
     const max = flavor.locator('[data-flavor-axis="smoky"][data-flavor-part="max"]');
     await min.focus();
@@ -339,14 +351,13 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
     await max.press('End');
     assert.equal(await cards.count(), 1);
     await flavor.locator('#collection-add-flavor-axis').selectOption('fruity');
-    await flavor.locator('[data-act="collection-flavor-add"]').click();
     const rows = flavor.locator('.collection-flavor-row');
     const desktopRows = await rows.evaluateAll(elements => elements.map(element => {
       const rect = element.getBoundingClientRect();
-      return {x: rect.x, y: rect.y, right: rect.right};
+      return {x: rect.x, y: rect.y, bottom: rect.bottom};
     }));
     assert.equal(desktopRows.length, 2);
-    assert.ok(Math.abs(desktopRows[0].y - desktopRows[1].y) <= 1 && desktopRows[0].right <= desktopRows[1].x, 'criteria use available horizontal space on desktop');
+    assert.ok(Math.abs(desktopRows[0].x - desktopRows[1].x) <= 1 && desktopRows[0].bottom <= desktopRows[1].y, 'criteria stack on desktop');
     await page.setViewportSize({width: 390, height: 900});
     const mobileRows = await rows.evaluateAll(elements => elements.map(element => {
       const rect = element.getBoundingClientRect();
@@ -374,11 +385,11 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
     await page.locator('[data-view-name]').fill('Live filters');
     await page.locator('[data-act="collection-view-save-confirm"]').click();
     await saved.locator('summary', {hasText: 'Live filters'}).waitFor();
-    await flavor.locator('[data-act="reset-collection-filter-panel"]').click();
+    await page.locator('[data-act="reset-collection-filter-panel"][data-filter-panel="flavor"]').click();
     assert.equal(await cards.count(), 2, 'reset flavor only, tag remains');
     assert.equal(await min.count(), 0);
     await tagToggle.click();
-    await tags.locator('[data-act="reset-collection-filter-panel"]').click();
+    await page.locator('[data-act="reset-collection-filter-panel"][data-filter-panel="tags"]').click();
     assert.equal(await cards.count(), 3);
     await saved.locator('summary').click();
     await saved.locator('[data-act="collection-view-apply"]', {hasText: 'Live filters'}).click();
@@ -395,7 +406,8 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
     await page.keyboard.press('Escape');
     assert.equal(await flavor.isVisible(), false);
     assert.equal(await cards.count(), 1);
-    assert.equal(await flavorToggle.evaluate(button => document.activeElement === button), true);
+    assert.equal(await more.evaluate(button => document.activeElement === button), true);
+    await more.click();
     await flavorToggle.click();
     assert.equal(await flavor.locator('[data-flavor-profile-status][value="without"]').isChecked(), true);
     await more.click();
@@ -403,5 +415,19 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
     await more.click();
     assert.equal(await flavor.isVisible(), false);
     assert.equal(await cards.count(), 1);
+    await page.locator('#filter-sort').selectOption('nameDesc');
+    await page.locator('[data-display-view="table"]').click();
+    assert.equal(await page.locator('tbody tr').count(), 1);
+    assert.equal(await page.locator('[data-display-view="table"]').getAttribute('aria-pressed'), 'true');
+    await page.locator('[data-display-view="table"]').click();
+    assert.equal(await page.locator('tbody tr').count(), 1, 'reselecting the active display leaves it unchanged');
+    await page.locator('[data-act="reset-all-collection-filters"]').click();
+    assert.equal(await page.locator('tbody tr').count(), 3);
+    assert.equal(await page.locator('#filter-sort').inputValue(), 'nameDesc', 'reset does not change sorting');
+    assert.equal(await page.locator('[data-display-view="table"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('.collection-filter-active').count(), 0);
+    await saved.locator('summary').click();
+    await saved.locator('[data-act="collection-view-apply"]', {hasText: 'Live filters'}).click();
+    assert.equal(await cards.count(), 1, 'saved view restores display and filters after reset');
   });
 });

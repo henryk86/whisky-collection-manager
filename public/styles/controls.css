@@ -524,6 +524,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 /* Paired native ranges share one track; only their thumbs are painted. */
 .dual-range {
   --range-thumb-size: 16px;
+  --range-color: var(--gold);
   position: relative;
   height: 30px;
   min-width: 0;
@@ -545,7 +546,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   position: absolute;
   inset: 0 calc(100% - var(--range-end)) 0 var(--range-start);
   border-radius: inherit;
-  background: var(--gold);
+  background: var(--range-color);
 }
 
 .dual-range[data-dual-range] input[type="range"] {
@@ -579,8 +580,8 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   height: var(--range-thumb-size);
   border: 2px solid var(--paper);
   border-radius: 50%;
-  background: var(--gold);
-  box-shadow: 0 0 0 1px var(--gold);
+  background: var(--range-color);
+  box-shadow: 0 0 0 1px var(--range-color);
 }
 
 .dual-range[data-dual-range] input[type="range"]::-moz-range-thumb {
@@ -589,8 +590,8 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   height: var(--range-thumb-size);
   border: 2px solid var(--paper);
   border-radius: 50%;
-  background: var(--gold);
-  box-shadow: 0 0 0 1px var(--gold);
+  background: var(--range-color);
+  box-shadow: 0 0 0 1px var(--range-color);
 }
 
 .dual-range[data-dual-range] input[type="range"]:focus {

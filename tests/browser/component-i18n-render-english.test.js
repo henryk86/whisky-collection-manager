@@ -157,7 +157,7 @@ test(
          */
         shell: html => {home = html;},
       })();
-      await assertDom(home, "[data-act=\"toggle-view\"] .collection-filter-view-text", {text: "Table"});
+      await assertDom(home, "[data-display-view=\"table\"][aria-pressed=\"false\"] span", {text: "Table"});
       state.view = 'table';
       createHomeView({
         state, selectors,
@@ -168,7 +168,7 @@ test(
          */
         shell: html => {home = html;},
       })();
-      await assertDom(home, "[data-act=\"toggle-view\"] .collection-filter-view-text", {text: "Cards"});
+      await assertDom(home, "[data-display-view=\"cards\"][aria-pressed=\"false\"] span", {text: "Cards"});
       assert.match(await domText(home), /All distilleries/);
       assert.match(await domText(home), /All statuses/);
       assert.equal((await domMatches(home, "*", {"text": new RegExp("^Tabelle$")})) || (await domMatches(home, "*", {"text": new RegExp("^Kacheln$")})) || (await domMatches(home, "*", {"text": new RegExp("^Alle Destillerien$")})) || (await domMatches(home, "*", {"text": new RegExp("^Alle Status$")})), false);
