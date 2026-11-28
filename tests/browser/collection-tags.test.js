@@ -259,6 +259,19 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
           return {gap, fields: fields.map(({x, y, width, height, right}) => ({x, y, width, height, right}))};
         });
         assert.equal(new Set(generalLayout.fields.map(field => field.height)).size, 1);
+        if (width <= 480) {
+          const mobileLayout = await page.locator('#collection-filter-extra').evaluate(element => {
+            const tabs = [...element.querySelectorAll('.collection-filter-sections button')].map(button => button.getBoundingClientRect());
+            const reset = element.querySelector('.collection-filter-panel-reset');
+            const resetBounds = reset.getBoundingClientRect();
+            const panelBounds = element.querySelector('#collection-general-filter').getBoundingClientRect();
+            return {tabs: tabs.map(({x, y, right}) => ({x, y, right})), reset: {x: resetBounds.x, y: resetBounds.y, right: resetBounds.right}, panel: {x: panelBounds.x, width: panelBounds.width, right: panelBounds.right}, iconVisible: getComputedStyle(reset.querySelector('svg')).display !== 'none', label: reset.textContent.trim()};
+          });
+          assert.ok(mobileLayout.iconVisible && mobileLayout.label, 'compact reset retains its accessible text');
+          assert.ok(mobileLayout.tabs.every(tab => Math.abs(tab.y - mobileLayout.reset.y) < 1 && tab.right <= mobileLayout.reset.x), 'mobile tabs and reset fit on one row');
+          assert.ok(mobileLayout.reset.right <= mobileLayout.panel.right + 1);
+          assert.ok(generalLayout.fields.every(field => Math.abs(field.x - mobileLayout.panel.x) < 1 && Math.abs(field.width - mobileLayout.panel.width) < 1), 'mobile selects fill the panel width');
+        }
         for (let i = 1; i < generalLayout.fields.length; i++) {
           const previous = generalLayout.fields[i - 1];
           const next = generalLayout.fields[i];
@@ -418,6 +431,16 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
     await tags.locator('[data-tag-filter-choice][value="Rarität"]').click();
     await tags.locator('[data-tag-filter-choice][value="Favorit"]').click();
     assert.equal(await cards.count(), 1);
+    await page.setViewportSize({width: 320, height: 900});
+    const activeHeader = await page.locator('.collection-filter-section-bar').evaluate(element => {
+      const bounds = element.getBoundingClientRect();
+      return [...element.querySelectorAll('button')].every(button => {
+        const rect = button.getBoundingClientRect();
+        return rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1;
+      });
+    });
+    assert.ok(activeHeader, 'mobile section counts and reset stay inside the panel');
+    await page.setViewportSize({width: 1440, height: 900});
     await page.locator('[data-reset-collection-tag="Favorit"]').click();
     assert.equal(await tags.locator('[data-tag-filter-choice][value="Favorit"]').getAttribute('aria-pressed'), 'false');
     assert.equal(await tags.locator('[data-tag-filter-choice][value="Rarität"]').getAttribute('aria-pressed'), 'true');
