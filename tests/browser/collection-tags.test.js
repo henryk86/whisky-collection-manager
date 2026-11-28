@@ -301,7 +301,7 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
             assert.equal(tab.thickness, '2px');
             if (tab.active) {
               assert.notEqual(tab.underline, 'rgba(0, 0, 0, 0)', 'active tab has a visible underline');
-              assert.ok(tab.gap >= 0 && tab.gap <= 6, `compact underline spacing: ${tab.gap}px`);
+              assert.ok(tab.gap >= 5 && tab.gap <= 10, `balanced underline spacing: ${tab.gap}px`);
             } else {
               assert.equal(tab.underline, 'rgba(0, 0, 0, 0)', 'inactive tab has no underline');
             }
