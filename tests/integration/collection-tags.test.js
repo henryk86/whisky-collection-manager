@@ -68,3 +68,25 @@ test('concurrent assignments reuse the same tag spelling in serialized transacti
     assert.deepEqual(a.data.tags, b.data.tags);
   } finally {await stop();}
 });
+
+
+test('legacy collection documents without tags remain importable and new tag fields survive reimport', async () => {
+  const {base, stop} = await startTestServer();
+  try {
+    const created = await requestJson(base, '/api/bottlings', 'POST', {name: 'Legacy whisky', firstBottle: {inventoryNumber: '00001'}});
+    assert.equal(created.status, 201);
+    const snapshot = await (await fetch(`${base}/api/export/json`)).json();
+    assert.equal(snapshot.bottlings[0].tags, undefined);
+    assert.equal(snapshot.bottlings[0].bottles[0].tags, undefined);
+    assert.equal((await requestJson(base, '/api/import/json', 'POST', snapshot)).status, 200);
+    const {bottling, bottle} = created.data;
+    assert.equal((await requestJson(base, `/api/bottlings/${bottling.id}`, 'PATCH', {tags: ['New release']})).status, 200);
+    assert.equal((await requestJson(base, `/api/bottles/${bottle.id}`, 'PATCH', {tags: ['New bottle']})).status, 200);
+    const tagged = await (await fetch(`${base}/api/export/json`)).json();
+    assert.equal((await requestJson(base, '/api/import/json', 'POST', tagged)).status, 200);
+    const stored = (await requestJson(base, '/api/collection')).data;
+    assert.deepEqual(stored.bottlings[0].tags, ['New release']);
+    assert.deepEqual(stored.bottlings[0].bottles[0].tags, ['New bottle']);
+    assert.equal(stored.bottlings[0].bottles[0].inventoryNumber, '00001');
+  } finally {await stop();}
+});

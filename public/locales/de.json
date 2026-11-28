@@ -2294,7 +2294,7 @@
   "tags.choose": "Tag auswählen",
   "tags.createNamed": "„{name}“ neu anlegen",
   "tags.delete": "Tag löschen",
-  "tags.deleteConfirm": "„{name}“ aus {bottlings} Abfüllung(en), {bottles} Flasche(n) und allen gespeicherten Filtern entfernen?",
+  "tags.deleteConfirm": "„{name}“ aus {bottlings} Abfüllung(en) und {bottles} Flasche(n) entfernen? Betroffene gespeicherte Ansichten: {savedViews}. Der Tag wird auch aus aktiven und gespeicherten Filtern entfernt. Dadurch können sich die Suchergebnisse ändern. Wird der letzte ausgewählte Tag gelöscht, entfällt die Tag-Einschränkung vollständig.",
   "tags.edit": "Tags bearbeiten",
   "tags.empty": "Keine Tags zugeordnet.",
   "tags.chooseBeforeSave": "Bitte zuerst einen Tag auswählen oder neu anlegen.",

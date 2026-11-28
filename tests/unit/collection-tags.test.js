@@ -76,3 +76,37 @@ test('saved views support optional validated tag filters without changing legacy
   assert.deepEqual(normalizeSavedViews([view({tags: ['A', 'a'], tagScope: 'bottle', tagMatch: 'any', tagsMissing: false})])[0].filters.tags, ['A']);
   for (const filters of [{tags: ['']}, {tagScope: 'invalid'}, {tagMatch: 'invalid'}, {tagsMissing: 'yes'}, {tags: ['a'], tagsMissing: true}]) assert.throws(() => normalizeSavedViews([view(filters)]));
 });
+
+test('deleting the final tag removes only that filter, while AND and OR can change in different directions', () => {
+  const collection = sample();
+  collection.settings = {savedViews: [
+    view({tags: ['Rarität', 'Geschenk'], tagMatch: 'all'}),
+    view({tags: ['Rarität', 'Geschenk'], tagMatch: 'any', tagScope: 'bottling'}),
+    view({tags: ['RARITÄT'], tagMatch: 'all', status: 'closed'}),
+    view({tagsMissing: true}),
+    view({tags: ['Verkauf']}),
+  ]};
+  const results = () => collection.settings.savedViews.map(saved => collectionOverviewEntries(collection, saved.filters).map(item => item.bottling.id));
+  assert.deepEqual(results(), [['a'], ['a', 'c'], ['a'], ['b', 'd'], ['a']]);
+  replaceCollectionTag(collection, 'rarität', null, '2026-11-30');
+  assert.deepEqual(results(), [['a', 'c'], ['c'], ['a', 'b'], ['b', 'd'], ['a']]);
+  assert.deepEqual(collection.settings.savedViews[2].filters.tags, []);
+  assert.equal(collection.settings.savedViews[2].filters.status, 'closed');
+  assert.equal(collection.settings.savedViews[3].filters.tagsMissing, true);
+  assert.deepEqual(collection.settings.savedViews[4].filters.tags, ['Verkauf']);
+});
+
+test('large derived tag catalog retains all unique names and correct counts across inventory levels', () => {
+  const collection = {bottlings: Array.from({length: 400}, (_, i) => ({
+    id: `b-${i}`, name: `Whisky ${i}`, tags: ['Shared', `Release ${i}`],
+    bottles: [{id: `p-${i}`, tags: ['shared', `Bottle ${i}`], status: 'closed'}],
+  }))};
+  const catalog = collectionTags(collection);
+  assert.equal(catalog.length, 801);
+  assert.deepEqual(catalog.find(item => item.name === 'Shared'), {name: 'Shared', bottlings: 400, bottles: 400});
+  assert.deepEqual(collectionOverviewEntries(collection, {tags: ['Shared', 'Bottle 399']}).map(item => item.bottling.id), ['b-399']);
+  assert.deepEqual(collectionOverviewEntries(collection, {tags: ['Bottle 399'], tagScope: 'bottling'}), []);
+  assert.deepEqual(collectionOverviewEntries(collection, {tags: ['Removed label']}), []);
+  replaceCollectionTag(collection, 'shared', 'Common', '2026-11-30');
+  assert.deepEqual(collectionTags(collection).find(item => item.name === 'Common'), {name: 'Common', bottlings: 400, bottles: 400});
+});

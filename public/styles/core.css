@@ -1676,6 +1676,12 @@ tr.clickable:hover {
   overflow-wrap: anywhere;
 }
 
+.collection-filter-chip-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
 .collection-filter-chip .ui-symbol {
   width: 13px;
   height: 13px;
@@ -2595,7 +2601,7 @@ tr.clickable:hover {
     white-space: nowrap;
   }
 
-  .collection-filter-panel-reset {
+  .collection-filter-section-bar .collection-filter-panel-reset {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -2610,7 +2616,7 @@ tr.clickable:hover {
     display: block;
   }
 
-  .collection-filter-panel-reset > span {
+  .collection-filter-section-bar .collection-filter-panel-reset > span {
     position: absolute;
     width: 1px;
     height: 1px;

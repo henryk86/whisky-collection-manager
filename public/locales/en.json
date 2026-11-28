@@ -2294,7 +2294,7 @@
   "tags.choose": "Select tag",
   "tags.createNamed": "Create “{name}”",
   "tags.delete": "Delete tag",
-  "tags.deleteConfirm": "Remove “{name}” from {bottlings} bottling(s), {bottles} bottle(s) and all saved filters?",
+  "tags.deleteConfirm": "Remove “{name}” from {bottlings} bottling(s) and {bottles} bottle(s)? Affected saved views: {savedViews}. The tag will also be removed from active and saved filters. This may change the search results. If the last selected tag is deleted, the tag restriction is removed entirely.",
   "tags.edit": "Edit tags",
   "tags.empty": "No tags assigned.",
   "tags.chooseBeforeSave": "Select or create the tag before saving.",

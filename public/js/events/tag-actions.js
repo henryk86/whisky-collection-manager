@@ -88,7 +88,10 @@ export function createTagActions({state, modal, action}) {
      */
     'delete-tag': async button => {
       const tag = collectionTags(state.collection).find(item => tagKey(item.name) === tagKey(button.dataset.name));
-      if (tag && await modal.confirm(t('tags.delete'), t('tags.deleteConfirm', tag), t('common.actions.delete'))) await update(tag.name, null);
+      if (!tag) return;
+      const savedViews = (state.collection.settings?.savedViews || []).filter(view =>
+        view.filters.tags?.some(name => tagKey(name) === tagKey(tag.name))).length;
+      if (await modal.confirm(t('tags.delete'), t('tags.deleteConfirm', {...tag, savedViews}), t('common.actions.delete'))) await update(tag.name, null);
     },
   };
 }

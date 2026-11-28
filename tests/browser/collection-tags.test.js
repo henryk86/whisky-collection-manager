@@ -500,3 +500,71 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
     assert.equal(await cards.count(), 1, 'saved view restores display and filters after reset');
   });
 });
+
+test('browser: global deletion explains saved-filter consequences and cancel preserves assignments', async () => {
+  await session(async ({page, open, base}) => {
+    const {bottling, bottle} = await seed(base);
+    assert.equal((await requestJson(base, `/api/bottlings/${bottling.id}`, 'PATCH', {tags: ['Rarität']})).status, 200);
+    assert.equal((await requestJson(base, `/api/bottles/${bottle.id}`, 'PATCH', {tags: ['Rarität', 'Geschenk']})).status, 200);
+    const saved = {id: 'saved-tag-delete', name: 'Rarities', filters: {search: '', status: 'closed', completion: 'all', distillery: 'all', rating: 'all', volumeType: 'all', flavorCriteria: [], profileMissing: false, tags: ['rarität'], tagMatch: 'all', tagScope: 'both'}, display: {sort: 'name', view: 'cards', mode: 'bottlings', columns: {bottlings: ['name'], bottles: ['name']}}};
+    assert.equal((await requestJson(base, '/api/settings/saved-views', 'PUT', {views: [saved]})).status, 200);
+    await open();
+    await openSettingsFromMenu(page);
+    await openSettingsSection(page, 'tags');
+    const remove = page.locator('[data-act="delete-tag"][data-name="Rarität"]');
+    await remove.click();
+    const dialog = page.locator('#modal-root .dialog');
+    assert.match(await dialog.textContent(), /Betroffene gespeicherte Ansichten: 1/);
+    assert.match(await dialog.textContent(), /entfällt die Tag-Einschränkung vollständig/);
+    await dialog.locator('[data-act="close-modal"]').last().click();
+    await dialog.waitFor({state: 'detached'});
+    let db = (await requestJson(base, '/api/collection')).data;
+    assert.deepEqual(db.settings.savedViews[0].filters.tags, ['rarität']);
+    assert.deepEqual(db.bottlings[0].tags, ['Rarität']);
+    await remove.click();
+    await dialog.locator('[data-act="modal-confirm-accept"]').click();
+    await remove.waitFor({state: 'detached'});
+    db = (await requestJson(base, '/api/collection')).data;
+    assert.deepEqual(db.settings.savedViews[0].filters.tags, []);
+    assert.equal(db.settings.savedViews[0].filters.status, 'closed');
+    assert.deepEqual(db.bottlings[0].tags, []);
+    assert.deepEqual(db.bottlings[0].bottles[0].tags, ['Geschenk']);
+  });
+});
+
+test('browser: many and long tags remain searchable and selectable on narrow screens', async () => {
+  await session(async ({page, open, base}) => {
+    const {bottling, bottle} = await seed(base);
+    const long = 'X'.repeat(60);
+    const releases = Array.from({length: 30}, (_, i) => `Release ${i}`);
+    const bottles = [...Array.from({length: 29}, (_, i) => `Bottle ${i}`), long];
+    assert.equal((await requestJson(base, `/api/bottlings/${bottling.id}`, 'PATCH', {tags: releases})).status, 200);
+    assert.equal((await requestJson(base, `/api/bottles/${bottle.id}`, 'PATCH', {tags: bottles})).status, 200);
+    await open();
+    await page.locator('[data-act="toggle-collection-filters"]').click();
+    await page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="tags"]').click();
+    const panel = page.locator('#collection-tag-filter');
+    const choices = panel.locator('[data-tag-filter-choice]');
+    assert.equal(await choices.count(), 60);
+    const search = panel.locator('#filter-tag-search');
+    await search.fill('xxxx');
+    assert.equal(await choices.count(), 1);
+    await choices.first().click();
+    assert.equal(await choices.first().getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('.whisky-card').count(), 1);
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({width, height: 900});
+      assert.ok(await panel.evaluate(element => element.scrollWidth <= element.clientWidth + 1));
+      assert.ok(await panel.locator('.collection-tag-choices').evaluate(element => element.scrollWidth <= element.clientWidth + 1));
+      assert.ok(await page.locator('.collection-filter-active').evaluate(element => element.scrollWidth <= element.clientWidth + 1));
+    }
+    await search.fill('release 29');
+    assert.equal(await choices.count(), 1);
+    await choices.first().click();
+    assert.equal(await page.locator('.collection-filter-chip').count(), 2);
+    assert.equal(await page.locator('.whisky-card').count(), 1);
+    await search.fill('');
+    assert.equal(await choices.count(), 60);
+    assert.equal(await panel.locator('[data-tag-filter-choice][aria-pressed="true"]').count(), 2);
+  });
+});
