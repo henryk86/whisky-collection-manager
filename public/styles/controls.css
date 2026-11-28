@@ -520,3 +520,90 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .tag-management-table th {
   overflow-wrap: anywhere;
 }
+
+/* Paired native ranges share one track; only their thumbs are painted. */
+.dual-range {
+  --range-thumb-size: 16px;
+  position: relative;
+  height: 30px;
+  min-width: 0;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.dual-range-track {
+  position: absolute;
+  inset: 50% calc(var(--range-thumb-size) / 2) auto;
+  height: 4px;
+  transform: translateY(-50%);
+  border-radius: 4px;
+  background: var(--line);
+}
+
+.dual-range-track::after {
+  content: "";
+  position: absolute;
+  inset: 0 calc(100% - var(--range-end)) 0 var(--range-start);
+  border-radius: inherit;
+  background: var(--gold);
+}
+
+.dual-range[data-dual-range] input[type="range"] {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.dual-range[data-dual-range] input[type="range"]::-webkit-slider-runnable-track {
+  background: transparent;
+}
+
+.dual-range[data-dual-range] input[type="range"]::-moz-range-track {
+  background: transparent;
+}
+
+.dual-range[data-dual-range] input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  width: var(--range-thumb-size);
+  height: var(--range-thumb-size);
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+
+.dual-range[data-dual-range] input[type="range"]::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--range-thumb-size);
+  height: var(--range-thumb-size);
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+
+.dual-range[data-dual-range] input[type="range"]:focus {
+  z-index: 1;
+  outline: 0;
+}
+
+.dual-range[data-dual-range] input[type="range"]:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.dual-range[data-dual-range] input[type="range"]:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}

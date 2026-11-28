@@ -140,6 +140,21 @@ export function createHomeView({
       applyFilters();
       return;
     }
+    if (button.dataset.act === 'collection-tag-choice') {
+      const names = state.tags || [];
+      const selected = names.some(name => tagKey(name) === tagKey(button.value));
+      if (!selected && names.length >= TAG_LIMIT) return;
+      state.tags = selected ? names.filter(name => tagKey(name) !== tagKey(button.value)) : [...names, button.value];
+      state.tagsMissing = false;
+      applyFilters();
+      return;
+    }
+    if (button.dataset.act === 'collection-tag-without') {
+      state.tagsMissing = !state.tagsMissing;
+      if (state.tagsMissing) state.tags = [];
+      applyFilters();
+      return;
+    }
     if (button.dataset.resetCollectionTag != null) {
       state.tags = (state.tags || []).filter(name => tagKey(name) !== tagKey(button.dataset.resetCollectionTag));
       applyFilters();
@@ -222,20 +237,6 @@ export function createHomeView({
       columnPickerOpen = true;
       saveTableColumns(columnSelection);
       home();
-      return;
-    }
-    if (input.hasAttribute?.('data-tag-filter-choice')) {
-      const names = state.tags || [];
-      if (input.checked && names.length >= TAG_LIMIT) {input.checked = false; return;}
-      state.tags = input.checked ? [...names, input.value] : names.filter(name => tagKey(name) !== tagKey(input.value));
-      state.tagsMissing = false;
-      applyFilters();
-      return;
-    }
-    if (input.id === 'filter-tag-without') {
-      state.tagsMissing = input.checked;
-      if (input.checked) state.tags = [];
-      applyFilters();
       return;
     }
     if (input.dataset?.flavorProfileStatus != null) {changeFlavorStatus(input.value); return;}
@@ -369,10 +370,10 @@ export function createHomeView({
     return renderTemplate('collectionTagFilterPanel', {
       all: {selected: state.tagMatch !== 'any'}, any: {selected: state.tagMatch === 'any'},
       both: {selected: !state.tagScope || state.tagScope === 'both'}, bottling: {selected: state.tagScope === 'bottling'}, bottle: {selected: state.tagScope === 'bottle'},
-      without: {checked: !!state.tagsMissing}, search: tagSearch,
+      without: String(!!state.tagsMissing), search: tagSearch,
       choices: names.length ? composeMarkup(names.map(name => renderTemplate('collectionTagFilterChoice', {
-        name, checked: {checked: selected.has(tagKey(name))},
-        disabled: {disabled: !!state.tagsMissing || (selected.size >= TAG_LIMIT && !selected.has(tagKey(name)))},
+        name, pressed: String(selected.has(tagKey(name))),
+        disabled: {disabled: selected.size >= TAG_LIMIT && !selected.has(tagKey(name))},
       }))) : renderTemplate('collectionTagFilterEmpty', {message: t(catalog.size ? 'tags.noMatches' : 'tags.noneAvailable')}),
     });
   }
@@ -662,20 +663,11 @@ export function createHomeView({
       if (field && field.value !== String(value)) field.value = String(value);
     }
 
-    // Reconciliation updates attributes, but dirty checkbox properties must also
-    // reflect saved views, filter resets and the mutually exclusive missing flag.
-    if (typeof document !== 'undefined') {
-      const missing = /** @type {HTMLInputElement} */ (document.getElementById?.('filter-tag-without'));
-      if (missing) missing.checked = !!state.tagsMissing;
-      const selected = new Set((state.tags || []).map(tagKey));
-      for (const field of /** @type {Iterable<HTMLInputElement>} */ (document.querySelectorAll?.('[data-tag-filter-choice]') || [])) field.checked = selected.has(tagKey(field.value));
-    }
-
     // Preserve saved-view and live filter values even when native form nodes are reused.
     if (typeof document !== 'undefined') {
       const status = state.profileMissing ? 'without' : state.profilePresent ? 'with' : 'all';
       for (const field of /** @type {Iterable<HTMLInputElement>} */ (document.querySelectorAll?.('[data-flavor-profile-status]') || [])) field.checked = field.value === status;
-      for (const field of /** @type {Iterable<HTMLSelectElement>} */ (document.querySelectorAll?.('[data-flavor-axis]') || [])) {
+      for (const field of /** @type {Iterable<HTMLInputElement>} */ (document.querySelectorAll?.('[data-flavor-axis]') || [])) {
         const criterion = (state.flavorCriteria || []).find(item => item.axis === field.dataset.flavorAxis);
         if (criterion) field.value = String(criterion[field.dataset.flavorPart]);
       }

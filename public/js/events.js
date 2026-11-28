@@ -12,6 +12,7 @@ import {chooseLanguage, t} from './i18n/index.js';
 import {request} from './api.js';
 import {toast} from './ui/notifications.js';
 import {bindSplitButtons} from './ui/buttons.js';
+import {bindDualRanges} from './ui/dual-range.js';
 import {movePhoto} from './features/photo-order.js';
 import {bindFlightSorting} from './features/flight-order.js';
 import {preserveManualComposition, suggestSingleDistilleryComposition} from './features/forms/composition.js';
@@ -539,6 +540,7 @@ export function bindEvents(
     import: () => settings.importJSON(),
   };
   bindSplitButtons(root);
+  bindDualRanges(root);
   bindFlightSorting(root, (from, to, after) => tastingsView.reorderFlightMember(from, to, after));
   root.addEventListener('click', async (/** @type {MouseEvent} */ event) => {
     const target = /** @type {Element} */ (event.target);
@@ -549,7 +551,7 @@ export function bindEvents(
     const mapButton = target.closest?.('[data-map-focus], [data-map-page], [data-map-bottling], [data-map-edit]');
     if (state.page === 'map' && mapButton) {mapView.handleClick(mapButton); return;}
     const overviewButton = target.closest?.(
-      '[data-collection-mode], [data-page-to], [data-act="toggle-collection-filters"], [data-act="toggle-collection-filter-panel"], [data-act="close-collection-filter-panel"], [data-act="reset-collection-filter-panel"], [data-reset-collection-tag], [data-act="collection-sort-column"], [data-act="collection-columns-default"], [data-reset-collection-filter], [data-reset-collection-flavor-axis]');
+      '[data-collection-mode], [data-page-to], [data-act="toggle-collection-filters"], [data-act="toggle-collection-filter-panel"], [data-act="close-collection-filter-panel"], [data-act="reset-collection-filter-panel"], [data-reset-collection-tag], [data-act="collection-tag-choice"], [data-act="collection-tag-without"], [data-act="collection-sort-column"], [data-act="collection-columns-default"], [data-reset-collection-filter], [data-reset-collection-flavor-axis]');
     if (overviewButton && state.page === 'home') {home.handleClick(overviewButton); return;}
     const button = /** @type {(HTMLElement|SVGElement) & {disabled?: boolean}} */ (target.closest('[data-act]'));
     if (!button || button.disabled) {
@@ -708,7 +710,7 @@ export function bindEvents(
       mapView.handleChange(target); return;
     }
     if (state.page === 'home' && target.matches?.(
-      '#pagination-size, [id^=filter-], [data-collection-column], [data-tag-filter-choice], #collection-add-flavor-axis, [data-flavor-profile-status], [data-flavor-axis]')) {home.handleChange(target); return;}
+      '#pagination-size, [id^=filter-], [data-collection-column], #collection-add-flavor-axis, [data-flavor-profile-status], [data-flavor-axis]')) {home.handleChange(target); return;}
     if (target.matches?.('input[data-bottle-files], input[data-bottle-photos]')) {
       void detail.handleUploadChange(event); return;
     }
@@ -802,6 +804,7 @@ export function bindEvents(
     if (state.page === 'map' && target.matches?.('#map-bottling-search, #map-missing-search')) {
       mapView.handleInput(target); return;
     }
+    if (state.page === 'home' && target.matches?.('[data-flavor-axis]')) {home.handleChange(target); return;}
     if (state.page === 'home' && ['search', 'filter-tag-search'].includes(target.id)) {home.handleInput(target); return;}
     if (target.id === 'warehouse-unassigned-wall-search') {
       warehouseView.setUnassignedWallSearch(target.value); return;

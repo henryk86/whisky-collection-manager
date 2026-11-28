@@ -92,31 +92,48 @@
 </div>
 <!-- /wcm-template -->
 
-<!-- wcm-template:scoreOptionsOption -->
-<option value="{{attr:i}}" {{attrs:selectedAttributes}}>{{content:scoreLabel}}/10</option>
-<!-- /wcm-template -->
-
 <!-- wcm-template:flavorEditorContentLabel -->
-<label><input
+<label class="collection-filter-choice-radio"><input
     type="radio"
     name="collection-profile-status"
     value="{{attr:value}}"
     data-flavor-profile-status
-    {{attrs:checkedAttributes}}><span>{{text:t}}</span></label>
+    {{attrs:checkedAttributes}}><span class="collection-filter-choice">{{text:t}}</span></label>
 <!-- /wcm-template -->
 
 <!-- wcm-template:collectionFlavorRow -->
-<div class="collection-flavor-row">
-  <div class="collection-flavor-row-head"><strong>{{text:t}}</strong><button
-      type="button"
-      class="collection-flavor-remove"
-      data-act="collection-flavor-remove"
-      data-axis="{{attr:axis}}"
-      aria-label="{{text:remove}}">{{content:closeIcon}}</button>
+<div class="collection-flavor-row" id="collection-flavor-row-{{attr:axis}}">
+  <strong class="collection-flavor-axis-name">{{text:t}}</strong>
+  <div class="dual-range" data-dual-range style="--range-start:{{attr:start}}%;--range-end:{{attr:end}}%">
+    <span class="dual-range-track" aria-hidden="true"></span>
+    <input
+      type="range"
+      min="0"
+      max="10"
+      step="1"
+      value="{{attr:minValue}}"
+      data-flavor-axis="{{attr:axis}}"
+      data-flavor-part="min"
+      aria-label="{{attr:minLabel}}"
+      aria-valuemax="{{attr:maxValue}}">
+    <input
+      type="range"
+      min="0"
+      max="10"
+      step="1"
+      value="{{attr:maxValue}}"
+      data-flavor-axis="{{attr:axis}}"
+      data-flavor-part="max"
+      aria-label="{{attr:maxLabel}}"
+      aria-valuemin="{{attr:minValue}}">
   </div>
-  <div class="collection-flavor-range"><label class="form-field">{{text:min}}<select data-flavor-axis="{{attr:flavorAxis}}" data-flavor-part="min">{{content:scoreOptions}}</select></label>
-    <label class="form-field">{{text:max}}<select data-flavor-axis="{{attr:maxAxis}}" data-flavor-part="max">{{content:maxScoreOptions}}</select></label>
-  </div>
+  <span class="collection-flavor-value">{{text:minValue}}–{{text:maxValue}}</span>
+  <button
+    type="button"
+    class="collection-flavor-remove"
+    data-act="collection-flavor-remove"
+    data-axis="{{attr:axis}}"
+    aria-label="{{text:remove}}">{{content:closeIcon}}</button>
 </div>
 <!-- /wcm-template -->
 
@@ -531,18 +548,27 @@
         placeholder="{{t:tags.filterSearch}}">
     </div>
   </div>
-  <label class="ds-checkbox-field"><input id="filter-tag-without" type="checkbox" {{attrs:without}}><span>{{t:tags.without}}</span></label>
-  <div class="collection-tag-choices" role="group" aria-label="{{t:tags.title}}">{{content:choices}}</div>
+  <div class="collection-tag-choices" role="group" aria-label="{{t:tags.title}}">
+    <button
+      type="button"
+      id="filter-tag-without"
+      class="collection-filter-choice"
+      data-act="collection-tag-without"
+      aria-pressed="{{attr:without}}">{{t:tags.without}}</button>
+    {{content:choices}}
+  </div>
 </div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:collectionTagFilterChoice -->
-<label class="ds-checkbox-field"><input
-    type="checkbox"
-    data-tag-filter-choice
-    value="{{attr:name}}"
-    {{attrs:checked}}
-    {{attrs:disabled}}><span>{{text:name}}</span></label>
+<button
+  type="button"
+  class="collection-filter-choice"
+  data-act="collection-tag-choice"
+  data-tag-filter-choice
+  value="{{attr:name}}"
+  aria-pressed="{{attr:pressed}}"
+  {{attrs:disabled}}>{{text:name}}</button>
 <!-- /wcm-template -->
 
 <!-- wcm-template:collectionTagFilterEmpty -->

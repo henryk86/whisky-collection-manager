@@ -49,20 +49,6 @@ export function createCollectionFlavorController({state, applyFilters}) {
       ['with', 'collection.flavor.with'],
       ['without', 'collection.flavor.without'],
     ];
-    /**
-     * Calculates options from the inputs.
-     *
-     * @param {*} selected Currently selected item or identifier.
-     * @return {import('../ui/render-plan.js').RenderPlan|string} Selectable minimum and maximum sensory-axis scores (or scalar/empty text when no plan is needed).
-     */
-    const scoreOptions = (selected) => composeMarkup(Array.from(
-      {length: 11},
-      (_, i) => renderTemplate('scoreOptionsOption', {
-        i: i,
-        selectedAttributes: selected === i ? {"selected": true} : {},
-        scoreLabel: i,
-      })
-    ));
     return renderTemplate('collectionFlavorStatus', {
       missing: t('collection.flavor.missing'),
       statusOptions: composeMarkup(statusOptions.map((
@@ -80,12 +66,12 @@ export function createCollectionFlavorController({state, applyFilters}) {
           axis: item.axis,
           remove: t('collection.flavor.remove', {name: t(`flavor.axis.${item.axis}`)}),
           closeIcon: closeIcon,
-          min: t('collection.flavor.min'),
-          flavorAxis: item.axis,
-          scoreOptions: scoreOptions(item.min),
-          max: t('collection.flavor.max'),
-          maxAxis: item.axis,
-          maxScoreOptions: scoreOptions(item.max),
+          minValue: item.min,
+          maxValue: item.max,
+          minLabel: `${t(`flavor.axis.${item.axis}`)} · ${t('collection.flavor.min')}`,
+          maxLabel: `${t(`flavor.axis.${item.axis}`)} · ${t('collection.flavor.max')}`,
+          start: item.min * 10,
+          end: item.max * 10,
         }
       ))),
       collectionAddFlavorAxis: available.length ?
@@ -131,17 +117,19 @@ export function createCollectionFlavorController({state, applyFilters}) {
 
   /**
    * Updates an inclusive score range without allowing inverted bounds.
-   * @param {*} input Changed range select.
+   * @param {*} input Changed native range input.
    */
   function changeFlavorCriterion(input) {
     const {flavorAxis: axis, flavorPart: part} = input.dataset;
     const value = Number(input.value);
     if (!['min', 'max'].includes(part) || !Number.isInteger(value) || value < 0 || value > 10) return;
-    state.flavorCriteria = (state.flavorCriteria || []).map(item => item.axis !== axis ? item : {
-      ...item,
-      [part]: part === 'min' ? Math.min(value, item.max) : Math.max(value, item.min),
-    });
-    applyFilters(`[data-flavor-axis="${axis}"][data-flavor-part="${part}"]`);
+    const criterion = (state.flavorCriteria || []).find(item => item.axis === axis);
+    if (!criterion) return;
+    const bounded = part === 'min' ? Math.min(value, criterion.max) : Math.max(value, criterion.min);
+    input.value = String(bounded);
+    if (bounded === criterion[part]) return;
+    state.flavorCriteria = (state.flavorCriteria || []).map(item => item.axis !== axis ? item : {...item, [part]: bounded});
+    applyFilters();
   }
 
   /**
