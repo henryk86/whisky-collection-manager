@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.17.0 - 2026-11-28
+
+- test: align browser component tests with centralized filters and tag management
+- fix: harden tag filtering and deletion and extend visual regression coverage
+- fix: improve mobile collection filter layout and reset control
+- fix: balance spacing between filter tab labels and underline
+- fix: refine collection filter tabs with compact gold underline
+- fix: refine filter accents, align general controls and improve sorting presentation
+- fix: consolidate collection filters into a single tabbed panel
+- fix: use fluid responsive layouts for collection filter panels
+- fix: refine collection filter density and introduce dual-range flavor sliders
+- fix: unify flavor and tag filters using shared inline filter panels
+- fix: integrate tag filters and refine tag presentation across the collection UI
+- fix: align tag dialogs with design system and hide internal identifiers
+- feat: add direct bottling and bottle tags with collection filtering and management
+- feat: add split edit button for direct bottling completion updates
+
 ## 1.16.1 - 2026-11-28
 
 - chore(deps-dev): bump @types/node from 26.6.6 to 26.6.7
