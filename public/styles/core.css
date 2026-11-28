@@ -1644,7 +1644,6 @@ tr.clickable:hover {
   justify-content: space-between;
   gap: 6px 12px;
   border-bottom: 1px solid var(--line);
-  padding-bottom: 8px;
 }
 
 .collection-filter-sections {
@@ -2392,9 +2391,12 @@ tr.clickable:hover {
   height: 32px;
   min-height: 32px;
   max-height: 32px;
-  padding-inline: 12px;
+  padding: 6px 12px 0;
+  line-height: 18px;
   background: transparent;
-  border-color: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
   color: var(--muted);
   font-weight: 500;
   letter-spacing: normal;
@@ -2402,13 +2404,12 @@ tr.clickable:hover {
 }
 
 .collection-filters .collection-filter-sections button.collection-filter-panel-toggle:hover {
-  background: color-mix(in srgb,var(--ink) 8%,var(--paper));
-  border-color: transparent;
+  background: transparent;
   color: var(--ink);
 }
 
 .collection-filters .collection-filter-sections button.collection-filter-panel-toggle[aria-pressed="true"] {
-  background: color-mix(in srgb,var(--gold) 8%,var(--paper));
+  border-bottom-color: var(--gold);
   color: var(--collection-filter-accent-text);
   font-weight: 650;
 }

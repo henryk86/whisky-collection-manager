@@ -286,6 +286,26 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
           await toggle.click();
           assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
           assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+          await page.locator('.collection-filter-sections button').evaluateAll(elements => Promise.all(elements.flatMap(element => element.getAnimations().map(animation => animation.finished.catch(() => {})))));
+          const tabStyles = await page.locator('.collection-filter-sections button').evaluateAll(elements => elements.map(element => {
+            const style = getComputedStyle(element);
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            const textBounds = range.getBoundingClientRect();
+            const bounds = element.getBoundingClientRect();
+            return {active: element.getAttribute('aria-pressed') === 'true', background: style.backgroundColor, underline: style.borderBottomColor, thickness: style.borderBottomWidth, gap: bounds.bottom - parseFloat(style.borderBottomWidth) - textBounds.bottom};
+          }));
+          assert.equal(tabStyles.filter(tab => tab.active).length, 1);
+          for (const tab of tabStyles) {
+            assert.equal(tab.background, 'rgba(0, 0, 0, 0)', 'tabs never have a filled background');
+            assert.equal(tab.thickness, '2px');
+            if (tab.active) {
+              assert.notEqual(tab.underline, 'rgba(0, 0, 0, 0)', 'active tab has a visible underline');
+              assert.ok(tab.gap >= 0 && tab.gap <= 6, `compact underline spacing: ${tab.gap}px`);
+            } else {
+              assert.equal(tab.underline, 'rgba(0, 0, 0, 0)', 'inactive tab has no underline');
+            }
+          }
           assert.equal(await other.isVisible(), false);
           assert.equal(await page.locator('#modal-root .dialog').count(), 0);
           const layout = await panel.evaluate(element => {
