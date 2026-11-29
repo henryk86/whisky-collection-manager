@@ -15,7 +15,15 @@ Für den erstmaligen Download kann Internet nötig sein; im laufenden Betrieb fu
 
 Die Freistellung erzeugt ein transparentes PNG und hält das Original unverändert. Die Auswahl der aktuellen Darstellung ist in den Fotometadaten gespeichert (`cutout.selected`). Rotation wird nur bei plausiblen Schräglagen bis 20° automatisch angewendet. Der Export begrenzt die Dateigröße auf 10 MB und die Bildabmessungen auf maximal 4096 px.
 
+## Automatische Bearbeitung neuer Fotos
+
+Unter **Einstellungen → Allgemein → Automatische Fotobearbeitung** lässt sich die Freistellung neuer selbst hochgeladener Flaschenfotos einschalten. Optional folgen automatische Anpassungen auf dem freigestellten Bild. Beide Optionen sind standardmäßig deaktiviert. Ohne Freistellung ist die automatische Anpassung nicht verfügbar.
+
+Die Einstellungen werden sammlungsweit gespeichert. Bereits vorhandene Fotos, externe Bildimporte und Lagerfotos bleiben unverändert. Das Original wird zuerst gespeichert; bei einem Bearbeitungsfehler bleibt es erhalten und die Anwendung zeigt einen Hinweis an. Freistellung und Korrektur laufen weiterhin lokal im Browser.
+
 ## Bildeditor
+
+Der Dialog öffnet mit dem Reiter **Freistellung**, gefolgt von **Anpassungen**. Die manuelle Bearbeitung beider Bildvarianten bleibt möglich.
 
 Neun nicht-destruktive Parameter: Belichtung, Kontrast, Lichter, Tiefen, Temperatur, Tönung, Sättigung, Klarheit und Schärfe. Auto-Korrektur, Zurücksetzen, Gruppen-Reset, Vorher-Ansicht und Weißabgleich-Auswahl sind verfügbar. Weißabgleich passt nur Temperatur und Tönung anhand einer geeigneten neutralen Bildfläche an.
 

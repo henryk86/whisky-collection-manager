@@ -117,7 +117,7 @@ export function createPhotoEditor({state, showModal, closeModal, action}) {
     session.whitePicking = false;
     session.pickStart = null;
     session.showingBefore = false;
-    session.activeTab = 'adjustments';
+    session.activeTab = 'cutout';
     resetViewport(false);
     session.generation++;
     const currentGeneration = session.generation;
@@ -150,7 +150,7 @@ export function createPhotoEditor({state, showModal, closeModal, action}) {
       const tab = event.target.closest('[data-photo-editor-tab]');
       if (tab && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
         event.preventDefault();
-        const next = event.key === 'Home' ? 'adjustments' : event.key === 'End' ? 'cutout' : (tab.dataset.photoEditorTab === 'adjustments' ? 'cutout' : 'adjustments');
+        const next = event.key === 'Home' ? 'cutout' : event.key === 'End' ? 'adjustments' : (tab.dataset.photoEditorTab === 'adjustments' ? 'cutout' : 'adjustments');
         selectTab(next);
         host.querySelector(`[data-photo-editor-tab="${next}"]`)?.focus();
         return;

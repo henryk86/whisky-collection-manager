@@ -3,6 +3,7 @@
  */
 import {change} from '../storage/collection-store.js';
 import {assert} from '../domain/errors.js';
+import {validPhotoAutomation} from '../domain/validation.js';
 import {normalizeSavedViews} from '../../shared/collection-saved-views.js';
 
 /**
@@ -13,11 +14,17 @@ import {normalizeSavedViews} from '../../shared/collection-saved-views.js';
  */
 export async function updateSettings(input) {
   assert(
-    input !== null && typeof input === 'object' && !Array.isArray(input) && Object.keys(input).length === 1 && Object.hasOwn(input, 'establishedYear'),
-    'Nur das Gründungsjahr kann hier geändert werden',
-    400,
-    "api.errors.onlyFoundingYearEditable"
+    input !== null && typeof input === 'object' && !Array.isArray(input) && Object.keys(input).length === 1 &&
+      (Object.hasOwn(input, 'establishedYear') || Object.hasOwn(input, 'photoAutomation')),
+    'Ungültige Sammlungseinstellungen', 400, 'api.errors.invalidCollectionSettings'
   );
+  if (Object.hasOwn(input, 'photoAutomation')) {
+    assert(validPhotoAutomation(input.photoAutomation), 'Ungültige Sammlungseinstellungen', 400, 'api.errors.invalidCollectionSettings');
+    return change(collection => {
+      collection.settings = {...collection.settings, photoAutomation: {...input.photoAutomation}};
+      return collection.settings;
+    });
+  }
   const year = input.establishedYear;
   assert(
     year === null || (Number.isSafeInteger(year) && year >= 1600 && year <= new Date().getFullYear()),

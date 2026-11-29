@@ -313,11 +313,11 @@
   margin: 0;
 }
 
-.collection-settings .form-field {
+.collection-settings .form-field:not(.ds-checkbox-field) {
   width: min(100%, 320px);
 }
 
-.collection-settings input {
+.collection-settings input:not([type="checkbox"]) {
   width: 100%;
 }
 

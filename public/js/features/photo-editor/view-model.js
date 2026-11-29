@@ -35,7 +35,7 @@ export function createPhotoEditorSession() {
       cutout: null,
     },
     sourcePixels: {original: null, cutout: null},
-    activeTab: 'adjustments',
+    activeTab: 'cutout',
     whitePicking: false,
     pickStart: null,
     busy: false,

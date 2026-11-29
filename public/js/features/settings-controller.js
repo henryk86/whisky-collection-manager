@@ -253,7 +253,34 @@ export function createSettingsController({state, action, navigate, closeModal,
     if (!saved.ok) {button.disabled = false; return;}
     toast(year === null ? t("features.notifications.foundingYearRemoved") : t("features.notifications.foundingYearSaved"));
   }
+
+  /**
+   * Persists ordered photo automation preferences without changing other settings.
+   * @param {!Event} event Submitted photo automation form.
+   * @return {!Promise<void>} Completion of the settings mutation.
+   */
+  async function savePhotoAutomation(event) {
+    event.preventDefault();
+    const form = /** @type {HTMLFormElement} */ (event.target);
+    const button = /** @type {HTMLButtonElement} */ (form.querySelector('[type="submit"]'));
+    if (button.disabled) return;
+    button.disabled = true;
+    const cutout = /** @type {HTMLInputElement} */ (form.elements.namedItem('cutout')).checked;
+    const photoAutomation = {
+      cutout,
+      adjustments: cutout && /** @type {HTMLInputElement} */ (form.elements.namedItem('adjustments')).checked,
+    };
+    try {
+      const saved = await action(() => request('/api/settings', {
+        method: 'PATCH', body: JSON.stringify({photoAutomation}),
+      }), {scope: 'collection'});
+      if (saved.ok) toast(t('settings.photoAutomation.saved'));
+    } finally {
+      button.disabled = false;
+    }
+  }
   return {
+    savePhotoAutomation,
     promptDistillery,
     saveDistillery,
     findDistilleryLocation,

@@ -40,3 +40,29 @@ test(
     }
   }
 );
+
+test('photo automation preferences are optional, strictly validated and ordered and independent of other settings', async () => {
+  const server = await startTestServer();
+  try {
+    const initial = (await requestJson(server.base, '/api/collection')).data;
+    assert.equal(initial.settings.photoAutomation, undefined);
+    await requestJson(server.base, '/api/settings', 'PATCH', {establishedYear: 1999});
+    for (const photoAutomation of [{cutout: true, adjustments: false}, {cutout: true, adjustments: true}, {cutout: false, adjustments: false}]) {
+      const saved = await requestJson(server.base, '/api/settings', 'PATCH', {photoAutomation});
+      assert.equal(saved.status, 200);
+      assert.deepEqual(saved.data.photoAutomation, photoAutomation);
+      assert.equal(saved.data.establishedYear, 1999);
+    }
+    for (const photoAutomation of [null, {}, [], {cutout: false, adjustments: true}, {cutout: true}, {cutout: 'true', adjustments: true}, {cutout: false, adjustments: true, unknown: false}]) {
+      assert.equal((await requestJson(server.base, '/api/settings', 'PATCH', {photoAutomation})).status, 400);
+    }
+    const current = (await requestJson(server.base, '/api/collection')).data;
+    assert.deepEqual(current.settings.photoAutomation, {cutout: false, adjustments: false});
+    const stored = JSON.parse(fs.readFileSync(path.join(server.dir, 'data/settings.json'), 'utf8'));
+    assert.deepEqual(stored.settings.photoAutomation, current.settings.photoAutomation);
+    const invalid = {...current, settings: {...current.settings, photoAutomation: {cutout: true}}};
+    assert.equal((await requestJson(server.base, '/api/import/json', 'POST', invalid)).status, 400);
+    await requestJson(server.base, '/api/settings', 'PATCH', {establishedYear: 2001});
+    assert.deepEqual((await requestJson(server.base, '/api/collection')).data.settings.photoAutomation, current.settings.photoAutomation);
+  } finally {await server.stop();}
+});
