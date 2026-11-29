@@ -58,9 +58,11 @@ test(
 test(
   'a bottle beyond the wall preview limit is visible and individually highlighted when found',
   async () => {
-    const ordinary = renderWarehouseRoomWall(warehouse.rooms[0], warehouse, []);
+    const narrow = structuredClone(warehouse);
+    narrow.rooms[0].furniture[0].width = 0.7;
+    const ordinary = renderWarehouseRoomWall(narrow.rooms[0], narrow, []);
     assert.equal((await domElements(ordinary, '[data-id="b8"]')).length, 0);
-    const focused = renderWarehouseRoomWall(warehouse.rooms[0], warehouse, [], {focusBottleId: 'b8'});
+    const focused = renderWarehouseRoomWall(narrow.rooms[0], narrow, [], {focusBottleId: 'b8'});
     assert.ok((await domElements(focused, '[class="warehouse-wall-bottle is-find-focus"]')).length > 0);
     assert.ok((await domElements(focused, '[class="warehouse-wall-bottle is-find-dimmed"]')).length > 0);
     assert.ok((await domElements(focused, '[data-id="b8"]')).length > 0);

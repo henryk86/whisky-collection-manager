@@ -1,6 +1,7 @@
 import {createSettingsViewModel} from './models/settings.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {actionButton} from '../ui/buttons.js';
+import {checkboxInput} from '../ui/fields.js';
 import {tagManagement} from '../ui/tags.js';
 import {headingTitle, pageHeader} from '../ui/headers.js';
 import {addActionLabel} from '../ui/action-icons.js';
@@ -60,6 +61,9 @@ export function createSettingsView(state, auth = {
       collectionHeading: headingTitle({title: t('settings.collection.title')}),
       fullYear: new Date().getFullYear(),
       establishedYear,
+      photoHeading: headingTitle({title: t('settings.photoAutomation.title')}),
+      photoCutout: checkboxInput(t('settings.photoAutomation.cutout'), 'cutout', state.collection.settings?.photoAutomation?.cutout === true),
+      photoAdjustments: checkboxInput(t('settings.photoAutomation.adjustments'), 'adjustments', state.collection.settings?.photoAutomation?.adjustments === true && state.collection.settings?.photoAutomation?.cutout === true, {disabled: state.collection.settings?.photoAutomation?.cutout !== true}),
     });
     const backups = renderBackupSection(state);
     const transfer = renderTemplate('panel2', {

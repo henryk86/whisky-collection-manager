@@ -691,6 +691,8 @@ export function bindEvents(
       backup.save(event).catch(error => toast(error.message, true));
     } else if (target.id === 'backup-restore-form') {
       backup.submitRestore(event).catch(error => toast(error.message, true));
+    } else if (target.id === 'photo-automation-form') {
+      settings.savePhotoAutomation(event).catch(error => toast(error.message, true));
     } else if (target.id === 'collection-settings-form') {
       settings.saveCollectionSettings(event).catch(error => toast(error.message, true));
     } else if (target.id === 'distillery-form') {
@@ -701,6 +703,15 @@ export function bindEvents(
   });
   root.addEventListener('change', event => {
     const target = /** @type {HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement} */ (event.target);
+    if (target.matches?.('#photo-automation-form input[name=cutout]')) {
+      const cutout = /** @type {HTMLInputElement} */ (target);
+      const adjustments = /** @type {HTMLInputElement} */ (cutout.form?.elements.namedItem('adjustments'));
+      if (adjustments) {
+        adjustments.disabled = !cutout.checked;
+        if (!cutout.checked) adjustments.checked = false;
+      }
+      return;
+    }
     if (target.matches?.('#bottling-form select[name=compositionComplete]')) {
       if (target.form) preserveManualComposition(target.form);
       return;

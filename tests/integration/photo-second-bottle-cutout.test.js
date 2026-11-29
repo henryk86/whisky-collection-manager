@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {crc32, deflateSync} from 'node:zlib';
 import {startTestServer, requestJson} from '../helpers/server.js';
 
 const png = 'data:image/png;base64,' +
@@ -118,3 +119,64 @@ test(
     } finally {await server.stop();}
   }
 );
+
+/** Creates a valid large RGBA PNG without compression, as a deterministic camera-sized upload fixture. */
+function cameraSizedPng() {
+  const width = 1600;
+  const height = 1300;
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 6;
+  const pixels = Buffer.alloc((width * 4 + 1) * height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 200; x < width - 200; x++) {
+      const i = y * (width * 4 + 1) + 1 + x * 4;
+      pixels[i] = x % 256;
+      pixels[i + 1] = y % 256;
+      pixels[i + 2] = 90;
+      pixels[i + 3] = 255;
+    }
+  }
+  const chunk = (type, bytes) => {
+    const content = Buffer.concat([Buffer.from(type, 'ascii'), bytes]);
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(bytes.length);
+    const checksum = Buffer.alloc(4);
+    checksum.writeUInt32BE(crc32(content));
+    return Buffer.concat([length, content, checksum]);
+  };
+  return Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(pixels, {level: 0})),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+test('camera-sized cutout and PNG auto correction fit the combined API limit and preserve the original', async () => {
+  const server = await startTestServer();
+  try {
+    const created = await requestJson(server.base, '/api/bottlings', 'POST', {name: 'Large camera upload'});
+    assert.equal(created.status, 201);
+    const bottle = created.data.bottle.id;
+    const bytes = cameraSizedPng();
+    assert.ok(bytes.length < 10000000);
+    const image = `data:image/png;base64,${bytes.toString('base64')}`;
+    const uploaded = await requestJson(server.base, `/api/bottles/${bottle}/photos`, 'POST', {image});
+    assert.equal(uploaded.status, 201);
+    const photo = uploaded.data;
+    const payload = {image, adjustment: {image, settings: {exposure: .3, contrast: 12, highlights: -8, shadows: 22, temperature: 0, tint: 0, saturation: 0, clarity: 9, sharpen: 12}}};
+    const size = Buffer.byteLength(JSON.stringify(payload));
+    assert.ok(size > 16 * 1024 * 1024 && size < 26 * 1024 * 1024);
+    const saved = await requestJson(server.base, `/api/bottles/${bottle}/photos/${photo.id}/cutout`, 'PUT', payload);
+    assert.equal(saved.status, 200, JSON.stringify(saved.data));
+    assert.equal(saved.data.path, photo.path);
+    assert.equal(saved.data.cutout.adjustment.sourcePath, saved.data.cutout.path);
+    assert.notEqual(saved.data.cutout.adjustment.path, saved.data.cutout.path);
+    for (const file of [photo.path, saved.data.cutout.path, saved.data.cutout.adjustment.path]) {
+      assert.deepEqual(fs.readFileSync(`${server.dir}/${file}`), bytes);
+    }
+  } finally {await server.stop();}
+});

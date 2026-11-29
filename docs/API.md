@@ -36,7 +36,7 @@ Der Browser kann bei `POST`, `PUT`, `PATCH` und `DELETE` den optionalen Header `
 | Methode | Pfad | Ergebnis |
 | --- | --- | --- |
 | GET | `/api/collection` | Vollständige Sammlung, Schema 10, einschließlich optionaler `settings.establishedYear`; `ETag`, `If-None-Match` → HTTP 304 |
-| PATCH | `/api/settings` | Gründungsjahr als `{ "establishedYear": 1992 }` speichern oder mit `null` entfernen; ganze Zahl von 1600 bis zum aktuellen Jahr |
+| PATCH | `/api/settings` | Gründungsjahr als `{ "establishedYear": 1992 }` speichern oder mit `null` entfernen; alternativ Fotoautomatik als `{ "photoAutomation": { "cutout": true, "adjustments": true } }` speichern. Beide Werte sind boolesch; `adjustments: true` erfordert `cutout: true`. |
 | GET | `/api/suggest-number` | `{ "number": "000001" }` als Vorschlag; noch nicht reserviert |
 | POST | `/api/bottlings` | Abfüllung mit erster physischer Flasche, Status 201 |
 | PATCH | `/api/bottlings/:id` | Aktualisierte Abfüllung |

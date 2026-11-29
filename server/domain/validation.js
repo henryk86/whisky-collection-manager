@@ -67,6 +67,17 @@ const validDay = value => {
 const validImagePath = p => typeof p === 'string' && /^images\/[a-f0-9-]{36}\/[\w-]+\.(jpg|png|webp|gif)$/i.test(p);
 
 /**
+ * Validates the optional, collection-wide photo automation preferences.
+ * @param {*} value Candidate settings from an API request or imported collection.
+ * @return {boolean} True for exactly the two boolean preferences with cutout required for adjustments.
+ */
+export function validPhotoAutomation(value) {
+  return isObject(value) && Object.keys(value).length === 2 &&
+    typeof value.cutout === 'boolean' && typeof value.adjustments === 'boolean' &&
+    (!value.adjustments || value.cutout);
+}
+
+/**
  * Validates the validation state.
  *
  * @param {!Object} collection Collection data being processed.
@@ -112,6 +123,10 @@ export function validate(collection) {
         assert(false, 'Ungültige gespeicherte Ansichten', 400, 'api.errors.invalidCollectionSettings');
       }
     }
+    assert(
+      collection.settings.photoAutomation === undefined || validPhotoAutomation(collection.settings.photoAutomation),
+      'Ungültige Sammlungseinstellungen', 400, 'api.errors.invalidCollectionSettings'
+    );
     const year = collection.settings.establishedYear;
     assert(
       year == null || (Number.isSafeInteger(year) && year >= 1600 && year <= new Date().getFullYear()),

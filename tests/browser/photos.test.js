@@ -48,6 +48,7 @@ test(
       await pen.click();
       await page.waitForFunction(() => !document.querySelector('[data-photo-slider="exposure"]').disabled);
       assert.equal(await page.locator('.photo-editor-image canvas').count(), 1);
+      await page.locator('[data-photo-editor-tab="adjustments"]').click();
       const noOverlap = await page.evaluate(() => {
         const button = document.querySelector('.photo-editor-group-reset').getBoundingClientRect();
         const slider = document.querySelector('.photo-editor-slider input').getBoundingClientRect();
@@ -258,8 +259,14 @@ test(
       assert.equal(await page.locator('.photo-editor-image canvas').count(), 1);
       assert.equal(await page.locator('[data-act="photo-editor-cutout"]').count(), 1);
       assert.equal(await page.locator('[data-photo-editor-tab]').count(), 2);
-      assert.equal(await page.locator('[data-photo-editor-panel="cutout"]').isHidden(), true);
-      await page.locator('[data-photo-editor-tab="cutout"]').click();
+      assert.deepEqual(await page.locator('[data-photo-editor-tab]').evaluateAll(tabs => tabs.map(tab => tab.dataset.photoEditorTab)), ['cutout', 'adjustments']);
+      assert.equal(await page.locator('[data-photo-editor-tab="cutout"]').getAttribute('aria-selected'), 'true');
+      assert.equal(await page.locator('[data-photo-editor-panel="adjustments"]').isHidden(), true);
+      await page.locator('[data-photo-editor-tab="cutout"]').focus();
+      await page.keyboard.press('End');
+      assert.equal(await page.locator('[data-photo-editor-tab="adjustments"]').getAttribute('aria-selected'), 'true');
+      await page.keyboard.press('Home');
+      assert.equal(await page.locator('[data-photo-editor-tab="cutout"]').getAttribute('aria-selected'), 'true');
       assert.equal(await page.locator('[data-photo-editor-panel="cutout"]').isVisible(), true);
       await page.locator('[data-photo-editor-tab="adjustments"]').click();
       assert.equal(await page.locator('[data-photo-editor-panel="adjustments"]').isVisible(), true);
@@ -635,6 +642,7 @@ test(
       await open();
       await page.locator(`[data-act="open"][data-id="${created.bottling.id}"]`).first().click();
       await page.locator(`[data-act="photo-editor-open"][data-photo-id="${upload.data.id}"]`).click();
+      await page.locator('[data-photo-editor-tab="adjustments"]').click();
       const exposure = page.locator('[data-photo-slider="exposure"]');
       await exposure.waitFor({state: 'visible'});
       await page.waitForFunction(() => !document.querySelector('[data-photo-slider="exposure"]').disabled);
@@ -688,6 +696,7 @@ test(
       await open();
       await page.locator(`[data-act="open"][data-id="${created.bottling.id}"]`).first().click();
       await page.locator(`[data-act="photo-editor-open"][data-photo-id="${upload.data.id}"]`).click();
+      await page.locator('[data-photo-editor-tab="adjustments"]').click();
       const exposure = page.locator('[data-photo-slider="exposure"]');
       await page.waitForFunction(() => !document.querySelector('[data-photo-slider="exposure"]').disabled);
       /**

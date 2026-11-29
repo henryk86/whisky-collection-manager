@@ -20,6 +20,7 @@ function resolverContext(extra = {}) {
   };
   const resolve = createCodeResolver({
     state,
+    getJson: async () => state.collection,
     /**
      * Derives the navigate result from the supplied values.
      *
@@ -136,6 +137,62 @@ test(
     assert.deepEqual(calls, [['close'], ['modal']]);
   }
 );
+test('each scan revalidates the collection before looking up known or new numbers', async () => {
+  const original = collectionFixture();
+  const current = structuredClone(original);
+  current.bottlings[0].bottles[0].inventoryNumber = '009999';
+  const requests = [];
+  const {state, resolve, calls} = resolverContext({
+    getJson: async url => {
+      requests.push(url);
+      return requests.length === 1 ? current : original;
+    },
+  });
+  await resolve('009999');
+  assert.equal(state.collection, current);
+  assert.equal(calls[0][0], 'navigate');
+  await resolve('009999');
+  assert.equal(state.collection, original);
+  assert.equal(calls[1][0], 'close');
+  assert.equal(calls[2][0], 'toast');
+  assert.deepEqual(requests, ['/api/collection', '/api/collection']);
+});
+
+test('assigning a code newly used on another device is rejected', async () => {
+  const current = collectionFixture();
+  current.bottlings[0].bottles[0].inventoryNumber = '009999';
+  const {state, resolve, calls} = resolverContext({getJson: async () => current});
+  state.scanReturn = {modal: {title: 'Edit'}, values: {comment: 'Unsaved'}};
+  await resolve('009999', true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], 'toast');
+  assert.match(calls[0][1], /bereits/);
+  assert.equal(state.scanReturn.values.comment, 'Unsaved');
+});
+
+test('failed revalidation does not navigate using stale data or discard the form', async () => {
+  const {state, resolve, calls} = resolverContext({getJson: async () => {throw new Error('Offline');}});
+  const original = state.collection;
+  state.scanReturn = {modal: {title: 'Edit'}, values: {comment: 'Unsaved'}};
+  await resolve('000123');
+  await resolve('009999', true);
+  assert.equal(state.collection, original);
+  assert.equal(state.scanReturn.values.comment, 'Unsaved');
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every(call => call[0] === 'toast' && /aktualisiert/.test(call[1]) && call[2] === true));
+});
+
+test('closing the scan dialog while revalidation is pending prevents late navigation', async () => {
+  let finish;
+  const {state, resolve, calls} = resolverContext({getJson: () => new Promise(resolve => {finish = resolve;})});
+  state.modal = {title: 'Scan'};
+  const pending = resolve('000123');
+  state.modal = null;
+  finish(collectionFixture());
+  await pending;
+  assert.deepEqual(calls, []);
+});
+
 test(
   'stopping the scanner releases the engine and clears scanner state',
   async () => {

@@ -80,6 +80,8 @@ export function verifyDeploymentConfiguration(read = name =>
   requireText(compose, "'${LE_HTTPS_PUBLIC_PORT:-443}:8443'", 'optional public TLS port must be configurable');
   requireText(compose, 'profiles: [letsencrypt]', 'optional TLS must require explicit activation');
   const nginx = read('deploy/nginx-letsencrypt.conf');
+  requireText(nginx, 'proxy_http_version 1.1;', 'public proxy must stream chunked uploads to the upstream');
+  requireText(nginx, 'proxy_request_buffering off;', 'public proxy must not spool large uploads into the bounded tmpfs');
   requireText(nginx, 'proxy_ssl_verify on', 'public proxy must verify the internal HTTPS certificate');
   requireText(nginx, 'proxy_ssl_name localhost', 'public proxy must verify the internal localhost identity');
   noText(compose, "'3100:3100'", 'plaintext port must not be published');

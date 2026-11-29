@@ -161,6 +161,56 @@ test(
 );
 
 test(
+  'browser B-5: shelf previews use the available width before showing an overflow badge',
+  async () => {
+    await session(async ({page, open}) => {
+      await open();
+      const {room, warehouse} = simpleWarehouse();
+      const cabinet = room.furniture[0];
+      room.furniture = [cabinet];
+      // A wide shelf must not stop after five bottles. Reserve space for
+      // the overflow badge only when the inventory exceeds the slots.
+      for (const {width, height, count, visible, hidden} of [
+        {width: 2.5, height: .5, count: 11, visible: 11, hidden: 0},
+        {width: 2.5, height: .5, count: 19, visible: 19, hidden: 0},
+        {width: 2.5, height: .5, count: 20, visible: 18, hidden: 2},
+        {width: .7, height: .5, count: 8, visible: 3, hidden: 5},
+        {width: .7, height: .2, count: 8, visible: 8, hidden: 0},
+        {width: .7, height: .1, count: 11, visible: 11, hidden: 0},
+        {width: .7, height: .1, count: 12, visible: 9, hidden: 3},
+      ]) {
+        cabinet.width = width;
+        cabinet.itemHeight = height;
+        cabinet.shelves = [{id: 'preview', name: 'Shelf', capacity: 30, heightCm: height * 100}];
+        warehouse.bottles = Array.from({length: count}, (_, i) => ({id: `b${i}`, name: `Bottle ${i}`, number: String(i)}));
+        warehouse.assignments = Object.fromEntries(warehouse.bottles.map(bottle => [bottle.id, 'preview']));
+        await fixture(page, renderWarehouseRoomWall(room, warehouse));
+        for (const viewport of [1440, 320]) {
+          await page.setViewportSize({width: viewport, height: 900});
+          const actual = await page.locator('#b5-contract-fixture [data-shelf-id="preview"] .warehouse-bottle-silhouettes').evaluate(row => {
+            const bottles = [...row.querySelectorAll('.warehouse-wall-bottle')];
+            const badge = row.querySelector('.warehouse-shelf-overflow');
+            const bounds = row.getBoundingClientRect();
+            const children = [...bottles, ...(badge ? [badge] : [])];
+            const remaining = bounds.right - children.at(-1).getBoundingClientRect().right;
+            return {
+              visible: bottles.length, badge: badge?.textContent || '',
+              fits: children.every(child => child.getBoundingClientRect().right <= bounds.right + 1),
+              remaining, nextSlot: bottles[0].getBoundingClientRect().width + parseFloat(getComputedStyle(row).columnGap),
+              overflow: row.scrollWidth - row.clientWidth,
+            };
+          });
+          assert.equal(actual.visible, visible, JSON.stringify({width, height, count, viewport, actual}));
+          assert.equal(actual.badge, hidden ? `+${hidden}` : '');
+          assert.ok(actual.fits && actual.overflow <= 1, `bottles and badge fit within the shelf: ${JSON.stringify({width, height, count, viewport, actual})}`);
+          if (hidden) assert.ok(actual.remaining < actual.nextSlot, 'no more bottle slots can fit');
+        }
+      }
+    });
+  }
+);
+
+test(
   'browser B-5: eight shallow bays remain inside the cabinet rather than stretching it',
   async () => {
     await session(async ({page, open}) => {

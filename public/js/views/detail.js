@@ -433,9 +433,15 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
       const files = [...input.files];
       input.value = '';
       if (!files.length) return true;
-      const result = await action(() => uploadPhotos(input.dataset.bottlePhotos, files), {scope: 'collection'});
-      if (result.ok) toast(t("detail.notifications.photosSaved", {count: files.length}));
-      return result.ok;
+      input.disabled = true;
+      try {
+        const result = await action(() => uploadPhotos(input.dataset.bottlePhotos, files, state.collection.settings?.photoAutomation), {scope: 'collection'});
+        if (result.ok) toast(result.value ? t('settings.photoAutomation.failed', {count: result.value}) :
+          t("detail.notifications.photosSaved", {count: files.length}), Boolean(result.value));
+        return result.ok;
+      } finally {
+        input.disabled = false;
+      }
     }
     return false;
   };

@@ -168,6 +168,7 @@ export function createEditors({
       const result = await action(async () => {
         let id, firstBottleId;
         let importPhotoError = null;
+        let photoAutomationFailures = 0;
         if (b) {
           await request(`/api/bottlings/${b.id}`, {
             method: 'PATCH', body: JSON.stringify(data),
@@ -189,7 +190,7 @@ export function createEditors({
           const files = [...(form.elements.firstPhotos?.files || [])];
           if (files.length) {
             try {
-              await uploadPhotos(firstBottleId, files);
+              photoAutomationFailures = await uploadPhotos(firstBottleId, files, state.collection.settings?.photoAutomation);
             }
             catch (err) {
               toast(t("features.bottlings.photoUploadFailed", {error: err.message}), true);
@@ -219,14 +220,15 @@ export function createEditors({
             }
           }
         }
-        return {id, importPhotoError};
+        return {id, importPhotoError, photoAutomationFailures};
       });
       if (!result.ok) return;
-      const {id, importPhotoError} = result.value;
+      const {id, importPhotoError, photoAutomationFailures} = result.value;
       navigate('detail', id);
       toast(
-        importPhotoError ? t("imports.errors.bottlingSavedImageFailed", {error: importPhotoError}) : t("features.bottlings.saved"),
-        Boolean(importPhotoError)
+        importPhotoError ? t("imports.errors.bottlingSavedImageFailed", {error: importPhotoError}) :
+          photoAutomationFailures ? t('settings.photoAutomation.failed', {count: photoAutomationFailures}) : t("features.bottlings.saved"),
+        Boolean(importPhotoError || photoAutomationFailures)
       );
     }
     else if (ev.target.id === 'bottle-form') {
@@ -236,6 +238,7 @@ export function createEditors({
       const result = await action(async () => {
         let bottleId;
         let importPhotoError = null;
+        let photoAutomationFailures = 0;
         if (form.dataset.id) {
           await request(`/api/bottles/${form.dataset.id}`, {
             method: 'PATCH', body: JSON.stringify(data),
@@ -253,7 +256,7 @@ export function createEditors({
         const files = [...(form.elements.photos?.files || [])];
         if (files.length) {
           try {
-            await uploadPhotos(bottleId, files);
+            photoAutomationFailures = await uploadPhotos(bottleId, files, state.collection.settings?.photoAutomation);
           }
           catch (err) {
             toast(t('errors.files.bottleSavedPhotoFailed', {error: err.message}), true);
@@ -282,15 +285,16 @@ export function createEditors({
             toast(t('errors.files.bottleSavedUploadFailed', {error: err.message}), true);
           }
         }
-        return {bottleId, importPhotoError};
+        return {bottleId, importPhotoError, photoAutomationFailures};
       });
       if (!result.ok) return;
       closeModal();
-      const {bottleId, importPhotoError} = result.value;
+      const {bottleId, importPhotoError, photoAutomationFailures} = result.value;
       toast(
         importPhotoError ?
-          t('imports.errors.bottleSavedImageFailed', {error: importPhotoError}) : t("features.notifications.bottleSaved"),
-        Boolean(importPhotoError)
+          t('imports.errors.bottleSavedImageFailed', {error: importPhotoError}) :
+          photoAutomationFailures ? t('settings.photoAutomation.failed', {count: photoAutomationFailures}) : t("features.notifications.bottleSaved"),
+        Boolean(importPhotoError || photoAutomationFailures)
       );
       if (!form.dataset.id && form.dataset.fromOverview === '1') {
         navigate('detail', form.dataset.bottlingId, {highlightBottleId: bottleId});

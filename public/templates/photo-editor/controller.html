@@ -113,27 +113,29 @@
       <div class="photo-editor-tabs" role="tablist" aria-label="{{text:title}}">
         <button
           type="button"
-          id="photo-editor-tab-adjustments"
-          role="tab"
-          data-photo-editor-tab="adjustments"
-          data-act="photo-editor-tab"
-          aria-controls="photo-editor-panel-adjustments"
-          aria-selected="true">{{text:adjustmentsTab}}</button>
-        <button
-          type="button"
           id="photo-editor-tab-cutout"
           role="tab"
           data-photo-editor-tab="cutout"
           data-act="photo-editor-tab"
           aria-controls="photo-editor-panel-cutout"
-          aria-selected="false">{{text:cutoutTab}}</button>
+          aria-selected="true">{{text:cutoutTab}}</button>
+        <button
+          type="button"
+          id="photo-editor-tab-adjustments"
+          role="tab"
+          data-photo-editor-tab="adjustments"
+          data-act="photo-editor-tab"
+          aria-controls="photo-editor-panel-adjustments"
+          aria-selected="false"
+          tabindex="-1">{{text:adjustmentsTab}}</button>
       </div>
       <div
         class="photo-editor-tab-panel"
         id="photo-editor-panel-adjustments"
         role="tabpanel"
         aria-labelledby="photo-editor-tab-adjustments"
-        data-photo-editor-panel="adjustments">
+        data-photo-editor-panel="adjustments"
+        hidden>
         {{content:adjustmentGroups}}
       </div>
       <div
@@ -141,8 +143,7 @@
         id="photo-editor-panel-cutout"
         role="tabpanel"
         aria-labelledby="photo-editor-tab-cutout"
-        data-photo-editor-panel="cutout"
-        hidden>
+        data-photo-editor-panel="cutout">
         <div class="photo-editor-cutout-actions">
           <button
             type="button"
