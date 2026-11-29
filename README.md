@@ -1,4 +1,4 @@
-# Whisky Collection Manager v1.18.0
+# Whisky Collection Manager v1.19.0
 
 <p align="center">
   <img src="public/assets/logo-original.svg" width="96" alt="Whisky Collection Manager logo">

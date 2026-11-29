@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.0 - 2026-11-29
+
+- fix: allow automatic photo adjustments independently of background removal
+- fix: improve photo settings descriptions and layout
+- feat: add photo processing feedback and configurable image size limit
+
 ## 1.18.0 - 2026-11-29
 
 - fix: maximize shelf bottle previews based on available width
