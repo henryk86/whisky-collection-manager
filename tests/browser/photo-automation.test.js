@@ -145,6 +145,8 @@ test('browser: camera and file uploads show persistent feedback and respect the 
         assert.equal(await status.isVisible(), true);
         const overlay = page.locator('dialog.operation-statuses:modal');
         assert.equal(await overlay.count(), 1);
+        assert.equal(await overlay.locator('h2').textContent(), 'Foto wird verarbeitet');
+        assert.equal(await overlay.getAttribute('aria-label'), 'Foto wird verarbeitet');
         assert.equal(await overlay.locator('.operation-icon-uploading').isVisible(), true);
         await page.keyboard.press('Escape');
         await page.mouse.click(2, 2);
@@ -191,6 +193,17 @@ test('browser: photo progress protects the editor, changes icons by stage and re
     const overlay = page.locator('dialog.operation-statuses:modal');
     try {
       assert.equal(await overlay.isVisible(), true);
+      assert.equal(await overlay.locator('h2').textContent(), 'Fotos werden verarbeitet');
+      assert.equal(await overlay.getAttribute('aria-label'), 'Fotos werden verarbeitet');
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate(theme => document.documentElement.dataset.theme = theme, theme);
+        assert.equal(await overlay.evaluate(element => {
+          const style = getComputedStyle(element);
+          return style.outlineStyle === 'none' && style.borderLeftWidth === '0px' &&
+            style.borderRightWidth === '0px' && style.borderBottomWidth === '0px' &&
+            style.borderTopWidth === '5px';
+        }), true);
+      }
       const box = await overlay.boundingBox();
       assert.ok(Math.abs(box.x + box.width / 2 - 160) < 12);
       assert.ok(box.x >= 0 && box.x + box.width <= 320);

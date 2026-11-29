@@ -118,6 +118,9 @@
   padding: var(--ds-dialog-padding);
   border: 0;
   border-top: 5px solid var(--gold);
+  /* The non-interactive native dialog receives focus; use only the modal
+     frame. */
+  outline: none;
   background: var(--paper);
   color: var(--ink);
   box-shadow: 0 25px 80px var(--ds-color-dialog-box-shadow);

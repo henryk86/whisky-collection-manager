@@ -127,7 +127,7 @@ export function startPhotoUploadStatus(count) {
     saving: t('photoEditor.saving'),
     refreshing: t('photoUpload.refreshing'),
   };
-  const status = startOperationStatus(t('photoUpload.title'), '', 'preparing');
+  const status = startOperationStatus(t('photoUpload.title', {count}), '', 'preparing');
 
   /**
    * Displays the current stage and, for batches, the actual file position.
