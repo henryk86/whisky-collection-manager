@@ -213,6 +213,9 @@ test('browser: photo progress protects the editor, changes icons by stage and re
         assert.equal(await overlay.locator('.operation-status-animation svg:visible').count(), 1);
         assert.match(await overlay.locator('[role="status"]').textContent(), /Foto 2 von 2/);
       }
+      const cutoutIcon = overlay.locator('.operation-icon-cutout');
+      assert.equal(await cutoutIcon.locator('image').getAttribute('href'), '/assets/photo-placeholder.svg');
+      assert.equal(await cutoutIcon.locator('path[stroke-dasharray="2 2"]').count(), 1);
       await page.emulateMedia({reducedMotion: 'reduce'});
       assert.equal(await overlay.locator('.operation-status-animation').evaluate(element => getComputedStyle(element, '::before').animationName), 'none');
       await page.keyboard.press('Escape');
