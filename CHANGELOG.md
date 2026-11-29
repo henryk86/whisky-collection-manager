@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.1 - 2026-11-29
+
+- fix: reuse bottle placeholder icon in photo cutout animation
+- fix: correct photo progress heading and remove native dialog outline
+- fix: replace photo progress notifications with animated modal overlay
+
 ## 1.19.0 - 2026-11-29
 
 - fix: allow automatic photo adjustments independently of background removal
