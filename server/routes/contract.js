@@ -12,6 +12,7 @@
  * @property {boolean=} inlineImage Send the returned image bytes with their media type.
  * @property {boolean=} inlinePdf Send the returned PDF descriptor with inline disposition.
  * @property {boolean=} download Send an in-memory attachment descriptor.
+ * @property {boolean=} streamDownload Stream a response directly instead of producing a JSON result.
  * @property {boolean=} downloadFile Stream a file attachment descriptor and honor its cleanup flag.
  * @property {('collection'|'warehouse')=} cacheResource Conditional GET validator for the selected resource.
  */

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {insuranceInventory} from '../../public/js/domain/insurance.js';
-import {EvidenceArchive, crc32} from '../../public/js/features/insurance/archive.js';
+import {crc32} from 'node:zlib';
+import {planEvidenceZip, streamEvidenceZip} from '../../server/exports/insurance-zip.js';
 import {TextPdf, wrapReportText} from '../../public/js/features/insurance/pdf.js';
 
 const bottle = (id, overrides = {}) => ({id, inventoryNumber: id, volumeType: 'standard', status: 'closed', purchasePrice: 10, currency: 'EUR', purchaseDate: '2026-01-01', ...overrides});
@@ -34,27 +35,59 @@ test('insurance: only current stock, personal photos, designated evidence and kn
   assert.equal(insuranceInventory(null, null).rows.length, 0);
 });
 
-test('insurance ZIP preserves original bytes, CRC, UTF-8 names and central directory offsets', async () => {
-  const original = new Uint8Array([0, 1, 2, 255, 0]);
+test('insurance ZIP64 preserves original bytes, CRC, UTF-8 names and directory offsets', async () => {
+  const original = Buffer.from([0, 1, 2, 255, 0]);
   const name = 'documents/abc/Beleg-ä.pdf';
-  const archive = new EvidenceArchive();
-  await archive.add(name, new Blob([original]));
-  await assert.rejects(archive.add(name, new Blob([])));
-  await assert.rejects(archive.add('../private', new Blob([])));
-  const bytes = new Uint8Array(await archive.finish().arrayBuffer());
-  const view = new DataView(bytes.buffer);
-  assert.equal(view.getUint32(0, true), 0x04034b50);
-  assert.equal(view.getUint32(14, true), crc32(original));
-  assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
-  const length = view.getUint16(26, true);
-  assert.equal(new TextDecoder().decode(bytes.subarray(30, 30 + length)), name);
-  assert.deepEqual(bytes.subarray(30 + length, 30 + length + original.length), original);
-  const end = bytes.length - 22;
-  assert.equal(view.getUint32(end, true), 0x06054b50);
-  assert.equal(view.getUint16(end + 10, true), 1);
-  const central = view.getUint32(end + 16, true);
-  assert.equal(view.getUint32(central, true), 0x02014b50);
-  assert.equal(view.getUint32(central + 42, true), 0);
+  const plan = planEvidenceZip([{name, bytes: original, size: original.length}]);
+  assert.throws(() => planEvidenceZip([{name, size: 0}, {name, size: 0}]));
+  assert.throws(() => planEvidenceZip([{name: '../private', size: 0}]));
+  const chunks = [];
+  for await (const chunk of streamEvidenceZip(plan, () => {})) chunks.push(chunk);
+  const bytes = Buffer.concat(chunks);
+  assert.equal(bytes.length, plan.size);
+  assert.equal(bytes.readUInt32LE(0), 0x04034b50);
+  assert.equal(bytes.readUInt16LE(6), 0x0808);
+  const length = bytes.readUInt16LE(26), extra = bytes.readUInt16LE(28);
+  assert.equal(bytes.subarray(30, 30 + length).toString(), name);
+  const start = 30 + length + extra;
+  assert.deepEqual(bytes.subarray(start, start + original.length), original);
+  const descriptor = start + original.length;
+  assert.equal(bytes.readUInt32LE(descriptor), 0x08074b50);
+  assert.equal(bytes.readUInt32LE(descriptor + 4), crc32(original));
+  assert.equal(bytes.readBigUInt64LE(descriptor + 8), BigInt(original.length));
+  const locator = bytes.length - 42;
+  assert.equal(bytes.readUInt32LE(locator), 0x07064b50);
+  const end64 = Number(bytes.readBigUInt64LE(locator + 8));
+  assert.equal(bytes.readUInt32LE(end64), 0x06064b50);
+  assert.equal(bytes.readBigUInt64LE(end64 + 32), 1n);
+  const central = Number(bytes.readBigUInt64LE(end64 + 48));
+  assert.equal(central, plan.directoryOffset);
+  assert.equal(bytes.readUInt32LE(central), 0x02014b50);
+  assert.equal(bytes.readUInt32LE(central + 16), crc32(original));
+  assert.equal(bytes.readBigUInt64LE(central + 46 + length + 20), 0n);
+  assert.equal(bytes.readUInt32LE(bytes.length - 22), 0x06054b50);
+});
+
+test('insurance ZIP64 layouts support 600 camera photos and offsets above 4 GiB', () => {
+  const entries = Array.from({length: 600}, (_, i) => ({name: `photos/${i}.jpg`, size: 8 * 1024 * 1024}));
+  const plan = planEvidenceZip(entries);
+  assert.ok(plan.entries.at(-1).offset > 0xffffffff);
+  assert.ok(plan.directoryOffset > 0xffffffff);
+  assert.ok(plan.size > 600 * 8 * 1024 * 1024);
+});
+
+test('insurance ZIP64 does not complete an archive after a digest or snapshot mismatch', async () => {
+  const bytes = Buffer.from('original');
+  const wrongDigest = planEvidenceZip([{name: 'receipt.pdf', size: bytes.length, bytes, sha256: '0'.repeat(64)}]);
+  await assert.rejects(async () => {
+    for await (const _ of streamEvidenceZip(wrongDigest, () => {})) {}
+  }, /verification failed/);
+  const plan = planEvidenceZip([{name: 'receipt.pdf', size: bytes.length, bytes}]);
+  const chunks = [];
+  await assert.rejects(async () => {
+    for await (const chunk of streamEvidenceZip(plan, () => {throw Error('changed');})) chunks.push(chunk);
+  }, /changed/);
+  assert.ok(Buffer.concat(chunks).length < plan.directoryOffset + plan.directorySize);
 });
 
 test('insurance PDF contains each page and byte-accurate cross-reference offsets', async () => {
