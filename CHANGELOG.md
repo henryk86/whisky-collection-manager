@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.18.0 - 2026-11-29
+
+- fix: maximize shelf bottle previews based on available width
+- feat: add configurable automatic photo editing and reorder editor tabs
+- test: verify subtitle visibility and persistence when creating bottlings
+- fix: revalidate collection data before resolving scanned inventory numbers
+- fix: stream large photo uploads through the HTTPS reverse proxy
+
 ## 1.17.0 - 2026-11-28
 
 - test: align browser component tests with centralized filters and tag management
