@@ -78,6 +78,15 @@ export function validPhotoAutomation(value) {
 }
 
 /**
+ * Validates an optional maximum uploaded photo edge length in pixels.
+ * @param {*} value Candidate limit; null disables resizing.
+ * @return {boolean} True for null or a positive safe integer.
+ */
+export function validPhotoMaxSide(value) {
+  return value === null || (Number.isSafeInteger(value) && value > 0);
+}
+
+/**
  * Validates the validation state.
  *
  * @param {!Object} collection Collection data being processed.
@@ -124,7 +133,8 @@ export function validate(collection) {
       }
     }
     assert(
-      collection.settings.photoAutomation === undefined || validPhotoAutomation(collection.settings.photoAutomation),
+      (collection.settings.photoAutomation === undefined || validPhotoAutomation(collection.settings.photoAutomation)) &&
+      (collection.settings.photoMaxSide === undefined || validPhotoMaxSide(collection.settings.photoMaxSide)),
       'Ungültige Sammlungseinstellungen', 400, 'api.errors.invalidCollectionSettings'
     );
     const year = collection.settings.establishedYear;

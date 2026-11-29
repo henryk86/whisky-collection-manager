@@ -30,6 +30,19 @@
   <p class="muted">{{t:settings.photoAutomation.hint}}</p>
   {{content:photoCutout}}
   {{content:photoAdjustments}}
+  <label class="form-field" for="photo-max-side">{{t:settings.photoAutomation.maxSide}}
+    <input
+      id="photo-max-side"
+      name="photoMaxSide"
+      type="number"
+      min="1"
+      step="1"
+      inputmode="numeric"
+      placeholder="{{t:settings.photoAutomation.unlimited}}"
+      value="{{text:photoMaxSide}}"
+      aria-describedby="photo-max-side-hint">
+    <span id="photo-max-side-hint" class="muted">{{t:settings.photoAutomation.maxSideHint}}</span>
+  </label>
   <button type="submit" class="btn primary">{{t:common.actions.save}}</button>
 </form>
 

@@ -66,3 +66,29 @@ test('photo automation preferences are optional, strictly validated and ordered 
     assert.deepEqual((await requestJson(server.base, '/api/collection')).data.settings.photoAutomation, current.settings.photoAutomation);
   } finally {await server.stop();}
 });
+
+test('maximum uploaded photo edge is optional, persisted and validated atomically with automation', async () => {
+  const server = await startTestServer();
+  try {
+    const initial = (await requestJson(server.base, '/api/collection')).data;
+    assert.equal(initial.settings.photoMaxSide, undefined);
+    const photoAutomation = {cutout: true, adjustments: true};
+    const saved = await requestJson(server.base, '/api/settings', 'PATCH', {photoAutomation, photoMaxSide: 1600});
+    assert.equal(saved.status, 200);
+    assert.equal(saved.data.photoMaxSide, 1600);
+    assert.deepEqual(saved.data.photoAutomation, photoAutomation);
+    const stored = JSON.parse(fs.readFileSync(path.join(server.dir, 'data/settings.json'), 'utf8'));
+    assert.equal(stored.settings.photoMaxSide, 1600);
+    for (const photoMaxSide of [0, -1, 1.5, '1600', false, {}, [], Number.MAX_SAFE_INTEGER + 1]) {
+      assert.equal((await requestJson(server.base, '/api/settings', 'PATCH', {photoMaxSide, photoAutomation: {cutout: false, adjustments: false}})).status, 400);
+    }
+    const current = (await requestJson(server.base, '/api/collection')).data;
+    assert.equal(current.settings.photoMaxSide, 1600);
+    assert.deepEqual(current.settings.photoAutomation, photoAutomation);
+    assert.equal((await requestJson(server.base, '/api/import/json', 'POST', {...current, settings: {...current.settings, photoMaxSide: 0}})).status, 400);
+    assert.equal((await requestJson(server.base, '/api/settings', 'PATCH', {photoMaxSide: null})).status, 200);
+    const cleared = (await requestJson(server.base, '/api/collection')).data.settings;
+    assert.equal(cleared.photoMaxSide, null);
+    assert.deepEqual(cleared.photoAutomation, photoAutomation);
+  } finally {await server.stop();}
+});

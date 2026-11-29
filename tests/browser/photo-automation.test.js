@@ -107,3 +107,53 @@ test('browser: automatic editing applies to initial bottling photos and photos a
     }
   });
 });
+
+test('browser: camera and file uploads show persistent feedback and respect the optional longest edge limit', async () => {
+  await session(async ({base, page, open}) => {
+    const created = await seed(base, 'PHOTO-LIMIT-1');
+    await page.setViewportSize({width: 390, height: 844});
+    await open();
+    for (const [index, limit] of [90, 200, null].entries()) {
+      await openSettingsFromMenu(page);
+      await openSettingsSection(page, 'general');
+      const form = page.locator('#photo-automation-form');
+      const field = form.locator('[name="photoMaxSide"]');
+      if (index === 0) assert.equal(await field.inputValue(), '');
+      await field.fill(limit === null ? '' : String(limit));
+      await form.locator('button[type="submit"]').click();
+      await page.getByText('Fotobearbeitungseinstellungen gespeichert', {exact: true}).waitFor();
+      assert.equal((await requestJson(base, '/api/collection')).data.settings.photoMaxSide, limit);
+      await page.locator('header [data-act="toggle-menu"]').click();
+      await page.locator('#site-drawer [data-act="goto-home"]').click();
+      await page.locator(`[data-act="open"][data-id="${created.bottling.id}"]`).first().click();
+      const endpoint = `**/api/bottles/${created.bottle.id}/photos`;
+      let release;
+      const hold = new Promise(resolve => {release = resolve;});
+      await page.route(endpoint, async route => {
+        if (route.request().method() === 'POST') await hold;
+        await route.fallback();
+      });
+      try {
+        const selector = `[data-bottle-photos="${created.bottle.id}"]${index === 0 ? '[capture]' : ':not([capture])'}`;
+        await page.locator(selector).setInputFiles(file);
+        const status = page.locator('.operation-status[role="status"]');
+        await status.filter({hasText: 'Foto wird hochgeladen'}).waitFor();
+        assert.equal(await status.isVisible(), true);
+      } finally {release();}
+      await page.locator('.photo-tile').nth(index).waitFor();
+      await page.locator('.operation-status').waitFor({state: 'detached'});
+      await page.unroute(endpoint);
+      const photos = (await requestJson(base, '/api/collection')).data.bottlings[0].bottles[0].photos;
+      const saved = photos[index];
+      const bytes = Buffer.from(await (await fetch(`${base}/${saved.path}`)).arrayBuffer());
+      if (index > 0) assert.deepEqual(bytes, png);
+      const dimensions = await page.evaluate(async data => {
+        const image = new Image();
+        image.src = data;
+        await image.decode();
+        return [image.naturalWidth, image.naturalHeight];
+      }, `data:${saved.path.endsWith('.webp') ? 'image/webp' : 'image/png'};base64,${bytes.toString('base64')}`);
+      assert.deepEqual(dimensions, index === 0 ? [60, 90] : [120, 180]);
+    }
+  });
+});

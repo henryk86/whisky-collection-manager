@@ -19,6 +19,8 @@ Die Freistellung erzeugt ein transparentes PNG und hält das Original unverände
 
 Unter **Einstellungen → Allgemein → Automatische Fotobearbeitung** lässt sich die Freistellung neuer selbst hochgeladener Flaschenfotos einschalten. Optional folgen automatische Anpassungen auf dem freigestellten Bild. Beide Optionen sind standardmäßig deaktiviert. Ohne Freistellung ist die automatische Anpassung nicht verfügbar.
 
+Die optionale maximale Bildgröße begrenzt die längste Seite neuer selbst hochgeladener Flaschenfotos in Pixeln. Ein leeres Feld bedeutet keine zusätzliche Pixelbegrenzung; das bisherige Upload-Limit bleibt bestehen. Größere Fotos werden im Browser vor dem Upload proportional verkleinert und als neues Original gespeichert; kleinere Fotos bleiben bytegleich. Beim Verkleinern animierter GIFs wird ein Einzelbild gespeichert. Eine dauerhafte Statusanzeige informiert über Vorbereitung, Upload, Freistellung, Anpassungen, Speicherung und Aktualisierung der Fotoansicht; sie gilt auch bei Kameraaufnahmen und Formular-Uploads.
+
 Die Einstellungen werden sammlungsweit gespeichert. Bereits vorhandene Fotos, externe Bildimporte und Lagerfotos bleiben unverändert. Das Original wird zuerst gespeichert; bei einem Bearbeitungsfehler bleibt es erhalten und die Anwendung zeigt einen Hinweis an. Freistellung und Korrektur laufen weiterhin lokal im Browser.
 
 ## Bildeditor

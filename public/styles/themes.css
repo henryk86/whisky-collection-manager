@@ -207,7 +207,8 @@
   border-color: var(--gold);
 }
 
-:root[data-theme="dark"] .toast {
+:root[data-theme="dark"] .toast,
+:root[data-theme="dark"] .operation-status {
   background: var(--ds-color-toast-background);
   color: var(--ds-color-toast-color);
 }

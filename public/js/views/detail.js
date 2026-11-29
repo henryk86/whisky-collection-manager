@@ -62,7 +62,7 @@ import {flavorChart} from '../ui/flavor-profile.js';
 import {imageUrl, formatValue, formatDate} from '../ui/format.js';
 import {bottleStatusLabels, photoAccept} from '../domain/labels.js';
 
-import {uploadPhotos} from '../features/photos.js';
+import {startPhotoUploadStatus, uploadPhotos} from '../features/photos.js';
 import {uploadFiles, fileAccept, formatFileSize} from '../features/files.js';
 import {toast} from '../ui/notifications.js';
 import {attachPhotoSorting} from '../features/photo-order.js';
@@ -434,12 +434,14 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
       input.value = '';
       if (!files.length) return true;
       input.disabled = true;
+      const progress = startPhotoUploadStatus(files.length);
       try {
-        const result = await action(() => uploadPhotos(input.dataset.bottlePhotos, files, state.collection.settings?.photoAutomation), {scope: 'collection'});
+        const result = await action(() => uploadPhotos(input.dataset.bottlePhotos, files, {...state.collection.settings?.photoAutomation, maxSide: state.collection.settings?.photoMaxSide}, progress.report), {scope: 'collection'});
         if (result.ok) toast(result.value ? t('settings.photoAutomation.failed', {count: result.value}) :
           t("detail.notifications.photosSaved", {count: files.length}), Boolean(result.value));
         return result.ok;
       } finally {
+        progress.close();
         input.disabled = false;
       }
     }
