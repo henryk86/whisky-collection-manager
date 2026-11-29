@@ -161,7 +161,7 @@ export function createEditors({
    * Persists edited or newly created bottlings and physical bottles, then updates the view.
    *
    * @param {*} ev Submit event from the validated editor form.
-   * @param {(message: string, index: number) => void=} report Photo processing feedback, if files were selected.
+   * @param {(stage: string, index: number) => void=} report Photo processing stage feedback, if files were selected.
    * @return {!Promise<*>} Completion of the applicable save operation.
    */
   async function submitForm(ev, report) {

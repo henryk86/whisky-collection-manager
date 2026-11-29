@@ -1643,6 +1643,7 @@
   "photoUpload.cutout": "Foto wird freigestellt …",
   "photoUpload.preparing": "Foto wird vorbereitet …",
   "photoUpload.refreshing": "Fotoansicht wird aktualisiert …",
+  "photoUpload.title": "{count, plural, one {Foto wird verarbeitet} other {Fotos werden verarbeitet}}",
   "photoUpload.uploading": "Foto wird hochgeladen …",
   "scanner.actions.findAndApplyCode": "Code suchen / übernehmen",
   "scanner.actions.selectCodeImage": "Alternativ Foto eines Codes auswählen",

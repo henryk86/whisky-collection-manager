@@ -110,3 +110,104 @@
 :root[data-theme="dark"] .overlay {
   background: var(--ds-color-dialog-backdrop);
 }
+
+/* Native top-layer progress dialog: same surface and backdrop as app modals. */
+.operation-statuses {
+  width: min(400px, calc(100% - 2 * var(--ds-dialog-overlay-padding)));
+  max-height: 90dvh;
+  padding: var(--ds-dialog-padding);
+  border: 0;
+  border-top: 5px solid var(--gold);
+  /* The non-interactive native dialog receives focus; use only the modal
+     frame. */
+  outline: none;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 25px 80px var(--ds-color-dialog-box-shadow);
+  text-align: center;
+  overscroll-behavior: contain;
+  touch-action: none;
+}
+
+.operation-statuses::backdrop {
+  background: var(--ds-color-dialog-backdrop);
+  touch-action: none;
+}
+
+.operation-statuses h2 {
+  margin: 0 0 20px;
+}
+
+.operation-status-list {
+  display: grid;
+  gap: 20px;
+}
+
+.operation-status {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.operation-status-animation {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  color: var(--gold);
+}
+
+.operation-status-animation::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--line);
+  border-top-color: currentColor;
+  border-right-color: currentColor;
+  border-radius: 50%;
+  animation: ds-button-spin 1.3s linear infinite;
+}
+
+.operation-status-animation svg {
+  width: 34px;
+  height: 34px;
+  display: none;
+}
+
+.operation-status[data-stage="preparing"] .operation-icon-preparing,
+.operation-status[data-stage="uploading"] .operation-icon-uploading,
+.operation-status[data-stage="cutout"] .operation-icon-cutout,
+.operation-status[data-stage="adjustments"] .operation-icon-adjustments,
+.operation-status[data-stage="saving"] .operation-icon-saving,
+.operation-status[data-stage="refreshing"] .operation-icon-refreshing {
+  display: block;
+  animation: operation-stage-in .3s ease-out;
+}
+
+.operation-status-message {
+  min-height: 3em;
+  margin: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+@keyframes operation-stage-in {
+  from {
+    opacity: 0;
+    transform: scale(.85);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .operation-status-animation::before,
+  .operation-status-animation svg {
+    animation: none !important;
+  }
+}
