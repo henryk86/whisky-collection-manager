@@ -129,6 +129,14 @@ werden sie nicht durch das NGINX-Laufzeit-tmpfs unter `/var/run` verdeckt
 `LE_PROXY_UID`/`LE_PROXY_GID`; andernfalls schlaegt NGINX beim Anlegen von
 `/var/cache/nginx/client_temp` mit `Permission denied` fehl.
 
+**Uploads:** NGINX leitet Anfrageinhalte ohne vorgelagerte vollständige
+Pufferung an die Anwendung weiter (`proxy_request_buffering off`, HTTP/1.1
+zum Upstream). Das gemeinsame Speichern von Freistellung und Bildkorrektur
+kann bei großen Kamerafotos die 16-MiB-`tmpfs`-Kapazität überschreiten; auch
+Restore-ZIPs können größer sein. Die Größenlimits der Anwendung und die
+TLS-Prüfung bleiben unverändert. Nach einer Änderung der Proxy-Konfiguration
+den Proxy neu erstellen (siehe Inbetriebnahme).
+
 ## Inbetriebnahme
 
 ```bash

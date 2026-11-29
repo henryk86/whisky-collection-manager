@@ -53,6 +53,18 @@ for (const [description, file, search, replacement] of [
     'FROM node:24-bookworm-slim',
   ],
   [
+    'rejects buffering uploads in the public TLS proxy',
+    'deploy/nginx-letsencrypt.conf',
+    'proxy_request_buffering off;',
+    'proxy_request_buffering on;',
+  ],
+  [
+    'rejects HTTP/1.0 upstream buffering of chunked uploads',
+    'deploy/nginx-letsencrypt.conf',
+    'proxy_http_version 1.1;',
+    'proxy_http_version 1.0;',
+  ],
+  [
     'rejects publishing plaintext HTTP',
     'docker-compose.yml',
     "HTTP_ENABLED: 'false'",
