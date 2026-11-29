@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.19.2 - 2026-11-29
+
+- fix: stream large insurance exports using ZIP64 with bounded memory
+
 ## 1.19.1 - 2026-11-29
 
 - fix: reuse bottle placeholder icon in photo cutout animation
