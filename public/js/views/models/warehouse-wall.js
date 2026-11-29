@@ -60,11 +60,11 @@ function shelfModel(item, level, index, widthPx, occupants, selected, focusedBot
   const bottleHeight = Math.max(1, Math.min(72, bayHeight - titleHeight - topPadding - 4 - 5 - 2));
   const bottleWidth = Math.max(10, Math.round(Math.min(bottleHeight * .6, Math.max(12, Math.min(27, widthPx / 5.6)))));
   const occupancy = shelf.capacity === 0 ? '' : shelf.capacity === null ? `${occupants.length}` : `${occupants.length} / ${shelf.capacity}`;
-  // Cabinet uprights and bay padding consume 22px. Reserve another 27px
-  // for the overflow badge instead of covering the final bottle.
+  // Cabinet uprights and bay padding consume 22px.
+  // Fill the physical row before reserving a separate 27px overflow slot.
   const rowWidth = Math.max(0, widthPx - 22);
-  const maxPreview = Math.min(5, Math.max(1, Math.floor((rowWidth + 2) / (bottleWidth + 2))));
-  const previewCount = occupants.length > maxPreview ? Math.max(1, Math.min(maxPreview, Math.floor((rowWidth - 27) / (bottleWidth + 2)))) : maxPreview;
+  const maxPreview = Math.max(1, Math.floor((rowWidth + 2) / (bottleWidth + 2)));
+  const previewCount = occupants.length > maxPreview ? Math.max(1, Math.floor((rowWidth - 27) / (bottleWidth + 2))) : maxPreview;
   const preview = occupants.slice(0, previewCount);
   const focusedBottle = focusedBottleId && occupants.find(b => b.id === focusedBottleId);
   const focused = !!focusedBottle;
