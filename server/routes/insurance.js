@@ -1,0 +1,28 @@
+import {prepareInsuranceExport, downloadInsuranceExport} from '../services/insurance-export.js';
+
+/** @type {import('./contract.js').ApiRoute[]} */
+export const insuranceRoutes = [
+  {
+    method: 'POST', path: /^\/api\/insurance\/export\/(standard|all)$/, binaryUpload: true, status: 201,
+    /**
+     * Stages a PDF and validates the current server snapshot for native ZIP64 download.
+     * @param {string[]} captures Sample scope.
+     * @param {*} _body Unused JSON body.
+     * @param {import('node:http').IncomingMessage} req Report upload.
+     * @return {ReturnType<typeof prepareInsuranceExport>} Prepared download.
+     */
+    run: ([scope], _body, req) => prepareInsuranceExport(req, scope === 'all'),
+  },
+  {
+    method: 'GET', path: /^\/api\/insurance\/export\/([a-f0-9-]{36})$/, streamDownload: true,
+    /**
+     * Starts the one-use ZIP64 evidence download.
+     * @param {string[]} captures Prepared export identifier.
+     * @param {*} _body Unused request body.
+     * @param {import('node:http').IncomingMessage} _req Authorized request.
+     * @param {import('node:http').ServerResponse} response Streaming response.
+     * @return {Promise<void>} Download completion.
+     */
+    run: ([id], _body, _req, response) => downloadInsuranceExport(id, response),
+  },
+];

@@ -7,7 +7,7 @@ import {requestJson} from '../helpers/server.js';
 const original = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABgAAAAqCAIAAAAmpwwJAAAALUlEQVR4nO3MMQ0AMAgAsDFn2MAG/hNMwNcKaGT12/BXFpFIJBKJRCKRSHQSDaMuAWIphFaeAAAAAElFTkSuQmCC', 'base64');
 const receipt = Buffer.from('%PDF-1.4\nEvidence fixture\n%%EOF\n');
 
-test('browser: insurance checklist, purchase evidence and local PDF/ZIP downloads', async () => {
+test('browser: insurance checklist, purchase evidence, local PDF and streamed ZIP downloads', async () => {
   await session(async ({base, page, open}) => {
     const created = await requestJson(base, '/api/bottlings', 'POST', {name: 'Insurance Whisky – Größe 山崎', firstBottle: {inventoryNumber: '000123', purchasePrice: 25, currency: 'EUR', purchaseDate: '2026-11-01'}});
     assert.equal(created.status, 201);
@@ -39,11 +39,13 @@ test('browser: insurance checklist, purchase evidence and local PDF/ZIP download
         const [download] = await Promise.all([page.waitForEvent('download'), page.locator(`[data-act="insurance-export"][data-format="${format}"]`).click()]);
         const bytes = fs.readFileSync(await download.path());
         if (format === 'zip') {
+          assert.match(download.url(), /\/api\/insurance\/export\/[a-f0-9-]{36}$/);
           assert.equal(bytes.readUInt32LE(0), 0x04034b50);
           assert.ok(bytes.includes(original));
           assert.ok(bytes.includes(receipt));
           assert.ok(bytes.includes(Buffer.from('manifest.json')));
         } else {
+          assert.match(download.url(), /^blob:/);
           assert.equal(bytes.subarray(0, 8).toString(), '%PDF-1.4');
           const pdf = bytes.toString('latin1');
           assert.match(pdf, /BT \/F\d+ /);
@@ -56,6 +58,7 @@ test('browser: insurance checklist, purchase evidence and local PDF/ZIP download
             assert.match(pdf, /\/Subtype \/Image/);
           }
         }
+        assert.equal(await page.locator('dialog.operation-statuses').count(), 0);
       }
     }
   });

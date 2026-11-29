@@ -15,6 +15,7 @@ import {recoveryRoutes} from './recovery.js';
 import {backupsRoutes} from './backups.js';
 import {stagedImagesRoutes} from './staged-images.js';
 import {collectionRoutes} from './collection.js';
+import {insuranceRoutes} from './insurance.js';
 import {tastingsRoutes} from './tastings.js';
 
 // First matching method and path wins. Preserve each feature's route order.
@@ -29,6 +30,7 @@ const routes = [
   ...stagedImagesRoutes,
   ...collectionRoutes,
   ...tastingsRoutes,
+  ...insuranceRoutes,
 ];
 
 /**
@@ -84,6 +86,7 @@ export async function handleApi(request, response, url) {
         value: await route.run(match.slice(1), body, request, response),
         updates: [],
       };
+    if (route.streamDownload) return;
     const result = tracked.value;
     if (route.inlineImage) {
       response.writeHead(200, {

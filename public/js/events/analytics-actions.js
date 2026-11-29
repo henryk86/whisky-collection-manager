@@ -1,6 +1,6 @@
-import {buildInsuranceExport} from '../features/insurance/export.js';
+import {buildInsuranceExport, insuranceSnapshot, prepareInsuranceZip} from '../features/insurance/export.js';
 import {t} from '../i18n/index.js';
-import {toast} from '../ui/notifications.js';
+import {toast, startOperationStatus} from '../ui/notifications.js';
 import {routeUrl} from '../navigation/routes.js';
 
 /**
@@ -30,7 +30,7 @@ export function createAnalyticsActions({navigate, state, render}) {
       render();
     },
     /**
-     * Creates the selected export locally from a fixed inventory snapshot.
+     * Creates a PDF or initiates a server-streamed ZIP from a fresh inventory snapshot.
      * @param {!HTMLButtonElement} button Export control.
      * @return {Promise<void>} Download initiation or localized error notification.
      */
@@ -39,19 +39,35 @@ export function createAnalyticsActions({navigate, state, render}) {
       exporting = true;
       button.disabled = true;
       button.setAttribute('aria-busy', 'true');
-      const snapshot = structuredClone({collection: state.collection, warehouse: state.warehouse, insuranceIncludeSamples: state.insuranceIncludeSamples});
+      let status;
       try {
-        toast(t('insurance.exportWorking'));
-        const {file, name} = await buildInsuranceExport(snapshot, button.dataset.format);
-        const url = URL.createObjectURL(file);
+        status = startOperationStatus(t('insurance.export'), t('insurance.exportWorking'), 'preparing');
+        const snapshot = await insuranceSnapshot(Boolean(state.insuranceIncludeSamples));
+        const format = button.dataset.format;
+        const report = await buildInsuranceExport(snapshot, format === 'zip' ? 'detail' : format, (current, total) =>
+          status.update(t('insurance.exportProgress', {current, total}), 'preparing'));
+        let url, name;
+        if (format === 'zip') {
+          status.update(t('insurance.exportPreparingZip'), 'saving');
+          ({url, name} = await prepareInsuranceZip(snapshot, report));
+        } else {
+          url = URL.createObjectURL(report.file);
+          name = report.name;
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+        }
+        status.close();
+        status = null;
         const link = document.createElement('a');
         link.href = url;
         link.download = name;
+        document.body.append(link);
         link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        link.remove();
       } catch (error) {
-        toast(t('insurance.exportFailed'), true);
+        console.error('Insurance export failed', error);
+        toast(error?.message || t('insurance.exportFailed'), true);
       } finally {
+        status?.close();
         exporting = false;
         button.disabled = false;
         button.removeAttribute('aria-busy');

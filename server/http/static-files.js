@@ -73,6 +73,8 @@ export const SHARED_BROWSER_FILES = new Set([
   'warehouse-compartments.js',
   'warehouse-placement.js',
   'photo-adjustments.js',
+  'analytics-date.js',
+  'insurance-inventory.js',
 ]);
 /**
  * Decodes a URL path and converts malformed percent encoding into a bad-request error.

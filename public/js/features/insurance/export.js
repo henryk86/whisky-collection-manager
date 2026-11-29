@@ -2,20 +2,22 @@ import {insuranceInventory, evidenceKeys} from '../../domain/insurance.js';
 import {currentLanguage, t} from '../../i18n/index.js';
 import {httpResponseError} from '../../api.js';
 import {TextPdf, wrapReportText} from './pdf.js';
-import {EvidenceArchive} from './archive.js';
 
 /**
- * Downloads one authenticated, same-origin resource without external requests.
- * @param {string} url Local image or attachment endpoint.
- * @return {Promise<Blob>} Original resource bytes.
+ * Fetches an authenticated, same-origin resource without external requests.
+ * @param {string} url Local endpoint.
+ * @param {RequestInit=} options Request options.
+ * @return {Promise<Response>} Validated response.
  */
-async function resource(url) {
-  const response = await fetch(url, {credentials: 'same-origin', cache: 'no-store'});
+async function resource(url, options = {}) {
+  const response = await fetch(url, {...options, credentials: 'same-origin', cache: 'no-store'});
   if (!response.ok) {
     if (response.status === 401) window.dispatchEvent(new Event('wcm:auth-required'));
-    throw httpResponseError(response.status, null);
+    let data = null;
+    try {data = await response.json();} catch {}
+    throw httpResponseError(response.status, data);
   }
-  return response.blob();
+  return response;
 }
 
 /**
@@ -79,6 +81,7 @@ function renderGlyph(character, bold) {
       if (data[(y * width + x) * 4 + 3] >= 128) mask[y * stride + (x >> 3)] |= 128 >> (x % 8);
     }
   }
+  canvas.width = 1; canvas.height = 1;
   return {width, height, left, bottom, advance: metrics.width, units, mask};
 }
 
@@ -92,6 +95,7 @@ class Report {
     this.timestamp = timestamp;
     this.pdf = new TextPdf();
     this.canvas = document.createElement('canvas');
+    this.photoCanvas = document.createElement('canvas');
     const ctx = this.canvas.getContext('2d');
     if (!ctx) throw Error(t('insurance.exportFailed'));
     this.ctx = ctx;
@@ -149,21 +153,27 @@ class Report {
    */
   async photo(blob) {
     const bitmap = await createImageBitmap(blob);
+    const canvas = this.photoCanvas;
     try {
       const scale = Math.min(540 / bitmap.width, 550 / bitmap.height);
       const w = bitmap.width * scale, h = bitmap.height * scale;
-      if (this.y + h > 1620) await this.next();
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.ceil(w));
-      canvas.height = Math.max(1, Math.ceil(h));
-      const ctx = canvas.getContext('2d', {alpha: false});
-      if (!ctx) throw Error(t('insurance.exportFailed'));
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      try {
+        if (this.y + h > 1620) await this.next();
+        canvas.width = Math.max(1, Math.ceil(w));
+        canvas.height = Math.max(1, Math.ceil(h));
+        const ctx = canvas.getContext('2d', {alpha: false});
+        if (!ctx) throw Error(t('insurance.exportFailed'));
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      } finally {bitmap.close();}
       this.pdf.image(await photoImage(canvas), canvas.width, canvas.height, 70, this.y, w, h);
       this.y += h + 45;
-    } finally {bitmap.close();}
+    } finally {
+      // Safari can retain backing stores of abandoned canvases. Reuse one
+      // thumbnail canvas and explicitly release its pixels on every path.
+      canvas.width = 1; canvas.height = 1;
+    }
   }
 
   /**
@@ -174,94 +184,116 @@ class Report {
     this.pdf.addPage();
   }
 
+  /** Releases both reusable canvases, including on an aborted export. */
+  release() {
+    this.canvas.width = 1; this.canvas.height = 1;
+    this.photoCanvas.width = 1; this.photoCanvas.height = 1;
+  }
+
   /**
    * Finalizes the report, releasing the large canvas bitmap.
    * @return {Promise<Blob>} PDF download.
    */
   async finish() {
     await this.flush();
-    this.canvas.width = 1;
-    this.canvas.height = 1;
+    this.release();
     return this.pdf.finish();
   }
 }
 
 /**
- * Builds a report and, optionally, a ZIP containing every personal original
- * photo and attachment for the exact same inventory snapshot.
+ * Builds a searchable PDF from the supplied inventory snapshot, keeping only
+ * small JPEG thumbnails in the finished report.
  * @param {!Object} state Application snapshot and sample inclusion option.
- * @param {string} format One of summary, detail or zip.
- * @return {Promise<{file: Blob, name: string}>} Completed export; errors abort the entire download.
+ * @param {string} format One of summary or detail.
+ * @param {(current: number, total: number)=>void=} progress Actual completed/processing row count.
+ * @return {Promise<{file: Blob, name: string, timestamp: string}>} Completed export; errors abort the entire download.
  */
-export async function buildInsuranceExport(state, format) {
-  if (!['summary', 'detail', 'zip'].includes(format)) throw Error(t('insurance.exportFailed'));
+export async function buildInsuranceExport(state, format, progress = () => {}) {
+  if (!['summary', 'detail'].includes(format)) throw Error(t('insurance.exportFailed'));
   const {rows, counts, complete, closed, open, totals} = insuranceInventory(state.collection, state.warehouse, state.insuranceIncludeSamples);
   const timestamp = new Date().toISOString();
   const report = new Report(timestamp);
-  const archive = format === 'zip' ? new EvidenceArchive() : null;
-  const manifest = [];
-  await report.next();
-  await report.line(t('insurance.scope'));
-  await report.line(t(state.insuranceIncludeSamples ? 'insurance.samplesIncluded' : 'insurance.samplesExcluded'));
-  await report.line(t('insurance.evidenceNote'));
-  await report.line(`${t('insurance.stock')}: ${rows.length} | ${t('home.status.closed')}: ${closed} | ${t('analytics.inventory.openedStatus')}: ${open}`, true);
-  await report.line(`${t('insurance.value')}: ${totals.map(([currency, value]) => amount(value, currency)).join(' / ') || '–'}`);
-  await report.line(`${t('insurance.complete')}: ${complete} / ${rows.length}`);
-  for (const {key, count} of counts) await report.line(`${t(evidenceKeys[key])}: ${count} / ${rows.length}`);
-  const rooms = new Map();
-  for (const row of rows) {
-    const room = row.place?.room || t('insurance.unassigned');
-    rooms.set(room, (rooms.get(room) || 0) + 1);
-  }
-  await report.line(t('insurance.rooms'), true);
-  for (const [room, count] of rooms) await report.line(`${room}: ${count}`);
-  if (format !== 'summary') {
+  try {
+    await report.next();
+    await report.line(t('insurance.scope'));
+    await report.line(t(state.insuranceIncludeSamples ? 'insurance.samplesIncluded' : 'insurance.samplesExcluded'));
+    await report.line(t('insurance.evidenceNote'));
+    await report.line(`${t('insurance.stock')}: ${rows.length} | ${t('home.status.closed')}: ${closed} | ${t('analytics.inventory.openedStatus')}: ${open}`, true);
+    await report.line(`${t('insurance.value')}: ${totals.map(([currency, value]) => amount(value, currency)).join(' / ') || '–'}`);
+    await report.line(`${t('insurance.complete')}: ${complete} / ${rows.length}`);
+    for (const {key, count} of counts) await report.line(`${t(evidenceKeys[key])}: ${count} / ${rows.length}`);
+    const rooms = new Map();
     for (const row of rows) {
-      await report.next();
-      const bottle = row.bottle;
-      await report.line(`#${bottle.inventoryNumber || '–'} | ${row.name}`, true);
-      await report.line(`${t('forms.bottle.status')}: ${t(bottle.status === 'open' ? 'analytics.inventory.openedStatus' : 'home.status.closed')} | ${bottle.volumeType === 'sample' ? t('analytics.inventory.samples') : t('home.inventory.standardBottles')}`);
-      await report.line(`${t('insurance.price')}: ${row.checks.price ? amount(bottle.purchasePrice, bottle.currency) : '–'}`);
-      await report.line(`${t('insurance.date')}: ${row.checks.date ? bottle.purchaseDate : '–'}`);
-      await report.line(`${t('insurance.volume')}: ${row.volumeMl == null ? '–' : `${row.volumeMl} ml`} | ${t('insurance.abv')}: ${row.abv == null ? '–' : `${row.abv} %`}`);
-      await report.line(`${t('forms.bottle.seller')}: ${bottle.merchant || '–'}`);
-      await report.line(`${t('insurance.location')}: ${row.place?.label || '–'}`);
-      await report.line(`${t('insurance.outstanding')}: ${Object.keys(evidenceKeys).filter(key => !row.checks[key]).map(key => t(evidenceKeys[key])).join(', ') || '–'}`);
-      const entry = {bottleId: bottle.id, inventoryNumber: bottle.inventoryNumber, name: row.name, photos: [], documents: []};
-      for (const [index, photo] of row.photos.entries()) {
-        if (!archive && index > 0) break;
-        const blob = await resource(photoUrl(photo.path));
-        if (index === 0) await report.photo(blob);
-        if (archive) {
-          const name = `photos/${bottle.id}/${photo.path.split('/').pop()}`;
-          await archive.add(name, blob);
-          entry.photos.push(name);
-        }
-      }
-      await report.line(`${t('insurance.photo')}: ${row.photos.length}`);
-      for (const file of row.files) {
-        await report.line(`${file.purchaseEvidence ? t('insurance.receipt') : t('insurance.otherAttachment')}: ${file.name}`);
-        if (archive) {
-          const blob = await resource(`/api/bottles/${encodeURIComponent(bottle.id)}/files/${encodeURIComponent(file.id)}`);
-          if (blob.size !== file.size) throw Error(t('insurance.exportFailed'));
-          // WebCrypto is available on HTTPS and localhost; also preserve the stored hash in the manifest for offline verification.
-          if (globalThis.crypto?.subtle) {
-            const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
-            const hash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
-            if (hash !== file.sha256.toLowerCase()) throw Error(t('insurance.exportFailed'));
-          }
-          const name = `documents/${bottle.id}/${file.path.split('/').pop()}`;
-          await archive.add(name, blob);
-          entry.documents.push({name, originalName: file.name, purchaseEvidence: file.purchaseEvidence === true, sha256: file.sha256});
-        }
-      }
-      manifest.push(entry);
+      const room = row.place?.room || t('insurance.unassigned');
+      rooms.set(room, (rooms.get(room) || 0) + 1);
     }
-  }
-  const pdf = await report.finish();
-  const name = `WCM-insurance-${timestamp.slice(0, 10)}`;
-  if (!archive) return {file: pdf, name: `${name}-${format}.pdf`};
-  await archive.add('report.pdf', pdf);
-  await archive.add('manifest.json', new Blob([JSON.stringify({timestamp, includeSamples: Boolean(state.insuranceIncludeSamples), bottles: manifest}, null, 2)], {type: 'application/json'}));
-  return {file: archive.finish(), name: `${name}.zip`};
+    await report.line(t('insurance.rooms'), true);
+    for (const [room, count] of rooms) await report.line(`${room}: ${count}`);
+    if (format !== 'summary') {
+      for (const [index, row] of rows.entries()) {
+        progress(index + 1, rows.length);
+        if (index % 10 === 0) await new Promise(resolve => setTimeout(resolve, 0));
+        await report.next();
+        const bottle = row.bottle;
+        await report.line(`#${bottle.inventoryNumber || '–'} | ${row.name}`, true);
+        await report.line(`${t('forms.bottle.status')}: ${t(bottle.status === 'open' ? 'analytics.inventory.openedStatus' : 'home.status.closed')} | ${bottle.volumeType === 'sample' ? t('analytics.inventory.samples') : t('home.inventory.standardBottles')}`);
+        await report.line(`${t('insurance.price')}: ${row.checks.price ? amount(bottle.purchasePrice, bottle.currency) : '–'}`);
+        await report.line(`${t('insurance.date')}: ${row.checks.date ? bottle.purchaseDate : '–'}`);
+        await report.line(`${t('insurance.volume')}: ${row.volumeMl == null ? '–' : `${row.volumeMl} ml`} | ${t('insurance.abv')}: ${row.abv == null ? '–' : `${row.abv} %`}`);
+        await report.line(`${t('forms.bottle.seller')}: ${bottle.merchant || '–'}`);
+        await report.line(`${t('insurance.location')}: ${row.place?.label || '–'}`);
+        await report.line(`${t('insurance.outstanding')}: ${Object.keys(evidenceKeys).filter(key => !row.checks[key]).map(key => t(evidenceKeys[key])).join(', ') || '–'}`);
+        if (row.photos.length) {
+          try {
+            const response = await resource(photoUrl(row.photos[0].path));
+            await report.photo(await response.blob());
+          } catch (error) {
+            throw Error(t('insurance.photoExportFailed', {bottle: bottle.inventoryNumber || row.name}), {cause: error});
+          }
+        }
+        await report.line(`${t('insurance.photo')}: ${row.photos.length}`);
+        for (const file of row.files) await report.line(`${file.purchaseEvidence ? t('insurance.receipt') : t('insurance.otherAttachment')}: ${file.name}`);
+      }
+    }
+    const pdf = await report.finish();
+    return {file: pdf, name: `WCM-insurance-${timestamp.slice(0, 10)}-${format}.pdf`, timestamp};
+  } finally {report.release();}
+}
+
+/**
+ * Reads fresh inventory and warehouse revisions rather than exporting stale
+ * in-memory data after another device changes the collection.
+ * @param {boolean} includeSamples Requested inventory scope.
+ * @return {Promise<{collection: Object, warehouse: Object, insuranceIncludeSamples: boolean, collectionETag: string, warehouseETag: string}>} Server snapshot and validators.
+ */
+export async function insuranceSnapshot(includeSamples) {
+  const [collection, warehouse] = await Promise.all([resource('/api/collection'), resource('/api/warehouse')]);
+  return {
+    collection: await collection.json(), warehouse: await warehouse.json(),
+    insuranceIncludeSamples: includeSamples,
+    collectionETag: collection.headers.get('ETag'), warehouseETag: warehouse.headers.get('X-WCM-Store-ETag'),
+  };
+}
+
+/**
+ * Uploads only the compact PDF. The server validates the snapshot and returns
+ * a one-use native download URL; no original files or ZIP Blob are retained.
+ * @param {Awaited<ReturnType<typeof insuranceSnapshot>>} snapshot Exact inventory and warehouse revisions.
+ * @param {Awaited<ReturnType<typeof buildInsuranceExport>>} report Detailed PDF.
+ * @return {Promise<{url: string, name: string}>} Native ZIP download descriptor.
+ */
+export async function prepareInsuranceZip(snapshot, report) {
+  const response = await resource(`/api/insurance/export/${snapshot.insuranceIncludeSamples ? 'all' : 'standard'}`, {
+    method: 'POST', body: report.file,
+    headers: {
+      'Content-Type': 'application/pdf',
+      'X-WCM-Collection-ETag': snapshot.collectionETag || '',
+      'X-WCM-Warehouse-ETag': snapshot.warehouseETag || '',
+      'X-WCM-Insurance-Timestamp': report.timestamp,
+    },
+  });
+  const {id, name} = await response.json();
+  if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id) || typeof name !== 'string') throw Error(t('insurance.exportFailed'));
+  return {url: `/api/insurance/export/${id}`, name};
 }
