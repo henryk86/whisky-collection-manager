@@ -4,7 +4,7 @@ import {query} from '../ui/dom.js';
 import {request} from '../api.js';
 import {toast} from '../ui/notifications.js';
 import {formValues} from './forms/values.js';
-import {uploadPhotos} from './photos.js';
+import {startPhotoUploadStatus, uploadPhotos} from './photos.js';
 import {uploadFiles} from './files.js';
 import {bottlingChoiceDialog, bottlingChoiceOptions, matchingBottlings}
   from './forms/bottling-choice.js';
@@ -142,9 +142,13 @@ export function createEditors({
     const buttons = [...form.querySelectorAll('button[type="submit"],input[type="submit"]')];
     const previouslyDisabled = buttons.map(button => button.disabled);
     buttons.forEach(button => {button.disabled = true;});
+    const photoInput = form.id === 'bottling-form' ? form.elements.firstPhotos : form.elements.photos;
+    const photoCount = photoInput?.files?.length || 0;
+    const progress = photoCount ? startPhotoUploadStatus(photoCount) : null;
     try {
-      return await submitForm(ev);
+      return await submitForm(ev, progress?.report);
     } finally {
+      progress?.close();
       delete form.dataset.saving;
       form.removeAttribute('aria-busy');
       buttons.forEach((button, index) => {
@@ -157,9 +161,10 @@ export function createEditors({
    * Persists edited or newly created bottlings and physical bottles, then updates the view.
    *
    * @param {*} ev Submit event from the validated editor form.
+   * @param {(message: string, index: number) => void=} report Photo processing feedback, if files were selected.
    * @return {!Promise<*>} Completion of the applicable save operation.
    */
-  async function submitForm(ev) {
+  async function submitForm(ev, report) {
     if (ev.target.id === 'bottling-form') {
       ev.preventDefault();
       const form = ev.target;
@@ -190,7 +195,7 @@ export function createEditors({
           const files = [...(form.elements.firstPhotos?.files || [])];
           if (files.length) {
             try {
-              photoAutomationFailures = await uploadPhotos(firstBottleId, files, state.collection.settings?.photoAutomation);
+              photoAutomationFailures = await uploadPhotos(firstBottleId, files, {...state.collection.settings?.photoAutomation, maxSide: state.collection.settings?.photoMaxSide}, report);
             }
             catch (err) {
               toast(t("features.bottlings.photoUploadFailed", {error: err.message}), true);
@@ -256,7 +261,7 @@ export function createEditors({
         const files = [...(form.elements.photos?.files || [])];
         if (files.length) {
           try {
-            photoAutomationFailures = await uploadPhotos(bottleId, files, state.collection.settings?.photoAutomation);
+            photoAutomationFailures = await uploadPhotos(bottleId, files, {...state.collection.settings?.photoAutomation, maxSide: state.collection.settings?.photoMaxSide}, report);
           }
           catch (err) {
             toast(t('errors.files.bottleSavedPhotoFailed', {error: err.message}), true);

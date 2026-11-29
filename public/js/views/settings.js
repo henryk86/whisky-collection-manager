@@ -62,8 +62,9 @@ export function createSettingsView(state, auth = {
       fullYear: new Date().getFullYear(),
       establishedYear,
       photoHeading: headingTitle({title: t('settings.photoAutomation.title')}),
+      photoMaxSide: state.collection.settings?.photoMaxSide ?? '',
       photoCutout: checkboxInput(t('settings.photoAutomation.cutout'), 'cutout', state.collection.settings?.photoAutomation?.cutout === true),
-      photoAdjustments: checkboxInput(t('settings.photoAutomation.adjustments'), 'adjustments', state.collection.settings?.photoAutomation?.adjustments === true && state.collection.settings?.photoAutomation?.cutout === true, {disabled: state.collection.settings?.photoAutomation?.cutout !== true}),
+      photoAdjustments: checkboxInput(t('settings.photoAutomation.adjustments'), 'adjustments', state.collection.settings?.photoAutomation?.adjustments === true),
     });
     const backups = renderBackupSection(state);
     const transfer = renderTemplate('panel2', {

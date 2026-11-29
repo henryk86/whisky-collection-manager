@@ -3,7 +3,7 @@
  */
 import {change} from '../storage/collection-store.js';
 import {assert} from '../domain/errors.js';
-import {validPhotoAutomation} from '../domain/validation.js';
+import {validPhotoAutomation, validPhotoMaxSide} from '../domain/validation.js';
 import {normalizeSavedViews} from '../../shared/collection-saved-views.js';
 
 /**
@@ -14,14 +14,23 @@ import {normalizeSavedViews} from '../../shared/collection-saved-views.js';
  */
 export async function updateSettings(input) {
   assert(
-    input !== null && typeof input === 'object' && !Array.isArray(input) && Object.keys(input).length === 1 &&
-      (Object.hasOwn(input, 'establishedYear') || Object.hasOwn(input, 'photoAutomation')),
+    input !== null && typeof input === 'object' && !Array.isArray(input) &&
+      (Object.keys(input).length === 1 && Object.hasOwn(input, 'establishedYear') ||
+      Object.keys(input).length > 0 && Object.keys(input).every(key => key === 'photoAutomation' || key === 'photoMaxSide')),
     'Ungültige Sammlungseinstellungen', 400, 'api.errors.invalidCollectionSettings'
   );
-  if (Object.hasOwn(input, 'photoAutomation')) {
-    assert(validPhotoAutomation(input.photoAutomation), 'Ungültige Sammlungseinstellungen', 400, 'api.errors.invalidCollectionSettings');
+  if (!Object.hasOwn(input, 'establishedYear')) {
+    const preferences = {};
+    if (Object.hasOwn(input, 'photoAutomation')) {
+      assert(validPhotoAutomation(input.photoAutomation), 'Ungültige Sammlungseinstellungen', 400, 'api.errors.invalidCollectionSettings');
+      preferences.photoAutomation = {...input.photoAutomation};
+    }
+    if (Object.hasOwn(input, 'photoMaxSide')) {
+      assert(validPhotoMaxSide(input.photoMaxSide), 'Ungültige Sammlungseinstellungen', 400, 'api.errors.invalidCollectionSettings');
+      preferences.photoMaxSide = input.photoMaxSide;
+    }
     return change(collection => {
-      collection.settings = {...collection.settings, photoAutomation: {...input.photoAutomation}};
+      collection.settings = {...collection.settings, ...preferences};
       return collection.settings;
     });
   }

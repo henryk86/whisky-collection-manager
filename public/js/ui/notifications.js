@@ -59,3 +59,39 @@ export function toast(message, error = false, mountContent = replaceContent, fol
   document.body.append(el);
   setTimeout(() => el.remove(), followUp && !error ? 10000 : 4600);
 }
+
+/**
+ * Shows an independent, persistent progress notification until its owner closes it.
+ * Unlike a toast, it is not replaced by other notifications or dismissed by a timer.
+ * @param {string} message Initial status message.
+ * @return {{update: (message: string) => void, close: () => void}} Progress notification controls.
+ */
+export function startOperationStatus(message) {
+  let group = document.querySelector('.operation-statuses');
+  if (!group) {
+    group = document.createElement('div');
+    group.className = 'operation-statuses';
+    document.body.append(group);
+  }
+  const item = document.createElement('div');
+  item.className = 'operation-status';
+  item.setAttribute('role', 'status');
+  const text = document.createElement('span');
+  text.className = 'toast-message';
+  item.append(text);
+  group.append(item);
+  text.textContent = message;
+
+  /**
+   * Announces the current processing stage without replacing the live region.
+   * @param {string} message Localized stage description.
+   */
+  function update(message) {text.textContent = message;}
+
+  /** Removes this operation, leaving any concurrent operations visible. */
+  function close() {
+    item.remove();
+    if (!group.childElementCount) group.remove();
+  }
+  return {update, close};
+}

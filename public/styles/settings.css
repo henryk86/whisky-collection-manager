@@ -348,6 +348,11 @@
   margin: 0 0 20px;
 }
 
+/* The photo form already uses the collection-settings flex gap. */
+.settings-section > #photo-automation-form h3 {
+  margin-bottom: 0;
+}
+
 /* Like the two secondary finance panels, general settings use two columns
    where there is enough space alongside the section navigation. */
 .settings-section[data-settings-panel="general"] {

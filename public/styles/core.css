@@ -709,18 +709,57 @@ tr.clickable:hover {
   font-size: 12px;
 }
 
-.toast {
-  position: fixed;
-  bottom: 24px;
-  right: 24px;
+.toast,
+.operation-status {
   max-width: 370px;
   background: var(--navy);
   color: var(--ds-color-toast-color);
   padding: 16px 21px;
   border-left: 3px solid var(--gold);
   box-shadow: 0 12px 32px var(--ds-color-toast-box-shadow);
-  z-index: 100;
   font-size: 13px;
+}
+
+.toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 100;
+}
+
+.operation-statuses {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  right: 16px;
+  z-index: 101;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  pointer-events: none;
+}
+
+.operation-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.operation-status::before {
+  content: '';
+  width: var(--ds-loading-indicator-size);
+  height: var(--ds-loading-indicator-size);
+  flex: 0 0 var(--ds-loading-indicator-size);
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: ds-button-spin .75s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .operation-status::before {
+    animation: none;
+  }
 }
 
 .toast.error {

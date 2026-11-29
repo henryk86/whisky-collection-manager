@@ -34,6 +34,7 @@ test('browser: ordered photo automation settings apply to mobile uploads and pre
       {cutout: true, adjustments: false},
       {cutout: true, adjustments: true},
       {cutout: true, adjustments: true},
+      {cutout: false, adjustments: true},
       {cutout: false, adjustments: false},
     ];
     for (const [index, preferences] of combinations.entries()) {
@@ -46,18 +47,16 @@ test('browser: ordered photo automation settings apply to mobile uploads and pre
       }
       await form.locator('[name="cutout"]').setChecked(preferences.cutout);
       const adjustments = form.locator('[name="adjustments"]');
-      if (preferences.cutout) await adjustments.setChecked(preferences.adjustments);
-      else {
-        assert.equal(await adjustments.isDisabled(), true);
-        assert.equal(await adjustments.isChecked(), false);
-      }
+      assert.equal(await adjustments.isDisabled(), false);
+      if (index === 4) assert.equal(await adjustments.isChecked(), true);
+      await adjustments.setChecked(preferences.adjustments);
       await form.locator('button[type="submit"]').click();
       await page.getByText('Fotobearbeitungseinstellungen gespeichert', {exact: true}).waitFor();
       assert.deepEqual((await requestJson(base, '/api/collection')).data.settings.photoAutomation, preferences);
       await page.locator('header [data-act="toggle-menu"]').click();
       await page.locator('#site-drawer [data-act="goto-home"]').click();
       await page.locator(`[data-act="open"][data-id="${created.bottling.id}"]`).first().click();
-      await page.evaluate(fail => {window.__failAutoCutout = fail;}, index === 3);
+      await page.evaluate(fail => {window.__failAutoCutout = fail;}, index === 3 || !preferences.cutout);
       const input = page.locator(`[data-bottle-photos="${created.bottle.id}"]`).first();
       await input.setInputFiles(file);
       await page.locator('.photo-tile').nth(index).waitFor();
@@ -72,7 +71,12 @@ test('browser: ordered photo automation settings apply to mobile uploads and pre
       } else {
         assert.equal(Boolean(saved.cutout?.selected), preferences.cutout);
         assert.equal(Boolean(preferences.cutout ? saved.cutout?.adjustment : saved.adjustment), preferences.adjustments);
-        if (preferences.adjustments) assert.equal((saved.cutout?.adjustment || saved.adjustment).settings.sharpen, 12);
+        if (preferences.adjustments) {
+          const adjustment = preferences.cutout ? saved.cutout.adjustment : saved.adjustment;
+          assert.equal(adjustment.settings.sharpen, 12);
+          assert.equal(adjustment.sourcePath, preferences.cutout ? saved.cutout.path : saved.path);
+        }
+        if (!preferences.cutout) assert.equal(saved.cutout, undefined);
       }
     }
   });
@@ -104,6 +108,56 @@ test('browser: automatic editing applies to initial bottling photos and photos a
       assert.equal(photo.cutout?.adjustment?.settings.sharpen, 12);
       assert.equal(photo.adjustment, undefined);
       assert.deepEqual(Buffer.from(await (await fetch(`${base}/${photo.path}`)).arrayBuffer()), png);
+    }
+  });
+});
+
+test('browser: camera and file uploads show persistent feedback and respect the optional longest edge limit', async () => {
+  await session(async ({base, page, open}) => {
+    const created = await seed(base, 'PHOTO-LIMIT-1');
+    await page.setViewportSize({width: 390, height: 844});
+    await open();
+    for (const [index, limit] of [90, 200, null].entries()) {
+      await openSettingsFromMenu(page);
+      await openSettingsSection(page, 'general');
+      const form = page.locator('#photo-automation-form');
+      const field = form.locator('[name="photoMaxSide"]');
+      if (index === 0) assert.equal(await field.inputValue(), '');
+      await field.fill(limit === null ? '' : String(limit));
+      await form.locator('button[type="submit"]').click();
+      await page.getByText('Fotobearbeitungseinstellungen gespeichert', {exact: true}).waitFor();
+      assert.equal((await requestJson(base, '/api/collection')).data.settings.photoMaxSide, limit);
+      await page.locator('header [data-act="toggle-menu"]').click();
+      await page.locator('#site-drawer [data-act="goto-home"]').click();
+      await page.locator(`[data-act="open"][data-id="${created.bottling.id}"]`).first().click();
+      const endpoint = `**/api/bottles/${created.bottle.id}/photos`;
+      let release;
+      const hold = new Promise(resolve => {release = resolve;});
+      await page.route(endpoint, async route => {
+        if (route.request().method() === 'POST') await hold;
+        await route.fallback();
+      });
+      try {
+        const selector = `[data-bottle-photos="${created.bottle.id}"]${index === 0 ? '[capture]' : ':not([capture])'}`;
+        await page.locator(selector).setInputFiles(file);
+        const status = page.locator('.operation-status[role="status"]');
+        await status.filter({hasText: 'Foto wird hochgeladen'}).waitFor();
+        assert.equal(await status.isVisible(), true);
+      } finally {release();}
+      await page.locator('.photo-tile').nth(index).waitFor();
+      await page.locator('.operation-status').waitFor({state: 'detached'});
+      await page.unroute(endpoint);
+      const photos = (await requestJson(base, '/api/collection')).data.bottlings[0].bottles[0].photos;
+      const saved = photos[index];
+      const bytes = Buffer.from(await (await fetch(`${base}/${saved.path}`)).arrayBuffer());
+      if (index > 0) assert.deepEqual(bytes, png);
+      const dimensions = await page.evaluate(async data => {
+        const image = new Image();
+        image.src = data;
+        await image.decode();
+        return [image.naturalWidth, image.naturalHeight];
+      }, `data:${saved.path.endsWith('.webp') ? 'image/webp' : 'image/png'};base64,${bytes.toString('base64')}`);
+      assert.deepEqual(dimensions, index === 0 ? [60, 90] : [120, 180]);
     }
   });
 });

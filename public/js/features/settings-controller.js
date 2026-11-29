@@ -264,15 +264,21 @@ export function createSettingsController({state, action, navigate, closeModal,
     const form = /** @type {HTMLFormElement} */ (event.target);
     const button = /** @type {HTMLButtonElement} */ (form.querySelector('[type="submit"]'));
     if (button.disabled) return;
+    const raw = /** @type {HTMLInputElement} */ (form.elements.namedItem('photoMaxSide')).value.trim();
+    const photoMaxSide = raw === '' ? null : Number(raw);
+    if (photoMaxSide !== null && (!Number.isSafeInteger(photoMaxSide) || photoMaxSide < 1)) {
+      toast(t('settings.photoAutomation.invalidMaxSide'), true);
+      return;
+    }
     button.disabled = true;
     const cutout = /** @type {HTMLInputElement} */ (form.elements.namedItem('cutout')).checked;
     const photoAutomation = {
       cutout,
-      adjustments: cutout && /** @type {HTMLInputElement} */ (form.elements.namedItem('adjustments')).checked,
+      adjustments: /** @type {HTMLInputElement} */ (form.elements.namedItem('adjustments')).checked,
     };
     try {
       const saved = await action(() => request('/api/settings', {
-        method: 'PATCH', body: JSON.stringify({photoAutomation}),
+        method: 'PATCH', body: JSON.stringify({photoAutomation, photoMaxSide}),
       }), {scope: 'collection'});
       if (saved.ok) toast(t('settings.photoAutomation.saved'));
     } finally {
