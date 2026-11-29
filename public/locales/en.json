@@ -1671,7 +1671,7 @@
   "settings.collection.title": "Collection settings",
   "settings.photoAutomation.title": "Automatic photo editing",
   "settings.photoAutomation.cutout": "Automatically remove backgrounds from new bottle photos",
-  "settings.photoAutomation.adjustments": "Apply automatic adjustments after background removal",
+  "settings.photoAutomation.adjustments": "Apply automatic image adjustments",
   "settings.photoAutomation.hint": "Applies to new bottle photos from the camera or file picker on all devices. Background removal and adjustments can be reset.",
   "settings.photoAutomation.maxSide": "Maximum edge length (pixels)",
   "settings.photoAutomation.unlimited": "Unlimited",

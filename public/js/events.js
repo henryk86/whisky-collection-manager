@@ -703,15 +703,6 @@ export function bindEvents(
   });
   root.addEventListener('change', event => {
     const target = /** @type {HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement} */ (event.target);
-    if (target.matches?.('#photo-automation-form input[name=cutout]')) {
-      const cutout = /** @type {HTMLInputElement} */ (target);
-      const adjustments = /** @type {HTMLInputElement} */ (cutout.form?.elements.namedItem('adjustments'));
-      if (adjustments) {
-        adjustments.disabled = !cutout.checked;
-        if (!cutout.checked) adjustments.checked = false;
-      }
-      return;
-    }
     if (target.matches?.('#bottling-form select[name=compositionComplete]')) {
       if (target.form) preserveManualComposition(target.form);
       return;

@@ -34,6 +34,7 @@ test('browser: ordered photo automation settings apply to mobile uploads and pre
       {cutout: true, adjustments: false},
       {cutout: true, adjustments: true},
       {cutout: true, adjustments: true},
+      {cutout: false, adjustments: true},
       {cutout: false, adjustments: false},
     ];
     for (const [index, preferences] of combinations.entries()) {
@@ -46,18 +47,16 @@ test('browser: ordered photo automation settings apply to mobile uploads and pre
       }
       await form.locator('[name="cutout"]').setChecked(preferences.cutout);
       const adjustments = form.locator('[name="adjustments"]');
-      if (preferences.cutout) await adjustments.setChecked(preferences.adjustments);
-      else {
-        assert.equal(await adjustments.isDisabled(), true);
-        assert.equal(await adjustments.isChecked(), false);
-      }
+      assert.equal(await adjustments.isDisabled(), false);
+      if (index === 4) assert.equal(await adjustments.isChecked(), true);
+      await adjustments.setChecked(preferences.adjustments);
       await form.locator('button[type="submit"]').click();
       await page.getByText('Fotobearbeitungseinstellungen gespeichert', {exact: true}).waitFor();
       assert.deepEqual((await requestJson(base, '/api/collection')).data.settings.photoAutomation, preferences);
       await page.locator('header [data-act="toggle-menu"]').click();
       await page.locator('#site-drawer [data-act="goto-home"]').click();
       await page.locator(`[data-act="open"][data-id="${created.bottling.id}"]`).first().click();
-      await page.evaluate(fail => {window.__failAutoCutout = fail;}, index === 3);
+      await page.evaluate(fail => {window.__failAutoCutout = fail;}, index === 3 || !preferences.cutout);
       const input = page.locator(`[data-bottle-photos="${created.bottle.id}"]`).first();
       await input.setInputFiles(file);
       await page.locator('.photo-tile').nth(index).waitFor();
@@ -72,7 +71,12 @@ test('browser: ordered photo automation settings apply to mobile uploads and pre
       } else {
         assert.equal(Boolean(saved.cutout?.selected), preferences.cutout);
         assert.equal(Boolean(preferences.cutout ? saved.cutout?.adjustment : saved.adjustment), preferences.adjustments);
-        if (preferences.adjustments) assert.equal((saved.cutout?.adjustment || saved.adjustment).settings.sharpen, 12);
+        if (preferences.adjustments) {
+          const adjustment = preferences.cutout ? saved.cutout.adjustment : saved.adjustment;
+          assert.equal(adjustment.settings.sharpen, 12);
+          assert.equal(adjustment.sourcePath, preferences.cutout ? saved.cutout.path : saved.path);
+        }
+        if (!preferences.cutout) assert.equal(saved.cutout, undefined);
       }
     }
   });

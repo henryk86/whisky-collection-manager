@@ -274,7 +274,7 @@ export function createSettingsController({state, action, navigate, closeModal,
     const cutout = /** @type {HTMLInputElement} */ (form.elements.namedItem('cutout')).checked;
     const photoAutomation = {
       cutout,
-      adjustments: cutout && /** @type {HTMLInputElement} */ (form.elements.namedItem('adjustments')).checked,
+      adjustments: /** @type {HTMLInputElement} */ (form.elements.namedItem('adjustments')).checked,
     };
     try {
       const saved = await action(() => request('/api/settings', {

@@ -1671,7 +1671,7 @@
   "settings.collection.title": "Sammlungseinstellungen",
   "settings.photoAutomation.title": "Automatische Fotobearbeitung",
   "settings.photoAutomation.cutout": "Neue Flaschenfotos automatisch freistellen",
-  "settings.photoAutomation.adjustments": "Nach der Freistellung automatische Anpassungen anwenden",
+  "settings.photoAutomation.adjustments": "Automatische Bildanpassungen anwenden",
   "settings.photoAutomation.hint": "Gilt für neue Flaschenfotos aus Kamera oder Dateiauswahl auf allen Geräten. Freistellung und Anpassungen lassen sich zurücksetzen.",
   "settings.photoAutomation.maxSide": "Maximale Kantenlänge (Pixel)",
   "settings.photoAutomation.unlimited": "Unbegrenzt",

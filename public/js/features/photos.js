@@ -5,7 +5,7 @@ import {imageUrl} from '../ui/format.js';
 import {cutoutImage} from './cutout/image.js';
 import {autoPhotoAdjustments, EMPTY_PHOTO_ADJUSTMENTS, validatePhotoAdjustments} from './photo-editor/adjustments.js';
 import {encodePhotoExport} from './photo-editor/export-image.js';
-import {canvasFromImage, imageDataFromCanvas, blobFromCanvas, MAX_PREVIEW_SIDE} from './photo-editor/image-io.js';
+import {canvasFromImage, imageDataFromCanvas, blobFromCanvas, loadSourceImage, MAX_PREVIEW_SIDE} from './photo-editor/image-io.js';
 /**
  * Reads image dimensions or pixel data for photo processing.
  *
@@ -50,15 +50,22 @@ export async function imageData(file, maxSide = null) {
  */
 async function automatePhoto(bottleId, photo, preferences, report) {
   const endpoint = `/api/bottles/${encodeURIComponent(bottleId)}/photos/${encodeURIComponent(photo.id)}`;
-  report(t('photoUpload.cutout'));
-  await new Promise(resolve => setTimeout(resolve, 0));
-  const pendingCutout = await cutoutImage(imageUrl(photo.path));
+  let pendingCutout;
+  if (preferences.cutout === true) {
+    report(t('photoUpload.cutout'));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    pendingCutout = await cutoutImage(imageUrl(photo.path));
+  }
   let image;
   if (preferences.adjustments === true) {
     report(t('photoUpload.adjustments'));
-    image = new Image();
-    image.src = pendingCutout;
-    await image.decode();
+    if (pendingCutout) {
+      image = new Image();
+      image.src = pendingCutout;
+      await image.decode();
+    } else {
+      image = await loadSourceImage(photo.path);
+    }
   }
   const settings = preferences.adjustments === true
     ? validatePhotoAdjustments(autoPhotoAdjustments(imageDataFromCanvas(canvasFromImage(image, MAX_PREVIEW_SIDE))))
@@ -66,9 +73,15 @@ async function automatePhoto(bottleId, photo, preferences, report) {
   report(t('photoEditor.saving'));
   await new Promise(resolve => setTimeout(resolve, 0));
   const {hasEdits, cutoutDataUrl, imageDataUrl} = await encodePhotoExport({image, pendingCutout, maskStrokes: []}, settings);
-  await request(`${endpoint}/cutout`, {
-    method: 'PUT', body: JSON.stringify({image: cutoutDataUrl, ...(hasEdits ? {adjustment: {image: imageDataUrl, settings}} : {})}),
-  });
+  if (preferences.cutout === true) {
+    await request(`${endpoint}/cutout`, {
+      method: 'PUT', body: JSON.stringify({image: cutoutDataUrl, ...(hasEdits ? {adjustment: {image: imageDataUrl, settings}} : {})}),
+    });
+  } else if (hasEdits) {
+    await request(`${endpoint}/adjustments`, {
+      method: 'PUT', body: JSON.stringify({image: imageDataUrl, settings}),
+    });
+  }
 }
 
 /**
@@ -89,7 +102,7 @@ export async function uploadPhotos(bottleId, files, preferences = {}, report = (
     const photo = await request(`/api/bottles/${encodeURIComponent(bottleId)}/photos`, {
       method: 'POST', body: JSON.stringify({image}),
     });
-    if (preferences.cutout === true) {
+    if (preferences.cutout === true || preferences.adjustments === true) {
       try {await automatePhoto(bottleId, photo, preferences, message => report(message, index));}
       catch {failed++;} // The original has already been committed. Never retry its POST.
     }

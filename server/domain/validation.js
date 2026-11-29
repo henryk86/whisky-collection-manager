@@ -69,12 +69,11 @@ const validImagePath = p => typeof p === 'string' && /^images\/[a-f0-9-]{36}\/[\
 /**
  * Validates the optional, collection-wide photo automation preferences.
  * @param {*} value Candidate settings from an API request or imported collection.
- * @return {boolean} True for exactly the two boolean preferences with cutout required for adjustments.
+ * @return {boolean} True for exactly the two independent boolean preferences.
  */
 export function validPhotoAutomation(value) {
   return isObject(value) && Object.keys(value).length === 2 &&
-    typeof value.cutout === 'boolean' && typeof value.adjustments === 'boolean' &&
-    (!value.adjustments || value.cutout);
+    typeof value.cutout === 'boolean' && typeof value.adjustments === 'boolean';
 }
 
 /**
