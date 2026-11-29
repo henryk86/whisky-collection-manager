@@ -1643,6 +1643,7 @@
   "photoUpload.cutout": "Removing the photo background …",
   "photoUpload.preparing": "Preparing photo …",
   "photoUpload.refreshing": "Updating the photo view …",
+  "photoUpload.title": "Processing photos",
   "photoUpload.uploading": "Uploading photo …",
   "scanner.actions.findAndApplyCode": "Find / apply code",
   "scanner.actions.selectCodeImage": "Alternatively, select a photo of a code",

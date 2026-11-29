@@ -140,9 +140,23 @@ test('browser: camera and file uploads show persistent feedback and respect the 
       try {
         const selector = `[data-bottle-photos="${created.bottle.id}"]${index === 0 ? '[capture]' : ':not([capture])'}`;
         await page.locator(selector).setInputFiles(file);
-        const status = page.locator('.operation-status[role="status"]');
+        const status = page.locator('.operation-status [role="status"]');
         await status.filter({hasText: 'Foto wird hochgeladen'}).waitFor();
         assert.equal(await status.isVisible(), true);
+        const overlay = page.locator('dialog.operation-statuses:modal');
+        assert.equal(await overlay.count(), 1);
+        assert.equal(await overlay.locator('.operation-icon-uploading').isVisible(), true);
+        await page.keyboard.press('Escape');
+        await page.mouse.click(2, 2);
+        assert.equal(await overlay.isVisible(), true);
+        assert.equal(await overlay.evaluate(element => {
+          const reference = document.createElement('div');
+          reference.style.backgroundColor = 'var(--ds-color-dialog-backdrop)';
+          element.append(reference);
+          const matches = getComputedStyle(element, '::backdrop').backgroundColor === getComputedStyle(reference).backgroundColor;
+          reference.remove();
+          return matches;
+        }), true);
       } finally {release();}
       await page.locator('.photo-tile').nth(index).waitFor();
       await page.locator('.operation-status').waitFor({state: 'detached'});
@@ -159,5 +173,41 @@ test('browser: camera and file uploads show persistent feedback and respect the 
       }, `data:${saved.path.endsWith('.webp') ? 'image/webp' : 'image/png'};base64,${bytes.toString('base64')}`);
       assert.deepEqual(dimensions, index === 0 ? [60, 90] : [120, 180]);
     }
+  });
+});
+
+
+test('browser: photo progress protects the editor, changes icons by stage and respects reduced motion', async () => {
+  await session(async ({page, open}) => {
+    await open();
+    await page.setViewportSize({width: 320, height: 640});
+    await page.locator('[data-act="new"]').first().click();
+    const name = page.locator('#bottling-form [name="name"]');
+    await name.fill('Unsaved draft');
+    await page.evaluate(async () => {
+      const {startPhotoUploadStatus} = await import(new URL('js/features/photos.js', document.baseURI).href);
+      window.__photoProgress = startPhotoUploadStatus(2);
+    });
+    const overlay = page.locator('dialog.operation-statuses:modal');
+    try {
+      assert.equal(await overlay.isVisible(), true);
+      const box = await overlay.boundingBox();
+      assert.ok(Math.abs(box.x + box.width / 2 - 160) < 12);
+      assert.ok(box.x >= 0 && box.x + box.width <= 320);
+      for (const stage of ['preparing', 'uploading', 'cutout', 'adjustments', 'saving', 'refreshing']) {
+        await page.evaluate(stage => window.__photoProgress.report(stage, 1), stage);
+        assert.equal(await overlay.locator(`.operation-icon-${stage}`).isVisible(), true);
+        assert.equal(await overlay.locator('.operation-status-animation svg:visible').count(), 1);
+        assert.match(await overlay.locator('[role="status"]').textContent(), /Foto 2 von 2/);
+      }
+      await page.emulateMedia({reducedMotion: 'reduce'});
+      assert.equal(await overlay.locator('.operation-status-animation').evaluate(element => getComputedStyle(element, '::before').animationName), 'none');
+      await page.keyboard.press('Escape');
+      assert.equal(await overlay.isVisible(), true);
+      assert.equal(await name.inputValue(), 'Unsaved draft');
+    } finally {await page.evaluate(() => window.__photoProgress.close());}
+    assert.equal(await overlay.count(), 0);
+    assert.equal(await name.inputValue(), 'Unsaved draft');
+    await name.fill('Still editable');
   });
 });

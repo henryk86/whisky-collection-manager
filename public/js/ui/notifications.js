@@ -61,37 +61,56 @@ export function toast(message, error = false, mountContent = replaceContent, fol
 }
 
 /**
- * Shows an independent, persistent progress notification until its owner closes it.
- * Unlike a toast, it is not replaced by other notifications or dismissed by a timer.
+ * Opens a persistent modal progress overlay without replacing an open editor.
+ * Native modal dialogs keep background controls inert, including other dialogs.
+ * @param {string} title Accessible and visible operation heading.
  * @param {string} message Initial status message.
- * @return {{update: (message: string) => void, close: () => void}} Progress notification controls.
+ * @param {string} stage Initial visual stage identifier.
+ * @return {{update: (message: string, stage: string) => void, close: () => void}} Progress controls.
  */
-export function startOperationStatus(message) {
-  let group = document.querySelector('.operation-statuses');
+export function startOperationStatus(title, message, stage) {
+  let group = /** @type {HTMLDialogElement} */ (document.querySelector('dialog.operation-statuses'));
   if (!group) {
-    group = document.createElement('div');
+    group = document.createElement('dialog');
     group.className = 'operation-statuses';
+    group.setAttribute('aria-label', title);
+    replaceContent(group, renderTemplate('operationFrame', {title}));
+    // Do not dismiss an in-flight write, or let Escape close an underlying editor.
+    group.addEventListener('cancel', event => event.preventDefault());
+    group.addEventListener('keydown', event => {
+      event.stopPropagation();
+      if (event.key === 'Escape' || event.key === 'Tab') event.preventDefault();
+    });
+    group.addEventListener('wheel', event => event.preventDefault(), {passive: false});
+    group.addEventListener('touchmove', event => event.preventDefault(), {passive: false});
     document.body.append(group);
   }
+  const list = group.querySelector('.operation-status-list');
   const item = document.createElement('div');
   item.className = 'operation-status';
-  item.setAttribute('role', 'status');
-  const text = document.createElement('span');
-  text.className = 'toast-message';
-  item.append(text);
-  group.append(item);
-  text.textContent = message;
+  replaceContent(item, renderTemplate('operationItem'));
+  const text = item.querySelector('.operation-status-message');
+  list.append(item);
 
   /**
-   * Announces the current processing stage without replacing the live region.
+   * Announces the actual processing stage without replacing the live region.
    * @param {string} message Localized stage description.
+   * @param {string} stage Visual stage identifier independent of language.
    */
-  function update(message) {text.textContent = message;}
+  function update(message, stage) {
+    item.dataset.stage = stage;
+    text.textContent = message;
+  }
 
-  /** Removes this operation, leaving any concurrent operations visible. */
+  /** Removes this operation and closes the overlay when no work remains. */
   function close() {
     item.remove();
-    if (!group.childElementCount) group.remove();
+    if (!list.childElementCount) {
+      group.close();
+      group.remove();
+    }
   }
+  update(message, stage);
+  if (!group.open) group.showModal();
   return {update, close};
 }

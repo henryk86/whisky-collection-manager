@@ -45,20 +45,21 @@ export async function imageData(file, maxSide = null) {
  * @param {string} bottleId Identifier of the physical bottle.
  * @param {{id: string, path: string}} photo Newly uploaded photo metadata.
  * @param {{cutout?: boolean, adjustments?: boolean}} preferences Enabled automation options.
- * @param {(message: string) => void} report Reports the current processing stage.
+ * @param {(stage: string) => void} report Reports the current processing stage identifier.
  * @return {!Promise<void>} Completion of saving the requested derivatives.
  */
 async function automatePhoto(bottleId, photo, preferences, report) {
   const endpoint = `/api/bottles/${encodeURIComponent(bottleId)}/photos/${encodeURIComponent(photo.id)}`;
   let pendingCutout;
   if (preferences.cutout === true) {
-    report(t('photoUpload.cutout'));
+    report('cutout');
     await new Promise(resolve => setTimeout(resolve, 0));
     pendingCutout = await cutoutImage(imageUrl(photo.path));
   }
   let image;
   if (preferences.adjustments === true) {
-    report(t('photoUpload.adjustments'));
+    report('adjustments');
+    await new Promise(resolve => setTimeout(resolve, 0));
     if (pendingCutout) {
       image = new Image();
       image.src = pendingCutout;
@@ -70,7 +71,7 @@ async function automatePhoto(bottleId, photo, preferences, report) {
   const settings = preferences.adjustments === true
     ? validatePhotoAdjustments(autoPhotoAdjustments(imageDataFromCanvas(canvasFromImage(image, MAX_PREVIEW_SIDE))))
     : EMPTY_PHOTO_ADJUSTMENTS;
-  report(t('photoEditor.saving'));
+  report('saving');
   await new Promise(resolve => setTimeout(resolve, 0));
   const {hasEdits, cutoutDataUrl, imageDataUrl} = await encodePhotoExport({image, pendingCutout, maskStrokes: []}, settings);
   if (preferences.cutout === true) {
@@ -90,24 +91,24 @@ async function automatePhoto(bottleId, photo, preferences, report) {
  * @param {string} bottleId Identifier of the physical bottle.
  * @param {!Array<*>} files Files selected for the operation.
  * @param {{cutout?: boolean, adjustments?: boolean, maxSide?: number|null}=} preferences Collection-wide automation and resize options.
- * @param {(message: string, index: number) => void=} report Localized progress stage and zero-based file index.
+ * @param {(stage: string, index: number) => void=} report Visual stage identifier and zero-based file index.
  * @return {!Promise<number>} Number of photos saved but not fully processed.
  */
 export async function uploadPhotos(bottleId, files, preferences = {}, report = () => {}) {
   let failed = 0;
   for (const [index, file] of files.entries()) {
-    report(t('photoUpload.preparing'), index);
+    report('preparing', index);
     const image = await imageData(file, preferences.maxSide ?? null);
-    report(t('photoUpload.uploading'), index);
+    report('uploading', index);
     const photo = await request(`/api/bottles/${encodeURIComponent(bottleId)}/photos`, {
       method: 'POST', body: JSON.stringify({image}),
     });
     if (preferences.cutout === true || preferences.adjustments === true) {
-      try {await automatePhoto(bottleId, photo, preferences, message => report(message, index));}
+      try {await automatePhoto(bottleId, photo, preferences, stage => report(stage, index));}
       catch {failed++;} // The original has already been committed. Never retry its POST.
     }
   }
-  if (files.length) report(t('photoUpload.refreshing'), files.length - 1);
+  if (files.length) report('refreshing', files.length - 1);
   return failed;
 }
 
@@ -115,19 +116,28 @@ export async function uploadPhotos(bottleId, files, preferences = {}, report = (
  * Creates a photo upload indicator shared by camera, file selection and editor forms.
  * The caller closes it after the action and its subsequent view refresh finish.
  * @param {number} count Number of selected images.
- * @return {{report: (message: string, index: number) => void, close: () => void}} Status controls.
+ * @return {{report: (stage: string, index: number) => void, close: () => void}} Status controls.
  */
 export function startPhotoUploadStatus(count) {
-  const status = startOperationStatus('');
+  const messages = {
+    preparing: t('photoUpload.preparing'),
+    uploading: t('photoUpload.uploading'),
+    cutout: t('photoUpload.cutout'),
+    adjustments: t('photoUpload.adjustments'),
+    saving: t('photoEditor.saving'),
+    refreshing: t('photoUpload.refreshing'),
+  };
+  const status = startOperationStatus(t('photoUpload.title'), '', 'preparing');
 
   /**
    * Displays the current stage and, for batches, the actual file position.
-   * @param {string} message Localized processing stage.
+   * @param {string} stage Processing stage identifier.
    * @param {number} index Zero-based file index.
    */
-  function report(message, index) {
-    status.update(count > 1 ? t('photoUpload.batch', {current: index + 1, count, message}) : message);
+  function report(stage, index) {
+    const message = messages[stage];
+    status.update(count > 1 ? t('photoUpload.batch', {current: index + 1, count, message}) : message, stage);
   }
-  report(t('photoUpload.preparing'), 0);
+  report('preparing', 0);
   return {report, close: status.close};
 }
