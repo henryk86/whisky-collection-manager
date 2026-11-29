@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {startTestServer, requestJson} from '../helpers/server.js';
+import {requestCachedJson, clearResourceCache} from '../../public/js/api.js';
+import {createCodeResolver} from '../../public/js/features/scanner/resolve-code.js';
 
 /**
  * Requests get data from the configured remote endpoint.
@@ -115,3 +117,42 @@ test(
     } finally {await ctx.stop();}
   }
 );
+
+
+test('scanner revalidates the open collection after another client creates and deletes a bottle', async () => {
+  const ctx = await startTestServer();
+  clearResourceCache();
+  try {
+    const url = ctx.base + '/api/collection';
+    const state = {collection: await requestCachedJson(url)};
+    const navigations = [], messages = [];
+    const resolve = createCodeResolver({
+      state,
+      getJson: path => requestCachedJson(ctx.base + path),
+      navigate: (...args) => navigations.push(args),
+      toast: message => messages.push(message),
+      closeModal: () => {},
+      renderModal: () => {},
+    });
+    assert.equal(state.collection.bottlings.length, 0);
+    const created = await requestJson(ctx.base, '/api/bottlings', 'POST', {
+      name: 'Other client', firstBottle: {inventoryNumber: '000901'},
+    });
+    assert.equal(created.status, 201);
+    await resolve('000901');
+    const expected = ['detail', created.data.bottling.id, {highlightBottleId: created.data.bottle.id}];
+    assert.deepEqual(navigations, [expected]);
+    // An unchanged ETag may reuse the validated data, but never without a GET.
+    await resolve('000901');
+    assert.deepEqual(navigations, [expected, expected]);
+    const removed = await requestJson(ctx.base, `/api/bottles/${created.data.bottle.id}`, 'DELETE');
+    assert.equal(removed.status, 200);
+    await resolve('000901');
+    assert.deepEqual(navigations, [expected, expected]);
+    assert.equal(messages.length, 1);
+    assert.match(messages[0], /000901/);
+  } finally {
+    clearResourceCache();
+    await ctx.stop();
+  }
+});

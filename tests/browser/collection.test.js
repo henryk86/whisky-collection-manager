@@ -363,6 +363,12 @@ test(
   async () => {
     await session(async ({page, base, open}) => {
       const data = await seed(base);
+      await open();
+      await page.setViewportSize({width: 390, height: 844});
+      await mockDecoder(page);
+      await page.locator('[data-act="scan"]').first().click();
+      await page.waitForFunction(() => !!window.__decoded);
+      // Simulate a second device adding bottles after the phone opened its scanner.
       let target;
       for (let index = 0; index < 8; index++) {
         const result = await requestJson(base, '/api/bottles', 'POST', {
@@ -370,10 +376,6 @@ test(
         });
         target = result.data;
       }
-      await open();
-      await mockDecoder(page);
-      await page.locator('[data-act="scan"]').first().click();
-      await page.waitForFunction(() => !!window.__decoded);
       await page.evaluate(number => window.__decoded(number), target.inventoryNumber);
       await page.waitForSelector(`#bottle-${target.id}.scanned-bottle`);
       assert.equal(await page.locator('.overlay').count(), 0);
@@ -384,6 +386,21 @@ test(
   }
 );
 
+
+test('browser: manual scan finds a newly created bottling without reloading the open app', async () => {
+  await session(async ({page, base, open}) => {
+    await open();
+    await mockDecoder(page);
+    await page.locator('[data-act="scan"]').first().click();
+    await page.waitForFunction(() => !!window.__decoded);
+    const target = await seed(base, '009999');
+    await page.locator('[name="manualCode"]').fill('009999');
+    await page.locator('[data-act="submit-code"]').click();
+    await page.waitForSelector(`#bottle-${target.bottle.id}.scanned-bottle`);
+    assert.equal(await page.locator('.overlay').count(), 0);
+    assert.equal(await page.locator('.section-head h2').innerText(), 'Browser Test Blend');
+  });
+});
 
 test(
   'browser: scanning into an edit form retains the bottle ID and unsaved comment',

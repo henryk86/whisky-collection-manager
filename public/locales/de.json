@@ -1656,6 +1656,7 @@
   "scanner.status.analyzingImage": "Bild wird auf einen QR-/Barcode geprüft …",
   "scanner.status.starting": "Scanner wird gestartet …",
   "scanner.validation.codeRequired": "Bitte einen Code eingeben",
+  "scanner.validation.collectionRefreshFailed": "Die Sammlung konnte nicht aktualisiert werden. Bitte Verbindung prüfen und die Inventarnummer erneut suchen.",
   "scanner.validation.inventoryNumberAlreadyAssigned": "Diese Inventarnummer ist bereits einer Flasche zugeordnet.",
   "scanner.validation.unassignedCode": "Inventarnummer „{code}“ ist noch keiner Flasche zugeordnet. Öffne eine Abfüllung und füge eine Flasche hinzu oder bearbeite eine vorhandene.",
   "settings.collection.foundingYearDisplayHint": "Das Jahr erscheint auf der Startseite als „COLLECTION · EST. [Jahr]“. Ohne Angabe wird kein Jahr angezeigt. Die Einstellung wird zusammen mit deiner Sammlung gesichert.",

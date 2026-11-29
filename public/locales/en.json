@@ -1656,6 +1656,7 @@
   "scanner.status.analyzingImage": "Checking image for a QR code / barcode …",
   "scanner.status.starting": "Starting scanner …",
   "scanner.validation.codeRequired": "Please enter a code",
+  "scanner.validation.collectionRefreshFailed": "Could not refresh the collection. Check your connection and search for the inventory number again.",
   "scanner.validation.inventoryNumberAlreadyAssigned": "This inventory number is already assigned to a bottle.",
   "scanner.validation.unassignedCode": "Inventory number “{code}” is not assigned to a bottle. Open a bottling and add a bottle or edit an existing one.",
   "settings.collection.foundingYearDisplayHint": "The year appears on the home page as “COLLECTION · EST. [year]”. If left blank, no year is shown. This setting is backed up with your collection.",
