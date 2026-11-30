@@ -1,13 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {session, domOnly} from './support.js';
+import {session, domOnly, browserEngine} from './support.js';
+import {observePayloads, resourcePath, versionedTransfers, startCpuMeasurement, observeBuildTransfers} from './performance-metrics.js';
 import {requestJson} from '../helpers/server.js';
+
+const detailBytes = {js: 520000, templates: 56000, api: 12000};
+const sharedBytes = {locales: 400000, css: 340000, models: 0};
 
 test('browser: direct detail renders before storage and without full collection or unrelated features', async t => {
   await session(async ({page, base, open}) => {
     const result = await requestJson(base, '/api/bottlings', 'POST', {name: 'Direct detail', firstBottle: {inventoryNumber: '000109'}});
     assert.equal(result.status, 201);
     const requests = observeRequests(page);
+    const payloads = observePayloads(page);
+    const cpu = await startCpuMeasurement(page, browserEngine);
     const endpoint = `**/api/bottlings/${result.data.bottling.id}/storage`;
     let release;
     const hold = new Promise(resolve => {release = resolve;});
@@ -35,6 +41,7 @@ test('browser: direct detail renders before storage and without full collection 
       if (!domOnly) await page.getByText('Lagerdaten werden geladen.').waitFor();
       release();
       await page.getByText('Nicht zugeordnet', {exact: true}).waitFor();
+      await assertPayloadBudget(payloads, detailBytes, cpu, t);
       await page.locator('[data-act="edit-bottling"]').click();
       await page.locator('#bottling-form').waitFor();
       assert.equal(requests.includes('/api/collection'), true);
@@ -47,7 +54,7 @@ test('browser: direct detail renders before storage and without full collection 
 // must not hide module/template paths from regression checks.
 function observeRequests(page) {
   const requests = [];
-  page.on('request', request => requests.push(new URL(request.url()).pathname.replace(/^\/build\/[0-9a-f]{64}\/public\//, '/')));
+  page.on('request', request => requests.push(resourcePath(request.url())));
   return requests;
 }
 
@@ -59,25 +66,44 @@ function assertBudget(requests, maxModules, maxTemplates, report = () => {}) {
   assert.ok(templates.length <= maxTemplates, `Template requests: ${templates.length}/${maxTemplates}\n${templates.join('\n')}`);
 }
 
+async function assertPayloadBudget(payloads, limits, cpu, t) {
+  const totals = await payloads();
+  for (const [group, max] of Object.entries({...sharedBytes, ...limits})) {
+    assert.ok(totals[group] <= max, `${group} decoded bytes: ${totals[group]}/${max}`);
+  }
+  assert.ok(totals.js > 0 && totals.templates > 0 && totals.locales > 0 && totals.css > 0 && totals.api > 0, 'Missing response body measurements');
+  t.diagnostic(JSON.stringify({payloads: totals, cpu: await cpu()}));
+  return totals;
+}
+
 const routes = [
-  {query: '', selector: '.collection-heading', expected: ['/api/collection'], modules: 85, templates: 24},
-  {query: '?view=help', selector: '.help-page', expected: [], modules: 75, templates: 24},
-  {query: '?view=settings', selector: '.settings-page', expected: ['/api/collection/settings'], modules: 87, templates: 27},
-  {query: '?view=map', selector: '.map-layout', expected: ['/api/collection/map'], modules: 85, templates: 24},
-  {query: '?view=analysis', selector: '.analytics-page', expected: ['/api/collection'], modules: 85, templates: 24},
-  {query: '?view=tastings', selector: '.tasting-home-page', expected: ['/api/collection'], modules: 93, templates: 28},
-  {query: '?view=warehouse', selector: '.warehouse-page', expected: ['/api/warehouse'], modules: 114, templates: 32},
+  {query: '', selector: '.collection-heading', expected: ['/api/collection'], modules: 85, templates: 24, bytes: {js: 580000, templates: 74000, api: 80000}},
+  {query: '?view=help', selector: '.help-page', expected: [], modules: 75, templates: 24, bytes: {js: 465000, templates: 48000, api: 8000}},
+  {query: '?view=settings', selector: '.settings-page', expected: ['/api/collection/settings'], modules: 87, templates: 27, bytes: {js: 590000, templates: 78000, api: 80000}},
+  {query: '?view=map', selector: '.map-layout', expected: ['/api/collection/map'], modules: 85, templates: 24, bytes: {js: 560000, templates: 61000, api: 80000}},
+  {query: '?view=analysis', selector: '.analytics-page', expected: ['/api/collection'], modules: 85, templates: 24, bytes: {js: 555000, templates: 55000, api: 80000}},
+  {query: '?view=tastings', selector: '.tasting-home-page', expected: ['/api/collection'], modules: 93, templates: 28, bytes: {js: 690000, templates: 92000, api: 80000}},
+  {query: '?view=warehouse', selector: '.warehouse-page', expected: ['/api/warehouse'], modules: 114, templates: 32, bytes: {js: 790000, templates: 108000, api: 8000}},
 ];
 for (const entry of routes) {
   test(`browser: startup resource budget ${entry.query || 'collection'}`, async t => {
     await session(async ({page, open}) => {
       await page.setViewportSize({width: 390, height: 844});
       const requests = observeRequests(page);
+      const payloads = observePayloads(page);
+      const cpu = await startCpuMeasurement(page, browserEngine);
       await open({query: entry.query});
       await page.locator(entry.selector).waitFor();
       const data = requests.filter(path => path.startsWith('/api/') && !['/api/auth/session', '/api/version'].includes(path));
       assert.deepEqual(data.sort(), [...entry.expected].sort());
       assertBudget(requests, entry.modules, entry.templates, message => t.diagnostic(message));
+      await assertPayloadBudget(payloads, entry.bytes, cpu, t);
+      if (!domOnly) {
+        const transfers = await versionedTransfers(page);
+        const max = Object.entries({...sharedBytes, ...entry.bytes}).filter(([group]) => group !== 'api').reduce((sum, [, bytes]) => sum + bytes, 150000);
+        assert.ok(transfers.transfer > 0 && transfers.transfer <= max, `Cold static transfer: ${transfers.transfer}/${max}`);
+        t.diagnostic(`Cold static transfer: ${transfers.transfer} bytes`);
+      }
       assert.ok(!requests.some(path => path.endsWith('/features/photo-editor/controller.js')));
       assert.ok(!requests.some(path => path.endsWith('/features/scanner/controller.js')));
     });
@@ -121,3 +147,68 @@ for (const phase of ['recorded', 'planned', 'inProgress']) {
     });
   });
 }
+
+// Import through the public API rather than bypassing normalization. Keep the
+// selected bottling identical as the unrelated inventory grows.
+for (const size of [10, 100, 600, 3000]) {
+  test(`browser: direct detail resource scaling with ${size} bottles`, async t => {
+    await session(async ({page, base, open}) => {
+      const {data: collection} = await requestJson(base, '/api/collection');
+      collection.bottlings = Array.from({length: size}, (_, index) => ({
+        id: `perf-${index + 1}`, name: `Malt ${index + 1}`, distilleryIds: [], tastings: [],
+        bottles: [{id: `perf-bottle-${index + 1}`, inventoryNumber: String(index + 1), status: 'closed', volumeType: 'standard'}],
+        createdAt: '2026-11-06T08:00:00.000Z',
+      }));
+      assert.equal((await requestJson(base, '/api/import/json', 'POST', collection)).status, 200);
+      assert.equal((await requestJson(base, '/api/collection')).data.bottlings.length, size);
+      await page.setViewportSize({width: 390, height: 844});
+      const requests = observeRequests(page);
+      const payloads = observePayloads(page);
+      const cpu = await startCpuMeasurement(page, browserEngine);
+      await open({query: '?bottling=perf-1'});
+      await page.locator('.bottle-entry').waitFor();
+      await page.getByText('Nicht zugeordnet', {exact: true}).waitFor();
+      assert.equal(await page.locator('.bottle-entry').count(), 1);
+      assert.deepEqual(requests.filter(path => path.startsWith('/api/') && !['/api/auth/session', '/api/version'].includes(path)).sort(), ['/api/bottlings/perf-1', '/api/bottlings/perf-1/storage']);
+      assertBudget(requests, 85, 22, message => t.diagnostic(message));
+      const totals = await assertPayloadBudget(payloads, detailBytes, cpu, t);
+      assert.ok(totals.api <= 4000, `Detail API bytes with ${size} bottles: ${totals.api}`);
+    });
+  });
+}
+
+test('browser: immutable build resources are reused on warm navigation and reload', {skip: domOnly && 'Requires native HTTP cache'}, async t => {
+  await session(async ({page, base, dir, open}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    const transfers = observeBuildTransfers(dir);
+    const entry = () => page.locator('script[type="module"][src]').getAttribute('src');
+    await open({query: '?view=help'});
+    await page.locator('.help-page').waitFor();
+    const buildEntry = await entry();
+    assert.match(buildEntry, /^\/build\/[0-9a-f]{64}\/public\/app\.js$/);
+    const cold = transfers();
+    const coldTiming = await versionedTransfers(page);
+    assert.ok(coldTiming.transfer > 0 && coldTiming.transfer <= 1400000, `Cold build transfer: ${coldTiming.transfer}`);
+    assert.ok(cold.bodyBytes > 0 && cold.bodyBytes <= 1400000, `Cold build response bytes: ${cold.bodyBytes}`);
+    assert.ok(cold.responses.some(response => response.path === buildEntry && response.status === 200));
+    assert.ok(cold.responses.some(response => response.path.includes('/templates/') && response.status === 200));
+    const coldPaths = new Set(cold.responses.map(response => response.path));
+    await page.goto('about:blank');
+    await page.goto(`${base}/?view=help`);
+    await page.locator('.help-page').waitFor();
+    assert.equal(await entry(), buildEntry, 'Warm navigation must use the same immutable build');
+    const warm = transfers();
+    assert.ok(warm.responses.every(response => coldPaths.has(response.path)), 'Warm navigation requested unexpected build assets');
+    assert.ok(warm.bodyBytes <= cold.bodyBytes * .1, `Warm build response bytes ${warm.bodyBytes}/${cold.bodyBytes}`);
+    assert.ok(warm.responses.length <= cold.responses.length, 'Warm navigation requested more build assets than the cold navigation');
+    await page.reload();
+    await page.locator('.help-page').waitFor();
+    assert.equal(await entry(), buildEntry, 'Reload must use the same immutable build');
+    const reload = transfers();
+    assert.ok(reload.responses.every(response => coldPaths.has(response.path)), 'Reload requested unexpected build assets');
+    // Explicit reload may revalidate even immutable resources depending on
+    // engine policy; record it rather than imposing a browser-specific limit.
+    t.diagnostic(JSON.stringify({coldBytes: cold.bodyBytes, warmBytes: warm.bodyBytes, reloadBytes: reload.bodyBytes,
+      coldRequests: cold.responses.length, warmRequests: warm.responses.length, reloadRequests: reload.responses.length}));
+  });
+});

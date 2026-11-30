@@ -1,7 +1,7 @@
 import {composeMarkup} from '../../ui/render-plan.js';
 import {replaceContent} from '../../ui/dom-renderer.js';
 import {actionButton} from '../../ui/buttons.js';
-import {request, clearResourceCache} from '../../api.js';
+import {request} from '../../api.js';
 import {t} from '../../i18n/index.js';
 import {toast} from '../../ui/notifications.js';
 import {eyeIcon, eyeOffIcon} from '../../ui/action-icons.js';
@@ -18,7 +18,7 @@ const renderTemplate = await loadTemplates('auth/controller.html');
  * @return {!Object} Authentication lifecycle, user-management rendering and action handlers.
  */
 export function createAuthController({root, state, render, refresh, applyTheme,
-  showModal, closeModal}) {
+  showModal, closeModal, resetResources}) {
   let mode = 'login';
   let pendingDelete = null;
   let pendingRequired = null;
@@ -215,15 +215,9 @@ export function createAuthController({root, state, render, refresh, applyTheme,
    * @return {!Promise<*>} Completion of the session-dependent resource refresh.
    */
   async function resume() {
-    clearResourceCache();
-    state.collection = null;
-    state.warehouse = null;
-    state.mapResource = null; state.settingsResource = null;
-    state.detailResource = null;
-    state.detailStorage = null;
-    state.detailStorageStatus = 'idle';
+    resetResources();
     if (state.auth?.required && !state.auth?.user) {
-      mode = 'login'; state.collection = null; show(); return;
+      mode = 'login'; show(); return;
     }
     if (state.auth?.user?.mustChangePassword) {mode = 'change'; show(); return;}
     await refresh();
@@ -236,7 +230,6 @@ export function createAuthController({root, state, render, refresh, applyTheme,
   async function logout() {
     state.auth = await request('/api/auth/logout', {method: 'POST'});
     state.authUsers = null;
-    state.collection = null;
     await resume();
   }
 

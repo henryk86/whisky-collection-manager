@@ -12,6 +12,7 @@ import {applyResourceDelta} from '../../shared/resource-delta.js';
  * @throws {Error} Localized network or HTTP error; aborts are propagated.
  */
 export async function request(url, options = {}) {
+  const generation = sessionGeneration;
   let res;
   try {
     res = await fetch(url, {
@@ -25,6 +26,7 @@ export async function request(url, options = {}) {
     // Network errors supplied by browsers are implementation- and
     // locale-dependent.
     // A deliberate abort should keep its original semantics.
+    if (generation !== sessionGeneration) throw superseded();
     if (error?.name === 'AbortError') throw error;
     throw new Error(t('errors.api.network'), {cause: error});
   }
@@ -35,11 +37,19 @@ export async function request(url, options = {}) {
   } catch {
     data = null;
   }
+  if (generation !== sessionGeneration) throw superseded();
   if (!res.ok) {
     if (res.status === 401 && !url.startsWith('/api/auth/')) window.dispatchEvent(new Event('wcm:auth-required'));
     throw httpResponseError(res.status, data);
   }
   if (data?.__wcmStateDelta === 1 && Array.isArray(data.updates)) {
+    cancelCachedReads();
+    const kinds = new Set(data.updates.map(update => update?.delta?.kind));
+    if (!kinds.size || [...kinds].some(kind => kind !== 'collection' && kind !== 'warehouse')) {domainRevisions.clear(); domainBaseline = revision;}
+    else {
+      if (kinds.has('collection')) for (const kind of ['collection', 'mapResource', 'settingsResource', 'detailResource', 'detailStorage', 'warehouse']) domainRevisions.set(kind, revision);
+      if (kinds.has('warehouse')) for (const kind of ['warehouse', 'warehouseLayout', 'detailStorage']) domainRevisions.set(kind, revision);
+    }
     pendingUpdates.push(...data.updates);
     return data.result;
   }
@@ -73,10 +83,58 @@ export function httpResponseError(status, data) {
  * stale data.
  */
 const validatedResponses = new Map();
+let sessionGeneration = 0;
+let revision = 0;
+let domainBaseline = 0;
+const domainRevisions = new Map();
+/** @type {Map<string, {controller: AbortController, promise: Promise<*>}>} */
+const inFlight = new Map();
+
+/**
+ * Identifies the current cache epoch for state publication guards.
+ * @return {number} Monotonic revision, including session changes and committed mutations.
+ */
+export function resourceRevision() {return revision;}
+
+/**
+ * Reports the last invalidation of a specific resource, including dependent projections.
+ * @param {string} kind Resource or warehouse-layout key.
+ * @return {number} Monotonic invalidation generation for the given resource.
+ */
+export function resourceDomainRevision(kind) {return domainRevisions.get(kind) ?? domainBaseline;}
+
+/**
+ * Identifies the authenticated client lifecycle, independent of mutations.
+ * @return {number} Monotonic session generation.
+ */
+export function sessionRevision() {return sessionGeneration;}
+
+/**
+ * Creates a cancellation error for an obsolete request.
+ * @return {DOMException} Standard abort error.
+ */
+function superseded() {return new DOMException('Resource request superseded', 'AbortError');}
+
+/** Cancels reads without dropping the validated baseline needed to apply deltas. */
+function cancelCachedReads() {
+  revision++;
+  for (const entry of inFlight.values()) entry.controller.abort();
+  inFlight.clear();
+}
+
 /**
  * Clears resource cache for api.
  */
 export function clearResourceCache() {
+  sessionGeneration++;
+  invalidateResourceCache();
+}
+
+/** Invalidates all data validators without changing the authentication epoch. */
+export function invalidateResourceCache() {
+  cancelCachedReads();
+  domainBaseline = revision;
+  domainRevisions.clear();
   validatedResponses.clear();
   pendingUpdates.length = 0;
 }
@@ -86,15 +144,17 @@ const pendingUpdates = [];
  * another tab or restore intervenes, discard the local cache and GET again.
  * Never apply an unverified patch to the application state.
  *
+ * @param {Set<string>=} affected Receives every changed domain, even if its delta cannot be applied.
  * @return {!Set<string>} Domains whose cached resource was updated safely.
  */
-export function takeMutationUpdates() {
+export function takeMutationUpdates(affected = new Set()) {
   const updates = pendingUpdates.splice(0);
   const applied = new Set();
   for (const update of updates) {
     const kind = update?.delta?.kind;
     const url = kind === 'collection' ? '/api/collection' : kind === 'warehouse' ? '/api/warehouse' : null;
     if (!url) continue;
+    affected.add(kind);
     const cache = validatedResponses.get(url);
     const baseline = kind === 'warehouse' ? cache?.storeEtag : cache?.etag;
     if (!cache || baseline !== update.before) {
@@ -139,36 +199,54 @@ export function takeUpdatedResource(kind, applied) {
  * @return {!Promise<*>} Decoded resource data, reusing the validated cache for an unchanged response.
  */
 export async function requestCachedJson(url) {
+  const epoch = revision;
+  const existing = inFlight.get(url);
+  if (existing) {
+    const value = await existing.promise;
+    if (epoch !== revision) throw superseded();
+    return structuredClone(value);
+  }
+  const controller = new AbortController();
   const previous = validatedResponses.get(url);
+  const task = fetchValidatedJson(url, previous, controller.signal, epoch).finally(() => {
+    if (inFlight.get(url)?.promise === task) inFlight.delete(url);
+  });
+  inFlight.set(url, {controller, promise: task});
+  const value = await task;
+  if (epoch !== revision) throw superseded();
+  return structuredClone(value);
+}
+
+/**
+ * Reads and publishes a validator only while its cache epoch remains current.
+ * @param {string} url Resource URL.
+ * @param {?Object} previous Validated cache entry, if any.
+ * @param {AbortSignal} signal Cancellation for the in-flight GET.
+ * @param {number} epoch Cache revision at request start.
+ * @return {Promise<*>} Validated resource payload.
+ */
+async function fetchValidatedJson(url, previous, signal, epoch) {
   const headers = previous?.etag ? {'If-None-Match': previous.etag} : {};
   let res;
   try {
-    res = await fetch(url, {headers, cache: 'no-store'});
+    res = await fetch(url, {headers, cache: 'no-store', signal});
+    if (res.status === 304 && !previous) res = await fetch(url, {cache: 'reload', signal});
   } catch (error) {
+    if (epoch !== revision) throw superseded();
     if (error?.name === 'AbortError') throw error;
     throw new Error(t('errors.api.network'), {cause: error});
   }
-  if (res.status === 304 && previous) return structuredClone(previous.data);
-  if (res.status === 304) {
-    // Defensive recovery if a proxy supplied 304 before any local data exists.
-    validatedResponses.delete(url);
-    return requestCachedJson(url);
-  }
+  if (epoch !== revision) throw superseded();
+  if (res.status === 304 && previous) return previous.data;
   let data;
   try {data = await res.json();} catch {data = null;}
-  if (!res.ok) {
+  if (epoch !== revision) throw superseded();
+  if (!res.ok || res.status === 304) {
     if (res.status === 401) window.dispatchEvent(new Event('wcm:auth-required'));
     throw httpResponseError(res.status, data);
   }
   const etag = res.headers.get('etag');
-  if (etag) validatedResponses.set(
-    url,
-    {
-      etag,
-      storeEtag: res.headers.get('x-wcm-store-etag') || etag,
-      data: structuredClone(data),
-    }
-  );
+  if (etag) validatedResponses.set(url, {etag, storeEtag: res.headers.get('x-wcm-store-etag') || etag, data: structuredClone(data)});
   else validatedResponses.delete(url);
   return data;
 }

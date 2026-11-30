@@ -29,3 +29,7 @@ deploy/.env
 # Reproducibly fetched during Docker image build
 public/ai/vendor
 public/ai/models/*.onnx
+
+# Reproducible private caches, not source or backup contents
+/.wcm-photo-cache/
+/.wcm-build-cache/

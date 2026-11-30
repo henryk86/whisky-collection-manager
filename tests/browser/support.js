@@ -1,7 +1,7 @@
 import test, {before, after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {chromium} from 'playwright-core';
+import {chromium, webkit} from 'playwright-core';
 import {startTestServer, requestJson} from '../helpers/server.js';
 // Some managed environments block all top-level browser URLs. The explicit DOM
 // mode renders real modules/CSS via intercepted requests; History is stubbed
@@ -9,13 +9,16 @@ import {startTestServer, requestJson} from '../helpers/server.js';
 // Normal local/CI runs use real navigation. Neither mode tests optical
 // recognition.
 export const domOnly = process.env.WHISKY_BROWSER_DOM_ONLY === 'true';
+export const browserEngine = process.env.WHISKY_BROWSER_ENGINE || 'chromium';
 let browser;
 let failedSessionCapture = 0;
 before(async () => {
-  browser = await chromium.launch({
+  assert.ok(['chromium', 'webkit'].includes(browserEngine), `Unsupported browser engine: ${browserEngine}`);
+  assert.ok(!domOnly || browserEngine === 'chromium', 'DOM-only mode supports Chromium only');
+  browser = await (browserEngine === 'webkit' ? webkit : chromium).launch({
     executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined,
     headless: true,
-    args: process.env.CI || domOnly ? ['--no-sandbox'] : [],
+    args: browserEngine === 'chromium' && (process.env.CI || domOnly) ? ['--no-sandbox'] : [],
   });
   fs.mkdirSync('test-artifacts', {recursive: true, });
 });

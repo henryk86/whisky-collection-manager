@@ -4,7 +4,7 @@ FROM node:26-bookworm-slim
 # Backup tools live in the same image. No SSH server; openssh-client is only
 # needed for optional SFTP backup destinations configured through Rclone.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates restic rclone openssh-client imagemagick \
+    && apt-get install -y --no-install-recommends ca-certificates restic rclone openssh-client \
     && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production
 WORKDIR /app
@@ -28,7 +28,8 @@ COPY --chown=node:node worker/ ./worker/
 COPY --chown=node:node docker/entrypoint.js ./docker/entrypoint.js
 # Check the final, installed entrypoint before producing an image.
 RUN node --check docker/entrypoint.js \
-    && node -p 'require("./package.json").version'
+    && node -p 'require("./package.json").version' \
+    && node server/http/photo-converter.js --probe > /dev/null
 USER node
 EXPOSE 3543
 CMD ["node", "docker/entrypoint.js"]

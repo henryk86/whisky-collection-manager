@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {splitDistilleryNames, matchImportedDistilleries} from '../../public/js/features/import/distillery-matching.js';
-import {validateExtensionPayload} from '../../public/js/features/whiskybase/payload.js';
+import {normalizeImportPayload} from '../../public/js/features/import/payload.js';
 
 const distilleries = [
   {id: 'd-caol', name: 'Caol Ila'}, {id: 'd-bow', name: 'Bowmore'},
@@ -9,7 +9,7 @@ const distilleries = [
 ];
 
 test(
-  'Whiskybase: a comma-separated distillery field creates four individual contributors',
+  'External import: a comma-separated distillery field creates four individual contributors',
   () => {
     assert.deepEqual(
       splitDistilleryNames(' Caol Ila, Bowmore, Ardbeg, Port Ellen '),
@@ -26,7 +26,7 @@ test(
 );
 
 test(
-  'Whiskybase: one distillery still imports normally; names are normalized and duplicates removed',
+  'External import: one distillery still imports normally; names are normalized and duplicates removed',
   () => {
     assert.deepEqual(
       splitDistilleryNames('  caol   ila,  BOWMORE ; Caol Ila\nPort Ellen,  '),
@@ -44,7 +44,7 @@ test(
 );
 
 test(
-  'Whiskybase: commas inside a historical distillery name do not split the name',
+  'External import: commas inside a historical distillery name do not split the name',
   () => {
     assert.deepEqual(
       splitDistilleryNames("John O'Groats (original, 1826), Bowmore"),
@@ -54,12 +54,12 @@ test(
 );
 
 test(
-  'Whiskybase: longer contributor lists are not truncated midway through a name',
+  'External import: longer contributor lists are not truncated midway through a name',
   () => {
     const names = Array.from({length: 14}, (_, n) => `Brennerei ${n + 1} mit extra langen Namen`);
     const raw = names.join(', ');
     assert.ok(raw.length > 150);
-    const payload = validateExtensionPayload({
+    const payload = normalizeImportPayload({
       version: 2, source: 'external', distilleryName: raw,
       fields: {
         whiskybaseId: '9999', name: 'Test Blend',
@@ -75,7 +75,7 @@ test('new fragment schema rejects old and unmarked payload versions', () => {
     whiskybaseId: '9999', name: 'Test',
     whiskybaseUrl: 'https://www.whiskybase.com/whiskies/whisky/9999/test',
   };
-  assert.throws(() => validateExtensionPayload({version: 1, fields}));
-  assert.throws(() => validateExtensionPayload({version: 2, fields}));
-  assert.equal(validateExtensionPayload({version: 2, source: 'external', fields}).version, 2);
+  assert.throws(() => normalizeImportPayload({version: 1, fields}));
+  assert.throws(() => normalizeImportPayload({version: 2, fields}));
+  assert.equal(normalizeImportPayload({version: 2, source: 'external', fields}).version, 2);
 });

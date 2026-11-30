@@ -12,7 +12,7 @@ test('insurance: only current stock, personal photos, designated evidence and kn
     bottlings: [{
       id: 'release', name: 'Whisky', bottles: [
         bottle('001', {photos: [{path: 'own.jpg'}], files: [{purchaseEvidence: true}]}),
-        bottle('002', {status: 'open', purchasePrice: null, photos: [{path: 'catalog.jpg', source: 'whiskybase'}], files: [{name: 'invoice.pdf'}]}),
+        bottle('002', {status: 'open', purchasePrice: null, photos: [{path: 'catalog.jpg', source: 'whiskybase'}, {path: 'reference.jpg', source: 'external'}], files: [{name: 'invoice.pdf'}]}),
         bottle('003', {purchasePrice: 0, currency: 'GBP'}),
         bottle('004', {status: 'empty'}),
         bottle('005', {volumeType: 'sample'}),

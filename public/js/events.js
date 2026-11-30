@@ -9,8 +9,8 @@ import {createPhotoEditorActions} from './events/photo-editor-actions.js';
 import {query, queryAll} from './ui/dom.js';
 import {destructiveFooter} from './ui/modal-layout.js';
 import {chooseLanguage, t} from './i18n/index.js';
-import {request} from './api.js';
-import {toast} from './ui/notifications.js';
+import {request, sessionRevision} from './api.js';
+import {toast, reportLoadFailure} from './ui/notifications.js';
 import {bindSplitButtons} from './ui/buttons.js';
 import {bindDualRanges} from './ui/dual-range.js';
 import {movePhoto} from './features/photo-order.js';
@@ -55,7 +55,7 @@ export function bindEvents(
     home,
     mapView,
     auth,
-    prepareAction = null,
+    actionLoader = null,
     retryDetailStorage = null,
   }
 ) {
@@ -121,11 +121,14 @@ export function bindEvents(
    * @param {string} status Requested completion status.
    * @param {boolean=} offerUndo Whether to offer the inverse action on success.
    * @param {HTMLButtonElement=} button Originating menu item, if invoked from the detail page.
+   * @param {Object=} known Fresh server record for a guarded undo.
    * @return {!Promise<void>} Completion of the persisted change and view refresh.
    */
-  async function setBottlingCompletion(id, status, offerUndo = true, button) {
+  async function setBottlingCompletion(id, status, offerUndo = true, button, known) {
     if (!['complete', 'incomplete'].includes(status) || pendingCompletion.has(id)) return;
-    const bottling = state.collection.bottlings.find(entry => entry.id === id);
+    const session = state.auth;
+    const sessionEpoch = sessionRevision();
+    const bottling = known || (state.detailResource?.bottling?.id === id ? state.detailResource.bottling : state.collection?.bottlings.find(entry => entry.id === id));
     if (!bottling) return;
     const previous = bottling.completionStatus === 'complete' ? 'complete' : 'incomplete';
     if (previous === status) return;
@@ -139,7 +142,7 @@ export function bindEvents(
       const result = await action(() => request(`/api/bottlings/${encodeURIComponent(id)}`, {
         method: 'PATCH', body: JSON.stringify({completionStatus: status}),
       }), {scope: 'collection'});
-      if (!result.ok || result.refreshError) return;
+      if (!result.ok || result.refreshError || state.auth !== session || sessionRevision() !== sessionEpoch) return;
       const message = status === 'complete' ? t('detail.actions.markedComplete') : t('detail.actions.markedIncomplete');
       toast(message, false, undefined, offerUndo ? {
         label: t('common.actions.undo'),
@@ -150,8 +153,11 @@ export function bindEvents(
         run: async () => {
           // An undo refers to the original record and is valid only while
           // the status still matches the change reported by this toast.
-          const current = state.collection.bottlings.find(entry => entry.id === id);
-          if (current?.completionStatus === status) await setBottlingCompletion(id, previous, false);
+          if (state.auth !== session || sessionRevision() !== sessionEpoch) return;
+          let current;
+          try {current = (await request(`/api/bottlings/${encodeURIComponent(id)}`)).bottling;}
+          catch (error) {if (error.status === 404 || error.name === 'AbortError') return; throw error;}
+          if (state.auth === session && sessionRevision() === sessionEpoch && current?.completionStatus === status) await setBottlingCompletion(id, previous, false, undefined, current);
         },
       } : undefined);
     } finally {
@@ -164,15 +170,38 @@ export function bindEvents(
     }
   }
 
+  // Declare group requirements together with the actual handler maps. A new
+  // action in a feature group inherits its dependencies without a second list.
+  const importActions = createImportActions({externalImport, editors});
+  const warehouseActions = createWarehouseActions({warehouseView, state, navigate, render});
+  const photoActions = createPhotoEditorActions({photoEditor});
+  const backupActions = createBackupActions({backup});
+  actionLoader?.declare(importActions, {features: ['externalImport'], resources: ['collection']});
+  actionLoader?.declare(warehouseActions, {features: ['warehouse'], resources: ['warehouse']});
+  actionLoader?.declare(photoActions, {features: ['photoEditor'], resources: ['collection']});
+  actionLoader?.declare(backupActions, {features: ['backup']});
+  actionLoader?.require(['new', 'new-bottling-direct', 'edit-bottling', 'edit-bottle', 'add-bottle'], {features: ['editors'], resources: ['collection']});
+  actionLoader?.require(['collection-flight-plan'], {features: ['tastings'], resources: ['collection']});
+  actionLoader?.require(['flight-plan-location'], {features: ['warehouse'], resources: ['warehouse']});
+  actionLoader?.require(['goto-settings-menu'], {features: ['backup'],
+    /**
+     * Loads backup controls only while backup access is unlocked.
+     * @param {!Object} current Application state.
+     * @return {boolean} Whether backup controls are available.
+     */
+    when: current => current.backupUnlocked});
+  actionLoader?.require(['find-distillery-location', 'apply-distillery-location', 'add-distillery', 'rename-distillery', 'import', 'confirm-import'], {features: ['settings']});
+  actionLoader?.require(['scan', 'scan-into-bottle', 'submit-code'], {features: ['scanner']});
+  actionLoader?.require(['edit-tags'], {resources: ['collection']});
   const handlers = {
     ...createCollectionActions({home, tastingsView}),
     ...createTagActions({state, modal, action}),
-    ...createBackupActions({backup}),
+    ...backupActions,
     ...createAnalyticsActions({navigate, state, render}),
-    ...createImportActions({externalImport, editors}),
-    ...createWarehouseActions({warehouseView, state, navigate, render}),
+    ...importActions,
+    ...warehouseActions,
     ...createTastingActions({tastingsView, warehouseView, state, navigate, confirmInModal, action}),
-    ...createPhotoEditorActions({photoEditor}),
+    ...photoActions,
     /**
      * Handles the toggle menu interaction.
      * @return {*} No return value; toggles the navigation drawer.
@@ -578,18 +607,19 @@ export function bindEvents(
     }
     try {
       if (button.dataset.act.startsWith('auth-')) {await auth.handleAction(button); return;}
-      if (prepareAction) {
+      if (actionLoader) {
         if (preparing.has(button)) return;
-        const page = state.page, selected = state.selected, session = state.auth, modal = state.modal;
+        const page = state.page, selected = state.selected, session = state.auth, modal = state.modal, sessionEpoch = sessionRevision();
         preparing.add(button);
-        try {await prepareAction(button.dataset.act);}
+        try {await actionLoader.prepare(button.dataset.act);}
         finally {preparing.delete(button);}
-        if (!button.isConnected || state.page !== page || state.selected !== selected || state.auth !== session || state.modal !== modal) return;
+        if (!button.isConnected || state.page !== page || state.selected !== selected || state.auth !== session || sessionRevision() !== sessionEpoch || state.modal !== modal) return;
       }
+      if (button.closest('#site-drawer .site-nav')) setMenu(false);
       await handlers[button.dataset.act]?.(button);
     }
     catch (error) {
-      toast(error.message, true);
+      reportLoadFailure(error);
     }
   });
   root.addEventListener('dblclick', event => {
@@ -764,13 +794,13 @@ export function bindEvents(
     if (target.dataset.sectionSwitch === 'settings') {
       void import('./views/settings.js').then(({activateSettingsSection}) => {
         if (target.isConnected && activateSettingsSection(target.value, target.closest('.settings-page'))) state.settingsSection = target.value;
-      }).catch(error => toast(error.message, true));
+      }).catch(reportLoadFailure);
       return;
     }
     if (target.dataset.sectionSwitch === 'help') {
       void import('./views/help.js').then(({activateHelpTopic}) => {
         if (target.isConnected) activateHelpTopic(target.value, target.closest('.help-page'));
-      }).catch(error => toast(error.message, true));
+      }).catch(reportLoadFailure);
       return;
     }
     if (target.name === 'type' && /** @type {HTMLElement} */ (target.closest?.('#warehouse-form'))?.dataset.newFurniture === 'true') {
@@ -888,7 +918,7 @@ export function bindEvents(
         return;
       }
     }
-    if (event.key === 'Escape' && state.page === 'home' && !state.modal) {
+    if (event.key === 'Escape' && state.page === 'home' && !state.modal && !root.querySelector('main[inert]')) {
       const openPicker = /** @type {HTMLDetailsElement} */ (document.querySelector('.collection-saved-menu[open]'));
       if (openPicker) {
         openPicker.open = false; openPicker.querySelector('summary')?.focus(); return;

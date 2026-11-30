@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {requestJson} from '../helpers/server.js';
 import {session, seed} from './support.js';
 
 const sizes = [390, 768, 1024, 1440];
@@ -119,10 +121,15 @@ test(
 );
 
 
-test('browser: pending navigation shows the shared loading panel in both themes and removes it when ready', async () => {
+test('browser: pending navigation retains the previous page and shows only delayed nonblocking progress', async () => {
   await session(async ({page, open}) => {
     await open();
-    await page.locator('[data-ds-empty-state="collection"]').waitFor();
+    const oldPage = page.locator('[data-ds-empty-state="collection"]');
+    await oldPage.waitFor();
+    await page.evaluate(() => {
+      window.__oldMain = document.querySelector('main');
+      window.__oldHeader = document.querySelector('.site-header');
+    });
     let release;
     const hold = new Promise(resolve => {release = resolve;});
     await page.route('**/js/views/analytics.js', async route => {
@@ -132,44 +139,228 @@ test('browser: pending navigation shows the shared loading panel in both themes 
     try {
       await page.locator('#menu-button').click();
       await page.locator('#site-drawer [data-act="goto-analysis"]').click();
-      const loading = page.locator('main .ds-loading-state');
+      const loading = page.locator('.ds-route-progress');
+      await page.locator('main[inert][aria-busy="true"]').waitFor();
+      assert.ok(await oldPage.isVisible(), 'The current content must remain visible');
+      assert.equal(await page.locator('main .ds-loading-state').count(), 0);
+      assert.equal(await page.locator('#site-drawer').isVisible(), false);
+      assert.equal(await page.locator('.site-header [data-act="new"]').isDisabled(), true);
+      assert.equal(await page.evaluate(() => window.__oldMain === document.querySelector('main') && window.__oldHeader === document.querySelector('.site-header')), true);
       await loading.waitFor();
-      assert.equal((await loading.getByRole('status').innerText()).trim(), 'Seite wird geladen …');
-      assert.ok(await page.locator('.site-header').isVisible());
+      assert.equal((await loading.textContent()).trim(), 'Seite wird geladen …');
       for (const width of [390, 1366]) {
         await page.setViewportSize({width, height: 900});
         for (const theme of themes) {
           await page.evaluate(theme => {document.documentElement.dataset.theme = theme;}, theme);
           const geometry = await loading.evaluate(el => {
-            const status = el.querySelector('[role="status"]');
-            const indicator = el.querySelector('.ds-loading-indicator');
-            const panel = el.getBoundingClientRect();
-            const row = status.getBoundingClientRect();
-            return {
-              padding: parseFloat(getComputedStyle(el).paddingTop),
-              border: getComputedStyle(el).borderTopStyle,
-              background: getComputedStyle(el).backgroundColor,
-              centerOffset: Math.abs(panel.left + panel.width / 2 - row.left - row.width / 2),
-              alignment: getComputedStyle(status).justifyContent,
-              indicatorWidth: indicator.getBoundingClientRect().width,
-              overflow: document.documentElement.scrollWidth - innerWidth,
-            };
+            const bar = el.getBoundingClientRect();
+            return {position: getComputedStyle(el).position, pointerEvents: getComputedStyle(el).pointerEvents,
+              top: bar.top, height: bar.height, width: bar.width, viewport: innerWidth,
+              overflow: document.documentElement.scrollWidth - innerWidth};
           });
-          assert.ok(geometry.padding > 0);
-          assert.equal(geometry.border, 'solid');
-          assert.notEqual(geometry.background, 'rgba(0, 0, 0, 0)');
-          assert.ok(geometry.centerOffset <= 1);
-          assert.equal(geometry.alignment, 'center');
-          assert.ok(geometry.indicatorWidth > 0 && geometry.overflow <= 1);
+          assert.equal(geometry.position, 'fixed');
+          assert.equal(geometry.pointerEvents, 'none');
+          assert.equal(geometry.top, 0);
+          assert.equal(geometry.height, 3);
+          assert.equal(geometry.width, geometry.viewport);
+          assert.ok(geometry.overflow <= 1);
+          assert.ok(await oldPage.isVisible());
         }
       }
-      const indicator = loading.locator('.ds-loading-indicator');
       await page.emulateMedia({reducedMotion: 'no-preference'});
-      assert.notEqual(await indicator.evaluate(el => getComputedStyle(el).animationName), 'none');
+      assert.notEqual(await loading.evaluate(el => getComputedStyle(el, '::before').animationName), 'none');
       await page.emulateMedia({reducedMotion: 'reduce'});
-      assert.equal(await indicator.evaluate(el => getComputedStyle(el).animationName), 'none');
+      assert.equal(await loading.evaluate(el => getComputedStyle(el, '::before').animationName), 'none');
     } finally {release();}
     await page.locator('.analytics-page').waitFor();
-    assert.equal(await page.locator('main .ds-loading-state').count(), 0);
+    assert.equal(await page.locator('main[inert], main[aria-busy="true"], main .ds-loading-state').count(), 0);
+    assert.equal(await page.locator('.ds-route-progress').isVisible(), false);
+    assert.equal(await page.locator('.site-header [data-act="new"]').isEnabled(), true);
+    await page.evaluate(() => {
+      window.__loadingFlashes = 0;
+      window.__loadingObserver = new MutationObserver(() => {
+        if (document.querySelector('.ds-route-progress:not([hidden]), main .ds-loading-state')) window.__loadingFlashes++;
+      });
+      window.__loadingObserver.observe(document.querySelector('#app'), {childList: true, subtree: true, attributes: true, attributeFilter: ['hidden']});
+    });
+    await page.locator('.site-header .brand').click();
+    await oldPage.waitFor();
+    assert.equal(await page.evaluate(() => {window.__loadingObserver.disconnect(); return window.__loadingFlashes;}), 0);
+  });
+});
+
+test('browser: a superseded pending route never replaces the visible destination', async () => {
+  await session(async ({page, open}) => {
+    await open();
+    const collection = page.locator('[data-ds-empty-state="collection"]');
+    await collection.waitFor();
+    let release;
+    const hold = new Promise(resolve => {release = resolve;});
+    let markStarted;
+    const started = new Promise(resolve => {markStarted = resolve;});
+    await page.route('**/js/views/analytics.js', async route => {
+      markStarted();
+      await hold;
+      await route.fallback();
+    });
+    try {
+      await page.locator('#menu-button').click();
+      await page.locator('#site-drawer [data-act="goto-analysis"]').click();
+      await started;
+      await page.locator('main[inert]').waitFor();
+      await page.locator('.site-header .brand').click();
+      await page.locator('main:not([inert]) [data-ds-empty-state="collection"]').waitFor();
+      assert.equal(await page.locator('.ds-route-progress').isVisible(), false);
+    } finally {release();}
+    // Revisiting the same target must await the existing module initialization
+    // rather than letting the superseded navigation publish its result.
+    await page.locator('#menu-button').click();
+    await page.locator('#site-drawer [data-act="goto-analysis"]').click();
+    await page.locator('.analytics-page').waitFor();
+    assert.equal(await page.locator('main[inert], .ds-route-progress:not([hidden])').count(), 0);
+  });
+});
+
+test('browser: only actual pending photos show a subtle loading skeleton', async () => {
+  await session(async ({page, base, open}) => {
+    const {bottling, bottle} = await seed(base, 'SKELETON-PHOTO');
+    const empty = await seed(base, 'SKELETON-EMPTY');
+    const png = fs.readFileSync(new URL('../fixtures/photo-import-reference.png', import.meta.url));
+    const uploaded = await requestJson(base, `/api/bottles/${bottle.id}/photos`, 'POST', {image: `data:image/png;base64,${png.toString('base64')}`});
+    assert.equal(uploaded.status, 201);
+    // Install interception after the DOM-only HTTP bridge, before the first
+    // view requesting private photos. Native lazy loading still selects them.
+    await open({query: '?view=help'});
+    let release;
+    const hold = new Promise(resolve => {release = resolve;});
+    await page.route('**/images/**', async route => {
+      if (new URL(route.request().url()).searchParams.has('broken')) {
+        return route.fulfill({status: 404, body: '', headers: {'Access-Control-Allow-Origin': '*'}});
+      }
+      await hold;
+      await route.fulfill({status: 200, contentType: 'image/png', body: png, headers: {'Access-Control-Allow-Origin': '*'}});
+    });
+    const selector = `.whisky-card[data-id="${bottling.id}"] img[data-photo-load]`;
+    const photo = page.locator(selector);
+    try {
+      await page.locator('.site-header .brand').click();
+      await photo.waitFor();
+      await photo.scrollIntoViewIfNeeded();
+      await page.locator(`${selector}[data-photo-loading][data-photo-visible]`).waitFor();
+      assert.equal(await photo.getAttribute('loading'), 'lazy');
+      const missing = page.locator(`.whisky-card[data-id="${empty.bottling.id}"] img.image-placeholder`);
+      await missing.waitFor();
+      assert.equal(await missing.evaluate(el => el.hasAttribute('data-photo-load') || el.hasAttribute('data-photo-loading')), false);
+      for (const theme of themes) {
+        await page.evaluate(theme => {document.documentElement.dataset.theme = theme;}, theme);
+        assert.notEqual(await photo.evaluate(el => getComputedStyle(el).backgroundImage), 'none');
+      }
+      await page.emulateMedia({reducedMotion: 'no-preference'});
+      assert.equal(await photo.evaluate(el => getComputedStyle(el).animationName), 'ds-photo-loading');
+      await page.emulateMedia({reducedMotion: 'reduce'});
+      assert.equal(await photo.evaluate(el => getComputedStyle(el).animationName), 'none');
+      assert.notEqual(await photo.evaluate(el => getComputedStyle(el).backgroundImage), 'none');
+      const frame = photo.locator('..');
+      const before = await frame.boundingBox();
+      release();
+      await page.waitForFunction(selector => {
+        const image = document.querySelector(selector);
+        return image?.complete && image.naturalWidth > 0 && !image.hasAttribute('data-photo-loading');
+      }, selector);
+      assert.equal(await photo.evaluate(el => getComputedStyle(el).animationName), 'none');
+      assert.equal(await photo.evaluate(el => getComputedStyle(el).backgroundImage), 'none');
+      const after = await frame.boundingBox();
+      assert.equal(after.width, before.width);
+      assert.equal(after.height, before.height);
+      // A broken source must not leave the skeleton or animation running.
+      await photo.evaluate(el => {el.src += '&broken=1';});
+      await page.waitForFunction(selector => {
+        const image = document.querySelector(selector);
+        return image?.complete && image.naturalWidth === 0 && !image.hasAttribute('data-photo-loading');
+      }, selector);
+      assert.equal(await photo.evaluate(el => getComputedStyle(el).animationName), 'none');
+    } finally {release();}
+  });
+});
+
+test('browser: reopening the drawer during navigation preserves it across the route commit', async () => {
+  await session(async ({page, open}) => {
+    await open();
+    let release;
+    const hold = new Promise(resolve => {release = resolve;});
+    await page.route('**/js/views/analytics.js', async route => {
+      await hold;
+      await route.fallback();
+    });
+    const drawer = page.locator('#site-drawer');
+    const link = drawer.locator('[data-act="goto-warehouse"]');
+    try {
+      await page.locator('#menu-button').click();
+      await drawer.locator('[data-act="goto-analysis"]').click();
+      await page.locator('main[inert]').waitFor();
+      await page.locator('#menu-button').click();
+      await drawer.waitFor();
+      await link.focus();
+      await link.evaluate(element => {window.__pendingDrawerLink = element;});
+      release();
+      await page.locator('main:not([inert]) .analytics-page:not(.warehouse-page)').waitFor();
+      assert.equal(await drawer.isVisible(), true);
+      assert.equal(await page.locator('#menu-button').getAttribute('aria-expanded'), 'true');
+      assert.equal(await link.evaluate(element => element === window.__pendingDrawerLink && element === document.activeElement), true);
+      assert.equal(await drawer.locator('[data-act="goto-analysis"]').getAttribute('aria-current'), 'page');
+      await link.click();
+      await page.locator('main:not([inert]) .warehouse-page').waitFor();
+      assert.equal(await drawer.isVisible(), false);
+      assert.equal(await link.getAttribute('aria-current'), 'page');
+    } finally {release();}
+  });
+});
+
+test('browser: pending cover replacement keeps the summary and bottle position stable', async () => {
+  await session(async ({page, base, open}) => {
+    const {bottling, bottle} = await seed(base, 'COVER-GEOMETRY');
+    const png = fs.readFileSync(new URL('../fixtures/photo-import-reference.png', import.meta.url));
+    assert.equal((await requestJson(base, `/api/bottles/${bottle.id}/photos`, 'POST', {
+      image: `data:image/png;base64,${png.toString('base64')}`,
+    })).status, 201);
+    await open({query: `?bottling=${bottling.id}`});
+    const selector = '.detail-summary-photo .hero-photo-open img';
+    const image = page.locator(selector);
+    await page.waitForFunction(selector => {
+      const image = document.querySelector(selector);
+      return image?.complete && image.naturalWidth > 0;
+    }, selector);
+    for (const width of [1366, 390]) {
+      await page.setViewportSize({width, height: 900});
+      let release;
+      const hold = new Promise(resolve => {release = resolve;});
+      const marker = `cover-geometry-${width}`;
+      await page.route(url => url.searchParams.has(marker), async route => {
+        await hold;
+        await route.fulfill({status: 200, contentType: 'image/png', body: png, headers: {'Access-Control-Allow-Origin': '*'}});
+      });
+      const geometry = () => page.evaluate(() => {
+        const cover = document.querySelector('.detail-summary-photo .hero-photo').getBoundingClientRect();
+        const summary = document.querySelector('.detail-summary-grid').getBoundingClientRect();
+        const card = document.querySelector('.bottle-entry').getBoundingClientRect();
+        return {coverHeight: cover.height, summaryHeight: summary.height, cardY: card.top + window.scrollY};
+      });
+      try {
+        const before = await geometry();
+        await image.evaluate((element, marker) => {
+          const url = new URL(element.src);
+          url.searchParams.set(marker, '1');
+          element.src = url.href;
+        }, marker);
+        await page.locator(`${selector}[data-photo-loading]`).waitFor();
+        assert.deepEqual(await geometry(), before, 'pending cover must not shift the summary or the physical bottles');
+        release();
+        await page.waitForFunction(selector => {
+          const image = document.querySelector(selector);
+          return image?.complete && image.naturalWidth > 0 && !image.hasAttribute('data-photo-loading');
+        }, selector);
+        assert.deepEqual(await geometry(), before, 'decoded cover must retain the reserved frame');
+      } finally {release();}
+    }
   });
 });

@@ -9,25 +9,22 @@ import {importChoice} from './choice-template.js';
 import {matchImportedDistilleries} from './distillery-matching.js';
 import {suggestSingleDistilleryComposition} from '../forms/composition.js';
 import {loadTemplates} from '../../ui/templates.js';
+import {normalizeImportPayload} from './payload.js';
+import {findReferencedBottling} from '../../domain/bottling-references.js';
 
 const renderTemplate = await loadTemplates('import/controller.html');
 
 /**
- * Source-independent import workflow. The provider validates and identifies
- * its own records.
+ * Source-independent import workflow. Existing records can be recognized by
+ * optional bottling references, without requiring any external provider.
  *
  * @param {!Object} options Optional configuration for the operation.
  * @return {!Object} External-import, preview and image-attachment operations.
  */
 export function createExternalImport({
   state, navigate, showModal, closeModal, action, createBottling, editBottling,
-  validatePayload, findExistingBottling, sourceName, extraFieldLabels = {}, mountContent = replaceContent, mountAppend = appendContent,
+  mountContent = replaceContent, mountAppend = appendContent,
 }) {
-  if (typeof validatePayload !== 'function' || typeof findExistingBottling !== 'function' ||
-    typeof sourceName !== 'string' || !sourceName.trim()) {
-    throw new TypeError('An import source requires payload validation and duplicate matching');
-  }
-  const safeSourceName = String(sourceName ?? '');
   const IMPORT_FIELD_LABELS = {
     whiskyType: t('forms.bottling.whiskyCategory'),
     brand: t('forms.bottling.brandOrProductLine'),
@@ -44,7 +41,10 @@ export function createExternalImport({
     caskNumber: t('forms.bottling.caskNumber'),
     caskType: t('forms.bottling.caskType'),
     limitedEditionCount: t('imports.preview.limitedEditionCount'),
-    ...extraFieldLabels,
+    region: t('detail.facts.labelRegion'),
+    country: t('detail.facts.labelCountry'),
+    whiskybaseId: t('forms.bottling.whiskybaseId'),
+    whiskybaseUrl: t('forms.bottling.whiskybaseUrl'),
   };
   let importDetails = null;
   let pendingExtensionImport = null;
@@ -89,7 +89,7 @@ export function createExternalImport({
    * @param {*} data Input data to process.
    */
   function previewImport(data) {
-    importDetails = validatePayload(data);
+    importDetails = normalizeImportPayload(data);
     const form = /** @type {HTMLFormElement} */ (query('#bottling-form'));
     if (!form) return;
     const panel = ensurePreviewPanel(form);
@@ -117,14 +117,14 @@ export function createExternalImport({
       });
     }));
     mountContent(panel, renderTemplate('panel', {
-      title: t("imports.preview.title", {id: String(importDetails.referenceId ?? ''), }),
+      title: importDetails.referenceId ? t('imports.preview.titleWithReference', {id: importDetails.referenceId}) : t('imports.preview.title'),
       openPhoto: importDetails.imageToken ?
         renderTemplate('openPhoto', {
-          openOverlay: t("imports.images.openOverlay", {source: safeSourceName}),
+          openOverlay: t("imports.images.openOverlay"),
           imageToken: importDetails.imageToken,
-          reference: t("imports.images.reference", {source: safeSourceName}),
+          reference: t("imports.images.reference"),
           hint: form.dataset.id ? renderTemplate('hint') : renderTemplate('importImage'),
-          referenceNotOwnership: t("imports.images.referenceNotOwnership", {source: safeSourceName}),
+          referenceNotOwnership: t("imports.images.referenceNotOwnership"),
         }) : '',
       distilleryChoice: distilleryChoice,
       fieldChoices: fieldChoices,
@@ -147,7 +147,7 @@ export function createExternalImport({
       showModal(
         t("imports.import.ready"),
         renderTemplate('importFromExtensionP', {
-          unsavedDialogNotice: t("imports.import.unsavedDialogNotice", {source: safeSourceName}),
+          unsavedDialogNotice: t("imports.import.unsavedDialogNotice"),
         }),
         false,
         true
@@ -178,15 +178,15 @@ export function createExternalImport({
       if (raw.length > 12000) {
         throw Error(t('imports.errors.tooLarge'));
       }
-      const data = validatePayload(JSON.parse(decodeURIComponent(raw)));
-      const existing = findExistingBottling(state.collection, data);
+      const data = normalizeImportPayload(JSON.parse(decodeURIComponent(raw)));
+      const existing = findReferencedBottling(state.collection.bottlings, data.fields);
       if (existing) {
         navigate('detail', existing.id, {replace: true, });
         showModal(t("imports.import.alreadyExists"), renderTemplate('panel2', {
-          existingBottlingPrefix: t("imports.import.existingBottlingPrefix", {source: safeSourceName}),
+          existingBottlingPrefix: t("imports.import.existingBottlingPrefix"),
           name: existing.fullName ?? existing.name,
           importExistingPhoto: data.imageToken ? renderTemplate('importExistingPhoto', {
-            preparedLocally: t("imports.images.preparedLocally", {source: safeSourceName}),
+            preparedLocally: t("imports.images.preparedLocally"),
             formField: (existing.bottles || []).length ? renderTemplate('formField', {
               bottles: composeMarkup(existing.bottles.map(b => renderTemplate('processExtensionImportOption', {
                 id: b.id,
@@ -286,7 +286,7 @@ export function createExternalImport({
     if (result.ok) {
       markImageAttached();
       closeModal();
-      toast(t("imports.images.savedLocally", {source: sourceName}));
+      toast(t("imports.images.savedLocally"));
     }
   }
   return {

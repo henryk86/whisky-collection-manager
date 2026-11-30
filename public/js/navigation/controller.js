@@ -11,6 +11,7 @@ import {homePageUrl, pageFromSearch, overviewModeFromSearch}
  */
 export function createNavigation({state, render, closeModal,
   browser = window}) {
+  let navigationSequence = 0;
   /**
    * Controls the controller state.
    *
@@ -49,15 +50,19 @@ export function createNavigation({state, render, closeModal,
     state.tastingId = ['tasting', 'external-tasting'].includes(page) ? tastingId : null;
     state.flightId = ['tasting', 'external-tasting'].includes(page) ? flightId : null;
     state.highlightBottleId = highlightBottleId;
+    const sequence = ++navigationSequence;
     const rendered = render();
+    if (rendered && typeof rendered.then === 'function') return rendered.then(() => {
+      if (navigationSequence === sequence) browser.scrollTo({top: 0, left: 0, behavior: 'instant'});
+    });
     browser.scrollTo({top: 0, left: 0, behavior: 'instant'});
-    return rendered;
   }
 
   /**
    * Restores the application route from the browser URL, closing any open modal first.
    */
   function restoreRoute() {
+    navigationSequence++;
     if (state.modal) {
       closeModal(true);
     }

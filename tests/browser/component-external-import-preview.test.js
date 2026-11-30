@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {importChoice} from '../../public/js/features/import/choice-template.js';
 
 test(
-  'Whiskybase preview option keeps one checkbox, field name and value in a clickable label',
+  'External import preview option keeps one checkbox, field name and value in a clickable label',
   async () => {
     const html = importChoice({
       field: 'abv', label: 'Alkoholgehalt (%)',
@@ -21,7 +21,7 @@ test(
 );
 
 test(
-  'Whiskybase preview options escape incoming fields and show current values',
+  'External import preview options escape incoming fields and show current values',
   async () => {
     const html = importChoice({
       field: 'name',
@@ -52,9 +52,9 @@ test(
 );
 
 test(
-  'actual Whiskybase controller renders aligned selection cards without changing import defaults',
+  'actual external import controller renders aligned selection cards without changing import defaults',
   async () => {
-    const {createWhiskybase} = await import('../../public/js/features/whiskybase/controller.js');
+    const {createExternalImport} = await import('../../public/js/features/import/controller.js');
     const oldDocument = globalThis.document;
     let panel = null;
     const fields = {
@@ -111,7 +111,7 @@ test(
       }),
     };
     try {
-      const controller = createWhiskybase({mountContent: captureContent, mountAppend: captureAppend, state: {collection: {distilleries: [{id: 'd-1', name: 'Kilchoman'}]}}, });
+      const controller = createExternalImport({mountContent: captureContent, mountAppend: captureAppend, state: {collection: {distilleries: [{id: 'd-1', name: 'Kilchoman'}]}}, });
       controller.previewImport({
         version: 2, source: 'external', distilleryName: 'Kilchoman',
         fields: {

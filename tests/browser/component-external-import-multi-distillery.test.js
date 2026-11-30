@@ -10,7 +10,7 @@ const distilleries = [
 ];
 
 test(
-  'Whiskybase: unknown contributors are listed separately, disabled and escaped in preview',
+  'External import: unknown contributors are listed separately, disabled and escaped in preview',
   async () => {
     const matches = matchImportedDistilleries('Ardbeg, New & <Scotch> Works', distilleries);
     assert.deepEqual(matches, [{name: 'Ardbeg', id: 'd-ard'}, {name: 'New & <Scotch> Works', id: null}]);

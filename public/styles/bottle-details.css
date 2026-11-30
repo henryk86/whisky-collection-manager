@@ -1219,11 +1219,22 @@
   min-width: 0;
   height: 100%;
   box-sizing: border-box;
+  position: relative;
 }
 
 .detail-summary-photo .hero-photo img {
   object-fit: contain;
   max-height: 460px;
+}
+
+/* The summary row is sized by its facts and the existing minimum photo
+   frame, never by the pending or decoded intrinsic size of a cover. */
+.detail-summary-photo .hero-photo-open img {
+  position: absolute;
+  inset: 8px 8px 12px;
+  width: calc(100% - 16px);
+  height: calc(100% - 20px);
+  margin: auto;
 }
 
 /* Compact flavour controls, now grouped under one heading with the radar

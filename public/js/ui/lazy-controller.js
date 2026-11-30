@@ -1,3 +1,5 @@
+import {classifyBuildLoadError} from './resource-url.js';
+
 /**
  * Retains a feature instance and its delegated-event methods for the lifetime of
  * the page. Concurrent callers share initialization; a rejected factory can be
@@ -18,9 +20,9 @@ export function lazyController(factory) {
       instance = value;
       Object.assign(methods, value);
       return value;
-    }).catch(error => {
+    }).catch(async error => {
       pending = null;
-      throw error;
+      throw await classifyBuildLoadError(error);
     });
     return pending;
   }

@@ -80,3 +80,5 @@ Diese Release-Archivierung ist **separat** von den geplanten AES-ZIP-Sammlungsba
 - Offizielle Releases sind erst dann als vollständig offline geprüft anzusehen, wenn der GitHub-Workflow für die jeweilige Version erfolgreich war. Ein lokaler Node-Test allein belegt keine tatsächliche Download- und Docker-Testausführung.
 
 Siehe auch [Release-Workflow](RELEASE_WORKFLOW.md), [Docker und Backups](DOCKER_BACKUP.md) und [Entwicklung](ENTWICKLUNG.md).
+
+Der Release-Cache enthält auch die im Lockfile verzeichneten plattformspezifischen npm-Binärpakete, damit Sharp auf unterstützten Zielsystemen ohne zusätzlichen Download installiert werden kann.

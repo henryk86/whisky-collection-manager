@@ -1,65 +1,46 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeImportPayload}
-  from '../../public/js/features/import/payload.js';
-import {validateExtensionPayload}
-  from '../../public/js/features/whiskybase/payload.js';
+import {normalizeImportPayload} from '../../public/js/features/import/payload.js';
+import {findReferencedBottling} from '../../public/js/domain/bottling-references.js';
 
-test(
-  'a provider-neutral payload retains allowed fields and strips unknown data',
-  () => {
-    const normalized = normalizeImportPayload({
-      source: 'external', version: 2,
-      fields: {
-        name: 'Example release',
-        abv: 46,
-        caskNumber: 'A12',
-        injected: '<script>',
-      },
-      distilleryName: 'A, B', imageToken: null,
-    }, {referenceId: 'CAT-17'});
-    assert.equal(normalized.referenceId, 'CAT-17');
-    assert.equal(normalized.fields.name, 'Example release');
-    assert.equal(normalized.fields.abv, 46);
-    assert.equal(Object.hasOwn(normalized.fields, 'injected'), false);
-    assert.equal(normalized.imageToken, null);
-  }
-);
+const raw = {version: 2, source: 'external', fields: {name: 'Example'}};
+const url = 'https://www.whiskybase.com/whiskies/whisky/15/example';
 
-test(
-  'source-specific metadata is accepted only when its adapter allows it',
-  () => {
-    const raw = {
-      source: 'external', version: 2,
-      fields: {
-        name: 'Example',
-        whiskybaseId: '15',
-        whiskybaseUrl: 'https://whiskybase.com/whiskies/whisky/15/example',
-      },
-    };
-    assert.equal(Object.hasOwn(normalizeImportPayload(raw, {referenceId: 'EX-15'}).fields, 'whiskybaseId'), false);
-    assert.equal(validateExtensionPayload(raw).fields.whiskybaseId, '15');
-    assert.equal(validateExtensionPayload(raw).fields.whiskybaseUrl, raw.fields.whiskybaseUrl);
-    assert.throws(() => validateExtensionPayload({
-      ...raw,
-      fields: {...raw.fields, whiskybaseUrl: 'https://evil.invalid/'},
-    }));
-  }
-);
+test('provider-neutral payload needs only a name and retains allowlisted fields', () => {
+  const normalized = normalizeImportPayload({...raw, fields: {...raw.fields, abv: 46, injected: '<script>'}});
+  assert.deepEqual(normalized.fields, {name: 'Example', abv: 46});
+  assert.equal(normalized.referenceId, null);
+  assert.equal(normalized.imageToken, null);
+  assert.equal(normalizeImportPayload({...raw, referenceId: 'CAT-17'}).referenceId, 'CAT-17');
+});
 
-test(
-  'generic payload rejects missing names, unsafe image tokens and malformed schemas',
-  () => {
-    const raw = {version: 2, source: 'external', fields: {name: 'Example'}};
-    assert.throws(
-      () => normalizeImportPayload({...raw, imageToken: '../../../bad'}, {referenceId: 'EXT-1'}),
-      /Bild-Token/
-    );
-    assert.throws(
-      () => normalizeImportPayload({...raw, fields: {name: '  '}}, {referenceId: 'EXT-1'}),
-      /Whiskyname/
-    );
-    assert.throws(() => normalizeImportPayload({...raw, fields: []}, {referenceId: 'EXT-1', }), /Importdaten/);
-    assert.throws(() => normalizeImportPayload(raw, {referenceId: ''}), /Importdaten/);
+test('optional Whiskybase URL and ID survive independently or together', () => {
+  for (const metadata of [{whiskybaseUrl: url}, {whiskybaseId: '15'}, {whiskybaseUrl: url, whiskybaseId: '15'}]) {
+    assert.deepEqual(normalizeImportPayload({...raw, fields: {...raw.fields, ...metadata}}).fields, {...raw.fields, ...metadata});
   }
-);
+  assert.deepEqual(normalizeImportPayload({...raw, fields: {...raw.fields, whiskybaseUrl: null, whiskybaseId: ''}}).fields, raw.fields);
+});
+
+test('invalid optional references are rejected without fetching external resources', () => {
+  for (const metadata of [
+    {whiskybaseUrl: 'https://evil.invalid/'}, {whiskybaseUrl: 'http://www.whiskybase.com/whiskies/whisky/15'},
+    {whiskybaseUrl: 'https://u@whiskybase.com/whiskies/whisky/15'}, {whiskybaseUrl: {}},
+    {whiskybaseUrl: url, whiskybaseId: '16'}, {whiskybaseId: 'not-an-id'}, {whiskybaseId: []},
+  ]) assert.throws(() => normalizeImportPayload({...raw, fields: {...raw.fields, ...metadata}}));
+});
+
+test('only a unique optional catalogue reference selects an existing bottling', () => {
+  const existing = {id: 'local-1', name: 'Example', whiskybaseId: '15'};
+  assert.equal(findReferencedBottling([existing], {whiskybaseUrl: url}), existing);
+  assert.equal(findReferencedBottling([existing], raw.fields), undefined);
+  assert.equal(findReferencedBottling([existing, {id: 'local-2', whiskybaseUrl: url}], {whiskybaseId: '15'}), undefined);
+  assert.equal(findReferencedBottling([{...existing, whiskybaseId: '16', whiskybaseUrl: url}], {whiskybaseUrl: url}), undefined);
+});
+
+test('generic payload rejects missing names, unsafe tokens and malformed schemas', () => {
+  assert.throws(() => normalizeImportPayload({...raw, imageToken: '../../../bad'}), /Bild-Token/);
+  assert.throws(() => normalizeImportPayload({...raw, fields: {name: '  '}}), /Whiskyname/);
+  assert.throws(() => normalizeImportPayload({...raw, fields: []}), /Importdaten/);
+  assert.throws(() => normalizeImportPayload({...raw, referenceId: ''}), /Importdaten/);
+  assert.throws(() => normalizeImportPayload({...raw, version: 1}), /Importdaten/);
+});

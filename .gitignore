@@ -26,3 +26,7 @@ coverage/
 # Versioned AI binaries prepared during image build, not committed
 /public/ai/vendor/
 /public/ai/models/*.onnx
+
+# Reproducible private caches, not source or backup contents
+/.wcm-photo-cache/
+/.wcm-build-cache/

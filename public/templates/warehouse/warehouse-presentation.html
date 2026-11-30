@@ -88,6 +88,7 @@
   class="warehouse-bottle-photo"
   src="{{attr:src}}"
   alt=""
+  data-photo-load
   loading="lazy"
   decoding="async">
 <!-- /wcm-template -->
@@ -140,7 +141,11 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:img -->
-<img src="{{attr:src}}" alt="{{attr:alt}}">
+<img
+  src="{{attr:src}}"
+  alt="{{attr:alt}}"
+  data-photo-load
+  decoding="async">
 <!-- /wcm-template -->
 
 <!-- wcm-template:img2 -->
@@ -230,6 +235,7 @@
     title="{{t:warehouse.photos.view}}"
     aria-label="{{t:warehouse.photos.view}}"><img
       src="/{{attr:src}}"
+      data-photo-load
       loading="lazy"
       draggable="false"
       alt="{{attr:alt}}"></button>

@@ -1,7 +1,7 @@
 import {domElements, domText} from './component-dom.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createWhiskybase} from '../../public/js/features/whiskybase/controller.js';
+import {createExternalImport} from '../../public/js/features/import/controller.js';
 
 const payload = {
   version: 2, source: 'external',
@@ -71,7 +71,7 @@ function mockImport({openEditor}) {
     collection: {bottlings: [], distilleries: []},
     modal: openEditor ? {title: 'Abfüllung bearbeiten'} : null,
   };
-  const controller = createWhiskybase({
+  const controller = createExternalImport({
     state,
     /**
      * Derives the navigate result from the supplied values.

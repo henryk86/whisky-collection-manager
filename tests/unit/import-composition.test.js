@@ -41,17 +41,13 @@ function applyComposition({type = 'single_malt', source = 'Kilchoman', selected 
   globalThis.setTimeout = () => 0;
   try {
     const controller = createExternalImport({
-      state: {collection: {distilleries}}, sourceName: 'Test',
-      /** @param {!Object} data Import payload. @return {!Object} Validated fixture. */
-      validatePayload: data => data,
-      /** @return {null} No existing record. */
-      findExistingBottling: () => null,
+      state: {collection: {distilleries}},
       /** Ignores preview rendering. */
       mountContent() {},
       /** Ignores status rendering. */
       mountAppend() {},
     });
-    controller.previewImport({referenceId: 'WB1', distilleryName: source, fields: {whiskyType: type}});
+    controller.previewImport({version: 2, source: 'external', referenceId: 'CAT-1', distilleryName: source, fields: {name: 'Example', whiskyType: type}});
     controller.applyImport();
     return elements.compositionComplete.value;
   } finally {

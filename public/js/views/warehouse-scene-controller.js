@@ -1,3 +1,5 @@
+import {isOutdatedBuild} from '../ui/resource-url.js';
+import {reportLoadFailure} from '../ui/notifications.js';
 import {t} from '../i18n/index.js';
 import {WAREHOUSE_CAMERAS} from '../domain/warehouse-3d-model.js';
 import {mountWarehouseThree} from '../ui/warehouse-three-scene.js';
@@ -66,9 +68,12 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
           }
           else handle?.dispose?.();
         })
-        .catch(error => {
+        .catch(async error => {
           console.error('Three.js-Lageransicht konnte nicht gestartet werden:', error);
-          if (threeTicket === currentTicket && threeViewport.isConnected) threeViewport.textContent = t('warehouse.view.threeUnavailable');
+          const outdated = await isOutdatedBuild();
+          if (threeTicket !== currentTicket || !threeViewport.isConnected) return;
+          threeViewport.textContent = t(outdated ? 'ui.errors.applicationUpdated' : 'warehouse.view.threeUnavailable');
+          if (outdated) await reportLoadFailure(Object.assign(error, {code: 'WCM_BUILD_EXPIRED'}));
         });
     }
   }

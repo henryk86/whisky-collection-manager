@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import {pipeline} from 'node:stream/promises';
+import {ensurePrivateCacheDirectory} from '../storage/derived-cache.js';
 
 const MIME = {
   '.js': 'text/javascript; charset=utf-8',
@@ -13,22 +15,76 @@ const MIME = {
 };
 
 /** @typedef {{bytes: Buffer, type: string, etag: string}} BuildAsset */
+/** @typedef {{file: string, size: number, type: string, etag: string}} FileAsset */
+
+/**
+ * Hashes a local snapshot with a fixed memory budget, including large AI models.
+ * @param {string} file Path of the regular snapshot file.
+ * @return {string} SHA-256 digest of the bytes that will be served.
+ */
+function hashFile(file) {
+  const digest = crypto.createHash('sha256');
+  const fd = fs.openSync(file, 'r');
+  const chunk = Buffer.allocUnsafe(64 * 1024);
+  try {
+    let read;
+    while ((read = fs.readSync(fd, chunk, 0, chunk.length, null)) > 0) digest.update(chunk.subarray(0, read));
+    return digest.digest('hex');
+  } finally {fs.closeSync(fd);}
+}
+
+/**
+ * Copies a resource into a content-addressed, atomic disk snapshot. Never
+ * serves live source files or trusts an existing blob without checking bytes.
+ * @param {string} file Approved original asset path.
+ * @param {string} directory Private build-cache directory.
+ * @param {string} type Response media type.
+ * @return {FileAsset} Frozen file descriptor and validator.
+ */
+function snapshotFile(file, directory, type) {
+  const temporary = path.join(directory, `.tmp-${crypto.randomUUID()}`);
+  try {
+    fs.copyFileSync(file, temporary, fs.constants.COPYFILE_EXCL);
+    const digest = hashFile(temporary);
+    const target = path.join(directory, `${digest}.asset`);
+    const size = fs.statSync(temporary).size;
+    if (fs.existsSync(target) && fs.lstatSync(target).isFile() && fs.statSync(target).size === size && hashFile(target) === digest) {
+      fs.unlinkSync(temporary);
+    } else fs.renameSync(temporary, target);
+    return {file: target, size, type, etag: `"${digest}"`};
+  } finally {fs.rmSync(temporary, {force: true});}
+}
+
+/**
+ * Removes obsolete, reproducible blobs when initializing the sole server for
+ * a data directory. Unrecognized files and symlinks are never traversed.
+ * @param {string} directory Private build-cache directory.
+ * @param {Set<string>} live Paths retained by the current build manifest.
+ */
+function pruneBuildCache(directory, live) {
+  for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
+    const file = path.join(directory, entry.name);
+    if (entry.isFile() && (/^[a-f0-9]{64}\.asset$/.test(entry.name) || /^\.tmp-[a-f0-9-]+$/.test(entry.name)) && !live.has(file)) fs.rmSync(file, {force: true});
+  }
+}
 
 /**
  * Captures an immutable resource set for a running server. The URL namespace
  * changes with actual bytes, not a release number or filesystem timestamp.
  * Relative ES module imports keep public/ and shared/ within the same build.
- * The bounded application code and pinned vendor files are retained in memory
- * so editing a checkout cannot change the bytes behind an immutable URL.
+ * Assets are copied to a private, content-addressed disk cache so editing a
+ * checkout cannot change immutable bytes, and large vendor files do not use heap memory.
  * @param {string} web Public source directory.
  * @param {string} shared Browser-safe shared source directory.
  * @param {Set<string>} sharedFiles Explicit browser-safe shared filenames.
  * @param {Record<string,string>} vendorFiles Explicit node_modules vendor paths keyed by their HTTP path.
  * @param {(file: string) => boolean} allowed Rejects private locations and aliases.
- * @return {{prefix: string, assets: Map<string, BuildAsset>, index: BuildAsset}} Frozen per-process asset snapshot.
+ * @param {string} directory Private disk cache for reproducible build assets.
+ * @return {{prefix: string, assets: Map<string, FileAsset>, index: BuildAsset}} Frozen per-process asset snapshot.
  */
-export function createBuildAssets(web, shared, sharedFiles, vendorFiles, allowed) {
-  /** @type {Map<string, BuildAsset>} */
+export function createBuildAssets(web, shared, sharedFiles, vendorFiles, allowed, directory) {
+  ensurePrivateCacheDirectory(directory);
+  /** @type {Map<string, FileAsset>} */
   const assets = new Map();
   /**
    * Reads a regular, allowed build resource and computes its content validator.
@@ -39,8 +95,7 @@ export function createBuildAssets(web, shared, sharedFiles, vendorFiles, allowed
     if (!fs.existsSync(file) || !fs.lstatSync(file).isFile() || !allowed(file)) return;
     const type = MIME[path.extname(file)];
     if (!type) return;
-    const bytes = fs.readFileSync(file);
-    assets.set(name, {bytes, type, etag: `"${crypto.createHash('sha256').update(bytes).digest('hex')}"`});
+    assets.set(name, snapshotFile(file, directory, type));
   }
 
   /**
@@ -69,12 +124,13 @@ export function createBuildAssets(web, shared, sharedFiles, vendorFiles, allowed
   assets.delete('public/index.html');
   const imports = Object.fromEntries(Object.keys(vendorFiles).filter(name => name.includes('three')).map(name => [name, prefix + name.slice(1)]));
   imports.three = prefix + 'vendor/three.module.js';
-  const html = source.bytes.toString('utf8')
+  const html = fs.readFileSync(source.file, 'utf8')
     .replace('href="/style.css"', `href="${prefix}public/style.css"`)
     .replace('src="/app.js"', `src="${prefix}public/app.js"`)
     .replace('{"imports":{"three":"/vendor/three.module.js"}}', JSON.stringify({imports}));
   const bytes = Buffer.from(html);
   const index = {bytes, type: source.type, etag: `"${crypto.createHash('sha256').update(bytes).digest('hex')}"`};
+  pruneBuildCache(directory, new Set([...assets.values()].map(asset => asset.file)));
   return {prefix, assets, index};
 }
 
@@ -82,16 +138,22 @@ export function createBuildAssets(web, shared, sharedFiles, vendorFiles, allowed
  * Sends a snapshotted public resource with a content-based validator.
  * @param {!Object} req HTTP request.
  * @param {!Object} res HTTP response.
- * @param {BuildAsset} asset Snapshot bytes and MIME metadata.
+ * @param {BuildAsset|FileAsset} asset Immutable file or small in-memory response.
  * @param {string} cacheControl Cache policy of the resource URL.
  * @param {!Object=} extra Additional response headers (e.g. CSP on the entry point).
+ * @return {Promise<void>} Streaming completion when serving a file asset.
  */
-export function sendBuildAsset(req, res, asset, cacheControl, extra = {}) {
+export async function sendBuildAsset(req, res, asset, cacheControl, extra = {}) {
   const headers = {'Content-Type': asset.type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': cacheControl, ETag: asset.etag, ...extra};
   const validator = req.headers?.['if-none-match'];
   if (typeof validator === 'string' && (validator.trim() === '*' || validator.split(',').some(value => value.trim().replace(/^W\//, '') === asset.etag))) {
     res.writeHead(304, headers);
     res.end();
+    return;
+  }
+  if ('file' in asset) {
+    res.writeHead(200, {...headers, 'Content-Length': asset.size});
+    await pipeline(fs.createReadStream(asset.file), res);
     return;
   }
   res.writeHead(200, {...headers, 'Content-Length': asset.bytes.length});

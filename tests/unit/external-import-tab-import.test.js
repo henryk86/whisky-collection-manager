@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createWhiskybase} from '../../public/js/features/whiskybase/controller.js';
+import {createExternalImport} from '../../public/js/features/import/controller.js';
 
 const payload = {
   version: 2, source: 'external',
@@ -70,7 +70,7 @@ function mockImport({openEditor}) {
     collection: {bottlings: [], distilleries: []},
     modal: openEditor ? {title: 'Abfüllung bearbeiten'} : null,
   };
-  const controller = createWhiskybase({
+  const controller = createExternalImport({
     state,
     /**
      * Derives the navigate result from the supplied values.
@@ -130,13 +130,13 @@ test('incoming hash import is processed in an already open manager tab', () => {
 test(
   'a valid no-image import remains valid when preview validates it again',
   async () => {
-    const {validateExtensionPayload} = await import('../../public/js/features/whiskybase/payload.js');
-    const once = validateExtensionPayload(payload);
+    const {normalizeImportPayload} = await import('../../public/js/features/import/payload.js');
+    const once = normalizeImportPayload(payload);
     assert.equal(once.imageToken, null);
-    const twice = validateExtensionPayload(once);
+    const twice = normalizeImportPayload(once);
     assert.equal(twice.fields.whiskybaseId, '54321');
     assert.equal(twice.imageToken, null);
-    assert.throws(() => validateExtensionPayload({...payload, imageToken: '../bad-token'}), /Bild-Token/);
+    assert.throws(() => normalizeImportPayload({...payload, imageToken: '../bad-token'}), /Bild-Token/);
   }
 );
 

@@ -6,7 +6,7 @@ import {createNavigation} from '../../public/js/navigation/controller.js';
  *
  * @return {!Object} Structured result for the caller.
  */
-function setup() {
+function setup(renderPending) {
   const calls = [];
   const state = {
     page: 'home', selected: null, modal: null,
@@ -48,7 +48,7 @@ function setup() {
      * Derives the render result from the supplied values.
      * @return {number} Calculated numeric value.
      */
-    render: () => calls.push(['render']),
+    render: () => {calls.push(['render']); return renderPending?.();},
     /**
      * Performs the close modal lifecycle action.
      */
@@ -123,3 +123,19 @@ test(
     assert.equal(context.state.pageNumber, 1);
   }
 );
+
+
+test('asynchronous navigation retains scroll until the current destination is ready', async () => {
+  const pending = [];
+  const context = setup(() => new Promise(resolve => pending.push(resolve)));
+  const first = context.navigate('analytics', 'overview');
+  assert.equal(context.calls.filter(call => call[0] === 'scroll').length, 0);
+  const second = context.navigate('help');
+  pending[0]();
+  await first;
+  assert.equal(context.calls.filter(call => call[0] === 'scroll').length, 0);
+  pending[1]();
+  await second;
+  assert.deepEqual(context.calls.at(-1), ['scroll', {top: 0, left: 0, behavior: 'instant'}]);
+  assert.equal(context.calls.filter(call => call[0] === 'scroll').length, 1);
+});

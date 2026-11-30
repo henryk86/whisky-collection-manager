@@ -1,4 +1,5 @@
 import {readAnalyticsDate} from './analytics-date.js';
+import {isReferencePhoto} from './photo-images.js';
 
 export const evidenceKeys = {
   number: 'insurance.number', price: 'insurance.price', date: 'insurance.date',
@@ -25,7 +26,7 @@ export function insuranceInventory(collection, warehouse, includeSamples = false
   }
   const rows = (collection?.bottlings || []).flatMap(bottling => bottling.bottles.filter(bottle =>
     ['closed', 'open'].includes(bottle.status) && (includeSamples || bottle.volumeType !== 'sample')).map(bottle => {
-      const photos = (bottle.photos || []).filter(photo => photo.path && photo.source !== 'whiskybase');
+      const photos = (bottle.photos || []).filter(photo => photo.path && !isReferencePhoto(photo));
       const files = bottle.files || [];
       const place = locations.get(warehouse?.assignments?.[bottle.id]) || null;
       const checks = {

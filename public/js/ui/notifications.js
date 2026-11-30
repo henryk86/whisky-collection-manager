@@ -2,6 +2,7 @@ import {replaceContent} from './dom-renderer.js';
 import {query} from './dom.js';
 import {t} from '../i18n/index.js';
 import {loadTemplates} from './templates.js';
+import {isOutdatedBuild} from './resource-url.js';
 
 const renderTemplate = await loadTemplates('components/notifications.html');
 
@@ -113,4 +114,21 @@ export function startOperationStatus(title, message, stage) {
   update(message, stage);
   if (!group.open) group.showModal();
   return {update, close};
+}
+
+/**
+ * Reports feature-loading failures consistently without discarding live form
+ * inputs. A replaced application build requires an explicit reload.
+ * @param {Error & {code?: string}} error Failed action or module load.
+ * @return {Promise<void>} Completion of error classification and notification.
+ */
+export async function reportLoadFailure(error) {
+  if (error.name === 'AbortError') return;
+  if (error.code === 'WCM_BUILD_EXPIRED' || (error instanceof TypeError && await isOutdatedBuild())) {
+    toast(t('ui.errors.applicationUpdated'), false, undefined, {
+      label: t('ui.errors.reloadApplication'),
+      /** Reloads only after the user deliberately accepts the update. */
+      run: () => {location.reload();},
+    });
+  } else toast(error.message, true);
 }

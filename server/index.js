@@ -27,7 +27,7 @@ export function startServers() {
     };
   }
   console.log(`Erlaubte Hosts: ${[...ALLOWED_HOSTS].sort().join(', ')} (zusaetzliche Adressen: ALLOWED_HOSTS)`);
-  const handler = createRequestHandler();
+  const handler = createRequestHandler({prewarmPhotos: true});
   const servers = [];
   if (HTTPS_ENABLED) {
     const secure = https.createServer(tlsOptions, handler);
