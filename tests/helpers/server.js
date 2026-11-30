@@ -1,5 +1,4 @@
 import {spawn} from 'node:child_process';
-import {once} from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,6 +16,50 @@ export async function startTestServer({parentDirectory = os.tmpdir()} = {}) {
   const passfile = path.join(backupControl, 'backup-zip-password');
   if (!fs.existsSync(passfile)) fs.writeFileSync(passfile, 'SicheresTestpasswort-2026-mindestens-14!\n', {mode: 0o600});
 
+  let running = null;
+  let disposed = false;
+
+  /**
+   * Stops the previous process before changing its fixture, then starts the
+   * application against the same directory and waits for its own readiness.
+   * The callback must not perform requests against the stopped server.
+   * @param {Function=} prepare Optional offline fixture or backup operation.
+   */
+  async function restart(prepare) {
+    if (disposed) throw new Error('Test server has been disposed.');
+    if (running) await running.shutdown();
+    running = null;
+    if (prepare) await prepare();
+    running = await launchTestServer(dir, backupControl);
+  }
+
+  /** Terminates the current process and removes the isolated data root. */
+  async function stop() {
+    disposed = true;
+    if (running) await running.shutdown();
+    running = null;
+    fs.rmSync(dir, {recursive: true, force: true});
+  }
+
+  try {
+    await restart();
+    return {
+      dir,
+      get base() {return running?.base;},
+
+      get child() {return running?.child;},
+      restart,
+      stop,
+    };
+  }
+  catch (error) {
+    await stop();
+    throw error;
+  }
+}
+
+/** Starts one isolated server process without owning or deleting its data root. */
+async function launchTestServer(dir, backupControl) {
   // Never probe and release a "free" port before spawning the child. Parallel
   // test workers can receive the same port and accidentally hit one another's
   // server (or kill it while a request is in flight).
@@ -34,19 +77,16 @@ export async function startTestServer({parentDirectory = os.tmpdir()} = {}) {
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
   });
   let diagnostics = '';
+  child.stdout.resume();
   child.stderr.on('data', chunk => {diagnostics += chunk;});
+  // The close event also follows a failed spawn and waits for the child's
+  // stdio handles to close before the parent accesses or removes its files.
+  const closed = new Promise(resolve => child.once('close', resolve));
 
-  /**
-   * Performs the stop lifecycle action.
-   * @return {!Promise<*>} Promise for the asynchronous operation.
-   */
-  async function stop() {
-    if (child.exitCode === null && child.signalCode === null) {
-      const exited = once(child, 'exit');
-      child.kill();
-      await exited;
-    }
-    fs.rmSync(dir, {recursive: true, force: true});
+  /** Terminates this process without removing the persisted collection. */
+  async function shutdown() {
+    if (child.pid && child.exitCode === null && child.signalCode === null) child.kill();
+    await closed;
   }
   try {
     // Readiness is a message from THIS child after its own socket has
@@ -110,10 +150,10 @@ export async function startTestServer({parentDirectory = os.tmpdir()} = {}) {
       child.once('error', onError);
       child.once('exit', onExit);
     });
-    return {base: `http://127.0.0.1:${port}`, dir, child, stop};
+    return {base: `http://127.0.0.1:${port}`, child, shutdown};
   }
   catch (error) {
-    await stop();
+    await shutdown();
     throw error;
   }
 }

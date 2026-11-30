@@ -14,6 +14,10 @@ UI-Assertions liegen unter `tests/browser/` und verwenden den produktiven DOM-Re
 
 **Testgrundsatz:** Verhalten, API-Ausgaben und DOM messen; keine Unit-Tests, die nur konkrete CSS-/JS-Quelltextzeilen erwarten. Ein fehlgeschlagener Verhaltenstest darf nicht durch das bloße Entfernen seiner Assertion „behoben“ werden.
 
+## Persistenz- und Migrationstests
+
+Startup-Migrationen verwenden den echten Neustart des isolierten Testservers (`ctx.restart(prepare)`). Legacy-Dateien und Transaktionsjournale werden erst nach dem vollständigen Beenden des vorherigen Prozesses vorbereitet; der neue Prozess übernimmt dasselbe Datenverzeichnis und meldet seine eigene HTTP-Bereitschaft. Anschließende API-Prüfungen verwenden seine aktuelle Adresse. Synchrone ZIP-Prüfungen zwischen HTTP-Aufrufen erfolgen ebenfalls im gestoppten Zustand, damit keine ungenutzten HTTP-Verbindungen während der blockierenden Arbeit bestehen bleiben. Keine pauschalen Wiederholungen fehlgeschlagener HTTP-Mutationen.
+
 ## Asynchrone UI-Tests
 
 `session().open()` wartet auf den dargestellten initialen Seiteninhalt statt nur auf den Seitenheader. Ein Klick, ein History-Wechsel oder ein abgeschlossener HTTP-Request allein garantiert danach nicht, dass die Zielansicht gerendert wurde. Vor direkten DOM-Abfragen, Mengen-, Sichtbarkeits- und Geometrie-Assertions auf den fachlich eindeutigen Zielzustand warten (zum Beispiel den individuellen Verkostungseditor, das aktive Navigationsziel oder die konkrete Flasche). Die vorherige Seite kann während der Navigation weiterhin sichtbar sein (`main[inert]`); insbesondere bei gemeinsam genutzten CSS-Klassen sowohl auf die konkrete Zielansicht als auch auf den abgeschlossenen Seitenwechsel warten. Auch Negativprüfungen erst nach einem positiven Nachweis der Zielansicht durchführen. Warteprädikate dürfen bei fehlenden Elementen weder werfen noch vorzeitig erfolgreich sein. Keine pauschalen Wartezeiten oder globalen Wartebedingungen nach jedem Klick; Tests für laufende Anfragen, Ladezustände und doppelte Aktionen müssen diese Zwischenzustände weiterhin beobachten können.

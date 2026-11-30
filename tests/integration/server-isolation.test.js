@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {startTestServer, requestJson} from '../helpers/server.js';
 
 test(
@@ -32,3 +33,29 @@ test(
     }
   }
 );
+
+
+test('isolated test server restarts only after the previous process has stopped and preserves its data root', async () => {
+  const ctx = await startTestServer();
+  try {
+    const previous = ctx.child;
+    const written = await requestJson(ctx.base, '/api/bottlings', 'POST', {name: 'Restart fixture'});
+    assert.equal(written.status, 201);
+    await ctx.restart(() => {
+      assert.ok(previous.exitCode !== null || previous.signalCode !== null);
+      assert.equal(ctx.base, undefined);
+      assert.equal(fs.existsSync(ctx.dir), true);
+    });
+    assert.notEqual(ctx.child, previous);
+    const restored = await requestJson(ctx.base, '/api/collection');
+    assert.equal(restored.status, 200);
+    assert.deepEqual(restored.data.bottlings.map(bottling => bottling.name), ['Restart fixture']);
+    const failure = new Error('fixture preparation failed');
+    await assert.rejects(ctx.restart(() => {throw failure;}), error => error === failure);
+    assert.equal(ctx.child, undefined);
+  }
+  finally {
+    await ctx.stop();
+    assert.equal(fs.existsSync(ctx.dir), false);
+  }
+});
