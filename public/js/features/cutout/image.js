@@ -3,6 +3,7 @@ import {MODEL_SIZE, segment} from './model.js';
 import {analyzeBottleMask, cutoutOutputSize, tightenedCrop, visibleAlphaRows}
   from './crop.js';
 import {sharpenCutoutAlpha} from './edge.js';
+import {MAX_EXPORT_SIDE} from '../photo-editor/image-io.js';
 
 /**
  * Loads and decodes an image for local pixel processing.
@@ -38,15 +39,16 @@ function canvas(width, height) {
 }
 
 /**
- * Keep native crop resolution whenever feasible. Limit canvas memory/bytes for
- * huge camera sources and only step down if the PNG exceeds upload limits.
+ * Limit display derivatives independently of the original photo resolution.
+ * Keep smaller crops at native resolution and step down if needed.
  *
  * @param {number} cropHeight Height of the source crop in pixels.
+ * @param {number=} maxSide Optional longest edge limit for the stored photo.
  * @return {!Array<number>} Candidate maximum side lengths in pixels, ordered from largest to smallest.
  */
-export function cutoutExportSizes(cropHeight) {
-  const native = Math.max(1, Math.min(4096, Math.ceil(cropHeight)));
-  return [native, 3200, 2800, 2400, 2000, 1600, 1280, 1024, 800].filter((size, index, all) => size > 0 && size <= native && all.indexOf(size) === index);
+export function cutoutExportSizes(cropHeight, maxSide = MAX_EXPORT_SIDE) {
+  const native = Math.max(1, Math.min(MAX_EXPORT_SIDE, maxSide, Math.ceil(cropHeight)));
+  return [native, 1280, 1024, 800].filter((size, index, all) => size > 0 && size <= native && all.indexOf(size) === index);
 }
 
 /**
@@ -55,9 +57,11 @@ export function cutoutExportSizes(cropHeight) {
  *
  * @param {HTMLImageElement} image Decoded source photograph with natural dimensions.
  * @param {*} rawMask Model segmentation mask, before normalization and compositing.
+ * @param {number=} maxSide Optional longest edge limit for the stored photo.
  * @return {string} Transparent PNG data URL of the composited and cropped image.
  */
-export function composeCutout(image, rawMask) {
+export function composeCutout(image, rawMask, maxSide = MAX_EXPORT_SIDE) {
+  if (maxSide < 3) throw Error(t('errors.images.invalidCrop'));
   const geometry = analyzeBottleMask(rawMask, MODEL_SIZE, MODEL_SIZE, image.naturalWidth, image.naturalHeight);
   const sourceMask = canvas(MODEL_SIZE, MODEL_SIZE);
   const maskContext = sourceMask.getContext('2d');
@@ -102,11 +106,10 @@ export function composeCutout(image, rawMask) {
     return result;
   }
 
-  // Use the crop's native pixel height first; downsample ONLY when the
-  // backend's 10 MB image limit would otherwise reject the cutout PNG.
-  for (const maxSide of cutoutExportSizes(geometry.crop.height)) {
+  // Start with the display-size crop and reduce further only if necessary.
+  for (const exportSide of cutoutExportSizes(geometry.crop.height, maxSide)) {
     let crop = geometry.crop;
-    let size = cutoutOutputSize(crop, maxSide);
+    let size = cutoutOutputSize(crop, exportSide);
     let output = render(crop, size);
     // Model-pixel boundaries and canvas interpolation can leave a blank output
     // row.
@@ -119,7 +122,7 @@ export function composeCutout(image, rawMask) {
         const next = tightenedCrop(crop, size, visible, geometry.objectWidth);
         if (next === crop) break;
         crop = next;
-        size = cutoutOutputSize(crop, maxSide);
+        size = cutoutOutputSize(crop, exportSide);
         output = render(crop, size);
       }
     }
@@ -139,7 +142,7 @@ export function composeCutout(image, rawMask) {
  * @return {!Promise<string>} Data URL of the locally segmented and composited PNG image.
  */
 export async function cutoutImage(url, onProgress = () => {},
-  {segmentationUrl} = {}) {
+  {segmentationUrl, maxSide} = {}) {
   onProgress('loading');
   const image = await loadImage(url);
   const input = canvas(MODEL_SIZE, MODEL_SIZE);
@@ -151,5 +154,5 @@ export async function cutoutImage(url, onProgress = () => {},
   onProgress('segmenting');
   const mask = await segment(inputContext.getImageData(0, 0, MODEL_SIZE, MODEL_SIZE));
   onProgress('compositing');
-  return composeCutout(image, mask);
+  return composeCutout(image, mask, maxSide);
 }

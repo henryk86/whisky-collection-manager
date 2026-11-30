@@ -2,7 +2,8 @@ import {imageUrl} from '../../ui/format.js';
 import {t} from '../../i18n/index.js';
 
 export const MAX_PREVIEW_SIDE = 1050;
-export const MAX_EXPORT_SIDE = 4096;
+// Display derivatives are separate from the insurance original.
+export const MAX_EXPORT_SIDE = 1600;
 export const MAX_IMAGE_BYTES = 9_400_000; // Allow room for JSON/base64 request overhead.
 /**
  * Draws the source photograph to a size-limited canvas.

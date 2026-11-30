@@ -1679,7 +1679,7 @@
   "settings.photoAutomation.hint": "Gilt für neue Flaschenfotos aus Kamera oder Dateiauswahl auf allen Geräten. Freistellung und Anpassungen lassen sich zurücksetzen.",
   "settings.photoAutomation.maxSide": "Maximale Kantenlänge (Pixel)",
   "settings.photoAutomation.unlimited": "Unbegrenzt",
-  "settings.photoAutomation.maxSideHint": "Leer lassen für unbegrenzt. Größere Fotos werden vor dem Upload proportional verkleinert und in dieser Größe als Original gespeichert.",
+  "settings.photoAutomation.maxSideHint": "Leer lassen für keine Pixelgrenze. Originale werden bei Bedarf verkleinert und komprimiert. Anzeigevarianten: maximal 1600 Pixel.",
   "settings.photoAutomation.invalidMaxSide": "Bitte eine positive ganze Pixelzahl eingeben oder das Feld leer lassen.",
   "settings.photoAutomation.saved": "Fotobearbeitungseinstellungen gespeichert",
   "settings.photoAutomation.failed": "{count} Foto(s) gespeichert, automatische Bearbeitung nicht vollständig möglich. Die Originale bleiben erhalten.",

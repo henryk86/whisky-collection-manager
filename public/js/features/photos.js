@@ -5,31 +5,75 @@ import {imageUrl} from '../ui/format.js';
 import {cutoutImage} from './cutout/image.js';
 import {autoPhotoAdjustments, EMPTY_PHOTO_ADJUSTMENTS, validatePhotoAdjustments} from './photo-editor/adjustments.js';
 import {encodePhotoExport} from './photo-editor/export-image.js';
-import {canvasFromImage, imageDataFromCanvas, blobFromCanvas, loadSourceImage, MAX_PREVIEW_SIDE} from './photo-editor/image-io.js';
+import {canvasFromImage, imageDataFromCanvas, loadSourceImage, MAX_PREVIEW_SIDE} from './photo-editor/image-io.js';
+const MAX_UPLOAD_BYTES = 10_000_000;
+
+/**
+ * Encodes a resized original without turning a JPEG camera photo into PNG.
+ * @param {HTMLCanvasElement} canvas Resized source image.
+ * @param {string} type Preferred output media type.
+ * @param {number} quality Encoder quality.
+ * @return {!Promise<Blob>} Encoded image (the browser may fall back to PNG).
+ */
+function encodeOriginal(canvas, type, quality) {
+  return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(Error(t('features.validation.photoUnreadable'))), type, quality));
+}
+
+/**
+ * Fits an original into the upload budget, retaining its dimensions whenever possible.
+ * @param {HTMLImageElement} image Decoded source image.
+ * @param {string} sourceType Original file media type.
+ * @param {number} maxSide Maximum permitted longest edge.
+ * @return {!Promise<Blob>} Encoded image within the byte limit.
+ */
+async function fitOriginal(image, sourceType, maxSide) {
+  const type = sourceType === 'image/jpeg' ? 'image/jpeg' : 'image/webp';
+  let side = Math.min(maxSide, Math.max(image.naturalWidth, image.naturalHeight));
+  while (side >= 1) {
+    const canvas = canvasFromImage(image, side);
+    try {
+      for (const quality of [.94, .9, .82, .7]) {
+        const blob = await encodeOriginal(canvas, type, quality);
+        if (blob.size > 0 && blob.size <= MAX_UPLOAD_BYTES) return blob;
+        // PNG fallback is lossless: repeating it at different qualities does not help.
+        if (blob.type === 'image/png') break;
+      }
+    } finally {
+      // Release the backing buffer before attempting another encode on mobile.
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    side = Math.floor(side * .8);
+  }
+  throw Error(t('features.validation.photoUnreadable'));
+}
+
 /**
  * Reads image dimensions or pixel data for photo processing.
  *
  * @param {Blob} file Source image file.
- * @param {number|null=} maxSide Optional longest edge in pixels; null preserves original bytes.
+ * @param {number|null=} maxSide Optional longest edge in pixels; null imposes no configured edge limit.
+ * @param {boolean=} fitOversized Whether oversized originals should be encoded instead of rejected.
  * @return {!Promise<*>} Upload data URL, with resizing performed before the upload byte limit.
  */
-export async function imageData(file, maxSide = null) {
+export async function imageData(file, maxSide = null, fitOversized = false) {
   if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
     throw Error(t('features.validation.photoUnsupported'));
   }
-  if (maxSide !== null) {
-    if (!Number.isSafeInteger(maxSide) || maxSide < 1) throw Error(t('settings.photoAutomation.invalidMaxSide'));
+  if (maxSide !== null && (!Number.isSafeInteger(maxSide) || maxSide < 1)) throw Error(t('settings.photoAutomation.invalidMaxSide'));
+  if (maxSide !== null || (fitOversized && file.size > MAX_UPLOAD_BYTES)) {
     const url = URL.createObjectURL(file);
     try {
       const image = new Image();
       image.src = url;
       await image.decode();
-      if (Math.max(image.naturalWidth, image.naturalHeight) > maxSide) {
-        file = await blobFromCanvas(canvasFromImage(image, maxSide));
+      const side = Math.max(image.naturalWidth, image.naturalHeight);
+      if ((maxSide !== null && side > maxSide) || file.size > MAX_UPLOAD_BYTES) {
+        file = await fitOriginal(image, file.type, maxSide ?? side);
       }
     } finally {URL.revokeObjectURL(url);}
   }
-  if (file.size > 10000000) {
+  if (file.size > MAX_UPLOAD_BYTES) {
     throw Error(t('features.validation.photoTooLarge'));
   }
   return new Promise((resolve, reject) => {
@@ -44,7 +88,7 @@ export async function imageData(file, maxSide = null) {
  * Applies the existing reversible editor pipeline to a newly stored original.
  * @param {string} bottleId Identifier of the physical bottle.
  * @param {{id: string, path: string}} photo Newly uploaded photo metadata.
- * @param {{cutout?: boolean, adjustments?: boolean}} preferences Enabled automation options.
+ * @param {{cutout?: boolean, adjustments?: boolean, maxSide?: number|null}} preferences Enabled automation options.
  * @param {(stage: string) => void} report Reports the current processing stage identifier.
  * @return {!Promise<void>} Completion of saving the requested derivatives.
  */
@@ -54,7 +98,7 @@ async function automatePhoto(bottleId, photo, preferences, report) {
   if (preferences.cutout === true) {
     report('cutout');
     await new Promise(resolve => setTimeout(resolve, 0));
-    pendingCutout = await cutoutImage(imageUrl(photo.path));
+    pendingCutout = await cutoutImage(imageUrl(photo.path), undefined, {maxSide: preferences.maxSide ?? undefined});
   }
   let image;
   if (preferences.adjustments === true) {
@@ -98,7 +142,7 @@ export async function uploadPhotos(bottleId, files, preferences = {}, report = (
   let failed = 0;
   for (const [index, file] of files.entries()) {
     report('preparing', index);
-    const image = await imageData(file, preferences.maxSide ?? null);
+    const image = await imageData(file, preferences.maxSide ?? null, true);
     report('uploading', index);
     const photo = await request(`/api/bottles/${encodeURIComponent(bottleId)}/photos`, {
       method: 'POST', body: JSON.stringify({image}),

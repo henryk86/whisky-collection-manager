@@ -1679,7 +1679,7 @@
   "settings.photoAutomation.hint": "Applies to new bottle photos from the camera or file picker on all devices. Background removal and adjustments can be reset.",
   "settings.photoAutomation.maxSide": "Maximum edge length (pixels)",
   "settings.photoAutomation.unlimited": "Unlimited",
-  "settings.photoAutomation.maxSideHint": "Leave empty for unlimited. Larger photos are resized proportionally before upload and stored at that size as the original.",
+  "settings.photoAutomation.maxSideHint": "Leave empty for no pixel limit. Originals are resized and compressed as needed. Display variants: up to 1600 pixels.",
   "settings.photoAutomation.invalidMaxSide": "Enter a positive whole pixel value or leave the field empty.",
   "settings.photoAutomation.saved": "Photo editing settings saved",
   "settings.photoAutomation.failed": "{count} photo(s) saved, but automatic editing could not be completed. The originals are preserved.",

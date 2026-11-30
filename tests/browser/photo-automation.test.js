@@ -227,3 +227,79 @@ test('browser: photo progress protects the editor, changes icons by stage and re
     await name.fill('Still editable');
   });
 });
+
+
+test('browser: large camera photos are encoded within the configured edge and upload budget even without WebP encoding', async () => {
+  await session(async ({base, page, open}) => {
+    const created = await seed(base, 'PHOTO-LARGE-3000');
+    await page.setViewportSize({width: 390, height: 844});
+    await mockSegmentation(page);
+    await open();
+    const results = await page.evaluate(async bottleId => {
+      const {uploadPhotos} = await import(new URL('js/features/photos.js', document.baseURI).href);
+      const canvas = document.createElement('canvas');
+      canvas.width = 4000;
+      canvas.height = 3000;
+      const context = canvas.getContext('2d');
+      const pixels = context.createImageData(canvas.width, canvas.height);
+      // Deterministic high-entropy pixels approximate a difficult camera image.
+      let random = 123456789;
+      for (let offset = 0; offset < pixels.data.length; offset += 4) {
+        random ^= random << 13;
+        random ^= random >>> 17;
+        random ^= random << 5;
+        pixels.data[offset] = random & 255;
+        pixels.data[offset + 1] = (random >>> 8) & 255;
+        pixels.data[offset + 2] = (random >>> 16) & 255;
+        pixels.data[offset + 3] = 255;
+      }
+      context.putImageData(pixels, 0, 0);
+      const jpeg = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .9));
+      const png = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      canvas.width = 0;
+      canvas.height = 0;
+      const native = HTMLCanvasElement.prototype.toBlob;
+      // Safari versions without WebP canvas encoding return PNG instead.
+      HTMLCanvasElement.prototype.toBlob = function(callback, type, quality) {
+        return native.call(this, callback, type === 'image/webp' ? 'image/png' : type, quality);
+      };
+      try {
+        for (const [source, maxSide, automation] of [[jpeg, 3000, {cutout: true, adjustments: true}], [png, 3000, {}], [png, null, {}], [jpeg, null, {adjustments: true}]]) {
+          const failures = await uploadPhotos(bottleId, [source], {maxSide, ...automation});
+          if (failures) throw Error('Photo automation failed');
+        }
+      } finally {HTMLCanvasElement.prototype.toBlob = native;}
+      return {pngSize: png.size};
+    }, created.bottle.id);
+    assert.ok(results.pngSize > 10_000_000, 'fixture must exceed the previous upload ceiling');
+    const photos = (await requestJson(base, '/api/collection')).data.bottlings[0].bottles[0].photos;
+    assert.equal(photos.length, 4);
+    assert.match(photos[0].path, /\.jpg$/);
+    const dimensions = url => page.evaluate(async url => {
+      const blob = await (await fetch(url)).blob();
+      const image = new Image();
+      const objectUrl = URL.createObjectURL(blob);
+      try {
+          image.src = objectUrl;
+          await image.decode();
+          return {bytes: blob.size, width: image.naturalWidth, height: image.naturalHeight};
+        } finally {URL.revokeObjectURL(objectUrl);}
+    }, `${base}/${url}`);
+    for (const [index, photo] of photos.entries()) {
+      const result = await dimensions(photo.path);
+      assert.ok(result.bytes > 0 && result.bytes <= 10_000_000);
+      assert.ok(Math.max(result.width, result.height) <= (index >= 2 ? 4000 : 3000));
+      assert.ok(Math.abs(result.width / result.height - 4 / 3) < .01);
+      if (index === 0) assert.deepEqual([result.width, result.height], [3000, 2250]);
+    }
+    assert.match(photos[0].cutout.path, /\.png$/);
+    const cutout = await dimensions(photos[0].cutout.path);
+    assert.equal(cutout.width * 3, cutout.height * 2);
+    assert.equal(cutout.height, 1599);
+    for (const path of [photos[0].cutout.adjustment.path, photos[3].adjustment.path]) {
+      const adjusted = await dimensions(path);
+      assert.ok(Math.max(adjusted.width, adjusted.height) <= 1600);
+      assert.ok(adjusted.bytes <= 10_000_000);
+    }
+  });
+});
