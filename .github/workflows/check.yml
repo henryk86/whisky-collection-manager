@@ -12,7 +12,10 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  playwright-image:
+    uses: ./.github/workflows/playwright-image.yml
+
+  checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -27,24 +30,8 @@ jobs:
       - name: Check project, Google JavaScript style and JSDoc
         run: npm run check
       - run: npm test
-      - run: npx playwright-core install --with-deps chromium
       - name: Test visual approval controller
         run: python3 -B -m unittest discover -s tests/unit -p visual_approval_test.py
-      - run: npm run test:browser
-      - name: Install WebKit for mobile performance contracts
-        run: npx playwright-core install --with-deps webkit
-      - name: Verify startup and cache contracts in WebKit
-        env:
-          WHISKY_BROWSER_ENGINE: webkit
-        run: node --test tests/browser/performance-startup.test.js
-      - name: Upload browser regression artifacts on failure
-        if: failure() && github.event_name == 'pull_request'
-        uses: actions/upload-artifact@v7
-        with:
-          name: browser-regressions-${{ github.run_id }}
-          path: test-artifacts/
-          if-no-files-found: warn
-          retention-days: 14
       - name: Validate directly pushed develop commits
         if: github.event_name == 'push'
         env:
@@ -80,6 +67,61 @@ jobs:
           else
             node scripts/verify-version-pr.js
           fi
+
+  browser-tests:
+    needs: playwright-image
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container:
+      image: ${{ needs.playwright-image.outputs.image }}
+      options: --init --ipc=host
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: Run full Chromium browser suite
+        if: matrix.engine == 'chromium'
+        run: npm run test:browser
+      - name: Verify startup and cache contracts in WebKit
+        if: matrix.engine == 'webkit'
+        env:
+          WHISKY_BROWSER_ENGINE: webkit
+        run: node --test tests/browser/performance-startup.test.js
+      - name: Upload browser regression artifacts on failure
+        if: failure() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-regressions-${{ matrix.engine }}-${{ github.run_id }}
+          path: test-artifacts/
+          if-no-files-found: warn
+          retention-days: 14
+
+  # Preserve the existing required status and fail closed on skipped/cancelled jobs.
+  test:
+    needs: [checks, browser-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all checks and both browser engines
+        env:
+          CHECKS_RESULT: ${{ needs.checks.result }}
+          BROWSERS_RESULT: ${{ needs.browser-tests.result }}
+        run: |
+          test "$CHECKS_RESULT" = success && test "$BROWSERS_RESULT" = success
 
   windows-persistence:
     runs-on: windows-latest

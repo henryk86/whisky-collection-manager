@@ -221,7 +221,7 @@ test('browser: a superseded pending route never replaces the visible destination
   });
 });
 
-test('browser: only actual pending photos show a subtle loading skeleton', async () => {
+test('browser: only actual pending photos show the pulsing default bottle illustration', async () => {
   await session(async ({page, base, open}) => {
     const {bottling, bottle} = await seed(base, 'SKELETON-PHOTO');
     const empty = await seed(base, 'SKELETON-EMPTY');
@@ -251,15 +251,24 @@ test('browser: only actual pending photos show a subtle loading skeleton', async
       const missing = page.locator(`.whisky-card[data-id="${empty.bottling.id}"] img.image-placeholder`);
       await missing.waitFor();
       assert.equal(await missing.evaluate(el => el.hasAttribute('data-photo-load') || el.hasAttribute('data-photo-loading')), false);
+      const placeholderUrl = await missing.evaluate(el => el.src);
+      assert.equal(await missing.evaluate(el => getComputedStyle(el).animationName), 'none');
       for (const theme of themes) {
         await page.evaluate(theme => {document.documentElement.dataset.theme = theme;}, theme);
-        assert.notEqual(await photo.evaluate(el => getComputedStyle(el).backgroundImage), 'none');
+        const style = await photo.evaluate(el => {
+          const css = getComputedStyle(el);
+          return {image: css.backgroundImage, size: css.backgroundSize, repeat: css.backgroundRepeat, origin: css.backgroundOrigin};
+        });
+        assert.equal(style.image, `url("${placeholderUrl}")`, 'reuse the actual default bottle SVG, not a rectangular gradient');
+        assert.equal(style.size, 'contain');
+        assert.equal(style.repeat, 'no-repeat');
+        assert.equal(style.origin, 'content-box');
       }
       await page.emulateMedia({reducedMotion: 'no-preference'});
       assert.equal(await photo.evaluate(el => getComputedStyle(el).animationName), 'ds-photo-loading');
       await page.emulateMedia({reducedMotion: 'reduce'});
       assert.equal(await photo.evaluate(el => getComputedStyle(el).animationName), 'none');
-      assert.notEqual(await photo.evaluate(el => getComputedStyle(el).backgroundImage), 'none');
+      assert.equal(await photo.evaluate(el => getComputedStyle(el).backgroundImage), `url("${placeholderUrl}")`);
       const frame = photo.locator('..');
       const before = await frame.boundingBox();
       release();
@@ -272,13 +281,14 @@ test('browser: only actual pending photos show a subtle loading skeleton', async
       const after = await frame.boundingBox();
       assert.equal(after.width, before.width);
       assert.equal(after.height, before.height);
-      // A broken source must not leave the skeleton or animation running.
+      // A broken source must not leave the placeholder or animation running.
       await photo.evaluate(el => {el.src += '&broken=1';});
       await page.waitForFunction(selector => {
         const image = document.querySelector(selector);
         return image?.complete && image.naturalWidth === 0 && !image.hasAttribute('data-photo-loading');
       }, selector);
       assert.equal(await photo.evaluate(el => getComputedStyle(el).animationName), 'none');
+      assert.equal(await photo.evaluate(el => getComputedStyle(el).backgroundImage), 'none');
     } finally {release();}
   });
 });

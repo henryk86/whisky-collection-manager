@@ -1,0 +1,33 @@
+name: Resolve Playwright image
+
+on:
+  workflow_call:
+    outputs:
+      image:
+        description: Official Playwright image matching the exact locked browser version
+        value: ${{ jobs.resolve.outputs.image }}
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.version.outputs.image }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Resolve image from the same commit as the tests
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          image="$(node scripts/playwright-image.js)"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "Using $image"

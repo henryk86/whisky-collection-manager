@@ -9,10 +9,20 @@ permissions:
   contents: read
 
 jobs:
+  playwright-image:
+    uses: ./.github/workflows/playwright-image.yml
+
   compare:
-    name: Visual Comparison
+    name: Capture and compare
+    needs: playwright-image
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    container:
+      image: ${{ needs.playwright-image.outputs.image }}
+      options: --init --ipc=host
+    defaults:
+      run:
+        shell: bash
     steps:
       # Test the actual merge candidate against its exact base, not a moving ref.
       - uses: actions/checkout@v7
@@ -28,14 +38,13 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 26
-      - name: Install both versions and one Chromium
+      - name: Install both versions and select the candidate Chromium
         shell: bash
         run: |
           set -euo pipefail
           (cd baseline && npm ci)
           cd candidate
           npm ci
-          npx playwright-core install --with-deps chromium
           CHROME_PATH="$(node --input-type=module -e 'import { chromium } from "playwright-core"; process.stdout.write(chromium.executablePath())')"
           test -x "$CHROME_PATH"
           echo "WCM_VISUAL_BROWSER_PATH=$CHROME_PATH" >> "$GITHUB_ENV"
@@ -83,3 +92,15 @@ jobs:
             baseline/test-artifacts/designsystem-visual/
             candidate/test-artifacts/designsystem-visual/
           retention-days: 14
+
+  # Keep the existing required status, including image-resolution failures.
+  result:
+    name: Visual Comparison
+    needs: compare
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require successful comparison
+        env:
+          COMPARISON_RESULT: ${{ needs.compare.result }}
+        run: test "$COMPARISON_RESULT" = success
