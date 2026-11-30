@@ -157,13 +157,18 @@ test(
       const storageLink = page.locator(`#bottle-${bottle.id} [data-act="warehouse-focus"]`);
       assert.equal(await storageLink.getAttribute('data-bottle-id'), bottle.id);
       await storageLink.click();
-      assert.equal(await page.locator(`.warehouse-wall-bottle.is-find-focus [data-id="${bottle.id}"]`).count(), 1);
+      // Opening storage from a detail page loads the warehouse projection on demand.
+      const focusedBottle = page.locator(`.warehouse-wall-bottle.is-find-focus [data-id="${bottle.id}"]`);
+      await focusedBottle.waitFor({state: 'attached'});
+      assert.equal(await focusedBottle.count(), 1);
       assert.equal(
         await page.locator(`.warehouse-wall-bottle.is-find-dimmed [data-id="${otherBottle.id}"]`).count(),
         1
       );
       assert.match(await page.locator('[data-act="warehouse-return-find"]').innerText(), /Zurück zur Abfüllung/);
       await page.locator('[data-act="warehouse-return-find"]').click();
+      // The detail and its storage links are fetched independently on return.
+      await storageLink.waitFor({state: 'visible'});
       assert.equal(await page.locator(`#bottle-${bottle.id}`).count(), 1);
       assert.equal(await page.locator(`[data-act="warehouse-focus"][data-bottle-id="${bottle.id}"]`).count(), 1);
     });
