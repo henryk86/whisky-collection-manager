@@ -1943,7 +1943,7 @@
   "warehouse.bottles.bulkInsufficientSpace": "Im Zielfach ist nicht genügend Platz für alle ausgewählten Flaschen.",
   "warehouse.bottles.bulkNothingSelected": "Bitte zuerst Flaschen auswählen.",
   "warehouse.bottles.bulkSelectOne": "{name} für Mehrfachzuordnung auswählen",
-  "warehouse.bottles.bulkSelected": "{count} Flaschen ausgewählt",
+  "warehouse.bottles.bulkSelected": "{count, plural, one {# Flasche ausgewählt} other {# Flaschen ausgewählt}}",
   "warehouse.bottles.bulkTools": "Mehrere Flaschen zuordnen",
   "warehouse.bottles.destinationFurniture": "Zielmöbel",
   "warehouse.bottles.destinationRoom": "Zielraum",

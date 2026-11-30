@@ -197,9 +197,11 @@ export function renderWarehouseAssignment(warehouse, bottle) {
   const furnitureId = current?.furniture.id || '';
   const shelfId = current?.shelf.id || '';
   const photo = isBulk ? '' : bottle.photoPath ? renderTemplate('img', {src: String((displayImageUrl(bottle.photoPath, 'thumb')) ?? ''), }) : renderTemplate('photoSvg');
+  const bottleGroupLabel = bottles.length === 1 ? t('warehouse.assignment.bottleLabel') : t('forms.bottle.plural');
   return renderTemplate('warehouseAssignment', {
-    ariaLabel: t('warehouse.assignment.bottleLabel'),
-    photo: photo,
+    ariaLabel: bottleGroupLabel,
+    bottleGroupLabel,
+    photoPanel: isBulk ? '' : renderTemplate('warehouseAssignmentPhoto', {photo}),
     isBulk: isBulk ? t('warehouse.bottles.bulkSelected', {count: bottles.length}) : String((bottleLabel(bottle)) ?? ''),
     warehouseAssignmentBulkList: isBulk ? renderTemplate(
       'warehouseAssignmentBulkList',

@@ -1943,7 +1943,7 @@
   "warehouse.bottles.bulkInsufficientSpace": "The destination shelf does not have enough free capacity for all selected bottles.",
   "warehouse.bottles.bulkNothingSelected": "Select bottles first.",
   "warehouse.bottles.bulkSelectOne": "Select {name} for bulk assignment",
-  "warehouse.bottles.bulkSelected": "{count} bottles selected",
+  "warehouse.bottles.bulkSelected": "{count, plural, one {# bottle selected} other {# bottles selected}}",
   "warehouse.bottles.bulkTools": "Assign multiple bottles",
   "warehouse.bottles.destinationFurniture": "Destination furniture",
   "warehouse.bottles.destinationRoom": "Destination room",

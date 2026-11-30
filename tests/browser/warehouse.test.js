@@ -781,6 +781,47 @@ test(
   }
 );
 
+test('browser: shelf assignment selection has no photo column and uses the selected bottle count', async () => {
+  await session(async ({base, page, open}) => {
+    const {bottle: first} = await seed(base, '098721');
+    const {bottle: second} = await seed(base, '098722');
+    const room = (await requestJson(base, '/api/warehouse/rooms', 'POST', {name: 'Auswahlraum', width: 4, height: 3})).data;
+    const rack = (await requestJson(base, `/api/warehouse/rooms/${room.id}/furniture`, 'POST', {
+      name: 'Regal', type: 'regal', x: 0.2, y: 0.2, width: 1, depth: .5, rotation: 0, elevation: 0, itemHeight: 1.8,
+    })).data;
+    const shelf = (await requestJson(base, `/api/warehouse/furniture/${rack.id}/shelves`, 'POST', {name: 'Fach', capacity: 5})).data;
+    for (const bottle of [first, second]) {
+      assert.equal((await requestJson(base, `/api/warehouse/bottles/${bottle.id}`, 'PUT', {shelfId: shelf.id})).status, 200);
+    }
+    await open();
+    await page.locator('header [data-act="toggle-menu"]').click();
+    await page.locator('#site-drawer [data-act="goto-warehouse"]').click();
+    await page.locator('.warehouse-tabs [data-section="shelves"]').click();
+    await page.locator('#warehouse-room-select').selectOption(room.id);
+    const form = page.locator('#modal-root .warehouse-assignment-form');
+    for (const [bottle, count, label] of [[first, 1, 'Flasche'], [second, 2, 'Flaschen']]) {
+      await page.locator(`.warehouse-wall-bottle .warehouse-bottle-symbol[data-id="${bottle.id}"]`).click();
+      await page.locator('.warehouse-bottles-assign-selected').click();
+      await form.waitFor();
+      assert.equal(await form.locator('.warehouse-assignment-eyebrow').textContent(), label);
+      assert.equal(await form.locator('.warehouse-assignment-bottle-details strong').innerText(), `${count} ${label} ausgewählt`);
+      assert.equal(await form.locator('.warehouse-assignment-photo').count(), 0);
+      for (const width of [1366, 390]) {
+        await page.setViewportSize({width, height: 900});
+        const geometry = await form.locator('.warehouse-assignment-bottle').evaluate(panel => {
+          const details = panel.querySelector('.warehouse-assignment-bottle-details');
+          return {columns: getComputedStyle(panel).gridTemplateColumns.split(' ').length,
+            panel: panel.clientWidth, details: details.clientWidth, padding: parseFloat(getComputedStyle(panel).paddingLeft) + parseFloat(getComputedStyle(panel).paddingRight)};
+        });
+        assert.equal(geometry.columns, 1, 'no reserved photo column');
+        assert.ok(Math.abs(geometry.panel - geometry.padding - geometry.details) <= 2, 'details fill the available width');
+      }
+      await page.locator('#modal-root .dialog-head [data-act="close-modal"]').click();
+      await page.setViewportSize({width: 1366, height: 900});
+    }
+  });
+});
+
 test(
   'browser: bottle detail Umlagern opens the same compact destination form',
   async () => {

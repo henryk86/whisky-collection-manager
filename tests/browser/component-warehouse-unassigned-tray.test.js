@@ -96,7 +96,7 @@ test(
     const room = {id: 'room', name: 'Room', furniture: []};
     const html = renderWarehouseRoomWall(room, warehouse, ['b1'], {expanded: true});
     assert.ok((await domElements(html, '[class="warehouse-wall-controls"]')).length > 0);
-    assert.match(await domText(html), /1 Flaschen ausgewählt/);
+    assert.match(await domText(html), /1 Flasche ausgewählt/);
     assert.match(await domText(html), /Nicht zugeordnet \(2\)/);
     assert.ok((await domElements(html, '[class="warehouse-unassigned-toggle"][aria-expanded="true"]')).length > 0);
     assert.equal((await domElements(html, '[id="warehouse-wall-unassigned-content"][hidden]')).length, 0);
