@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {session, domOnly, browserEngine} from './support.js';
-import {observePayloads, resourcePath, versionedTransfers, startCpuMeasurement} from './performance-metrics.js';
+import {observePayloads, resourcePath, versionedTransfers, startCpuMeasurement, observeBuildTransfers} from './performance-metrics.js';
 import {requestJson} from '../helpers/server.js';
 
 const detailBytes = {js: 520000, templates: 56000, api: 12000};
@@ -178,25 +178,37 @@ for (const size of [10, 100, 600, 3000]) {
 }
 
 test('browser: immutable build resources are reused on warm navigation and reload', {skip: domOnly && 'Requires native HTTP cache'}, async t => {
-  await session(async ({page, base, open}) => {
+  await session(async ({page, base, dir, open}) => {
     await page.setViewportSize({width: 390, height: 844});
+    const transfers = observeBuildTransfers(dir);
+    const entry = () => page.locator('script[type="module"][src]').getAttribute('src');
     await open({query: '?view=help'});
     await page.locator('.help-page').waitFor();
-    const cold = await versionedTransfers(page);
-    assert.ok(cold.transfer > 0, 'Cold navigation must transfer build assets');
-    assert.ok(cold.transfer <= 1400000, `Cold build transfer: ${cold.transfer}`);
+    const buildEntry = await entry();
+    assert.match(buildEntry, /^\/build\/[0-9a-f]{64}\/public\/app\.js$/);
+    const cold = transfers();
+    const coldTiming = await versionedTransfers(page);
+    assert.ok(coldTiming.transfer > 0 && coldTiming.transfer <= 1400000, `Cold build transfer: ${coldTiming.transfer}`);
+    assert.ok(cold.bodyBytes > 0 && cold.bodyBytes <= 1400000, `Cold build response bytes: ${cold.bodyBytes}`);
+    assert.ok(cold.responses.some(response => response.path === buildEntry && response.status === 200));
+    assert.ok(cold.responses.some(response => response.path.includes('/templates/') && response.status === 200));
+    const coldPaths = new Set(cold.responses.map(response => response.path));
     await page.goto('about:blank');
     await page.goto(`${base}/?view=help`);
     await page.locator('.help-page').waitFor();
-    const warm = await versionedTransfers(page);
-    assert.equal(warm.decoded, cold.decoded, 'Warm navigation must load the same build assets');
-    assert.ok(warm.transfer <= cold.transfer * .1, `Warm build transfer ${warm.transfer}/${cold.transfer}`);
+    assert.equal(await entry(), buildEntry, 'Warm navigation must use the same immutable build');
+    const warm = transfers();
+    assert.ok(warm.responses.every(response => coldPaths.has(response.path)), 'Warm navigation requested unexpected build assets');
+    assert.ok(warm.bodyBytes <= cold.bodyBytes * .1, `Warm build response bytes ${warm.bodyBytes}/${cold.bodyBytes}`);
+    assert.ok(warm.responses.length <= cold.responses.length, 'Warm navigation requested more build assets than the cold navigation');
     await page.reload();
     await page.locator('.help-page').waitFor();
-    const reload = await versionedTransfers(page);
-    assert.equal(reload.decoded, cold.decoded, 'Reload must load the same build assets');
+    assert.equal(await entry(), buildEntry, 'Reload must use the same immutable build');
+    const reload = transfers();
+    assert.ok(reload.responses.every(response => coldPaths.has(response.path)), 'Reload requested unexpected build assets');
     // Explicit reload may revalidate even immutable resources depending on
     // engine policy; record it rather than imposing a browser-specific limit.
-    t.diagnostic(JSON.stringify({coldBytes: cold.transfer, warmBytes: warm.transfer, reloadBytes: reload.transfer}));
+    t.diagnostic(JSON.stringify({coldBytes: cold.bodyBytes, warmBytes: warm.bodyBytes, reloadBytes: reload.bodyBytes,
+      coldRequests: cold.responses.length, warmRequests: warm.responses.length, reloadRequests: reload.responses.length}));
   });
 });

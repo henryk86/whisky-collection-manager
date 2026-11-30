@@ -62,6 +62,13 @@ test(
       const otherPhoto = await requestJson(ctx.base, `/api/bottles/${id}/photos/from-stage`, 'POST', {token: otherSource.data.token});
       assert.equal(otherPhoto.status, 201);
       assert.equal(otherPhoto.data.source, 'external');
+      const wb = await requestJson(ctx.base, '/api/import-image/stage', 'POST', {image, source: 'whiskybase'});
+      assert.equal(wb.status, 201);
+      const wbPhoto = await requestJson(ctx.base, `/api/bottles/${id}/photos/from-stage`, 'POST', {token: wb.data.token});
+      assert.equal(wbPhoto.status, 201);
+      assert.equal(wbPhoto.data.source, 'whiskybase');
+      const persisted = (await requestJson(ctx.base, '/api/collection')).data.bottlings[0].bottles[0].photos;
+      assert.deepEqual(persisted.map(photo => photo.source), ['external', 'external', 'whiskybase']);
     } finally {await ctx.stop();}
   }
 );

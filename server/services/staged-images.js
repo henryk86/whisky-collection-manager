@@ -33,10 +33,11 @@ export function stageImage(input) {
     "api.errors.tooManyPendingImagesPleaseTryAgainLater"
   );
   const {bytes, mediaType} = validateImageData(input.image);
-  // Every staged image is a reference. Ignore provider claims in untrusted
-  // payloads, including old clients that sent no source property.
+  // The declared image provenance is descriptive metadata, never a proof
+  // of ownership. Missing or unknown providers remain generic references.
+  const source = input.source === 'whiskybase' ? 'whiskybase' : 'external';
   const token = crypto.randomUUID();
-  pending.set(token, {image: input.image, bytes, mediaType, expires: Date.now() + TTL});
+  pending.set(token, {image: input.image, bytes, mediaType, source, expires: Date.now() + TTL});
   setTimeout(() => pending.delete(token), TTL).unref();
   return {token, expiresInSeconds: TTL / 1000};
 }
@@ -70,7 +71,7 @@ export async function attachImageToBottle(bottleId, input) {
     404,
     "api.errors.importImageIsNoLongerAvailablePleaseImportItAgain"
   );
-  const photo = await addPhoto(bottleId, {image: entry.image, source: 'external'});
+  const photo = await addPhoto(bottleId, {image: entry.image, source: entry.source});
   pending.delete(input.token);
   return photo;
 }

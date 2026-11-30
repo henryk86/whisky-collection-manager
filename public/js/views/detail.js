@@ -67,8 +67,7 @@ import {uploadFiles, fileAccept, formatFileSize} from '../features/files.js';
 import {toast} from '../ui/notifications.js';
 import {attachPhotoSorting} from '../features/photo-order.js';
 /**
- * Preserves the legacy WB badge for already saved photos; new reference
- * images have the same appearance with a source-independent label.
+ * Distinguishes declared Whiskybase images from other external references.
  * @param {import('../../../shared/types.js').Photo} photo Stored photo.
  * @return {{label: string, title: string, kind: string}|null} Reference badge and accessible description.
  */

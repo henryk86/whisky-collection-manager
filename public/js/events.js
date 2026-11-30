@@ -615,6 +615,7 @@ export function bindEvents(
         finally {preparing.delete(button);}
         if (!button.isConnected || state.page !== page || state.selected !== selected || state.auth !== session || sessionRevision() !== sessionEpoch || state.modal !== modal) return;
       }
+      if (button.closest('#site-drawer .site-nav')) setMenu(false);
       await handlers[button.dataset.act]?.(button);
     }
     catch (error) {
@@ -917,7 +918,7 @@ export function bindEvents(
         return;
       }
     }
-    if (event.key === 'Escape' && state.page === 'home' && !state.modal) {
+    if (event.key === 'Escape' && state.page === 'home' && !state.modal && !root.querySelector('main[inert]')) {
       const openPicker = /** @type {HTMLDetailsElement} */ (document.querySelector('.collection-saved-menu[open]'));
       if (openPicker) {
         openPicker.open = false; openPicker.querySelector('summary')?.focus(); return;

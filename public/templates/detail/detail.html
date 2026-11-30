@@ -18,6 +18,7 @@
       draggable="false"
       src="{{attr:imageUrl}}"
       alt="{{text:bottleWithNumber}}"
+      data-photo-load
       loading="lazy"
       decoding="async">
   </button>
@@ -103,6 +104,7 @@
       draggable="false"
       src="{{attr:imageUrl}}"
       alt="{{text:bottleWithNumber}}"
+      data-photo-load
       loading="lazy"
       decoding="async">
     {{content:bottleMainSource}}
@@ -201,6 +203,7 @@
   aria-label="{{t:detail.photos.openOverlay}}"><img
     src="{{attr:imageUrl}}"
     alt="{{t:ui.photos.bottlePhoto}}"
+    data-photo-load
     loading="eager"
     decoding="async"
     fetchpriority="high"></button>

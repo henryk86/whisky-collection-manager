@@ -6,8 +6,29 @@
  * Production startup and its explicit PORT configuration are not affected.
  */
 import {createServer} from '../../server/app.js';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const server = createServer();
+// Opt-in network observation for the native cache regression test. A log
+// created by the parent enables tracing without intercepting browser requests
+// (Playwright routing would disable the actual HTTP cache).
+const transferLog = path.join(process.env.WHISKY_DATA_DIR, 'test-build-transfers.ndjson');
+server.prependListener('request', (req, res) => {
+  if (req.method !== 'GET' || !/^\/build\/[0-9a-f]{64}\//.test(req.url) || !fs.existsSync(transferLog)) return;
+  let bodyBytes = 0;
+  let cacheControl = '';
+  const writeHead = res.writeHead;
+  res.writeHead = function(status, ...args) {
+    const headers = args.find(arg => arg && typeof arg === 'object') || {};
+    bodyBytes = status === 200 ? Number(headers['Content-Length']) : 0;
+    cacheControl = headers['Cache-Control'] || '';
+    return writeHead.call(this, status, ...args);
+  };
+  res.once('finish', () => {
+    fs.appendFileSync(transferLog, JSON.stringify({path: req.url, status: res.statusCode, bodyBytes, cacheControl}) + '\n');
+  });
+});
 server.on('error', error => {
   console.error('Isolated test server failed:', error);
   process.exitCode = 1;

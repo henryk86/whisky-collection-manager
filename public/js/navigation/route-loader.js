@@ -15,6 +15,49 @@ export function createRouteLoader({state, root, shell, showFailure, resources, c
   let pendingRoute = null;
   let observedKey = routeKey(state);
   let routeGeneration = 0;
+  let displayedKey = null;
+  let pendingView = null;
+
+  /**
+   * Keeps the mounted page visible while its replacement is being prepared.
+   * Stale page controls must not act on the already selected target route.
+   */
+  function beginPending() {
+    if (pendingView) return;
+    const main = root.querySelector(':scope > main');
+    if (!main) {
+      shell(loadingState(t('ui.status.loadingPage')));
+      return;
+    }
+    const indicator = /** @type {HTMLElement|null} */ (root.querySelector('.ds-route-progress'));
+    const controls = /** @type {!HTMLButtonElement[]} */ ([...root.querySelectorAll('.site-header button[data-act="scan"], .site-header button[data-act="new"]')]);
+    const disabled = controls.map(control => control.disabled);
+    main.setAttribute('inert', '');
+    main.setAttribute('aria-busy', 'true');
+    controls.forEach(control => {control.disabled = true;});
+    const timer = setTimeout(() => {if (indicator?.isConnected) indicator.hidden = false;}, 180);
+    pendingView = {main, indicator, controls, disabled, timer};
+  }
+
+  /** Restores controls and removes progress without an intermediate paint. */
+  function finishPending() {
+    if (!pendingView) return;
+    const {main, indicator, controls, disabled, timer} = pendingView;
+    pendingView = null;
+    clearTimeout(timer);
+    main.removeAttribute('inert');
+    main.removeAttribute('aria-busy');
+    controls.forEach((control, index) => {control.disabled = disabled[index];});
+    if (indicator) indicator.hidden = true;
+  }
+
+  /** Discards pending UI work on authentication changes or a load failure. */
+  function cancelPending() {
+    routeGeneration++;
+    pendingRoute = null;
+    displayedKey = null;
+    finishPending();
+  }
 
   /**
    * Selects the lazily initialized controller for the active route.
@@ -38,7 +81,11 @@ export function createRouteLoader({state, root, shell, showFailure, resources, c
    * @param {boolean=} refresh Whether this is an in-place data refresh.
    */
   function renderPage(refresh = false) {
-    if (refresh && state.page === 'map' && root.querySelector('.map-layout')) {map.current().refreshData(); return;}
+    const key = routeKey(state);
+    const sameRoute = key === displayedKey;
+    displayedKey = key;
+    finishPending();
+    if (refresh && sameRoute && state.page === 'map' && root.querySelector('.map-layout')) {map.current().refreshData(); return;}
     if (state.page === 'map') {map.current().render(); return;}
     map.current()?.destroy();
     switch (state.page) {
@@ -73,12 +120,11 @@ export function createRouteLoader({state, root, shell, showFailure, resources, c
     const generation = routeGeneration;
     const epoch = resourceRevision();
     if (pendingRoute?.key === key && pendingRoute.session === session && pendingRoute.epoch === epoch) return pendingRoute.promise;
-    map.current()?.destroy();
-    shell(loadingState(t('ui.status.loadingPage')));
+    beginPending();
     const task = (resources.hasRouteData() ? routeController().load().then(() => {
       if (resources.isAuthorized() && state.auth === session && routeGeneration === generation && resourceRevision() === epoch && routeKey(state) === key && !root.querySelector('.auth-page')) renderPage();
     }) : resources.refresh()).catch(error => {
-      if (state.auth === session && routeGeneration === generation && resourceRevision() === epoch && routeKey(state) === key) showFailure(error);
+      if (state.auth === session && routeGeneration === generation && resourceRevision() === epoch && routeKey(state) === key) {finishPending(); showFailure(error);}
     }).finally(() => {
       if (pendingRoute?.promise === task) pendingRoute = null;
     });
@@ -91,5 +137,5 @@ export function createRouteLoader({state, root, shell, showFailure, resources, c
    * @return {Promise<*>} Initialized controller.
    */
   function load() {return routeController().load();}
-  return {render, renderPage, load};
+  return {render, renderPage, load, cancelPending};
 }

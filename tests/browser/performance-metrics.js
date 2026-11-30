@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 
 // Keep the full URL on the request object for cache measurements. Normalize
 // only for grouping and reporting, not for de-duplicating network requests.
@@ -50,6 +52,27 @@ export async function versionedTransfers(page) {
     entries,
     transfer: entries.reduce((sum, entry) => sum + entry.transfer, 0),
     decoded: entries.reduce((sum, entry) => sum + entry.decoded, 0),
+  };
+}
+
+
+// Observe finished HTTP responses at the isolated server rather than relying
+// on Resource Timing entries for memory/disk cache hits. The server sees all
+// actual transfers, even when WebKit omits entries for reused resources.
+export function observeBuildTransfers(directory) {
+  const file = path.join(directory, 'test-build-transfers.ndjson');
+  fs.writeFileSync(file, '');
+  let cursor = 0;
+  return () => {
+    const all = fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
+    const responses = all.slice(cursor);
+    cursor = all.length;
+    for (const response of responses) {
+      assert.ok([200, 304].includes(response.status), `Unexpected build response ${response.status}: ${response.path}`);
+      assert.ok(Number.isInteger(response.bodyBytes) && (response.status === 200 ? response.bodyBytes > 0 : response.bodyBytes === 0), `Missing response length: ${response.path}`);
+      assert.match(response.cacheControl, /immutable/, response.path);
+    }
+    return {responses, bodyBytes: responses.reduce((sum, response) => sum + response.bodyBytes, 0)};
   };
 }
 

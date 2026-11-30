@@ -19,10 +19,12 @@ import {bindEvents} from './js/events.js';
 import {createAuthController} from './js/features/auth/controller.js';
 import {loadTemplates} from './js/ui/templates.js';
 import {lazyController} from './js/ui/lazy-controller.js';
+import {installPhotoLoading} from './js/ui/photo-loading.js';
 
 const renderTemplate = await loadTemplates('app.html');
 await initializeLanguage();
 const root = document.querySelector('#app');
+installPhotoLoading(root);
 const state = createState(parseRoute(location.search));
 state.pageNumber = pageFromSearch(location.search);
 state.overviewMode = overviewModeFromSearch(location.search);
@@ -125,6 +127,7 @@ const actionLoader = createActionLoader({state, ensureResources: resources.ensur
  */
 function showFailure(error) {
   if (root.querySelector('.auth-page') || error.name === 'AbortError') return;
+  routes.cancelPending();
   if (error.code === 'WCM_BUILD_EXPIRED') {
     reportLoadFailure(error);
     replaceContent(root, renderTemplate('main', {message: t('ui.errors.applicationUpdated')}));
@@ -134,6 +137,7 @@ function showFailure(error) {
 
 /** Closes suspended private dialogs and drops all resource snapshots on session transitions. */
 function resetSession() {
+  routes.cancelPending();
   if (state.modal) modal.closeModal(true);
   resources.reset();
   document.querySelector('.toast')?.remove();
