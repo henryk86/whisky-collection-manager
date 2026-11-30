@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.19.3 - 2026-11-30
+
+- fix: use shared full-page capture harness for visual comparisons
+- test: capture full-page visual regressions without viewport distortion
+- fix: make display image resolution independently configurable
+- fix: prevent oversized photo uploads and limit display image resolution
+
 ## 1.19.2 - 2026-11-29
 
 - fix: stream large insurance exports using ZIP64 with bounded memory
