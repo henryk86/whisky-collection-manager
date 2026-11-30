@@ -5,10 +5,12 @@ import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright-core';
 import {mountRenderFixture} from './render-fixture.js';
 import {RenderPlan} from '../../public/js/ui/render-plan.js';
+import {createRouteLifecycle, quiesceRoutePage} from './route-lifecycle.js';
 
 const origin = 'http://wcm-render.test';
 let browser;
 let page;
+let lifecycle;
 
 /**
  * Opens a document for component fixtures, serving the checked-out browser modules.
@@ -22,19 +24,28 @@ async function componentPage() {
     args: process.env.CI || process.env.WHISKY_BROWSER_DOM_ONLY === 'true' ? ['--no-sandbox'] : [],
   });
   page = await browser.newPage();
-  await page.route('**/*', async route => {
-    const url = new URL(route.request().url());
-    if (url.origin !== origin || !/^\/(?:js\/|locales\/)[\w./-]+$/.test(url.pathname) || url.pathname.includes('..')) return route.abort();
-    try {
-      const body = await readFile(new URL(`../../public${url.pathname}`, import.meta.url));
-      await route.fulfill({body, headers: {'Access-Control-Allow-Origin': '*'}, contentType: url.pathname.endsWith('.json') ? 'application/json' : 'text/javascript'});
-    } catch {await route.abort();}
+  lifecycle = createRouteLifecycle(async (request, signal) => {
+    const url = new URL(request.url());
+    if (url.origin !== origin || !/^\/(?:js\/|locales\/)[\w./-]+$/.test(url.pathname) || url.pathname.includes('..')) return null;
+    const body = await readFile(new URL(`../../public${url.pathname}`, import.meta.url), {signal});
+    return {body, headers: {'Access-Control-Allow-Origin': '*'}, contentType: url.pathname.endsWith('.json') ? 'application/json' : 'text/javascript'};
   });
+  await page.context().route('**/*', lifecycle.handle);
   await page.setContent(`<head><base href="${origin}/"></head><body></body>`);
   return page;
 }
 
-after(async () => {await browser?.close();});
+after(async () => {
+  try {
+    if (lifecycle) await quiesceRoutePage(page, lifecycle);
+  } finally {
+    try {await browser?.close();}
+    finally {
+      await lifecycle?.drain();
+      lifecycle?.assertHealthy();
+    }
+  }
+});
 
 /**
  * Describes a subtree to inspect with a native CSS selector.

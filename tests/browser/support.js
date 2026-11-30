@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {chromium, webkit} from 'playwright-core';
 import {startTestServer, requestJson} from '../helpers/server.js';
+import {installHttpBridge} from './http-bridge.js';
+import {quiesceRoutePage} from './route-lifecycle.js';
 // Some managed environments block all top-level browser URLs. The explicit DOM
 // mode renders real modules/CSS via intercepted requests; History is stubbed
 // there.
@@ -33,42 +35,6 @@ after(async () => {
  * @param {!Object=} options Optional configuration for the operation.
  */
 async function openApp(page, base, options = {}) {
-  // Locale overrides apply to real Chromium navigation as well as the DOM-only
-  // harness.
-  if (domOnly || options.localeOverrides) await page.route(
-    url => url.origin === base && (!domOnly || !url.pathname.endsWith('/ai/vendor/ort.wasm.min.mjs')),
-    async (route) => {
-      const request = route.request();
-      const pathname = new URL(request.url()).pathname.replace(/^\/build\/[0-9a-f]{64}\/public\//, '/');
-      if (options.localeOverrides && Object.hasOwn(options.localeOverrides, pathname)) {
-        return route.fulfill({
-          status: 200, contentType: 'application/json',
-          headers: {'Access-Control-Allow-Origin': '*'},
-          body: JSON.stringify(options.localeOverrides[pathname]),
-        });
-      }
-      const response = await fetch(request.url(), {
-        method: request.method(),
-        headers: {
-          ...(request.postData() ? {'Content-Type': request.headers()['content-type'] || 'application/json', } : {}),
-          ...(request.headers()['x-wcm-state-delta'] === '1' ? {'X-WCM-State-Delta': '1'} : {}),
-          ...(request.headers()['if-none-match'] ? {'If-None-Match': request.headers()['if-none-match']} : {}),
-        },
-        body: request.postData() || undefined,
-      });
-      await route.fulfill({
-        status: response.status,
-        headers: {
-          'Content-Type': response.headers.get('content-type') || 'text/plain',
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Expose-Headers': 'ETag, X-WCM-Store-ETag',
-          ...(response.headers.get('etag') ? {'ETag': response.headers.get('etag'), } : {}),
-          ...(response.headers.get('x-wcm-store-etag') ? {'X-WCM-Store-ETag': response.headers.get('x-wcm-store-etag'), } : {}),
-        },
-        body: Buffer.from(await response.arrayBuffer()),
-      });
-    }
-  );
   if (!domOnly) {
     await page.goto(`${base}/${options.query || ''}`);
     await waitForInitialContent(page);
@@ -105,49 +71,63 @@ async function waitForInitialContent(page) {
  */
 export async function session(callback, activeBrowser = browser) {
   const server = await startTestServer();
-  const context = await activeBrowser.newContext({
-    viewport: {
-      width: 1366, height: 900,
-    },
-  });
-  const page = await context.newPage();
+  let context;
+  let page;
+  let bridge;
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
+  const failures = [];
   try {
+    context = await activeBrowser.newContext({
+      viewport: {
+        width: 1366, height: 900,
+      },
+    });
+    page = await context.newPage();
+    page.on('pageerror', error => errors.push(error.message));
+    if (domOnly) bridge = await installHttpBridge(context, server.base);
     await callback({
       ...server, page,
       /**
-       * Performs the open lifecycle action.
-       *
+       * Opens the requested document without registering duplicate routes.
        * @param {*} options Options controlling the operation.
        * @return {!Promise<*>} Promise for the asynchronous operation.
        */
-      open: options => openApp(page, server.base, options),
+      open: async (options = {}) => {
+        if (!bridge && options.localeOverrides) bridge = await installHttpBridge(context, server.base);
+        bridge?.setLocaleOverrides(options.localeOverrides);
+        await openApp(page, server.base, options);
+      },
     });
     assert.deepEqual(errors, [], 'Unexpected browser errors');
   }
   catch (error) {
+    failures.push(error);
     // Screenshot is diagnostic only; never replace the original assertion.
     // Generated exclusively from synthetic per-test fixtures, not user data.
     const filename = `test-artifacts/browser-failure-${process.pid}-${++failedSessionCapture}.png`;
     try {
-      await page.screenshot({
+      await page?.screenshot({
         path: filename, fullPage: true, animations: 'disabled',
       });
     }
     catch { /* A crashed or closed page must not conceal the original error. */}
-    throw error;
   }
   finally {
-    try {
-      // Drain the DOM-only HTTP bridge before shutting down its backing server.
-      // Pending image and module requests can outlive the last assertion.
-      if (domOnly) await page.unrouteAll({behavior: 'wait'});
-    } finally {
-      try {await context.close();}
-      finally {await server.stop();}
+    // Finish each cleanup step even if an earlier one fails. Report both the
+    // scenario and infrastructure errors rather than masking either one.
+    async function cleanup(action) {
+      try {await action();} catch (error) {failures.push(error);}
     }
+    if (bridge) await cleanup(() => quiesceRoutePage(page, bridge));
+    await cleanup(() => context?.close());
+    if (bridge) {
+      await cleanup(() => bridge.drain());
+      await cleanup(() => bridge.assertHealthy());
+    }
+    await cleanup(() => server.stop());
   }
+  if (failures.length === 1) throw failures[0];
+  if (failures.length) throw new AggregateError(failures, 'Browser scenario and cleanup failures');
 }
 
 /**
