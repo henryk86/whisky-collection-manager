@@ -160,14 +160,16 @@
   }
 }
 
-/* Real photos keep their existing frame while the browser loads them.
-   A static skeleton is used offscreen; only visible pending photos animate. */
+/* Reuse the default bottle illustration without changing the photo frame.
+   Only visible pending photos pulse; offscreen ones remain static. */
 img[data-photo-loading] {
-  background-color: color-mix(in srgb, var(--ds-color-text-subtle) 5%, transparent);
-  background-image: linear-gradient(110deg, transparent 25%, color-mix(in srgb, var(--ds-color-text-subtle) 12%, transparent) 50%, transparent 75%);
-  background-size: 220% 100%;
-  background-position: 100% 0;
+  background-image: url("/assets/photo-placeholder.svg");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  background-origin: content-box;
   color: transparent;
+  opacity: .6;
 }
 
 img[data-photo-loading][data-photo-visible] {
@@ -175,12 +177,13 @@ img[data-photo-loading][data-photo-visible] {
 }
 
 @keyframes ds-photo-loading {
-  from {
-    background-position: 100% 0;
+  0%,
+  100% {
+    opacity: .45;
   }
 
-  to {
-    background-position: -120% 0;
+  50% {
+    opacity: .85;
   }
 }
 
