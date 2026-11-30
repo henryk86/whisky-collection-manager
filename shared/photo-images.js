@@ -1,3 +1,17 @@
+// Display derivatives use a separate edge limit from the stored original.
+export const DEFAULT_PHOTO_DISPLAY_MAX_SIDE = 1600;
+export const MIN_PHOTO_DISPLAY_MAX_SIDE = 3;
+export const MAX_PHOTO_DISPLAY_MAX_SIDE = 4096;
+
+/**
+ * Validates a display derivative edge limit, including the cutout's 2:3 ratio.
+ * @param {*} value Candidate maximum edge length in pixels.
+ * @return {boolean} True for a supported integer edge limit.
+ */
+export function validPhotoDisplayMaxSide(value) {
+  return Number.isSafeInteger(value) && value >= MIN_PHOTO_DISPLAY_MAX_SIDE && value <= MAX_PHOTO_DISPLAY_MAX_SIDE;
+}
+
 /** @typedef {import('./photo-adjustments.js').PhotoAdjustments} PhotoAdjustments */
 /**
  * Generated image associated with a particular original or cutout path.

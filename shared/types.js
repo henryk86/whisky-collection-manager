@@ -141,7 +141,7 @@
  * @property {number} nextInventoryNumber
  * @property {string[]} reservedInventoryNumbers Historical numbers skipped
  * by automatic suggestions; may be manually reassigned once free.
- * @property {{establishedYear: number|null, savedViews?: import('./collection-saved-views.js').SavedView[], photoAutomation?: {cutout: boolean, adjustments: boolean}, photoMaxSide?: number|null}} [settings] Optional
+ * @property {{establishedYear: number|null, savedViews?: import('./collection-saved-views.js').SavedView[], photoAutomation?: {cutout: boolean, adjustments: boolean}, photoMaxSide?: number|null, photoDisplayMaxSide?: number}} [settings] Optional
  * collection-wide preferences; older archives omit this.
  * @property {Distillery[]} distilleries
  * @property {Bottling[]} bottlings

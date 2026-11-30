@@ -9,7 +9,7 @@ import {encodePhotoExport} from './export-image.js';
  * @param {!Object} options Session, API action and modal callbacks.
  * @return {() => Promise<void>} Save operation.
  */
-export function createPhotoSave({session, root, findPhoto, endpoint, syncSliders, action, closeModal}) {
+export function createPhotoSave({session, root, findPhoto, endpoint, syncSliders, action, closeModal, displayMaxSide}) {
   /**
    * Updates the controller state.
    */
@@ -80,7 +80,7 @@ export function createPhotoSave({session, root, findPhoto, endpoint, syncSliders
         finishSave(result);
         return;
       }
-      const {hasEdits, cutoutDataUrl, imageDataUrl} = await encodePhotoExport(session, storedSettings);
+      const {hasEdits, cutoutDataUrl, imageDataUrl} = await encodePhotoExport(session, storedSettings, displayMaxSide());
       if (session.generation !== thisGeneration || !root()) return;
       const payload = savingCutout
         ? {

@@ -12,7 +12,7 @@ import {canvasFromImage, imageDataFromCanvas, clonePixels, MAX_PREVIEW_SIDE} fro
  * @param {!Object} options Session, modal operations and preview callbacks.
  * @return {!Object} Cutout source operations.
  */
-export function createPhotoSources({session, root, findPhoto, syncSliders, stopPicking, stopBrush, resetViewport, showPreviewNow, schedulePreview, action, closeModal}) {
+export function createPhotoSources({session, root, findPhoto, syncSliders, stopPicking, stopBrush, resetViewport, showPreviewNow, schedulePreview, action, closeModal, displayMaxSide}) {
   /**
    * Updates the DOM elements managed by cutout.
    * @return {!Promise<*>} Completion of local bottle segmentation and preview preparation.
@@ -45,7 +45,7 @@ export function createPhotoSources({session, root, findPhoto, syncSliders, stopP
       }
       const cutoutData = await cutoutImage(originalUrl, phase => {
         if (session.generation === thisGeneration && root()) message.textContent = t(`cutout.${phase}`);
-      }, {segmentationUrl});
+      }, {segmentationUrl, maxSide: displayMaxSide()});
       if (session.generation !== thisGeneration || !root()) return;
       const cutoutImageElement = new Image();
       cutoutImageElement.src = cutoutData;

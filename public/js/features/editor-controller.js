@@ -195,7 +195,7 @@ export function createEditors({
           const files = [...(form.elements.firstPhotos?.files || [])];
           if (files.length) {
             try {
-              photoAutomationFailures = await uploadPhotos(firstBottleId, files, {...state.collection.settings?.photoAutomation, maxSide: state.collection.settings?.photoMaxSide}, report);
+              photoAutomationFailures = await uploadPhotos(firstBottleId, files, {...state.collection.settings?.photoAutomation, maxSide: state.collection.settings?.photoMaxSide, displayMaxSide: state.collection.settings?.photoDisplayMaxSide}, report);
             }
             catch (err) {
               toast(t("features.bottlings.photoUploadFailed", {error: err.message}), true);
@@ -261,7 +261,7 @@ export function createEditors({
         const files = [...(form.elements.photos?.files || [])];
         if (files.length) {
           try {
-            photoAutomationFailures = await uploadPhotos(bottleId, files, {...state.collection.settings?.photoAutomation, maxSide: state.collection.settings?.photoMaxSide}, report);
+            photoAutomationFailures = await uploadPhotos(bottleId, files, {...state.collection.settings?.photoAutomation, maxSide: state.collection.settings?.photoMaxSide, displayMaxSide: state.collection.settings?.photoDisplayMaxSide}, report);
           }
           catch (err) {
             toast(t('errors.files.bottleSavedPhotoFailed', {error: err.message}), true);

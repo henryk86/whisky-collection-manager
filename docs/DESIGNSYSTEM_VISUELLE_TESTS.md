@@ -24,6 +24,12 @@ unverändert.
 Der zusätzliche Zustand `modal-flight-expanded` öffnet sämtliche Fassgruppen
 und Untertypen über die echten Bedienelemente, aktiviert die Altersspanne und
 harte Filter und erfasst den vollständigen Dialog mit bedarfsgerechter Höhe.
+Normale Seiten werden über ihre gesamte Dokumenthöhe aufgenommen, bei unveränderter
+Layout-Viewport-Höhe von 1100 px. Sichtbare Lazy-Loading-Bilder werden vor der
+Aufnahme geladen. Die Dokumenthöhe wird vor und nach der Aufnahme geprüft;
+mehr als 20000 px gelten als expliziter Aufnahmefehler statt als stiller
+Beschnitt. Die Anzahl der Szenarien und ihre Screenshot-IDs bleiben gleich.
+Normal große Modals behalten ihre Viewport-Aufnahme.
 Nach Änderungen der Viewport-Größe und des Themes wartet die Aufnahme auf
 zwei Browser-Frames. Beim erweiterten Dialog werden zusätzlich die Pixel
 außerhalb des Dialograhmens gegen die maximal mögliche Helligkeit des
@@ -39,15 +45,24 @@ mit einer visuellen Freigabe umgehen.
 checkt den exakten Basis-Commit und den von GitHub erzeugten Merge-Kandidaten
 in getrennten Verzeichnissen aus. Beide Versionen erhalten ihre eigenen
 npm-Abhängigkeiten und verwenden denselben, anhand des Kandidaten gepinnten
-Playwright-Chromium auf demselben Runner. Die Testserver benutzen temporäre
-Datenverzeichnisse. Bei Änderungen der Testfixtures sind die fachlichen Zustände
-kompatibel zu halten; bewusst neue oder entfernte Szenarien erscheinen separat.
+Playwright-Chromium auf demselben Runner. Der Aufnahmerunner des Merge-Kandidaten
+wird für beide Stände verwendet; er startet den jeweiligen Testserver aus dem
+zugehörigen Checkout mit dessen Anwendungsdateien und Abhängigkeiten. Es werden
+keine Testskripte oder Anwendungsdateien im Basisstand überschrieben. Die
+Testserver benutzen temporäre Datenverzeichnisse. Bei Änderungen der Testfixtures
+und der Selektoren sind die fachlichen Zustände für beide Stände kompatibel zu
+halten. Bewusst neue bzw. entfernte Szenarien können im gemeinsamen Szenariokatalog
+vorübergehend mit einem vierten Eintrag `head` bzw. `base` beschränkt werden;
+die Beschränkung ist nach Übernahme in beide Zielbranches zu entfernen bzw. das
+entfallene Szenario zu löschen. Fehlgeschlagene gemeinsame Szenarien werden
+nicht automatisch als neu oder entfernt eingestuft.
 Unvereinbare Browser-, Zeit-, Locale- oder Zeitzonen-Einstellungen schlagen fehl.
 
 Die Auswertung vergleicht die gemessene Geometrie und die gerenderten Pixel
 mit einer konservativen Rauschtoleranz. Bei unveränderter Geometrie und
-identischen Bildmaßen werden höchstens 0,01 % abweichende Pixel toleriert,
-unabhängig von ihrer Nachbarschaft. Größere Pixelabweichungen und
+identischen Bildmaßen werden höchstens 0,01 % einer maximal 1100 px hohen
+Aufnahmefläche an abweichenden Pixeln toleriert, unabhängig von ihrer
+Nachbarschaft. Lange Seiten erhalten dadurch kein größeres Rauschbudget. Größere Pixelabweichungen und
 Geometrieänderungen bleiben freigabepflichtig. Kleine echte Änderungen
 unterhalb der Toleranz können dadurch ebenfalls akzeptiert werden. Es gibt keine pauschale Farbtoleranz. Tolerierte
 Abweichungen erscheinen mit Bildern im Bericht und unter `ignored` in
@@ -56,15 +71,17 @@ oder neue Felder dürfen nach Sichtprüfung freigegeben werden. Das Artefakt
 `visual-review-<attempt>` enthält einen portablen HTML-Bericht (`index.html`), Vorher-/Nachher-/Diff-PNGs
 für Abweichungen, bei Geometrieänderungen zusätzlich Vorher-/Nachher-Rechtecke
 als JSON sowie die Aufnahmeberichte. Neue bzw. entfernte Szenarien
-haben nur das jeweils vorhandene Bild. Die Vorschau umfasst 1100 px Höhe;
-Safari, Firefox und echte Mobilgeräte benötigen gesonderte Prüfungen.
+haben nur das jeweils vorhandene Bild. Die Vorher-/Nachher-/Diff-Bilder langer Seiten lassen sich im HTML-Bericht
+gemeinsam bis zum Seitenende scrollen. Für normale Seiten sind in beiden frischen
+Aufnahmesätzen die gemessene Dokumenthöhe und die vollständige Bildhöhe erforderlich.
+Fehlende oder unvollständige Aufnahmen blockieren den Vergleich; unterschiedliche
+tatsächliche Seitenhöhen bleiben freigabepflichtig. Safari, Firefox und echte Mobilgeräte benötigen
+gesonderte Prüfungen.
 
 Die lokalen historischen Referenzen sind nicht Bestandteil dieses CI-Vergleichs.
-Für ältere Basisstände mit der bisherigen visuellen Suite wird ausschließlich
-im wegwerfbaren Checkout der lokale Aufnahmemodus verwendet; es werden keine
-Referenzänderungen committed. Fehlt die Suite im Basisstand ganz, scheitert der
-Vergleich ausdrücklich. `visual:update` bleibt außerhalb dieser Übergangslösung
-in CI verboten. `test:visual:strict` benötigt weiterhin identische historische
+Auch für ältere Basisstände wird der aktuelle Aufnahmerunner verwendet. Ist der
+Testserver des Basisstands nicht kompatibel, schlägt der Vergleich ausdrücklich
+fehl. `visual:update` ist in CI verboten. `test:visual:strict` benötigt weiterhin identische historische
 Browser-Baselines, ist aber kein Pflichtcheck.
 
 ## Freigabe im Pull Request

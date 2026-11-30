@@ -1,7 +1,8 @@
 # Visuelle Tests
 
 `npm run test:visual` nimmt die definierten Zustände frisch auf und prüft
-Überlauf und Modalinteraktionen. Die GitHub-PR-CI erzeugt beide Vergleichsstände
+Überlauf und Modalinteraktionen. Normale Seiten werden in voller Dokumenthöhe
+bei unverändertem Layout-Viewport aufgenommen. Die GitHub-PR-CI erzeugt beide Vergleichsstände
 mit derselben Chromium-Version und veröffentlicht einen HTML-Differenzbericht.
 Optische und geometrische Änderungen werden im PR per Kommentar freigegeben.
 

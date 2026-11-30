@@ -1,3 +1,4 @@
+import {validPhotoDisplayMaxSide} from '../../shared/photo-images.js';
 /**
  * Collection-wide preferences are stored in settings.json and its full backups.
  */
@@ -16,7 +17,7 @@ export async function updateSettings(input) {
   assert(
     input !== null && typeof input === 'object' && !Array.isArray(input) &&
       (Object.keys(input).length === 1 && Object.hasOwn(input, 'establishedYear') ||
-      Object.keys(input).length > 0 && Object.keys(input).every(key => key === 'photoAutomation' || key === 'photoMaxSide')),
+      Object.keys(input).length > 0 && Object.keys(input).every(key => key === 'photoAutomation' || key === 'photoMaxSide' || key === 'photoDisplayMaxSide')),
     'Ungültige Sammlungseinstellungen', 400, 'api.errors.invalidCollectionSettings'
   );
   if (!Object.hasOwn(input, 'establishedYear')) {
@@ -28,6 +29,10 @@ export async function updateSettings(input) {
     if (Object.hasOwn(input, 'photoMaxSide')) {
       assert(validPhotoMaxSide(input.photoMaxSide), 'Ungültige Sammlungseinstellungen', 400, 'api.errors.invalidCollectionSettings');
       preferences.photoMaxSide = input.photoMaxSide;
+    }
+    if (Object.hasOwn(input, 'photoDisplayMaxSide')) {
+      assert(validPhotoDisplayMaxSide(input.photoDisplayMaxSide), 'Ungültige Sammlungseinstellungen', 400, 'api.errors.invalidCollectionSettings');
+      preferences.photoDisplayMaxSide = input.photoDisplayMaxSide;
     }
     return change(collection => {
       collection.settings = {...collection.settings, ...preferences};

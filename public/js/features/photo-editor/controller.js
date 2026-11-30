@@ -75,10 +75,16 @@ export function createPhotoEditor({state, showModal, closeModal, action}) {
     syncPhotoEditorControls(root(), createPhotoControlsModel(session, photo));
   }
 
+  /**
+   * Reads the current collection-wide limit for display derivatives.
+   * @return {number|undefined} Configured limit, or undefined for the default.
+   */
+  const displayMaxSide = () => state.collection?.settings?.photoDisplayMaxSide;
+
   const {schedulePreview, showPreviewNow} = createPhotoPreview({session, root});
   const {stopPicking, stopBrush, toggleWhitePicker, toggleBrush, undoBrush, attachWhitePicker, attachMaskBrush} = createPhotoTools({session, root, setValues, syncSliders, schedulePreview});
-  const {cutout, toggleCutout, removeCutout} = createPhotoSources({session, root, findPhoto, syncSliders, stopPicking, stopBrush, resetViewport, showPreviewNow, schedulePreview, action, closeModal});
-  const save = createPhotoSave({session, root, findPhoto, endpoint, syncSliders, action, closeModal});
+  const {cutout, toggleCutout, removeCutout} = createPhotoSources({session, root, findPhoto, syncSliders, stopPicking, stopBrush, resetViewport, showPreviewNow, schedulePreview, action, closeModal, displayMaxSide});
+  const save = createPhotoSave({session, root, findPhoto, endpoint, syncSliders, action, closeModal, displayMaxSide});
 
 
   /**

@@ -436,7 +436,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
       input.disabled = true;
       const progress = startPhotoUploadStatus(files.length);
       try {
-        const result = await action(() => uploadPhotos(input.dataset.bottlePhotos, files, {...state.collection.settings?.photoAutomation, maxSide: state.collection.settings?.photoMaxSide}, progress.report), {scope: 'collection'});
+        const result = await action(() => uploadPhotos(input.dataset.bottlePhotos, files, {...state.collection.settings?.photoAutomation, maxSide: state.collection.settings?.photoMaxSide, displayMaxSide: state.collection.settings?.photoDisplayMaxSide}, progress.report), {scope: 'collection'});
         if (result.ok) toast(result.value ? t('settings.photoAutomation.failed', {count: result.value}) :
           t("detail.notifications.photosSaved", {count: files.length}), Boolean(result.value));
         return result.ok;

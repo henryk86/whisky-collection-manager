@@ -15,16 +15,19 @@ import {
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {setTimeout as pause} from 'node:timers/promises';
-import {fileURLToPath} from 'node:url';
 import {startTestServer, requestJson} from '../tests/helpers/server.js';
 import {assertModalBackdrop, comparePNG} from './visual-png.js';
 import {assessCapture, browserWarning, pixelMode} from './visual-policy.js';
+import {scenarioApplies} from './visual-capture-pair.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// The shared capture harness runs with the target application's checkout as cwd.
+const ROOT = process.cwd();
 const BASELINES = path.join(ROOT, 'tests/visual/baselines');
 const ARTIFACTS = path.join(ROOT, 'test-artifacts/designsystem-visual');
 const update = process.argv.includes('--update');
 const capture = process.argv.includes('--capture');
+const comparisonBase = process.argv.includes('--comparison-base');
+if (comparisonBase && !capture) throw new Error('Base comparison requires capture mode.');
 const CAPTURES = path.join(ARTIFACTS, 'captures');
 if (capture && update) throw new Error('Capture cannot update baselines.');
 const pixels = pixelMode(process.argv.slice(2), process.env);
@@ -40,6 +43,8 @@ const snapshotClock = '2026-11-23T12:00:00.000Z';
 // No global screenshot-area tolerance: even a small icon change must be
 // visible in the report. Strict pixel mode requires an identical browser.
 const COLOR_DELTA = 36;
+// Optional fourth field limits a transitional scenario to 'base' or 'head'.
+/** @type {Array<[string, string|null, string, ('base'|'head')?]>} */
 const scenarios = [
   ['collection-empty', '/', '.empty-state'],
   ['bottling-partial', null, '.bottle-entry-facts'],
@@ -350,6 +355,31 @@ async function settleCapture() {
 }
 
 /**
+ * Prepares a full-document capture without enlarging the layout viewport.
+ * Lazy images must be loaded even when their rows are below the fold.
+ * @param {number} width Current viewport width in CSS pixels.
+ * @return {Promise<{captureHeight: number, documentHeight: number}>} Measured document extent.
+ */
+async function fullPageGeometry(width) {
+  await evaluate(`(async()=>{
+    scrollTo(0, 0);
+    for (const image of document.querySelectorAll('img[loading="lazy"]')) {
+      if (image.getClientRects().length) image.loading = 'eager';
+    }
+    await Promise.all([...document.images].filter(image => image.getClientRects().length)
+      .map(image => image.decode().catch(() => {})));
+  })()`);
+  await settleCapture();
+  const geometry = await evaluate(`({width:innerWidth,height:innerHeight,
+    scrollY,documentHeight:document.scrollingElement.scrollHeight})`);
+  if (geometry.width !== width || geometry.height !== 1100 || geometry.scrollY !== 0 ||
+      !Number.isInteger(geometry.documentHeight) || geometry.documentHeight > 20000) {
+    throw new Error('Invalid full-page capture geometry: ' + JSON.stringify(geometry));
+  }
+  return {captureHeight: Math.max(1100, geometry.documentHeight), documentHeight: geometry.documentHeight};
+}
+
+/**
  * Measures the backdrop and its brightest possible composited RGB values.
  * @return {Promise<{dialog: number[], maximum: number[]}>} Viewport-relative dialog and backdrop colour bounds.
  */
@@ -646,16 +676,17 @@ try {
       source: 'corrected Phase-5 UI baseline', browser: browserVersion,
       snapshotClock, timezone: 'Europe/Berlin', locale: 'de-DE',
       dimensions: {widths, collectionFilterWidths, height: 1100, scale: 1}, themes,
-      scenarios: scenarios.map(([id]) => id),
+      scenarios: scenarios.filter(([, , , side]) => scenarioApplies(side, comparisonBase)).map(([id]) => id),
       note: 'Arial/sans-serif fallback, animation/transition and caret suppression only during capture',
     }, null, 2) + '\n');
   }
   let fixture;
-  for (const [name, defaultRoute, selector] of scenarios) {
+  for (const [name, defaultRoute, selector, side] of scenarios) {
     // Capture the genuinely empty collection before inserting deterministic
     // bottles.
     if (name === 'bottling-partial') fixture = await seedFixtures();
     if (name === 'collection-filters-closed') await seedCollectionFilters();
+    if (!scenarioApplies(side, comparisonBase)) continue;
     const collectionFilterScenario = name.startsWith('collection-filters-');
     const routes = fixture ? {
       'bottling-partial': `/?bottling=${fixture.partialId}`,
@@ -695,24 +726,34 @@ try {
           await settleCapture();
           if (collectionFilterScenario) {
             await checkCollectionFilterLayout();
-            if (width <= 390) {
-              await evaluate(`document.querySelector('.collection-filter-primary').scrollIntoView({block: 'start'})`);
-              await settleCapture();
-            }
           }
           let captureHeight = 1100;
           if (name === 'modal-flight-expanded') {
             captureHeight = await fitFlightPlanner(width);
           }
+          const fullPage = !name.startsWith('modal-') ? await fullPageGeometry(width) : null;
+          if (fullPage) captureHeight = fullPage.captureHeight;
           const currentGeometry = JSON.parse(await evaluate(geometryExpression()));
+          if (fullPage) Object.assign(currentGeometry, fullPage);
           if (name === 'modal-flight-expanded') {
             currentGeometry.captureHeight = captureHeight;
           }
           const backdrop = name === 'modal-flight-expanded' ? await expandedBackdrop() : null;
           const image = Buffer.from(
-            (await command('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false})).data,
+            (await command('Page.captureScreenshot', {
+              format: 'png', captureBeyondViewport: Boolean(fullPage),
+              ...(fullPage ? {clip: {x: 0, y: 0, width, height: captureHeight, scale: 1}} : {}),
+            })).data,
             'base64'
           );
+          if (image.readUInt32BE(16) !== width || image.readUInt32BE(20) !== captureHeight) {
+            throw new Error('Screenshot dimensions do not cover the requested capture area');
+          }
+          if (fullPage) {
+            const stable = await evaluate(`innerWidth === ${width} && innerHeight === 1100 &&
+              scrollY === 0 && document.scrollingElement.scrollHeight === ${fullPage.documentHeight}`);
+            if (!stable) throw new Error('Document geometry changed during full-page capture');
+          }
           if (backdrop) {
             try {assertModalBackdrop(image, width, captureHeight, backdrop.dialog, backdrop.maximum);}
             catch (error) {
