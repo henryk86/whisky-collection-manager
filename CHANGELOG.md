@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.20.0 - 2026-11-30
+
+- ci: avoid duplicate push and pull request test suites
+- fix: improve light theme text contrast
+- test: update photo cutout tests to use fixture images for consistency
+- fix: correct deletion callback JSDoc type
+- feat: protect destructive actions and extend automated quality assurance
+- fix: extend optimistic concurrency and improve photo recovery
+- refactor: protect concurrent edits and optimize derived caches
+- test: stabilize browser request interception lifecycle
+
 ## 1.19.6 - 2026-11-30
 
 - fix: reuse default bottle silhouette for photo loading
