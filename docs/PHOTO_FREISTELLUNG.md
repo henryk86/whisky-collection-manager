@@ -36,3 +36,8 @@ Das Bild wird bei jedem Speichern aus der **unveränderten gewählten Quelle** n
 Alle optionalen Fotofelder gehören zum aktuellen **Collection-Schema 10**. Bild-Dateipfade und IDs werden serverseitig geprüft; schreibende Operationen unterliegen den geltenden CSRF-/Host-Regeln. Die lokalen Modelle benötigen die freigegebene WebAssembly-CSP-Einstellung; Kameraaufnahme benötigt HTTPS.
 
 Die API für Fotokorrektur und Dateien ist unter [API](API.md#bildkorrekturen) aufgeführt. Bei Problemen mit `.mjs`-Modulen muss der Server `text/javascript` ausliefern; Modelldateien separat mit `npm run cutout:verify` prüfen. Funktionstests ohne heruntergeladene Modellbytes beweisen keine reale ONNX-Inferenzqualität.
+
+
+### Anzeigevarianten
+
+Die normale Fotoanzeige fordert serverseitige WebP-Derivate der jeweils ausgewählten Original-, Freistellungs- oder Bearbeitungsdatei an. Das konfigurierte Anzeigelimit (Standard 1600 px) gilt weiterhin; kleine Vorschaubilder verwenden maximal 480 px. Originaldateien und Versicherungs-Exporte bleiben unverändert. Der Docker-Container enthält ImageMagick; native Installationen ohne ImageMagick verwenden weiterhin die Ausgangsdatei. Der flüchtige, begrenzte Cache muss nicht gesichert werden.

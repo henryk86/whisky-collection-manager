@@ -242,7 +242,7 @@ test(
       view.openFurnitureManager('f');
       assert.ok((await domElements(forms.at(-1).content, '[data-act="warehouse-furniture-copy"][data-id="f"]')).length > 0);
       assert.ok((await domElements(forms.at(-1).content, '[data-act="warehouse-shelf-copy"][data-id="s"]')).length > 0);
-      assert.equal((await domElements(html, 'img.warehouse-bottle-photo[src="/images/b1/sample.jpg"]')).length, 1);
+      assert.equal((await domElements(html, 'img.warehouse-bottle-photo[src="/images/b1/sample.jpg?variant=thumb"]')).length, 1);
       assert.equal(
         (await domElements(html, '[class="warehouse-bottle-photo"]')).length,
         1,
@@ -261,7 +261,7 @@ test(
         'single furniture modal shows its assigned bottles'
       );
       await assertDom(forms.at(0).content, ".warehouse-bottle-symbol[data-act=\"warehouse-bottle-preview\"][data-id=\"b1\"]");
-      assert.equal((await domElements(forms.at(0).content, 'img.warehouse-bottle-photo[src="/images/b1/sample.jpg"]')).length, 1);
+      assert.equal((await domElements(forms.at(0).content, 'img.warehouse-bottle-photo[src="/images/b1/sample.jpg?variant=thumb"]')).length, 1);
       assert.ok((await domElements(forms.at(0).content, '[data-act="warehouse-bottle-preview"][data-id="b2"]')).length > 0);
       await assertDom(forms.at(0).content, "button", {"text": new RegExp("^Flaschen anzeigen$")}, true);
       view.openBottlePreview('b1');

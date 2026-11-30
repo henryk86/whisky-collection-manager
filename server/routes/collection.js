@@ -1,4 +1,5 @@
 import * as collection from '../services/collection.js';
+import {getBottlingStorage} from '../services/warehouse.js';
 import * as bottlings from '../services/bottlings.js';
 import * as bottles from '../services/bottles.js';
 import * as exports from '../services/exports.js';
@@ -9,6 +10,27 @@ import {updateTags} from '../services/tags.js';
  * @type {import('./contract.js').ApiRoute[]}
  */
 export const collectionRoutes = [
+  {
+    method: 'GET', path: /^\/api\/collection\/settings$/,
+    /** Returns the settings projection. @return {!Object} Settings data. */
+    run: () => collection.getSettingsProjection(),
+  },
+  {
+    method: 'GET', path: /^\/api\/collection\/map$/,
+    /** Returns the map projection. @return {!Object} Geographic data. */
+    run: () => collection.getMapProjection(),
+  },
+  {
+    method: 'GET', path: /^\/api\/bottles\/lookup$/,
+    /**
+     * Resolves the exact inventory number from the query string.
+     * @param {string[]} _ Unused route captures.
+     * @param {*} body Unused request body.
+     * @param {import('node:http').IncomingMessage} req Current request.
+     * @return {ReturnType<typeof collection.getInventoryLookup>} Navigation identifiers.
+     */
+    run: (_, body, req) => collection.getInventoryLookup(new URL(req.url, 'http://localhost').searchParams.get('number') || ''),
+  },
   {
     method: 'PATCH',
     path: /^\/api\/tags$/,
@@ -29,6 +51,26 @@ export const collectionRoutes = [
      * @return {ReturnType<typeof collection.getCollection>} Current collection.
      */
     run: () => collection.getCollection(),
+  },
+  {
+    method: 'GET',
+    path: /^\/api\/bottlings\/([\w-]+)$/,
+    /**
+     * Reads the targeted detail resource without exposing unrelated inventory.
+     * @param {string[]} items Captured bottling identifier.
+     * @return {ReturnType<typeof collection.getBottlingDetail>} Detail projection.
+     */
+    run: ([id]) => collection.getBottlingDetail(id),
+  },
+  {
+    method: 'GET',
+    path: /^\/api\/bottlings\/([\w-]+)\/storage$/,
+    /**
+     * Reads the release's physical bottle locations.
+     * @param {string[]} items Captured bottling identifier.
+     * @return {ReturnType<typeof getBottlingStorage>} Storage projection.
+     */
+    run: ([id]) => getBottlingStorage(id),
   },
   {
     method: 'GET',

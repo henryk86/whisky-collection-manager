@@ -7,6 +7,11 @@ import {createCodeResolver}
   from '../../public/js/features/scanner/resolve-code.js';
 import {lookupInventoryNumber} from '../../public/js/domain/selectors.js';
 import {collectionFixture} from '../helpers/fixtures.js';
+function lookupResponse(collection, url) {
+  const match = lookupInventoryNumber(collection, new URL(url, 'http://localhost').searchParams.get('number'));
+  return {match: match ? {bottlingId: match.bottling.id, bottleId: match.bottle.id} : null};
+}
+
 /**
  * Derives the resolver context result from the supplied values.
  *
@@ -20,7 +25,7 @@ function resolverContext(extra = {}) {
   };
   const resolve = createCodeResolver({
     state,
-    getJson: async () => state.collection,
+    getJson: async url => lookupResponse(state.collection, url),
     /**
      * Derives the navigate result from the supplied values.
      *
@@ -137,7 +142,7 @@ test(
     assert.deepEqual(calls, [['close'], ['modal']]);
   }
 );
-test('each scan revalidates the collection before looking up known or new numbers', async () => {
+test('each scan resolves the inventory number on the server without downloading the collection', async () => {
   const original = collectionFixture();
   const current = structuredClone(original);
   current.bottlings[0].bottles[0].inventoryNumber = '009999';
@@ -145,23 +150,23 @@ test('each scan revalidates the collection before looking up known or new number
   const {state, resolve, calls} = resolverContext({
     getJson: async url => {
       requests.push(url);
-      return requests.length === 1 ? current : original;
+      return lookupResponse(requests.length === 1 ? current : original, url);
     },
   });
   await resolve('009999');
-  assert.equal(state.collection, current);
+  assert.equal(state.collection, null);
   assert.equal(calls[0][0], 'navigate');
   await resolve('009999');
-  assert.equal(state.collection, original);
+  assert.equal(state.collection, null);
   assert.equal(calls[1][0], 'close');
   assert.equal(calls[2][0], 'toast');
-  assert.deepEqual(requests, ['/api/collection', '/api/collection']);
+  assert.deepEqual(requests, ['/api/bottles/lookup?number=009999', '/api/bottles/lookup?number=009999']);
 });
 
 test('assigning a code newly used on another device is rejected', async () => {
   const current = collectionFixture();
   current.bottlings[0].bottles[0].inventoryNumber = '009999';
-  const {state, resolve, calls} = resolverContext({getJson: async () => current});
+  const {state, resolve, calls} = resolverContext({getJson: async url => lookupResponse(current, url)});
   state.scanReturn = {modal: {title: 'Edit'}, values: {comment: 'Unsaved'}};
   await resolve('009999', true);
   assert.equal(calls.length, 1);
@@ -188,7 +193,7 @@ test('closing the scan dialog while revalidation is pending prevents late naviga
   state.modal = {title: 'Scan'};
   const pending = resolve('000123');
   state.modal = null;
-  finish(collectionFixture());
+  finish(lookupResponse(collectionFixture(), '/api/bottles/lookup?number=000123'));
   await pending;
   assert.deepEqual(calls, []);
 });

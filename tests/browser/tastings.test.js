@@ -54,6 +54,7 @@ test(
         'hovering the icon must not create a round background badge'
       );
       await help.click();
+      await page.locator('.flight-plan-help-formula').first().waitFor();
       assert.ok(await page.locator('.flight-plan-help-formula').count() > 0, 'the modal remains accessible');
     });
   }
@@ -220,6 +221,7 @@ test(
       await page.locator('[data-act="tastings-back-list"]').click();
       await page.locator('[data-act="tastings-back-detail"]').click();
       await page.locator('[data-act="edit-bottling"]').click();
+      await page.locator('#bottling-form').waitFor();
       assert.equal(await page.locator('#bottling-form [data-flavor-range]').count(), 0);
     });
   }
@@ -390,6 +392,21 @@ test(
       await page.locator('.warehouse-photo-lightbox img').waitFor();
       await page.locator('#modal-root .dialog-head [data-act="close-modal"]').click();
       assert.equal(await manager.locator('.warehouse-furniture-photo').count(), 1);
+      const photoInput = manager.locator('input[data-furniture-photos]:not([capture])');
+      assert.equal(await photoInput.inputValue(), '', 'file input is cleared although the manager DOM is preserved');
+      await photoInput.setInputFiles({
+        name: 'shelf.png', mimeType: 'image/png',
+        buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAOfb9AcAAAAASUVORK5CYII=', 'base64'),
+      });
+      await page.waitForFunction(() => document.querySelectorAll('#modal-root .warehouse-furniture-photo').length === 2);
+      const tiles = manager.locator('.warehouse-furniture-photo');
+      const original = await tiles.last().elementHandle();
+      await tiles.first().locator('[data-act="warehouse-photo-delete"]').click();
+      await page.locator('#modal-root [data-act="modal-confirm-accept"]').click();
+      await page.waitForFunction(() => document.querySelectorAll('#modal-root .warehouse-furniture-photo').length === 1);
+      assert.equal(await original.evaluate(node => node.isConnected), true, 'remaining photo keeps its own DOM node');
+      assert.equal(await manager.locator('.warehouse-furniture-photo').count(), 1);
+      assert.equal((await requestJson(base, '/api/warehouse')).data.rooms[0].furniture[0].photos.length, 1);
     });
   }
 );
@@ -403,6 +420,7 @@ test(
       await page.setViewportSize({width: 390, height: 844});
       await open();
       await page.locator('[data-act="new"]').first().click();
+      await page.locator('#modal-root .dialog').waitFor();
       assert.equal(await page.evaluate(() => document.body.style.position), 'fixed');
       assert.equal(await page.evaluate(() => document.documentElement.style.overflowY), 'scroll');
       const scrollable = await page.locator('.dialog').evaluate(el => ({
@@ -417,6 +435,7 @@ test(
       await page.locator('#site-drawer [data-act="goto-help"]').click();
       await page.locator('[data-section-switch="help"]').selectOption('backups');
       const technical = page.locator('#help-panel-backups .help-technical-guides');
+      await technical.waitFor();
       assert.ok(await technical.isVisible());
       await technical.locator('details').first().locator('summary').click();
       assert.match(await technical.locator('details').first().textContent(), /Backup-Administrator-Schlüssel/);
@@ -740,9 +759,11 @@ test(
       })).data.bottling;
       await open();
       await page.locator(`[data-act="open"][data-id="${bottling.id}"]`).first().click();
+      await page.locator('.tasting-summary').waitFor();
       assert.equal(await page.locator('[data-flavor-detail]').count(), 0, 'no editor on master details');
       assert.match(await page.locator('.tasting-summary').innerText(), /Noch keine Verkostung/);
       await page.locator('[data-act="tastings-new"]').click();
+      await page.locator('[data-tasting-date]').waitFor();
       assert.equal(
         (await requestJson(base, '/api/collection')).data.bottlings[0].tastings.length,
         0,
@@ -777,6 +798,7 @@ test(
         'a multi-tasting preview links directly to the latest tasting'
       );
       await previewButton.click();
+      await page.locator('[data-act="tasting-edit-start"]').waitFor();
       assert.equal(
         await page.locator('[data-act="tasting-edit-start"]').count(),
         1,
@@ -792,8 +814,10 @@ test(
       }, bottling.id);
       await page.locator('[data-act="tastings-back-list"]').click();
       await page.locator('[data-act="tasting-delete"]').first().click();
+      await page.locator('[data-act="confirm-action"]').waitFor();
       assert.equal(await page.locator('[data-act="confirm-action"]').count(), 1);
       await page.getByRole('button', {name: 'Abbrechen', exact: true}).click();
+      await page.locator('[data-act="confirm-action"]').waitFor({state: 'detached'});
       assert.equal(await page.locator('.tasting-list-row').count(), 2, 'cancel preserves record');
       await page.locator('[data-act="tasting-delete"]').first().click();
       await page.locator('[data-act="confirm-action"]').click();
@@ -1078,12 +1102,14 @@ test(
       await heading.waitFor();
       await heading.evaluate(node => {window.__tastingHeading = node;});
       await page.locator('[data-act="tastings-start-choice"]').click();
+      await page.locator('.tasting-create-chooser').waitFor();
       assert.ok(await page.locator('.tasting-create-chooser').isVisible());
       assert.ok(
         await heading.evaluate(node => node === window.__tastingHeading),
         'Opening the chooser must not replace the existing overview heading'
       );
       await page.locator('[data-act="tastings-start-choice"]').click();
+      await page.locator('.tasting-create-chooser').waitFor({state: 'detached'});
       assert.equal(await page.locator('.tasting-create-chooser').count(), 0);
       assert.ok(
         await heading.evaluate(node => node === window.__tastingHeading),

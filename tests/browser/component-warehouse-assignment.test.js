@@ -30,6 +30,8 @@ test(
     assert.ok((await domElements(html, '[class="warehouse-assignment-bottle"]')).length > 0);
     assert.ok((await domElements(html, '[class="warehouse-assignment-current"]')).length > 0);
     assert.match(await domText(html), /Aktueller Lagerort/);
+    await assertDom(html, '.warehouse-assignment-eyebrow', {text: /^Flasche$/});
+    await assertDom(html, '.warehouse-assignment-photo svg');
     await assertDom(html, "strong", {"text": new RegExp("^Whiskyzimmer \\/ Regal <1> \\/ Fach 1$")});
     assert.ok((await domElements(html, 'div[class="warehouse-assignment-editor"]')).length > 0);
     await assertDom(html, "details,summary", {}, true);
@@ -74,7 +76,13 @@ test(
     assert.throws(() => bulkAssignmentPayload(['a', 'a'], 'shelf', 'target', w), /zuerst Flaschen/);
     const {renderWarehouseAssignment} = await import('../../public/js/ui/warehouse-assignment.js');
     const html = renderWarehouseAssignment(w, [w.bottles[0], w.bottles[1]]);
-    assert.match(await domText(html), /2 Flaschen ausgewählt/);
+    await assertDom(html, '.warehouse-assignment-eyebrow', {text: /^Flaschen$/});
+    await assertDom(html, '.warehouse-assignment-bottle-details strong', {text: /^2 Flaschen ausgewählt$/});
+    await assertDom(html, '.warehouse-assignment-photo', {}, true);
+    const singleSelection = renderWarehouseAssignment(w, [w.bottles[0]]);
+    await assertDom(singleSelection, '.warehouse-assignment-eyebrow', {text: /^Flasche$/});
+    await assertDom(singleSelection, '.warehouse-assignment-bottle-details strong', {text: /^1 Flasche ausgewählt$/});
+    await assertDom(singleSelection, '.warehouse-assignment-photo', {}, true);
     assert.equal((await domElements(html, '.warehouse-assignment-current-occupancy')).length, 0);
     assert.equal((await domElements(html, '.warehouse-assignment-feedback'))[0].text.trim(), '');
     assert.ok((await domElements(html, 'div[class="warehouse-assignment-editor"]')).length > 0);

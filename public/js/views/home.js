@@ -15,7 +15,7 @@ import {loadTemplates} from '../ui/templates.js';
 const renderTemplate = await loadTemplates('collection/home.html');
 import {newBottlingIcon, inventoryScanIcon, chevronLeftIcon, chevronRightIcon, arrowUpIcon, arrowDownIcon, arrowsUpDownIcon, closeIcon, collectionTableIcon, collectionCardsIcon, flightPlanIcon} from '../ui/action-icons.js';
 import {emptyState, panel as contentPanel} from '../ui/content.js';
-import {imageUrl} from '../ui/format.js';
+import {displayImageUrl} from '../ui/format.js';
 import {bottleStatusLabels} from '../domain/labels.js';
 
 import {paginate, homePageUrl} from '../domain/pagination.js';
@@ -396,7 +396,7 @@ export function createHomeView({
         dataBottleIdAttributes: bottle ? {'data-bottle-id': bottle.id, 'aria-label': bottleAccessibleName} : {},
         img: photo ?
           renderTemplate('img', {
-            imageUrl: imageUrl(photo),
+            imageUrl: displayImageUrl(photo, 'thumb'),
             bottleAlt: t("home.image.bottleAlt", {name: bottling.fullName ?? bottling.name}),
           }) :
           renderTemplate('imagePlaceholder'),

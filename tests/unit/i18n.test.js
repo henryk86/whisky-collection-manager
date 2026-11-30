@@ -69,3 +69,16 @@ test(
     assert.equal(chooseLanguage('zz'), false);
   }
 );
+
+test('warehouse assignment labels and selection counts use singular and plural in both languages', () => {
+  const english = JSON.parse(fs.readFileSync(new URL('../../public/locales/en.json', import.meta.url), 'utf8'));
+  const de = createTranslator(catalog, english, 'de');
+  const en = createTranslator(english, catalog, 'en');
+  for (const [translate, labels, counts] of [
+    [de, ['Flasche', 'Flaschen'], ['0 Flaschen ausgewählt', '1 Flasche ausgewählt', '2 Flaschen ausgewählt']],
+    [en, ['Bottle', 'Bottles'], ['0 bottles selected', '1 bottle selected', '2 bottles selected']],
+  ]) {
+    assert.deepEqual(['warehouse.assignment.bottleLabel', 'forms.bottle.plural'].map(key => translate(key)), labels);
+    assert.deepEqual([0, 1, 2].map(count => translate('warehouse.bottles.bulkSelected', {count})), counts);
+  }
+});

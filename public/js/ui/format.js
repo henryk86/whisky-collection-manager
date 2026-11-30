@@ -8,6 +8,14 @@ import {currentLanguage} from '../i18n/index.js';
 export const imageUrl = p => p ? `/${encodeURI(p)}` : '';
 
 /**
+ * Requests a derived photo for ordinary viewing, not editing or exports.
+ * @param {?string} p Stored relative path.
+ * @param {'display'|'thumb'=} variant Display variant.
+ * @return {string} Local image URI.
+ */
+export const displayImageUrl = (p, variant = 'display') => p?.startsWith('images/') ? `${imageUrl(p)}?variant=${variant}` : imageUrl(p);
+
+/**
  * Formats missing scalar values as a dash and escapes other values.
  *
  * @param {*} n Display value; null, undefined and empty text indicate missing data.

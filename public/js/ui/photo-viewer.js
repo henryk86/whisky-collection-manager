@@ -31,7 +31,7 @@ export function createPhotoViewer({state, showModal}) {
     const img = button?.querySelector('img');
     const src = img?.getAttribute('src');
     if (!src || !src.startsWith('/') || src.startsWith('//')) return null;
-    return {src, alt: img.getAttribute('alt') || t("ui.photos.bottlePhoto")};
+    return {src: src.startsWith('/images/') ? src.replace(/\?variant=thumb$/, '?variant=display') : src, alt: img.getAttribute('alt') || t("ui.photos.bottlePhoto")};
   }
 
   /**

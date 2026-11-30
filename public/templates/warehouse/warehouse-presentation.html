@@ -88,7 +88,8 @@
   class="warehouse-bottle-photo"
   src="{{attr:src}}"
   alt=""
-  loading="lazy">
+  loading="lazy"
+  decoding="async">
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseBottlePhoto2 -->
@@ -113,6 +114,7 @@
 <button
   type="button"
   class="warehouse-bottle-symbol{{attr:showPlaceholder}}"
+  data-reconcile-key="bottle:{{attr:id}}"
   data-act="{{attr:action}}"
   data-id="{{attr:id}}"
   {{attrs:ariaPressedAttributes}}
@@ -156,7 +158,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseBottlePreview -->
-<div class="warehouse-bottle-preview">
+<div class="warehouse-bottle-preview" data-bottle-id="{{attr:bottleId}}">
   <div class="warehouse-bottle-preview-photo">{{content:photo}}</div>
   <div class="warehouse-bottle-preview-info"><strong class="warehouse-bottle-preview-name">{{content:name}}</strong>
     <dl class="warehouse-bottle-preview-fields">{{content:fields}}</dl>
@@ -181,7 +183,11 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseShelf -->
-<div class="warehouse-shelf" data-shelf-id="{{attr:shelfId}}" data-capacity="{{attr:capacity}}">
+<div
+  class="warehouse-shelf"
+  data-reconcile-key="shelf:{{attr:shelfId}}"
+  data-shelf-id="{{attr:shelfId}}"
+  data-capacity="{{attr:capacity}}">
   <div class="warehouse-shelf-head"><strong>{{content:name}}</strong>
     <span class="warehouse-shelf-meta">{{content:front}}{{content:doorLabel}} · {{content:num}} cm{{content:heightCm}}{{content:occupancyLabel}}</span>
     <div class="actions"><button
@@ -214,7 +220,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehousePhotoOpen -->
-<div class="warehouse-furniture-photo photo-tile">
+<div class="warehouse-furniture-photo photo-tile" data-reconcile-key="photo:{{attr:photoId}}">
   <button
     type="button"
     class="warehouse-photo-open photo-open"

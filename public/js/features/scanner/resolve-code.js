@@ -1,8 +1,6 @@
 import {t} from '../../i18n/index.js';
 import {query as select} from '../../ui/dom.js';
-import {lookupInventoryNumber} from '../../domain/selectors.js';
-import {requestCachedJson} from '../../api.js';
-import {synchronizeWarehouseProjection} from '../../../../shared/warehouse-bottle-projection.js';
+import {request} from '../../api.js';
 /**
  * A scan navigates or fills the inventory field. It never opens an editor.
  *
@@ -10,10 +8,10 @@ import {synchronizeWarehouseProjection} from '../../../../shared/warehouse-bottl
  * @return {Function} Function that resolves a scanned inventory code or fills the assignment field.
  */
 export function createCodeResolver({state, navigate, toast, closeModal,
-  renderModal, query = select, getJson = requestCachedJson}) {
+  renderModal, query = select, getJson = request}) {
   let resolutionSequence = 0;
   /**
-   * Revalidates the collection with the server before resolving an inventory code.
+   * Resolves an inventory code against the current server inventory.
    *
    * @param {string} value Decoded or manually entered inventory number.
    * @param {boolean=} assign Whether to fill the bottle form instead of navigating.
@@ -27,31 +25,31 @@ export function createCodeResolver({state, navigate, toast, closeModal,
     }
     const sequence = ++resolutionSequence;
     const activeModal = state.modal;
-    let collection;
+    const session = state.auth;
+    let match;
     try {
-      // A fresh HTTP revalidation is required even if the code is already
-      // known locally: another device may have added, removed or reassigned it.
-      collection = await getJson('/api/collection');
-      if (!Array.isArray(collection?.bottlings)) throw new Error('Invalid collection response');
+      const result = await getJson(`/api/bottles/lookup?number=${encodeURIComponent(value)}`);
+      if (!result || (result.match !== null && (typeof result.match?.bottleId !== 'string' || typeof result.match?.bottlingId !== 'string'))) throw new Error('Invalid lookup response');
+      match = result.match;
     }
     catch {
-      if (sequence === resolutionSequence && state.modal === activeModal) {
+      if (sequence === resolutionSequence && state.modal === activeModal && state.auth === session) {
         toast(t('scanner.validation.collectionRefreshFailed'), true);
       }
       return;
     }
     // Ignore a response from a superseded or dismissed scanner dialog.
-    if (sequence !== resolutionSequence || state.modal !== activeModal) return;
-    state.collection = collection;
-    state.warehouse = synchronizeWarehouseProjection(state.warehouse, collection);
-    const match = lookupInventoryNumber(collection, value);
-    const found = match?.bottle;
-    if (found) {
+    if (sequence !== resolutionSequence || state.modal !== activeModal || state.auth !== session) return;
+    if (match) {
       if (assign) {
         toast(t("scanner.validation.inventoryNumberAlreadyAssigned"), true);
         return;
       }
-      navigate('detail', match.bottling.id, {highlightBottleId: found.id, });
+      // The server lookup may refer to inventory changed on another device.
+      state.detailResource = null;
+      state.collection = null; state.warehouse = null;
+      state.settingsResource = null; state.mapResource = null;
+      navigate('detail', match.bottlingId, {highlightBottleId: match.bottleId, });
       return;
     }
     if (assign && state.scanReturn) {

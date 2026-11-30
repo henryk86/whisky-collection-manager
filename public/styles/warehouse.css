@@ -1284,7 +1284,7 @@
 
 .warehouse-assignment-bottle {
   display: grid;
-  grid-template-columns: 54px minmax(0,1fr);
+  grid-template-columns: minmax(0,1fr);
   align-items: center;
   gap: 10px;
   padding: 10px;
@@ -1292,6 +1292,10 @@
   border: 1px solid var(--line);
   border-radius: 9px;
   background: color-mix(in srgb,var(--gold) 6%,var(--paper));
+}
+
+.warehouse-assignment-bottle:has(.warehouse-assignment-photo) {
+  grid-template-columns: 54px minmax(0,1fr);
 }
 
 .warehouse-assignment-photo {
@@ -1513,9 +1517,12 @@
   }
 
   .warehouse-assignment-bottle {
-    grid-template-columns: 46px minmax(0,1fr);
     gap: 9px;
     padding: 8px;
+  }
+
+  .warehouse-assignment-bottle:has(.warehouse-assignment-photo) {
+    grid-template-columns: 46px minmax(0,1fr);
   }
 
   .warehouse-assignment-photo {

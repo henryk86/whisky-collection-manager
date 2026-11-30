@@ -68,6 +68,7 @@ test(
       assert.equal(await page.locator('#import-panel input[name="import-distillery"]:checked').count(), 4);
       assert.equal(await page.locator('#import-panel input[name="import-distillery"]:disabled').count(), 0);
       await page.locator('#import-panel [data-act="import-apply"]').click();
+      await page.locator('#bottling-form input[name="distilleryIds"]:checked').nth(3).waitFor({state: 'attached'});
       const selectedIds =
         await page.locator('#bottling-form input[name="distilleryIds"]:checked').evaluateAll(inputs => inputs.map(input => input.value));
       assert.deepEqual(new Set(selectedIds), new Set(expectedIds));
@@ -194,7 +195,10 @@ test(
       const zoomStage = page.locator('.photo-lightbox-stage');
       await zoomStage.hover();
       await page.mouse.wheel(0, -150);
-      await page.waitForFunction(() => document.querySelector('[data-photo-zoom-level]')?.textContent !== '100 %');
+      await page.waitForFunction(() => {
+        const level = document.querySelector('[data-photo-zoom-level]');
+        return Boolean(level && level.textContent !== '100 %');
+      });
       assert.equal(await page.context().pages().length, 1, 'no extra browser tab');
       await page.keyboard.press('Escape');
       await page.waitForSelector('.photo-lightbox-image', {state: 'detached'});
@@ -1516,8 +1520,10 @@ test(
       if (!domOnly) {
         assert.equal(new URL(page.url()).searchParams.get('mode'), 'bottles');
         await page.goBack();
+        await page.locator('[data-collection-mode="bottlings"][aria-pressed="true"]').waitFor();
         assert.equal(await page.locator('.whisky-card').count(), 1);
         await page.goForward();
+        await page.locator('[data-collection-mode="bottles"][aria-pressed="true"]').waitFor();
         assert.equal(await page.locator('.whisky-card').count(), 2);
         await page.reload();
         await page.locator('.whisky-card').nth(1).waitFor();
@@ -1539,6 +1545,9 @@ test(
       await page.locator(`.whisky-card[data-bottle-id="${added.data.id}"]`).click();
       await page.waitForSelector(`#bottle-${added.data.id}.scanned-bottle`);
       await page.locator('[data-act="back"]').first().click();
+      // Returning from a detail route may reload the collection resource.
+      await page.locator(`.whisky-card[data-bottle-id="${created.bottle.id}"]`).waitFor();
+      await page.locator(`.whisky-card[data-bottle-id="${added.data.id}"]`).waitFor();
       assert.equal(await page.locator('.whisky-card').count(), 2);
       assert.equal(await page.locator('[data-collection-mode="bottles"]').getAttribute('aria-pressed'), 'true');
       await page.locator('[data-collection-mode="bottlings"]').click();
@@ -1688,13 +1697,15 @@ test(
 );
 
 test(
-  'browser: a committed bottling is not created twice after the following warehouse GET fails',
+  'browser: a committed bottling is not created twice after the following collection GET fails',
   async () => {
     await session(async ({page, open, base}) => {
       await open();
       const name = 'Persisted despite one refresh failure';
-      // Initial load completed; fail only the next read after POST.
-      await page.route('**/api/warehouse', async route => {
+      // An out-of-band change invalidates the delta baseline, requiring a GET after POST.
+      await page.locator('.collection-heading').waitFor();
+      assert.equal((await requestJson(base, '/api/settings', 'PATCH', {establishedYear: 2010})).status, 200);
+      await page.route('**/api/collection', async route => {
         if (route.request().method() === 'GET') {
           await route.fulfill({
             status: 503,

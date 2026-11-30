@@ -138,6 +138,15 @@ export function emptyState({
 }
 
 /**
+ * Presents a pending content load in a shared surface without blocking navigation.
+ * @param {string} message Localized status text announced to assistive technology.
+ * @return {!import('./render-plan.js').RenderPlan} Loading panel with a decorative indicator.
+ */
+export function loadingState(message) {
+  return panel({className: 'ds-loading-state', content: renderTemplate('loadingState', {message})});
+}
+
+/**
  * Renders an accessible visual separator without view-specific borders.
  *
  * @param {!Object=} options Separator orientation and CSS class.

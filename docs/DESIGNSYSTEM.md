@@ -12,7 +12,7 @@ Die Anwendung verwendet bestehende Farben und Typografie; das Designsystem verei
 | Seiten- und Abschnittsüberschriften, Zurück-Navigation, Hilfeicons | `public/js/ui/headers.js` | `public/styles/headers.css` |
 | Buttons und Formularfelder | `public/js/ui/buttons.js`, `fields.js` | `public/styles/controls.css` |
 | Modals, Fokus, verschachtelte Dialoge | `public/js/ui/modal.js`, `modal-layout.js` | `public/styles/modals.css` |
-| Panel/Card, DetailField/Grid, EmptyState, Divider, Toolbar, Dokumentliste | `public/js/ui/content.js` | `public/styles/content.css` |
+| Panel/Card, DetailField/Grid, EmptyState, LoadingState, Divider, Toolbar, Dokumentliste | `public/js/ui/content.js` | `public/styles/content.css` |
 | Spezialdarstellungen | jeweilige `views/` und `ui/` | `collection.css`, `bottle-details.css`, `analytics.css`, `warehouse.css`, weitere Fachstyles |
 
 `public/style.css` ist der CSS-Einstiegspunkt. Die Reihenfolge ist Teil des bestehenden Kaskadenvertrags und darf nicht ohne Browser-/Screenshotprüfung geändert werden.
@@ -30,6 +30,7 @@ Die Anwendung verwendet bestehende Farben und Typografie; das Designsystem verei
 - Fach-CSS darf gemeinsame globale `.btn`, `.panel`, `.form-field` und Header-Basiselemente nicht neu definieren. Lokale, begründete Varianten mit eng begrenzten Selektoren sind möglich.
 - Titel aus **Benutzerdaten** nicht dekorativ verändern: Abfüllungsnamen verwenden `pageHeader({ title: name, period: false })`. Pfeilsymbole gehören zum Renderer, nicht zum Übersetzungstext.
 - Hilfeicons dürfen Zeilenhöhe und Überschriftenabstände nicht verändern. Bei Modals Größenvarianten explizit wählen; eine explizite Variante hat Vorrang vor generischem `wide`.
+- Seitenladezustände über `loadingState()` aus `ui/content.js` anzeigen: gemeinsame Paneloberfläche, lokalisierter Status und dekorativer Ladeindikator (ohne Animation bei reduzierter Bewegung).
 - Keine unnötigen verschachtelten Panels; fehlende optionale Inhalte als dezente Empty States anzeigen. Originaldaten, Reihenfolge und Datenbindungen beim Rendern beibehalten.
 - Dynamische Fachwerte (z. B. 3D-Koordinaten, Radargeometrie, Bildtransformationen) dürfen individuelle Maße/Inline-Styles benutzen.
 

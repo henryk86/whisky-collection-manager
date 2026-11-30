@@ -18,7 +18,7 @@ import {displayPhotoPath} from '../../../shared/photo-images.js';
 /**
  * Read-only selectors; always read the latest collection after a refresh.
  *
- * @param {{collection: import('../../../shared/types.js').Collection}} state Mutable application state; selectors read the current collection each time.
+ * @param {{collection: Pick<import('../../../shared/types.js').Collection, 'bottlings'|'distilleries'>}} state Mutable application state; selectors read the current collection each time.
  * @return {!CollectionSelectors} Read-only collection lookup functions.
  */
 export function createSelectors(state) {

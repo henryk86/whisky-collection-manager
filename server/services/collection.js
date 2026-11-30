@@ -1,5 +1,6 @@
-import {collectionMetadata, canonicalCollectionInput} from '../domain/bottling-metadata.js';
-import {read, change} from '../storage/collection-store.js';
+import {fail} from '../domain/errors.js';
+import {bottlingMetadata, collectionMetadata, canonicalCollectionInput} from '../domain/bottling-metadata.js';
+import {read, change, readBottlingProjection, readSettingsProjection, readMapProjection, readInventoryLookup} from '../storage/collection-store.js';
 import {migrateCollectionToCurrent} from '../storage/migrations.js';
 import {suggestNumber} from '../domain/inventory.js';
 /**
@@ -9,6 +10,17 @@ import {suggestNumber} from '../domain/inventory.js';
  */
 export function getCollection() {
   return collectionMetadata(read());
+}
+
+/**
+ * Returns the isolated release and its referenced distilleries, never a partial full-collection response.
+ * @param {string} id Bottling identifier.
+ * @return {!Object} Detail projection including upload preferences.
+ */
+export function getBottlingDetail(id) {
+  const projection = readBottlingProjection(id);
+  if (!projection) throw fail('Abfüllung nicht gefunden', 404, 'api.errors.bottlingNotFound');
+  return {...projection, bottling: bottlingMetadata(projection.bottling)};
 }
 
 /**
@@ -40,3 +52,25 @@ export async function importCollection(input) {
     ok: true, inventoryConflicts: [],
   };
 }
+
+/**
+ * Returns settings, distillery catalog and tag usage counts.
+ * @return {!Object} Settings-page resource.
+ */
+export function getSettingsProjection() {return readSettingsProjection();}
+
+/**
+ * Returns the map-specific geographic projection with derived release labels.
+ * @return {!Object} Map-page resource, not a complete collection.
+ */
+export function getMapProjection() {
+  const projection = readMapProjection();
+  return {...projection, bottlings: projection.bottlings.map(bottlingMetadata)};
+}
+
+/**
+ * Resolves a scanned inventory number to navigation identifiers only.
+ * @param {string} number Exact inventory number.
+ * @return {{match: {bottlingId:string,bottleId:string}|null}} Lookup response.
+ */
+export function getInventoryLookup(number) {return {match: readInventoryLookup(number.trim())};}

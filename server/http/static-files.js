@@ -6,6 +6,8 @@ import {fileURLToPath} from 'node:url';
 import {ROOT, DATA_DIR, IMAGE_DIR, DOCUMENT_DIR, BACKUP_DIR} from '../storage/paths.js';
 import {HTTPS_KEY_FILE} from '../config.js';
 import {fail} from '../domain/errors.js';
+import {createBuildAssets, sendBuildAsset} from './build-assets.js';
+import {getPhotoVariant} from './photo-variants.js';
 const WEB = path.resolve(fileURLToPath(new URL('../../public/', import.meta.url)));
 const SHARED = path.resolve(WEB, '../shared');
 const RASTER_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif']);
@@ -76,6 +78,32 @@ export const SHARED_BROWSER_FILES = new Set([
   'analytics-date.js',
   'insurance-inventory.js',
 ]);
+const VENDOR_FILES = {
+  '/vendor/html5-qrcode.min.js': path.resolve(WEB, '../node_modules/html5-qrcode/html5-qrcode.min.js'),
+  '/vendor/three.module.js': path.resolve(WEB, '../node_modules/three/build/three.module.js'),
+  '/vendor/three.core.js': path.resolve(WEB, '../node_modules/three/build/three.core.js'),
+  '/vendor/three/addons/controls/OrbitControls.js': path.resolve(WEB, '../node_modules/three/examples/jsm/controls/OrbitControls.js'),
+};
+let buildAssets;
+
+/**
+ * Captures the exact browser resource set for the lifetime of the server.
+ * @return {ReturnType<typeof createBuildAssets>} Current immutable build.
+ */
+function browserBuild() {
+  if (!buildAssets) buildAssets = createBuildAssets(WEB, SHARED, SHARED_BROWSER_FILES, VENDOR_FILES, file => {
+    const realFile = fs.realpathSync(file);
+    if (isPrivateLocation(file, realFile)) return false;
+    for (const base of [WEB, SHARED]) {
+      if (containsPath(base, file)) return containsPath(fs.realpathSync(base), realFile);
+    }
+    // Vendor resources are explicitly enumerated; do not follow links outside node_modules.
+    const modules = path.resolve(WEB, '../node_modules');
+    return fs.existsSync(modules) && containsPath(fs.realpathSync(modules), realFile);
+  });
+  return buildAssets;
+}
+
 /**
  * Decodes a URL path and converts malformed percent encoding into a bad-request error.
  * @param {string} encoded Encoded request path.
@@ -175,6 +203,16 @@ function streamStatic(req, res, file, contentType, cacheControl,
  * @return {!Promise<*>} Completion of serving or rejecting the requested public resource.
  */
 export async function serveStatic(req, res, url) {
+  if (url.pathname === '/' || url.pathname === '/index.html') {
+    const build = browserBuild();
+    return sendBuildAsset(req, res, build.index, 'no-cache', htmlSecurityHeaders(build.index.bytes.toString('utf8')));
+  }
+  if (url.pathname.startsWith('/build/')) {
+    const build = browserBuild();
+    const asset = url.pathname.startsWith(build.prefix) && build.assets.get(url.pathname.slice(build.prefix.length));
+    if (!asset) throw fail('Datei nicht gefunden', 404, 'api.errors.fileNotFound');
+    return sendBuildAsset(req, res, asset, 'public, max-age=31536000, immutable', asset.type.startsWith('text/html') ? htmlSecurityHeaders(asset.bytes.toString('utf8')) : {});
+  }
   // Runtime data must never become static assets, even if DATA_ROOT was
   // misconfigured inside public/.
   if (/^\/(?:data|documents|backups|secrets)(?:\/|$)/.test(url.pathname)) {
@@ -244,11 +282,17 @@ export async function serveStatic(req, res, url) {
     '.css': 'text/css; charset=utf-8',
     '.svg': 'image/svg+xml',
     '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
     '.png': 'image/png',
     '.webp': 'image/webp',
     '.gif': 'image/gif',
     '.ico': 'image/x-icon',
   };
+  const variant = url.searchParams.get('variant');
+  if (base === IMAGE_DIR && (variant === 'display' || variant === 'thumb')) {
+    const asset = await getPhotoVariant(file, variant);
+    if (asset) return sendBuildAsset(req, res, asset, 'private, no-cache');
+  }
   // Paths such as /ai/vendor/ort.wasm.min.mjs and /ai/models/u2netp.onnx
   // have no version/hash in the URL. They MUST revalidate before reuse.
   const versionedAi = url.pathname.startsWith('/ai/') &&

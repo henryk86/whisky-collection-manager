@@ -18,7 +18,8 @@
       draggable="false"
       src="{{attr:imageUrl}}"
       alt="{{text:bottleWithNumber}}"
-      loading="lazy">
+      loading="lazy"
+      decoding="async">
   </button>
   <button
     class="photo-edit-trigger"
@@ -98,7 +99,12 @@
     data-bottle-photo-preview="{{text:id}}"
     title="{{t:detail.photos.enlarge}}"
     aria-label="{{t:detail.photos.openOverlay}}">
-    <img draggable="false" src="{{attr:imageUrl}}" alt="{{text:bottleWithNumber}}">
+    <img
+      draggable="false"
+      src="{{attr:imageUrl}}"
+      alt="{{text:bottleWithNumber}}"
+      loading="lazy"
+      decoding="async">
     {{content:bottleMainSource}}
     {{content:bottleMainCutout}}
   </button>
@@ -192,7 +198,12 @@
   class="hero-photo hero-photo-open"
   data-act="open-photo"
   title="{{t:detail.photos.enlargeBottle}}"
-  aria-label="{{t:detail.photos.openOverlay}}"><img src="{{attr:imageUrl}}" alt="{{t:ui.photos.bottlePhoto}}"></button>
+  aria-label="{{t:detail.photos.openOverlay}}"><img
+    src="{{attr:imageUrl}}"
+    alt="{{t:ui.photos.bottlePhoto}}"
+    loading="eager"
+    decoding="async"
+    fetchpriority="high"></button>
 <!-- /wcm-template -->
 
 <!-- wcm-template:heroPhoto -->

@@ -46,7 +46,7 @@ test(
       assert.deepEqual(await size(pen), {width: 28, height: 28});
       assert.equal(await tile.locator('[data-act="cutout-open"]').count(), 0);
       await pen.click();
-      await page.waitForFunction(() => !document.querySelector('[data-photo-slider="exposure"]').disabled);
+      await page.waitForFunction(() => document.querySelector('[data-photo-slider="exposure"]')?.disabled === false);
       assert.equal(await page.locator('.photo-editor-image canvas').count(), 1);
       await page.locator('[data-photo-editor-tab="adjustments"]').click();
       const noOverlap = await page.evaluate(() => {
@@ -104,9 +104,9 @@ test(
       const saved = (await requestJson(base, '/api/collection')).data.bottlings.find(b => b.id === created.bottling.id).bottles[0].photos[0];
       assert.ok(saved.cutout?.selected);
       assert.equal(saved.cutout.adjustment.settings.exposure, .6);
-      assert.match(await tile.locator('img').getAttribute('src'), /-edit-[\w-]+\.webp$/);
+      assert.match(await tile.locator('img').getAttribute('src'), /-edit-[\w-]+\.webp\?variant=thumb$/);
       await pen.click();
-      await page.waitForFunction(() => !document.querySelector('[data-photo-slider="exposure"]').disabled);
+      await page.waitForFunction(() => document.querySelector('[data-photo-slider="exposure"]')?.disabled === false);
       assert.equal(Number(await page.locator('[data-photo-slider="exposure"]').inputValue()), .6);
       await page.locator('[data-act="photo-editor-before"]').click();
       await page.waitForFunction(() =>
@@ -158,7 +158,7 @@ test(
       await page.locator(`[data-act="open"][data-id="${bottling.id}"]`).first().click();
       const secondTile = page.locator(`#bottle-${second.data.id} [data-photo-id="${secondPhoto.id}"]`);
       await secondTile.locator('[data-act="photo-editor-open"]').click();
-      await page.waitForFunction(() => !document.querySelector('[data-photo-slider="exposure"]')?.disabled);
+      await page.waitForFunction(() => document.querySelector('[data-photo-slider="exposure"]')?.disabled === false);
       await page.locator('[data-photo-editor-tab="cutout"]').click();
       await page.locator('[data-act="photo-editor-cutout"]').click();
       await page.waitForFunction(
@@ -202,7 +202,7 @@ test(
       await open();
       await page.locator(`[data-act="open"][data-id="${created.bottling.id}"]`).first().click();
       await page.locator(`[data-act="photo-editor-open"][data-photo-id="${photo.id}"]`).click();
-      await page.waitForFunction(() => !document.querySelector('[data-photo-slider="exposure"]')?.disabled);
+      await page.waitForFunction(() => document.querySelector('[data-photo-slider="exposure"]')?.disabled === false);
       assert.equal(await page.locator('[data-photo-slider="exposure"]').inputValue(), '0');
       await page.locator('[data-photo-editor-tab="cutout"]').click();
       await page.locator('[data-act="photo-editor-cutout"]').click();
@@ -254,7 +254,7 @@ test(
       await page.locator(`.whisky-card[data-id="${created.bottling.id}"]`).first().click();
       await page.locator(`[data-act="photo-editor-open"][data-photo-id="${photo.id}"]`).click();
       await page.locator('[data-photo-editor-preview]').waitFor();
-      await page.waitForFunction(() => !document.querySelector('[data-photo-slider="exposure"]').disabled);
+      await page.waitForFunction(() => document.querySelector('[data-photo-slider="exposure"]')?.disabled === false);
       assert.equal(await page.locator('.cutout-compare').count(), 0, 'no second image in editor');
       assert.equal(await page.locator('.photo-editor-image canvas').count(), 1);
       assert.equal(await page.locator('[data-act="photo-editor-cutout"]').count(), 1);
@@ -359,7 +359,7 @@ test(
       );
       await page.locator(`[data-act="photo-editor-open"][data-photo-id="${photo.id}"]`).click();
       await page.locator('[data-photo-editor]').waitFor();
-      await page.waitForFunction(() => !document.querySelector('[data-photo-slider="exposure"]').disabled);
+      await page.waitForFunction(() => document.querySelector('[data-photo-slider="exposure"]')?.disabled === false);
       assert.equal(await page.locator('[data-act="photo-editor-cutout"]').count(), 1, 'freistellen is in the editor');
       assert.equal(await page.locator('.photo-editor-image canvas').count(), 1);
       await page.locator('[data-photo-editor-tab="cutout"]').click();
@@ -404,14 +404,14 @@ test(
       await page.locator(`[data-act="photo-editor-open"][data-photo-id="${photo.id}"]`).click();
       await page.locator('[data-photo-editor-tab="cutout"]').click();
       await page.locator('[data-act="photo-editor-remove-cutout"]').click();
-      await page.locator(`[data-photo-tile][data-photo-id="${photo.id}"] img`).waitFor();
+      await page.locator('[data-photo-editor]').waitFor({state: 'detached'});
       const photoAfterDelete = (await requestJson(base, '/api/collection')).data.bottlings[0].bottles[0].photos[0];
       assert.equal(photoAfterDelete.cutout, undefined);
       assert.equal(photoAfterDelete.path, photo.path, 'original image remains stored');
       assert.equal(photoAfterDelete.adjustment.settings.exposure, .6, 'original edits survive cutout deletion');
       assert.equal(
         await page.locator(`[data-photo-tile][data-photo-id="${photo.id}"] img`).getAttribute('src'),
-        `/${photoAfterDelete.adjustment.path}`
+        `/${photoAfterDelete.adjustment.path}?variant=thumb`
       );
     });
   }
@@ -431,7 +431,7 @@ test(
       await open();
       await page.locator(`[data-act="open"][data-id="${bottling.id}"]`).first().click();
       await page.locator(`[data-act="photo-editor-open"][data-photo-id="${photo.id}"]`).click();
-      await page.waitForFunction(() => !document.querySelector('[data-photo-slider="exposure"]').disabled);
+      await page.waitForFunction(() => document.querySelector('[data-photo-slider="exposure"]')?.disabled === false);
       /**
        * Derives the transparent count result from the supplied values.
        * @return {*} Result computed from the supplied inputs.
@@ -468,7 +468,7 @@ test(
       await open();
       await page.locator(`.whisky-card[data-id="${created.bottling.id}"]`).first().click();
       await page.locator(`[data-act="photo-editor-open"][data-photo-id="${photo.id}"]`).click();
-      await page.waitForFunction(() => !document.querySelector('[data-photo-slider="exposure"]').disabled);
+      await page.waitForFunction(() => document.querySelector('[data-photo-slider="exposure"]')?.disabled === false);
       const frameHeightBeforeMask = await page.locator('.photo-editor-image').evaluate(el => el.getBoundingClientRect().height);
       await page.locator('[data-photo-editor-tab="cutout"]').click();
       await page.locator('[data-photo-editor-mask-tools]').waitFor({state: 'visible'});
@@ -645,7 +645,7 @@ test(
       await page.locator('[data-photo-editor-tab="adjustments"]').click();
       const exposure = page.locator('[data-photo-slider="exposure"]');
       await exposure.waitFor({state: 'visible'});
-      await page.waitForFunction(() => !document.querySelector('[data-photo-slider="exposure"]').disabled);
+      await page.waitForFunction(() => document.querySelector('[data-photo-slider="exposure"]')?.disabled === false);
       /**
        * Derives the pixel result from the supplied values.
        * @return {*} Result computed from the supplied inputs.
@@ -668,14 +668,14 @@ test(
       await page.locator('[data-act="photo-editor-before"]').click();
       await page.locator('[data-act="photo-editor-save"]').click();
       await page.locator('[data-photo-editor]').waitFor({state: 'detached'});
-      assert.match(await page.locator('.photo-tile img').first().getAttribute('src'), /-edit-[\w-]+\.webp$/);
+      assert.match(await page.locator('.photo-tile img').first().getAttribute('src'), /-edit-[\w-]+\.webp\?variant=thumb$/);
       await page.locator('[data-act="photo-editor-open"]').click();
-      await page.waitForFunction(() => !document.querySelector('[data-photo-slider="exposure"]').disabled);
+      await page.waitForFunction(() => document.querySelector('[data-photo-slider="exposure"]')?.disabled === false);
       assert.equal(await page.locator('[data-photo-slider="exposure"]').inputValue(), '1');
       await page.locator('[data-act="photo-editor-reset"]').click();
       await page.locator('[data-act="photo-editor-save"]').click();
       await page.locator('[data-photo-editor]').waitFor({state: 'detached'});
-      assert.ok((await page.locator('.photo-tile img').first().getAttribute('src')).endsWith('.png'));
+      assert.ok((await page.locator('.photo-tile img').first().getAttribute('src')).endsWith('.png?variant=thumb'));
       const collection = (await requestJson(base, '/api/collection')).data;
       assert.equal(collection.bottlings.find(b => b.id === created.bottling.id).bottles[0].photos[0].adjustment, undefined);
     });
@@ -698,7 +698,7 @@ test(
       await page.locator(`[data-act="photo-editor-open"][data-photo-id="${upload.data.id}"]`).click();
       await page.locator('[data-photo-editor-tab="adjustments"]').click();
       const exposure = page.locator('[data-photo-slider="exposure"]');
-      await page.waitForFunction(() => !document.querySelector('[data-photo-slider="exposure"]').disabled);
+      await page.waitForFunction(() => document.querySelector('[data-photo-slider="exposure"]')?.disabled === false);
       /**
        * Derives the change result from the supplied values.
        *

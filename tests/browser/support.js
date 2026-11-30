@@ -33,14 +33,10 @@ async function openApp(page, base, options = {}) {
   // Locale overrides apply to real Chromium navigation as well as the DOM-only
   // harness.
   if (domOnly || options.localeOverrides) await page.route(
-    `${base}/**`,
+    url => url.origin === base && (!domOnly || !url.pathname.endsWith('/ai/vendor/ort.wasm.min.mjs')),
     async (route) => {
       const request = route.request();
-      const pathname = new URL(request.url()).pathname;
-      // The photo cutout tests register a synthetic ONNX runtime before open().
-      // In DOM-only mode this catch-all route is installed later, so it must
-      // defer to that earlier, more specific route rather than shadow it.
-      if (domOnly && pathname === '/ai/vendor/ort.wasm.min.mjs') return route.fallback();
+      const pathname = new URL(request.url()).pathname.replace(/^\/build\/[0-9a-f]{64}\/public\//, '/');
       if (options.localeOverrides && Object.hasOwn(options.localeOverrides, pathname)) {
         return route.fulfill({
           status: 200, contentType: 'application/json',
@@ -72,9 +68,7 @@ async function openApp(page, base, options = {}) {
   );
   if (!domOnly) {
     await page.goto(`${base}/${options.query || ''}`);
-    // The entry module performs async locale loading and an async API refresh.
-    // A completed navigation alone does not guarantee the app has rendered.
-    await page.locator('.site-header').waitFor({state: 'visible'});
+    await waitForInitialContent(page);
     return;
   }
   await page.goto(`about:blank${options.query || ''}`);
@@ -88,9 +82,16 @@ async function openApp(page, base, options = {}) {
   });
   const html = await (await fetch(base)).text();
   await page.setContent(html.replace('<head>', `<head><base href="${base}/">`));
-  // In DOM-only mode the ES modules and initial API refresh are asynchronous.
-  // Wait for the actual application, not just for setContent() to finish.
-  await page.locator('.site-header').waitFor({state: 'visible'});
+  await waitForInitialContent(page);
+}
+
+/**
+ * Waits for the initial route, not merely the shell shown during loading.
+ * Images and independently loaded detail storage may still be pending.
+ * @param {*} page Playwright page.
+ */
+async function waitForInitialContent(page) {
+  await page.locator('#app:has(> .site-header) > main:not(:has(> .ds-loading-state))').waitFor({state: 'visible'});
 }
 
 /**
@@ -135,8 +136,14 @@ export async function session(callback, activeBrowser = browser) {
     throw error;
   }
   finally {
-    await context.close();
-    await server.stop();
+    try {
+      // Drain the DOM-only HTTP bridge before shutting down its backing server.
+      // Pending image and module requests can outlive the last assertion.
+      if (domOnly) await page.unrouteAll({behavior: 'wait'});
+    } finally {
+      try {await context.close();}
+      finally {await server.stop();}
+    }
   }
 }
 

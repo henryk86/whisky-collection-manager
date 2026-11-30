@@ -13,7 +13,7 @@ import {count} from './warehouse-presentation.js';
  * @param {!Object} options Controller dependencies.
  * @return {!Object} Public controller actions and presentation.
  */
-export function createWarehouseMutationController({w, modal, selectedFurniture, currentRoom, refresh, selectedBottleIds, state, refreshFurnitureModal, rememberWallScroll, render}) {
+export function createWarehouseMutationController({w, modal, selectedFurniture, currentRoom, refresh, selectedBottleIds, state, rememberWallScroll, render}) {
   /**
    * Requests confirmation when assigning the selected bottles would require more shelf capacity.
    *
@@ -142,7 +142,6 @@ export function createWarehouseMutationController({w, modal, selectedFurniture, 
       modal.closeModal();
       if (form.dataset.bottleBulk === 'true') state.warehouseSelectedBottleIds = [];
       await refresh();
-      refreshFurnitureModal(); // refresh a suspended furniture manager after shelf capacity edits
       toast(form.dataset.endpoint.endsWith('/copy') ?
         t("warehouse.furniture.copiedWithoutAssignments") :
         t("warehouse.storage.saved"));

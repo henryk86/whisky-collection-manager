@@ -2,6 +2,7 @@
  * Pure function: changing tasting notes never alters room or shelf assignments.
  */
 import {displayPhotoPath} from './photo-images.js';
+import {displayedTastingRating} from './tasting-records.js';
 /**
  * Computes warehouse bottle entries from the current collection state.
  * projection.
@@ -10,8 +11,9 @@ import {displayPhotoPath} from './photo-images.js';
  * @return {*} Physical-bottle descriptors projected from collection bottlings for warehouse display.
  */
 export function projectedWarehouseBottles(collection) {
-  return (collection?.bottlings || []).flatMap(bottling =>
-    (bottling.bottles || []).map(bottle => ({
+  return (collection?.bottlings || []).flatMap(bottling => {
+    const rating = displayedTastingRating(bottling);
+    return (bottling.bottles || []).map(bottle => ({
       id: bottle.id,
       bottlingId: bottling.id,
       name: bottling.fullName ?? bottling.name,
@@ -21,9 +23,19 @@ export function projectedWarehouseBottles(collection) {
       ageYears: bottling.ageYears ?? null,
       releaseYear: bottling.releaseYear ?? null,
       caskType: bottling.caskType || null,
+      abv: bottling.abv ?? null,
+      rating,
+      purchaseDate: bottle.purchaseDate ?? null,
+      openedAt: bottle.openedAt ?? null,
+      emptiedAt: bottle.emptiedAt ?? null,
+      purchasePrice: bottle.purchasePrice ?? null,
+      currency: bottle.currency ?? null,
+      merchant: bottle.merchant ?? null,
+      comment: bottle.comment ?? null,
       volumeMl: bottle.volumeMl ?? bottling.volumeMl ?? null,
       photoPath: displayPhotoPath(bottle.photos?.find(entry => typeof entry?.path === 'string' && entry.path)) || null,
-    })));
+    }));
+  });
 }
 
 /**

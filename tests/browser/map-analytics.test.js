@@ -363,6 +363,7 @@ test(
       await open();
       await page.locator('[data-act="toggle-menu"]').click();
       await page.locator('#site-drawer [data-act="goto-map"]').click();
+      await page.locator('#map-site-select option').nth(1).waitFor({state: 'attached'});
       assert.equal(await page.locator('#map-site-select option').count(), 2);
       const zoomOut = page.getByRole('button', {name: 'Karte verkleinern'});
       for (let i = 0; i < 12 && await page.locator('.map-marker-cluster').count() === 0; i++) await zoomOut.click();
@@ -818,6 +819,7 @@ test(
       for (const section of ['inventory', 'origins', 'profile', 'finance',
         'timeline', 'quality']) {
         await page.locator(`.section-nav-item[data-section="${section}"]`).click();
+        await page.locator(`.section-nav-item.active[data-section="${section}"]`).waitFor();
         assert.equal(await page.locator('.analytics-section-title').count(), 1);
         assert.equal(await page.locator('[data-analytics-filter="distillery"]').inputValue(), site.id);
       }
@@ -834,6 +836,7 @@ test(
       if (!domOnly) {
         await page.locator('[data-analytics-filter="country"]').selectOption('Schottland');
         await page.reload();
+        await page.locator('.analytics-page').waitFor();
         assert.equal(await page.locator('[data-analytics-filter="country"]').inputValue(), 'Schottland');
       }
       // A content-rich analytics page must not leave excessive whitespace
@@ -842,6 +845,7 @@ test(
       // padding.
       await page.setViewportSize({width: 1366, height: 500});
       await page.locator('.section-nav-item[data-section="profile"]').click();
+      await page.locator('.section-nav-item.active[data-section="profile"]').waitFor();
       const footerGap = await page.evaluate(() => {
         const content = document.querySelector('.analytics-page').getBoundingClientRect();
         const footer = document.querySelector('.site-footer').getBoundingClientRect();
@@ -875,6 +879,7 @@ test(
       await open();
       await page.locator(`[data-act="open"][data-id="${result.data.bottling.id}"]`).first().click();
       await page.locator('[data-act="bottling-map"]').click();
+      await page.locator('.map-related-site').nth(1).waitFor();
       assert.equal(await page.locator('.map-related-site').count(), 2);
       assert.match(await page.locator('.map-related-bottling').innerText(), /Map Focus Blend/);
       assert.equal(await page.locator('.map-related-site').first().getAttribute('data-map-focus') != null, true);
@@ -913,6 +918,7 @@ test(
       await page.setViewportSize({width: 390, height: 844});
       await open();
       await page.locator(`.whisky-card[data-id="${created.data.bottling.id}"]`).click();
+      await page.locator('.detail-page-head').waitFor();
       const detail = await page.evaluate(() => {
         const heading = document.querySelector('.detail-page-head');
         const title = heading.querySelector('h2').getBoundingClientRect();
@@ -952,6 +958,7 @@ test(
       await page.locator('header [data-act="toggle-menu"]').click();
       await page.locator('#site-drawer [data-act="goto-analysis"]').click();
       await page.locator('[data-section-switch="analytics"]').selectOption('quality');
+      await page.locator('.section-nav-item.active[data-section="quality"]').waitFor({state: 'attached'});
       assert.equal(await page.locator('.analytics-section-title').innerText(), 'Datenqualität');
       assert.equal(await page.locator('[data-section-switch="analytics"]').inputValue(), 'quality');
       assert.equal(
@@ -960,6 +967,7 @@ test(
         'desktop navigation is hidden in the mobile layout'
       );
       await page.locator('[data-section-switch="analytics"]').selectOption('timeline');
+      await page.locator('.section-nav-item.active[data-section="timeline"]').waitFor({state: 'attached'});
       // The date input is inset inside the 44px bordered control. Compare the
       // visible controls, not the inner input (which is 42px by design).
       const periodGeometry = await page.evaluate(() => [document.querySelector('#analytics-period'), ...document.querySelectorAll('.analytics-date-control'),].map(el => {

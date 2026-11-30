@@ -61,6 +61,7 @@ export function renderWarehouseSelectionPanel(model, {isolate = false, compact =
           summary: summary,
         });
       return renderTemplate('warehouseBulkItem', {
+        itemId: String(furniture.id ?? ''),
         content: !layoutOnly && selected ? ' is-selected' : '',
         warehouseFurnitureId: current && layoutOnly ? ' is-current' : '',
         isolate: isolate && !visible ? ' is-hidden' : '',

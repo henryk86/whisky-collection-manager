@@ -94,18 +94,18 @@ export function createWarehouseFurnitureSelection({state, currentRoom, mountCont
    */
   function syncBulkControls(room = currentRoom()) {
     const count = selectedFurniture(room).length;
-    const label = document.querySelector('.warehouse-bulk-count');
-    if (label) label.textContent = t("warehouse.selection.count", {selected: count, total: room?.furniture.length ?? 0});
-    const edit = /** @type {HTMLButtonElement} */ (document.querySelector('.warehouse-bulk-edit-btn'));
-    if (edit) {
-      edit.disabled = count === 0; edit.textContent = t("warehouse.bulk.editAction", {count});
-    }
-    const remove = /** @type {HTMLButtonElement} */ (document.querySelector('.warehouse-bulk-delete-btn'));
-    if (remove) {
-      remove.disabled = count === 0; remove.textContent = t("warehouse.bulk.deleteAction", {count});
-    }
-    const clear = /** @type {HTMLButtonElement} */ (document.querySelector('.warehouse-bulk-clear-btn'));
-    if (clear) clear.disabled = count === 0;
+    document.querySelectorAll('.warehouse-bulk-count').forEach(label => {
+      label.textContent = t('warehouse.selection.count', {selected: count, total: room?.furniture.length ?? 0});
+    });
+    document.querySelectorAll('.warehouse-bulk-edit-btn').forEach((/** @type {HTMLButtonElement} */ edit) => {
+      edit.disabled = count === 0; edit.textContent = t('warehouse.bulk.editAction', {count});
+    });
+    document.querySelectorAll('.warehouse-bulk-delete-btn').forEach((/** @type {HTMLButtonElement} */ remove) => {
+      remove.disabled = count === 0; remove.textContent = t('warehouse.bulk.deleteAction', {count});
+    });
+    document.querySelectorAll('.warehouse-bulk-clear-btn').forEach((/** @type {HTMLButtonElement} */ clear) => {
+      clear.disabled = count === 0;
+    });
     const selected = new Set(selectedFurniture(room));
     document.querySelectorAll('.warehouse-bulk-pick').forEach((/** @type {HTMLElement} */ button) => {
       const pressed = selected.has(button.dataset.id);

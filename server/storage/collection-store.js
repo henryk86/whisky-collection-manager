@@ -7,6 +7,8 @@ import crypto from 'node:crypto';
 import {DATA_DIR, IMAGE_DIR, DOCUMENT_DIR, BACKUP_DIR, DATA_FILE}
   from './paths.js';
 import {validate} from '../domain/validation.js';
+import {collectionTags} from '../../shared/collection-tags.js';
+import {DEFAULT_PHOTO_DISPLAY_MAX_SIDE} from '../../shared/photo-images.js';
 import {fail} from '../domain/errors.js';
 import {PublishedWriteError, ensureDurableDirectory, syncFile, syncDirectory, writeDurableFile} from '../../shared/durable-files.js';
 import {trackMutation} from '../domain/mutation-tracker.js';
@@ -147,6 +149,43 @@ export function read() {
 }
 
 /**
+ * Reads just the selected release and referenced catalog entries from the
+ * validated in-process store. No unrelated collection records are cloned.
+ * @param {string} id Bottling identifier.
+ * @return {?Object} Independent detail snapshot, or null if absent.
+ */
+export function readBottlingProjection(id) {
+  loadCurrent();
+  const bottling = cached.bottlings.find(entry => entry.id === id);
+  if (!bottling) return null;
+  const ids = new Set(bottling.distilleryIds || (bottling.distilleryId ? [bottling.distilleryId] : []));
+  return structuredClone({bottling, distilleries: cached.distilleries.filter(entry => ids.has(entry.id)), settings: {
+    photoAutomation: cached.settings?.photoAutomation,
+    photoMaxSide: cached.settings?.photoMaxSide,
+    photoDisplayMaxSide: cached.settings?.photoDisplayMaxSide,
+  }});
+}
+
+/**
+ * Returns only physical bottle identifiers for a selected release.
+ * @param {string} id Bottling identifier.
+ * @return {string[]|null} Independent identifiers or null for an unknown release.
+ */
+export function readBottlingBottleIds(id) {
+  loadCurrent();
+  return cached.bottlings.find(entry => entry.id === id)?.bottles.map(bottle => bottle.id) ?? null;
+}
+
+/**
+ * Reads only the display size preference without cloning the whole collection.
+ * @return {number} Configured display size or its default.
+ */
+export function readPhotoDisplayMaxSide() {
+  loadCurrent();
+  return cached.settings?.photoDisplayMaxSide ?? DEFAULT_PHOTO_DISPLAY_MAX_SIDE;
+}
+
+/**
  * Validates and commits the changed collection documents.
  * Uses atomic file publication and a durable redo journal for multi-file changes; refreshes cache and revision only on success.
  *
@@ -213,4 +252,41 @@ export function runExclusive(task) {
   const work = queue.then(() => {loadCurrent(); return task();});
   queue = work.catch(() => {});
   return work;
+}
+
+/**
+ * Reads the settings catalog and aggregate tag counts without inventory details.
+ * @return {!Object} Independent settings and reference-data projection.
+ */
+export function readSettingsProjection() {
+  loadCurrent();
+  return structuredClone({settings: cached.settings, distilleries: cached.distilleries, tags: collectionTags(cached)});
+}
+
+/**
+ * Reads geographic facts and physical bottle counts without private bottle details.
+ * @return {!Object} Independent map projection.
+ */
+export function readMapProjection() {
+  loadCurrent();
+  return structuredClone({distilleries: cached.distilleries, bottlings: cached.bottlings.map(b => ({
+    id: b.id, name: b.name, subtitle: b.subtitle, distilleryIds: b.distilleryIds,
+    ageYears: b.ageYears, abv: b.abv, distillationYear: b.distillationYear,
+    bottlingYear: b.bottlingYear, releaseYear: b.releaseYear, bottleCount: b.bottles.length,
+  }))});
+}
+
+/**
+ * Finds an exact inventory number in the validated store, preserving leading zeroes.
+ * @param {string} number Inventory number supplied by the scanner.
+ * @return {{bottlingId:string,bottleId:string}|null} Navigation identifiers or no match.
+ */
+export function readInventoryLookup(number) {
+  loadCurrent();
+  if (!number) return null;
+  for (const bottling of cached.bottlings) {
+    const bottle = bottling.bottles.find(entry => entry.inventoryNumber === number);
+    if (bottle) return {bottlingId: bottling.id, bottleId: bottle.id};
+  }
+  return null;
 }

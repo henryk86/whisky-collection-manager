@@ -3,11 +3,19 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:img -->
-<img src="{{attr:src}}" alt="" loading="lazy">
+<img
+  src="{{attr:src}}"
+  alt=""
+  loading="lazy"
+  decoding="async">
 <!-- /wcm-template -->
 
 <!-- wcm-template:photoSvg -->
 <svg viewBox="0 0 32 60" aria-hidden="true"><rect x="12" y="2" width="8" height="13" rx="2"/><path d="M12 15C9 20 5 23 5 30v22c0 4 3 6 7 6h8c4 0 7-2 7-6V30c0-7-4-10-7-15Z"/><rect x="8" y="34" width="16" height="15" rx="2"/></svg>
+<!-- /wcm-template -->
+
+<!-- wcm-template:warehouseAssignmentPhoto -->
+<div class="warehouse-assignment-photo">{{content:photo}}</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseAssignmentBulkList -->
@@ -29,8 +37,8 @@
 <!-- wcm-template:warehouseAssignment -->
 <section class="warehouse-assignment" aria-label="{{attr:ariaLabel}}">
   <div class="warehouse-assignment-bottle">
-    <div class="warehouse-assignment-photo">{{content:photo}}</div>
-    <div class="warehouse-assignment-bottle-details"><span class="warehouse-assignment-eyebrow">{{t:warehouse.assignment.bottleLabel}}</span>
+    {{content:photoPanel}}
+    <div class="warehouse-assignment-bottle-details"><span class="warehouse-assignment-eyebrow">{{content:bottleGroupLabel}}</span>
       <strong>{{content:isBulk}}</strong>
       {{content:warehouseAssignmentBulkList}}
     </div>

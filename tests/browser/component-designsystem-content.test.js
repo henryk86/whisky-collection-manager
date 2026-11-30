@@ -2,7 +2,7 @@ import {domElements, domText, domMatches, domEqual, assertDom} from './component
 import {fixtureMarkup} from '../helpers/capture-rendering.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {panel, detailField, detailGrid, emptyState, divider, actionToolbar, documentList, documentItem} from '../../public/js/ui/content.js';
+import {panel, detailField, detailGrid, emptyState, loadingState, divider, actionToolbar, documentList, documentItem} from '../../public/js/ui/content.js';
 
 test(
   'M4: panel variants reuse the existing surface without wrapping it in a second border',
@@ -86,3 +86,11 @@ test(
     await assertDom(list, "a[download]");
   }
 );
+
+
+test('loading state uses one panel, an accessible status and a decorative indicator', async () => {
+  const content = loadingState('Seite wird geladen …');
+  assert.equal((await domElements(content, '.panel.ds-loading-state[data-ds-panel="standard"]')).length, 1);
+  await assertDom(content, '[role="status"] > span:last-child', {text: 'Seite wird geladen …'});
+  assert.equal((await domElements(content, '.ds-loading-indicator[aria-hidden="true"]')).length, 1);
+});

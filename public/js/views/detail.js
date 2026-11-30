@@ -59,7 +59,7 @@ import {
 } from '../ui/action-icons.js';
 import {glencairnRatingSymbol} from '../ui/glencairn-icon.js';
 import {flavorChart} from '../ui/flavor-profile.js';
-import {imageUrl, formatValue, formatDate} from '../ui/format.js';
+import {displayImageUrl, formatValue, formatDate} from '../ui/format.js';
 import {bottleStatusLabels, photoAccept} from '../domain/labels.js';
 
 import {startPhotoUploadStatus, uploadPhotos} from '../features/photos.js';
@@ -93,7 +93,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
           photos: composeMarkup((entry.photos || []).map(photo =>
             renderTemplate('photoTile', {
               id: photo.id,
-              imageUrl: imageUrl(displayPhotoPath(photo)),
+              imageUrl: displayImageUrl(displayPhotoPath(photo), 'thumb'),
               bottleWithNumber: t(
                 "detail.photos.bottleWithNumber",
                 {
@@ -128,7 +128,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
         id: entry.id,
         openPhoto: firstPhoto ? renderTemplate('openPhoto', {
           id: entry.id,
-          imageUrl: imageUrl(displayPhotoPath(firstPhoto)),
+          imageUrl: displayImageUrl(displayPhotoPath(firstPhoto)),
           bottleWithNumber: t(
             'detail.photos.bottleWithNumber',
             {
@@ -208,8 +208,8 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
                 storageShelfId: storageShelfId,
                 id: entry.id,
                 storageName: storageName,
-              }) : storageName,
-            valueHtml: Boolean(storageShelfId),
+              }) : state.detailResource?.bottling?.id === state.selected && state.detailStorageStatus === 'error' ? composeMarkup(storageName, ' ', actionButton({label: t('ui.errors.retry'), action: 'retry-detail-storage', size: 'small'})) : storageName,
+            valueHtml: Boolean(storageShelfId) || (state.detailResource?.bottling?.id === state.selected && state.detailStorageStatus === 'error'),
           }) : '',
           entry.volumeMl != null ?
             detailField({
@@ -311,7 +311,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
       }),
       tags: directTagList(bottling.tags || [], false),
       openPhoto: cover ?
-        renderTemplate('openPhoto2', {imageUrl: imageUrl(cover), }) : renderTemplate('heroPhoto'),
+        renderTemplate('openPhoto2', {imageUrl: displayImageUrl(cover), }) : renderTemplate('heroPhoto'),
       panel: panel({
         content: composeMarkup(
           "\n    ",
@@ -436,7 +436,8 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
       input.disabled = true;
       const progress = startPhotoUploadStatus(files.length);
       try {
-        const result = await action(() => uploadPhotos(input.dataset.bottlePhotos, files, {...state.collection.settings?.photoAutomation, maxSide: state.collection.settings?.photoMaxSide, displayMaxSide: state.collection.settings?.photoDisplayMaxSide}, progress.report), {scope: 'collection'});
+        const settings = state.detailResource?.bottling?.id === state.selected ? state.detailResource.settings : state.collection?.settings;
+        const result = await action(() => uploadPhotos(input.dataset.bottlePhotos, files, {...settings?.photoAutomation, maxSide: settings?.photoMaxSide, displayMaxSide: settings?.photoDisplayMaxSide}, progress.report), {scope: 'collection'});
         if (result.ok) toast(result.value ? t('settings.photoAutomation.failed', {count: result.value}) :
           t("detail.notifications.photosSaved", {count: files.length}), Boolean(result.value));
         return result.ok;
