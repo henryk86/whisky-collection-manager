@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.6 - 2026-11-30
+
+- fix: reuse default bottle silhouette for photo loading
+- test: isolate startup migrations from running server processes
+- ci: use version-matched Playwright containers for browser tests
+
 ## 1.19.5 - 2026-11-30
 
 - fix: stabilize cover geometry and preserve navigation shell
