@@ -246,10 +246,10 @@ test(
   async () => {
     await session(async ({base, page, open}) => {
       const created = await seed(base, 'CUT-FIT');
-      const png =
-        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/fG8AAAAASUVORK5CYII=';
-      const photo = (await requestJson(base, `/api/bottles/${created.bottle.id}/photos`, 'POST', {image: png})).data;
-      await requestJson(base, `/api/bottles/${created.bottle.id}/photos/${photo.id}/cutout`, 'PUT', {image: png});
+      const original = 'data:image/png;base64,' + fs.readFileSync(new URL('../fixtures/photo-import-reference.png', import.meta.url)).toString('base64');
+      const transparent = 'data:image/png;base64,' + fs.readFileSync(new URL('../fixtures/photo-cutout-transparent.png', import.meta.url)).toString('base64');
+      const photo = (await requestJson(base, `/api/bottles/${created.bottle.id}/photos`, 'POST', {image: original})).data;
+      await requestJson(base, `/api/bottles/${created.bottle.id}/photos/${photo.id}/cutout`, 'PUT', {image: transparent});
       await open();
       await page.locator(`.whisky-card[data-id="${created.bottling.id}"]`).first().click();
       await page.locator(`[data-act="photo-editor-open"][data-photo-id="${photo.id}"]`).click();
@@ -345,11 +345,11 @@ test(
     await session(async ({base, page, open}) => {
       const created = await seed(base, 'CUT-001');
       const bottleId = created.bottle.id;
-      const png =
-        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/fG8AAAAASUVORK5CYII=';
-      const photo = (await requestJson(base, `/api/bottles/${bottleId}/photos`, 'POST', {image: png})).data;
+      const original = 'data:image/png;base64,' + fs.readFileSync(new URL('../fixtures/photo-import-reference.png', import.meta.url)).toString('base64');
+      const transparent = 'data:image/png;base64,' + fs.readFileSync(new URL('../fixtures/photo-cutout-transparent.png', import.meta.url)).toString('base64');
+      const photo = (await requestJson(base, `/api/bottles/${bottleId}/photos`, 'POST', {image: original})).data;
       const url = `/api/bottles/${bottleId}/photos/${photo.id}/cutout`;
-      const cutout = (await requestJson(base, url, 'PUT', {image: png})).data;
+      const cutout = (await requestJson(base, url, 'PUT', {image: transparent})).data;
       await open();
       await page.locator(`.whisky-card[data-id="${created.bottling.id}"]`).first().click();
       await page.locator(`[data-act="photo-editor-open"][data-photo-id="${photo.id}"]`).waitFor();
