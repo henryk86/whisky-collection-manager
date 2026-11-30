@@ -141,3 +141,40 @@ test('expanded planner captures use their measured full viewport height',
       rmSync(directory, {recursive: true, force: true});
     }
   });
+
+test('full-page captures validate coverage and detect changes only at the bottom', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'wcm-full-page-'));
+  try {
+    const pageId = 'settings__390__light';
+    const width = 390, height = 3300;
+    const pixels = Buffer.alloc(width * height * 3, 100);
+    const geometry = {overflow: 0, captureHeight: height, documentHeight: height};
+    const geometryPath = path.join(directory, `${pageId}.json`);
+    const imagePath = path.join(directory, `${pageId}.png`);
+    writeFileSync(path.join(directory, 'report.json'), JSON.stringify({
+      ...report, failed: 0, results: [{id: pageId}],
+    }));
+    writeFileSync(geometryPath, JSON.stringify(geometry));
+    writeFileSync(imagePath, encodeRGB(width, height, pixels));
+    const before = loadCaptures(directory);
+    // 60 changed pixels exceed the original viewport noise budget (42.9),
+    // but would be ignored by a budget calculated from the entire page.
+    pixels.fill(200, pixels.length - 60 * 3);
+    writeFileSync(imagePath, encodeRGB(width, height, pixels));
+    const after = loadCaptures(directory);
+    const changes = compareCaptures(before, after, path.join(directory, 'review'));
+    assert.equal(changes.length, 1);
+    assert.equal(changes[0].geometryChanged, false);
+    assert.equal(changes[0].kind, 'changed');
+    writeFileSync(geometryPath, JSON.stringify({...geometry, documentHeight: height + 1}));
+    assert.throws(() => loadCaptures(directory), /Invalid full-page capture coverage/);
+    writeFileSync(geometryPath, JSON.stringify(geometry));
+    writeFileSync(imagePath, encodeRGB(width, 1100, Buffer.alloc(width * 1100 * 3)));
+    assert.throws(() => loadCaptures(directory), /Invalid capture dimensions/);
+    // Legacy base captures must remain readable during rollout.
+    writeFileSync(geometryPath, JSON.stringify({overflow: 0}));
+    assert.equal(loadCaptures(directory).entries.size, 1);
+  } finally {
+    rmSync(directory, {recursive: true, force: true});
+  }
+});

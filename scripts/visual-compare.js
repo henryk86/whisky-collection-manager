@@ -26,7 +26,14 @@ export function loadCaptures(directory) {
     const image = readFileSync(path.join(directory, `${id}.png`));
     const geometry = JSON.parse(readFileSync(path.join(directory, `${id}.json`), 'utf8'));
     const decoded = decodePNG(image);
-    const expectedHeight = id.startsWith('modal-flight-expanded__') ? geometry.captureHeight : 1100;
+    const expandedModal = id.startsWith('modal-flight-expanded__');
+    const fullPage = geometry.documentHeight !== undefined;
+    const expectedHeight = fullPage || expandedModal ? geometry.captureHeight : 1100;
+    if (fullPage && (id.startsWith('modal-') || !Number.isInteger(geometry.documentHeight) ||
+      geometry.documentHeight < 1 || geometry.documentHeight > 20000 ||
+      expectedHeight !== Math.max(1100, geometry.documentHeight))) {
+      throw new Error(`Invalid full-page capture coverage: ${id}`);
+    }
     if (decoded.width !== Number(id.split('__')[1]) || !Number.isInteger(expectedHeight) || expectedHeight < 1100 ||
       decoded.height !== expectedHeight ||
       !Number.isFinite(geometry.overflow)) {
@@ -65,7 +72,7 @@ function fingerprint(entry) {
  */
 function isRenderingNoise(difference) {
   const [aw, ah, bw, bh] = difference.dimensions;
-  if (aw !== bw || ah !== bh || difference.changed > aw * ah * 0.0001) {
+  if (aw !== bw || ah !== bh || difference.changed > aw * Math.min(ah, 1100) * 0.0001) {
     return false;
   }
   return true;
@@ -137,7 +144,7 @@ function htmlReport(changes, output, ignored) {
     return `<section><h2>${id} (${kind}, ${percent ?? '-'}%)</h2>` + `${geometry}<article>${images}</article></section>`;
   }).join('');
   const style = 'body{font:16px sans-serif;margin:24px}article{display:grid;' +
-    'grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}' +
+    'grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start;max-height:80vh;overflow:auto}' +
     'img{width:100%;border:1px solid #aaa}section{margin-bottom:32px}';
   writeFileSync(path.join(output, 'index.html'), '<!doctype html>' + '<meta charset="utf-8"><title>Visual comparison</title>' +
     `<style>${style}</style><h1>${changes.length} visual changes</h1>` +

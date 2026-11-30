@@ -350,6 +350,31 @@ async function settleCapture() {
 }
 
 /**
+ * Prepares a full-document capture without enlarging the layout viewport.
+ * Lazy images must be loaded even when their rows are below the fold.
+ * @param {number} width Current viewport width in CSS pixels.
+ * @return {Promise<{captureHeight: number, documentHeight: number}>} Measured document extent.
+ */
+async function fullPageGeometry(width) {
+  await evaluate(`(async()=>{
+    scrollTo(0, 0);
+    for (const image of document.querySelectorAll('img[loading="lazy"]')) {
+      if (image.getClientRects().length) image.loading = 'eager';
+    }
+    await Promise.all([...document.images].filter(image => image.getClientRects().length)
+      .map(image => image.decode().catch(() => {})));
+  })()`);
+  await settleCapture();
+  const geometry = await evaluate(`({width:innerWidth,height:innerHeight,
+    scrollY,documentHeight:document.scrollingElement.scrollHeight})`);
+  if (geometry.width !== width || geometry.height !== 1100 || geometry.scrollY !== 0 ||
+      !Number.isInteger(geometry.documentHeight) || geometry.documentHeight > 20000) {
+    throw new Error('Invalid full-page capture geometry: ' + JSON.stringify(geometry));
+  }
+  return {captureHeight: Math.max(1100, geometry.documentHeight), documentHeight: geometry.documentHeight};
+}
+
+/**
  * Measures the backdrop and its brightest possible composited RGB values.
  * @return {Promise<{dialog: number[], maximum: number[]}>} Viewport-relative dialog and backdrop colour bounds.
  */
@@ -695,24 +720,34 @@ try {
           await settleCapture();
           if (collectionFilterScenario) {
             await checkCollectionFilterLayout();
-            if (width <= 390) {
-              await evaluate(`document.querySelector('.collection-filter-primary').scrollIntoView({block: 'start'})`);
-              await settleCapture();
-            }
           }
           let captureHeight = 1100;
           if (name === 'modal-flight-expanded') {
             captureHeight = await fitFlightPlanner(width);
           }
+          const fullPage = !name.startsWith('modal-') ? await fullPageGeometry(width) : null;
+          if (fullPage) captureHeight = fullPage.captureHeight;
           const currentGeometry = JSON.parse(await evaluate(geometryExpression()));
+          if (fullPage) Object.assign(currentGeometry, fullPage);
           if (name === 'modal-flight-expanded') {
             currentGeometry.captureHeight = captureHeight;
           }
           const backdrop = name === 'modal-flight-expanded' ? await expandedBackdrop() : null;
           const image = Buffer.from(
-            (await command('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false})).data,
+            (await command('Page.captureScreenshot', {
+              format: 'png', captureBeyondViewport: Boolean(fullPage),
+              ...(fullPage ? {clip: {x: 0, y: 0, width, height: captureHeight, scale: 1}} : {}),
+            })).data,
             'base64'
           );
+          if (image.readUInt32BE(16) !== width || image.readUInt32BE(20) !== captureHeight) {
+            throw new Error('Screenshot dimensions do not cover the requested capture area');
+          }
+          if (fullPage) {
+            const stable = await evaluate(`innerWidth === ${width} && innerHeight === 1100 &&
+              scrollY === 0 && document.scrollingElement.scrollHeight === ${fullPage.documentHeight}`);
+            if (!stable) throw new Error('Document geometry changed during full-page capture');
+          }
           if (backdrop) {
             try {assertModalBackdrop(image, width, captureHeight, backdrop.dialog, backdrop.maximum);}
             catch (error) {
