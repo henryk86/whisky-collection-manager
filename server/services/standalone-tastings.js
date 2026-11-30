@@ -89,11 +89,12 @@ export function update(id, input, expected) {
  * Clears the standalone tastings state.
  *
  * @param {string} id Identifier used to select the relevant record.
+ * @param {string=} expected Validator captured before deletion.
  * @return {!Promise<!Object>} Success confirmation after removing the standalone tasting.
  */
-export function remove(id) {
+export function remove(id, expected) {
   return change(collection => {
-    find(collection, id);
+    requireEditRevision(find(collection, id), expected);
     collection.externalTastings.splice(collection.externalTastings.findIndex(x => x.id === id), 1);
     detachTastings(collection, [id]);
     return {ok: true};

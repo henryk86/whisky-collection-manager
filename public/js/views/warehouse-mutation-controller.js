@@ -71,10 +71,12 @@ export function createWarehouseMutationController({w, modal, selectedFurniture, 
     }
     /** @type {Record<string, FormDataEntryValue|number|boolean|null|string[]|Array<{from: number, to: number, front: string, doorLeaves: number|null, glassFrame: boolean|null}>>} */
     let data = Object.fromEntries(new FormData(form).entries());
+    let assignmentCondition = {};
     if (form.classList.contains('warehouse-assignment-form')) {
       try {
-        const ids = form.dataset.bottleBulk === 'true' ? selectedBottleIds() :
-          [decodeURIComponent(form.dataset.endpoint.split('/').at(-1))];
+        const expectedAssignments = JSON.parse(form.dataset.expectedAssignments || '{}');
+        const ids = Object.keys(expectedAssignments);
+        if (!ids.length) throw new Error(t('errors.api.resourceChanged'));
         data = form.dataset.bottleBulk === 'true'
           ? bulkAssignmentPayload(
             ids,
@@ -83,6 +85,9 @@ export function createWarehouseMutationController({w, modal, selectedFurniture, 
             w()
           )
           : assignmentPayload(data.warehouseAssignmentMode, /** @type {HTMLSelectElement} */(form.querySelector('[data-assignment-shelf]'))?.value, w());
+        const targetRevision = data.shelfId === null ? undefined : JSON.parse(form.dataset.targetRevisions || '{}')[String(data.shelfId)];
+        if (data.shelfId !== null) editCondition(targetRevision);
+        assignmentCondition = {expectedAssignments, targetRevision};
         const approval = await approveCapacityIncrease(ids, data.shelfId);
         if (approval === null) return; // User declined; keep the form and selections.
         Object.assign(data, approval);
@@ -121,7 +126,7 @@ export function createWarehouseMutationController({w, modal, selectedFurniture, 
     if ('shelfId' in data) data.shelfId = data.shelfId || null;
     if (form.querySelector('[name="withShelves"]')) data.withShelves = /** @type {HTMLInputElement} */ (form.querySelector('[name="withShelves"]')).checked;
     try {
-      const result = await request(form.dataset.endpoint, {method: form.dataset.method, body: JSON.stringify(data), ...(form.dataset.method === 'PATCH' ? {headers: editCondition(form.dataset.editRevision)} : {})});
+      const result = await request(form.dataset.endpoint, {method: form.dataset.method, body: JSON.stringify({...data, ...assignmentCondition}), ...(form.dataset.method === 'PATCH' ? {headers: editCondition(form.dataset.editRevision)} : {})});
       if (form.dataset.newFurniture === 'true' && result?.id) {
         // Keep the current room-plan tab and select the newly placed unit.
         // Its shelf manager can then be opened from the plan without routing.
@@ -160,7 +165,13 @@ export function createWarehouseMutationController({w, modal, selectedFurniture, 
   async function relocateBottle(bottleId, shelfId) {
     const ids = Array.isArray(bottleId) ? bottleId : [bottleId];
     let approval;
-    try {approval = await approveCapacityIncrease(ids, shelfId);}
+    const snapshot = w();
+    const expectedAssignments = Object.fromEntries(ids.map(id => [id, snapshot.assignments?.[id] ?? null]));
+    const targetRevision = snapshot.rooms.flatMap(room => room.furniture.flatMap(furniture => furniture.shelves)).find(shelf => shelf.id === shelfId)?.deleteRevision;
+    try {
+      if (shelfId != null) editCondition(targetRevision);
+      approval = await approveCapacityIncrease(ids, shelfId);
+    }
     catch (error) {toast(error.message, true); return;}
     if (approval === null) return; // Capacity stays unchanged when cancelled.
     // This action rebuilds the warehouse page after the API responds.
@@ -173,14 +184,14 @@ export function createWarehouseMutationController({w, modal, selectedFurniture, 
           method: 'POST',
           body: JSON.stringify({
             ...bulkAssignmentPayload(bottleId, 'shelf', shelfId, w()),
-            ...approval,
+            ...approval, expectedAssignments, targetRevision,
           }),
         });
         state.warehouseSelectedBottleIds = [];
       } else {
         const id = Array.isArray(bottleId) ? bottleId[0] : bottleId;
         await request(`/api/warehouse/bottles/${encodeURIComponent(id)}`, {
-          method: 'PUT', body: JSON.stringify({shelfId, ...approval}),
+          method: 'PUT', body: JSON.stringify({shelfId, ...approval, expectedAssignments, targetRevision}),
         });
       }
       await refresh();

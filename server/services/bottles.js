@@ -1,4 +1,4 @@
-import {requireEditRevision} from '../domain/edit-revision.js';
+import {requireEditRevision, requireDeleteRevision} from '../domain/edit-revision.js';
 import {PublishedWriteError} from '../../shared/durable-files.js';
 import {read, change} from '../storage/collection-store.js';
 import {saveImage, deleteImage, validateImageData} from '../storage/photos.js';
@@ -91,11 +91,13 @@ export function updateBottle(id, input, expected) {
  * Clears bottle for bottles.
  *
  * @param {string} id Identifier used to select the relevant record.
+ * @param {string=} expected Validator captured before deletion.
  * @return {!Promise<!Object>} Confirmation of deletion of the physical bottle.
  */
-export function deleteBottle(id) {
+export function deleteBottle(id, expected) {
   return change(collection => {
     const {bottling, bottle} = requireBottle(collection, id);
+    requireDeleteRevision(bottle, expected);
     bottling.bottles.splice(bottling.bottles.indexOf(bottle), 1);
     // Keep files on disk, as before; old backups may still reference these
     // photos.
@@ -173,15 +175,17 @@ export async function reorderPhotos(bottleId, input) {
  *
  * @param {string} bottleId Identifier of the physical bottle.
  * @param {string} photoId Identifier of the photo.
+ * @param {string=} expected Validator captured before deletion.
  * @return {!Promise<!Object>} Success confirmation after removing the photo and its stored image.
  */
-export async function removePhoto(bottleId, photoId) {
+export async function removePhoto(bottleId, photoId, expected) {
   const removed = await change(collection => {
     const {bottle} = requireBottle(collection, bottleId);
     const index = (bottle.photos || []).findIndex(photo => photo.id === photoId);
     if (index < 0) {
       throw fail('Foto nicht gefunden', 404, "api.errors.photoNotFound");
     }
+    requireDeleteRevision(bottle, expected);
     const [photo] = bottle.photos.splice(index, 1);
     bottle.updatedAt = now();
     return photo;
@@ -480,13 +484,15 @@ export function previewPdf(bottleId, fileId) {
  *
  * @param {string} bottleId Identifier of the physical bottle.
  * @param {string} fileId Identifier of the attachment to remove from the bottle and storage.
+ * @param {string=} expected Validator captured before deletion.
  * @return {!Promise<!Object>} Success confirmation after deleting the attachment reference and stored file.
  */
-export async function removeFile(bottleId, fileId) {
+export async function removeFile(bottleId, fileId, expected) {
   const removed = await change(collection => {
     const {bottle} = requireBottle(collection, bottleId);
     const index = (bottle.files || []).findIndex(file => file.id === fileId);
     if (index < 0) throw fail('Datei nicht gefunden', 404, "api.errors.fileNotFound");
+    requireDeleteRevision(bottle, expected);
     const [file] = bottle.files.splice(index, 1);
     bottle.updatedAt = now();
     return file;

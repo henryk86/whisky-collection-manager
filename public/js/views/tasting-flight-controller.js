@@ -792,11 +792,13 @@ export function createTastingFlightController({state, selectors, shell, navigate
 
   /**
    * Removes or resets flight.
+   * @param {string} id Flight confirmed for deletion.
+   * @param {string} revision Original edit validator.
    * @return {!Promise<*>} Completion of deleting the selected flight.
    */
-  async function deleteFlight() {
+  async function deleteFlight(id, revision) {
     try {
-      await request(`/api/tasting-flights/${encodeURIComponent(state.selected)}`, {method: 'DELETE'});
+      await request(`/api/tasting-flights/${encodeURIComponent(id)}`, {method: 'DELETE', headers: editCondition(revision)});
       closeModal();
       state.page = 'tastings-home';
       await refresh('collection');

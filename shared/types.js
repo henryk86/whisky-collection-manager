@@ -24,6 +24,7 @@
  * @property {boolean} [purchaseEvidence] User-designated purchase evidence, not independently verified.
  *
  * @typedef {Object} Bottle
+ * @property {string} [deleteRevision] Read-only strong validator including attachments.
  * @property {string} [editRevision] Read-only strong validator for metadata edits.
  * @property {string[]} [tags] User labels assigned to this physical bottle.
  * @property {string} id Stable UUID, independent of the inventory number.
@@ -64,6 +65,7 @@
  * @property {string} updatedAt ISO timestamp.
  *
  * @typedef {Object} Bottling
+ * @property {string} [deleteRevision] Read-only strong validator including child records.
  * @property {string} [editRevision] Read-only strong validator for metadata edits.
  * @property {string[]} [tags] User labels assigned to this release.
  * @property {string} id

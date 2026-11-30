@@ -9,7 +9,7 @@ import {createPhotoEditorActions} from './events/photo-editor-actions.js';
 import {query, queryAll} from './ui/dom.js';
 import {destructiveFooter} from './ui/modal-layout.js';
 import {chooseLanguage, t} from './i18n/index.js';
-import {request, sessionRevision} from './api.js';
+import {request, sessionRevision, editCondition} from './api.js';
 import {toast, reportLoadFailure} from './ui/notifications.js';
 import {bindSplitButtons} from './ui/buttons.js';
 import {bindDualRanges} from './ui/dual-range.js';
@@ -96,6 +96,30 @@ export function bindEvents(
         }),
       })
     );
+  }
+
+  /**
+   * Finds the displayed physical bottle, preferring the active detail projection.
+   * @param {string} id Physical bottle identifier.
+   * @return {*} Bottle visible to the user.
+   */
+  function deletionBottle(id) {
+    const detail = state.detailResource?.bottling;
+    return (detail?.id === state.selected ? detail.bottles.find(bottle => bottle.id === id) : null) || state.collection?.bottlings.flatMap(bottling => bottling.bottles).find(bottle => bottle.id === id);
+  }
+
+  /**
+   * Opens a confirmation only when the displayed snapshot has a deletion validator.
+   * @param {*} record Record shown to the user.
+   * @param {string} title Confirmation title.
+   * @param {string} message Confirmation question.
+   * @param {function(!Object): *} task Operation with the captured condition.
+   */
+  function confirmDeletion(record, title, message, task) {
+    try {
+      const headers = editCondition(record?.deleteRevision);
+      confirmInModal(title, message, () => task(headers));
+    } catch (error) {toast(error.message, true);}
   }
 
   /**
@@ -453,14 +477,15 @@ export function bindEvents(
      * @param {*} button Button control involved in the interaction.
      * @return {*} No return value; opens a file-deletion confirmation.
      */
-    'delete-file': button => confirmInModal(
+    'delete-file': button => confirmDeletion(
+      deletionBottle(button.dataset.id),
       t("ui.confirmations.deleteAttachment"),
       t("ui.confirmations.deleteAttachmentQuestion"),
-      async () => {
+      async headers => {
         const result = await action(
           () => request(
             `/api/bottles/${encodeURIComponent(button.dataset.id)}/files/${encodeURIComponent(button.dataset.fileId)}`,
-            {method: 'DELETE'}
+            {method: 'DELETE', headers}
           ),
           {scope: 'collection'}
         );
@@ -527,14 +552,15 @@ export function bindEvents(
      * @param {*} button Button control involved in the interaction.
      * @return {*} No return value; opens a photo-deletion confirmation.
      */
-    'delete-photo': button => confirmInModal(
+    'delete-photo': button => confirmDeletion(
+      deletionBottle(button.dataset.id),
       t("ui.confirmations.deletePhoto"),
       t("ui.confirmations.deletePhotoQuestion"),
-      async () => {
+      async headers => {
         const result = await action(
           () => request(
             `/api/bottles/${encodeURIComponent(button.dataset.id)}/photos/${encodeURIComponent(button.dataset.photoId)}`,
-            {method: 'DELETE'}
+            {method: 'DELETE', headers}
           ),
           {scope: 'collection'}
         );
@@ -548,11 +574,12 @@ export function bindEvents(
      * @param {*} button Button control involved in the interaction.
      * @return {*} No return value; opens a physical-bottle deletion confirmation.
      */
-    'delete-bottle': button => confirmInModal(
+    'delete-bottle': button => confirmDeletion(
+      deletionBottle(button.dataset.id),
       t("ui.confirmations.deleteBottle"),
       t("ui.confirmations.deleteBottleQuestion"),
-      async () => {
-        const result = await action(() => request(`/api/bottles/${encodeURIComponent(button.dataset.id)}`, {method: 'DELETE'}));
+      async headers => {
+        const result = await action(() => request(`/api/bottles/${encodeURIComponent(button.dataset.id)}`, {method: 'DELETE', headers}));
         if (result.ok) toast(t("ui.confirmations.bottleDeleted"));
         return result;
       }
@@ -561,18 +588,23 @@ export function bindEvents(
      * Handles the delete bottling interaction.
      * @return {*} No return value; opens a bottling-deletion confirmation.
      */
-    'delete-bottling': () => confirmInModal(
-      t("ui.confirmations.deleteBottling"),
-      t("ui.confirmations.deleteBottlingQuestion"),
-      async () => {
-        const result = await action(() => request(`/api/bottlings/${encodeURIComponent(state.selected)}`, {method: 'DELETE'}));
-        if (result.ok) {
-          navigate('home', null, {replace: true});
-          toast(t("ui.confirmations.bottlingDeleted"));
+    'delete-bottling': () => {
+      const id = state.selected;
+      const record = state.detailResource?.bottling?.id === id ? state.detailResource.bottling : state.collection?.bottlings.find(bottling => bottling.id === id);
+      return confirmDeletion(
+        record,
+        t("ui.confirmations.deleteBottling"),
+        t("ui.confirmations.deleteBottlingQuestion"),
+        async headers => {
+          const result = await action(() => request(`/api/bottlings/${encodeURIComponent(id)}`, {method: 'DELETE', headers}));
+          if (result.ok) {
+            navigate('home', null, {replace: true});
+            toast(t("ui.confirmations.bottlingDeleted"));
+          }
+          return result;
         }
-        return result;
-      }
-    ),
+      );
+    },
     /**
      * Starts the JSON import flow.
      * @return {*} Delegated completion or result; the event dispatcher does not consume the value.

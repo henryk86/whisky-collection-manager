@@ -124,11 +124,13 @@ export function update(id, body, expected) {
  * Clears the tasting flights state.
  *
  * @param {string} id Identifier used to select the relevant record.
+ * @param {string=} expected Validator captured before deletion.
  * @return {!Promise<!Object>} Success confirmation after removing the flight without deleting its tastings.
  */
-export function remove(id) {
+export function remove(id, expected) {
   return change(collection => {
     const flight = find(collection, id);
+    requireEditRevision(flight, expected);
     collection.tastingFlights.splice(collection.tastingFlights.indexOf(flight), 1);
     return {ok: true}; // Never delete tasting records.
   });

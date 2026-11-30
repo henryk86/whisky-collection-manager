@@ -4,7 +4,7 @@ import {t} from '../i18n/index.js';
 
 import {toast} from '../ui/notifications.js';
 import {imageData} from '../features/photos.js';
-import {request} from '../api.js';
+import {request, editCondition} from '../api.js';
 
 import {findFurniture} from './warehouse-presentation.js';
 import {loadTemplates} from '../ui/templates.js';
@@ -90,11 +90,12 @@ export function createWarehousePhotoController({w, modal, refresh}) {
    * @return {!Promise<*>} Completion of deleting the furniture photo and refreshing its manager.
    */
   async function deleteFurniturePhoto(id, photoId) {
+    const revision = findFurniture(w(), id)?.furniture.deleteRevision;
     if (!await modal.confirm(t('warehouse.photos.remove'), t('warehouse.photos.removeConfirm'), t('common.actions.remove'))) return;
     try {
       await request(
         `/api/warehouse/furniture/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}`,
-        {method: 'DELETE'}
+        {method: 'DELETE', headers: editCondition(revision)}
       );
       await refresh();
     } catch (error) {toast(error.message, true);}

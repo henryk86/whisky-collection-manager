@@ -57,3 +57,17 @@ Die PR-CI vergleicht frische Aufnahmen des tatsächlichen Zielbranch-Commits und
 5. Fehlende Prüfungen und Risiken bei Bedarf im Review oder in den Testunterlagen festhalten. Die PR-Beschreibung darf leer bleiben; CI-Ergebnisse nicht mit manueller Hardwarefreigabe verwechseln.
 
 Für Laufzeitmessungen auf dem Raspberry Pi getrennte Testdaten und wiederholte GET-/ETag-Anfragen benutzen; Schreibtests niemals unbeabsichtigt gegen erhaltenswerte Daten ausführen.
+
+
+## Erweiterte Qualitätssicherung
+
+| Prüfung | Start | Umfang |
+| --- | --- | --- |
+| Mehrgeräte-/Mehrbenutzerkonflikte | `npm test`, `npm run test:browser` | Unabhängige authentifizierte API-Sitzungen und zwei getrennte Browser-Kontexte; veraltete Löschbestätigungen, konkurrierende Einzel-/Sammelzuordnungen, Zielbelegung, Entwurfserhalt und Logout-Isolation. Im lokalen DOM-only-Modus werden die UI-Rennen ohne Anmeldung ausgeführt. |
+| Funktionale WebKit-Suite | `npm run test:browser:webkit` | Zehn explizite funktionale Testdateien zusätzlich zu den Performance-Verträgen; Bestandteil des Pflichtstatus `test`. Native Engine, keine Chromium-Ersatzprüfung. |
+| Automatisierte Barrierefreiheit | `npm run test:a11y` | axe-core 4.10.3, WCAG 2.x A/AA-Regeln, sechs Ansichten/Dialoge × zwei Themes × zwei Viewportbreiten. Alle Verstöße führen zum Fehler, `incomplete` bleibt im Bericht für manuelle Prüfung. |
+| Dauerlauf | `npm run test:soak` | 100 Navigations-, Editor- und Schreibzyklen; erzwungene GC vor Stichproben, Server-Heap/External/RSS sowie Browser-Heap, DOM-Knoten, Dokumente und Listener. `WCM_SOAK_CYCLES` erlaubt 20–1000 Zyklen. Anfangsgrenzen sind grobe Regressionsbudgets, kein Nachweis der Abwesenheit sämtlicher Lecks. |
+| Generative Konsistenzprüfung | `npm test` | Reproduzierbare Seeds; Delta-Roundtrips, Validatorinvarianten, generierte Schreibfehler und Recovery aller Teildateien, Lagerzuordnungen gegen ein unabhängiges Modell mit Neustart. |
+| Gezieltes Mutation Testing | `npm run test:mutation` | Neun explizite Fehleroperatoren in einer temporären Kopie, zuerst grüne Referenztests. Nur nachgewiesene Assertion-Fehler gelten als erkannt; überlebende Mutationen und Infrastrukturfehler führen zum Fehler. Kein globaler Mutationsscore. |
+
+Der Workflow `quality.yml` startet die Barrierefreiheitsprüfung bei PRs, zusätzlich alle erweiterten Analysen wöchentlich und manuell. Er ist getrennt vom bisherigen Pflichtstatus `test`. axe-core wird isoliert und in fester Version installiert; lokal kann der absolute Pfad zur Datei `axe.min.js` über `WCM_AXE_CORE_PATH` angegeben werden (alternativ ein separat installiertes axe-core). Die JSON-Berichte unter `test-artifacts/` werden auch bei Fehlern hochgeladen. Die Browser-Jobs nutzen dasselbe aus der Lockdatei bestimmte Playwright-Image wie die Pflichtprüfungen. WebKit am Desktop ersetzt keine Safari-Abnahme auf einem physischen iPhone; automatisierte WCAG-Regeln ersetzen keine manuelle Prüfung mit Tastatur und Screenreader.

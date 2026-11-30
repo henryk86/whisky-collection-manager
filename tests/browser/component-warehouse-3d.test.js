@@ -2,6 +2,7 @@ import {domElements, domText, domMatches, domIndex, assertDom} from './component
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createWarehouseView} from '../../public/js/views/warehouse.js';
+import {editableWarehouse} from '../../server/domain/edit-revision.js';
 
 const room = {
   id: 'room', name: 'Zimmer', width: 5, height: 4, furniture: [
@@ -105,14 +106,15 @@ test(
 test(
   'warehouse multi-edit selection panel and optional properties are wired for the current room',
   async () => {
+    const projectedWarehouse = editableWarehouse(warehouse);
     let html = ''; let form = ''; const state = {
-      warehouse,
+      warehouse: projectedWarehouse,
       selected: 'shelves',
       warehouseRoomId: room.id,
       warehousePlanMode: '2d',
       warehouseSelectedFurnitureIds: [],
     };
-    const before = JSON.stringify(warehouse);
+    const before = JSON.stringify(projectedWarehouse);
     const previous = globalThis.document;
     globalThis.document = {
       /**
@@ -197,7 +199,7 @@ test(
     } finally {
       if (previous === undefined) delete globalThis.document; else globalThis.document = previous;
     }
-    assert.equal(JSON.stringify(warehouse), before, 'selection must not edit the warehouse until a save action');
+    assert.equal(JSON.stringify(projectedWarehouse), before, 'selection must not edit the warehouse until a save action');
   }
 );
 

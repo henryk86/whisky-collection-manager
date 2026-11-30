@@ -346,6 +346,11 @@ export function createWarehouseFormController({w, currentRoom, selectedFurniture
       formElement.dataset.initialValues = JSON.stringify([...new FormData(formElement).entries()]);
       if (revision) formElement.dataset.editRevision = revision;
       if (bulkRevisions) formElement.dataset.editRevisions = JSON.stringify(bulkRevisions);
+      if (kind === 'assign' || kind === 'assign-bulk') {
+        const ids = kind === 'assign-bulk' ? data.bottles.filter(bottle => selectedBottleIds().includes(bottle.id)).map(bottle => bottle.id) : [id];
+        formElement.dataset.expectedAssignments = JSON.stringify(Object.fromEntries(ids.map(id => [id, data.assignments?.[id] ?? null])));
+        formElement.dataset.targetRevisions = JSON.stringify(Object.fromEntries(data.rooms.flatMap(room => room.furniture.flatMap(furniture => furniture.shelves.map(shelf => [shelf.id, shelf.deleteRevision])))));
+      }
     }
     if (kind === 'assign' || kind === 'assign-bulk') mountWarehouseAssignment(
       document.querySelector('#warehouse-form'),

@@ -101,6 +101,11 @@ jobs:
         env:
           WHISKY_BROWSER_ENGINE: webkit
         run: node --test tests/browser/performance-startup.test.js
+      - name: Functional WebKit scenarios (desktop and mobile viewports)
+        if: matrix.engine == 'webkit'
+        env:
+          WHISKY_BROWSER_ENGINE: webkit
+        run: npm run test:browser:webkit
       - name: Upload browser regression artifacts on failure
         if: failure() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7

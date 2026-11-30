@@ -60,9 +60,11 @@ export const tastingsRoutes = [
      * Removes the session grouping without duplicating or deleting individual tasting notes.
      *
      * @param {string[]} items Captured flight identifier or route value.
+     * @param {*} _body Unused request body.
+     * @param {import('node:http').IncomingMessage} req Request with deletion condition.
      * @return {ReturnType<typeof tastingFlights.remove>} Flight deletion result.
      */
-    run: ([id]) => tastingFlights.remove(id),
+    run: ([id], _body, req) => tastingFlights.remove(id, req.headers['if-match']),
   },
   {
     method: 'PUT',
@@ -143,9 +145,11 @@ export const tastingsRoutes = [
      * Removes the selected standalone tasting.
      *
      * @param {string[]} items Captured standalone tasting identifier or route value.
+     * @param {*} _body Unused request body.
+     * @param {import('node:http').IncomingMessage} req Request with deletion condition.
      * @return {ReturnType<typeof standaloneTastings.remove>} Standalone tasting deletion result.
      */
-    run: ([id]) => standaloneTastings.remove(id),
+    run: ([id], _body, req) => standaloneTastings.remove(id, req.headers['if-match']),
   },
   {
     method: 'POST',
@@ -214,8 +218,10 @@ export const tastingsRoutes = [
      * Removes the specified owned tasting and its flight references.
      *
      * @param {string[]} items Captured bottling and tasting identifiers or route values, in that order.
+     * @param {*} _body Unused request body.
+     * @param {import('node:http').IncomingMessage} req Request with deletion condition.
      * @return {ReturnType<typeof tastings.deleteTasting>} Tasting deletion result.
      */
-    run: ([id, tastingId]) => tastings.deleteTasting(id, tastingId),
+    run: ([id, tastingId], _body, req) => tastings.deleteTasting(id, tastingId, req.headers['if-match']),
   },
 ];

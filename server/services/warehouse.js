@@ -1,4 +1,4 @@
-import {requireEditRevision, editableWarehouse} from '../domain/edit-revision.js';
+import {requireEditRevision, editableWarehouse, requireDeleteRevision, warehouseDeletionContext} from '../domain/edit-revision.js';
 import {PublishedWriteError} from '../../shared/durable-files.js';
 /**
  * Physical storage locations and individual bottle allocations. No collection
@@ -169,10 +169,11 @@ export const updateRoom = (id, input, expected) => changeWarehouse(data => {
  * @param {!Object=} options2 Destructured options for this operation.
  * @return {!Promise<!Object>} Success confirmation after removing the room and its photos.
  */
-export const deleteRoom = async (id, {unassignBottles = false} = {}) => {
+export const deleteRoom = async (id, {unassignBottles = false, expected = undefined} = {}) => {
   let deletedPhotos = [];
   const result = await changeWarehouse(data => {
     const room = roomById(data, id);
+    requireDeleteRevision(room, expected, warehouseDeletionContext(room, data));
     const shelves = new Set(room.furniture.flatMap(f => f.shelves.map(s => s.id)));
     if (unassignBottles === true) {
       // Remove every reference to these shelves, including stale bottle IDs.
@@ -316,6 +317,11 @@ export const bulkDeleteFurniture = async input => {
         "api.errors.selectBetween1And200DifferentStorageUnits"
       );
     const targets = ids.map(id => furnishingById(data, id));
+    if (input.deleteRevisions !== undefined) for (const {furniture} of targets) {
+      const expected = input.deleteRevisions?.[furniture.id];
+      if (typeof expected !== 'string') throw fail('Record changed during editing', 412, 'api.errors.editConflict');
+      requireDeleteRevision(furniture, expected, warehouseDeletionContext(furniture, data));
+    }
     refuseOccupied(data, new Set(targets.flatMap(({furniture}) => furniture.shelves.map(shelf => shelf.id))));
     deletedPhotos = targets.flatMap(({furniture}) => (furniture.photos || []).map(photo => photo.path));
     for (const {room, furniture} of targets) room.furniture.splice(room.furniture.indexOf(furniture), 1);
@@ -329,12 +335,14 @@ export const bulkDeleteFurniture = async input => {
  * Clears furniture for warehouse.
  *
  * @param {string} id Identifier used to select the relevant record.
+ * @param {string=} expected Validator captured before deletion.
  * @return {!Promise<!Object>} Success confirmation after removing the furniture and its photos.
  */
-export const deleteFurniture = async id => {
+export const deleteFurniture = async (id, expected) => {
   let removedPhotos = [];
   const result = await changeWarehouse(data => {
     const {room, furniture} = furnishingById(data, id);
+    requireDeleteRevision(furniture, expected, warehouseDeletionContext(furniture, data));
     refuseOccupied(data, new Set(furniture.shelves.map(s => s.id)));
     removedPhotos = (furniture.photos || []).map(photo => photo.path);
     room.furniture.splice(room.furniture.indexOf(furniture), 1); return {ok: true};
@@ -393,13 +401,15 @@ export const reorderFurniturePhotos = (id, input) => changeWarehouse(data => {
  *
  * @param {string} id Identifier used to select the relevant record.
  * @param {string} photoId Identifier of the photo.
+ * @param {string=} expected Validator captured before deletion.
  * @return {!Promise<!Object>} Success confirmation after removing the furniture photo and image.
  */
-export async function deleteFurniturePhoto(id, photoId) {
+export async function deleteFurniturePhoto(id, photoId, expected) {
   const result = await changeWarehouse(data => {
     const {furniture} = furnishingById(data, id);
     const index = (furniture.photos || []).findIndex(photo => photo.id === photoId);
     if (index < 0) throw fail('Möbelfoto nicht gefunden', 404, "api.errors.furniturePhotoNotFound");
+    requireDeleteRevision(furniture, expected, warehouseDeletionContext(furniture, data));
     return furniture.photos.splice(index, 1)[0];
   });
   deleteImage(result.path);
@@ -462,10 +472,12 @@ export const updateShelf = (id, input, expected) => changeWarehouse(data => {
  * Clears shelf for warehouse.
  *
  * @param {string} id Identifier used to select the relevant record.
+ * @param {string=} expected Validator captured before deletion.
  * @return {!Promise<!Object>} Success confirmation after removing the shelf and adjusting door ranges.
  */
-export const deleteShelf = id => changeWarehouse(data => {
+export const deleteShelf = (id, expected) => changeWarehouse(data => {
   const {furniture, shelf} = shelfById(data, id);
+  requireDeleteRevision(shelf, expected, warehouseDeletionContext(shelf, data));
   refuseOccupied(data, new Set([id]));
   const removed = furniture.shelves.indexOf(shelf) + 1;
   furniture.shelves.splice(removed - 1, 1);
@@ -660,6 +672,25 @@ function enforceAssignmentCapacity(data, shelf, shelfId, selectedIds, known,
 }
 
 /**
+ * Checks the source locations and destination snapshot before any assignment.
+ * @param {!Object} data Latest warehouse document.
+ * @param {!Object} input Assignment request.
+ * @param {!Array<string>} ids Selected bottle IDs.
+ * @param {?string} target Destination shelf ID.
+ */
+function requireAssignmentSnapshot(data, input, ids, target) {
+  if (input?.expectedAssignments !== undefined) {
+    const expected = input.expectedAssignments;
+    if (!expected || typeof expected !== 'object' || Array.isArray(expected) || ids.some(id => !Object.hasOwn(expected, id) || expected[id] !== (data.assignments[id] ?? null))) throw fail('Record changed during editing', 412, 'api.errors.editConflict');
+    if (target !== null && typeof input.targetRevision !== 'string') throw fail('Record changed during editing', 412, 'api.errors.editConflict');
+  }
+  if (target !== null && input?.targetRevision !== undefined) {
+    const {shelf} = shelfById(data, target);
+    requireDeleteRevision(shelf, input.targetRevision, warehouseDeletionContext(shelf, data));
+  }
+}
+
+/**
  * Assigns a physical bottle to a validated warehouse shelf.
  *
  * @param {string} bottleId Identifier of the physical bottle.
@@ -671,10 +702,12 @@ export const assignBottle = (bottleId, input) => changeWarehouse(data => {
   if (!known.has(bottleId)) throw fail('Physische Flasche nicht gefunden', 404, "api.errors.physicalBottleNotFound");
   const id = input?.shelfId;
   if (id === null || id === '' || id === undefined) {
+    requireAssignmentSnapshot(data, input, [bottleId], null);
     delete data.assignments[bottleId]; return {bottleId, shelfId: null};
   }
   if (typeof id !== 'string') throw fail('Ungültige Fach-ID', 400, "api.errors.invalidCompartmentID");
   const {shelf} = shelfById(data, id);
+  requireAssignmentSnapshot(data, input, [bottleId], id);
   enforceAssignmentCapacity(data, shelf, id, [bottleId], known, input?.increaseCapacityTo);
   data.assignments[bottleId] = id;
   // Removing stale references is safe: absent bottles can no longer be
@@ -700,6 +733,7 @@ export const assignBottles = input => changeWarehouse(data => {
   const target = input?.shelfId;
   if (target !== null && (typeof target !== 'string' || !target.trim())) throw fail('Invalid shelf ID', 400, "api.errors.invalidShelfID");
   const shelf = target === null ? null : shelfById(data, target).shelf;
+  requireAssignmentSnapshot(data, input, ids, target);
   if (shelf) enforceAssignmentCapacity(data, shelf, target, ids, known, input?.increaseCapacityTo);
   // All validation succeeded. Persist one coherent assignment update.
   for (const id of ids) {

@@ -45,3 +45,10 @@ server.listen(0, '127.0.0.1', () => {
   }
   process.send({type: 'test-server-ready', port: address.port});
 });
+
+// Only the opt-in test child exposes memory diagnostics, never the HTTP server.
+if (process.env.WCM_TEST_MEASURE_MEMORY === '1') process.on('message', message => {
+  if (message?.type !== 'test-memory-sample') return;
+  global.gc?.();
+  process.send({type: 'test-memory-sample', memory: process.memoryUsage()});
+});

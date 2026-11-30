@@ -87,8 +87,14 @@ for (const [description, file, search, replacement] of [
   [
     'rejects a missing browser suite in PR checks',
     '.github/workflows/check.yml',
-    'npm run test:browser',
-    'npm run test:skipped',
+    'run: npm run test:browser\n',
+    'run: npm run test:skipped\n',
+  ],
+  [
+    'rejects removing functional WebKit coverage',
+    '.github/workflows/check.yml',
+    'run: npm run test:browser:webkit\n',
+    'run: npm run test:skipped\n',
   ],
   [
     'rejects using a fixed image instead of the resolved Playwright image',

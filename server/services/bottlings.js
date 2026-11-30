@@ -1,4 +1,4 @@
-import {requireEditRevision} from '../domain/edit-revision.js';
+import {requireEditRevision, requireDeleteRevision} from '../domain/edit-revision.js';
 import {bottlingMetadata} from '../domain/bottling-metadata.js';
 import {change} from '../storage/collection-store.js';
 import {normalizeBottle, normalizeBottling} from '../domain/normalization.js';
@@ -95,14 +95,16 @@ export function updateBottling(id, input, expected) {
  * Clears bottling for bottlings.
  *
  * @param {string} id Identifier used to select the relevant record.
+ * @param {string=} expected Validator captured before deletion.
  * @return {!Promise<!Object>} Success confirmation after deleting the bottling.
  */
-export function deleteBottling(id) {
+export function deleteBottling(id, expected) {
   return change(collection => {
     const index = collection.bottlings.findIndex(entry => entry.id === id);
     if (index < 0) {
       throw fail('Abfüllung nicht gefunden', 404, "api.errors.bottlingNotFound");
     }
+    requireDeleteRevision(collection.bottlings[index], expected);
     if (collection.bottlings[index].bottles.length) {
       throw fail('Zuerst alle zugeordneten Flaschen löschen', 409, "api.errors.deleteAllAssignedBottlesFirst");
     }

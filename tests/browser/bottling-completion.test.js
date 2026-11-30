@@ -53,7 +53,8 @@ test('browser: split edit action changes only completion, persists and supports 
     const after = await persisted(base, bottling.id);
     assert.equal(validators[0], before.editRevision);
     assert.notEqual(after.editRevision, before.editRevision);
-    assert.deepEqual({...after, completionStatus: before.completionStatus, updatedAt: before.updatedAt, editRevision: before.editRevision}, before);
+    assert.notEqual(after.deleteRevision, before.deleteRevision);
+    assert.deepEqual({...after, completionStatus: before.completionStatus, updatedAt: before.updatedAt, editRevision: before.editRevision, deleteRevision: before.deleteRevision}, before);
     await toggle.click();
     assert.equal(await item.innerText(), 'Als unvollständig markieren');
     await page.keyboard.press('Escape');

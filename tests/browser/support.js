@@ -68,9 +68,11 @@ async function waitForInitialContent(page) {
  *
  * @param {Function} callback Callback invoked by this operation.
  * @param {*=} activeBrowser Active browser used by this operation.
+ * @param {!Object=} serverOptions Options forwarded to the isolated test server.
  */
-export async function session(callback, activeBrowser = browser) {
-  const server = await startTestServer();
+export async function session(callback, activeBrowser = browser, serverOptions = {}) {
+  const server = await startTestServer(serverOptions);
+  const peers = [];
   let context;
   let page;
   let bridge;
@@ -87,6 +89,17 @@ export async function session(callback, activeBrowser = browser) {
     if (domOnly) bridge = await installHttpBridge(context, server.base);
     await callback({
       ...server, page,
+      // A completely separate context shares only the isolated server, never
+      // browser storage, cookies, state, or an HTTP bridge.
+      peer: async (viewport = {width: 390, height: 844}) => {
+        const peerContext = await activeBrowser.newContext({viewport});
+        const peer = {context: peerContext, page: null, bridge: null};
+        peers.push(peer);
+        peer.page = await peerContext.newPage();
+        peer.page.on('pageerror', error => errors.push(`Peer: ${error.message}`));
+        if (domOnly) peer.bridge = await installHttpBridge(peerContext, server.base);
+        return {page: peer.page, open: (options = {}) => openApp(peer.page, server.base, options)};
+      },
       /**
        * Opens the requested document without registering duplicate routes.
        * @param {*} options Options controlling the operation.
@@ -123,6 +136,14 @@ export async function session(callback, activeBrowser = browser) {
     if (bridge) {
       await cleanup(() => bridge.drain());
       await cleanup(() => bridge.assertHealthy());
+    }
+    for (const peer of peers) {
+      if (peer.bridge) await cleanup(() => quiesceRoutePage(peer.page, peer.bridge));
+      await cleanup(() => peer.context.close());
+      if (peer.bridge) {
+        await cleanup(() => peer.bridge.drain());
+        await cleanup(() => peer.bridge.assertHealthy());
+      }
     }
     await cleanup(() => server.stop());
   }
