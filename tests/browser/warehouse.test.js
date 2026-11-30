@@ -645,6 +645,45 @@ test(
 
 
 
+test('browser: restored bottle preview reflects relocation and removal without reopening', async () => {
+  await session(async ({base, page, open}) => {
+    const {bottle} = await seed(base, '098768');
+    const room = (await requestJson(base, '/api/warehouse/rooms', 'POST', {name: 'Vorschauraum', width: 4, height: 4})).data;
+    const furniture = (await requestJson(base, `/api/warehouse/rooms/${room.id}/furniture`, 'POST', {
+      name: 'Vorschauregal', type: 'regal', x: .3, y: .3, width: 1, depth: .5, rotation: 0, elevation: 0, itemHeight: 1.8,
+    })).data;
+    const first = (await requestJson(base, `/api/warehouse/furniture/${furniture.id}/shelves`, 'POST', {name: 'Altes Fach', capacity: 5})).data;
+    const target = (await requestJson(base, `/api/warehouse/furniture/${furniture.id}/shelves`, 'POST', {name: 'Neues Fach', capacity: 5})).data;
+    assert.equal((await requestJson(base, `/api/warehouse/bottles/${bottle.id}`, 'PUT', {shelfId: first.id})).status, 200);
+    await open();
+    await page.locator('header [data-act="toggle-menu"]').click();
+    await page.locator('#site-drawer [data-act="goto-warehouse"]').click();
+    await page.locator('.warehouse-tabs [data-section="shelves"]').click();
+    await page.locator('#warehouse-room-select').selectOption(room.id);
+    await page.locator(`.warehouse-room-wall .warehouse-bottle-symbol[data-id="${bottle.id}"]`).dblclick();
+    const preview = page.locator('#modal-root .warehouse-bottle-preview');
+    const location = preview.locator('dl > div').filter({has: page.getByText('Lagerort', {exact: true})}).locator('dd');
+    const assign = page.locator('#modal-root [data-act="warehouse-assign"]');
+    const form = page.locator('#modal-root #warehouse-form');
+    assert.equal(await location.innerText(), 'Vorschauraum / Vorschauregal / Altes Fach');
+    await assign.click();
+    await form.locator('[data-assignment-shelf]').selectOption(target.id);
+    await form.locator('[type="submit"]').click();
+    await page.waitForFunction(() => document.querySelector('#modal-root .warehouse-bottle-preview-fields')?.textContent.includes('Neues Fach'), null, {timeout: 5000});
+    assert.equal(await location.innerText(), 'Vorschauraum / Vorschauregal / Neues Fach');
+    assert.equal(await assign.evaluate(button => document.activeElement === button), true);
+    await assign.click();
+    await form.locator('[name="warehouseAssignmentMode"][value="none"]').check();
+    await form.locator('[type="submit"]').click();
+    await page.waitForFunction(() => document.querySelector('#modal-root .warehouse-bottle-preview-fields')?.textContent.includes('Nicht zugeordnet'), null, {timeout: 5000});
+    assert.equal(await location.innerText(), 'Nicht zugeordnet');
+    assert.equal(await assign.evaluate(button => document.activeElement === button), true);
+    assert.equal((await requestJson(base, '/api/warehouse')).data.assignments[bottle.id] ?? null, null);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#modal-root [role="dialog"]').count(), 0);
+  });
+});
+
 test(
   'browser: Umlagern directly offers destination selectors and saves a different shelf',
   async () => {

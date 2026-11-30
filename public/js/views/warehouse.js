@@ -97,7 +97,7 @@ export function createWarehouseView({state, shell, navigate, modal, refresh, mou
    */
   const currentRoom = () => roomOptions(w(), state.warehouseRoomId) || w().rooms[0];
 
-  const {openFurnitureManager, openFurnitureBulkManager, openShelfDetails, openOccupiedShelfDetails, openBottlePreview} = createWarehouseInspectionController({w, state, currentRoom, modal, attachBottlePhotos});
+  const {openFurnitureManager, openFurnitureBulkManager, openShelfDetails, openOccupiedShelfDetails, openBottlePreview, refreshBottlePreview} = createWarehouseInspectionController({w, state, currentRoom, modal, attachBottlePhotos});
   const scene = createWarehouseSceneController({state, currentRoom, selectFurniture, openOccupiedShelfDetails});
   const {selectedFurniture, toggleFurnitureSelection, toggleFurnitureBulkSelection, selectAllFurniture, clearFurnitureSelection, toggleFurnitureVisibility, showAllFurniture} = createWarehouseFurnitureSelection({
     state, currentRoom, mountContent, setSceneVisibility: scene.setSceneVisibility,
@@ -113,7 +113,7 @@ export function createWarehouseView({state, shell, navigate, modal, refresh, mou
   const {refreshFurnitureModal, uploadFurniturePhotos, moveFurniturePhoto, openFurniturePhoto, deleteFurniturePhoto} = createWarehousePhotoController({w, modal, refresh, attachBottlePhotos});
   const {askBulkDelete, askDelete, deleteConfirmed} = createWarehouseDeleteController({currentRoom, selectedFurniture, modal, w, state, refresh});
   const {finderResults, setFinderQuery, setFinderPlacement, stepFinderPage, showBottleLocation, clearFindFocus, returnToFinder, scrollToFoundBottle} = createWarehouseFinderController({w, state, mountContent, navigate, rememberWallScroll});
-  const {submit, relocateBottle, moveShelf} = createWarehouseMutationController({w, modal, selectedFurniture, currentRoom, refresh, selectedBottleIds, state, refreshFurnitureModal, rememberWallScroll, render});
+  const {submit, relocateBottle, moveShelf} = createWarehouseMutationController({w, modal, selectedFurniture, currentRoom, refresh, selectedBottleIds, state, refreshFurnitureModal, refreshBottlePreview, rememberWallScroll, render});
 
   /**
    * Renders the selected warehouse workspace.

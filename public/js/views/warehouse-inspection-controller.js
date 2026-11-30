@@ -93,10 +93,31 @@ export function createWarehouseInspectionController({w, state, currentRoom, moda
   function openBottlePreview(id) {
     const bottle = w()?.bottles.find(entry => entry.id === id);
     if (!bottle) return toast(t('features.errors.bottleNotFound'), true);
-    const bottling = state.collection?.bottlings.find(entry => entry.id === bottle.bottlingId);
-    const physicalBottle = bottling?.bottles.find(entry => entry.id === bottle.id);
-    modal.showModal(t('warehouse.bottles.detailsTitle'), bottlePreview(w(), bottle, bottling, physicalBottle));
+    modal.showModal(t('warehouse.bottles.detailsTitle'), previewContent(bottle));
   }
 
-  return {openFurnitureManager, openFurnitureBulkManager, openShelfDetails, openOccupiedShelfDetails, openBottlePreview};
+  /**
+   * Builds the read-only bottle dialog using the current resource snapshots.
+   * @param {!Object} bottle Physical bottle from the current warehouse projection.
+   * @return {!import('../ui/render-plan.js').RenderPlan} Current bottle preview.
+   */
+  function previewContent(bottle) {
+    const bottling = state.collection?.bottlings.find(entry => entry.id === bottle.bottlingId);
+    const physicalBottle = bottling?.bottles.find(entry => entry.id === bottle.id);
+    return bottlePreview(w(), bottle, bottling, physicalBottle);
+  }
+
+  /**
+   * Refreshes a restored bottle preview after the warehouse mutation has been
+   * persisted and the resource snapshots have been updated. Other dialogs,
+   * including assignment forms, retain their own content and focus.
+   */
+  function refreshBottlePreview() {
+    const preview = /** @type {?HTMLElement} */ (document.querySelector('#modal-root .warehouse-bottle-preview'));
+    if (!preview) return;
+    const bottle = w()?.bottles.find(entry => entry.id === preview.dataset.bottleId);
+    if (bottle) modal.updateContent(previewContent(bottle), true);
+  }
+
+  return {openFurnitureManager, openFurnitureBulkManager, openShelfDetails, openOccupiedShelfDetails, openBottlePreview, refreshBottlePreview};
 }

@@ -1,5 +1,6 @@
 import {composeMarkup} from './render-plan.js';
-import {replaceContent} from './dom-renderer.js';
+import {materialize, replaceContent} from './dom-renderer.js';
+import {reconcileChildren} from './dom-reconcile.js';
 import {t} from '../i18n/index.js';
 import {query} from './dom.js';
 import {actionButton} from './buttons.js';
@@ -346,13 +347,17 @@ export function createModal({state, onClose, mountContent = replaceContent}) {
    * its header and stack intact.
    *
    * @param {import('./render-plan.js').RenderContent} content Replacement dialog body.
+   * @param {boolean=} reconcile Preserve unchanged nodes in read-only dialogs,
+   *     including the focused action and existing images.
    */
-  function updateContent(content) {
+  function updateContent(content, reconcile = false) {
     if (!state.modal) return;
     state.modal.content = content;
     const host = query('#modal-root');
     const body = host?.querySelector('.ds-modal-body');
-    if (body) mountContent(body, content);
+    if (!body) return;
+    if (reconcile) reconcileChildren(body, materialize(content, body.ownerDocument, body));
+    else mountContent(body, content);
   }
   return {
     showModal,

@@ -359,6 +359,7 @@ function bottlePreview(w, bottle, bottling, physicalBottle) {
     })
     : renderTemplate('img2');
   return renderTemplate('warehouseBottlePreview', {
+    bottleId: String(bottle.id ?? ''),
     photo: photo,
     name: String(bottle.name ?? ''),
     fields: composeMarkup(fields.map(([label,
