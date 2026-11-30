@@ -20,6 +20,8 @@ const renderTemplate = await loadTemplates('dialogs/modal.html');
  */
 export function createModal({state, onClose, mountContent = replaceContent}) {
   const suspended = [];
+  /** @type {WeakMap<Object, {read: () => {title: string, content: import('./render-plan.js').RenderContent}, afterRender?: () => void}>} */
+  const liveDialogs = new WeakMap();
   let pendingConfirmation = null;
   let pendingChoice = null;
   let scrollLock = null;
@@ -144,6 +146,7 @@ export function createModal({state, onClose, mountContent = replaceContent}) {
    *     swaps the active dialog without adding a stack entry.
    * @param {import('./render-plan.js').RenderContent=} headingAction Optional heading action.
    * @param {string=} variant Explicit dialog size or layout variant.
+   * @param {{read: () => {title: string, content: import('./render-plan.js').RenderContent}, afterRender?: () => void}=} live Read-only projection to refresh without resetting suspended edit forms.
    */
   function showModal(
     title,
@@ -151,7 +154,8 @@ export function createModal({state, onClose, mountContent = replaceContent}) {
     wide = false,
     nested = true,
     headingAction = '',
-    variant = ''
+    variant = '',
+    live
   ) {
     if (pendingChoice) {
       const callback = pendingChoice; pendingChoice = null; callback('cancel');
@@ -174,6 +178,7 @@ export function createModal({state, onClose, mountContent = replaceContent}) {
     }
     lockBackground(host);
     state.modal = {title, content, wide, headingAction, variant};
+    if (live) liveDialogs.set(state.modal, live);
     renderModal();
   }
 
@@ -186,7 +191,10 @@ export function createModal({state, onClose, mountContent = replaceContent}) {
     const host = query('#modal-root');
     if (!host || !state.modal) return;
     // Refreshes of the background view must never reset an open edit form.
-    if (/** @type {Element & {__dsModalState?: Object}} */ (host.firstElementChild)?.__dsModalState === state.modal) return;
+    if (/** @type {Element & {__dsModalState?: Object}} */ (host.firstElementChild)?.__dsModalState === state.modal) {
+      refreshLiveContent();
+      return;
+    }
     mountContent(host, modalFrame({
       ...state.modal, closeLabel: t('common.actions.close'),
     }));
@@ -214,6 +222,7 @@ export function createModal({state, onClose, mountContent = replaceContent}) {
     overlay.addEventListener('touchmove', event => {
       if (!/** @type {Element} */ (event.target).closest('.dialog')) event.preventDefault();
     }, {passive: false});
+    liveDialogs.get(state.modal)?.afterRender?.();
     focusFirst(host.querySelector('.dialog'));
   }
 
@@ -236,7 +245,9 @@ export function createModal({state, onClose, mountContent = replaceContent}) {
       const parent = suspended.pop();
       state.modal = parent.modal;
       if (host) host.replaceChildren(parent.overlay);
-      if (parent.focus?.isConnected) focusElement(parent.focus);
+      refreshLiveContent();
+      if (parent.focus?.isConnected && !parent.focus.matches?.(':disabled')) focusElement(parent.focus);
+      else if (liveDialogs.has(parent.modal)) focusElement(parent.overlay.querySelector?.('.ds-modal-close'));
       else focusFirst(parent.overlay.querySelector?.('.dialog'));
       return;
     }
@@ -340,6 +351,35 @@ export function createModal({state, onClose, mountContent = replaceContent}) {
     if (!pendingChoice || !['save', 'discard', 'cancel'].includes(choice)) return false;
     const resolve = pendingChoice; pendingChoice = null;
     closeModal(); resolve(choice); return true;
+  }
+
+  /**
+   * Updates only explicitly live dialogs from their current resource snapshots.
+   * Restored parents use the same path as active dialogs on a page refresh.
+   * A removed or disabled focused control falls back to the dialog heading action.
+   */
+  function refreshLiveContent() {
+    const live = state.modal && liveDialogs.get(state.modal);
+    if (!live) return;
+    const host = query('#modal-root');
+    const dialog = host?.querySelector('.dialog');
+    if (!dialog) return;
+    const focused = document.activeElement;
+    const hadFocus = dialog.contains(focused);
+    const {title, content} = live.read();
+    if (state.modal.title !== title) {
+      const heading = dialog.querySelector('#ds-modal-title');
+      if (heading?.firstChild?.nodeType === 3) heading.firstChild.nodeValue = title;
+      else heading?.prepend(document.createTextNode(title));
+      state.modal.title = title;
+      dialog.setAttribute('aria-label', title);
+    }
+    updateContent(content, true);
+    live.afterRender?.();
+    if (hadFocus) {
+      if (!focused?.isConnected || focused.matches(':disabled')) focusElement(dialog.querySelector('.ds-modal-close'));
+      else if (document.activeElement !== focused) focusElement(focused);
+    }
   }
 
   /**

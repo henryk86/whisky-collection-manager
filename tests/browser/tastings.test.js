@@ -390,6 +390,21 @@ test(
       await page.locator('.warehouse-photo-lightbox img').waitFor();
       await page.locator('#modal-root .dialog-head [data-act="close-modal"]').click();
       assert.equal(await manager.locator('.warehouse-furniture-photo').count(), 1);
+      const photoInput = manager.locator('input[data-furniture-photos]:not([capture])');
+      assert.equal(await photoInput.inputValue(), '', 'file input is cleared although the manager DOM is preserved');
+      await photoInput.setInputFiles({
+        name: 'shelf.png', mimeType: 'image/png',
+        buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAOfb9AcAAAAASUVORK5CYII=', 'base64'),
+      });
+      await page.waitForFunction(() => document.querySelectorAll('#modal-root .warehouse-furniture-photo').length === 2);
+      const tiles = manager.locator('.warehouse-furniture-photo');
+      const original = await tiles.last().elementHandle();
+      await tiles.first().locator('[data-act="warehouse-photo-delete"]').click();
+      await page.locator('#modal-root [data-act="modal-confirm-accept"]').click();
+      await page.waitForFunction(() => document.querySelectorAll('#modal-root .warehouse-furniture-photo').length === 1);
+      assert.equal(await original.evaluate(node => node.isConnected), true, 'remaining photo keeps its own DOM node');
+      assert.equal(await manager.locator('.warehouse-furniture-photo').count(), 1);
+      assert.equal((await requestJson(base, '/api/warehouse')).data.rooms[0].furniture[0].photos.length, 1);
     });
   }
 );

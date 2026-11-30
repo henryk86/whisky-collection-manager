@@ -11,7 +11,7 @@
 // controls share the same data-photo-id but must never be reconciled as
 // interchangeable siblings (the old key discarded edit buttons on refresh).
 const keyFor = node => node.nodeType === 1
-  ? (node.getAttribute('data-region') || node.id ||
+  ? (node.getAttribute('data-region') || node.getAttribute('data-reconcile-key') || node.id ||
     (node.hasAttribute('data-photo-tile') ? `photo:${node.getAttribute('data-photo-id')}` : null))
   : null;
 

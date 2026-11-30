@@ -684,6 +684,132 @@ test('browser: restored bottle preview reflects relocation and removal without r
   });
 });
 
+test('browser: nested relocation refreshes original furniture and shelf contents across the modal stack', async () => {
+  await session(async ({base, page, open}) => {
+    const {bottle} = await seed(base, '098769');
+    const {bottle: remaining} = await seed(base, '098770');
+    const {bottle: alreadyThere} = await seed(base, '098771');
+    const room = (await requestJson(base, '/api/warehouse/rooms', 'POST', {name: 'Regaltest', width: 5, height: 4})).data;
+    const source = (await requestJson(base, `/api/warehouse/rooms/${room.id}/furniture`, 'POST', {
+      name: 'Quellregal', type: 'regal', x: .3, y: .3, width: 1, depth: .5, itemHeight: 1.8,
+    })).data;
+    const destination = (await requestJson(base, `/api/warehouse/rooms/${room.id}/furniture`, 'POST', {
+      name: 'Zielregal', type: 'regal', x: 1.5, y: .3, width: 1, depth: .5, itemHeight: 1.8,
+    })).data;
+    const first = (await requestJson(base, `/api/warehouse/furniture/${source.id}/shelves`, 'POST', {name: 'Quellfach', capacity: 5})).data;
+    const target = (await requestJson(base, `/api/warehouse/furniture/${destination.id}/shelves`, 'POST', {name: 'Zielfach', capacity: 1})).data;
+    for (const id of [bottle.id, remaining.id]) {
+      assert.equal((await requestJson(base, `/api/warehouse/bottles/${id}`, 'PUT', {shelfId: first.id})).status, 200);
+    }
+    assert.equal((await requestJson(base, `/api/warehouse/bottles/${alreadyThere.id}`, 'PUT', {shelfId: target.id})).status, 200);
+    await open();
+    await page.locator('header [data-act="toggle-menu"]').click();
+    await page.locator('#site-drawer [data-act="goto-warehouse"]').click();
+    await page.locator('.warehouse-tabs [data-section="shelves"]').click();
+    await page.locator('#warehouse-room-select').selectOption(room.id);
+    await page.locator(`.warehouse-wall-furniture-edit[data-id="${source.id}"]`).click();
+    const manager = page.locator('#modal-root .warehouse-furniture-manager');
+    const managed = id => manager.locator(`.warehouse-bottle-symbol[data-id="${id}"]`);
+    const modalRoot = page.locator('#modal-root');
+    const close = modalRoot.locator('.ds-modal-close');
+    const form = modalRoot.locator('#warehouse-form');
+    assert.equal(await managed(bottle.id).count(), 1);
+    assert.equal(await managed(remaining.id).count(), 1);
+    const originalRemaining = await managed(remaining.id).elementHandle();
+    await managed(bottle.id).click();
+    await modalRoot.locator('[data-act="warehouse-assign"]').click();
+    await form.locator('[data-assignment-furniture]').selectOption(destination.id);
+    await form.locator('[data-assignment-shelf]').selectOption(target.id);
+    await form.locator('[type="submit"]').click();
+    await modalRoot.locator('[data-act="modal-confirm-accept"]').waitFor();
+    await close.click();
+    assert.equal(await form.locator('[data-assignment-shelf]').inputValue(), target.id, 'declining capacity increase preserves the assignment form');
+    assert.equal((await requestJson(base, '/api/warehouse')).data.assignments[bottle.id], first.id);
+    await form.locator('[type="submit"]').click();
+    await modalRoot.locator('[data-act="modal-confirm-accept"]').click();
+    await page.waitForFunction(() => document.querySelector('#modal-root .warehouse-bottle-preview-fields')?.textContent.includes('Zielregal'));
+    await close.click();
+    assert.equal(await managed(bottle.id).count(), 0, 'relocated bottle must not return with the suspended manager');
+    assert.equal(await managed(remaining.id).count(), 1);
+    assert.equal(await originalRemaining.evaluate(node => node.isConnected), true, 'unchanged bottle keeps its original DOM node');
+    assert.equal(await close.evaluate(node => node === document.activeElement), true, 'focus does not move to a different bottle');
+    assert.match(await manager.locator('.warehouse-shelf-meta').innerText(), /1\s*\/\s*5/);
+    await manager.locator('.warehouse-shelf-head strong').dblclick();
+    const shelfDetails = modalRoot.locator('.warehouse-shelf-details');
+    assert.equal(await shelfDetails.locator('.warehouse-shelf-detail-bottle').count(), 1);
+    await shelfDetails.locator('[data-act="warehouse-assign"]').click();
+    await form.locator('[name="warehouseAssignmentMode"][value="none"]').check();
+    await form.locator('[type="submit"]').click();
+    await shelfDetails.getByText('Fach ist leer').waitFor();
+    assert.equal(await shelfDetails.locator('.warehouse-shelf-detail-bottle').count(), 0);
+    assert.equal(await close.evaluate(node => node === document.activeElement), true);
+    await close.click();
+    assert.equal(await manager.locator('.warehouse-bottle-symbol').count(), 0);
+    assert.match(await manager.locator('.warehouse-shelf-meta').innerText(), /0\s*\/\s*5/);
+    await close.click();
+    await page.locator(`.warehouse-wall-furniture-edit[data-id="${destination.id}"]`).click();
+    assert.equal(await managed(bottle.id).count(), 1);
+    assert.equal(await managed(remaining.id).count(), 0);
+    assert.equal(await managed(alreadyThere.id).count(), 1);
+    assert.match(await manager.locator('.warehouse-shelf-meta').innerText(), /2\s*\/\s*2/);
+    const assignments = (await requestJson(base, '/api/warehouse')).data.assignments;
+    assert.equal(assignments[bottle.id], target.id);
+    assert.equal(assignments[remaining.id] ?? null, null);
+  });
+});
+
+test('browser: live furniture management refreshes shelf order, edits, deletion and bulk management', async () => {
+  await session(async ({base, page, open}) => {
+    const room = (await requestJson(base, '/api/warehouse/rooms', 'POST', {name: 'Verwaltungstest', width: 5, height: 4})).data;
+    const rack = (await requestJson(base, `/api/warehouse/rooms/${room.id}/furniture`, 'POST', {
+      name: 'Regal vorher', type: 'regal', x: .3, y: .3, width: 1, depth: .5, itemHeight: 1.8,
+    })).data;
+    const first = (await requestJson(base, `/api/warehouse/furniture/${rack.id}/shelves`, 'POST', {name: 'Fach A', capacity: 5})).data;
+    const second = (await requestJson(base, `/api/warehouse/furniture/${rack.id}/shelves`, 'POST', {name: 'Fach B', capacity: 5})).data;
+    await open();
+    await page.locator('header [data-act="toggle-menu"]').click();
+    await page.locator('#site-drawer [data-act="goto-warehouse"]').click();
+    await page.locator('.warehouse-tabs [data-section="shelves"]').click();
+    await page.locator('#warehouse-room-select').selectOption(room.id);
+    await page.locator(`.warehouse-wall-furniture-edit[data-id="${rack.id}"]`).click();
+    const modalRoot = page.locator('#modal-root');
+    const manager = modalRoot.locator('.warehouse-furniture-manager');
+    const form = modalRoot.locator('#warehouse-form');
+    const close = modalRoot.locator('.ds-modal-close');
+    const order = () => manager.locator('.warehouse-shelf').evaluateAll(nodes => nodes.map(node => node.dataset.shelfId));
+    assert.deepEqual(await order(), [second.id, first.id]);
+    await manager.locator(`[data-act="warehouse-shelf-up"][data-id="${first.id}"]`).click();
+    await page.waitForFunction(id => document.querySelector('#modal-root .warehouse-shelf')?.dataset.shelfId === id, first.id);
+    assert.deepEqual(await order(), [first.id, second.id]);
+    await manager.locator(`[data-act="warehouse-shelf-edit"][data-id="${first.id}"]`).click();
+    await form.locator('[name="name"]').fill('Fach neu');
+    await form.locator('[type="submit"]').click();
+    await manager.getByText('Fach neu', {exact: true}).waitFor();
+    await manager.locator(`[data-act="warehouse-shelf-delete"][data-id="${second.id}"]`).click();
+    await modalRoot.locator('[data-act="warehouse-confirm-delete"]').click();
+    await manager.waitFor();
+    await manager.locator(`[data-shelf-id="${second.id}"]`).waitFor({state: 'detached'});
+    assert.deepEqual(await order(), [first.id]);
+    await manager.locator('[data-act="warehouse-furniture-edit"]').click();
+    await form.locator('[name="name"]').fill('Regal nachher');
+    await form.locator('[type="submit"]').click();
+    await modalRoot.getByRole('heading', {name: 'Regal nachher', exact: true}).waitFor();
+    assert.equal(await modalRoot.getByRole('dialog').getAttribute('aria-label'), 'Regal nachher');
+    await close.click();
+    await page.locator('[data-act="warehouse-furniture-bulk"]').click();
+    const bulk = modalRoot.locator('.warehouse-furniture-bulk-manager');
+    await bulk.locator(`[data-act="warehouse-toggle-furniture"][data-id="${rack.id}"]`).click();
+    assert.equal(await bulk.locator('[data-act="warehouse-bulk-delete"]').isEnabled(), true);
+    await bulk.locator('[data-act="warehouse-bulk-delete"]').click();
+    await modalRoot.locator('[data-act="warehouse-confirm-delete"]').click();
+    await bulk.waitFor();
+    await bulk.locator(`[data-id="${rack.id}"]`).waitFor({state: 'detached'});
+    assert.equal(await bulk.locator('.warehouse-bulk-item').count(), 0);
+    await close.click();
+    assert.equal((await requestJson(base, '/api/warehouse')).data.rooms.find(entry => entry.id === room.id).furniture.length, 0);
+  });
+});
+
 test(
   'browser: Umlagern directly offers destination selectors and saves a different shelf',
   async () => {

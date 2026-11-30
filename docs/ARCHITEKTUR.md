@@ -60,7 +60,7 @@ Die Fachmodule definieren Pfad, Methode, Metadaten und Serviceaufruf gemäß `co
 
 Benutzeraktion → delegierte Events/UI-Zustand → `public/js/api.js` → HTTP-Routen → Services → Domain/Storage → API-Antwort → DOM-Abgleich. Ein Mutationsergebnis kann optional ein revisionsgebundenes State-Delta enthalten; bei nicht passender Revision lädt der Browser die Ressource erneut.
 
-Die zentrale Modal-Verwaltung kontrolliert verschachtelte Dialoge, Fokus, Escape und die Hintergrund-Scrollposition. Fachansichten erhalten ihre jeweiligen Daten und Dialogaktionen, nicht eine zweite globale Modalverwaltung.
+Die zentrale Modal-Verwaltung kontrolliert verschachtelte Dialoge, Fokus, Escape und die Hintergrund-Scrollposition. Fachansichten erhalten ihre jeweiligen Daten und Dialogaktionen, nicht eine zweite globale Modalverwaltung. Datenabhängige Lageransichten (Möbel- und Mehrfachverwaltung, Fachinhalt, Flaschenvorschau) registrieren eine aktuelle Renderprojektion anhand ihrer ursprünglichen IDs. Beim Ressourcen-Refresh und beim Wiederherstellen eines übergeordneten Dialogs wird diese Projektion per DOM-Abgleich aktualisiert. Eingabeformulare bleiben dagegen unverändert im Modal-Stack erhalten.
 
 ## Externe UI-Templates
 

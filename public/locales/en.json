@@ -2169,6 +2169,7 @@
   "warehouse.shelves.singular": "Compartment",
   "warehouse.shelves.switchAria": "Switch between shelves",
   "warehouse.shelves.title": "Compartments",
+  "warehouse.shelves.unavailable": "This compartment cannot hold bottles.",
   "warehouse.shelves.unsavedMessage": "What should happen to changes before switching shelves?",
   "warehouse.shelves.unsavedTitle": "Unsaved shelf changes",
   "warehouse.shelves.viewBottles": "View bottles",

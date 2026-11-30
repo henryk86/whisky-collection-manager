@@ -6,7 +6,7 @@ import {toast} from '../ui/notifications.js';
 import {imageData} from '../features/photos.js';
 import {request} from '../api.js';
 
-import {findFurniture, shelfPanel} from './warehouse-presentation.js';
+import {findFurniture} from './warehouse-presentation.js';
 import {loadTemplates} from '../ui/templates.js';
 
 const renderTemplate = await loadTemplates('warehouse/warehouse.html');
@@ -16,23 +16,7 @@ const renderTemplate = await loadTemplates('warehouse/warehouse.html');
  * @param {!Object} options Controller dependencies.
  * @return {!Object} Public controller actions and presentation.
  */
-export function createWarehousePhotoController({w, modal, refresh, attachBottlePhotos}) {
-  /**
-   * Refreshes the open furniture manager after its photo collection changes.
-   */
-  function refreshFurnitureModal() {
-    const manager = /** @type {HTMLElement} */ (document.querySelector('#modal-root .warehouse-furniture-manager'));
-    if (!manager) return;
-    const found = findFurniture(w(), manager.dataset.furnitureId);
-    if (!found) return;
-    modal.updateContent(
-      renderTemplate('warehouseFurnitureManager2', {
-        furnitureId: String(found.furniture.id ?? ''),
-        shelfPanel: shelfPanel(w(), found.room, found.furniture, {managementOnly: true}),
-      }));
-    attachBottlePhotos();
-  }
-
+export function createWarehousePhotoController({w, modal, refresh}) {
   /**
    * Serializes upload furniture photos data to JSON.
    *
@@ -49,10 +33,9 @@ export function createWarehousePhotoController({w, modal, refresh, attachBottleP
           method: 'POST', body: JSON.stringify({image: await imageData(file)}),
         }
       );
-      await refresh(); refreshFurnitureModal();
+      await refresh();
     } catch (error) {
       toast(error.message, true); await refresh();
-      refreshFurnitureModal();
     }
   }
 
@@ -77,7 +60,7 @@ export function createWarehousePhotoController({w, modal, refresh, attachBottleP
           method: 'PUT', body: JSON.stringify({photoIds: order}),
         }
       );
-      await refresh(); refreshFurnitureModal();
+      await refresh();
     } catch (error) {toast(error.message, true);}
   }
 
@@ -113,9 +96,9 @@ export function createWarehousePhotoController({w, modal, refresh, attachBottleP
         `/api/warehouse/furniture/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}`,
         {method: 'DELETE'}
       );
-      await refresh(); refreshFurnitureModal();
+      await refresh();
     } catch (error) {toast(error.message, true);}
   }
 
-  return {refreshFurnitureModal, uploadFurniturePhotos, moveFurniturePhoto, openFurniturePhoto, deleteFurniturePhoto};
+  return {uploadFurniturePhotos, moveFurniturePhoto, openFurniturePhoto, deleteFurniturePhoto};
 }

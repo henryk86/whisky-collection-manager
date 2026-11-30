@@ -735,7 +735,10 @@ export function bindEvents(
       void detail.handleUploadChange(event); return;
     }
     if (target.matches?.('input[data-furniture-photos]')) {
-      warehouseView.uploadFurniturePhotos(target.dataset.furniturePhotos, [.../** @type {HTMLInputElement} */ (target).files]); return;
+      const input = /** @type {HTMLInputElement} */ (target);
+      const files = [...input.files];
+      input.value = '';
+      warehouseView.uploadFurniturePhotos(input.dataset.furniturePhotos, files); return;
     }
     if (target.matches?.([
       '[data-flight-plan-style]', '[data-flight-plan-count]',

@@ -342,7 +342,7 @@ test(
     const html = shelfContents(w, 's').html;
     assert.equal((await domElements(html, 'span.warehouse-bottle-symbol.warehouse-bottle-static.has-photo[aria-hidden="true"]')).length, 1);
     assert.ok((await domElements(html, '[src="/assets/photo-placeholder.svg"]')).length > 0);
-    assert.ok((await domElements(html, '[class="warehouse-bottle-photo"][src="/images/test.jpg"]')).length > 0);
+    assert.ok((await domElements(html, '[class="warehouse-bottle-photo"][src="/images/test.jpg?variant=thumb"]')).length > 0);
     assert.equal((await domElements(html, '[src*="photo-placeholder.svg"]')).length, 1);
     await assertDom(html, "[data-act=\"warehouse-bottle-select\"], [data-act=\"warehouse-bottle-preview\"], [aria-pressed], .is-selected, [data-select-label]", {}, true);
     assert.equal((await domElements(html, '.warehouse-bottle-symbol.warehouse-bottle-static')).length, 2);

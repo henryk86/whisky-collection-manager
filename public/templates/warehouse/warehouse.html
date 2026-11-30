@@ -50,7 +50,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseBulkItem -->
-<div class="warehouse-bulk-item{{attr:content}}{{attr:warehouseFurnitureId}}{{attr:isolate}}">{{content:furnitureControl}}{{content:warehouseVisibilityToggle}}</div>
+<div class="warehouse-bulk-item{{attr:content}}{{attr:warehouseFurnitureId}}{{attr:isolate}}" data-reconcile-key="furniture:{{attr:itemId}}">{{content:furnitureControl}}{{content:warehouseVisibilityToggle}}</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseBulkSelectAll -->
@@ -398,12 +398,6 @@
   data-bulk="{{attr:bulk}}"
   data-bottle-bulk="{{attr:bottleBulk}}"
   class="warehouse-form{{attr:includes}}">{{content:shelfNavigation}}<div class="forms">{{content:fields}}</div>{{content:footer}}</form>
-<!-- /wcm-template -->
-
-<!-- wcm-template:warehouseFurnitureManager2 -->
-<div
-  class="warehouse-furniture-manager warehouse-shelves-management"
-  data-furniture-id="{{attr:furnitureId}}">{{content:shelfPanel}}</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehousePhotoLightbox -->

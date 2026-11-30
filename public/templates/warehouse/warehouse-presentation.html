@@ -114,6 +114,7 @@
 <button
   type="button"
   class="warehouse-bottle-symbol{{attr:showPlaceholder}}"
+  data-reconcile-key="bottle:{{attr:id}}"
   data-act="{{attr:action}}"
   data-id="{{attr:id}}"
   {{attrs:ariaPressedAttributes}}
@@ -182,7 +183,11 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseShelf -->
-<div class="warehouse-shelf" data-shelf-id="{{attr:shelfId}}" data-capacity="{{attr:capacity}}">
+<div
+  class="warehouse-shelf"
+  data-reconcile-key="shelf:{{attr:shelfId}}"
+  data-shelf-id="{{attr:shelfId}}"
+  data-capacity="{{attr:capacity}}">
   <div class="warehouse-shelf-head"><strong>{{content:name}}</strong>
     <span class="warehouse-shelf-meta">{{content:front}}{{content:doorLabel}} · {{content:num}} cm{{content:heightCm}}{{content:occupancyLabel}}</span>
     <div class="actions"><button
@@ -215,7 +220,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehousePhotoOpen -->
-<div class="warehouse-furniture-photo photo-tile">
+<div class="warehouse-furniture-photo photo-tile" data-reconcile-key="photo:{{attr:photoId}}">
   <button
     type="button"
     class="warehouse-photo-open photo-open"
