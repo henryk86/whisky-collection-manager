@@ -1516,8 +1516,10 @@ test(
       if (!domOnly) {
         assert.equal(new URL(page.url()).searchParams.get('mode'), 'bottles');
         await page.goBack();
+        await page.locator('[data-collection-mode="bottlings"][aria-pressed="true"]').waitFor();
         assert.equal(await page.locator('.whisky-card').count(), 1);
         await page.goForward();
+        await page.locator('[data-collection-mode="bottles"][aria-pressed="true"]').waitFor();
         assert.equal(await page.locator('.whisky-card').count(), 2);
         await page.reload();
         await page.locator('.whisky-card').nth(1).waitFor();
@@ -1539,6 +1541,9 @@ test(
       await page.locator(`.whisky-card[data-bottle-id="${added.data.id}"]`).click();
       await page.waitForSelector(`#bottle-${added.data.id}.scanned-bottle`);
       await page.locator('[data-act="back"]').first().click();
+      // Returning from a detail route may reload the collection resource.
+      await page.locator(`.whisky-card[data-bottle-id="${created.bottle.id}"]`).waitFor();
+      await page.locator(`.whisky-card[data-bottle-id="${added.data.id}"]`).waitFor();
       assert.equal(await page.locator('.whisky-card').count(), 2);
       assert.equal(await page.locator('[data-collection-mode="bottles"]').getAttribute('aria-pressed'), 'true');
       await page.locator('[data-collection-mode="bottlings"]').click();
