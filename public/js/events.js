@@ -113,7 +113,7 @@ export function bindEvents(
    * @param {*} record Record shown to the user.
    * @param {string} title Confirmation title.
    * @param {string} message Confirmation question.
-   * @param {function(!Object): *} task Operation with the captured condition.
+   * @param {(headers: Record<string, string>) => Promise<*>} task Operation with the captured condition.
    */
   function confirmDeletion(record, title, message, task) {
     try {
