@@ -55,7 +55,7 @@ test(
 );
 
 test(
-  'browser: mutation after an out-of-band write falls back to full GET',
+  'browser: settings mutation after an out-of-band write revalidates only the settings projection',
   async () => {
     await session(async ({page, open, base}) => {
       await open();
@@ -67,13 +67,13 @@ test(
       page.on(
         'request',
         req => {
-          if (req.url().endsWith('/api/collection')) requests.push(req.method());
+          if (new URL(req.url()).pathname.startsWith('/api/collection')) requests.push(new URL(req.url()).pathname);
         }
       );
       await page.locator('#established-year').fill('2016');
       await page.locator('#collection-settings-form button[type="submit"]').click();
       await page.locator('.toast:not(.error)').waitFor();
-      assert.deepEqual(requests, ['GET'], 'stale baseline must trigger a full revalidation');
+      assert.deepEqual(requests, ['/api/collection/settings'], 'only the settings projection must be revalidated');
       assert.equal((await requestJson(base, '/api/collection')).data.settings.establishedYear, 2016);
     });
   }

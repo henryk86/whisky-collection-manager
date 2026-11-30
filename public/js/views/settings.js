@@ -53,6 +53,7 @@ export function createSettingsView(state, auth = {
         }),
         content: content,
       });
+    const preferences = (state.settingsResource || state.collection).settings;
     const general = renderTemplate('panel', {
       headingTitle: headingTitle({title: t('settings.language.label'), }),
       entries: composeMarkup(languages.map(({code, name, selected}) =>
@@ -63,12 +64,12 @@ export function createSettingsView(state, auth = {
       fullYear: new Date().getFullYear(),
       establishedYear,
       photoHeading: headingTitle({title: t('settings.photoAutomation.title')}),
-      photoMaxSide: state.collection.settings?.photoMaxSide ?? '',
-      photoDisplayMaxSide: state.collection.settings?.photoDisplayMaxSide ?? DEFAULT_PHOTO_DISPLAY_MAX_SIDE,
+      photoMaxSide: preferences?.photoMaxSide ?? '',
+      photoDisplayMaxSide: preferences?.photoDisplayMaxSide ?? DEFAULT_PHOTO_DISPLAY_MAX_SIDE,
       photoDisplayMin: MIN_PHOTO_DISPLAY_MAX_SIDE,
       photoDisplayMax: MAX_PHOTO_DISPLAY_MAX_SIDE,
-      photoCutout: checkboxInput(t('settings.photoAutomation.cutout'), 'cutout', state.collection.settings?.photoAutomation?.cutout === true),
-      photoAdjustments: checkboxInput(t('settings.photoAutomation.adjustments'), 'adjustments', state.collection.settings?.photoAutomation?.adjustments === true),
+      photoCutout: checkboxInput(t('settings.photoAutomation.cutout'), 'cutout', preferences?.photoAutomation?.cutout === true),
+      photoAdjustments: checkboxInput(t('settings.photoAutomation.adjustments'), 'adjustments', preferences?.photoAutomation?.adjustments === true),
     });
     const backups = renderBackupSection(state);
     const transfer = renderTemplate('panel2', {
@@ -106,7 +107,7 @@ export function createSettingsView(state, auth = {
         panel('backups', backups),
         panel('transfer', transfer),
         panel('distilleries', distilleryPanel),
-        panel('tags', tagManagement(state.collection)),
+        panel('tags', tagManagement(state.collection, state.settingsResource?.tags)),
         (state.auth?.canManageUsers ?
           renderTemplate('settingsSection2', {
             usersAttributes: active === 'users' ? {} : {"hidden": true},

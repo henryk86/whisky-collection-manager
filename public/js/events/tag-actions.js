@@ -71,7 +71,7 @@ export function createTagActions({state, modal, action}) {
      * @param {HTMLElement} button Selected label control.
      */
     'rename-tag': button => {
-      const tag = collectionTags(state.collection).find(item => tagKey(item.name) === tagKey(button.dataset.name));
+      const tag = (state.settingsResource?.tags || collectionTags(state.collection)).find(item => tagKey(item.name) === tagKey(button.dataset.name));
       if (tag) openTagRename({modal, state, tag,
         /**
          * Commits the edited name globally.
@@ -87,9 +87,9 @@ export function createTagActions({state, modal, action}) {
      * @return {Promise<void>} Completion of confirmed deletion.
      */
     'delete-tag': async button => {
-      const tag = collectionTags(state.collection).find(item => tagKey(item.name) === tagKey(button.dataset.name));
+      const tag = (state.settingsResource?.tags || collectionTags(state.collection)).find(item => tagKey(item.name) === tagKey(button.dataset.name));
       if (!tag) return;
-      const savedViews = (state.collection.settings?.savedViews || []).filter(view =>
+      const savedViews = ((state.settingsResource || state.collection).settings?.savedViews || []).filter(view =>
         view.filters.tags?.some(name => tagKey(name) === tagKey(tag.name))).length;
       if (await modal.confirm(t('tags.delete'), t('tags.deleteConfirm', {...tag, savedViews}), t('common.actions.delete'))) await update(tag.name, null);
     },

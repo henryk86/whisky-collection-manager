@@ -48,7 +48,7 @@ export function locationFor(distillery) {
  * multi-distillery blends, a bottling and its bottles are associated with each
  * named contributor, never with a guessed midpoint.
  *
- * @param {import('../../../shared/types.js').Collection} collection
+ * @param {{distilleries: Array<!Object>, bottlings: Array<!Object>}} collection
  *     Collection with distillery and physical-bottle records.
  * @param {{includeAllDistilleries?: boolean}=} options Include distilleries
  *     without bottles when preparing a complete map.
@@ -91,11 +91,11 @@ export function buildDistilleryMap(collection, {includeAllDistilleries =
         };
         groups.set(id, site);
       }
-      const physicalBottles = Array.isArray(bottling.bottles) ? bottling.bottles : [];
+      const bottleCount = Number.isInteger(bottling.bottleCount) ? bottling.bottleCount : (bottling.bottles || []).length;
       site.bottlings.push({
         id: bottling.id,
         name: bottling.fullName ?? bottling.name,
-        bottleCount: physicalBottles.length,
+        bottleCount: bottleCount,
         ageYears: bottling.ageYears,
         abv: bottling.abv,
         distillationYear: bottling.distillationYear,
@@ -103,7 +103,7 @@ export function buildDistilleryMap(collection, {includeAllDistilleries =
         releaseYear: bottling.releaseYear,
       });
       site.bottlingCount++;
-      site.bottleCount += physicalBottles.length;
+      site.bottleCount += bottleCount;
     }
   }
   const sorted = [...groups.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'));

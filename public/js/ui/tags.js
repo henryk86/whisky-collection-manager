@@ -40,10 +40,10 @@ export function directTagList(names, physical) {
 /**
  * Renders derived tag management without storing an independent catalog.
  * @param {import('../../../shared/types.js').Collection} collection Current collection.
+ * @param {ReturnType<typeof collectionTags>=} tags Precomputed usage counts when no full collection is loaded.
  * @return {import('./render-plan.js').RenderPlan} Settings panel content.
  */
-export function tagManagement(collection) {
-  const tags = collectionTags(collection);
+export function tagManagement(collection, tags = collectionTags(collection)) {
   const table = tags.length ? renderTemplate('tagManagementTable', {rows: composeMarkup(tags.map(tag => renderTemplate('tagManagementRow', {
     name: tag.name, bottlings: tag.bottlings, bottles: tag.bottles, actions: composeMarkup(
       actionButton({label: t('tags.rename'), action: 'rename-tag', icon: editIcon, size: 'small', iconOnly: true, data: {name: tag.name}}),

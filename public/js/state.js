@@ -12,6 +12,8 @@ import {getCollectionViewPreference}
 export function createState(route) {
   return {
     collection: null,
+    mapResource: null,
+    settingsResource: null,
     detailResource: null,
     detailStorage: null,
     detailStorageStatus: 'idle',

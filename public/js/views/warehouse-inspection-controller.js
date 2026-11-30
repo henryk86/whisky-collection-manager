@@ -133,7 +133,7 @@ export function createWarehouseInspectionController({w, state, currentRoom, moda
    * @return {!import('../ui/render-plan.js').RenderPlan} Current bottle preview.
    */
   function previewContent(bottle) {
-    const bottling = state.collection?.bottlings.find(entry => entry.id === bottle.bottlingId);
+    const bottling = Object.hasOwn(bottle, 'rating') ? null : state.collection?.bottlings.find(entry => entry.id === bottle.bottlingId);
     const physicalBottle = bottling?.bottles.find(entry => entry.id === bottle.id);
     return bottlePreview(w(), bottle, bottling, physicalBottle);
   }

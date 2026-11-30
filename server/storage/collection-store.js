@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import {DATA_DIR, IMAGE_DIR, DOCUMENT_DIR, BACKUP_DIR, DATA_FILE}
   from './paths.js';
 import {validate} from '../domain/validation.js';
+import {collectionTags} from '../../shared/collection-tags.js';
 import {DEFAULT_PHOTO_DISPLAY_MAX_SIDE} from '../../shared/photo-images.js';
 import {fail} from '../domain/errors.js';
 import {PublishedWriteError, ensureDurableDirectory, syncFile, syncDirectory, writeDurableFile} from '../../shared/durable-files.js';
@@ -251,4 +252,41 @@ export function runExclusive(task) {
   const work = queue.then(() => {loadCurrent(); return task();});
   queue = work.catch(() => {});
   return work;
+}
+
+/**
+ * Reads the settings catalog and aggregate tag counts without inventory details.
+ * @return {!Object} Independent settings and reference-data projection.
+ */
+export function readSettingsProjection() {
+  loadCurrent();
+  return structuredClone({settings: cached.settings, distilleries: cached.distilleries, tags: collectionTags(cached)});
+}
+
+/**
+ * Reads geographic facts and physical bottle counts without private bottle details.
+ * @return {!Object} Independent map projection.
+ */
+export function readMapProjection() {
+  loadCurrent();
+  return structuredClone({distilleries: cached.distilleries, bottlings: cached.bottlings.map(b => ({
+    id: b.id, name: b.name, subtitle: b.subtitle, distilleryIds: b.distilleryIds,
+    ageYears: b.ageYears, abv: b.abv, distillationYear: b.distillationYear,
+    bottlingYear: b.bottlingYear, releaseYear: b.releaseYear, bottleCount: b.bottles.length,
+  }))});
+}
+
+/**
+ * Finds an exact inventory number in the validated store, preserving leading zeroes.
+ * @param {string} number Inventory number supplied by the scanner.
+ * @return {{bottlingId:string,bottleId:string}|null} Navigation identifiers or no match.
+ */
+export function readInventoryLookup(number) {
+  loadCurrent();
+  if (!number) return null;
+  for (const bottling of cached.bottlings) {
+    const bottle = bottling.bottles.find(entry => entry.inventoryNumber === number);
+    if (bottle) return {bottlingId: bottling.id, bottleId: bottle.id};
+  }
+  return null;
 }

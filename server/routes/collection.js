@@ -11,6 +11,27 @@ import {updateTags} from '../services/tags.js';
  */
 export const collectionRoutes = [
   {
+    method: 'GET', path: /^\/api\/collection\/settings$/,
+    /** Returns the settings projection. @return {!Object} Settings data. */
+    run: () => collection.getSettingsProjection(),
+  },
+  {
+    method: 'GET', path: /^\/api\/collection\/map$/,
+    /** Returns the map projection. @return {!Object} Geographic data. */
+    run: () => collection.getMapProjection(),
+  },
+  {
+    method: 'GET', path: /^\/api\/bottles\/lookup$/,
+    /**
+     * Resolves the exact inventory number from the query string.
+     * @param {string[]} _ Unused route captures.
+     * @param {*} body Unused request body.
+     * @param {import('node:http').IncomingMessage} req Current request.
+     * @return {ReturnType<typeof collection.getInventoryLookup>} Navigation identifiers.
+     */
+    run: (_, body, req) => collection.getInventoryLookup(new URL(req.url, 'http://localhost').searchParams.get('number') || ''),
+  },
+  {
     method: 'PATCH',
     path: /^\/api\/tags$/,
     /**

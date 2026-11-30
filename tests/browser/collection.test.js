@@ -1688,13 +1688,15 @@ test(
 );
 
 test(
-  'browser: a committed bottling is not created twice after the following warehouse GET fails',
+  'browser: a committed bottling is not created twice after the following collection GET fails',
   async () => {
     await session(async ({page, open, base}) => {
       await open();
       const name = 'Persisted despite one refresh failure';
-      // Initial load completed; fail only the next read after POST.
-      await page.route('**/api/warehouse', async route => {
+      // An out-of-band change invalidates the delta baseline, requiring a GET after POST.
+      await page.locator('.collection-heading').waitFor();
+      assert.equal((await requestJson(base, '/api/settings', 'PATCH', {establishedYear: 2010})).status, 200);
+      await page.route('**/api/collection', async route => {
         if (route.request().method() === 'GET') {
           await route.fulfill({
             status: 503,

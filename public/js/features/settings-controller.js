@@ -28,7 +28,7 @@ export function createSettingsController({state, action, navigate, closeModal,
    * @return {*} Notification if the requested distillery is missing; otherwise opens the dialog.
    */
   function promptDistillery(id = null) {
-    const current = id ? state.collection.distilleries.find(entry => entry.id === id) : null;
+    const current = id ? (state.settingsResource || state.mapResource || state.collection).distilleries.find(entry => entry.id === id) : null;
     if (id && !current) return toast(t("features.errors.distilleryNotFound"), true);
     const nested = Boolean(query('#bottling-form') && state.modal);
     const coordinates = current ? locationFor(current) : null;
@@ -78,7 +78,7 @@ export function createSettingsController({state, action, navigate, closeModal,
     const form = /** @type {HTMLFormElement} */ (event.target);
     const name = /** @type {HTMLInputElement} */ (form.querySelector('[name="name"]')).value.trim();
     const id = form.dataset.id;
-    const previousDistillery = id ? state.collection.distilleries.find(entry => entry.id === id) : null;
+    const previousDistillery = id ? (state.settingsResource || state.mapResource || state.collection).distilleries.find(entry => entry.id === id) : null;
     const previousLocation = previousDistillery ? locationFor(previousDistillery) : null;
     const status = /** @type {HTMLSelectElement} */ (form.elements.namedItem('status')).value;
     if (!name) return toast(t("features.validation.distilleryNameRequired"), true);

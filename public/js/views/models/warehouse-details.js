@@ -90,7 +90,7 @@ export function createShelfContentsModel(warehouse, shelfId, bottlings = []) {
   const bottlingById = new Map((bottlings || []).map(bottling => [bottling.id, bottling]));
   const rows = (warehouse.bottles || []).filter(b => warehouse.assignments?.[b.id] === shelfId)
     .sort((a, b) => warehouseBottleLabel(a).localeCompare(warehouseBottleLabel(b), undefined, {numeric: true}))
-    .map(bottle => ({bottle, abv: bottlingById.get(bottle.bottlingId)?.abv}));
+    .map(bottle => ({bottle, abv: bottle.abv ?? bottlingById.get(bottle.bottlingId)?.abv}));
   return {title: place.label, rows, count: rows.length};
 }
 
@@ -103,6 +103,10 @@ export function createShelfContentsModel(warehouse, shelfId, bottlings = []) {
  * @return {!Array<!Array<*>>} Localized label/value pairs.
  */
 export function createBottlePreviewFacts(w, bottle, bottling, physicalBottle) {
+  // Older component fixtures may still provide the owning collection record.
+  // The live warehouse resource includes every fact needed by this preview.
+  const release = bottling || bottle;
+  const physical = physicalBottle || bottle;
   const statusKey = {
     closed: 'home.status.closed',
     open: 'analytics.inventory.openedStatus',
@@ -128,23 +132,23 @@ export function createBottlePreviewFacts(w, bottle, bottling, physicalBottle) {
     ],
     [
       t('forms.bottling.ageYears'),
-      bottling?.ageYears == null ? null : t('home.facts.years', {count: bottling.ageYears}),
+      release?.ageYears == null ? null : t('home.facts.years', {count: release.ageYears}),
     ],
-    [t('forms.bottling.releaseYear'), bottling?.releaseYear ?? null],
-    [t('forms.bottling.caskType'), bottling?.caskType || null],
+    [t('forms.bottling.releaseYear'), release?.releaseYear ?? null],
+    [t('forms.bottling.caskType'), release?.caskType || null],
     [
       t('forms.bottling.abv'),
-      bottling?.abv == null ? null : `${formatNumber(bottling.abv)} % Vol.`,
+      release?.abv == null ? null : `${formatNumber(release.abv)} % Vol.`,
     ],
-    [t('forms.bottle.purchaseDate'), physicalBottle?.purchaseDate],
-    [t('forms.bottle.openingDate'), physicalBottle?.openedAt],
-    [t('forms.bottle.emptyDate'), physicalBottle?.emptiedAt],
+    [t('forms.bottle.purchaseDate'), physical?.purchaseDate],
+    [t('forms.bottle.openingDate'), physical?.openedAt],
+    [t('forms.bottle.emptyDate'), physical?.emptiedAt],
     [
       t('forms.bottle.purchasePrice'),
-      physicalBottle?.purchasePrice == null ? null :
-        `${formatNumber(physicalBottle.purchasePrice)} ${physicalBottle.currency || 'EUR'}`,
+      physical?.purchasePrice == null ? null :
+        `${formatNumber(physical.purchasePrice)} ${physical.currency || 'EUR'}`,
     ],
-    [t('forms.bottle.seller'), physicalBottle?.merchant],
-    [t('forms.bottle.rating'), displayedTastingRating(bottling)],
+    [t('forms.bottle.seller'), physical?.merchant],
+    [t('forms.bottle.rating'), bottling ? displayedTastingRating(bottling) : bottle.rating],
   ].filter(([, value]) => value !== null && value !== undefined && value !== '');
 }

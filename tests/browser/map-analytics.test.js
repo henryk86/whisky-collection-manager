@@ -875,6 +875,7 @@ test(
       await open();
       await page.locator(`[data-act="open"][data-id="${result.data.bottling.id}"]`).first().click();
       await page.locator('[data-act="bottling-map"]').click();
+      await page.locator('.map-related-site').nth(1).waitFor();
       assert.equal(await page.locator('.map-related-site').count(), 2);
       assert.match(await page.locator('.map-related-bottling').innerText(), /Map Focus Blend/);
       assert.equal(await page.locator('.map-related-site').first().getAttribute('data-map-focus') != null, true);

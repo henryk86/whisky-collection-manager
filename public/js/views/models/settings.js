@@ -14,12 +14,13 @@ export function createSettingsViewModel(state) {
   const languages = Object.entries(availableLanguages()).map(([code, name]) => ({code, name, selected: code === currentLanguage()}));
   const distillerySearch = state.distillerySearch || '';
   const query = distillerySearch.trim().toLocaleLowerCase('de');
-  const distilleries = state.collection.distilleries.slice().sort((a, b) => a.name.localeCompare(b.name, 'de')).map(d => ({
+  const resource = state.settingsResource || state.collection;
+  const distilleries = resource.distilleries.slice().sort((a, b) => a.name.localeCompare(b.name, 'de')).map(d => ({
     ...d, visible: d.name.toLocaleLowerCase('de').includes(query),
   }));
   const matchCount = distilleries.filter(d => d.visible).length;
   return {
     tabs, active, languages, distillerySearch, distilleries, matchCount,
-    establishedYear: state.collection.settings?.establishedYear ?? '',
+    establishedYear: resource.settings?.establishedYear ?? '',
   };
 }

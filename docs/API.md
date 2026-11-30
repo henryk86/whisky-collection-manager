@@ -36,6 +36,9 @@ Der Browser kann bei `POST`, `PUT`, `PATCH` und `DELETE` den optionalen Header `
 | Methode | Pfad | Ergebnis |
 | --- | --- | --- |
 | GET | `/api/collection` | Vollständige Sammlung, Schema 10, einschließlich optionaler `settings.establishedYear`; `ETag`, `If-None-Match` → HTTP 304 |
+| GET | `/api/collection/settings` | Einstellungen, Destilleriekatalog und aggregierte Tag-Verwendung (`tags` mit `name`, `bottlings`, `bottles`); keine einzelnen Abfüllungen oder Flaschen |
+| GET | `/api/collection/map` | Destilleriekatalog und Abfüllungsprojektion mit Namen, Herkunft, Alter, Jahrgängen, Alkoholgehalt und `bottleCount`; keine physischen Flaschendatensätze |
+| GET | `/api/bottles/lookup?number=000001` | Exakte Inventarnummer einschließlich führender Nullen; `{match: {bottlingId, bottleId}}` oder `{match: null}` |
 | PATCH | `/api/settings` | Gründungsjahr als `{ "establishedYear": 1992 }` speichern oder mit `null` entfernen; alternativ Fotoautomatik als `{ "photoAutomation": { "cutout": true, "adjustments": true } }` speichern. Beide booleschen Werte sind unabhängig wählbar. Sind beide aktiv, erfolgt die Freistellung vor den Anpassungen. `photoMaxSide` (positive ganze Pixelzahl oder `null` für unbegrenzt) kann einzeln oder zusammen mit `photoAutomation` gespeichert werden. `photoDisplayMaxSide` (ganze Pixelzahl von 3 bis 4096, Standard 1600 bei fehlendem Feld) begrenzt neue Freistellungen und korrigierte Anzeigevarianten unabhängig vom Original. Der Browser verkleinert neue Flaschenfotos vor dem Upload proportional; bestehende Fotos bleiben unverändert. |
 | GET | `/api/suggest-number` | `{ "number": "000001" }` als Vorschlag; noch nicht reserviert |
 | GET | `/api/bottlings/:id` | Einzelne Abfüllung mit Flaschen, Verkostungen, zugehörigen Brennereien und Fotoeinstellungen (404 bei unbekannter ID) |
@@ -310,7 +313,7 @@ Die Lagerdaten werden unabhängig von der Sammlung gespeichert. Alle Ressourcen 
 
 | Methode | Pfad | Funktion |
 |---|---|---|
-| GET | `/api/warehouse` | Räume, Möbel, Fächer, gültige Zuordnungen und lesbare Flaschenliste (mit optionalem `photoPath` zum bereits vorhandenen lokalen Flaschenfoto) |
+| GET | `/api/warehouse` | Räume, Möbel, Fächer, gültige Zuordnungen und lesbare Flaschenliste (mit `photoPath`, Alkoholgehalt, aktueller Verkostungsbewertung und den in der Flaschenvorschau benötigten Kauf-, Status- und Kommentarfeldern; keine vollständigen Abfüllungs-, Foto-, Dokument- oder Verkostungsdatensätze) |
 | POST / PATCH / DELETE | `/api/warehouse/rooms` bzw. `/api/warehouse/rooms/:id` | Raum anlegen, bearbeiten, entfernen |
 | POST | `/api/warehouse/rooms/:id/furniture` | Lagermöbel im Raum erstellen |
 | PATCH / DELETE | `/api/warehouse/furniture/:id` | Lagermöbel bearbeiten/entfernen |

@@ -125,9 +125,24 @@ function routeController() {
  * @return {boolean} Whether the current page has its required resource, not merely a partial collection.
  */
 function hasRouteData() {
-  if (state.page === 'help') return true;
-  if (state.page === 'detail') return Boolean((state.collection && state.warehouse) || state.detailResource?.bottling?.id === state.selected);
-  return Boolean(state.collection && state.warehouse);
+  if (state.page === 'detail') return state.detailResource?.bottling?.id === state.selected && state.detailStorageStatus !== 'loading';
+  return routeResources().every(kind => Boolean(state[kind]));
+}
+
+/**
+ * Selects independent resources needed by the active view, not its optional actions.
+ * @return {string[]} Required state resource keys.
+ */
+function routeResources() {
+  switch (state.page) {
+    case 'help': return [];
+    case 'map': return ['mapResource'];
+    case 'settings': return ['settingsResource'];
+    case 'warehouse': return ['warehouse'];
+    case 'tasting-flight': return ['collection', 'warehouse'];
+    case 'analytics': return state.selected === 'insurance' ? ['collection', 'warehouse'] : ['collection'];
+    default: return ['collection'];
+  }
 }
 
 /** Mounts the already initialized active page without asynchronous dependencies. */
@@ -184,12 +199,11 @@ function render() {
 /**
  * Loads only the complete resources a particular action requires, sharing
  * concurrent requests and preventing publication into superseded sessions.
- * @param {boolean=} needWarehouse Whether the action also requires full storage data.
+ * @param {string[]=} kinds Complete resource keys required by the action.
  * @return {Promise<void>} Completion of action preparation.
  */
-async function ensureFullResources(needWarehouse = false) {
+async function ensureFullResources(kinds = ['collection']) {
   const session = state.auth;
-  const kinds = needWarehouse ? ['collection', 'warehouse'] : ['collection'];
   await Promise.all(kinds.map(kind => {
     if (state[kind]) return;
     const existing = pendingFull.get(kind);
@@ -212,7 +226,7 @@ async function ensureFullResources(needWarehouse = false) {
  */
 async function refreshDetail(id, active, ready) {
   const changed = takeMutationUpdates();
-  // Update already materialized full resources without requiring them for detail.
+  // Update or invalidate full resources without requiring them for detail.
   if (state.collection) state.collection = takeUpdatedResource('collection', changed);
   if (state.warehouse) state.warehouse = takeUpdatedResource('warehouse', changed);
   const endpoint = `/api/bottlings/${encodeURIComponent(id)}`;
@@ -257,21 +271,39 @@ async function refresh(scope = 'all') {
     routeController().load(),
     state.version ? Promise.resolve({version: state.version}) : request('/api/version').catch(() => ({version: ''})),
   ]).then(([_, meta]) => {if (active()) state.version = meta.version;});
-  if (state.page === 'detail' && (!state.collection || state.detailResource || !state.warehouse)) return refreshDetail(state.selected, active, ready);
-  if (state.page === 'help' && !state.collection) {await ready; if (active()) renderPage(); return;}
-  const resources = {collection: state.collection, warehouse: state.warehouse};
-  try {await Promise.all([loadResources(resources, requestCachedJson, scope), ready]);}
-  finally {
-    if (authorized && state.auth === session && sequence === generation) {
-      state.collection = resources.collection;
-      state.warehouse = resources.warehouse;
-      state.detailResource = null;
-      state.detailStorage = null;
-      state.detailStorageStatus = 'idle';
-    }
+  // Partial projections are never installed as the complete collection.
+  if (scope !== 'warehouse') {
+    if (state.page !== 'map') state.mapResource = null;
+    if (state.page !== 'settings') state.settingsResource = null;
+    if (state.page !== 'detail') state.detailResource = null;
   }
+  if (state.page === 'detail') return refreshDetail(state.selected, active, ready);
+  const required = new Set(routeResources());
+  // Preserve the resources used by already open forms and nested dialogs.
+  if (state.modal) {
+    if (state.collection) required.add('collection');
+    if (state.warehouse) required.add('warehouse');
+  }
+  const resources = {collection: state.collection, warehouse: state.warehouse};
+  const projections = [...required].filter(kind => kind === 'mapResource' || kind === 'settingsResource');
+  const loaded = await Promise.allSettled([
+    loadResources(resources, requestCachedJson, scope, [...required]),
+    ready,
+    ...projections.map(kind => request(kind === 'mapResource' ? '/api/collection/map' : '/api/collection/settings')),
+  ]);
+  if (!active()) return;
+  state.collection = resources.collection;
+  state.warehouse = resources.warehouse;
+  state.detailResource = null;
+  state.detailStorage = null;
+  state.detailStorageStatus = 'idle';
+  for (const [index, kind] of projections.entries()) {
+    const result = loaded[index + 2];
+    if (result.status === 'fulfilled') state[kind] = result.value;
+  }
+  for (const result of loaded) if (result.status === 'rejected') throw result.reason;
   if (active()) {
-    if (state.page === 'map' && root.querySelector('.map-page')) map.current().refreshData();
+    if (state.page === 'map' && root.querySelector('.map-layout')) map.current().refreshData();
     else renderPage();
   }
 }
@@ -286,10 +318,11 @@ async function prepareAction(act) {
   if (['new', 'new-bottling-direct', 'edit-bottling', 'edit-bottle', 'add-bottle'].includes(act)) tasks.push(editors.load(), ensureFullResources());
   if (act.startsWith('import-')) tasks.push(externalImport.load(), ensureFullResources());
   if (act.startsWith('photo-editor-')) tasks.push(photoEditor.load(), ensureFullResources());
-  if ((act.startsWith('warehouse-') && state.page !== 'warehouse') || act === 'flight-plan-location') tasks.push(warehouse.load(), ensureFullResources(true));
-  if (act === 'collection-flight-plan') tasks.push(tastings.load());
+  if ((act.startsWith('warehouse-') && state.page !== 'warehouse') || act === 'flight-plan-location') tasks.push(warehouse.load(), ensureFullResources(['warehouse']));
+  if (act === 'collection-flight-plan') tasks.push(tastings.load(), ensureFullResources());
   if (act.startsWith('backup-') || (act === 'goto-settings-menu' && state.backupUnlocked)) tasks.push(backup.load());
-  if (['find-distillery-location', 'apply-distillery-location', 'add-distillery', 'rename-distillery', 'import', 'confirm-import'].includes(act)) tasks.push(settings.load(), ensureFullResources());
+  if (['find-distillery-location', 'apply-distillery-location', 'add-distillery', 'rename-distillery'].includes(act)) tasks.push(settings.load());
+  if (['import', 'confirm-import'].includes(act)) tasks.push(settings.load());
   if (['scan', 'scan-into-bottle', 'submit-code'].includes(act)) tasks.push(scanner.load());
   if (['set-bottling-completion', 'edit-tags'].includes(act)) tasks.push(ensureFullResources());
   await Promise.all(tasks);
@@ -344,6 +377,7 @@ window.addEventListener('wcm:auth-required', () => {
   authorized = false;
   sequence++;
   state.collection = null; state.warehouse = null;
+  state.mapResource = null; state.settingsResource = null;
   state.detailResource = null; state.detailStorage = null; state.detailStorageStatus = 'idle';
   clearResourceCache();
   auth.init().then(allowed => {if (allowed) return refresh();}).catch(() => {});

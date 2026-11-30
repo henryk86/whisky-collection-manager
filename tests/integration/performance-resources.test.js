@@ -63,3 +63,40 @@ test('photo variants are private derived WebP and leave originals unchanged', as
     assert.equal((await fetch(url + '?variant=thumb', {headers: {'If-None-Match': image.headers.get('etag')}})).status, 304);
   } finally {await ctx.stop();}
 });
+
+test('settings, map and warehouse projections omit unrelated collection records and lookup stays exact', async () => {
+  const ctx = await startTestServer();
+  try {
+    const {base} = ctx;
+    const initial = (await requestJson(base, '/api/collection')).data;
+    const distilleryId = initial.distilleries[0].id;
+    const created = await requestJson(base, '/api/bottlings', 'POST', {
+      name: 'Projection Test', subtitle: 'Single cask', distilleryIds: [distilleryId], abv: 53.7,
+      tags: ['Collectible'], firstBottle: {inventoryNumber: '000109', comment: 'Private preview comment'},
+    });
+    assert.equal(created.status, 201);
+    const {bottling, bottle} = created.data;
+    const settings = (await requestJson(base, '/api/collection/settings')).data;
+    assert.deepEqual(Object.keys(settings).sort(), ['distilleries', 'settings', 'tags']);
+    assert.equal(settings.distilleries.length, initial.distilleries.length);
+    assert.ok(!JSON.stringify(settings).includes(bottle.id));
+    const map = (await requestJson(base, '/api/collection/map')).data;
+    assert.equal(map.bottlings[0].fullName, 'Projection Test · Single cask');
+    assert.equal(map.bottlings[0].bottleCount, 1);
+    assert.deepEqual(map.bottlings[0].distilleryIds, [distilleryId]);
+    assert.equal(map.bottlings[0].bottles, undefined);
+    assert.ok(!JSON.stringify(map).includes(bottle.id));
+    const warehouse = (await requestJson(base, '/api/warehouse')).data;
+    const preview = warehouse.bottles.find(entry => entry.id === bottle.id);
+    assert.equal(preview.abv, 53.7);
+    assert.equal(preview.rating, null);
+    assert.equal(preview.comment, 'Private preview comment');
+    assert.equal(preview.photos, undefined);
+    assert.equal(preview.files, undefined);
+    assert.deepEqual((await requestJson(base, '/api/bottles/lookup?number=000109')).data, {match: {bottlingId: bottling.id, bottleId: bottle.id}});
+    assert.deepEqual((await requestJson(base, '/api/bottles/lookup?number=109')).data, {match: null});
+    assert.equal((await requestJson(base, `/api/bottles/${bottle.id}`, 'PATCH', {inventoryNumber: '000110'})).status, 200);
+    assert.deepEqual((await requestJson(base, '/api/bottles/lookup?number=000109')).data, {match: null});
+    assert.deepEqual((await requestJson(base, '/api/bottles/lookup?number=000110')).data, {match: {bottlingId: bottling.id, bottleId: bottle.id}});
+  } finally {await ctx.stop();}
+});

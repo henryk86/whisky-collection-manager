@@ -41,8 +41,9 @@ export function createMapMissingModel(missing, search) {
  * @return {!Object} Updated map dataset, selection and focus.
  */
 export function createMapDataModel(state, showAllDistilleries, selectedId, priorFocusId) {
-  const {located: sites, missing} = buildDistilleryMap(state.collection, {includeAllDistilleries: showAllDistilleries});
-  const relatedBottling = state.selected ? state.collection.bottlings.find(entry => entry.id === state.selected) || null : null;
+  const resource = state.mapResource || state.collection;
+  const {located: sites, missing} = buildDistilleryMap(resource, {includeAllDistilleries: showAllDistilleries});
+  const relatedBottling = state.selected ? resource.bottlings.find(entry => entry.id === state.selected) || null : null;
   const relatedSites = relatedBottling ? matchingBottlingSites(relatedBottling, sites, missing) : [];
   const firstRelated = relatedSites.find(site => site.location)?.id || null;
   if (priorFocusId !== relatedBottling?.id) selectedId = firstRelated;

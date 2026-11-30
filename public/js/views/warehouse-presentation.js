@@ -367,8 +367,8 @@ function bottlePreview(w, bottle, bottling, physicalBottle) {
         label: String(label ?? ''),
         value: String(value ?? ''),
       }))),
-    warehouseBottlePreviewComment: physicalBottle?.comment ?
-      renderTemplate('warehouseBottlePreviewComment', {comment: String(physicalBottle.comment ?? ''), }) : '',
+    warehouseBottlePreviewComment: (physicalBottle || bottle)?.comment ?
+      renderTemplate('warehouseBottlePreviewComment', {comment: String((physicalBottle || bottle).comment ?? ''), }) : '',
     bottleActionButtons: bottleActionButtons(bottle, {detailLabelKey: 'warehouse.bottles.goToBottleDetails'}),
   });
 }
