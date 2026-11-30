@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import {spawnSync} from 'node:child_process';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {verifyDeploymentConfiguration}
@@ -89,6 +91,36 @@ for (const [description, file, search, replacement] of [
     'npm run test:skipped',
   ],
   [
+    'rejects using a fixed image instead of the resolved Playwright image',
+    '.github/workflows/check.yml',
+    'image: ${{ needs.playwright-image.outputs.image }}',
+    'image: mcr.microsoft.com/playwright:v1.65.1-noble',
+  ],
+  [
+    'rejects removing WebKit coverage',
+    '.github/workflows/check.yml',
+    'engine: [chromium, webkit]',
+    'engine: [chromium]',
+  ],
+  [
+    'rejects a required status that can skip failed dependencies',
+    '.github/workflows/check.yml',
+    'if: always()',
+    'if: success()',
+  ],
+  [
+    'rejects release preparation without browser verification',
+    '.github/workflows/release.yml',
+    'needs: [gate, release-browser]',
+    'needs: gate',
+  ],
+  [
+    'rejects a visual status that can skip failed image resolution',
+    '.github/workflows/visual-regression.yml',
+    'needs: compare\n    if: always()',
+    'needs: compare\n    if: success()',
+  ],
+  [
     'rejects missing offline isolation in release',
     '.github/workflows/release.yml',
     '--network none',
@@ -146,3 +178,32 @@ for (const [description, file, search, replacement] of [
     );
   });
 }
+
+
+test('Playwright image resolver follows dependency updates and rejects mismatched locks', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'wcm-playwright-image-'));
+  try {
+    const pkg = JSON.parse(load('package.json'));
+    const lock = JSON.parse(load('package-lock.json'));
+    const script = path.join(ROOT, 'scripts/playwright-image.js');
+    const original = pkg.devDependencies['playwright-core'];
+    const updated = original.replace(/\d+$/, patch => String(Number(patch) + 1));
+    for (const version of [original, updated]) {
+      pkg.devDependencies['playwright-core'] = version;
+      lock.packages[''].devDependencies['playwright-core'] = version;
+      lock.packages['node_modules/playwright-core'].version = version;
+      fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify(pkg));
+      fs.writeFileSync(path.join(directory, 'package-lock.json'), JSON.stringify(lock));
+      const result = spawnSync(process.execPath, [script], {cwd: directory, encoding: 'utf8'});
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout.trim(), `mcr.microsoft.com/playwright:v${version}-noble`);
+    }
+    lock.packages['node_modules/playwright-core'].version = original;
+    fs.writeFileSync(path.join(directory, 'package-lock.json'), JSON.stringify(lock));
+    const stale = spawnSync(process.execPath, [script], {cwd: directory, encoding: 'utf8'});
+    assert.notEqual(stale.status, 0);
+    assert.equal(stale.stdout, '');
+  } finally {
+    fs.rmSync(directory, {recursive: true, force: true});
+  }
+});

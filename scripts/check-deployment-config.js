@@ -51,6 +51,8 @@ export function verifyDeploymentConfiguration(read = name =>
   const checkWorkflow = read('.github/workflows/check.yml');
   const release = read('.github/workflows/release.yml');
   const recover = read('.github/workflows/recover-release.yml');
+  const visual = read('.github/workflows/visual-regression.yml');
+  const browserImage = read('.github/workflows/playwright-image.yml');
   const gate = release.split('  prepare:')[0];
   const ignored = read('.dockerignore') + '\n' + read('.gitignore');
   const dependabot = read('.github/dependabot.yml');
@@ -63,7 +65,7 @@ export function verifyDeploymentConfiguration(read = name =>
   const nodeTypes = pkg.devDependencies?.['@types/node'];
   check(nodeTypes?.split('.')[0] === nodeMajor && lock.packages?.['']?.devDependencies?.['@types/node'] === nodeTypes &&
     lock.packages?.['node_modules/@types/node']?.version === nodeTypes, 'Node API types must match the supported runtime major and lockfile');
-  for (const workflow of [checkWorkflow, release, recover, read('.github/workflows/visual-regression.yml')]) {
+  for (const workflow of [checkWorkflow, release, recover, visual, browserImage]) {
     const runtimes = [...workflow.matchAll(/^\s*node-version:\s*(\d+)\s*$/gm)];
     check(runtimes.length && runtimes.every(match => match[1] === nodeMajor), 'GitHub Actions Node versions must match the supported runtime major');
   }
@@ -120,6 +122,22 @@ export function verifyDeploymentConfiguration(read = name =>
 
   // Protected public main requires GitHub PR merges. No direct workflow push.
   requireText(checkWorkflow, '  test:', 'required GitHub status job must exist');
+  for (const workflow of [checkWorkflow, release, visual]) {
+    requireText(workflow, 'uses: ./.github/workflows/playwright-image.yml', 'browser jobs must resolve the shared Playwright image');
+    requireText(workflow, 'image: ${{ needs.playwright-image.outputs.image }}', 'browser jobs must use the exact resolved image');
+    noText(workflow, 'playwright-core install', 'CI must reuse browsers and system dependencies from the image');
+  }
+  requireText(browserImage, 'workflow_call:', 'image resolution must be shared by browser workflows');
+  requireText(browserImage, 'node scripts/playwright-image.js', 'image resolution must use the lockfile resolver');
+  requireText(checkWorkflow, 'engine: [chromium, webkit]', 'PR CI must cover both browser engines');
+  requireText(checkWorkflow, 'node --test tests/browser/performance-startup.test.js', 'PR CI must execute WebKit performance contracts');
+  const requiredStatus = checkWorkflow.split('  test:\n')[1]?.split('  windows-persistence:')[0] || '';
+  requireText(requiredStatus, 'needs: [checks, browser-tests]', 'required status must depend on all general and browser checks');
+  requireText(requiredStatus, 'if: always()', 'required status must run even when dependencies fail or are skipped');
+  requireText(requiredStatus, 'test "$CHECKS_RESULT" = success && test "$BROWSERS_RESULT" = success', 'required status must fail closed');
+  requireText(release, 'needs: [gate, release-browser]', 'release preparation must require the successful browser suite');
+  requireText(visual, 'needs: compare\n    if: always()', 'visual status must run even when the comparison cannot start');
+  requireText(visual, 'run: test "$COMPARISON_RESULT" = success', 'visual status must fail closed');
   for (const command of [
     'npm run check',
     'npm test',
