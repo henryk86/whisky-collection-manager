@@ -1,5 +1,5 @@
 import {fail} from '../domain/errors.js';
-import {bottlingMetadata, collectionMetadata, canonicalCollectionInput} from '../domain/bottling-metadata.js';
+import {bottlingMetadata, editableBottlingMetadata, collectionMetadata, canonicalCollectionInput} from '../domain/bottling-metadata.js';
 import {read, change, readBottlingProjection, readSettingsProjection, readMapProjection, readInventoryLookup} from '../storage/collection-store.js';
 import {migrateCollectionToCurrent} from '../storage/migrations.js';
 import {suggestNumber} from '../domain/inventory.js';
@@ -20,7 +20,7 @@ export function getCollection() {
 export function getBottlingDetail(id) {
   const projection = readBottlingProjection(id);
   if (!projection) throw fail('Abfüllung nicht gefunden', 404, 'api.errors.bottlingNotFound');
-  return {...projection, bottling: bottlingMetadata(projection.bottling)};
+  return {...projection, bottling: editableBottlingMetadata(projection.bottling)};
 }
 
 /**

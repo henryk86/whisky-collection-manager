@@ -78,7 +78,10 @@ export function createEditors({
    */
   function editBottling() {
     const b = state.collection.bottlings.find(x => x.id === state.selected);
+    if (!b) {toast(t('api.errors.bottlingNotFound'), true); return;}
     showModal(t("features.bottlings.edit"), bottlingForm(b), true);
+    const form = /** @type {HTMLFormElement} */ (query('#bottling-form'));
+    if (b.editRevision) form.dataset.editRevision = b.editRevision;
   }
 
   /**
@@ -121,7 +124,9 @@ export function createEditors({
     }
     const {bottle: b, bottling} = found;
     showModal(`Flasche ${b.inventoryNumber || ''} bearbeiten`, bottleForm(b, bottling.id), true);
-    /** @type {HTMLElement} */ (query('#bottle-form')).dataset.id = id;
+    const form = /** @type {HTMLFormElement} */ (query('#bottle-form'));
+    form.dataset.id = id;
+    if (b.editRevision) form.dataset.editRevision = b.editRevision;
   }
 
   /**
@@ -158,6 +163,32 @@ export function createEditors({
   }
 
   /**
+   * Sends the validator captured at form opening, even after nested dialogs or refreshes.
+   * @param {HTMLFormElement} form Mounted editor.
+   * @return {Record<string, string>} Conditional mutation headers.
+   */
+  function editHeaders(form) {
+    const revision = form.dataset.editRevision;
+    if (!revision || !/^"[a-f0-9]{64}"$/.test(revision)) throw new Error(t('errors.api.resourceChanged'));
+    return {'If-Match': revision};
+  }
+
+  /**
+   * Keeps the rejected draft mounted and gives a persistent conflict explanation.
+   * @param {HTMLFormElement} form Mounted editor.
+   * @param {Error & {status?: number}} error Failed save.
+   */
+  function showEditConflict(form, error) {
+    if (!form.dataset.id || ![404, 412].includes(error?.status)) return;
+    const notice = /** @type {HTMLElement|null} */ (form.querySelector('[data-edit-conflict]'));
+    if (!notice) return;
+    notice.textContent = t('api.errors.editConflict');
+    notice.hidden = false;
+    notice.parentElement.hidden = false;
+    notice.focus();
+  }
+
+  /**
    * Persists edited or newly created bottlings and physical bottles, then updates the view.
    *
    * @param {*} ev Submit event from the validated editor form.
@@ -169,16 +200,16 @@ export function createEditors({
       ev.preventDefault();
       const form = ev.target;
       const data = formValues(form);
-      const b = form.dataset.id ? state.collection.bottlings.find(x => x.id === form.dataset.id) : null;
+      const editedId = form.dataset.id;
       const result = await action(async () => {
         let id, firstBottleId;
         let importPhotoError = null;
         let photoAutomationFailures = 0;
-        if (b) {
-          await request(`/api/bottlings/${b.id}`, {
-            method: 'PATCH', body: JSON.stringify(data),
+        if (editedId) {
+          await request(`/api/bottlings/${encodeURIComponent(editedId)}`, {
+            method: 'PATCH', body: JSON.stringify(data), headers: editHeaders(form),
           });
-          id = b.id;
+          id = editedId;
         }
         else {
           const firstBottle = {
@@ -227,7 +258,7 @@ export function createEditors({
         }
         return {id, importPhotoError, photoAutomationFailures};
       });
-      if (!result.ok) return;
+      if (!result.ok) {showEditConflict(form, result.error); return;}
       const {id, importPhotoError, photoAutomationFailures} = result.value;
       navigate('detail', id);
       toast(
@@ -245,8 +276,8 @@ export function createEditors({
         let importPhotoError = null;
         let photoAutomationFailures = 0;
         if (form.dataset.id) {
-          await request(`/api/bottles/${form.dataset.id}`, {
-            method: 'PATCH', body: JSON.stringify(data),
+          await request(`/api/bottles/${encodeURIComponent(form.dataset.id)}`, {
+            method: 'PATCH', body: JSON.stringify(data), headers: editHeaders(form),
           });
           bottleId = form.dataset.id;
         }
@@ -292,7 +323,7 @@ export function createEditors({
         }
         return {bottleId, importPhotoError, photoAutomationFailures};
       });
-      if (!result.ok) return;
+      if (!result.ok) {showEditConflict(form, result.error); return;}
       closeModal();
       const {bottleId, importPhotoError, photoAutomationFailures} = result.value;
       toast(

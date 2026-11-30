@@ -25,6 +25,7 @@ export async function installHttpBridge(context, base, fetchResponse = fetch) {
         ...(postData ? {'Content-Type': requestHeaders['content-type'] || 'application/json'} : {}),
         ...(requestHeaders['x-wcm-state-delta'] === '1' ? {'X-WCM-State-Delta': '1'} : {}),
         ...(requestHeaders['if-none-match'] ? {'If-None-Match': requestHeaders['if-none-match']} : {}),
+        ...(requestHeaders['if-match'] ? {'If-Match': requestHeaders['if-match']} : {}),
       },
       body: postData || undefined,
       signal,
@@ -34,7 +35,8 @@ export async function installHttpBridge(context, base, fetchResponse = fetch) {
       headers: {
         'Content-Type': response.headers.get('content-type') || 'text/plain',
         'Access-Control-Allow-Origin': '*',
-        'Access-Control-Expose-Headers': 'ETag, X-WCM-Store-ETag',
+        'Access-Control-Expose-Headers': 'ETag, X-WCM-Store-ETag, X-WCM-Collection-Revision, X-WCM-Warehouse-Revision',
+        ...Object.fromEntries(['x-wcm-collection-revision', 'x-wcm-warehouse-revision'].filter(name => response.headers.has(name)).map(name => [name, response.headers.get(name)])),
         ...(response.headers.get('etag') ? {'ETag': response.headers.get('etag')} : {}),
         ...(response.headers.get('x-wcm-store-etag') ? {'X-WCM-Store-ETag': response.headers.get('x-wcm-store-etag')} : {}),
       },

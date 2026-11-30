@@ -112,16 +112,17 @@ jobs:
 
   # Preserve the existing required status and fail closed on skipped/cancelled jobs.
   test:
-    needs: [checks, browser-tests]
+    needs: [checks, browser-tests, windows-persistence]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Require all checks and both browser engines
+      - name: Require general checks, both browser engines and Windows persistence
         env:
           CHECKS_RESULT: ${{ needs.checks.result }}
           BROWSERS_RESULT: ${{ needs.browser-tests.result }}
+          WINDOWS_RESULT: ${{ needs.windows-persistence.result }}
         run: |
-          test "$CHECKS_RESULT" = success && test "$BROWSERS_RESULT" = success
+          test "$CHECKS_RESULT" = success && test "$BROWSERS_RESULT" = success && test "$WINDOWS_RESULT" = success
 
   windows-persistence:
     runs-on: windows-latest

@@ -27,11 +27,19 @@ Der Browser kann bei `POST`, `PUT`, `PATCH` und `DELETE` den optionalen Header `
   "__wcmStateDelta": 1,
   "result": {"id": "example"},
   "updates": [{"before":"W/\"collection-old\"","after":"W/\"collection-new\"",
+    "revision":"<server-instance>:<sequence>:W/\"collection-new\"",
     "delta":{"kind":"collection","values":{},"arrays":{"bottlings":{"upsert":[],"remove":[]}}}}]
 }
 ```
 
-`result` enthaelt unveraendert die bisherige API-Antwort. `updates[]` beschreibt ausschliesslich geaenderte Werte und ID-basierte Eintraege; die konkrete Reihenfolge einer geaenderten Liste wird bei Bedarf als `order` mitgeliefert. Fuer `warehouse` wird als Vergleichsrevision die Antwortkopfzeile `X-WCM-Store-ETag` von `GET /api/warehouse` verwendet, waehrend dessen normales HTTP-`ETag` auch die Sammlung einbezieht. Der Client uebernimmt eine Aenderung **nur bei passender Ausgangsrevision**; andernfalls laedt er die betroffene Ressource erneut. Externe API-Clients ohne diesen Header erhalten **genau das bisherige Antwortformat**. Gescheiterte Mutationen liefern keine vermeintlich erfolgreichen Zustandsdeltas.
+`result` enthaelt unveraendert die bisherige API-Antwort. `updates[]` beschreibt ausschliesslich geaenderte Werte und ID-basierte Eintraege; die konkrete Reihenfolge einer geaenderten Liste wird bei Bedarf als `order` mitgeliefert. Fuer `warehouse` wird als Vergleichsrevision die Antwortkopfzeile `X-WCM-Store-ETag` von `GET /api/warehouse` verwendet, waehrend dessen normales HTTP-`ETag` auch die Sammlung einbezieht. Der Client uebernimmt eine Aenderung **nur bei passender Ausgangsrevision**; andernfalls laedt er die betroffene Ressource erneut. Externe API-Clients ohne diesen Header erhalten weiterhin das fachliche Ergebnis ohne Delta-Umschlag. Gescheiterte Mutationen liefern keine vermeintlich erfolgreichen Zustandsdeltas.
+
+
+`X-WCM-Collection-Revision` und `X-WCM-Warehouse-Revision` bezeichnen die jeweils in der Antwort repräsentierten Store-Stände. Die Stempel sind auch bei HTTP 304 vorhanden. Vollständige Sammlung, Karte, Einstellungen und Abfüllungsdetail tragen den Sammlungsstempel; Lager und Detail-Lagerorte tragen beide. `updates[].revision` bezeichnet den erfolgreich publizierten Stand des betroffenen Stores. Clients behandeln Stempel als opaque Validatoren, die Reihenfolge innerhalb einer Server-Instanz ist monoton. Ein Neustart wechselt die Instanzkennung.
+
+### Optimistische Bearbeitung
+
+`GET /api/collection` und `GET /api/bottlings/:id` liefern für eigene Abfüllungen und ihre physischen Flaschen das abgeleitete Feld `editRevision` (starker, bereits quotierter Validator). `PATCH /api/bottlings/:id` und `PATCH /api/bottles/:id` akzeptieren dieses Feld unverändert als Header `If-Match`. Der Vergleich erfolgt innerhalb der serialisierten Mutation gegen den aktuellen Datensatz, nicht gegen die globale Sammlungsversion. Ein veralteter Validator führt zu HTTP 412 (`api.errors.editConflict`), ohne die Änderung zu übernehmen; ein inzwischen gelöschter Datensatz liefert HTTP 404. Andere Datensätze können weiterhin unabhängig geändert werden. WCM erfasst den Validator beim Öffnen des Editors und lässt bei einem Konflikt den Entwurf sichtbar. Externe Alt-Clients dürfen den Header weiterhin weglassen; dann gilt die bisherige unbedingte PATCH-Semantik. `editRevision` ist kein Import- oder Persistenzfeld und wird nicht in Backups geschrieben. Die Regel schützt die Abfüllungs- und Flaschenmetadaten, nicht alle fachlichen Schreiboperationen wie Lagerzuordnungen oder Verkostungseditoren.
 
 | Methode | Pfad | Ergebnis |
 | --- | --- | --- |

@@ -14,6 +14,7 @@
  * @property {boolean=} download Send an in-memory attachment descriptor.
  * @property {boolean=} streamDownload Stream a response directly instead of producing a JSON result.
  * @property {boolean=} downloadFile Stream a file attachment descriptor and honor its cleanup flag.
+ * @property {('collection'|'warehouse')[]=} revisionDomains Stores represented by a synchronous GET projection.
  * @property {('collection'|'warehouse')=} cacheResource Conditional GET validator for the selected resource.
  */
 export {};

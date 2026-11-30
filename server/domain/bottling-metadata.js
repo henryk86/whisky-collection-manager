@@ -1,4 +1,5 @@
 /** Derived response metadata; never part of persisted collection records. */
+import {editRevision} from './edit-revision.js';
 
 /**
  * Adds the complete release label without altering the canonical input fields.
@@ -8,6 +9,16 @@
  */
 export function bottlingMetadata(bottling) {
   return {...bottling, fullName: [bottling.name, bottling.subtitle?.trim()].filter(Boolean).join(' · ')};
+}
+
+/**
+ * Projects an owned release and its physical bottles with editing validators.
+ * @param {import('../../shared/types.js').Bottling} bottling Canonical owned release.
+ * @return {import('../../shared/types.js').Bottling} Response metadata only.
+ */
+export function editableBottlingMetadata(bottling) {
+  return {...bottlingMetadata(bottling), editRevision: editRevision(bottling),
+    bottles: bottling.bottles.map(bottle => ({...bottle, editRevision: editRevision(bottle)}))};
 }
 
 /**
@@ -27,7 +38,7 @@ export function externalTastingMetadata(record) {
 export function collectionMetadata(collection) {
   return {
     ...collection,
-    bottlings: collection.bottlings.map(bottlingMetadata),
+    bottlings: collection.bottlings.map(editableBottlingMetadata),
     externalTastings: collection.externalTastings.map(externalTastingMetadata),
   };
 }
@@ -41,7 +52,13 @@ export function canonicalCollectionInput(source) {
   const collection = structuredClone(source);
   if (Array.isArray(collection?.bottlings)) {
     for (const bottling of collection.bottlings) {
-      if (bottling && typeof bottling === 'object') delete bottling.fullName;
+      if (bottling && typeof bottling === 'object') {
+        delete bottling.fullName;
+        delete bottling.editRevision;
+        if (Array.isArray(bottling.bottles)) for (const bottle of bottling.bottles) {
+          if (bottle && typeof bottle === 'object') delete bottle.editRevision;
+        }
+      }
     }
   }
   if (Array.isArray(collection?.externalTastings)) {

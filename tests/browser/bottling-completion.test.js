@@ -19,8 +19,12 @@ test('browser: split edit action changes only completion, persists and supports 
     const menu = page.locator('#bottling-edit-actions');
     const item = menu.locator('[data-act="set-bottling-completion"]');
     const patches = [];
+    const validators = [];
     page.on('request', request => {
-      if (request.method() === 'PATCH' && request.url().endsWith(`/api/bottlings/${bottling.id}`)) patches.push(request.postDataJSON());
+      if (request.method() === 'PATCH' && request.url().endsWith(`/api/bottlings/${bottling.id}`)) {
+        patches.push(request.postDataJSON());
+        validators.push(request.headers()['if-match']);
+      }
     });
     assert.equal(await menu.isVisible(), false);
     await toggle.click();
@@ -47,7 +51,9 @@ test('browser: split edit action changes only completion, persists and supports 
     await page.locator('.toast-action').waitFor();
     assert.deepEqual(patches, [{completionStatus: 'complete'}]);
     const after = await persisted(base, bottling.id);
-    assert.deepEqual({...after, completionStatus: before.completionStatus, updatedAt: before.updatedAt}, before);
+    assert.equal(validators[0], before.editRevision);
+    assert.notEqual(after.editRevision, before.editRevision);
+    assert.deepEqual({...after, completionStatus: before.completionStatus, updatedAt: before.updatedAt, editRevision: before.editRevision}, before);
     await toggle.click();
     assert.equal(await item.innerText(), 'Als unvollständig markieren');
     await page.keyboard.press('Escape');
@@ -55,6 +61,7 @@ test('browser: split edit action changes only completion, persists and supports 
     await page.locator('.toast').filter({hasText: 'Abfüllung als unvollständig markiert.'}).waitFor();
     assert.equal((await persisted(base, bottling.id)).completionStatus, 'incomplete');
     assert.deepEqual(patches, [{completionStatus: 'complete'}, {completionStatus: 'incomplete'}]);
+    assert.equal(validators[1], after.editRevision);
     await toggle.click();
     await item.click();
     await page.locator('.toast-action').waitFor();

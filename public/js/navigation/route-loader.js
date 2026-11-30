@@ -81,6 +81,7 @@ export function createRouteLoader({state, root, shell, showFailure, resources, c
    * @param {boolean=} refresh Whether this is an in-place data refresh.
    */
   function renderPage(refresh = false) {
+    if (!resources.isAuthorized()) return;
     const key = routeKey(state);
     const sameRoute = key === displayedKey;
     displayedKey = key;

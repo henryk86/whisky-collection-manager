@@ -132,9 +132,10 @@ export function verifyDeploymentConfiguration(read = name =>
   requireText(checkWorkflow, 'engine: [chromium, webkit]', 'PR CI must cover both browser engines');
   requireText(checkWorkflow, 'node --test tests/browser/performance-startup.test.js', 'PR CI must execute WebKit performance contracts');
   const requiredStatus = checkWorkflow.split('  test:\n')[1]?.split('  windows-persistence:')[0] || '';
-  requireText(requiredStatus, 'needs: [checks, browser-tests]', 'required status must depend on all general and browser checks');
+  requireText(requiredStatus, 'needs: [checks, browser-tests, windows-persistence]', 'required status must depend on general, browser and Windows checks');
+  requireText(requiredStatus, 'WINDOWS_RESULT: ${{ needs.windows-persistence.result }}', 'required status must consume the actual Windows job result');
   requireText(requiredStatus, 'if: always()', 'required status must run even when dependencies fail or are skipped');
-  requireText(requiredStatus, 'test "$CHECKS_RESULT" = success && test "$BROWSERS_RESULT" = success', 'required status must fail closed');
+  requireText(requiredStatus, 'test "$CHECKS_RESULT" = success && test "$BROWSERS_RESULT" = success && test "$WINDOWS_RESULT" = success', 'required status must fail closed');
   requireText(release, 'needs: [gate, release-browser]', 'release preparation must require the successful browser suite');
   requireText(visual, 'needs: compare\n    if: always()', 'visual status must run even when the comparison cannot start');
   requireText(visual, 'run: test "$COMPARISON_RESULT" = success', 'visual status must fail closed');

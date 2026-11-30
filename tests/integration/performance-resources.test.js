@@ -53,6 +53,23 @@ test('build assets are immutable, entry point and unversioned files revalidate',
   } finally {await ctx.stop();}
 });
 
+test('production-style startup prepares its build before HTTP readiness and reuses the manifest after restart', async t => {
+  const ctx = await startTestServer({prepareAssets: true});
+  try {
+    const manifestFile = path.join(ctx.dir, '.wcm-build-cache', 'manifest-v1.json');
+    assert.ok(fs.existsSync(manifestFile), 'asset preparation precedes the first HTTP request');
+    const first = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+    assert.ok(Object.keys(first.entries).length > 100);
+    const index = await fetch(ctx.base + '/build/current');
+    const prefix = await index.text();
+    await ctx.restart();
+    const second = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+    assert.deepEqual(second, first);
+    assert.equal(await (await fetch(ctx.base + '/build/current')).text(), prefix);
+    t.diagnostic(`Validated ${Object.keys(second.entries).length} persistent build manifest entries before HTTP readiness.`);
+  } finally {await ctx.stop();}
+});
+
 test('photo variants are private derived WebP and leave originals unchanged', async () => {
   const png = await sharp({create: {width: 640, height: 320, channels: 4, background: {r: 230, g: 180, b: 0, alpha: 0.5}}}).png().toBuffer();
   const ctx = await startTestServer();
@@ -72,6 +89,24 @@ test('photo variants are private derived WebP and leave originals unchanged', as
     const files = fs.readdirSync(path.join(ctx.dir, '.wcm-photo-cache'));
     const cachedFile = files.find(file => file.endsWith('.webp') && fs.readFileSync(path.join(ctx.dir, '.wcm-photo-cache', file)).equals(bytes));
     assert.ok(cachedFile);
+    assert.ok(files.some(name => name.endsWith('.ref')));
+    // A fresh Node process must find the persistent thumbnail without opening
+    // the original raster. Any accidental read of that file fails this probe.
+    const original = path.join(ctx.dir, upload.data.path);
+    execFileSync(process.execPath, ['--input-type=module', '-e', `
+      import fs from 'node:fs/promises';
+      import assert from 'node:assert/strict';
+      const file = process.argv[1];
+      const readFile = fs.readFile;
+      fs.readFile = async (...args) => {
+        assert.notEqual(String(args[0]), file, 'persistent hit must not read its source');
+        return readFile(...args);
+      };
+      const {getPhotoVariant} = await import('./server/http/photo-variants.js');
+      const asset = await getPhotoVariant(file, 'thumb');
+      assert.equal(asset?.type, 'image/webp');
+      assert.equal(asset.bytes.toString('base64'), process.argv[2]);
+    `, original, bytes.toString('base64')], {env: {...process.env, WHISKY_DATA_DIR: ctx.dir}, timeout: 15000});
     assert.equal((await fetch(ctx.base + '/.wcm-photo-cache/' + cachedFile)).status, 404);
     assert.equal((await fetch(url + '?variant=thumb', {headers: {'If-None-Match': image.headers.get('etag')}})).status, 304);
   } finally {await ctx.stop();}

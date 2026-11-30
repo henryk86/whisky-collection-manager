@@ -1,3 +1,4 @@
+import {requireEditRevision} from '../domain/edit-revision.js';
 import {PublishedWriteError} from '../../shared/durable-files.js';
 import {read, change} from '../storage/collection-store.js';
 import {saveImage, deleteImage, validateImageData} from '../storage/photos.js';
@@ -70,11 +71,13 @@ export function createBottle(input) {
  *
  * @param {string} id Identifier used to select the relevant record.
  * @param {*} input Input to process.
+ * @param {string=} expected Editing validator supplied by the client.
  * @return {!Promise<*>} Updated physical bottle record.
  */
-export function updateBottle(id, input) {
+export function updateBottle(id, input, expected) {
   return change(collection => {
     const {bottle} = requireBottle(collection, id);
+    requireEditRevision(bottle, expected);
     const next = normalizeBottle(input, bottle, collection);
     if (next.inventoryNumber !== bottle.inventoryNumber) {
       markNumber(collection, next.inventoryNumber);

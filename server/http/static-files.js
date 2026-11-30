@@ -90,7 +90,7 @@ let buildAssets;
  * Captures the exact browser resource set for the lifetime of the server.
  * @return {ReturnType<typeof createBuildAssets>} Current immutable build.
  */
-function browserBuild() {
+export function prepareBrowserBuild() {
   if (!buildAssets) buildAssets = createBuildAssets(WEB, SHARED, SHARED_BROWSER_FILES, VENDOR_FILES, file => {
     const realFile = fs.realpathSync(file);
     if (isPrivateLocation(file, realFile)) return false;
@@ -204,17 +204,17 @@ function streamStatic(req, res, file, contentType, cacheControl,
  */
 export async function serveStatic(req, res, url) {
   if (url.pathname === '/' || url.pathname === '/index.html') {
-    const build = browserBuild();
+    const build = prepareBrowserBuild();
     return sendBuildAsset(req, res, build.index, 'no-cache', htmlSecurityHeaders(build.index.bytes.toString('utf8')));
   }
   if (url.pathname === '/build/current') {
-    const build = browserBuild();
+    const build = prepareBrowserBuild();
     res.writeHead(200, {'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'});
     res.end(build.prefix);
     return;
   }
   if (url.pathname.startsWith('/build/')) {
-    const build = browserBuild();
+    const build = prepareBrowserBuild();
     const asset = url.pathname.startsWith(build.prefix) && build.assets.get(url.pathname.slice(build.prefix.length));
     if (!asset) throw fail('Datei nicht gefunden', 404, 'api.errors.fileNotFound');
     return sendBuildAsset(req, res, asset, 'public, max-age=31536000, immutable', asset.type.startsWith('text/html') ? htmlSecurityHeaders(fs.readFileSync(asset.file, 'utf8')) : {});
@@ -297,6 +297,17 @@ export async function serveStatic(req, res, url) {
   const variant = url.searchParams.get('variant');
   if (base === IMAGE_DIR && (variant === 'display' || variant === 'thumb')) {
     const asset = await getPhotoVariant(file, variant);
+    if (asset === 'busy') {
+      res.writeHead(503, {'Cache-Control': 'no-store', 'Retry-After': '2', 'X-Content-Type-Options': 'nosniff'});
+      res.end();
+      return;
+    }
+    if (asset?.temporary) {
+      // A temporary thumbnail must not become the persistent display variant.
+      res.writeHead(200, {'Content-Type': asset.type, 'Content-Length': asset.bytes.length, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'});
+      res.end(asset.bytes);
+      return;
+    }
     if (asset) return sendBuildAsset(req, res, asset, 'private, no-cache');
   }
   // Paths such as /ai/vendor/ort.wasm.min.mjs and /ai/models/u2netp.onnx

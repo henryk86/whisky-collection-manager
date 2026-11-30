@@ -130,6 +130,7 @@ export function bindEvents(
     const sessionEpoch = sessionRevision();
     const bottling = known || (state.detailResource?.bottling?.id === id ? state.detailResource.bottling : state.collection?.bottlings.find(entry => entry.id === id));
     if (!bottling) return;
+    if (!bottling.editRevision) {toast(t('errors.api.resourceChanged'), true); return;}
     const previous = bottling.completionStatus === 'complete' ? 'complete' : 'incomplete';
     if (previous === status) return;
     pendingCompletion.add(id);
@@ -141,6 +142,7 @@ export function bindEvents(
     try {
       const result = await action(() => request(`/api/bottlings/${encodeURIComponent(id)}`, {
         method: 'PATCH', body: JSON.stringify({completionStatus: status}),
+        headers: {'If-Match': bottling.editRevision},
       }), {scope: 'collection'});
       if (!result.ok || result.refreshError || state.auth !== session || sessionRevision() !== sessionEpoch) return;
       const message = status === 'complete' ? t('detail.actions.markedComplete') : t('detail.actions.markedIncomplete');

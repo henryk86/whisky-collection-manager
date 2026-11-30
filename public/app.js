@@ -43,7 +43,12 @@ const shell = createShell({root, state, applyTheme: theme.applyTheme, renderModa
 const viewOptions = {state, selectors, shell, navigate, refresh, ...modal};
 const auth = createAuthController({root, state, render, refresh,
   /** Clears every private resource across the authentication boundary. */
-  resetResources: resetSession, applyTheme: theme.applyTheme, ...modal});
+  resetResources: resetSession,
+  /** Transfers ownership before mounting authentication UI. */
+  suspendView: () => {routes.cancelPending(); resources.suspendView();},
+  /** Restores application ownership only after authentication has finished. */
+  resumeView: () => {resources.resumeView();},
+  applyTheme: theme.applyTheme, ...modal});
 
 const home = lazyController(async () => (await import('./js/views/home.js')).createHomeView(viewOptions));
 const detail = lazyController(async () => (await import('./js/views/detail.js')).createDetailView({...viewOptions, action}));

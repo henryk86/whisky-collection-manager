@@ -9,7 +9,9 @@ import {createServer} from '../../server/app.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const server = createServer();
+// API-only fixtures avoid copying large model files into each temporary root.
+// A dedicated startup test exercises the production eager-initialization path.
+const server = createServer({prepareAssets: process.env.WCM_TEST_PREPARE_ASSETS === '1'});
 // Opt-in network observation for the native cache regression test. A log
 // created by the parent enables tracing without intercepting browser requests
 // (Playwright routing would disable the actual HTTP cache).

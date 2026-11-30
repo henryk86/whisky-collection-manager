@@ -7,9 +7,10 @@ import path from 'node:path';
  * Every integration test uses an isolated temporary collection and a separate
  * process.
  *
+ * @param {{parentDirectory?: string, prepareAssets?: boolean}=} options Isolated data root and production-style asset preparation.
  * @return {!Promise<!Object>} Promise fulfilled when the operation completes.
  */
-export async function startTestServer({parentDirectory = os.tmpdir()} = {}) {
+export async function startTestServer({parentDirectory = os.tmpdir(), prepareAssets = false} = {}) {
   const dir = fs.mkdtempSync(path.join(parentDirectory, 'whisky-test-'));
   const backupControl = process.env.BACKUP_CONTROL_DIR || path.join(dir, 'backup-control');
   fs.mkdirSync(backupControl, {recursive: true});
@@ -30,7 +31,7 @@ export async function startTestServer({parentDirectory = os.tmpdir()} = {}) {
     if (running) await running.shutdown();
     running = null;
     if (prepare) await prepare();
-    running = await launchTestServer(dir, backupControl);
+    running = await launchTestServer(dir, backupControl, prepareAssets);
   }
 
   /** Terminates the current process and removes the isolated data root. */
@@ -59,7 +60,7 @@ export async function startTestServer({parentDirectory = os.tmpdir()} = {}) {
 }
 
 /** Starts one isolated server process without owning or deleting its data root. */
-async function launchTestServer(dir, backupControl) {
+async function launchTestServer(dir, backupControl, prepareAssets) {
   // Never probe and release a "free" port before spawning the child. Parallel
   // test workers can receive the same port and accidentally hit one another's
   // server (or kill it while a request is in flight).
@@ -70,6 +71,7 @@ async function launchTestServer(dir, backupControl) {
       BACKUP_CONTROL_DIR: backupControl,
       BACKUP_ADMIN_TOKEN: process.env.BACKUP_ADMIN_TOKEN || 'a'.repeat(64),
       WHISKY_DATA_DIR: dir,
+      WCM_TEST_PREPARE_ASSETS: prepareAssets ? '1' : '0',
       HOST: '127.0.0.1',
       HTTP_ENABLED: 'true',
       HTTPS_ENABLED: 'false',
