@@ -54,6 +54,7 @@ test(
         'hovering the icon must not create a round background badge'
       );
       await help.click();
+      await page.locator('.flight-plan-help-formula').first().waitFor();
       assert.ok(await page.locator('.flight-plan-help-formula').count() > 0, 'the modal remains accessible');
     });
   }
@@ -220,6 +221,7 @@ test(
       await page.locator('[data-act="tastings-back-list"]').click();
       await page.locator('[data-act="tastings-back-detail"]').click();
       await page.locator('[data-act="edit-bottling"]').click();
+      await page.locator('#bottling-form').waitFor();
       assert.equal(await page.locator('#bottling-form [data-flavor-range]').count(), 0);
     });
   }
@@ -757,9 +759,11 @@ test(
       })).data.bottling;
       await open();
       await page.locator(`[data-act="open"][data-id="${bottling.id}"]`).first().click();
+      await page.locator('.tasting-summary').waitFor();
       assert.equal(await page.locator('[data-flavor-detail]').count(), 0, 'no editor on master details');
       assert.match(await page.locator('.tasting-summary').innerText(), /Noch keine Verkostung/);
       await page.locator('[data-act="tastings-new"]').click();
+      await page.locator('[data-tasting-date]').waitFor();
       assert.equal(
         (await requestJson(base, '/api/collection')).data.bottlings[0].tastings.length,
         0,
@@ -794,6 +798,7 @@ test(
         'a multi-tasting preview links directly to the latest tasting'
       );
       await previewButton.click();
+      await page.locator('[data-act="tasting-edit-start"]').waitFor();
       assert.equal(
         await page.locator('[data-act="tasting-edit-start"]').count(),
         1,
@@ -809,8 +814,10 @@ test(
       }, bottling.id);
       await page.locator('[data-act="tastings-back-list"]').click();
       await page.locator('[data-act="tasting-delete"]').first().click();
+      await page.locator('[data-act="confirm-action"]').waitFor();
       assert.equal(await page.locator('[data-act="confirm-action"]').count(), 1);
       await page.getByRole('button', {name: 'Abbrechen', exact: true}).click();
+      await page.locator('[data-act="confirm-action"]').waitFor({state: 'detached'});
       assert.equal(await page.locator('.tasting-list-row').count(), 2, 'cancel preserves record');
       await page.locator('[data-act="tasting-delete"]').first().click();
       await page.locator('[data-act="confirm-action"]').click();
@@ -1095,12 +1102,14 @@ test(
       await heading.waitFor();
       await heading.evaluate(node => {window.__tastingHeading = node;});
       await page.locator('[data-act="tastings-start-choice"]').click();
+      await page.locator('.tasting-create-chooser').waitFor();
       assert.ok(await page.locator('.tasting-create-chooser').isVisible());
       assert.ok(
         await heading.evaluate(node => node === window.__tastingHeading),
         'Opening the chooser must not replace the existing overview heading'
       );
       await page.locator('[data-act="tastings-start-choice"]').click();
+      await page.locator('.tasting-create-chooser').waitFor({state: 'detached'});
       assert.equal(await page.locator('.tasting-create-chooser').count(), 0);
       assert.ok(
         await heading.evaluate(node => node === window.__tastingHeading),

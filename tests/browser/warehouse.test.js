@@ -84,6 +84,7 @@ test(
       await page.locator('.warehouse-finder-filter-option').nth(1).click();
       assert.equal(await page.locator('input[name="warehouse-find-placement"][value="assigned"]').isChecked(), true);
       await result.locator('[data-act="warehouse-find-location"]').click();
+      await page.locator(`.warehouse-wall-bottle.is-find-focus [data-id="${bottle.id}"]`).waitFor({state: 'attached'});
       assert.equal(
         await page.locator('.warehouse-tabs [data-section="shelves"]').getAttribute('aria-current'),
         'page'
@@ -138,6 +139,7 @@ test(
       await page.locator('#modal-root .dialog-head [data-act="close-modal"]').click();
       await result.locator('[data-act="warehouse-find-location"]').click();
       await page.locator('[data-act="warehouse-find-clear"]').click();
+      await page.locator('.warehouse-find-return').waitFor({state: 'detached'});
       assert.equal(
         await page.locator('.warehouse-tabs [data-section="shelves"]').getAttribute('aria-current'),
         'page'
@@ -206,6 +208,7 @@ test(
       await page.locator('header [data-act="toggle-menu"]').click();
       await page.locator('#site-drawer [data-act="goto-warehouse"]').click();
       await page.locator('.warehouse-tabs [data-section="rooms"]').click();
+      await page.locator('.warehouse-three-viewport').waitFor();
       assert.equal(
         await page.locator('[data-act="warehouse-plan-mode"][data-mode="3d"]').getAttribute('aria-pressed'),
         'true'
@@ -224,7 +227,7 @@ test(
       const tile = page.locator('.warehouse-bulk-item').first();
       await tile.hover();
       if (await page.locator('.warehouse-three-canvas').count()) {
-        await page.waitForFunction(() => document.querySelector('.warehouse-three-canvas')?.dataset.highlightedFurniture !== '');
+        await page.waitForFunction(() => Boolean(document.querySelector('.warehouse-three-canvas')?.dataset.highlightedFurniture));
         assert.equal(
           await page.locator('.warehouse-three-canvas').getAttribute('data-highlighted-furniture'),
           rack.data.id
@@ -248,6 +251,7 @@ test(
       await page.locator('.warehouse-bulk-open').first().click();
       assert.equal(await page.locator('.warehouse-furniture-panel').count(), 0, 'room plan does not edit shelves');
       await page.locator('[data-act="warehouse-open-shelves"]').click();
+      await page.locator('.warehouse-tabs [data-section="shelves"][aria-current="page"]').waitFor();
       assert.equal(
         await page.locator('.warehouse-tabs [data-section="shelves"]').getAttribute('aria-current'),
         'page'
@@ -256,6 +260,7 @@ test(
       // Editing is only accessible through the furniture icon in Regale &
       // Faecher.
       await page.locator(`.warehouse-wall-furniture-edit[data-id="${rack.data.id}"]`).click();
+      await page.locator('#modal-root .warehouse-furniture-panel').waitFor();
       assert.equal(
         await page.locator('#modal-root .warehouse-furniture-panel').count(),
         1,
@@ -459,6 +464,7 @@ test(
         manager.locator(`.warehouse-bottle-symbol[data-id="${created.bottle.id}"][data-act="warehouse-bottle-preview"]`);
       assert.equal(await managedBottle.count(), 1);
       await managedBottle.click();
+      await page.locator('#modal-root .warehouse-bottle-preview').waitFor();
       assert.equal(await page.locator('#modal-root .warehouse-bottle-preview').count(), 1);
       await page.locator('#modal-root .dialog-head [data-act="close-modal"]').click();
       assert.equal(
@@ -470,6 +476,7 @@ test(
       // Shelf editing itself is another nested modal, with a return to its
       // parent.
       await manager.locator('[data-act="warehouse-shelf-edit"]').click();
+      await page.locator('#modal-root #warehouse-form').waitFor();
       assert.equal(await page.locator('#modal-root #warehouse-form').count(), 1);
       await page.locator('#modal-root .dialog-head [data-act="close-modal"]').click();
       assert.equal(
@@ -494,6 +501,7 @@ test(
       assert.equal(await page.locator('#modal-root .warehouse-shelf-detail-grid').count(), 1);
       assert.equal(await page.locator('#modal-root .warehouse-bottle-preview').count(), 0);
       await shelfOverview.locator(`[data-act="warehouse-assign"][data-id="${created.bottle.id}"]`).click();
+      await page.locator('#modal-root #warehouse-form').waitFor();
       assert.equal(await page.locator('#modal-root #warehouse-form').count(), 1);
       await page.keyboard.press('Escape');
       assert.equal(
@@ -532,6 +540,7 @@ test(
       const link = dialog.getByRole('link', {name: 'Zu den Flaschendetails'});
       assert.equal(await link.getAttribute('href'), `/?bottling=${created.bottling.id}`);
       await dialog.locator('[data-act="warehouse-assign"]').click();
+      await page.locator('#warehouse-form').waitFor();
       assert.equal(await page.locator('#warehouse-form').count(), 1, 'relocation opens as a nested modal');
       const assign = page.locator('#warehouse-form');
       assert.equal(await assign.locator('[data-assignment-room]').inputValue(), room.id);
@@ -734,6 +743,7 @@ test('browser: nested relocation refreshes original furniture and shelf contents
     await modalRoot.locator('[data-act="modal-confirm-accept"]').click();
     await page.waitForFunction(() => document.querySelector('#modal-root .warehouse-bottle-preview-fields')?.textContent.includes('Zielregal'));
     await close.click();
+    await manager.waitFor();
     assert.equal(await managed(bottle.id).count(), 0, 'relocated bottle must not return with the suspended manager');
     assert.equal(await managed(remaining.id).count(), 1);
     assert.equal(await originalRemaining.evaluate(node => node.isConnected), true, 'unchanged bottle keeps its original DOM node');
@@ -749,10 +759,12 @@ test('browser: nested relocation refreshes original furniture and shelf contents
     assert.equal(await shelfDetails.locator('.warehouse-shelf-detail-bottle').count(), 0);
     assert.equal(await close.evaluate(node => node === document.activeElement), true);
     await close.click();
+    await manager.waitFor();
     assert.equal(await manager.locator('.warehouse-bottle-symbol').count(), 0);
     assert.match(await manager.locator('.warehouse-shelf-meta').innerText(), /0\s*\/\s*5/);
     await close.click();
     await page.locator(`.warehouse-wall-furniture-edit[data-id="${destination.id}"]`).click();
+    await managed(bottle.id).waitFor({state: 'attached'});
     assert.equal(await managed(bottle.id).count(), 1);
     assert.equal(await managed(remaining.id).count(), 0);
     assert.equal(await managed(alreadyThere.id).count(), 1);
@@ -1029,6 +1041,7 @@ test(
       );
       assert.equal(await page.locator('.warehouse-furniture-panel').count(), 0);
       await page.locator('[data-act="warehouse-open-shelves"]').click();
+      await page.locator('.warehouse-tabs [data-section="shelves"][aria-current="page"]').waitFor();
       assert.equal(
         await page.locator('.warehouse-tabs [data-section="shelves"]').getAttribute('aria-current'),
         'page'
@@ -1042,6 +1055,7 @@ test(
         'shelf wall is the only visible furniture view'
       );
       await page.locator('.warehouse-wall-furniture-edit').first().click();
+      await page.locator('#modal-root .warehouse-furniture-panel').waitFor();
       assert.equal(await page.locator('#modal-root .warehouse-furniture-panel .warehouse-shelf').count(), 1);
       assert.equal(
         await page.locator('#modal-root .warehouse-furniture-panel .warehouse-bottle-symbol').count(),
@@ -1055,6 +1069,7 @@ test(
       );
       await page.locator('#modal-root [data-act="close-modal"]').click();
       await page.locator('[data-act="warehouse-furniture-bulk"]').click();
+      await page.locator('#modal-root .warehouse-furniture-bulk-manager').waitFor();
       assert.equal(await page.locator('#modal-root .warehouse-furniture-panel').count(), 0);
       const item = page.locator('#modal-root .warehouse-bulk-pick').first();
       assert.equal(await item.getAttribute('aria-pressed'), 'false');
@@ -1408,6 +1423,7 @@ test(
       await page.locator('.warehouse-room-summary').screenshot({path: 'test-artifacts/warehouse-room-header-0147.png'});
       await page.locator('.warehouse-tabs [data-section="shelves"]').click();
       await page.locator('[data-act="warehouse-furniture-bulk"]').click();
+      await page.locator('#modal-root .warehouse-furniture-bulk-manager').waitFor();
       const bulkButtons =
         await page.locator('#modal-root .warehouse-furniture-bulk-manager .warehouse-bulk-actions .btn').evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().height));
       assert.equal(bulkButtons.length, 4, 'bulk controls belong in the separate furniture management modal');
@@ -1417,8 +1433,10 @@ test(
       );
       await page.locator('#modal-root .dialog-head [data-act="close-modal"]').click();
       await page.locator('.warehouse-wall-furniture-edit').click();
+      await page.locator('#modal-root .warehouse-furniture-panel').waitFor();
       assert.equal(await page.locator('#modal-root .warehouse-furniture-panel').count(), 1);
       await page.locator('#modal-root [data-act="warehouse-furniture-edit"]').click();
+      await page.locator('#modal-root #warehouse-form').waitFor();
       assert.equal(await page.locator('.warehouse-wall-toggle').count(), 3);
       assert.equal(await page.locator('.warehouse-wall-toggle [name="leftSidePanel"]').isChecked(), true);
       assert.equal(await page.locator('.warehouse-wall-toggle [name="rightSidePanel"]').isChecked(), false);

@@ -819,6 +819,7 @@ test(
       for (const section of ['inventory', 'origins', 'profile', 'finance',
         'timeline', 'quality']) {
         await page.locator(`.section-nav-item[data-section="${section}"]`).click();
+        await page.locator(`.section-nav-item.active[data-section="${section}"]`).waitFor();
         assert.equal(await page.locator('.analytics-section-title').count(), 1);
         assert.equal(await page.locator('[data-analytics-filter="distillery"]').inputValue(), site.id);
       }
@@ -835,6 +836,7 @@ test(
       if (!domOnly) {
         await page.locator('[data-analytics-filter="country"]').selectOption('Schottland');
         await page.reload();
+        await page.locator('.analytics-page').waitFor();
         assert.equal(await page.locator('[data-analytics-filter="country"]').inputValue(), 'Schottland');
       }
       // A content-rich analytics page must not leave excessive whitespace
@@ -843,6 +845,7 @@ test(
       // padding.
       await page.setViewportSize({width: 1366, height: 500});
       await page.locator('.section-nav-item[data-section="profile"]').click();
+      await page.locator('.section-nav-item.active[data-section="profile"]').waitFor();
       const footerGap = await page.evaluate(() => {
         const content = document.querySelector('.analytics-page').getBoundingClientRect();
         const footer = document.querySelector('.site-footer').getBoundingClientRect();
@@ -955,6 +958,7 @@ test(
       await page.locator('header [data-act="toggle-menu"]').click();
       await page.locator('#site-drawer [data-act="goto-analysis"]').click();
       await page.locator('[data-section-switch="analytics"]').selectOption('quality');
+      await page.locator('.section-nav-item.active[data-section="quality"]').waitFor({state: 'attached'});
       assert.equal(await page.locator('.analytics-section-title').innerText(), 'Datenqualität');
       assert.equal(await page.locator('[data-section-switch="analytics"]').inputValue(), 'quality');
       assert.equal(
@@ -963,6 +967,7 @@ test(
         'desktop navigation is hidden in the mobile layout'
       );
       await page.locator('[data-section-switch="analytics"]').selectOption('timeline');
+      await page.locator('.section-nav-item.active[data-section="timeline"]').waitFor({state: 'attached'});
       // The date input is inset inside the 44px bordered control. Compare the
       // visible controls, not the inner input (which is 42px by design).
       const periodGeometry = await page.evaluate(() => [document.querySelector('#analytics-period'), ...document.querySelectorAll('.analytics-date-control'),].map(el => {

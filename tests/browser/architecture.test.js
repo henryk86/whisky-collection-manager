@@ -139,6 +139,7 @@ test(
       await open();
       await page.locator('header [data-act="toggle-menu"]').click();
       await page.locator('#site-drawer [data-act="goto-analysis"]').click();
+      await page.locator('.analytics-page').waitFor();
       const marker = await page.locator('.section-nav-item.active').evaluate(node => ({
         radius: getComputedStyle(node).borderRadius,
         width: getComputedStyle(node).borderLeftWidth,

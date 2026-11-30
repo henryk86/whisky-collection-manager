@@ -68,6 +68,7 @@ test(
       assert.equal(await page.locator('#import-panel input[name="import-distillery"]:checked').count(), 4);
       assert.equal(await page.locator('#import-panel input[name="import-distillery"]:disabled').count(), 0);
       await page.locator('#import-panel [data-act="import-apply"]').click();
+      await page.locator('#bottling-form input[name="distilleryIds"]:checked').nth(3).waitFor({state: 'attached'});
       const selectedIds =
         await page.locator('#bottling-form input[name="distilleryIds"]:checked').evaluateAll(inputs => inputs.map(input => input.value));
       assert.deepEqual(new Set(selectedIds), new Set(expectedIds));
@@ -194,7 +195,10 @@ test(
       const zoomStage = page.locator('.photo-lightbox-stage');
       await zoomStage.hover();
       await page.mouse.wheel(0, -150);
-      await page.waitForFunction(() => document.querySelector('[data-photo-zoom-level]')?.textContent !== '100 %');
+      await page.waitForFunction(() => {
+        const level = document.querySelector('[data-photo-zoom-level]');
+        return Boolean(level && level.textContent !== '100 %');
+      });
       assert.equal(await page.context().pages().length, 1, 'no extra browser tab');
       await page.keyboard.press('Escape');
       await page.waitForSelector('.photo-lightbox-image', {state: 'detached'});

@@ -19,9 +19,11 @@ test(
       assert.equal(await page.locator('.section-nav-mobile select').count(), 1);
       assert.equal(await page.locator('.help-section:not([hidden])').count(), 1);
       await page.locator('[data-help-topic="storage"]').click();
+      await page.locator('#help-panel-storage').waitFor({state: 'visible'});
       assert.equal(await page.locator('.help-section:not([hidden])').count(), 1);
       assert.match(await page.locator('#help-panel-storage').innerText(), /Regale|Fächer/);
       await page.locator('[data-help-topic="data"]').click();
+      await page.locator('#help-panel-data').waitFor({state: 'visible'});
       assert.match(await page.locator('#help-panel-data').innerText(), /data\/warehouse\.json/);
       assert.equal(await page.locator('#site-drawer [aria-current="page"]').getAttribute('data-act'), 'goto-help');
     });
@@ -82,6 +84,7 @@ test(
       await open();
       await page.locator('header [data-act="toggle-menu"]').click();
       await page.locator('#site-drawer [data-act="goto-analysis"]').click();
+      await page.locator('.analytics-page').waitFor();
       const sidebar = page.locator('.section-nav-desktop');
       await sidebar.waitFor();
       assert.equal(await sidebar.isVisible(), true);
@@ -98,12 +101,14 @@ test(
       assert.equal(marker.radius, '0px');
       assert.equal(marker.color, 'rgb(189, 152, 98)');
       await page.locator('.section-nav-item[data-section="quality"]').click();
+      await page.locator('.section-nav-item.active[data-section="quality"]').waitFor();
       assert.equal(await page.locator('.section-nav-item.active').getAttribute('data-section'), 'quality');
       assert.equal(await page.locator('.section-nav-item.active').getAttribute('aria-current'), 'page');
       await page.setViewportSize({width: 390, height: 844});
       assert.equal(await sidebar.isVisible(), false);
       assert.equal(await page.locator('[data-section-switch="analytics"]').isVisible(), true);
       await page.locator('[data-section-switch="analytics"]').selectOption('overview');
+      await page.locator('.section-nav-item.active[data-section="overview"]').waitFor({state: 'attached'});
       assert.equal(await page.locator('.analytics-section-title').innerText(), 'Übersicht');
       assert.equal(
         await page.evaluate(() => document.body.scrollWidth <= document.documentElement.clientWidth + 1),

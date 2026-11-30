@@ -14,6 +14,10 @@ UI-Assertions liegen unter `tests/browser/` und verwenden den produktiven DOM-Re
 
 **Testgrundsatz:** Verhalten, API-Ausgaben und DOM messen; keine Unit-Tests, die nur konkrete CSS-/JS-Quelltextzeilen erwarten. Ein fehlgeschlagener Verhaltenstest darf nicht durch das bloße Entfernen seiner Assertion „behoben“ werden.
 
+## Asynchrone UI-Tests
+
+`session().open()` wartet auf den dargestellten initialen Seiteninhalt statt nur auf den Seitenheader. Ein Klick, ein History-Wechsel oder ein abgeschlossener HTTP-Request allein garantiert danach nicht, dass die Zielansicht gerendert wurde. Vor direkten DOM-Abfragen, Mengen-, Sichtbarkeits- und Geometrie-Assertions auf den fachlich eindeutigen Zielzustand warten (zum Beispiel den individuellen Verkostungseditor, das aktive Navigationsziel oder die konkrete Flasche). Auch Negativprüfungen erst nach einem positiven Nachweis der Zielansicht durchführen. Warteprädikate dürfen bei fehlenden Elementen weder werfen noch vorzeitig erfolgreich sein. Keine pauschalen Wartezeiten oder globalen Wartebedingungen nach jedem Klick; Tests für laufende Anfragen, Ladezustände und doppelte Aktionen müssen diese Zwischenzustände weiterhin beobachten können.
+
 ## Performance-Regressionen
 
 `tests/browser/performance-startup.test.js` prüft mit isolierten Browser-Kontexten bei 390 px Breite den tatsächlichen Ressourcenbedarf beim Direktaufruf. Verbindliche Budgets für JavaScript- und Template-Anfragen sowie eine API-Allowlist pro Route verhindern das versehentliche Vorladen nicht benötigter Ressourcen. Die Build-Kennung wird aus den Pfaden entfernt, damit die Prüfung auch für inhaltsadressierte Ressourcen greift. Der Detailtest prüft zusätzlich, dass die Lagerabfrage die Anzeige nicht blockiert und Formulare ihre weiteren Daten erst beim Öffnen laden. Die Tests laufen automatisch mit `npm run test:browser` im bestehenden Checks-Workflow. Absolute Ladezeitgrenzen sind wegen unterschiedlicher Hardware und Runner-Last bewusst nicht blockierend.
