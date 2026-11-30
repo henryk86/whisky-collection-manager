@@ -118,3 +118,36 @@ test('domain invalidation includes dependent projections but preserves unrelated
   assert.ok(resourceDomainRevision('warehouse') > warehouse);
   assert.ok(resourceDomainRevision('detailStorage') > storage);
 });
+
+test('concurrent route projections cannot publish pre-mutation data after a newer refresh', async t => {
+  const pending = [];
+  mockFetch(t, (url, options) => {
+    if (options.method === 'PATCH') return json({__wcmStateDelta: 1, updates: [{delta: {kind: 'collection'}}], result: {ok: true}});
+    assert.match(url, /^\/api\/collection\/(map|settings)$/);
+    return new Promise(resolve => pending.push({url, resolve, signal: options.signal}));
+  });
+  const state = {auth: {required: false}, page: 'settings', version: 'test'};
+  const rendered = [];
+  const manager = createResourceManager({state, loadRoute: async () => {}, renderPage: () => {rendered.push(state.settingsResource);}, navigate: () => {}, isPageVisible: () => true});
+  const oldSettings = manager.refresh();
+  state.page = 'map';
+  manager.supersedeRoute();
+  const oldMap = manager.refresh();
+  assert.equal(pending.length, 2);
+  await request('/api/bottlings/a', {method: 'PATCH'});
+  state.page = 'settings';
+  manager.supersedeRoute();
+  const current = manager.refresh();
+  assert.equal(pending.length, 3);
+  assert.equal(pending[0].signal.aborted, true);
+  assert.equal(pending[1].signal.aborted, true);
+  pending[2].resolve(json({settings: {marker: 'current'}}));
+  await current;
+  assert.equal(manager.hasRouteData(), true);
+  pending[1].resolve(json({marker: 'stale map'}));
+  pending[0].resolve(json({settings: {marker: 'stale settings'}}));
+  await Promise.all([oldSettings, oldMap]);
+  assert.deepEqual(state.settingsResource, {settings: {marker: 'current'}});
+  assert.equal(state.mapResource, null);
+  assert.deepEqual(rendered, [{settings: {marker: 'current'}}]);
+});
