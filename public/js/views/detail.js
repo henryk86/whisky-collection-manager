@@ -9,7 +9,7 @@ import {
   panel, detailField, detailGrid, emptyState, divider, actionToolbar,
   documentList, documentItem
 } from '../ui/content.js';
-import {displayPhotoPath} from '../../../shared/photo-images.js';
+import {displayPhotoPath, isReferencePhoto} from '../../../shared/photo-images.js';
 import {t} from '../i18n/index.js';
 import {loadTemplates} from '../ui/templates.js';
 
@@ -67,6 +67,34 @@ import {uploadFiles, fileAccept, formatFileSize} from '../features/files.js';
 import {toast} from '../ui/notifications.js';
 import {attachPhotoSorting} from '../features/photo-order.js';
 /**
+ * Preserves the legacy WB badge for already saved photos; new reference
+ * images have the same appearance with a source-independent label.
+ * @param {import('../../../shared/types.js').Photo} photo Stored photo.
+ * @return {{label: string, title: string, kind: string}|null} Reference badge and accessible description.
+ */
+function referencePhotoLabels(photo) {
+  if (!isReferencePhoto(photo)) return null;
+  return photo.source === 'whiskybase' ? {
+    label: 'WB', title: t('detail.photos.whiskybaseReferenceNotice'), kind: t('whiskybase.images.reference'),
+  } : {
+    label: 'REF', title: t('detail.photos.externalReferenceNotice'), kind: t('imports.images.reference'),
+  };
+}
+
+/**
+ * Renders the reference badge without unrelated template bindings.
+ * @param {import('../../../shared/types.js').Photo} photo Stored photo.
+ * @param {string} template Badge template name.
+ * @return {*} Rendered badge or empty content.
+ */
+function referencePhotoBadge(photo, template) {
+  const labels = referencePhotoLabels(photo);
+  if (!labels) return '';
+
+  return template === 'photoSource' ? renderTemplate('photoSource', {label: labels.label, title: labels.title}) : renderTemplate('bottleMainSource', {label: labels.label, title: labels.title});
+}
+
+/**
  * Creates the detail-view controller bound to collection selection and navigation.
  *
  * @param {!Object} options Optional configuration for the operation.
@@ -97,7 +125,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
               bottleWithNumber: t(
                 "detail.photos.bottleWithNumber",
                 {
-                  kind: photo.source === 'whiskybase' ? t("whiskybase.images.reference") : t("detail.photos.personalPhoto"),
+                  kind: referencePhotoLabels(photo)?.kind || t("detail.photos.personalPhoto"),
                   number: entry.inventoryNumber || '',
                 }
               ),
@@ -108,7 +136,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
               deleteEntryId: entry.id,
               deletePhotoId: photo.id,
               closeIcon: closeIcon,
-              photoSource: photo.source === 'whiskybase' ? renderTemplate('photoSource') : '',
+              photoSource: referencePhotoBadge(photo, 'photoSource'),
               previousEntryId: entry.id,
               previousPhotoId: photo.id,
               arrowLeftIcon: arrowLeftIcon,
@@ -132,11 +160,11 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
           bottleWithNumber: t(
             'detail.photos.bottleWithNumber',
             {
-              kind: firstPhoto.source === 'whiskybase' ? t('whiskybase.images.reference') : t('detail.photos.personalPhoto'),
+              kind: referencePhotoLabels(firstPhoto)?.kind || t('detail.photos.personalPhoto'),
               number: entry.inventoryNumber || '',
             }
           ),
-          bottleMainSource: firstPhoto.source === 'whiskybase' ? renderTemplate('bottleMainSource') : '',
+          bottleMainSource: referencePhotoBadge(firstPhoto, 'bottleMainSource'),
           bottleMainCutout: firstPhoto.cutout ? renderTemplate('bottleMainCutout', {sparkleIcon: sparkleIcon, }) : '',
         }) : '',
         inventoryNumber: entry.inventoryNumber ? `#${String(entry.inventoryNumber ?? '')}` : t('imports.bottles.noInventoryNumber'),

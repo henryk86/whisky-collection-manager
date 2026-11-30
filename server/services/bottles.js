@@ -1,7 +1,7 @@
 import {PublishedWriteError} from '../../shared/durable-files.js';
 import {read, change} from '../storage/collection-store.js';
 import {saveImage, deleteImage, validateImageData} from '../storage/photos.js';
-import {basePhotoPath} from '../../shared/photo-images.js';
+import {basePhotoPath, isReferencePhoto} from '../../shared/photo-images.js';
 import {validateAdjustmentValues as validatePhotoAdjustments}
   from '../../shared/photo-adjustments.js';
 import {saveDocument, readDocument, deleteDocument}
@@ -120,7 +120,7 @@ export async function addPhoto(id, input) {
       const {bottle} = requireBottle(collection, id);
       const photo = {
         id: photoId, path: imagePath, createdAt: now(),
-        ...(input.source === 'whiskybase' ? {source: 'whiskybase'} : {}),
+        ...(isReferencePhoto(input) ? {source: input.source} : {}),
       };
       bottle.photos ??= [];
       bottle.photos.push(photo);

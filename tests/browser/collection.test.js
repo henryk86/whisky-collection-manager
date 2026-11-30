@@ -10,7 +10,7 @@ import {
 test(
   'browser: bottling editor shows external import preview only after incoming data',
   async () => {
-    await session(async ({page, open}) => {
+    await session(async ({page, open, base}) => {
       await open();
       await page.locator('[data-act="new"]').first().click();
       await page.locator('#bottling-form').waitFor();
@@ -22,8 +22,7 @@ test(
         const payload = {
           version: 2, source: 'external',
           fields: {
-            whiskybaseId: '765432', name: 'Private import example',
-            whiskybaseUrl: 'https://www.whiskybase.com/whiskies/whisky/765432/example',
+            name: 'Private import example',
           },
         };
         location.hash = '#wcm-import=' + encodeURIComponent(JSON.stringify(payload));
@@ -32,6 +31,13 @@ test(
       assert.equal(await page.locator('#bottling-form #import-panel').count(), 1);
       assert.equal(await page.locator('#import-panel [data-act="import-apply"]').count(), 1);
       assert.equal(await page.locator('#import-panel input[data-import-field="name"]').count(), 1);
+      assert.equal(await page.locator('#import-panel input[data-import-field="whiskybaseId"]').count(), 0);
+      await page.locator('#import-panel [data-act="import-apply"]').click();
+      await page.locator('#bottling-form button[type="submit"]').click();
+      await page.locator('.section-head h2').filter({hasText: 'Private import example'}).waitFor();
+      const saved = (await requestJson(base, '/api/collection')).data.bottlings.find(item => item.name === 'Private import example');
+      assert.ok(saved);
+      assert.ok(!saved.whiskybaseId && !saved.whiskybaseUrl);
     });
   }
 );
@@ -39,7 +45,7 @@ test(
 
 
 test(
-  'browser: Whiskybase import assigns four comma-separated distilleries to one bottling',
+  'browser: external import assigns four comma-separated distilleries and preserves optional references',
   async () => {
     await session(async ({page, open, base}) => {
       await open();
@@ -77,11 +83,33 @@ test(
       const saved = (await requestJson(base, '/api/collection')).data.bottlings.find(item => item.name === 'Four-Distillery Blended Malt');
       assert.ok(saved);
       assert.deepEqual(new Set(saved.distilleryIds), new Set(expectedIds));
+      assert.equal(saved.whiskybaseId, '987654');
+      assert.equal(saved.whiskybaseUrl, 'https://www.whiskybase.com/whiskies/whisky/987654/test');
     });
   }
 );
 
 
+
+test('browser: external import retains an optional URL without requiring an ID', async () => {
+  await session(async ({page, open, base}) => {
+    await open();
+    const url = 'https://www.whiskybase.com/whiskies/whisky/987655/test';
+    await page.evaluate(url => {
+      location.hash = '#wcm-import=' + encodeURIComponent(JSON.stringify({version: 2, source: 'external', fields: {name: 'URL-only import', whiskybaseUrl: url}}));
+    }, url);
+    await page.locator('#import-panel [data-import-field="whiskybaseUrl"]').waitFor();
+    assert.equal(await page.locator('#import-panel [data-import-field="whiskybaseId"]').count(), 0);
+    await page.locator('#import-panel [data-act="import-apply"]').click();
+    const form = page.locator('#bottling-form');
+    assert.equal(await form.locator('[name="whiskybaseUrl"]').inputValue(), url);
+    await form.locator('button[type="submit"]').click();
+    await page.locator('.section-head h2').filter({hasText: 'URL-only import'}).waitFor();
+    const saved = (await requestJson(base, '/api/collection')).data.bottlings.find(item => item.name === 'URL-only import');
+    assert.ok(saved);
+    assert.equal(saved.whiskybaseUrl, url);
+  });
+});
 
 for (const type of ['single_malt', 'single_grain']) {
   test(`browser: manual ${type} composition follows category and distillery selection`, async () => {

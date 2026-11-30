@@ -1,4 +1,4 @@
-import {validPhotoDisplayMaxSide} from '../../shared/photo-images.js';
+import {validPhotoDisplayMaxSide, isReferencePhoto} from '../../shared/photo-images.js';
 import {validateAdjustmentValues as validatePhotoAdjustments}
   from '../../shared/photo-adjustments.js';
 /**
@@ -528,7 +528,7 @@ export function validate(collection) {
         "api.errors.invalidBottlePhoto"
       );
       assert(
-        photo.source === undefined || photo.source === 'whiskybase',
+        photo.source === undefined || isReferencePhoto(photo),
         'Unbekannte Fotoquelle',
         400,
         "api.errors.unknownPhotoSource"

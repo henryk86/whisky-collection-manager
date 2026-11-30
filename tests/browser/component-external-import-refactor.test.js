@@ -125,22 +125,10 @@ test(
     try {
       const controller = createExternalImport({
         mountContent: captureContent, mountAppend: captureAppend,
-        state, sourceName: 'Local Catalog',
-        /**
-         * Validates payload against its constraints.
-         *
-         * @param {*} data Input data to process.
-         * @return {*} Result computed from the supplied inputs.
-         */
-        validatePayload: data => data,
-        /**
-         * Selects existing bottling matching the input.
-         * @return {*} Result computed from the supplied inputs.
-         */
-        findExistingBottling: () => null,
+        state,
       });
       controller.previewImport({
-        referenceId: 'LC-12',
+        version: 2, source: 'external', referenceId: 'LC-12',
         distilleryName: 'Test Distillery',
         imageToken: null,
         fields: {name: 'Example', abv: 48},

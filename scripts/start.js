@@ -49,10 +49,15 @@ export function needsNpmCi(root, {production = false} = {}) {
   const wanted = readJson(path.join(root, 'package-lock.json'));
   const installed = readJson(path.join(root, 'node_modules', '.package-lock.json'));
   if (!wanted?.packages || !installed?.packages) return true;
+  const libc = process.platform === 'linux' ?
+    (/** @type {{header: {glibcVersionRuntime?: string}}} */ (process.report.getReport()).header.glibcVersionRuntime ? 'glibc' : 'musl') : '';
   for (const [name, entry] of Object.entries(wanted.packages)) {
     if (!name.startsWith('node_modules/') || (production && entry.dev)) continue;
     // npm keeps every native variant in the project lock but installs only compatible optional packages.
-    if (entry.optional && (!matchesPlatform(entry.os, process.platform) || !matchesPlatform(entry.cpu, process.arch))) continue;
+    if (entry.optional && (!matchesPlatform(entry.os, process.platform) || !matchesPlatform(entry.cpu, process.arch) || !matchesPlatform(entry.libc, libc))) continue;
+    // Optional transitive dependencies of foreign binaries (e.g. the WASM
+    // runtime) need not be installed unless npm selected that dependency.
+    if (entry.optional && !entry.os?.length && !entry.cpu?.length && !entry.libc?.length && !installed.packages[name]) continue;
     if (installed.packages[name]?.version !== entry.version) return true;
     if (!fs.existsSync(path.join(root, name, 'package.json'))) return true;
   }

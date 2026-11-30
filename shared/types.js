@@ -11,8 +11,7 @@
  * @property {string} path Relative path, e.g.
  * images/<bottle-id>/photo-<id>.jpg.
  * @property {string} [createdAt] ISO timestamp.
- * @property {'whiskybase'} [source] External reference image; not a proof of
- * ownership.
+ * @property {'external'|'whiskybase'} [source] External reference image (including legacy Whiskybase imports); not proof of ownership.
  *
  * @typedef {Object} BottleFile
  * @property {string} id UUID identifying this attachment.

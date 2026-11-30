@@ -33,12 +33,10 @@ export function stageImage(input) {
     "api.errors.tooManyPendingImagesPleaseTryAgainLater"
   );
   const {bytes, mediaType} = validateImageData(input.image);
-  // Legacy browser-extension uploads have no source property and originate from
-  // Whiskybase. New import adapters can explicitly use null for unlabelled
-  // photos.
-  const source = input.source === undefined || input.source === 'whiskybase' ? 'whiskybase' : null; // Unknown import providers must never be mislabelled.
+  // Every staged image is a reference. Ignore provider claims in untrusted
+  // payloads, including old clients that sent no source property.
   const token = crypto.randomUUID();
-  pending.set(token, {image: input.image, bytes, mediaType, source, expires: Date.now() + TTL});
+  pending.set(token, {image: input.image, bytes, mediaType, expires: Date.now() + TTL});
   setTimeout(() => pending.delete(token), TTL).unref();
   return {token, expiresInSeconds: TTL / 1000};
 }
@@ -72,7 +70,7 @@ export async function attachImageToBottle(bottleId, input) {
     404,
     "api.errors.importImageIsNoLongerAvailablePleaseImportItAgain"
   );
-  const photo = await addPhoto(bottleId, {image: entry.image, ...(entry.source ? {source: entry.source} : {})});
+  const photo = await addPhoto(bottleId, {image: entry.image, source: 'external'});
   pending.delete(input.token);
   return photo;
 }

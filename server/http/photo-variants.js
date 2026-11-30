@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {execFile} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {imageSignatureMatches} from '../storage/photos.js';
 import {readPhotoDisplayMaxSide} from '../storage/collection-store.js';
 import {IMAGE_DIR, PHOTO_CACHE_DIR} from '../storage/paths.js';
@@ -13,36 +14,24 @@ const MAX_SOURCE = 20 * 1024 * 1024;
 const MAX_PENDING = 24;
 const disk = createPhotoDiskCache(PHOTO_CACHE_DIR);
 // Bump whenever resizing, orientation, metadata or encoding semantics change.
-const RECIPE = 'wcm-webp-v1-orient-strip-q82';
-/** @type {Promise<string|null>|undefined} */
+const RECIPE = 'wcm-webp-v2-sharp-0.35.5-orient-strip-q82';
+const CONVERTER = fileURLToPath(new URL('./photo-converter.js', import.meta.url));
+/** @type {Promise<boolean>|undefined} */
 let converter;
 
 /**
- * Probes a local ImageMagick executable for actual WebP encoding support.
- * @param {string} command Fixed executable name, never request input.
- * @return {Promise<boolean>} True when a tiny WebP image can be generated.
- */
-function probe(command) {
-  return new Promise(resolve => {
-    execFile(command, ['-size', '1x1', 'xc:white', 'webp:-'], {encoding: 'buffer', timeout: 5000, maxBuffer: 65536, windowsHide: true}, (error, output) => {
-      resolve(!error && imageSignatureMatches('webp', output));
-    });
-  });
-}
-
-/**
- * Detects the image infrastructure once per process; an unavailable encoder
- * does not spawn a failing child on every photo request.
- * @return {Promise<string|null>} Available converter command, or null.
+ * Probes the bundled Node image decoder once per process. No system image
+ * command or platform-specific executable lookup is required.
+ * @return {Promise<boolean>} True when the installed decoder produces WebP.
  */
 export function photoConverter() {
-  if (!converter) converter = (async () => {
-    for (const command of process.platform === 'win32' ? ['magick'] : ['magick', 'convert']) {
-      if (await probe(command)) return command;
-    }
-    console.warn('Photo variants: ImageMagick with WebP support unavailable; serving source images on cache misses.');
-    return null;
-  })();
+  if (!converter) converter = new Promise(resolve => {
+    execFile(process.execPath, [CONVERTER, '--probe'], {encoding: 'buffer', timeout: 5000, maxBuffer: 65536, windowsHide: true}, (error, output) => {
+      const available = !error && imageSignatureMatches('webp', output);
+      if (!available) console.warn('Photo variants: bundled Sharp decoder unavailable; run npm ci with optional dependencies. Serving source images on cache misses.');
+      resolve(available);
+    });
+  });
   return converter;
 }
 /** @type {Map<string, import('./build-assets.js').BuildAsset>} */
@@ -56,23 +45,19 @@ const queue = [];
 
 /**
  * Converts a validated raster through a local, resource-limited process.
- * No user-controlled command, filename or delegate is passed to the decoder.
+ * Only the validated raster format, bytes and bounded edge are passed to the decoder.
  * @param {Buffer} bytes Original raster bytes.
  * @param {string} extension Validated input format.
  * @param {number} side Maximum output side in pixels.
  * @return {Promise<Buffer|null>} WebP bytes, or null on unsupported input or missing converter.
  */
 async function convert(bytes, extension, side) {
-  const command = await photoConverter();
-  if (!command) return null;
+  if (!(await photoConverter())) return null;
   return new Promise(resolve => {
     const format = extension === 'jpg' ? 'jpeg' : extension;
-    const child = execFile(command, [
-      '-limit', 'thread', '1', '-limit', 'memory', '64MiB', '-limit', 'map', '128MiB',
-      '-limit', 'disk', '128MiB', '-limit', 'width', '12000', '-limit', 'height', '12000',
-      '-limit', 'time', '12', `${format}:-[0]`, '-auto-orient', '-thumbnail', `${side}x${side}>`,
-      '-strip', '-quality', '82', 'webp:-',
-    ], {encoding: 'buffer', timeout: 15000, maxBuffer: 12 * 1024 * 1024, windowsHide: true}, (error, output) => {
+    const child = execFile(process.execPath, [CONVERTER, format, String(side)], {
+      encoding: 'buffer', timeout: 15000, maxBuffer: 12 * 1024 * 1024, windowsHide: true,
+    }, (error, output) => {
       resolve(!error && imageSignatureMatches('webp', output) ? output : null);
     });
     child.stdin?.on('error', () => {});

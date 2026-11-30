@@ -89,3 +89,13 @@ export const editorPhotoSourceSettings = photo => {
     : null;
   return {original, cutout: cutout || original};
 };
+
+/**
+ * Identifies external catalogue/reference photos, including legacy imports.
+ * These are never personal ownership evidence, regardless of provider.
+ * @param {{source?: unknown}|null|undefined} photo Photo metadata.
+ * @return {boolean} Whether the photo is an external reference.
+ */
+export function isReferencePhoto(photo) {
+  return photo?.source === 'external' || photo?.source === 'whiskybase';
+}

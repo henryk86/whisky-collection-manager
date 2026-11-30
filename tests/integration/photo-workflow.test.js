@@ -7,7 +7,7 @@ const image =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/fG8AAAAASUVORK5CYII=';
 
 test(
-  'Whiskybase image is physically copied to an individual bottle only on approval',
+  'External reference image is physically copied to an individual bottle only on approval',
   async () => {
     const ctx = await startTestServer();
     try {
@@ -25,13 +25,13 @@ test(
       assert.ok((await preview.arrayBuffer()).byteLength > 0);
       const saved = await requestJson(ctx.base, `/api/bottles/${bottle.id}/photos/from-stage`, 'POST', {token: staged.data.token});
       assert.equal(saved.status, 201, JSON.stringify(saved.data));
-      assert.equal(saved.data.source, 'whiskybase');
+      assert.equal(saved.data.source, 'external');
       assert.ok(saved.data.path.startsWith(`images/${bottle.id}/`));
       assert.ok(fs.existsSync(path.join(ctx.dir, saved.data.path)));
       const after = (await requestJson(ctx.base, '/api/collection')).data.bottlings[0].bottles[0];
       assert.equal(after.photos.length, 1);
       assert.equal(after.photos[0].path, saved.data.path);
-      assert.equal(after.photos[0].source, 'whiskybase');
+      assert.equal(after.photos[0].source, 'external');
       assert.equal(JSON.stringify(after).includes('static.whiskybase.com'), false);
       const twice = await requestJson(ctx.base, `/api/bottles/${bottle.id}/photos/from-stage`, 'POST', {token: staged.data.token});
       assert.equal(twice.status, 404);
@@ -54,14 +54,14 @@ test(
       assert.equal(staged.status, 201);
       const attached = await requestJson(ctx.base, `/api/bottles/${id}/photos/from-stage`, 'POST', {token: staged.data.token});
       assert.equal(attached.status, 201);
-      assert.equal(Object.hasOwn(attached.data, 'source'), false);
+      assert.equal(attached.data.source, 'external');
       const photos = (await requestJson(ctx.base, '/api/collection')).data.bottlings[0].bottles[0].photos;
-      assert.equal(Object.hasOwn(photos[0], 'source'), false);
+      assert.equal(photos[0].source, 'external');
       const otherSource = await requestJson(ctx.base, '/api/import-image/stage', 'POST', {image, source: 'other-catalog'});
       assert.equal(otherSource.status, 201);
       const otherPhoto = await requestJson(ctx.base, `/api/bottles/${id}/photos/from-stage`, 'POST', {token: otherSource.data.token});
       assert.equal(otherPhoto.status, 201);
-      assert.equal(Object.hasOwn(otherPhoto.data, 'source'), false);
+      assert.equal(otherPhoto.data.source, 'external');
     } finally {await ctx.stop();}
   }
 );

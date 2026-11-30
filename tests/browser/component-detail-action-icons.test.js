@@ -188,7 +188,7 @@ test(
           source: 'whiskybase',
           cutout: {path: 'cutout-first.webp'},
         },
-        {id: 'original-second', path: 'bottle-second.webp'},
+        {id: 'original-second', path: 'bottle-second.webp', source: 'external'},
       ],
     });
     const card = domScope(html, "#bottle-physical-a");
@@ -215,7 +215,8 @@ test(
     assert.equal((await domElements(card, '[data-act="move-photo"]')).length, 4);
     assert.equal((await domElements(card, '[data-bottle-photos="physical-a"]')).length, 2);
     assert.equal((await domElements(card, '[data-bottle-files="physical-a"]')).length, 1);
-    await assertDom(card, ".bottle-main-source");
+    await assertDom(card, ".bottle-main-source", {text: /WB/});
+    await assertDom(card, ".photo-source", {text: /REF/});
     await assertDom(card, ".bottle-main-cutout");
     assert.ok(
       await domIndex(card, '[src*="bottle-first.webp"]') < await domIndex(card, '[data-photo-list="physical-a"]'),

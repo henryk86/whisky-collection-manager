@@ -93,8 +93,8 @@ const editors = lazyController(async () => {
   });
 });
 const externalImport = lazyController(async () => {
-  const [{createWhiskybase}, controller] = await Promise.all([import('./js/features/whiskybase/controller.js'), editors.load()]);
-  return createWhiskybase({state, navigate, ...modal, action, ...controller});
+  const [{createExternalImport}, controller] = await Promise.all([import('./js/features/import/controller.js'), editors.load()]);
+  return createExternalImport({state, navigate, ...modal, action, ...controller});
 });
 
 const resources = createResourceManager({state, navigate,

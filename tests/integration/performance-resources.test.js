@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
 import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 import {startTestServer, requestJson} from '../helpers/server.js';
@@ -51,11 +53,8 @@ test('build assets are immutable, entry point and unversioned files revalidate',
   } finally {await ctx.stop();}
 });
 
-test('photo variants are private derived WebP and leave originals unchanged', async t => {
-  let png;
-  try {
-    png = execFileSync(process.platform === 'win32' ? 'magick' : 'convert', ['-size', '640x320', 'xc:gold', 'png:-']);
-  } catch {t.skip('ImageMagick unavailable'); return;}
+test('photo variants are private derived WebP and leave originals unchanged', async () => {
+  const png = await sharp({create: {width: 640, height: 320, channels: 4, background: {r: 230, g: 180, b: 0, alpha: 0.5}}}).png().toBuffer();
   const ctx = await startTestServer();
   try {
     const created = await requestJson(ctx.base, '/api/bottlings', 'POST', {name: 'Photo', firstBottle: {inventoryNumber: '000103'}});
@@ -67,13 +66,26 @@ test('photo variants are private derived WebP and leave originals unchanged', as
     assert.equal(image.headers.get('cache-control'), 'private, no-cache');
     const bytes = Buffer.from(await image.arrayBuffer());
     assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    const metadata = await sharp(bytes).metadata();
+    assert.deepEqual([metadata.width, metadata.height, metadata.hasAlpha], [480, 240, true]);
     assert.deepEqual(Buffer.from(await (await fetch(url)).arrayBuffer()), png);
     const files = fs.readdirSync(path.join(ctx.dir, '.wcm-photo-cache'));
-    assert.equal(files.length, 1);
-    assert.deepEqual(fs.readFileSync(path.join(ctx.dir, '.wcm-photo-cache', files[0])), bytes);
-    assert.equal((await fetch(ctx.base + '/.wcm-photo-cache/' + files[0])).status, 404);
+    const cachedFile = files.find(file => file.endsWith('.webp') && fs.readFileSync(path.join(ctx.dir, '.wcm-photo-cache', file)).equals(bytes));
+    assert.ok(cachedFile);
+    assert.equal((await fetch(ctx.base + '/.wcm-photo-cache/' + cachedFile)).status, 404);
     assert.equal((await fetch(url + '?variant=thumb', {headers: {'If-None-Match': image.headers.get('etag')}})).status, 304);
   } finally {await ctx.stop();}
+});
+
+test('photo converter applies orientation, never upscales and rejects other formats', async () => {
+  const converter = fileURLToPath(new URL('../../server/http/photo-converter.js', import.meta.url));
+  const jpeg = await sharp({create: {width: 80, height: 40, channels: 3, background: 'gold'}}).jpeg().withMetadata({orientation: 6}).toBuffer();
+  const converted = execFileSync(process.execPath, [converter, 'jpeg', '480'], {input: jpeg, timeout: 15000});
+  const metadata = await sharp(converted).metadata();
+  assert.deepEqual([metadata.format, metadata.width, metadata.height], ['webp', 40, 80]);
+  assert.equal(metadata.orientation, undefined);
+  assert.equal(metadata.exif, undefined);
+  assert.throws(() => execFileSync(process.execPath, [converter, 'png', '480'], {input: jpeg, timeout: 15000, stdio: ['pipe', 'pipe', 'pipe']}));
 });
 
 test('settings, map and warehouse projections omit unrelated collection records and lookup stays exact', async () => {

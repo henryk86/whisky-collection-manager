@@ -149,6 +149,28 @@ test('startup ignores foreign optional native packages but requires the local co
   assert.equal(needsNpmCi(root, {production: true}), false);
 });
 
+test('startup ignores unused WASM dependencies but detects missing compatible photo binaries', t => {
+  const root = fixture(t);
+  const local = 'node_modules/@img/sharp-local';
+  const unused = 'node_modules/@emnapi/runtime';
+  const foreignLibc = 'node_modules/@img/sharp-foreign-libc';
+  const libc = process.report.getReport().header.glibcVersionRuntime ? 'glibc' : 'musl';
+  const wanted = {...packages,
+    [local]: {version: '1.0.0', optional: true, os: [process.platform], cpu: [process.arch]},
+    [unused]: {version: '1.0.0', optional: true},
+    [foreignLibc]: {version: '1.0.0', optional: true, os: ['linux'], libc: [libc === 'glibc' ? 'musl' : 'glibc']},
+  };
+  fs.writeFileSync(path.join(root, 'package-lock.json'), JSON.stringify({packages: wanted}));
+  assert.equal(needsNpmCi(root), true);
+  fs.mkdirSync(path.join(root, local), {recursive: true});
+  fs.writeFileSync(path.join(root, local, 'package.json'), '{}');
+  const installed = path.join(root, 'node_modules/.package-lock.json');
+  fs.writeFileSync(installed, JSON.stringify({packages: {...packages, [local]: wanted[local]}}));
+  assert.equal(needsNpmCi(root), false);
+  fs.writeFileSync(installed, JSON.stringify({packages: {...packages, [local]: wanted[local], [unused]: wanted[unused]}}));
+  assert.equal(needsNpmCi(root), true);
+});
+
 test(
   'npm start provisions missing local HTTPS once without replacing an existing .env',
   t => {

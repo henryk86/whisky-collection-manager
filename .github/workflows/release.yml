@@ -145,6 +145,10 @@ jobs:
           (
             cd "$build_dir"
             npm ci --ignore-scripts --no-audit --no-fund --cache .offline/npm-cache
+            # npm ci only fetches optional binaries compatible with the build host.
+            # Include the lockfile's other platform tarballs for offline installations.
+            node -e 'for (const entry of Object.values(require("./package-lock.json").packages)) if (entry.resolved && entry.integrity) console.log(entry.resolved)' |
+              while IFS= read -r url; do npm cache add "$url" --ignore-scripts --cache .offline/npm-cache; done
             node scripts/prepare-cutout-assets.js
             node scripts/prepare-cutout-assets.js --verify
             node scripts/offline-bundle.js seal
@@ -162,6 +166,7 @@ jobs:
             HTTPS_ENABLED=false npm_config_offline=true node --input-type=module -e               'import { prepareStartup } from "./scripts/start.js"; prepareStartup({env:{...process.env, HTTPS_ENABLED:"false"}});'
             node scripts/prepare-cutout-assets.js --verify
             node -e "require.resolve('three'); require.resolve('html5-qrcode');"
+            node server/http/photo-converter.js --probe > /dev/null
           )
           (cd dist && sha256sum "$offline_zip" > "$offline_zip.sha256")
       - name: Upload source and offline ZIPs and SHA256 to GitHub Release
