@@ -418,6 +418,7 @@ test(
       await page.setViewportSize({width: 390, height: 844});
       await open();
       await page.locator('[data-act="new"]').first().click();
+      await page.locator('#modal-root .dialog').waitFor();
       assert.equal(await page.evaluate(() => document.body.style.position), 'fixed');
       assert.equal(await page.evaluate(() => document.documentElement.style.overflowY), 'scroll');
       const scrollable = await page.locator('.dialog').evaluate(el => ({
@@ -432,6 +433,7 @@ test(
       await page.locator('#site-drawer [data-act="goto-help"]').click();
       await page.locator('[data-section-switch="help"]').selectOption('backups');
       const technical = page.locator('#help-panel-backups .help-technical-guides');
+      await technical.waitFor();
       assert.ok(await technical.isVisible());
       await technical.locator('details').first().locator('summary').click();
       assert.match(await technical.locator('details').first().textContent(), /Backup-Administrator-Schlüssel/);

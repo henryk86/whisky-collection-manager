@@ -83,3 +83,41 @@ for (const entry of routes) {
     });
   });
 }
+
+// A direct flight URL carries no phase or member information. Storage is
+// required for a retained plan, but not for an ordinary tasting flight.
+for (const phase of ['recorded', 'planned', 'inProgress']) {
+  test(`browser: direct flight resource scope ${phase}`, async () => {
+    await session(async ({page, base, open}) => {
+      const created = await requestJson(base, '/api/bottlings', 'POST', {
+        name: 'Flight scope whisky', firstBottle: {inventoryNumber: '000147', status: 'open'},
+      });
+      assert.equal(created.status, 201);
+      const {bottling, bottle} = created.data;
+      const hasPlan = phase !== 'recorded';
+      const flight = await requestJson(base, '/api/tasting-flights', 'POST', {
+        name: 'Flight scope', date: '2026-11-22',
+        ...(hasPlan ? {phase: 'planned', planItems: [{bottlingId: bottling.id, bottleId: bottle.id, reason: 'manual'}]} : {}),
+      });
+      assert.equal(flight.status, 201);
+      if (hasPlan) {
+        const room = await requestJson(base, '/api/warehouse/rooms', 'POST', {name: 'Flight room', width: 4, height: 3});
+        assert.equal(room.status, 201);
+        const rack = await requestJson(base, `/api/warehouse/rooms/${room.data.id}/furniture`, 'POST', {
+          name: 'Flight rack', type: 'regal', x: .2, y: .2, width: 1, depth: .5, rotation: 0, elevation: 0, itemHeight: 1.8,
+        });
+        assert.equal(rack.status, 201);
+        const shelf = await requestJson(base, `/api/warehouse/furniture/${rack.data.id}/shelves`, 'POST', {name: 'Flight shelf', capacity: 5});
+        assert.equal(shelf.status, 201);
+        assert.equal((await requestJson(base, `/api/warehouse/bottles/${bottle.id}`, 'PUT', {shelfId: shelf.data.id})).status, 200);
+        if (phase === 'inProgress') assert.equal((await requestJson(base, `/api/tasting-flights/${flight.data.id}`, 'PATCH', {phase})).status, 200);
+      }
+      const requests = observeRequests(page);
+      await open({query: `?view=tasting-flight&flight=${flight.data.id}`});
+      await page.locator('.tasting-flight-page').waitFor();
+      const data = requests.filter(path => path.startsWith('/api/') && !['/api/auth/session', '/api/version'].includes(path));
+      assert.deepEqual(data.sort(), hasPlan ? ['/api/collection', '/api/warehouse'] : ['/api/collection']);
+      if (hasPlan) assert.equal(await page.locator('[data-act="flight-plan-location"]').innerText(), 'Flight room / Flight rack / Flight shelf');
+    });
+  });
+}

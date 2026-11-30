@@ -130,6 +130,16 @@ function hasRouteData() {
 }
 
 /**
+ * Flights with a plan display physical storage locations, including a retained
+ * plan after the flight starts. Flights without a plan need no warehouse.
+ * @param {?Object} collection Current or freshly validated collection.
+ * @return {boolean} Whether the selected flight requires storage data.
+ */
+function flightNeedsWarehouse(collection) {
+  return (collection?.tastingFlights || []).some(flight => flight.id === state.selected && (flight.phase === 'planned' || Boolean(flight.planItems?.length)));
+}
+
+/**
  * Selects independent resources needed by the active view, not its optional actions.
  * @return {string[]} Required state resource keys.
  */
@@ -139,7 +149,7 @@ function routeResources() {
     case 'map': return ['mapResource'];
     case 'settings': return ['settingsResource'];
     case 'warehouse': return ['warehouse'];
-    case 'tasting-flight': return ['collection', 'warehouse'];
+    case 'tasting-flight': return flightNeedsWarehouse(state.collection) ? ['collection', 'warehouse'] : ['collection'];
     case 'analytics': return state.selected === 'insurance' ? ['collection', 'warehouse'] : ['collection'];
     default: return ['collection'];
   }
@@ -292,6 +302,13 @@ async function refresh(scope = 'all') {
     ...projections.map(kind => request(kind === 'mapResource' ? '/api/collection/map' : '/api/collection/settings')),
   ]);
   if (!active()) return;
+  // A cold flight URL does not reveal its phase. Resolve the collection
+  // first, then load storage only if the freshly loaded flight includes a plan.
+  if (state.page === 'tasting-flight' && loaded[0].status === 'fulfilled' &&
+      flightNeedsWarehouse(resources.collection) && !resources.warehouse) {
+    resources.warehouse = await requestCachedJson('/api/warehouse');
+    if (!active()) return;
+  }
   state.collection = resources.collection;
   state.warehouse = resources.warehouse;
   state.detailResource = null;

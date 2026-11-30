@@ -363,6 +363,7 @@ test(
       await open();
       await page.locator('[data-act="toggle-menu"]').click();
       await page.locator('#site-drawer [data-act="goto-map"]').click();
+      await page.locator('#map-site-select option').nth(1).waitFor({state: 'attached'});
       assert.equal(await page.locator('#map-site-select option').count(), 2);
       const zoomOut = page.getByRole('button', {name: 'Karte verkleinern'});
       for (let i = 0; i < 12 && await page.locator('.map-marker-cluster').count() === 0; i++) await zoomOut.click();
@@ -914,6 +915,7 @@ test(
       await page.setViewportSize({width: 390, height: 844});
       await open();
       await page.locator(`.whisky-card[data-id="${created.data.bottling.id}"]`).click();
+      await page.locator('.detail-page-head').waitFor();
       const detail = await page.evaluate(() => {
         const heading = document.querySelector('.detail-page-head');
         const title = heading.querySelector('h2').getBoundingClientRect();

@@ -65,6 +65,7 @@ test(
       }
       await page.setViewportSize({width: 1440, height: 900});
       await page.locator('.section-nav-item[data-help-topic="storage"]').click();
+      await page.locator('#help-panel-storage').waitFor({state: 'visible'});
       assert.equal(await page.locator('#help-panel-storage:not([hidden]) .help-content-panel').count(), 1);
       assert.equal(await page.locator('#help-panel-basics:not([hidden])').count(), 0);
     });
@@ -82,6 +83,7 @@ test(
       await page.locator('header [data-act="toggle-menu"]').click();
       await page.locator('#site-drawer [data-act="goto-analysis"]').click();
       const sidebar = page.locator('.section-nav-desktop');
+      await sidebar.waitFor();
       assert.equal(await sidebar.isVisible(), true);
       const marker = await page.locator('.section-nav-item.active').evaluate(item => {
         const css = getComputedStyle(item);
@@ -109,8 +111,10 @@ test(
       );
       await page.locator('header [data-act="toggle-menu"]').click();
       await page.locator('#site-drawer [data-act="goto-help"]').click();
+      await page.locator('.help-page').waitFor();
       assert.equal(await page.locator('.section-nav-desktop').isVisible(), false);
       await page.locator('[data-section-switch="help"]').selectOption('photos');
+      await page.locator('#help-panel-photos').waitFor({state: 'visible'});
       assert.equal(await page.locator('#help-panel-photos').isVisible(), true);
       assert.equal(await page.locator('.help-section:not([hidden])').count(), 1);
       assert.equal(
@@ -210,15 +214,15 @@ test(
       await openSettingsFromMenu(page);
       assert.equal(await page.locator('.settings-page .section-nav-item').count(), 5);
       await page.locator('#established-year').fill('1998');
-      await page.locator('.settings-page [data-settings-section="transfer"]').click();
+      await openSettingsSection(page, 'transfer');
       assert.equal(await page.locator('[data-settings-panel="general"]').isVisible(), false);
       assert.equal(await page.locator('[data-settings-panel="transfer"]').isVisible(), true);
-      await page.locator('.settings-page [data-settings-section="general"]').click();
+      await openSettingsSection(page, 'general');
       assert.equal(await page.locator('#established-year').inputValue(), '1998', 'unsaved year is preserved');
       await page.setViewportSize({width: 390, height: 844});
-      await page.locator('[data-section-switch="settings"]').selectOption('backups');
+      await openSettingsSection(page, 'backups');
       assert.equal(await page.locator('[data-settings-panel="backups"]').isVisible(), true);
-      await page.locator('[data-section-switch="settings"]').selectOption('distilleries');
+      await openSettingsSection(page, 'distilleries');
       assert.equal(await page.locator('[data-settings-panel="distilleries"]').isVisible(), true);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
       await page.locator('header [data-act="toggle-menu"]').click();
@@ -244,7 +248,7 @@ test(
     await session(async ({page, open}) => {
       await open();
       await openSettingsFromMenu(page);
-      await page.locator('[data-settings-section="distilleries"]').click();
+      await openSettingsSection(page, 'distilleries');
       const section = page.locator('[data-settings-panel="distilleries"]');
       assert.equal(await section.isVisible(), true);
       assert.equal(await section.locator('h2').count(), 1);
@@ -271,7 +275,7 @@ test(
         await section.locator('.panel.section').evaluate(el => getComputedStyle(el).borderTopLeftRadius),
         '0px'
       );
-      await page.locator('[data-settings-section="general"]').click();
+      await openSettingsSection(page, 'general');
       assert.equal(
         await page.locator('.settings-section:not([hidden]) .panel.section').first().evaluate(el => getComputedStyle(el).borderTopLeftRadius),
         '0px'
