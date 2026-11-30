@@ -1,4 +1,4 @@
-import {resourceUrl} from '../../ui/resource-url.js';
+import {resourceUrl, classifyBuildLoadError} from '../../ui/resource-url.js';
 import {t} from '../../i18n/index.js';
 /**
  * Local browser inference: no image bytes, telemetry or prompts leave the
@@ -72,7 +72,7 @@ async function session() {
         }
       );
       return {ort, engine};
-    })().catch(error => {inferenceSession = null; throw error;});
+    })().catch(async error => {inferenceSession = null; throw await classifyBuildLoadError(error);});
   }
   return inferenceSession;
 }

@@ -1890,6 +1890,8 @@
   "ui.confirmations.deletePhoto": "Foto löschen",
   "ui.confirmations.deletePhotoQuestion": "Dieses Foto endgültig löschen?",
   "ui.confirmations.photoDeleted": "Foto gelöscht",
+  "ui.errors.applicationUpdated": "Die Anwendung wurde aktualisiert. Bitte ungespeicherte Eingaben sichern und die Seite neu laden.",
+  "ui.errors.reloadApplication": "Seite neu laden",
   "ui.errors.retry": "Erneut versuchen",
   "ui.errors.savedButRefreshFailed": "Gespeichert, aber die Anzeige konnte nicht aktualisiert werden. Bitte Seite neu laden.",
   "ui.errors.serverConnectionFailed": "Verbindung zum Server fehlgeschlagen",

@@ -1,5 +1,5 @@
 import {t} from '../i18n/index.js';
-import {toast, startOperationStatus} from '../ui/notifications.js';
+import {toast, startOperationStatus, reportLoadFailure} from '../ui/notifications.js';
 import {routeUrl} from '../navigation/routes.js';
 
 /**
@@ -65,7 +65,8 @@ export function createAnalyticsActions({navigate, state, render}) {
         link.remove();
       } catch (error) {
         console.error('Insurance export failed', error);
-        toast(error?.message || t('insurance.exportFailed'), true);
+        if (error instanceof TypeError || error?.code === 'WCM_BUILD_EXPIRED') await reportLoadFailure(error);
+        else toast(error?.message || t('insurance.exportFailed'), true);
       } finally {
         status?.close();
         exporting = false;

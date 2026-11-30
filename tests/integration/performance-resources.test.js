@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 import {startTestServer, requestJson} from '../helpers/server.js';
 
 test('detail and storage endpoints return only the selected bottling', async () => {
@@ -35,6 +37,12 @@ test('build assets are immutable, entry point and unversioned files revalidate',
     const cached = await fetch(ctx.base + match[1], {headers: {'If-None-Match': script.headers.get('etag')}});
     assert.equal(cached.status, 304);
     const prefix = match[1].replace('public/app.js', '');
+    const identity = await fetch(ctx.base + '/build/current');
+    assert.equal(identity.headers.get('cache-control'), 'no-store');
+    assert.equal(await identity.text(), prefix);
+    const blobs = fs.readdirSync(path.join(ctx.dir, '.wcm-build-cache'));
+    assert.ok(blobs.some(name => name.endsWith('.asset')));
+    assert.equal((await fetch(ctx.base + '/.wcm-build-cache/' + blobs[0])).status, 404);
     assert.equal((await fetch(ctx.base + prefix + 'shared/photo-images.js')).status, 200);
     assert.equal((await fetch(ctx.base + prefix + 'public/templates/app.html')).status, 200);
     assert.equal((await fetch(ctx.base + prefix + 'public/images/private.png')).status, 404);
@@ -60,6 +68,10 @@ test('photo variants are private derived WebP and leave originals unchanged', as
     const bytes = Buffer.from(await image.arrayBuffer());
     assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
     assert.deepEqual(Buffer.from(await (await fetch(url)).arrayBuffer()), png);
+    const files = fs.readdirSync(path.join(ctx.dir, '.wcm-photo-cache'));
+    assert.equal(files.length, 1);
+    assert.deepEqual(fs.readFileSync(path.join(ctx.dir, '.wcm-photo-cache', files[0])), bytes);
+    assert.equal((await fetch(ctx.base + '/.wcm-photo-cache/' + files[0])).status, 404);
     assert.equal((await fetch(url + '?variant=thumb', {headers: {'If-None-Match': image.headers.get('etag')}})).status, 304);
   } finally {await ctx.stop();}
 });

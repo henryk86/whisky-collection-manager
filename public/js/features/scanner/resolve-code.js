@@ -1,6 +1,7 @@
 import {t} from '../../i18n/index.js';
 import {query as select} from '../../ui/dom.js';
 import {request} from '../../api.js';
+import {resetResourceState} from '../../resources/definitions.js';
 /**
  * A scan navigates or fills the inventory field. It never opens an editor.
  *
@@ -8,7 +9,7 @@ import {request} from '../../api.js';
  * @return {Function} Function that resolves a scanned inventory code or fills the assignment field.
  */
 export function createCodeResolver({state, navigate, toast, closeModal,
-  renderModal, query = select, getJson = request}) {
+  renderModal, query = select, getJson = request, invalidateResources = null}) {
   let resolutionSequence = 0;
   /**
    * Resolves an inventory code against the current server inventory.
@@ -46,9 +47,8 @@ export function createCodeResolver({state, navigate, toast, closeModal,
         return;
       }
       // The server lookup may refer to inventory changed on another device.
-      state.detailResource = null;
-      state.collection = null; state.warehouse = null;
-      state.settingsResource = null; state.mapResource = null;
+      if (invalidateResources) invalidateResources();
+      else resetResourceState(state);
       navigate('detail', match.bottlingId, {highlightBottleId: match.bottleId, });
       return;
     }

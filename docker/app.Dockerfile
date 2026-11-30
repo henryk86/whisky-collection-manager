@@ -5,6 +5,8 @@ FROM node:26-bookworm-slim
 # needed for optional SFTP backup destinations configured through Rclone.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates restic rclone openssh-client imagemagick \
+    && convert -size 1x1 xc:white webp:/tmp/wcm-probe.webp \
+    && rm /tmp/wcm-probe.webp \
     && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production
 WORKDIR /app

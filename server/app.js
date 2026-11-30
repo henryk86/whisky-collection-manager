@@ -1,12 +1,13 @@
 import http from 'node:http';
 import {handleApi} from './routes/index.js';
 import {serveStatic} from './http/static-files.js';
+import {schedulePhotoPrewarm} from './http/photo-variants.js';
 import {send} from './http/response.js';
 import {fail} from './domain/errors.js';
 import {publicErrorResponse} from './domain/public-error-response.js';
 import {allowedExtensionOrigin, requireSameOriginMutation, requireAllowedHost}
   from './http/request-security.js';
-import {initialize} from './storage/collection-store.js';
+import {initialize, readPhotoDisplayMaxSide} from './storage/collection-store.js';
 import {initWarehouse} from './storage/warehouse-store.js';
 import {initializeAuth, authorizeRequest} from './services/auth.js';
 import {authorizeAdmin} from './services/backups.js';
@@ -16,9 +17,10 @@ import {cleanInsuranceExports} from './services/insurance-export.js';
 import {ROOT} from './storage/paths.js';
 /**
  * Initializes persisted stores and returns the secured HTTP request dispatcher.
+ * @param {{prewarmPhotos?: boolean}=} options Enable low-priority derivative preparation for deployed servers.
  * @return {(request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse) => Promise<void>} Asynchronous request handler.
  */
-export function createRequestHandler() {
+export function createRequestHandler({prewarmPhotos = false} = {}) {
   // Recovery must precede initialization: a missing live directory may be temporarily parked.
   recoverInterruptedRestore(ROOT);
   const restoreGate = new RestoreGate();
@@ -26,6 +28,7 @@ export function createRequestHandler() {
   cleanInsuranceExports();
   initWarehouse();
   initializeAuth();
+  if (prewarmPhotos) schedulePhotoPrewarm();
   return (
     /**
      * Routes an HTTP request through security checks and application handlers.
@@ -67,7 +70,15 @@ export function createRequestHandler() {
         return await restoreGate.run(exclusiveRestore, async () => {
           authorizeRequest(request, url);
           if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/internal/backup/')) {
-            return await handleApi(request, response, url);
+            const previousSize = prewarmPhotos && url.pathname === '/api/settings' && request.method === 'PATCH' ? readPhotoDisplayMaxSide() : null;
+            await handleApi(request, response, url);
+            if (prewarmPhotos && response.statusCode >= 200 && response.statusCode < 300) {
+              const photoOwner = url.pathname.match(/^\/api\/(?:bottles|warehouse\/furniture)\/([\w-]+)\/photos(?:\/[\w-]+\/(?:cutout|adjustments))?$/)?.[1];
+              if (photoOwner && ['POST', 'PUT'].includes(request.method)) schedulePhotoPrewarm(photoOwner);
+              else if (exclusiveRestore || (request.method === 'POST' && url.pathname === '/api/import/json') ||
+                  (previousSize !== null && previousSize !== readPhotoDisplayMaxSide())) schedulePhotoPrewarm();
+            }
+            return;
           }
           if (request.method !== 'GET') {
             throw fail('Methode nicht erlaubt', 405, 'api.errors.methodNotAllowed');

@@ -1890,6 +1890,8 @@
   "ui.confirmations.deletePhoto": "Delete photo",
   "ui.confirmations.deletePhotoQuestion": "Permanently delete this photo?",
   "ui.confirmations.photoDeleted": "Photo deleted",
+  "ui.errors.applicationUpdated": "The application has been updated. Save any unsaved input and reload the page.",
+  "ui.errors.reloadApplication": "Reload page",
   "ui.errors.retry": "Try again",
   "ui.errors.savedButRefreshFailed": "Saved, but the view could not be refreshed. Please reload the page.",
   "ui.errors.serverConnectionFailed": "Connection to server failed",

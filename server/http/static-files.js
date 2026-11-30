@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import {pipeline} from 'node:stream/promises';
 import {fileURLToPath} from 'node:url';
-import {ROOT, DATA_DIR, IMAGE_DIR, DOCUMENT_DIR, BACKUP_DIR} from '../storage/paths.js';
+import {ROOT, DATA_DIR, IMAGE_DIR, DOCUMENT_DIR, BACKUP_DIR, PHOTO_CACHE_DIR, BUILD_CACHE_DIR} from '../storage/paths.js';
 import {HTTPS_KEY_FILE} from '../config.js';
 import {fail} from '../domain/errors.js';
 import {createBuildAssets, sendBuildAsset} from './build-assets.js';
@@ -12,8 +12,8 @@ const WEB = path.resolve(fileURLToPath(new URL('../../public/', import.meta.url)
 const SHARED = path.resolve(WEB, '../shared');
 const RASTER_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif']);
 const PRIVATE_LOCATIONS = [
-  DATA_DIR, IMAGE_DIR, DOCUMENT_DIR, BACKUP_DIR, path.join(ROOT, 'secrets'),
-  ...['data', 'images', 'documents', 'backups', 'secrets'].map(name => path.join(WEB, name)),
+  DATA_DIR, IMAGE_DIR, DOCUMENT_DIR, BACKUP_DIR, PHOTO_CACHE_DIR, BUILD_CACHE_DIR, path.join(ROOT, 'secrets'),
+  ...['data', 'images', 'documents', 'backups', 'secrets', '.wcm-photo-cache', '.wcm-build-cache'].map(name => path.join(WEB, name)),
   HTTPS_KEY_FILE,
   ...['BACKUP_CONTROL_DIR', 'BACKUP_TARGET_ROOT', 'RCLONE_CONFIG',
     'BACKUP_ADMIN_TOKEN_FILE', 'BACKUP_WORKER_TOKEN_FILE', 'RESTIC_PASSWORD_FILE']
@@ -100,7 +100,7 @@ function browserBuild() {
     // Vendor resources are explicitly enumerated; do not follow links outside node_modules.
     const modules = path.resolve(WEB, '../node_modules');
     return fs.existsSync(modules) && containsPath(fs.realpathSync(modules), realFile);
-  });
+  }, BUILD_CACHE_DIR);
   return buildAssets;
 }
 
@@ -207,11 +207,17 @@ export async function serveStatic(req, res, url) {
     const build = browserBuild();
     return sendBuildAsset(req, res, build.index, 'no-cache', htmlSecurityHeaders(build.index.bytes.toString('utf8')));
   }
+  if (url.pathname === '/build/current') {
+    const build = browserBuild();
+    res.writeHead(200, {'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'});
+    res.end(build.prefix);
+    return;
+  }
   if (url.pathname.startsWith('/build/')) {
     const build = browserBuild();
     const asset = url.pathname.startsWith(build.prefix) && build.assets.get(url.pathname.slice(build.prefix.length));
     if (!asset) throw fail('Datei nicht gefunden', 404, 'api.errors.fileNotFound');
-    return sendBuildAsset(req, res, asset, 'public, max-age=31536000, immutable', asset.type.startsWith('text/html') ? htmlSecurityHeaders(asset.bytes.toString('utf8')) : {});
+    return sendBuildAsset(req, res, asset, 'public, max-age=31536000, immutable', asset.type.startsWith('text/html') ? htmlSecurityHeaders(fs.readFileSync(asset.file, 'utf8')) : {});
   }
   // Runtime data must never become static assets, even if DATA_ROOT was
   // misconfigured inside public/.

@@ -1,6 +1,6 @@
 import {t} from '../../i18n/index.js';
 import {imageUrl} from '../../ui/format.js';
-import {toast} from '../../ui/notifications.js';
+import {toast, reportLoadFailure} from '../../ui/notifications.js';
 import {request} from '../../api.js';
 import {cutoutImage} from '../cutout/image.js';
 import {adjustPhotoPixels, EMPTY_PHOTO_ADJUSTMENTS} from './adjustments.js';
@@ -72,8 +72,13 @@ export function createPhotoSources({session, root, findPhoto, syncSliders, stopP
       message.textContent = t('photoEditor.cutoutReady');
     } catch (error) {
       if (session.generation === thisGeneration && root()) {
-        message.textContent = t('cutout.failed');
-        toast(`${t('cutout.failed')}: ${error.message}`, true);
+        if (error.code === 'WCM_BUILD_EXPIRED') {
+          message.textContent = t('ui.errors.applicationUpdated');
+          await reportLoadFailure(error);
+        } else {
+          message.textContent = t('cutout.failed');
+          toast(`${t('cutout.failed')}: ${error.message}`, true);
+        }
       }
     } finally {
       if (session.generation === thisGeneration) {

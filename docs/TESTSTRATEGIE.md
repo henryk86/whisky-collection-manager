@@ -22,6 +22,10 @@ UI-Assertions liegen unter `tests/browser/` und verwenden den produktiven DOM-Re
 
 `tests/browser/performance-startup.test.js` prüft mit isolierten Browser-Kontexten bei 390 px Breite den tatsächlichen Ressourcenbedarf beim Direktaufruf. Verbindliche Budgets für JavaScript- und Template-Anfragen sowie eine API-Allowlist pro Route verhindern das versehentliche Vorladen nicht benötigter Ressourcen. Die Build-Kennung wird aus den Pfaden entfernt, damit die Prüfung auch für inhaltsadressierte Ressourcen greift. Der Detailtest prüft zusätzlich, dass die Lagerabfrage die Anzeige nicht blockiert und Formulare ihre weiteren Daten erst beim Öffnen laden. Die Tests laufen automatisch mit `npm run test:browser` im bestehenden Checks-Workflow. Absolute Ladezeitgrenzen sind wegen unterschiedlicher Hardware und Runner-Last bewusst nicht blockierend.
 
+## Ressourcen- und Cache-Lebenszyklen
+
+`tests/unit/resource-lifecycle.test.js` steuert HTTP-Antworten deterministisch: parallele GETs, verspätete Antworten nach einer Mutation oder einem Sitzungswechsel, A-B-A-Routenwechsel und exakte Aktionsabhängigkeiten. `tests/unit/derived-caches.test.js` prüft persistente Derivate, Quoten und unveränderliche Build-Bytes. `tests/integration/performance-resources.test.js` prüft zusätzlich die reale WebP-Auslieferung, die Build-Kennung und die Nicht-Erreichbarkeit der privaten Cache-Dateien. Der Bildkonverter wird im Docker-Build auf seine WebP-Funktion geprüft.
+
 ## Visueller PR-Vergleich
 
 Die PR-CI vergleicht frische Aufnahmen des tatsächlichen Zielbranch-Commits und des Merge-Kandidaten mit derselben Chromium-Version. Überlauf, Aufnahmefehler und Interaktionsfehler blockieren unabhängig von der Freigabe. Bild- und Geometrieänderungen werden gezielt im PR freigegeben. Details: [Visuelle Tests](DESIGNSYSTEM_VISUELLE_TESTS.md).
