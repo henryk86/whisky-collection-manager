@@ -1,10 +1,9 @@
 name: Checks
 
-# Development builds on develop; review-gated release candidate on PR to main.
+# Required PR checks and the shared suite for direct development builds.
 on:
   workflow_dispatch:
-  push:
-    branches: [develop]
+  workflow_call:
   pull_request:
     branches: [develop, main]
 
@@ -32,18 +31,6 @@ jobs:
       - run: npm test
       - name: Test visual approval controller
         run: python3 -B -m unittest discover -s tests/unit -p visual_approval_test.py
-      - name: Validate directly pushed develop commits
-        if: github.event_name == 'push'
-        env:
-          PUSH_BEFORE: ${{ github.event.before }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then
-            node scripts/release-automation.js validate --range "$PUSH_BEFORE..HEAD"
-          else
-            node scripts/release-automation.js validate --range "HEAD^..HEAD"
-          fi
       - name: Validate future pull requests to develop
         if: github.event_name == 'pull_request' && github.base_ref == 'develop'
         run: node scripts/release-automation.js validate --range "HEAD^1..HEAD^2"
@@ -101,6 +88,11 @@ jobs:
         env:
           WHISKY_BROWSER_ENGINE: webkit
         run: node --test tests/browser/performance-startup.test.js
+      - name: Functional WebKit scenarios (desktop and mobile viewports)
+        if: matrix.engine == 'webkit'
+        env:
+          WHISKY_BROWSER_ENGINE: webkit
+        run: npm run test:browser:webkit
       - name: Upload browser regression artifacts on failure
         if: failure() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7
@@ -112,16 +104,17 @@ jobs:
 
   # Preserve the existing required status and fail closed on skipped/cancelled jobs.
   test:
-    needs: [checks, browser-tests]
+    needs: [checks, browser-tests, windows-persistence]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Require all checks and both browser engines
+      - name: Require general checks, both browser engines and Windows persistence
         env:
           CHECKS_RESULT: ${{ needs.checks.result }}
           BROWSERS_RESULT: ${{ needs.browser-tests.result }}
+          WINDOWS_RESULT: ${{ needs.windows-persistence.result }}
         run: |
-          test "$CHECKS_RESULT" = success && test "$BROWSERS_RESULT" = success
+          test "$CHECKS_RESULT" = success && test "$BROWSERS_RESULT" = success && test "$WINDOWS_RESULT" = success
 
   windows-persistence:
     runs-on: windows-latest

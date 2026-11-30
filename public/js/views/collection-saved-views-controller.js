@@ -4,7 +4,7 @@ import {composeMarkup} from '../ui/render-plan.js';
 
 import {actionButton} from '../ui/buttons.js';
 
-import {request} from '../api.js';
+import {request, editCondition} from '../api.js';
 import {toast} from '../ui/notifications.js';
 
 import {normalizeFlavorCriteria}
@@ -65,7 +65,7 @@ export function createSavedViewsController({state, columnSelection, refresh, hom
    */
   async function storeViews(views) {
     try {
-      await request('/api/settings/saved-views', {method: 'PUT', body: JSON.stringify({views})});
+      await request('/api/settings/saved-views', {method: 'PUT', headers: editCondition(state.collection?.settings?.editRevision), body: JSON.stringify({views})});
       await refresh('collection');
       home();
     } catch (error) {toast(error.message, true);}

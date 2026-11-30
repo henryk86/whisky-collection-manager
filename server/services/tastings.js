@@ -1,3 +1,4 @@
+import {requireEditRevision, editableRecord} from '../domain/edit-revision.js';
 import {read, change} from '../storage/collection-store.js';
 import {now, uid} from '../domain/collection.js';
 import {fail} from '../domain/errors.js';
@@ -48,7 +49,7 @@ function clean(input, old) {
  * @return {!Array<*>} Saved tastings of the specified bottling in display order.
  */
 export function listTastings(id) {
-  return sortedTastings(requireBottling(read(), id));
+  return sortedTastings(requireBottling(read(), id)).map(editableRecord);
 }
 
 /**
@@ -59,7 +60,7 @@ export function listTastings(id) {
  * @return {*} Tasting record under the specified bottling.
  */
 export function getTasting(id, tastingId) {
-  return requireTasting(requireBottling(read(), id), tastingId);
+  return editableRecord(requireTasting(requireBottling(read(), id), tastingId));
 }
 
 /**
@@ -91,17 +92,19 @@ export function createTasting(id, input) {
  * @param {string} id Identifier used to select the relevant record.
  * @param {string} tastingId Identifier of the tasting to update within the selected bottling.
  * @param {*} input Input to process.
+ * @param {string=} expected Optional validator captured when editing began.
  * @return {!Promise<*>} Updated tasting record.
  */
-export function updateTasting(id, tastingId, input) {
+export function updateTasting(id, tastingId, input, expected) {
   return change(collection => {
     const bottling = requireBottling(collection, id);
     const tasting = requireTasting(bottling, tastingId);
+    requireEditRevision(tasting, expected);
     const updated = clean(input, tasting);
     Object.assign(tasting, updated, {updatedAt: now()});
 
     bottling.updatedAt = tasting.updatedAt;
-    return tasting;
+    return editableRecord(tasting);
   });
 }
 
@@ -110,13 +113,15 @@ export function updateTasting(id, tastingId, input) {
  *
  * @param {string} id Identifier used to select the relevant record.
  * @param {string} tastingId Identifier of the tasting to remove from the selected bottling.
+ * @param {string=} expected Validator captured before deletion.
  * @return {!Promise<!Object>} Success confirmation after deleting the tasting.
  */
-export function deleteTasting(id, tastingId) {
+export function deleteTasting(id, tastingId, expected) {
   return change(collection => {
     const bottling = requireBottling(collection, id);
     const index = (bottling.tastings || []).findIndex(entry => entry.id === tastingId);
     if (index < 0) throw fail('Verkostung nicht gefunden', 404, "api.errors.tastingNotFound");
+    requireEditRevision(bottling.tastings[index], expected);
     bottling.tastings.splice(index, 1);
     detachTastings(collection, [tastingId]);
 

@@ -18,7 +18,7 @@ const renderTemplate = await loadTemplates('auth/controller.html');
  * @return {!Object} Authentication lifecycle, user-management rendering and action handlers.
  */
 export function createAuthController({root, state, render, refresh, applyTheme,
-  showModal, closeModal, resetResources}) {
+  showModal, closeModal, resetResources, suspendView = () => {}, resumeView = () => {}}) {
   let mode = 'login';
   let pendingDelete = null;
   let pendingRequired = null;
@@ -123,6 +123,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
    * Renders the controller state.
    */
   function show() {
+    suspendView();
     if (state.modal) closeModal(true);
     const mandatory = !!state.auth?.user?.mustChangePassword;
     if (mandatory) mode = 'change';
@@ -197,6 +198,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
     if (state.auth.required && !state.auth.user) {
       mode = 'login'; show(); return false;
     }
+    resumeView();
     return true;
   }
 
@@ -220,6 +222,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
       mode = 'login'; show(); return;
     }
     if (state.auth?.user?.mustChangePassword) {mode = 'change'; show(); return;}
+    resumeView();
     await refresh();
   }
 

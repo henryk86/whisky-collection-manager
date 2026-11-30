@@ -1,3 +1,4 @@
+import {requireEditRevision, editableRecord} from '../domain/edit-revision.js';
 import {externalTastingMetadata} from '../domain/bottling-metadata.js';
 /** Tasting Flights: one ordered grouping per independently stored tasting. */
 import {read, change} from '../storage/collection-store.js';
@@ -40,7 +41,7 @@ const normalize = (body, old) => {
  *
  * @return {import('../../shared/types.js').TastingFlight[]} All saved tasting flights.
  */
-export function list() {return read().tastingFlights || [];}
+export function list() {return (read().tastingFlights || []).map(editableRecord);}
 
 /**
  * Retrieves the tasting flights state.
@@ -48,7 +49,7 @@ export function list() {return read().tastingFlights || [];}
  * @param {string} id Identifier used to select the relevant record.
  * @return {*} Flight with the requested identifier.
  */
-export function get(id) {return find(read(), id);}
+export function get(id) {return editableRecord(find(read(), id));}
 
 /**
  * Creates the tasting flights state.
@@ -88,11 +89,13 @@ export function create(body) {
  *
  * @param {string} id Identifier used to select the relevant record.
  * @param {*} body Request or response body.
+ * @param {string=} expected Optional validator captured when editing began.
  * @return {!Promise<*>} Updated tasting flight.
  */
-export function update(id, body) {
+export function update(id, body, expected) {
   return change(collection => {
     const flight = find(collection, id);
+    requireEditRevision(flight, expected);
     if (!body || typeof body !== 'object' || Array.isArray(body) ||
       Object.keys(body).some(k => !['name', 'date', 'notes', 'phase', 'planItems'].includes(k)))
       throw fail('Ungültiger Flight', 400, 'api.errors.invalidFlight');
@@ -113,7 +116,7 @@ export function update(id, body) {
       throw fail('Ungültige Flight-Planung', 400, 'api.errors.invalidFlight');
     }
     flight.updatedAt = now();
-    return flight;
+    return editableRecord(flight);
   });
 }
 
@@ -121,11 +124,13 @@ export function update(id, body) {
  * Clears the tasting flights state.
  *
  * @param {string} id Identifier used to select the relevant record.
+ * @param {string=} expected Validator captured before deletion.
  * @return {!Promise<!Object>} Success confirmation after removing the flight without deleting its tastings.
  */
-export function remove(id) {
+export function remove(id, expected) {
   return change(collection => {
     const flight = find(collection, id);
+    requireEditRevision(flight, expected);
     collection.tastingFlights.splice(collection.tastingFlights.indexOf(flight), 1);
     return {ok: true}; // Never delete tasting records.
   });
@@ -155,13 +160,15 @@ function assertAvailable(collection, flight, ids) {
  *
  * @param {string} id Identifier used to select the relevant record.
  * @param {*} body Request or response body.
+ * @param {string=} expected Optional validator captured when editing began.
  * @return {!Promise<*>} Updated flight containing its ordered tasting references.
  */
-export function setTastings(id, body) {
+export function setTastings(id, body, expected) {
   if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length !== 1 ||
     !Object.hasOwn(body, 'tastingIds')) throw fail('Ungültige Flight-Reihenfolge', 400, "api.errors.invalidFlightOrder");
   return change(collection => {
     const flight = find(collection, id);
+    requireEditRevision(flight, expected);
     if (flight.phase === 'planned' || flight.phase === 'completed') throw fail('Flight ist nicht in Durchführung', 400, 'api.errors.invalidFlight');
     assertAvailable(collection, flight, body.tastingIds);
     if (flight.phase === 'inProgress') {
@@ -174,7 +181,7 @@ export function setTastings(id, body) {
     }
     flight.tastingIds = [...body.tastingIds];
     flight.updatedAt = now();
-    return flight;
+    return editableRecord(flight);
   });
 }
 

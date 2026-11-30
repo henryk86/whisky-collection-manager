@@ -1,5 +1,5 @@
 import {t} from '../i18n/index.js';
-import {request} from '../api.js';
+import {request, editCondition} from '../api.js';
 
 /**
  * Builds the tasting actions for delegated application events.
@@ -194,12 +194,11 @@ export function createTastingActions({tastingsView, warehouseView, state, naviga
      * Handles the tasting flight delete interaction.
      * @return {*} No return value; opens a flight-deletion confirmation.
      */
-    'tasting-flight-delete': () => confirmInModal(
-      t('tastingFlights.plural'),
-      t('tastingFlights.deleteConfirm'),
-      () => tastingsView.deleteFlight(),
-      t('common.actions.delete')
-    ),
+    'tasting-flight-delete': () => {
+      const id = state.selected;
+      const revision = state.collection?.tastingFlights?.find(flight => flight.id === id)?.editRevision;
+      return confirmInModal(t('tastingFlights.plural'), t('tastingFlights.deleteConfirm'), () => tastingsView.deleteFlight(id, revision), t('common.actions.delete'));
+    },
 
     /**
      * Toggles the control for adding existing tastings.
@@ -376,25 +375,30 @@ export function createTastingActions({tastingsView, warehouseView, state, naviga
      * @param {*} button Button control involved in the interaction.
      * @return {*} No return value; opens a tasting-deletion confirmation.
      */
-    'tasting-delete': button => confirmInModal(
-      t('tastings.delete'),
-      t('tastings.deleteConfirm'),
-      async () => {
-        const id = button.dataset.tastingId;
-        const external = state.page === 'external-tasting';
-        const result = await action(
-          () => request(
-            external ? `/api/external-tastings/${encodeURIComponent(id)}` :
-              `/api/bottlings/${encodeURIComponent(state.selected)}/tastings/${encodeURIComponent(id)}`,
-            {method: 'DELETE'}
-          ),
-          {scope: 'collection'}
-        );
-        if (!result.ok) return result;
-        navigate(external ? 'tastings-home' : 'tastings', external ? null : state.selected, {replace: true});
-        return result;
-      },
-      t('common.actions.delete')
-    ),
+    'tasting-delete': button => {
+      const id = button.dataset.tastingId;
+      const external = state.page === 'external-tasting';
+      const bottlingId = state.selected;
+      const record = external ? state.collection?.externalTastings?.find(item => item.id === id) : state.collection?.bottlings.find(item => item.id === bottlingId)?.tastings?.find(item => item.id === id);
+      const revision = record?.editRevision;
+      return confirmInModal(
+        t('tastings.delete'),
+        t('tastings.deleteConfirm'),
+        async () => {
+          const result = await action(
+            () => request(
+              external ? `/api/external-tastings/${encodeURIComponent(id)}` :
+                `/api/bottlings/${encodeURIComponent(bottlingId)}/tastings/${encodeURIComponent(id)}`,
+              {method: 'DELETE', headers: editCondition(revision)}
+            ),
+            {scope: 'collection'}
+          );
+          if (!result.ok) return result;
+          navigate(external ? 'tastings-home' : 'tastings', external ? null : bottlingId, {replace: true});
+          return result;
+        },
+        t('common.actions.delete')
+      );
+    },
   };
 }

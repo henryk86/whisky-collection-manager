@@ -4,6 +4,7 @@ import {clearResourceCache, requestCachedJson, request, resourceRevision, resour
 import {createResourceManager} from '../../public/js/resources/manager.js';
 import {createActionLoader} from '../../public/js/events/action-loader.js';
 import {isOutdatedBuild} from '../../public/js/ui/resource-url.js';
+import {serverSnapshotCurrent} from '../../public/js/resources/server-revisions.js';
 
 const json = (value, etag) => new Response(JSON.stringify(value), {headers: {'content-type': 'application/json', ...(etag ? {etag} : {})}});
 
@@ -150,4 +151,86 @@ test('concurrent route projections cannot publish pre-mutation data after a newe
   assert.deepEqual(state.settingsResource, {settings: {marker: 'current'}});
   assert.equal(state.mapResource, null);
   assert.deepEqual(rendered, [{settings: {marker: 'current'}}]);
+});
+
+const stamped = (value, sequence, tag, incarnation = 'a') => new Response(JSON.stringify(value), {headers: {'content-type': 'application/json', 'etag': `W/"${tag}"`, 'x-wcm-collection-revision': `${incarnation}:${sequence}:W/"${tag}"`}});
+
+test('a newer detail invalidates the previously valid collection used by an editor', async t => {
+  let latest = false, collectionReads = 0;
+  mockFetch(t, url => {
+    const name = latest ? 'new' : 'old';
+    if (url === '/api/collection') {collectionReads++; return stamped({bottlings: [{id: 'a', name}]}, latest ? 2 : 1, name);}
+    if (url.endsWith('/storage')) return json({});
+    return stamped({bottling: {id: 'a', name}}, latest ? 2 : 1, name);
+  });
+  const state = {auth: {required: false}, page: 'home', version: 'test'};
+  const manager = createResourceManager({state, loadRoute: async () => {}, renderPage: () => {}, navigate: () => {}, isPageVisible: () => true});
+  await manager.refresh();
+  assert.equal(state.collection.bottlings[0].name, 'old');
+  // Retain a full collection while viewing its independent detail projection.
+  state.page = 'detail'; state.selected = 'a'; manager.supersedeRoute();
+  latest = true;
+  await manager.refresh();
+  assert.equal(state.detailResource.bottling.name, 'new');
+  await manager.ensureFullResources();
+  assert.equal(state.collection.bottlings[0].name, 'new');
+  assert.equal(collectionReads, 2);
+});
+
+test('a delayed older collection response cannot roll back a newer projection observation', async t => {
+  let finish, reads = 0;
+  mockFetch(t, url => {
+    if (url === '/api/collection' && ++reads === 1) return new Promise(resolve => {finish = resolve;});
+    if (url === '/api/collection') return stamped({bottlings: [{name: 'new'}]}, 2, 'new');
+    return stamped({bottling: {name: 'new'}}, 2, 'new');
+  });
+  const state = {auth: {required: false}, page: 'home', version: 'test'};
+  const manager = createResourceManager({state, loadRoute: async () => {}, renderPage: () => {}, navigate: () => {}, isPageVisible: () => true});
+  const pending = manager.refresh();
+  await request('/api/bottlings/a');
+  finish(stamped({bottlings: [{name: 'old'}]}, 1, 'old'));
+  await pending;
+  assert.equal(state.collection.bottlings[0].name, 'new');
+  assert.equal(reads, 2);
+});
+
+test('a suspended authentication view cannot be overwritten by a pending route', async t => {
+  let finish, signal, renders = 0;
+  mockFetch(t, (_url, options) => {
+    if (!finish) {signal = options.signal; return new Promise(resolve => {finish = resolve;});}
+    return stamped({settings: {marker: 'after cancel'}}, 2, 'new');
+  });
+  const state = {auth: {required: false}, page: 'settings', version: 'test'};
+  const manager = createResourceManager({state, loadRoute: async () => {}, renderPage: () => {renders++;}, navigate: () => {}, isPageVisible: () => true});
+  const pending = manager.refresh();
+  manager.suspendView();
+  assert.equal(manager.isAuthorized(), false);
+  assert.equal(signal.aborted, true);
+  finish(stamped({settings: {marker: 'late'}}, 1, 'old'));
+  await pending;
+  await manager.refresh();
+  assert.equal(renders, 0);
+  manager.resumeView();
+  await manager.refresh();
+  assert.equal(renders, 1);
+  assert.equal(state.settingsResource.settings.marker, 'after cancel');
+});
+
+
+test('a server restart invalidates prior resources and a delayed response cannot reinstate the retired incarnation', async t => {
+  let finish;
+  mockFetch(t, url => {
+    if (url === '/api/collection') return stamped({bottlings: [{name: 'before restart'}]}, 10, 'before', 'a');
+    if (url.endsWith('/old')) return new Promise(resolve => {finish = resolve;});
+    return stamped({bottling: {name: 'after restart'}}, 1, 'after', 'b');
+  });
+  const before = await requestCachedJson('/api/collection');
+  assert.equal(serverSnapshotCurrent(before), true);
+  const delayed = request('/api/bottlings/old');
+  const after = await request('/api/bottlings/new');
+  assert.equal(serverSnapshotCurrent(before), false);
+  assert.equal(serverSnapshotCurrent(after), true);
+  finish(stamped({bottling: {name: 'old'}}, 11, 'old', 'a'));
+  assert.equal(serverSnapshotCurrent(await delayed), false);
+  assert.equal(serverSnapshotCurrent(after), true);
 });

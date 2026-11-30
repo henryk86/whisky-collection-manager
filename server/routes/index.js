@@ -4,6 +4,7 @@ import {send, attachment, fileAttachment} from '../http/response.js';
 import {fail} from '../domain/errors.js';
 import {collectionETag} from '../storage/collection-store.js';
 import {warehouseETag} from '../storage/warehouse-store.js';
+import {resourceStamp} from '../domain/resource-revisions.js';
 import {withMutationTracking} from '../domain/mutation-tracker.js';
 import {authorizeRequest} from '../services/auth.js';
 import {systemRoutes} from './system.js';
@@ -53,15 +54,24 @@ export async function handleApi(request, response, url) {
     }
     // The warehouse response also contains projected collection bottles.
     // Both revisions must enter its validator to avoid stale bottle labels.
-    let cacheHeaders = null;
+    const domains = route.revisionDomains || (route.cacheResource === 'warehouse' ? ['collection', 'warehouse'] : route.cacheResource === 'collection' ? ['collection'] : []);
+    const collectionTag = domains.includes('collection') ? collectionETag() : null;
+    const warehouseTag = domains.includes('warehouse') ? warehouseETag() : null;
+    const revisionHeaders = {
+      ...(collectionTag ? {'X-WCM-Collection-Revision': resourceStamp('collection', collectionTag)} : {}),
+      ...(warehouseTag ? {'X-WCM-Warehouse-Revision': resourceStamp('warehouse', warehouseTag)} : {}),
+    };
+    /** @type {Record<string, string>} */
+    let cacheHeaders = revisionHeaders;
     if (route.method === 'GET' && route.cacheResource) {
-      const etag = route.cacheResource === 'collection' ? collectionETag()
-        : `W/"${collectionETag().slice(3, -1)}:${warehouseETag().slice(3, -1)}"`;
+      const etag = route.cacheResource === 'collection' ? collectionTag
+        : `W/"${collectionTag.slice(3, -1)}:${warehouseTag.slice(3, -1)}"`;
       cacheHeaders = {
+        ...revisionHeaders,
         'Cache-Control': 'private, no-cache',
         ETag: etag,
         Vary: 'Accept-Encoding',
-        ...(route.cacheResource === 'warehouse' ? {'X-WCM-Store-ETag': warehouseETag()} : {}),
+        ...(route.cacheResource === 'warehouse' ? {'X-WCM-Store-ETag': warehouseTag} : {}),
       };
       const conditional = request.headers['if-none-match'];
       if (typeof conditional === 'string' &&

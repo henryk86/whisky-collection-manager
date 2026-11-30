@@ -1,36 +1,93 @@
 /**
- * Tracks only real, incomplete photos inside the application. Native lazy
- * loading owns requests; the observer merely decorates the existing frames.
- * Cached images and failed requests never keep the loading animation alive.
+ * Decorates native lazy photos and retries failed, visible image variants.
+ * An img error does not expose the HTTP status, so retries are bounded and
+ * restricted to same-origin variant URLs. Removed photos never retry.
  * @param {!Element} root Application root, including the modal host.
  */
 export function installPhotoLoading(root) {
   const selector = 'img[data-photo-load]';
-  /** @type {!Map<HTMLImageElement, boolean>} */
-  const pending = new Map();
+  /** @type {Map<HTMLImageElement, {src: string, visible: boolean, attempts: number, retrying: boolean, timer: ReturnType<typeof setTimeout>|null}>} */
+  const photos = new Map();
   const visibility = new IntersectionObserver(entries => {
     for (const {target, isIntersecting} of entries) {
-      if (!(target instanceof HTMLImageElement) || !pending.has(target)) continue;
-      if (!root.contains(target) || target.complete) {update(target); continue;}
-      pending.set(target, isIntersecting);
-      target.toggleAttribute('data-photo-visible', isIntersecting);
+      if (!(target instanceof HTMLImageElement)) continue;
+      const state = photos.get(target);
+      if (!state) continue;
+      state.visible = isIntersecting;
+      update(target);
     }
   });
 
   /**
-   * Synchronizes a photo with its native loading state and viewport tracking.
-   * @param {!HTMLImageElement} image Real photo, possibly removed or replaced.
+   * Cancels delayed work and observation when a photo leaves the view.
+   * @param {HTMLImageElement} image Removed or replaced image.
+   */
+  function forget(image) {
+    const state = photos.get(image);
+    if (state?.timer !== null && state?.timer !== undefined) clearTimeout(state.timer);
+    photos.delete(image);
+    visibility.unobserve(image);
+  }
+
+  /**
+   * Determines whether the private image is a server-generated variant.
+   * @param {string} source Original image URL.
+   * @return {boolean} Whether automatic retry is supported.
+   */
+  function retryable(source) {
+    try {
+      const url = new URL(source, document.baseURI);
+      return url.origin === new URL(document.baseURI).origin && url.pathname.startsWith('/images/') && ['thumb', 'display'].includes(url.searchParams.get('variant'));
+    } catch {return false;}
+  }
+
+  /**
+   * Updates native state, delaying retries until a failed image is visible.
+   * @param {HTMLImageElement} image Real photo, possibly removed or replaced.
    */
   function update(image) {
-    const loading = root.contains(image) && image.hasAttribute('data-photo-load') && Boolean(image.getAttribute('src')) && !image.complete;
-    if (loading) {
-      if (!pending.has(image)) {
-        pending.set(image, false);
-        visibility.observe(image);
-      }
-    } else if (pending.delete(image)) visibility.unobserve(image);
+    const src = image.getAttribute('src');
+    let state = photos.get(image);
+    if (!root.contains(image) || !image.matches(selector) || !src) {
+      forget(image);
+      return;
+    }
+    if (image.complete && image.naturalWidth > 0) {
+      forget(image);
+      image.removeAttribute('data-photo-loading');
+      image.removeAttribute('data-photo-visible');
+      image.removeAttribute('data-photo-failed');
+      return;
+    }
+    if (state?.src !== src) {
+      forget(image);
+      state = {src, visible: false, attempts: 0, retrying: false, timer: null};
+      photos.set(image, state);
+      visibility.observe(image);
+    }
+    const failed = image.complete && image.naturalWidth === 0;
+    const retry = failed && !state.retrying && retryable(src) && state.attempts < 2;
+    if (retry && state.visible && state.timer === null) {
+      const scheduled = state;
+      state.timer = setTimeout(() => {
+        scheduled.timer = null;
+        if (photos.get(image) !== scheduled || !root.contains(image) || image.getAttribute('src') !== scheduled.src || !scheduled.visible) {update(image); return;}
+        scheduled.attempts++;
+        scheduled.retrying = true;
+        // Reassigning the source starts a native image request without changing
+        // its canonical URL or the DOM reconciler's expected attributes.
+        image.src = scheduled.src;
+        update(image);
+      }, 2000 * (state.attempts + 1));
+    } else if ((!state.visible || !retry) && state.timer !== null) {
+      clearTimeout(state.timer);
+      state.timer = null;
+    }
+    const loading = !image.complete || retry || state.retrying;
     image.toggleAttribute('data-photo-loading', loading);
-    image.toggleAttribute('data-photo-visible', loading && pending.get(image) === true);
+    image.toggleAttribute('data-photo-visible', loading && state.visible);
+    image.toggleAttribute('data-photo-failed', failed && !loading);
+
   }
 
   /**
@@ -48,7 +105,11 @@ export function installPhotoLoading(root) {
    * @param {!Event} event Image completion event.
    */
   function settled(event) {
-    if (event.target instanceof HTMLImageElement && event.target.matches(selector)) update(event.target);
+    if (event.target instanceof HTMLImageElement && event.target.matches(selector)) {
+      const state = photos.get(event.target);
+      if (state) state.retrying = false;
+      update(event.target);
+    }
   }
 
   root.addEventListener('load', settled, true);
@@ -63,9 +124,7 @@ export function installPhotoLoading(root) {
       }
     }
   });
-  // Reconciliation can remove runtime attributes even for an unchanged image.
-  // Restore them from the native state without re-requesting the photo.
   mutations.observe(root, {subtree: true, childList: true, attributes: true,
-    attributeFilter: ['src', 'data-photo-load', 'data-photo-loading', 'data-photo-visible']});
+    attributeFilter: ['src', 'data-photo-load', 'data-photo-loading', 'data-photo-visible', 'data-photo-failed']});
   visit(root);
 }

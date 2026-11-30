@@ -1,5 +1,6 @@
+import {editableRecord} from '../domain/edit-revision.js';
 import {fail} from '../domain/errors.js';
-import {bottlingMetadata, collectionMetadata, canonicalCollectionInput} from '../domain/bottling-metadata.js';
+import {bottlingMetadata, editableBottlingMetadata, collectionMetadata, canonicalCollectionInput} from '../domain/bottling-metadata.js';
 import {read, change, readBottlingProjection, readSettingsProjection, readMapProjection, readInventoryLookup} from '../storage/collection-store.js';
 import {migrateCollectionToCurrent} from '../storage/migrations.js';
 import {suggestNumber} from '../domain/inventory.js';
@@ -20,7 +21,7 @@ export function getCollection() {
 export function getBottlingDetail(id) {
   const projection = readBottlingProjection(id);
   if (!projection) throw fail('Abfüllung nicht gefunden', 404, 'api.errors.bottlingNotFound');
-  return {...projection, bottling: bottlingMetadata(projection.bottling)};
+  return {...projection, bottling: editableBottlingMetadata(projection.bottling)};
 }
 
 /**
@@ -57,7 +58,10 @@ export async function importCollection(input) {
  * Returns settings, distillery catalog and tag usage counts.
  * @return {!Object} Settings-page resource.
  */
-export function getSettingsProjection() {return readSettingsProjection();}
+export function getSettingsProjection() {
+  const projection = readSettingsProjection();
+  return {...projection, settings: editableRecord(projection.settings || {})};
+}
 
 /**
  * Returns the map-specific geographic projection with derived release labels.

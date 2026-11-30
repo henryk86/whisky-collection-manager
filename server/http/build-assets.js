@@ -16,6 +16,73 @@ const MIME = {
 
 /** @typedef {{bytes: Buffer, type: string, etag: string}} BuildAsset */
 /** @typedef {{file: string, size: number, type: string, etag: string}} FileAsset */
+/** @typedef {{source: string, snapshot: string, digest: string, size: number}} ManifestEntry */
+/** @typedef {Record<string, ManifestEntry>} ManifestEntries */
+const MANIFEST = 'manifest-v1.json';
+
+/**
+ * Identifies a regular local file, including its change time and inode. A
+ * replaced or modified blob cannot retain its previous manifest identity just
+ * by preserving its length and modification time.
+ * @param {string} file Source or private snapshot path.
+ * @return {string|null} Filesystem version fingerprint, or null on a miss.
+ */
+function fileIdentity(file) {
+  try {
+    const stat = fs.lstatSync(file, {bigint: true});
+    if (!stat.isFile()) return null;
+    return [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(':');
+  } catch {return null;}
+}
+
+/**
+ * Reads only a bounded, regular private manifest. A broken or obsolete
+ * manifest is a cache miss, not a startup failure.
+ * @param {string} directory Private build-cache directory.
+ * @return {ManifestEntries} Prior validated metadata candidates.
+ */
+function readManifest(directory) {
+  try {
+    const file = path.join(directory, MANIFEST);
+    const stat = fs.lstatSync(file);
+    if (!stat.isFile() || stat.size > 4 * 1024 * 1024) return {};
+    const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return manifest.version === 1 && manifest.entries && typeof manifest.entries === 'object' && !Array.isArray(manifest.entries) ? manifest.entries : {};
+  } catch {return {};}
+}
+
+/**
+ * Reuses an immutable content-addressed blob only if both its source and its
+ * snapshot have exactly the identities recorded after previous hashing.
+ * @param {ManifestEntry|undefined} entry Previous manifest candidate.
+ * @param {string} source Current source fingerprint including its path.
+ * @param {string} directory Private cache directory.
+ * @param {string} type Approved media type from the live allowlist.
+ * @return {FileAsset|null} Verified unchanged asset or cache miss.
+ */
+function manifestAsset(entry, source, directory, type) {
+  if (!entry || entry.source !== source || !/^[a-f0-9]{64}$/.test(entry.digest) || !Number.isSafeInteger(entry.size) || entry.size < 0) return null;
+  const file = path.join(directory, `${entry.digest}.asset`);
+  const identity = fileIdentity(file);
+  if (!identity || identity !== entry.snapshot || fs.statSync(file).size !== entry.size) return null;
+  return {file, size: entry.size, type, etag: `"${entry.digest}"`};
+}
+
+/**
+ * Publishes the manifest only after every asset has been captured. A failed
+ * optional metadata write leaves the already verified build usable.
+ * @param {string} directory Private build-cache directory.
+ * @param {ManifestEntries} entries Complete current source/snapshot index.
+ */
+function writeManifest(directory, entries) {
+  const temporary = path.join(directory, `.tmp-${crypto.randomUUID()}`);
+  try {
+    fs.writeFileSync(temporary, JSON.stringify({version: 1, entries}), {flag: 'wx', mode: 0o600});
+    fs.renameSync(temporary, path.join(directory, MANIFEST));
+  } catch (error) {
+    console.warn('Build manifest could not be cached:', error.code || error.message);
+  } finally {fs.rmSync(temporary, {force: true});}
+}
 
 /**
  * Hashes a local snapshot with a fixed memory budget, including large AI models.
@@ -35,7 +102,7 @@ function hashFile(file) {
 
 /**
  * Copies a resource into a content-addressed, atomic disk snapshot. Never
- * serves live source files or trusts an existing blob without checking bytes.
+ * serves live source files; unrecognized or changed blobs are rehashed.
  * @param {string} file Approved original asset path.
  * @param {string} directory Private build-cache directory.
  * @param {string} type Response media type.
@@ -80,10 +147,16 @@ function pruneBuildCache(directory, live) {
  * @param {Record<string,string>} vendorFiles Explicit node_modules vendor paths keyed by their HTTP path.
  * @param {(file: string) => boolean} allowed Rejects private locations and aliases.
  * @param {string} directory Private disk cache for reproducible build assets.
- * @return {{prefix: string, assets: Map<string, FileAsset>, index: BuildAsset}} Frozen per-process asset snapshot.
+ * @return {{prefix: string, assets: Map<string, FileAsset>, index: BuildAsset, stats: {reused: number, captured: number, durationMs: number}}} Frozen per-process asset snapshot and startup diagnostics.
  */
 export function createBuildAssets(web, shared, sharedFiles, vendorFiles, allowed, directory) {
+  const started = performance.now();
   ensurePrivateCacheDirectory(directory);
+  const previous = readManifest(directory);
+  /** @type {ManifestEntries} */
+  const next = Object.create(null);
+  let reused = 0;
+  let captured = 0;
   /** @type {Map<string, FileAsset>} */
   const assets = new Map();
   /**
@@ -95,7 +168,21 @@ export function createBuildAssets(web, shared, sharedFiles, vendorFiles, allowed
     if (!fs.existsSync(file) || !fs.lstatSync(file).isFile() || !allowed(file)) return;
     const type = MIME[path.extname(file)];
     if (!type) return;
-    assets.set(name, snapshotFile(file, directory, type));
+    const identity = fileIdentity(file);
+    if (!identity) return;
+    const source = `${file}\0${identity}`;
+    let asset = manifestAsset(Object.hasOwn(previous, name) ? previous[name] : undefined, source, directory, type);
+    if (asset) reused++;
+    else {
+      asset = snapshotFile(file, directory, type);
+      captured++;
+    }
+    // Never associate bytes with a source edited while the snapshot was copied.
+    if (fileIdentity(file) !== identity) throw Error(`Build asset changed during startup: ${name}`);
+    const snapshot = fileIdentity(asset.file);
+    if (!snapshot) throw Error(`Build snapshot missing: ${name}`);
+    next[name] = {source, snapshot, digest: asset.etag.slice(1, -1), size: asset.size};
+    assets.set(name, asset);
   }
 
   /**
@@ -121,6 +208,7 @@ export function createBuildAssets(web, shared, sharedFiles, vendorFiles, allowed
   const prefix = `/build/${digest.digest('hex')}/`;
   const source = assets.get('public/index.html');
   if (!source) throw Error('Missing application entry point');
+  const live = new Set([...assets.values()].map(asset => asset.file));
   assets.delete('public/index.html');
   const imports = Object.fromEntries(Object.keys(vendorFiles).filter(name => name.includes('three')).map(name => [name, prefix + name.slice(1)]));
   imports.three = prefix + 'vendor/three.module.js';
@@ -130,8 +218,9 @@ export function createBuildAssets(web, shared, sharedFiles, vendorFiles, allowed
     .replace('{"imports":{"three":"/vendor/three.module.js"}}', JSON.stringify({imports}));
   const bytes = Buffer.from(html);
   const index = {bytes, type: source.type, etag: `"${crypto.createHash('sha256').update(bytes).digest('hex')}"`};
-  pruneBuildCache(directory, new Set([...assets.values()].map(asset => asset.file)));
-  return {prefix, assets, index};
+  writeManifest(directory, next);
+  pruneBuildCache(directory, live);
+  return {prefix, assets, index, stats: {reused, captured, durationMs: Math.round(performance.now() - started)}};
 }
 
 /**

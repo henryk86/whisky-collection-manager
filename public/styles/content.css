@@ -162,7 +162,8 @@
 
 /* Reuse the default bottle illustration without changing the photo frame.
    Only visible pending photos pulse; offscreen ones remain static. */
-img[data-photo-loading] {
+img[data-photo-loading],
+img[data-photo-failed] {
   background-image: url("/assets/photo-placeholder.svg");
   background-repeat: no-repeat;
   background-position: center;
@@ -194,12 +195,14 @@ img[data-photo-loading][data-photo-visible] {
 }
 
 /* The finder has a fixed frame; the pending image fills it. */
-.warehouse-finder-photo img[data-photo-loading] {
+.warehouse-finder-photo img[data-photo-loading],
+.warehouse-finder-photo img[data-photo-failed] {
   width: 100%;
   height: 100%;
 }
 
-.warehouse-bottle-preview-photo img[data-photo-loading] {
+.warehouse-bottle-preview-photo img[data-photo-loading],
+.warehouse-bottle-preview-photo img[data-photo-failed] {
   width: 100%;
   height: 154px;
 }

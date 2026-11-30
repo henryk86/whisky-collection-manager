@@ -1,6 +1,6 @@
 import http from 'node:http';
 import {handleApi} from './routes/index.js';
-import {serveStatic} from './http/static-files.js';
+import {serveStatic, prepareBrowserBuild} from './http/static-files.js';
 import {schedulePhotoPrewarm} from './http/photo-variants.js';
 import {send} from './http/response.js';
 import {fail} from './domain/errors.js';
@@ -17,10 +17,10 @@ import {cleanInsuranceExports} from './services/insurance-export.js';
 import {ROOT} from './storage/paths.js';
 /**
  * Initializes persisted stores and returns the secured HTTP request dispatcher.
- * @param {{prewarmPhotos?: boolean}=} options Enable low-priority derivative preparation for deployed servers.
+ * @param {{prewarmPhotos?: boolean, prepareAssets?: boolean}=} options Photo prewarming and eager build snapshot initialization (isolated API tests may opt out).
  * @return {(request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse) => Promise<void>} Asynchronous request handler.
  */
-export function createRequestHandler({prewarmPhotos = false} = {}) {
+export function createRequestHandler({prewarmPhotos = false, prepareAssets = true} = {}) {
   // Recovery must precede initialization: a missing live directory may be temporarily parked.
   recoverInterruptedRestore(ROOT);
   const restoreGate = new RestoreGate();
@@ -28,6 +28,10 @@ export function createRequestHandler({prewarmPhotos = false} = {}) {
   cleanInsuranceExports();
   initWarehouse();
   initializeAuth();
+  if (prepareAssets) {
+    const {stats} = prepareBrowserBuild();
+    console.log(`Build snapshot ready: ${stats.reused} reused, ${stats.captured} captured (${stats.durationMs} ms).`);
+  }
   if (prewarmPhotos) schedulePhotoPrewarm();
   return (
     /**
@@ -113,8 +117,9 @@ export function createRequestHandler({prewarmPhotos = false} = {}) {
 
 /**
  * Creates the HTTP server using the initialized application request handler.
+ * @param {{prepareAssets?: boolean}=} options Eager build initialization, enabled by default.
  * @return {import('node:http').Server} Server instance; the caller starts listening.
  */
-export function createServer() {
-  return http.createServer(createRequestHandler());
+export function createServer(options = {}) {
+  return http.createServer(createRequestHandler(options));
 }

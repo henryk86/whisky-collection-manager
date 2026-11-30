@@ -32,6 +32,16 @@ export const distilleriesRoutes = [
     run: (_, body) => distilleries.createDistillery(body),
   },
   {
+    method: 'GET', path: /^\/api\/distilleries\/([\w-]+)$/,
+    revisionDomains: ['collection'],
+    /**
+     * Loads a single editable catalog entry, rather than validators for the whole catalog.
+     * @param {string[]} items Captured distillery identifier.
+     * @return {ReturnType<typeof distilleries.getDistillery>} Current entry.
+     */
+    run: ([id]) => distilleries.getDistillery(id),
+  },
+  {
     method: 'PATCH',
     path: /^\/api\/distilleries\/([\w-]+)$/,
     /**
@@ -39,8 +49,9 @@ export const distilleriesRoutes = [
      *
      * @param {string[]} items Captured distillery identifier or route value.
      * @param {*} body Untrusted JSON: Distillery changes.
+     * @param {import('node:http').IncomingMessage} req Request carrying the edit condition.
      * @return {ReturnType<typeof distilleries.updateDistillery>} Updated distillery.
      */
-    run: ([id], body) => distilleries.updateDistillery(id, body),
+    run: ([id], body, req) => distilleries.updateDistillery(id, body, req.headers['if-match']),
   },
 ];

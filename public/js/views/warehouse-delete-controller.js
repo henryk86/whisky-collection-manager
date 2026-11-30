@@ -5,7 +5,7 @@ import {t} from '../i18n/index.js';
 
 import {toast} from '../ui/notifications.js';
 
-import {request} from '../api.js';
+import {request, editCondition} from '../api.js';
 
 import {count} from './warehouse-presentation.js';
 import {loadTemplates} from '../ui/templates.js';
@@ -28,7 +28,10 @@ export function createWarehouseDeleteController({currentRoom, selectedFurniture,
     const room = currentRoom();
     const ids = selectedFurniture(room);
     if (!ids.length) return toast(t("warehouse.selection.noFurniture"), true);
-    pendingDelete = {ids};
+    const deleteRevisions = Object.fromEntries(ids.map(id => [id, room.furniture.find(f => f.id === id)?.deleteRevision]));
+    try {for (const id of ids) editCondition(deleteRevisions[id]);}
+    catch (error) {return toast(error.message, true);}
+    pendingDelete = {ids: [...ids], deleteRevisions};
     modal.showModal(
       t("warehouse.bulk.deleteTitle", {count: ids.length}),
       renderTemplate('askBulkDeleteP', {
@@ -56,7 +59,11 @@ export function createWarehouseDeleteController({currentRoom, selectedFurniture,
       furniture: `/api/warehouse/furniture/${id}`,
       shelf: `/api/warehouse/shelves/${id}`,
     };
-    pendingDelete = endpoints[kind];
+    const rooms = w().rooms;
+    const furniture = rooms.flatMap(room => room.furniture);
+    const record = kind === 'room' ? rooms.find(room => room.id === id) : kind === 'furniture' ? furniture.find(item => item.id === id) : furniture.flatMap(item => item.shelves).find(shelf => shelf.id === id);
+    if (!record || !endpoints[kind]) return;
+    pendingDelete = {endpoint: endpoints[kind], revision: record.deleteRevision};
     if (kind === 'room') {
       const room = w().rooms.find(entry => entry.id === id);
       if (!room) return;
@@ -112,14 +119,14 @@ export function createWarehouseDeleteController({currentRoom, selectedFurniture,
   async function deleteConfirmed(unassignBottles = false) {
     if (!pendingDelete) return;
     const target = pendingDelete;
-    const bulk = typeof target === 'object';
-    const endpoint = unassignBottles && !bulk && target.startsWith('/api/warehouse/rooms/') ? `${target}?unassignBottles=true` : target;
+    const bulk = Boolean(target.ids);
+    const endpoint = unassignBottles && !bulk && target.endpoint.startsWith('/api/warehouse/rooms/') ? `${target.endpoint}?unassignBottles=true` : target.endpoint;
     try {
       await request(
         bulk ? '/api/warehouse/furniture/bulk/delete' : endpoint,
         {
           method: bulk ? 'POST' : 'DELETE',
-          ...(bulk ? {body: JSON.stringify(target)} : {}),
+          ...(bulk ? {body: JSON.stringify(target)} : {headers: editCondition(target.revision)}),
         }
       );
       pendingDelete = null;

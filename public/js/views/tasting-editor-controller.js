@@ -5,7 +5,7 @@ import {actionButton} from '../ui/buttons.js';
 import {sectionHeader, headingTitle} from '../ui/headers.js';
 import {t} from '../i18n/index.js';
 import {panel} from '../ui/content.js';
-import {request} from '../api.js';
+import {request, editCondition} from '../api.js';
 import {toast} from '../ui/notifications.js';
 import {flavorChart, readFlavorProfile, displayFlavorProfile}
   from '../ui/flavor-profile.js';
@@ -142,9 +142,11 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
           `/api/external-tastings/${encodeURIComponent(session.id)}` :
           `/api/bottlings/${encodeURIComponent(session.bottlingId)}/tastings/${encodeURIComponent(session.id)}`,
         {
-          method: 'PATCH', body: JSON.stringify(value),
+          method: 'PATCH', body: JSON.stringify(value), headers: editCondition(session.revision),
         }
       );
+      session.revision = updated.editRevision;
+      session.failed = false;
       if (session.external) {
         const item = state.collection?.externalTastings?.find(t => t.id === session.id);
         if (item) Object.assign(item, updated);
@@ -153,7 +155,7 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
         const tasting = entry?.tastings?.find(t => t.id === session.id);
         if (tasting) Object.assign(tasting, updated);
       }
-    }).catch(error => toast(error.message, true));
+    }).catch(error => {session.failed = true; toast(error.message, true);});
     return flavorSaveQueue;
   }
 
@@ -421,10 +423,17 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
         external,
         editing: draft,
         history: createTastingHistory(value),
+        revision: existing?.editRevision,
+        failed: false,
       };
       flavorSaveQueue = Promise.resolve();
     }
     if (!draft && !flavorSession.editing) {
+      if (flavorSession.revision !== existing?.editRevision) {
+        flavorSession.revision = existing?.editRevision;
+        flavorSession.history = createTastingHistory(value);
+        flavorSession.failed = false;
+      }
       shell(renderTemplate('analyticsPage5', {
         backLink: backLink(backAction, backLabel),
         pageTitle: pageTitle(t('tastings.editorViewTitle'), t('tastings.editorViewIntro')),
@@ -616,8 +625,10 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
         session.external ?
           `/api/external-tastings/${encodeURIComponent(session.id)}` :
           `/api/bottlings/${encodeURIComponent(session.bottlingId)}/tastings/${encodeURIComponent(session.id)}`,
-        {method: 'PATCH', body: JSON.stringify(patch)}
+        {method: 'PATCH', body: JSON.stringify(patch), headers: editCondition(session.revision)}
       );
+      session.revision = updated.editRevision;
+      session.failed = false;
       if (session.external) {
         const item = state.collection?.externalTastings?.find(t => t.id === session.id);
         if (item) Object.assign(item, updated);
@@ -626,7 +637,7 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
         const item = b?.tastings?.find(t => t.id === session.id);
         if (item) Object.assign(item, updated);
       }
-    }).catch(error => toast(error.message, true));
+    }).catch(error => {session.failed = true; toast(error.message, true);});
     await flavorSaveQueue;
   }
 
@@ -649,7 +660,7 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
     if (!commitTasting()) return;
     const session = flavorSession;
     await flavorSaveQueue;
-    if (session !== flavorSession) return;
+    if (session !== flavorSession || session.failed) return;
     session.editing = false;
     editor();
     flavorNode()?.querySelector('[data-act="tasting-edit-start"]')?.focus?.();
@@ -701,8 +712,9 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
       await flavorSaveQueue;
       const updated = await request(
         `/api/external-tastings/${encodeURIComponent(session.id)}`,
-        {method: 'PATCH', body: JSON.stringify({bottling: fields})}
+        {method: 'PATCH', body: JSON.stringify({bottling: fields}), headers: editCondition(session.revision)}
       );
+      session.revision = updated.editRevision;
       const item = state.collection?.externalTastings?.find(t => t.id === session.id);
       if (item) Object.assign(item, updated);
       if (panel?.isConnected) {
@@ -761,6 +773,7 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
     // A pending notes/rating autosave must finish before the record moves.
     if (!commitTasting()) return;
     await flavorSaveQueue;
+    if (session !== flavorSession || session.failed) return;
     const confirmButton = /** @type {HTMLButtonElement} */ (document.querySelector('[data-act="tasting-external-assign-confirm"]'));
     if (confirmButton) confirmButton.disabled = true;
     try {

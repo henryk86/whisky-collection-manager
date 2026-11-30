@@ -73,9 +73,10 @@ export const warehouseRoutes = [
      *
      * @param {string[]} items Captured room identifier or route value.
      * @param {*} body Untrusted JSON: Room changes.
+     * @param {import('node:http').IncomingMessage} req Request carrying the edit condition.
      * @return {ReturnType<typeof warehouse.updateRoom>} Updated room.
      */
-    run: ([id], body) => warehouse.updateRoom(id, body),
+    run: ([id], body, req) => warehouse.updateRoom(id, body, req.headers['if-match']),
   },
   {
     method: 'DELETE',
@@ -92,7 +93,7 @@ export const warehouseRoutes = [
     run: ([id], _body, req) => {
       const option = new URL(req.url, 'http://localhost').searchParams.get('unassignBottles');
       if (option !== null && option !== 'true' && option !== 'false') throw fail('Ungültige Löschoption', 400, "api.errors.invalidDeletionOption");
-      return warehouse.deleteRoom(id, {unassignBottles: option === 'true'});
+      return warehouse.deleteRoom(id, {unassignBottles: option === 'true', expected: req.headers['if-match']});
     },
   },
   {
@@ -140,9 +141,10 @@ export const warehouseRoutes = [
      *
      * @param {string[]} items Captured furniture identifier or route value.
      * @param {*} body Untrusted JSON: Furniture changes.
+     * @param {import('node:http').IncomingMessage} req Request carrying the edit condition.
      * @return {ReturnType<typeof warehouse.updateFurniture>} Updated furniture item.
      */
-    run: ([id], body) => warehouse.updateFurniture(id, body),
+    run: ([id], body, req) => warehouse.updateFurniture(id, body, req.headers['if-match']),
   },
   {
     method: 'DELETE',
@@ -151,9 +153,11 @@ export const warehouseRoutes = [
      * Deletes the selected furniture subject to assignment constraints.
      *
      * @param {string[]} items Captured furniture identifier or route value.
+     * @param {*} _body Unused request body.
+     * @param {import('node:http').IncomingMessage} req Request with deletion condition.
      * @return {ReturnType<typeof warehouse.deleteFurniture>} Furniture deletion result.
      */
-    run: ([id]) => warehouse.deleteFurniture(id),
+    run: ([id], _body, req) => warehouse.deleteFurniture(id, req.headers['if-match']),
   },
   {
     method: 'POST',
@@ -187,9 +191,11 @@ export const warehouseRoutes = [
      * Removes a specified photo from its owning furniture item.
      *
      * @param {string[]} items Captured furniture and photo identifiers or route values, in that order.
+     * @param {*} _body Unused request body.
+     * @param {import('node:http').IncomingMessage} req Request with deletion condition.
      * @return {ReturnType<typeof warehouse.deleteFurniturePhoto>} Furniture photo deletion result.
      */
-    run: ([id, photoId]) => warehouse.deleteFurniturePhoto(id, photoId),
+    run: ([id, photoId], _body, req) => warehouse.deleteFurniturePhoto(id, photoId, req.headers['if-match']),
   },
   {
     method: 'POST',
@@ -237,9 +243,10 @@ export const warehouseRoutes = [
      *
      * @param {string[]} items Captured shelf identifier or route value.
      * @param {*} body Untrusted JSON: Shelf changes.
+     * @param {import('node:http').IncomingMessage} req Request carrying the edit condition.
      * @return {ReturnType<typeof warehouse.updateShelf>} Updated shelf.
      */
-    run: ([id], body) => warehouse.updateShelf(id, body),
+    run: ([id], body, req) => warehouse.updateShelf(id, body, req.headers['if-match']),
   },
   {
     method: 'DELETE',
@@ -248,9 +255,11 @@ export const warehouseRoutes = [
      * Removes the selected shelf subject to storage constraints.
      *
      * @param {string[]} items Captured shelf identifier or route value.
+     * @param {*} _body Unused request body.
+     * @param {import('node:http').IncomingMessage} req Request with deletion condition.
      * @return {ReturnType<typeof warehouse.deleteShelf>} Shelf deletion result.
      */
-    run: ([id]) => warehouse.deleteShelf(id),
+    run: ([id], _body, req) => warehouse.deleteShelf(id, req.headers['if-match']),
   },
   {
     method: 'POST',

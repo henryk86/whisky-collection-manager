@@ -2,22 +2,39 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {execFile} from 'node:child_process';
+import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {imageSignatureMatches} from '../storage/photos.js';
-import {readPhotoDisplayMaxSide} from '../storage/collection-store.js';
+import {displayPhotoPath} from '../../shared/photo-images.js';
+import {readWarehouse, warehouseETag} from '../storage/warehouse-store.js';
+import {read, readPhotoDisplayMaxSide, collectionETag} from '../storage/collection-store.js';
 import {IMAGE_DIR, PHOTO_CACHE_DIR} from '../storage/paths.js';
 import {createPhotoDiskCache} from './photo-disk-cache.js';
+import {createPhotoWorkQueue} from './photo-work-queue.js';
 import {setTimeout as delay} from 'node:timers/promises';
 
 const MAX_BYTES = 64 * 1024 * 1024;
 const MAX_SOURCE = 20 * 1024 * 1024;
-const MAX_PENDING = 24;
 const disk = createPhotoDiskCache(PHOTO_CACHE_DIR);
-// Bump whenever resizing, orientation, metadata or encoding semantics change.
-const RECIPE = 'wcm-webp-v2-sharp-0.35.5-orient-strip-q82';
+const require = createRequire(import.meta.url);
 const CONVERTER = fileURLToPath(new URL('./photo-converter.js', import.meta.url));
+/** @typedef {import('./build-assets.js').BuildAsset & {temporary?: boolean}} PhotoAsset */
+/** @typedef {PhotoAsset|null|'busy'} PhotoResult */
+/** @typedef {'display'|'thumb'} VariantKind */
 /** @type {Promise<boolean>|undefined} */
 let converter;
+
+/**
+ * Identifies the actual installed Sharp version, not a hardcoded release.
+ * Reading package metadata never loads native code into the server process.
+ * @return {string} Conversion recipe including decoder version.
+ */
+function recipe() {
+  let version = 'unavailable';
+  try {version = require('sharp/package.json').version;} catch {}
+  return `wcm-webp-v2-sharp-${version}-orient-strip-q82`;
+}
+const RECIPE = recipe();
 
 /**
  * Probes the bundled Node image decoder once per process. No system image
@@ -34,18 +51,15 @@ export function photoConverter() {
   });
   return converter;
 }
-/** @type {Map<string, import('./build-assets.js').BuildAsset>} */
+/** @type {Map<string, PhotoAsset>} */
 const cache = new Map();
-/** @type {Map<string, Promise<import('./build-assets.js').BuildAsset|null>>} */
-const pending = new Map();
+const queue = createPhotoWorkQueue();
 let totalBytes = 0;
-let active = 0;
-/** @type {Array<() => void>} */
-const queue = [];
+let admissionWaiters = 0;
+let lookupActive = 0;
 
 /**
  * Converts a validated raster through a local, resource-limited process.
- * Only the validated raster format, bytes and bounded edge are passed to the decoder.
  * @param {Buffer} bytes Original raster bytes.
  * @param {string} extension Validated input format.
  * @param {number} side Maximum output side in pixels.
@@ -66,64 +80,153 @@ async function convert(bytes, extension, side) {
 }
 
 /**
- * Returns a reproducible derivative using bounded memory and persistent disk caches. Concurrent requests
- * for the same source/settings share a conversion. Original files are never changed.
- * @param {string} file Canonical, authorized source filename.
- * @param {'display'|'thumb'} kind Requested display size.
- * @return {Promise<import('./build-assets.js').BuildAsset|null>} Derived photo or fallback signal.
+ * Binds the cache lookup to a specific source file version. Nanosecond stat
+ * metadata detects replacements even when byte size and mtime are restored.
+ * @param {string} file Canonical authorized source path.
+ * @param {import('node:fs').BigIntStats} stat Current regular source file metadata.
+ * @param {number} side Output side in pixels.
+ * @return {string} SHA-256 source identity and recipe digest.
  */
-export async function getPhotoVariant(file, kind) {
-  const stat = await fs.lstat(file);
+function sourceIdentity(file, stat, side) {
+  return crypto.createHash('sha256').update(JSON.stringify([RECIPE, file, String(stat.dev), String(stat.ino), String(stat.size), String(stat.mtimeNs), String(stat.ctimeNs), side])).digest('hex');
+}
+
+/**
+ * Confirms that the source identity still matches after asynchronous cache I/O.
+ * @param {string} file Canonical authorized source path.
+ * @param {number} side Requested variant size.
+ * @param {string} identity Initial source identity digest.
+ * @return {Promise<boolean>} True if this regular source version still exists.
+ */
+async function unchanged(file, side, identity) {
+  try {
+    const stat = await fs.lstat(file, {bigint: true});
+    return stat.isFile() && sourceIdentity(file, stat, side) === identity;
+  } catch {return false;}
+}
+
+/**
+ * Publishes a bounded memory-cache entry and immutable response validator.
+ * @param {string} identity Source version and recipe digest.
+ * @param {Buffer} output Validated WebP bytes.
+ * @param {boolean=} warm Background work must not evict foreground entries.
+ * @return {PhotoAsset} Response descriptor.
+ */
+function assetFor(identity, output, warm = false) {
+  const asset = {bytes: output, type: 'image/webp', etag: `"${crypto.createHash('sha256').update(output).digest('hex')}"`};
+  if (warm) return asset;
+  if (cache.has(identity)) totalBytes -= cache.get(identity).bytes.length;
+  cache.delete(identity);
+  while (cache.size && (totalBytes + output.length > MAX_BYTES || cache.size >= 512)) {
+    const oldest = cache.keys().next().value;
+    totalBytes -= cache.get(oldest).bytes.length;
+    cache.delete(oldest);
+  }
+  cache.set(identity, asset);
+  totalBytes += output.length;
+  return asset;
+}
+
+/**
+ * Touches an already resident derivative without copying its bytes.
+ * @param {string} identity Source version and recipe digest.
+ * @param {boolean=} touch Whether to update foreground LRU order.
+ * @return {PhotoAsset|undefined} Current LRU entry, if present.
+ */
+function memoryHit(identity, touch = true) {
+  const hit = cache.get(identity);
+  if (hit && touch) {cache.delete(identity); cache.set(identity, hit);}
+  return hit;
+}
+
+/**
+ * Checks indexed variants when the conversion queue is saturated. A display
+ * request may temporarily use an existing thumbnail, but never a larger
+ * original merely because the decoder is busy. Limit extra disk readers.
+ * @param {string} file Canonical authorized source path.
+ * @param {import('node:fs').BigIntStats} stat Current file identity.
+ * @param {number} side Requested size.
+ * @param {number} thumb Thumbnail size.
+ * @return {Promise<PhotoAsset|null>} Exact or smaller cached derivative.
+ */
+async function cachedUnderLoad(file, stat, side, thumb) {
+  for (const size of new Set([side, thumb])) {
+    const identity = sourceIdentity(file, stat, size);
+    let asset = memoryHit(identity);
+    if (!asset && lookupActive < 4) {
+      lookupActive++;
+      try {
+        const output = await disk.getByIdentity(identity);
+        if (output && await unchanged(file, size, identity)) asset = assetFor(identity, output);
+      } finally {lookupActive--;}
+    }
+    if (asset && await unchanged(file, size, identity)) return size === side ? asset : {...asset, temporary: true};
+  }
+  return null;
+}
+
+/**
+ * Returns a derivative, a genuine source-fallback signal, or a temporary
+ * overload signal. Thumbnails get reserved admission slots and queue priority.
+ * @param {string} file Canonical, authorized source filename.
+ * @param {VariantKind} kind Requested display size.
+ * @param {boolean=} warm Low-priority background preparation.
+ * @return {Promise<PhotoResult>} Derived photo, unsupported source, or busy.
+ */
+export async function getPhotoVariant(file, kind, warm = false) {
+  const stat = await fs.lstat(file, {bigint: true});
   if (!stat.isFile()) return null;
   const extension = path.extname(file).slice(1).toLowerCase();
-  if (stat.size > MAX_SOURCE || extension === 'gif') return null;
+  if (stat.size > BigInt(MAX_SOURCE) || !['jpg', 'jpeg', 'png', 'webp'].includes(extension)) return null;
   const configured = readPhotoDisplayMaxSide();
-  const side = kind === 'thumb' ? Math.min(480, configured) : configured;
-  const key = JSON.stringify([file, stat.dev, stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs, side]);
-  const hit = cache.get(key);
-  if (hit) {cache.delete(key); cache.set(key, hit); return hit;}
-  if (pending.has(key)) return pending.get(key);
-  if (pending.size >= MAX_PENDING) return null;
-  /** @type {Promise<import('./build-assets.js').BuildAsset|null>} */
-  const task = new Promise(resolve => {
-    /** Runs one queued conversion, releasing the slot on every outcome. */
-    const run = () => {
-      active++;
-      void (async () => {
-        try {
-          const bytes = await fs.readFile(file);
-          if (bytes.length > MAX_SOURCE || !imageSignatureMatches(extension, bytes)) return resolve(null);
-          const diskKey = crypto.createHash('sha256').update(`${RECIPE}:${extension}:${side}:`).update(bytes).digest('hex');
-          let output = await disk.get(diskKey);
-          if (!output) {
-            output = await convert(bytes, extension, side);
-            if (!output) return resolve(null);
-            await disk.put(diskKey, output);
-          }
-          // Do not publish a derivative against a source which changed while decoding.
-          const after = await fs.lstat(file);
-          if (!after.isFile() || after.ino !== stat.ino || after.dev !== stat.dev || after.size !== stat.size || after.mtimeMs !== stat.mtimeMs || after.ctimeMs !== stat.ctimeMs) return resolve(null);
-          const asset = {bytes: output, type: 'image/webp', etag: `"${crypto.createHash('sha256').update(output).digest('hex')}"`};
-          while (cache.size && (totalBytes + output.length > MAX_BYTES || cache.size >= 512)) {
-            const oldest = cache.keys().next().value;
-            totalBytes -= cache.get(oldest).bytes.length;
-            cache.delete(oldest);
-          }
-          cache.set(key, asset);
-          totalBytes += output.length;
-          resolve(asset);
-        } catch {resolve(null);}
-        finally {
-          active--;
-          pending.delete(key);
-          queue.shift()?.();
+  const thumb = Math.min(480, configured);
+  const side = kind === 'thumb' ? thumb : configured;
+  const identity = sourceIdentity(file, stat, side);
+  const hit = memoryHit(identity, !warm);
+  if (hit) return hit;
+  const previous = queue.get(identity);
+  if (previous) return previous;
+  if (warm && (!(await disk.hasWarmCapacity()) || queue.size)) return null;
+  if (!queue.canAdmit(kind, warm)) {
+    if (warm) return null;
+    const cached = await cachedUnderLoad(file, stat, side, thumb);
+    if (cached) return cached;
+    // Brief bounded admission backpressure avoids visible failures for normal
+    // bursts without growing a second unbounded queue of pending conversions.
+    if (admissionWaiters >= 16) return 'busy';
+    admissionWaiters++;
+    try {
+      for (let attempt = 0; attempt < 20 && !queue.canAdmit(kind); attempt++) {
+        const existing = queue.get(identity);
+        if (existing) return existing;
+        await delay(100);
+      }
+    } finally {admissionWaiters--;}
+    if (!queue.canAdmit(kind)) return 'busy';
+    if (!await unchanged(file, side, identity)) return null;
+  }
+  const task = queue.enqueue(identity, kind, async () => {
+    try {
+      let output = await disk.getByIdentity(identity, !warm);
+      if (!output) {
+        if (warm && !await disk.hasWarmCapacity()) return null;
+        const bytes = await fs.readFile(file);
+        if (bytes.length > MAX_SOURCE || !imageSignatureMatches(extension, bytes) || !await unchanged(file, side, identity)) return null;
+        const diskKey = crypto.createHash('sha256').update(`${RECIPE}:${extension}:${side}:`).update(bytes).digest('hex');
+        output = await disk.get(diskKey, !warm);
+        if (output) await disk.remember(identity, diskKey, !warm);
+        else {
+          output = await convert(bytes, extension, side);
+          if (!output) return null;
+          if (!await unchanged(file, side, identity)) return null;
+          await disk.put(diskKey, output, {identity, evict: !warm});
         }
-      })();
-    };
-    if (active < 2) run(); else queue.push(run);
-  });
-  pending.set(key, task);
-  return task;
+      }
+      if (!await unchanged(file, side, identity)) return null;
+      return assetFor(identity, output, warm);
+    } catch {return null;}
+  }, warm);
+  return task || (warm ? null : 'busy');
 }
 
 let warmTimer;
@@ -132,24 +235,48 @@ let warmAll = false;
 const warmOwners = new Set();
 
 /**
- * Iterates regular image files without following aliases or loading the entire
- * inventory into memory. Each conversion yields to foreground work.
- * @param {string} directory Canonical image directory or descendant.
- * @return {Promise<void>} Completion of the low-priority traversal.
+ * Selects currently displayed, referenced photos only; never scans orphan files.
+ * @param {import('../../shared/types.js').Collection} collection Current collection.
+ * @param {!Object} warehouse Current warehouse layout.
+ * @param {Set<string>|null=} owners Optional restricted set of owner IDs.
+ * @return {string[]} Unique relative image paths, restricted to their owner directory.
  */
-async function warmDirectory(directory) {
-  if (!(await fs.lstat(directory)).isDirectory()) return;
-  const entries = await fs.opendir(directory);
-  for await (const entry of entries) {
-    const file = path.join(directory, entry.name);
-    if (entry.isDirectory()) {await warmDirectory(file).catch(() => {}); continue;}
-    if (!entry.isFile() || !/\.(?:jpg|jpeg|png|webp)$/i.test(entry.name)) continue;
-    // Leave the foreground queue alone; use no more than one conversion slot.
-    for (const kind of /** @type {const} */ (['thumb', 'display'])) {
-      while (pending.size) await delay(250, undefined, {ref: false});
-      await getPhotoVariant(file, kind).catch(() => null);
-      await delay(50, undefined, {ref: false});
+export function referencedPhotoPaths(collection, warehouse, owners = null) {
+  const records = [...collection.bottlings.flatMap(b => b.bottles), ...warehouse.rooms.flatMap(room => room.furniture)];
+  const paths = new Set();
+  for (const owner of records) {
+    if (owners && !owners.has(owner.id)) continue;
+    for (const photo of owner.photos || []) {
+      const relative = displayPhotoPath(photo);
+      if (/^images\/[\w-]+\/[\w.-]+\.(?:jpg|jpeg|png|webp)$/i.test(relative) && relative.split('/')[1] === owner.id) paths.add(relative);
     }
+  }
+  return [...paths];
+}
+
+/**
+ * Warms only currently referenced image paths with the existing low priority quota.
+ * @param {Set<string>|null} owners Owner filter or null for all.
+ * @param {VariantKind} kind Requested variant.
+ * @return {Promise<void>} Completion of bounded preparation.
+ */
+async function warmReferences(owners, kind) {
+  let revision = `${collectionETag()}:${warehouseETag()}`;
+  const initial = referencedPhotoPaths(read(), readWarehouse(), owners);
+  let current = new Set(initial);
+  for (const relative of initial) {
+    if (!await disk.hasWarmCapacity()) break;
+    while (queue.size) await delay(250, undefined, {ref: false});
+    const file = path.join(IMAGE_DIR, ...relative.split('/').slice(1));
+    // Do not process a photo removed or superseded since the pass began.
+    const next = `${collectionETag()}:${warehouseETag()}`;
+    if (next !== revision) {
+      revision = next;
+      current = new Set(referencedPhotoPaths(read(), readWarehouse(), owners));
+    }
+    if (!current.has(relative) || !(await fs.lstat(path.dirname(file)).catch(() => null))?.isDirectory()) continue;
+    await getPhotoVariant(file, kind, true).catch(() => null);
+    await delay(50, undefined, {ref: false});
   }
 }
 
@@ -165,11 +292,13 @@ export function schedulePhotoPrewarm(owner) {
   warmTimer = setTimeout(async () => {
     warmTimer = null;
     warming = true;
-    const directories = warmAll ? [IMAGE_DIR] : [...warmOwners].map(id => path.join(IMAGE_DIR, id));
+    const owners = warmAll ? null : new Set(warmOwners);
     warmAll = false;
     warmOwners.clear();
     try {
-      if (await photoConverter()) for (const directory of directories) await warmDirectory(directory).catch(() => {});
+      if (await photoConverter()) for (const kind of /** @type {const} */ (['thumb', 'display'])) {
+        await warmReferences(owners, kind).catch(() => {});
+      }
     } finally {
       warming = false;
       if (warmAll || warmOwners.size) schedulePhotoPrewarm(warmAll ? undefined : warmOwners.values().next().value);

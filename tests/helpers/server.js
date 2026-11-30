@@ -7,9 +7,10 @@ import path from 'node:path';
  * Every integration test uses an isolated temporary collection and a separate
  * process.
  *
+ * @param {{parentDirectory?: string, prepareAssets?: boolean, measureMemory?: boolean}=} options Isolated data root and production-style asset preparation.
  * @return {!Promise<!Object>} Promise fulfilled when the operation completes.
  */
-export async function startTestServer({parentDirectory = os.tmpdir()} = {}) {
+export async function startTestServer({parentDirectory = os.tmpdir(), prepareAssets = false, measureMemory = false} = {}) {
   const dir = fs.mkdtempSync(path.join(parentDirectory, 'whisky-test-'));
   const backupControl = process.env.BACKUP_CONTROL_DIR || path.join(dir, 'backup-control');
   fs.mkdirSync(backupControl, {recursive: true});
@@ -30,7 +31,7 @@ export async function startTestServer({parentDirectory = os.tmpdir()} = {}) {
     if (running) await running.shutdown();
     running = null;
     if (prepare) await prepare();
-    running = await launchTestServer(dir, backupControl);
+    running = await launchTestServer(dir, backupControl, prepareAssets, measureMemory);
   }
 
   /** Terminates the current process and removes the isolated data root. */
@@ -48,6 +49,8 @@ export async function startTestServer({parentDirectory = os.tmpdir()} = {}) {
       get base() {return running?.base;},
 
       get child() {return running?.child;},
+      get initialPassword() {return running?.initialPassword;},
+      sampleMemory: () => running.sampleMemory(),
       restart,
       stop,
     };
@@ -59,17 +62,20 @@ export async function startTestServer({parentDirectory = os.tmpdir()} = {}) {
 }
 
 /** Starts one isolated server process without owning or deleting its data root. */
-async function launchTestServer(dir, backupControl) {
+async function launchTestServer(dir, backupControl, prepareAssets, measureMemory) {
   // Never probe and release a "free" port before spawning the child. Parallel
   // test workers can receive the same port and accidentally hit one another's
   // server (or kill it while a request is in flight).
-  const child = spawn(process.execPath, ['tests/helpers/isolated-server.js'], {
+  const freshAccount = !fs.existsSync(path.join(dir, 'data', 'user.json'));
+  const child = spawn(process.execPath, [...(measureMemory ? ['--expose-gc'] : []), 'tests/helpers/isolated-server.js'], {
     cwd: process.cwd(),
     env: {
       ...process.env,
       BACKUP_CONTROL_DIR: backupControl,
       BACKUP_ADMIN_TOKEN: process.env.BACKUP_ADMIN_TOKEN || 'a'.repeat(64),
       WHISKY_DATA_DIR: dir,
+      WCM_TEST_PREPARE_ASSETS: prepareAssets ? '1' : '0',
+      WCM_TEST_MEASURE_MEMORY: measureMemory ? '1' : '0',
       HOST: '127.0.0.1',
       HTTP_ENABLED: 'true',
       HTTPS_ENABLED: 'false',
@@ -77,7 +83,15 @@ async function launchTestServer(dir, backupControl) {
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
   });
   let diagnostics = '';
-  child.stdout.resume();
+  let startupOutput = '';
+  let resolvePassword;
+  const passwordReady = new Promise(resolve => {resolvePassword = resolve;});
+  const captureStartup = chunk => {
+    startupOutput = (startupOutput + chunk.toString()).slice(-4096);
+    const password = startupOutput.match(/Startpasswort: ([A-Za-z0-9_-]+)\r?\n/)?.[1];
+    if (password) resolvePassword(password);
+  };
+  child.stdout.on('data', captureStartup);
   child.stderr.on('data', chunk => {diagnostics += chunk;});
   // The close event also follows a failed spawn and waits for the child's
   // stdio handles to close before the parent accesses or removes its files.
@@ -150,7 +164,34 @@ async function launchTestServer(dir, backupControl) {
       child.once('error', onError);
       child.once('exit', onExit);
     });
-    return {base: `http://127.0.0.1:${port}`, child, shutdown};
+    let passwordTimeout;
+    let initialPassword;
+    try {
+      if (freshAccount) initialPassword = await Promise.race([passwordReady, closed.then(() => undefined), new Promise(resolve => {passwordTimeout = setTimeout(resolve, 2000);})]);
+    } finally {clearTimeout(passwordTimeout);}
+    child.stdout.off('data', captureStartup);
+    startupOutput = '';
+    child.stdout.resume();
+    async function sampleMemory() {
+      if (!measureMemory) throw new Error('Memory measurement must be enabled explicitly');
+      return new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => finish(new Error('Memory sample timed out')), 10000);
+        function finish(error, value) {
+          clearTimeout(timeout);
+          child.off('message', onMessage);
+          child.off('exit', onExit);
+          if (error) reject(error); else resolve(value);
+        }
+
+        function onMessage(message) {if (message?.type === 'test-memory-sample') finish(null, message.memory);}
+
+        function onExit() {finish(new Error('Server exited during memory sample'));}
+        child.on('message', onMessage);
+        child.once('exit', onExit);
+        child.send({type: 'test-memory-sample'}, error => {if (error) finish(error);});
+      });
+    }
+    return {base: `http://127.0.0.1:${port}`, child, shutdown, initialPassword, sampleMemory};
   }
   catch (error) {
     await shutdown();

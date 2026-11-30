@@ -13,9 +13,10 @@ export const settingsRoutes = [
      *
      * @param {string[]} _args Unused route captures.
      * @param {*} body Untrusted JSON: Settings changes.
+     * @param {import('node:http').IncomingMessage} req Request carrying the edit condition.
      * @return {ReturnType<typeof settings.updateSettings>} Updated collection settings.
      */
-    run: (_args, body) => settings.updateSettings(body),
+    run: (_args, body, req) => settings.updateSettings(body, req.headers['if-match']),
   },
   {
     method: 'PUT',
@@ -25,8 +26,9 @@ export const settingsRoutes = [
      *
      * @param {string[]} _args Unused route captures.
      * @param {*} body Untrusted JSON: Saved-view configurations.
+     * @param {import('node:http').IncomingMessage} req Request carrying the edit condition.
      * @return {ReturnType<typeof settings.updateSavedViews>} Updated saved views.
      */
-    run: (_args, body) => settings.updateSavedViews(body),
+    run: (_args, body, req) => settings.updateSavedViews(body, req.headers['if-match']),
   },
 ];

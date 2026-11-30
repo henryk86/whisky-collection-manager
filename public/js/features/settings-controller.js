@@ -5,7 +5,7 @@ import {actionButton} from '../ui/buttons.js';
 import {t} from '../i18n/index.js';
 import {locationFor} from '../domain/distillery-map.js';
 import {query} from '../ui/dom.js';
-import {request} from '../api.js';
+import {request, editCondition} from '../api.js';
 import {toast} from '../ui/notifications.js';
 import {loadTemplates} from '../ui/templates.js';
 import {suggestSingleDistilleryComposition} from './forms/composition.js';
@@ -25,10 +25,16 @@ export function createSettingsController({state, action, navigate, closeModal,
    * Opens the create or edit distillery dialog, preserving an underlying bottling form if present.
    *
    * @param {*=} id Identifier of the affected record.
-   * @return {*} Notification if the requested distillery is missing; otherwise opens the dialog.
+   * @return {Promise<void>} Opens the current entry unless navigation or session changed.
    */
-  function promptDistillery(id = null) {
-    const current = id ? (state.settingsResource || state.mapResource || state.collection).distilleries.find(entry => entry.id === id) : null;
+  async function promptDistillery(id = null) {
+    const route = [state.page, state.selected, state.modal, state.auth];
+    let current = null;
+    if (id) {
+      try {current = await request(`/api/distilleries/${encodeURIComponent(id)}`);}
+      catch (error) {toast(error.message, true); return;}
+      if (route[0] !== state.page || route[1] !== state.selected || route[2] !== state.modal || route[3] !== state.auth) return;
+    }
     if (id && !current) return toast(t("features.errors.distilleryNotFound"), true);
     const nested = Boolean(query('#bottling-form') && state.modal);
     const coordinates = current ? locationFor(current) : null;
@@ -64,6 +70,8 @@ export function createSettingsController({state, action, navigate, closeModal,
       false,
       nested
     );
+    const form = /** @type {HTMLFormElement|null} */ (query('#distillery-form'));
+    if (form && current?.editRevision) form.dataset.editRevision = current.editRevision;
     /** @type {HTMLElement} */ (query('#distillery-name'))?.focus();
   }
 
@@ -98,6 +106,7 @@ export function createSettingsController({state, action, navigate, closeModal,
       id ? `/api/distilleries/${encodeURIComponent(id)}` : '/api/distilleries',
       {
         method: id ? 'PATCH' : 'POST',
+        ...(id ? {headers: editCondition(form.dataset.editRevision)} : {}),
         body: JSON.stringify({name, status, latitude, longitude}),
       }
     ));
@@ -248,9 +257,14 @@ export function createSettingsController({state, action, navigate, closeModal,
     const button = /** @type {HTMLButtonElement} */ (/** @type {Element} */ (event.target).querySelector('[type="submit"]'));
     if (button.disabled) return;
     button.disabled = true;
-    const saved = await action(() => request('/api/settings', {
-      method: 'PATCH', body: JSON.stringify({establishedYear: year}),
-    }), {scope: 'collection'});
+    const form = /** @type {HTMLFormElement} */ (event.target);
+    const saved = await action(async () => {
+      const updated = await request('/api/settings', {
+        method: 'PATCH', headers: editCondition(form.dataset.editRevision), body: JSON.stringify({establishedYear: year}),
+      });
+      delete form.dataset.editDirty;
+      return updated;
+    }, {scope: 'collection'});
     if (!saved.ok) {button.disabled = false; return;}
     toast(year === null ? t("features.notifications.foundingYearRemoved") : t("features.notifications.foundingYearSaved"));
   }
@@ -283,9 +297,13 @@ export function createSettingsController({state, action, navigate, closeModal,
       adjustments: /** @type {HTMLInputElement} */ (form.elements.namedItem('adjustments')).checked,
     };
     try {
-      const saved = await action(() => request('/api/settings', {
-        method: 'PATCH', body: JSON.stringify({photoAutomation, photoMaxSide, photoDisplayMaxSide}),
-      }), {scope: 'collection'});
+      const saved = await action(async () => {
+        const updated = await request('/api/settings', {
+          method: 'PATCH', headers: editCondition(form.dataset.editRevision), body: JSON.stringify({photoAutomation, photoMaxSide, photoDisplayMaxSide}),
+        });
+        delete form.dataset.editDirty;
+        return updated;
+      }, {scope: 'collection'});
       if (saved.ok) toast(t('settings.photoAutomation.saved'));
     } finally {
       button.disabled = false;

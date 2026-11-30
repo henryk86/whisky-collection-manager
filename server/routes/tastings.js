@@ -48,9 +48,10 @@ export const tastingsRoutes = [
      *
      * @param {string[]} items Captured flight identifier or route value.
      * @param {*} body Untrusted JSON: Flight changes.
+     * @param {import('node:http').IncomingMessage} req Request carrying the edit condition.
      * @return {ReturnType<typeof tastingFlights.update>} Updated flight.
      */
-    run: ([id], body) => tastingFlights.update(id, body),
+    run: ([id], body, req) => tastingFlights.update(id, body, req.headers['if-match']),
   },
   {
     method: 'DELETE',
@@ -59,9 +60,11 @@ export const tastingsRoutes = [
      * Removes the session grouping without duplicating or deleting individual tasting notes.
      *
      * @param {string[]} items Captured flight identifier or route value.
+     * @param {*} _body Unused request body.
+     * @param {import('node:http').IncomingMessage} req Request with deletion condition.
      * @return {ReturnType<typeof tastingFlights.remove>} Flight deletion result.
      */
-    run: ([id]) => tastingFlights.remove(id),
+    run: ([id], _body, req) => tastingFlights.remove(id, req.headers['if-match']),
   },
   {
     method: 'PUT',
@@ -71,9 +74,10 @@ export const tastingsRoutes = [
      *
      * @param {string[]} items Captured flight identifier or route value.
      * @param {*} body Untrusted JSON: Ordered tasting IDs.
+     * @param {import('node:http').IncomingMessage} req Request carrying the edit condition.
      * @return {ReturnType<typeof tastingFlights.setTastings>} Updated flight membership.
      */
-    run: ([id], body) => tastingFlights.setTastings(id, body),
+    run: ([id], body, req) => tastingFlights.setTastings(id, body, req.headers['if-match']),
   },
   {
     method: 'POST',
@@ -129,9 +133,10 @@ export const tastingsRoutes = [
      *
      * @param {string[]} items Captured standalone tasting identifier or route value.
      * @param {*} body Untrusted JSON: Tasting or subject changes.
+     * @param {import('node:http').IncomingMessage} req Request carrying the edit condition.
      * @return {ReturnType<typeof standaloneTastings.update>} Updated standalone tasting.
      */
-    run: ([id], body) => standaloneTastings.update(id, body),
+    run: ([id], body, req) => standaloneTastings.update(id, body, req.headers['if-match']),
   },
   {
     method: 'DELETE',
@@ -140,9 +145,11 @@ export const tastingsRoutes = [
      * Removes the selected standalone tasting.
      *
      * @param {string[]} items Captured standalone tasting identifier or route value.
+     * @param {*} _body Unused request body.
+     * @param {import('node:http').IncomingMessage} req Request with deletion condition.
      * @return {ReturnType<typeof standaloneTastings.remove>} Standalone tasting deletion result.
      */
-    run: ([id]) => standaloneTastings.remove(id),
+    run: ([id], _body, req) => standaloneTastings.remove(id, req.headers['if-match']),
   },
   {
     method: 'POST',
@@ -199,9 +206,10 @@ export const tastingsRoutes = [
      *
      * @param {string[]} items Captured bottling and tasting identifiers or route values, in that order.
      * @param {*} body Untrusted JSON: Tasting changes.
+     * @param {import('node:http').IncomingMessage} req Request carrying the edit condition.
      * @return {ReturnType<typeof tastings.updateTasting>} Updated tasting.
      */
-    run: ([id, tastingId], body) => tastings.updateTasting(id, tastingId, body),
+    run: ([id, tastingId], body, req) => tastings.updateTasting(id, tastingId, body, req.headers['if-match']),
   },
   {
     method: 'DELETE',
@@ -210,8 +218,10 @@ export const tastingsRoutes = [
      * Removes the specified owned tasting and its flight references.
      *
      * @param {string[]} items Captured bottling and tasting identifiers or route values, in that order.
+     * @param {*} _body Unused request body.
+     * @param {import('node:http').IncomingMessage} req Request with deletion condition.
      * @return {ReturnType<typeof tastings.deleteTasting>} Tasting deletion result.
      */
-    run: ([id, tastingId]) => tastings.deleteTasting(id, tastingId),
+    run: ([id, tastingId], _body, req) => tastings.deleteTasting(id, tastingId, req.headers['if-match']),
   },
 ];

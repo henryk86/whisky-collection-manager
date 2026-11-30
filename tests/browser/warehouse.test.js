@@ -1546,16 +1546,23 @@ test(
       await page.locator('header [data-act="toggle-menu"]').click();
       await page.locator('#site-drawer [data-act="goto-analysis"]').click();
       await page.locator('.analytics-page').waitFor();
-      const filters = await page.locator('.analytics-filters').innerText();
-      for (const label of [
-        'All distilleries',
-        'All countries',
-        'All bottle types',
-        'All statuses',
+      const filters = page.locator('.analytics-filters');
+      assert.equal(await filters.locator('select').count(), 4);
+      // Native select options are not consistently included in innerText across browsers.
+      // Check the visible controls and their actual selected option labels instead.
+      for (const [name, label] of [
+        ['distillery', 'All distilleries'],
+        ['country', 'All countries'],
+        ['volumeType', 'All bottle types'],
+        ['status', 'All statuses'],
       ]) {
-        assert.match(filters, new RegExp(label));
+        const select = filters.locator(`[data-analytics-filter="${name}"]`);
+        assert.equal(await select.isVisible(), true);
+        assert.equal(await select.inputValue(), 'all');
+        assert.equal(await select.evaluate(el => el.selectedOptions[0].label), label);
       }
-      assert.doesNotMatch(filters, /Alle Destillerien|Alle Flaschentypen|Alle Status/);
+      assert.equal((await filters.locator('[data-act="analytics-reset"]').innerText()).trim(), 'Reset');
+      assert.doesNotMatch(await filters.textContent(), /Alle Destillerien|Alle Länder|Alle Flaschentypen|Alle Status/);
     });
   }
 );

@@ -1,4 +1,5 @@
 import {takeMutationUpdates, takeUpdatedResource} from '../api.js';
+import {inheritRevisions, snapshotRevisions, serverSnapshotCurrent} from '../resources/server-revisions.js';
 import {synchronizeWarehouseProjection}
   from '../../../shared/warehouse-bottle-projection.js';
 /**
@@ -40,8 +41,10 @@ export async function loadResources(state, getJson, scope = 'all', required = ['
   if (collectionResult.status === 'fulfilled') state.collection = collectionResult.value;
   if (warehouseResult.status === 'fulfilled') state.warehouse = warehouseResult.value;
   if (needsCollection && (affected.has('collection') || (scope === 'collection' && Array.isArray(state.warehouse?.bottles))) && collectionResult.status === 'fulfilled' && state.warehouse) {
-    state.warehouse = synchronizeWarehouseProjection(state.warehouse, state.collection);
+    state.warehouse = inheritRevisions(synchronizeWarehouseProjection(state.warehouse, state.collection), state.warehouse, {collection: snapshotRevisions(state.collection).collection});
   }
+  if (collectionResult.status === 'fulfilled' && needsCollection && !serverSnapshotCurrent(state.collection)) state.collection = await getJson('/api/collection');
+  if (warehouseResult.status === 'fulfilled' && needsWarehouse && !serverSnapshotCurrent(state.warehouse)) state.warehouse = await getJson('/api/warehouse');
   if (collectionResult.status === 'rejected') throw collectionResult.reason;
   if (warehouseResult.status === 'rejected') throw warehouseResult.reason;
   return state;

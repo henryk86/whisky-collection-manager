@@ -85,10 +85,34 @@ for (const [description, file, search, replacement] of [
     '  app:\n  backup-worker:\n',
   ],
   [
+    'rejects a second full-suite push trigger in the required PR workflow',
+    '.github/workflows/check.yml',
+    '  workflow_call:',
+    '  push:\n    branches: [develop]\n  workflow_call:',
+  ],
+  [
+    'rejects removing direct develop push coverage',
+    '.github/workflows/develop-checks.yml',
+    'uses: ./.github/workflows/check.yml',
+    'uses: ./.github/workflows/other.yml',
+  ],
+  [
+    'rejects removing conventional commit validation for direct pushes',
+    '.github/workflows/develop-checks.yml',
+    'node scripts/release-automation.js validate --range',
+    'node scripts/release-automation.js bypass --range',
+  ],
+  [
     'rejects a missing browser suite in PR checks',
     '.github/workflows/check.yml',
-    'npm run test:browser',
-    'npm run test:skipped',
+    'run: npm run test:browser\n',
+    'run: npm run test:skipped\n',
+  ],
+  [
+    'rejects removing functional WebKit coverage',
+    '.github/workflows/check.yml',
+    'run: npm run test:browser:webkit\n',
+    'run: npm run test:skipped\n',
   ],
   [
     'rejects using a fixed image instead of the resolved Playwright image',

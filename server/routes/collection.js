@@ -12,11 +12,13 @@ import {updateTags} from '../services/tags.js';
 export const collectionRoutes = [
   {
     method: 'GET', path: /^\/api\/collection\/settings$/,
+    revisionDomains: ['collection'],
     /** Returns the settings projection. @return {!Object} Settings data. */
     run: () => collection.getSettingsProjection(),
   },
   {
     method: 'GET', path: /^\/api\/collection\/map$/,
+    revisionDomains: ['collection'],
     /** Returns the map projection. @return {!Object} Geographic data. */
     run: () => collection.getMapProjection(),
   },
@@ -55,6 +57,7 @@ export const collectionRoutes = [
   {
     method: 'GET',
     path: /^\/api\/bottlings\/([\w-]+)$/,
+    revisionDomains: ['collection'],
     /**
      * Reads the targeted detail resource without exposing unrelated inventory.
      * @param {string[]} items Captured bottling identifier.
@@ -65,6 +68,7 @@ export const collectionRoutes = [
   {
     method: 'GET',
     path: /^\/api\/bottlings\/([\w-]+)\/storage$/,
+    revisionDomains: ['collection', 'warehouse'],
     /**
      * Reads the release's physical bottle locations.
      * @param {string[]} items Captured bottling identifier.
@@ -102,9 +106,10 @@ export const collectionRoutes = [
      *
      * @param {string[]} items Captured bottling identifier or route value.
      * @param {*} body Untrusted JSON: Bottling changes.
+     * @param {import('node:http').IncomingMessage} req Request carrying the optional edit condition.
      * @return {ReturnType<typeof bottlings.updateBottling>} Updated bottling.
      */
-    run: ([id], body) => bottlings.updateBottling(id, body),
+    run: ([id], body, req) => bottlings.updateBottling(id, body, req.headers['if-match']),
   },
   {
     method: 'DELETE',
@@ -113,9 +118,11 @@ export const collectionRoutes = [
      * Deletes the identified release through the collection service.
      *
      * @param {string[]} items Captured bottling identifier or route value.
+     * @param {*} _body Unused request body.
+     * @param {import('node:http').IncomingMessage} req Request with deletion condition.
      * @return {ReturnType<typeof bottlings.deleteBottling>} Bottling deletion result.
      */
-    run: ([id]) => bottlings.deleteBottling(id),
+    run: ([id], _body, req) => bottlings.deleteBottling(id, req.headers['if-match']),
   },
   {
     method: 'POST',
@@ -138,9 +145,10 @@ export const collectionRoutes = [
      *
      * @param {string[]} items Captured bottle identifier or route value.
      * @param {*} body Untrusted JSON: Bottle changes.
+     * @param {import('node:http').IncomingMessage} req Request carrying the optional edit condition.
      * @return {ReturnType<typeof bottles.updateBottle>} Updated physical bottle.
      */
-    run: ([id], body) => bottles.updateBottle(id, body),
+    run: ([id], body, req) => bottles.updateBottle(id, body, req.headers['if-match']),
   },
   {
     method: 'DELETE',
@@ -149,9 +157,11 @@ export const collectionRoutes = [
      * Removes the selected physical bottle and associated inventory resources.
      *
      * @param {string[]} items Captured bottle identifier or route value.
+     * @param {*} _body Unused request body.
+     * @param {import('node:http').IncomingMessage} req Request with deletion condition.
      * @return {ReturnType<typeof bottles.deleteBottle>} Bottle deletion result.
      */
-    run: ([id]) => bottles.deleteBottle(id),
+    run: ([id], _body, req) => bottles.deleteBottle(id, req.headers['if-match']),
   },
   {
     method: 'POST',
@@ -244,9 +254,11 @@ export const collectionRoutes = [
      * Deletes the selected photo and its generated derivatives.
      *
      * @param {string[]} items Captured bottle and photo identifiers or route values, in that order.
+     * @param {*} _body Unused request body.
+     * @param {import('node:http').IncomingMessage} req Request with deletion condition.
      * @return {ReturnType<typeof bottles.removePhoto>} Photo deletion result.
      */
-    run: ([id, photoId]) => bottles.removePhoto(id, photoId),
+    run: ([id, photoId], _body, req) => bottles.removePhoto(id, photoId, req.headers['if-match']),
   },
   {
     method: 'POST',
@@ -303,9 +315,11 @@ export const collectionRoutes = [
      * Removes the selected supporting document from inventory.
      *
      * @param {string[]} items Captured bottle and attachment identifiers or route values, in that order.
+     * @param {*} _body Unused request body.
+     * @param {import('node:http').IncomingMessage} req Request with deletion condition.
      * @return {ReturnType<typeof bottles.removeFile>} Attachment deletion result.
      */
-    run: ([id, fileId]) => bottles.removeFile(id, fileId),
+    run: ([id, fileId], _body, req) => bottles.removeFile(id, fileId, req.headers['if-match']),
   },
   {
     method: 'POST',

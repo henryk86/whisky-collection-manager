@@ -2,6 +2,8 @@
  * from mixing patches and never exposes another client's collection. */
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {resourceDelta} from '../../shared/resource-delta.js';
+import {resourceStamp} from './resource-revisions.js';
+import {editableWarehouse} from './edit-revision.js';
 import {collectionMetadata} from './bottling-metadata.js';
 const storage = new AsyncLocalStorage();
 /**
@@ -28,7 +30,7 @@ export async function withMutationTracking(task) {
 export function trackMutation(kind, previous, current, previousEtag, nextEtag) {
   const updates = storage.getStore();
   if (updates) updates.push({
-    before: previousEtag, after: nextEtag,
-    delta: kind === 'collection' ? resourceDelta(kind, collectionMetadata(previous), collectionMetadata(current)) : resourceDelta(kind, previous, current),
+    before: previousEtag, after: nextEtag, revision: resourceStamp(kind, nextEtag),
+    delta: kind === 'collection' ? resourceDelta(kind, collectionMetadata(previous), collectionMetadata(current)) : resourceDelta(kind, editableWarehouse(previous), editableWarehouse(current)),
   });
 }

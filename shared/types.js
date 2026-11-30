@@ -24,6 +24,8 @@
  * @property {boolean} [purchaseEvidence] User-designated purchase evidence, not independently verified.
  *
  * @typedef {Object} Bottle
+ * @property {string} [deleteRevision] Read-only strong validator including attachments.
+ * @property {string} [editRevision] Read-only strong validator for metadata edits.
  * @property {string[]} [tags] User labels assigned to this physical bottle.
  * @property {string} id Stable UUID, independent of the inventory number.
  * @property {string} inventoryNumber Printed/scanned identifier; preserve
@@ -48,6 +50,7 @@
  * @property {string} [updatedAt]
  *
  * @typedef {Object} Tasting
+ * @property {string} [editRevision] Read-only strong validator for metadata edits.
  * @property {string} id Independent, immutable tasting UUID.
  * @property {string} tastedOn YYYY-MM-DD local tasting date.
  * @property {string} [title] Optional tasting title.
@@ -62,6 +65,8 @@
  * @property {string} updatedAt ISO timestamp.
  *
  * @typedef {Object} Bottling
+ * @property {string} [deleteRevision] Read-only strong validator including child records.
+ * @property {string} [editRevision] Read-only strong validator for metadata edits.
  * @property {string[]} [tags] User labels assigned to this release.
  * @property {string} id
  * @property {string} name
@@ -95,6 +100,7 @@
  * @property {string} [updatedAt]
  *
  * @typedef {Object} Distillery
+ * @property {string} [editRevision] Read-only strong validator for metadata edits.
  * @property {string} id
  * @property {string} name
  * @property {string} [status]
@@ -124,6 +130,7 @@
  * @property {'noProfile'|'untried'|'contrast'|'similar'|'intensity'|'manual'} [reason] Rationale for the planned selection.
  *
  * @typedef {Object} TastingFlight
+ * @property {string} [editRevision] Read-only strong validator for metadata edits.
  * @property {string} id Stable UUID for the tasting session.
  * @property {string} name Name of the flight.
  * @property {string} date YYYY-MM-DD tasting session date.
@@ -140,7 +147,7 @@
  * @property {number} nextInventoryNumber
  * @property {string[]} reservedInventoryNumbers Historical numbers skipped
  * by automatic suggestions; may be manually reassigned once free.
- * @property {{establishedYear: number|null, savedViews?: import('./collection-saved-views.js').SavedView[], photoAutomation?: {cutout: boolean, adjustments: boolean}, photoMaxSide?: number|null, photoDisplayMaxSide?: number}} [settings] Optional
+ * @property {{editRevision?: string, establishedYear: number|null, savedViews?: import('./collection-saved-views.js').SavedView[], photoAutomation?: {cutout: boolean, adjustments: boolean}, photoMaxSide?: number|null, photoDisplayMaxSide?: number}} [settings] Optional
  * collection-wide preferences; older archives omit this.
  * @property {Distillery[]} distilleries
  * @property {Bottling[]} bottlings

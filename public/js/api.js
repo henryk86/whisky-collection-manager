@@ -1,5 +1,6 @@
 import {displayErrorParams} from '../../shared/api-error-field-labels.js';
 import {t} from './i18n/index.js';
+import {revisionTicket, resetServerRevisions, observeRevision, observeSnapshot, inheritRevisions} from './resources/server-revisions.js';
 import {applyResourceDelta} from '../../shared/resource-delta.js';
 
 /**
@@ -13,6 +14,7 @@ import {applyResourceDelta} from '../../shared/resource-delta.js';
  */
 export async function request(url, options = {}) {
   const generation = sessionGeneration;
+  const ticket = revisionTicket();
   let res;
   try {
     res = await fetch(url, {
@@ -39,9 +41,12 @@ export async function request(url, options = {}) {
   }
   if (generation !== sessionGeneration) throw superseded();
   if (!res.ok) {
+    if ((res.status === 412 || res.status === 404) && new Headers(options.headers).has('if-match')) invalidateResourceCache();
     if (res.status === 401 && !url.startsWith('/api/auth/')) window.dispatchEvent(new Event('wcm:auth-required'));
     throw httpResponseError(res.status, data);
   }
+  if (options.signal?.aborted) throw superseded();
+  observeSnapshot(data, res.headers, ticket);
   if (data?.__wcmStateDelta === 1 && Array.isArray(data.updates)) {
     cancelCachedReads();
     const kinds = new Set(data.updates.map(update => update?.delta?.kind));
@@ -49,6 +54,9 @@ export async function request(url, options = {}) {
     else {
       if (kinds.has('collection')) for (const kind of ['collection', 'mapResource', 'settingsResource', 'detailResource', 'detailStorage', 'warehouse']) domainRevisions.set(kind, revision);
       if (kinds.has('warehouse')) for (const kind of ['warehouse', 'warehouseLayout', 'detailStorage']) domainRevisions.set(kind, revision);
+    }
+    for (const update of data.updates) {
+      if (update?.delta?.kind === 'collection' || update?.delta?.kind === 'warehouse') update.observedRevision = observeRevision(update.delta.kind, update.revision, ticket);
     }
     pendingUpdates.push(...data.updates);
     return data.result;
@@ -76,6 +84,16 @@ export function httpResponseError(status, data) {
   const error = Object.assign(new Error(message), {status});
   if (translated && translated !== key) error.code = key;
   return error;
+}
+
+/**
+ * Builds a conditional edit header for a captured server validator.
+ * @param {string|undefined} revision Validator from the original editing snapshot.
+ * @return {Record<string, string>} Request headers.
+ */
+export function editCondition(revision) {
+  if (!revision || !/^"[a-f0-9]{64}"$/.test(revision)) throw new Error(t('errors.api.resourceChanged'));
+  return {'If-Match': revision};
 }
 
 /** Local validator cache. A 304 reuses parsed JSON instead of transmitting MBs.
@@ -127,6 +145,7 @@ function cancelCachedReads() {
  */
 export function clearResourceCache() {
   sessionGeneration++;
+  resetServerRevisions();
   invalidateResourceCache();
 }
 
@@ -163,7 +182,7 @@ export function takeMutationUpdates(affected = new Set()) {
       continue;
     }
     try {
-      const data = applyResourceDelta(cache.data, update.delta);
+      const data = inheritRevisions(applyResourceDelta(cache.data, update.delta), cache.data, {[kind]: update.observedRevision});
       // Warehouse's HTTP validator includes the collection revision too.
       // A later conditional GET will establish the new combined validator.
       validatedResponses.set(url, {
@@ -189,7 +208,7 @@ export function takeMutationUpdates(affected = new Set()) {
  */
 export function takeUpdatedResource(kind, applied) {
   const url = kind === 'collection' ? '/api/collection' : '/api/warehouse';
-  return applied.has(kind) && validatedResponses.has(url) ? structuredClone(validatedResponses.get(url).data) : null;
+  return applied.has(kind) && validatedResponses.has(url) ? inheritRevisions(structuredClone(validatedResponses.get(url).data), validatedResponses.get(url).data) : null;
 }
 
 /**
@@ -204,7 +223,7 @@ export async function requestCachedJson(url) {
   if (existing) {
     const value = await existing.promise;
     if (epoch !== revision) throw superseded();
-    return structuredClone(value);
+    return inheritRevisions(structuredClone(value), value);
   }
   const controller = new AbortController();
   const previous = validatedResponses.get(url);
@@ -214,7 +233,7 @@ export async function requestCachedJson(url) {
   inFlight.set(url, {controller, promise: task});
   const value = await task;
   if (epoch !== revision) throw superseded();
-  return structuredClone(value);
+  return inheritRevisions(structuredClone(value), value);
 }
 
 /**
@@ -226,6 +245,7 @@ export async function requestCachedJson(url) {
  * @return {Promise<*>} Validated resource payload.
  */
 async function fetchValidatedJson(url, previous, signal, epoch) {
+  const ticket = revisionTicket();
   const headers = previous?.etag ? {'If-None-Match': previous.etag} : {};
   let res;
   try {
@@ -237,7 +257,10 @@ async function fetchValidatedJson(url, previous, signal, epoch) {
     throw new Error(t('errors.api.network'), {cause: error});
   }
   if (epoch !== revision) throw superseded();
-  if (res.status === 304 && previous) return previous.data;
+  if (res.status === 304 && previous) {
+    observeSnapshot(previous.data, res.headers, ticket);
+    return previous.data;
+  }
   let data;
   try {data = await res.json();} catch {data = null;}
   if (epoch !== revision) throw superseded();
@@ -245,8 +268,9 @@ async function fetchValidatedJson(url, previous, signal, epoch) {
     if (res.status === 401) window.dispatchEvent(new Event('wcm:auth-required'));
     throw httpResponseError(res.status, data);
   }
+  observeSnapshot(data, res.headers, ticket);
   const etag = res.headers.get('etag');
-  if (etag) validatedResponses.set(url, {etag, storeEtag: res.headers.get('x-wcm-store-etag') || etag, data: structuredClone(data)});
+  if (etag) validatedResponses.set(url, {etag, storeEtag: res.headers.get('x-wcm-store-etag') || etag, data: inheritRevisions(structuredClone(data), data)});
   else validatedResponses.delete(url);
   return data;
 }

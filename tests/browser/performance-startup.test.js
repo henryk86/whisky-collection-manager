@@ -23,14 +23,8 @@ test('browser: direct detail renders before storage and without full collection 
       await route.fulfill({status: 200, contentType: 'application/json', headers: {'Access-Control-Allow-Origin': '*'}, body: JSON.stringify({[result.data.bottle.id]: null})});
     };
     try {
-      // DOM-only mode installs a catch-all route inside open(). Intercept the
-      // storage response afterwards only in a normal navigated browser.
-      if (domOnly) {
-        await open({query: `?bottling=${result.data.bottling.id}`});
-      } else {
-        await page.route(endpoint, intercept);
-        await open({query: `?bottling=${result.data.bottling.id}`});
-      }
+      await page.route(endpoint, intercept);
+      await open({query: `?bottling=${result.data.bottling.id}`});
       await page.locator('.bottle-entry').waitFor();
       assert.equal(requests.includes('/api/collection'), false);
       assert.equal(requests.includes('/api/warehouse'), false);
@@ -38,7 +32,7 @@ test('browser: direct detail renders before storage and without full collection 
       assert.ok(!requests.some(path => /\/js\/views\/(warehouse|analytics|map|settings)\.js$/.test(path)));
       assert.ok(!requests.some(path => path.endsWith('/features/photo-editor/controller.js')));
       assertBudget(requests, 85, 22, message => t.diagnostic(message));
-      if (!domOnly) await page.getByText('Lagerdaten werden geladen.').waitFor();
+      await page.getByText('Lagerdaten werden geladen.').waitFor();
       release();
       await page.getByText('Nicht zugeordnet', {exact: true}).waitFor();
       await assertPayloadBudget(payloads, detailBytes, cpu, t);

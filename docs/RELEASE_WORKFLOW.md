@@ -4,6 +4,11 @@
 
 - Alle normalen Aenderungen gehen direkt oder per PR nach `develop`. Der repo-lokale
   `commit-msg`-Hook (`npm run hooks:install`) und der CI-Check pruefen Conventional Commits.
+- Direkte Pushes nach `develop` pruefen immer die neu eingebrachten Commits. Die
+  vollstaendige Testsuite laeuft bei Pushes ohne passenden Release-PR; existiert
+  ein offener, konfliktfrei zusammenfuehrbarer PR `develop -> main` mit exakt
+  demselben Head-Commit, prueft stattdessen der PR-Workflow den Merge-Kandidaten.
+  Bei unklarer PR-Lage laeuft auch die Push-Suite.
 - Auf `develop` wird **keine** Versionsnummer angehoben. `fix` bewirkt Patch,
   `feat` Minor, `!`/`BREAKING CHANGE` Major, wartungsreine Releases Patch.
 - Ein Release beginnt **nur** nach einem manuell freigegebenen GitHub-PR

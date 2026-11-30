@@ -49,6 +49,7 @@ export function verifyDeploymentConfiguration(read = name =>
   const compose = read('docker-compose.yml');
   const docker = read('docker/app.Dockerfile');
   const checkWorkflow = read('.github/workflows/check.yml');
+  const developChecks = read('.github/workflows/develop-checks.yml');
   const release = read('.github/workflows/release.yml');
   const recover = read('.github/workflows/recover-release.yml');
   const visual = read('.github/workflows/visual-regression.yml');
@@ -65,7 +66,7 @@ export function verifyDeploymentConfiguration(read = name =>
   const nodeTypes = pkg.devDependencies?.['@types/node'];
   check(nodeTypes?.split('.')[0] === nodeMajor && lock.packages?.['']?.devDependencies?.['@types/node'] === nodeTypes &&
     lock.packages?.['node_modules/@types/node']?.version === nodeTypes, 'Node API types must match the supported runtime major and lockfile');
-  for (const workflow of [checkWorkflow, release, recover, visual, browserImage]) {
+  for (const workflow of [checkWorkflow, developChecks, release, recover, visual, browserImage]) {
     const runtimes = [...workflow.matchAll(/^\s*node-version:\s*(\d+)\s*$/gm)];
     check(runtimes.length && runtimes.every(match => match[1] === nodeMajor), 'GitHub Actions Node versions must match the supported runtime major');
   }
@@ -122,6 +123,15 @@ export function verifyDeploymentConfiguration(read = name =>
 
   // Protected public main requires GitHub PR merges. No direct workflow push.
   requireText(checkWorkflow, '  test:', 'required GitHub status job must exist');
+  requireText(checkWorkflow, 'workflow_call:', 'direct develop checks must reuse the PR test suite');
+  requireText(checkWorkflow, 'pull_request:\n    branches: [develop, main]', 'both PR target branches require full checks');
+  noText(checkWorkflow, '  push:', 'the required PR check must not also start on push');
+  requireText(developChecks, 'push:\n    branches: [develop]', 'direct develop pushes must still be checked');
+  requireText(developChecks, 'pull-requests: read', 'develop checks must be able to inspect open PRs');
+  requireText(developChecks, 'node scripts/release-automation.js validate --range "$PUSH_BEFORE..HEAD"', 'directly pushed commit messages must still be validated');
+  requireText(developChecks, 'node scripts/release-automation.js validate --range "HEAD^..HEAD"', 'direct push validation must retain its fallback range');
+  requireText(developChecks, 'if: needs.scope.outputs.full == \'true\'', 'only the separate push suite may be skipped');
+  requireText(developChecks, 'uses: ./.github/workflows/check.yml', 'develop pushes without PR coverage must run the shared suite');
   for (const workflow of [checkWorkflow, release, visual]) {
     requireText(workflow, 'uses: ./.github/workflows/playwright-image.yml', 'browser jobs must resolve the shared Playwright image');
     requireText(workflow, 'image: ${{ needs.playwright-image.outputs.image }}', 'browser jobs must use the exact resolved image');
@@ -131,10 +141,13 @@ export function verifyDeploymentConfiguration(read = name =>
   requireText(browserImage, 'node scripts/playwright-image.js', 'image resolution must use the lockfile resolver');
   requireText(checkWorkflow, 'engine: [chromium, webkit]', 'PR CI must cover both browser engines');
   requireText(checkWorkflow, 'node --test tests/browser/performance-startup.test.js', 'PR CI must execute WebKit performance contracts');
+  requireText(checkWorkflow, 'run: npm run test:browser\n', 'PR CI must execute the full Chromium suite');
+  requireText(checkWorkflow, 'run: npm run test:browser:webkit\n', 'PR CI must execute functional WebKit scenarios');
   const requiredStatus = checkWorkflow.split('  test:\n')[1]?.split('  windows-persistence:')[0] || '';
-  requireText(requiredStatus, 'needs: [checks, browser-tests]', 'required status must depend on all general and browser checks');
+  requireText(requiredStatus, 'needs: [checks, browser-tests, windows-persistence]', 'required status must depend on general, browser and Windows checks');
+  requireText(requiredStatus, 'WINDOWS_RESULT: ${{ needs.windows-persistence.result }}', 'required status must consume the actual Windows job result');
   requireText(requiredStatus, 'if: always()', 'required status must run even when dependencies fail or are skipped');
-  requireText(requiredStatus, 'test "$CHECKS_RESULT" = success && test "$BROWSERS_RESULT" = success', 'required status must fail closed');
+  requireText(requiredStatus, 'test "$CHECKS_RESULT" = success && test "$BROWSERS_RESULT" = success && test "$WINDOWS_RESULT" = success', 'required status must fail closed');
   requireText(release, 'needs: [gate, release-browser]', 'release preparation must require the successful browser suite');
   requireText(visual, 'needs: compare\n    if: always()', 'visual status must run even when the comparison cannot start');
   requireText(visual, 'run: test "$COMPARISON_RESULT" = success', 'visual status must fail closed');

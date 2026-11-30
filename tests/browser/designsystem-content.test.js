@@ -281,14 +281,14 @@ test('browser: only actual pending photos show the pulsing default bottle illust
       const after = await frame.boundingBox();
       assert.equal(after.width, before.width);
       assert.equal(after.height, before.height);
-      // A broken source must not leave the placeholder or animation running.
+      // A permanently broken source settles to a static placeholder after bounded retries.
       await photo.evaluate(el => {el.src += '&broken=1';});
       await page.waitForFunction(selector => {
         const image = document.querySelector(selector);
-        return image?.complete && image.naturalWidth === 0 && !image.hasAttribute('data-photo-loading');
+        return image?.complete && image.naturalWidth === 0 && image.hasAttribute('data-photo-failed') && !image.hasAttribute('data-photo-loading');
       }, selector);
       assert.equal(await photo.evaluate(el => getComputedStyle(el).animationName), 'none');
-      assert.equal(await photo.evaluate(el => getComputedStyle(el).backgroundImage), 'none');
+      assert.equal(await photo.evaluate(el => getComputedStyle(el).backgroundImage), `url("${placeholderUrl}")`);
     } finally {release();}
   });
 });
@@ -372,5 +372,31 @@ test('browser: pending cover replacement keeps the summary and bottle position s
         assert.deepEqual(await geometry(), before, 'decoded cover must retain the reserved frame');
       } finally {release();}
     }
+  });
+});
+
+test('browser: a visible image variant retries temporary overload and clears its loading state', async () => {
+  await session(async ({page, base, open}) => {
+    const {bottling, bottle} = await seed(base, 'RETRY-PHOTO');
+    const png = fs.readFileSync(new URL('../fixtures/photo-import-reference.png', import.meta.url));
+    assert.equal((await requestJson(base, `/api/bottles/${bottle.id}/photos`, 'POST', {image: `data:image/png;base64,${png.toString('base64')}`})).status, 201);
+    await open({query: '?view=help'});
+    let attempts = 0;
+    await page.route('**/images/**', async route => {
+      attempts++;
+      if (attempts === 1) return route.fulfill({status: 503, body: '', headers: {'Cache-Control': 'no-store', 'Retry-After': '2', 'Access-Control-Allow-Origin': '*'}});
+      return route.fulfill({status: 200, contentType: 'image/png', body: png, headers: {'Access-Control-Allow-Origin': '*'}});
+    });
+    await page.locator('.site-header .brand').click();
+    const selector = `.whisky-card[data-id="${bottling.id}"] img[data-photo-load]`;
+    const photo = page.locator(selector);
+    await photo.waitFor();
+    await photo.scrollIntoViewIfNeeded();
+    await page.waitForFunction(selector => {
+      const image = document.querySelector(selector);
+      return image?.complete && image.naturalWidth > 0 && !image.hasAttribute('data-photo-loading');
+    }, selector);
+    assert.equal(attempts, 2);
+    assert.equal(await page.locator(`${selector}[data-photo-failed]`).count(), 0);
   });
 });

@@ -47,3 +47,54 @@ test('build blobs preserve immutable bytes independently of live source and prun
   assert.equal(fs.readFileSync(next.assets.get('public/app.js').file, 'utf8'), 'export const original = false;');
   assert.equal(fs.existsSync(asset.file), false);
 });
+
+test('persistent source identities survive restart, retain foreground entries and reject invalid references', async t => {
+  const dir = path.join(temporary(t), 'cache');
+  const webp = Buffer.from('RIFF0000WEBP0000');
+  const blob = 'a'.repeat(64), source = 'b'.repeat(64), other = 'c'.repeat(64), broken = 'd'.repeat(64);
+  const limits = {maxBytes: 32, maxEntries: 4};
+  const first = createPhotoDiskCache(dir, limits);
+  await first.put(blob, webp, {identity: source});
+  assert.deepEqual(await first.getByIdentity(source), webp);
+  // The background quota is 25.6 bytes, so it must not evict the foreground blob.
+  await first.put(other, webp, {identity: other, evict: false});
+  assert.equal(await first.getByIdentity(other), null);
+  assert.deepEqual(await first.getByIdentity(source), webp);
+  fs.writeFileSync(path.join(dir, `${broken}.ref`), 'invalid');
+  const restarted = createPhotoDiskCache(dir, limits);
+  assert.deepEqual(await restarted.getByIdentity(source), webp);
+  assert.equal(await restarted.getByIdentity(broken), null);
+  assert.equal(fs.existsSync(path.join(dir, `${broken}.ref`)), false);
+});
+
+test('unchanged build snapshots reuse the manifest; same-size changes and corrupt blobs are recaptured', t => {
+  const root = temporary(t);
+  const web = path.join(root, 'public'), shared = path.join(root, 'shared'), dir = path.join(root, 'cache');
+  fs.mkdirSync(web); fs.mkdirSync(shared);
+  fs.writeFileSync(path.join(web, 'index.html'), '<script type="module" src="/app.js"></script>');
+  const script = path.join(web, 'app.js');
+  fs.writeFileSync(script, 'export const x = 1;');
+  const create = () => createBuildAssets(web, shared, new Set(), {}, () => true, dir);
+  const cold = create();
+  assert.equal(cold.stats.captured, 2);
+  const warm = create();
+  assert.equal(warm.prefix, cold.prefix);
+  assert.equal(warm.stats.reused, 2);
+  assert.equal(warm.stats.captured, 0);
+  const original = fs.statSync(script);
+  // Rename a replacement with the same size and preserved modification time.
+  fs.writeFileSync(`${script}.tmp`, 'export const x = 2;');
+  fs.utimesSync(`${script}.tmp`, original.atime, original.mtime);
+  fs.renameSync(`${script}.tmp`, script);
+  const changed = create();
+  assert.notEqual(changed.prefix, warm.prefix);
+  assert.equal(changed.stats.captured, 1);
+  const file = changed.assets.get('public/app.js').file;
+  fs.writeFileSync(file, 'export const x = 9;');
+  const repaired = create();
+  assert.equal(repaired.prefix, changed.prefix);
+  assert.equal(repaired.stats.captured, 1);
+  assert.equal(fs.readFileSync(repaired.assets.get('public/app.js').file, 'utf8'), 'export const x = 2;');
+  fs.writeFileSync(path.join(dir, 'manifest-v1.json'), '{invalid');
+  assert.equal(create().prefix, repaired.prefix);
+});
