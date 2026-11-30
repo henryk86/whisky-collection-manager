@@ -18,6 +18,7 @@ import {bindEvents} from './js/events.js';
 import {createAuthController} from './js/features/auth/controller.js';
 import {loadTemplates} from './js/ui/templates.js';
 import {lazyController} from './js/ui/lazy-controller.js';
+import {loadingState} from './js/ui/content.js';
 
 const renderTemplate = await loadTemplates('app.html');
 await initializeLanguage();
@@ -168,7 +169,7 @@ function render() {
   const session = state.auth;
   if (pendingRoute?.key === key && pendingRoute.session === session) return pendingRoute.promise;
   map.current()?.destroy();
-  shell(renderTemplate('loading'));
+  shell(loadingState(t('ui.status.loadingPage')));
   const task = (hasRouteData() ? routeController().load().then(() => {
     if (authorized && state.auth === session && routeKey() === key && !root.querySelector('.auth-page')) renderPage();
   }) : refresh()).catch(error => {

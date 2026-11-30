@@ -109,6 +109,40 @@
   margin-bottom: 12px;
 }
 
+/* Pending page content uses the same surface and spacing as other panels. */
+.ds-loading-state {
+  margin-block-start: var(--ds-space-7);
+}
+
+.ds-loading-state > [role="status"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ds-space-4);
+  min-height: calc(2 * var(--ds-space-11));
+  text-align: center;
+  color: var(--ds-color-text);
+  font-size: var(--ds-type-body);
+  font-weight: 600;
+}
+
+.ds-loading-indicator {
+  width: calc(2 * var(--ds-loading-indicator-size));
+  height: calc(2 * var(--ds-loading-indicator-size));
+  flex: 0 0 auto;
+  color: var(--ds-color-accent);
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: ds-button-spin .75s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-loading-indicator {
+    animation: none;
+  }
+}
+
 .divider {
   border: 0;
   border-top: 1px solid var(--ds-color-border);

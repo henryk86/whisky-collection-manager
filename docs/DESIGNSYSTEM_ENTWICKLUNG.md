@@ -8,7 +8,7 @@
 | Standardbuttons, Fokus-, Lade- und Disabled-Zustände | `public/js/ui/buttons.js` + `public/styles/controls.css` |
 | Eingaben, Labels, Validierungstext | `public/js/ui/fields.js` + `public/styles/controls.css` |
 | Modalinhalt, Größen, Footer, Fokus/Scroll | `public/js/ui/modal-layout.js`, `modal.js`, `public/styles/modals.css` |
-| Panel, Detailwerte, Empty State, Trennlinie, Aktionen, Dateien | `public/js/ui/content.js` + `public/styles/content.css` |
+| Panel, Detailwerte, Empty State, Loading State, Trennlinie, Aktionen, Dateien | `public/js/ui/content.js` + `public/styles/content.css` |
 | Farben, Größen, allgemeines Seitenlayout | `public/styles/tokens.css`, `layout.css` |
 | Lager 2D/3D, Radar, Glencairn, Flight, Karte, Bildeditor | zugehörige Fachmodule und Fachstyles |
 

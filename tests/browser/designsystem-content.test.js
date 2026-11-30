@@ -117,3 +117,59 @@ test(
     });
   }
 );
+
+
+test('browser: pending navigation shows the shared loading panel in both themes and removes it when ready', async () => {
+  await session(async ({page, open}) => {
+    await open();
+    await page.locator('[data-ds-empty-state="collection"]').waitFor();
+    let release;
+    const hold = new Promise(resolve => {release = resolve;});
+    await page.route('**/js/views/analytics.js', async route => {
+      await hold;
+      await route.fallback();
+    });
+    try {
+      await page.locator('#menu-button').click();
+      await page.locator('#site-drawer [data-act="goto-analysis"]').click();
+      const loading = page.locator('main .ds-loading-state');
+      await loading.waitFor();
+      assert.equal((await loading.getByRole('status').innerText()).trim(), 'Seite wird geladen …');
+      assert.ok(await page.locator('.site-header').isVisible());
+      for (const width of [390, 1366]) {
+        await page.setViewportSize({width, height: 900});
+        for (const theme of themes) {
+          await page.evaluate(theme => {document.documentElement.dataset.theme = theme;}, theme);
+          const geometry = await loading.evaluate(el => {
+            const status = el.querySelector('[role="status"]');
+            const indicator = el.querySelector('.ds-loading-indicator');
+            const panel = el.getBoundingClientRect();
+            const row = status.getBoundingClientRect();
+            return {
+              padding: parseFloat(getComputedStyle(el).paddingTop),
+              border: getComputedStyle(el).borderTopStyle,
+              background: getComputedStyle(el).backgroundColor,
+              centerOffset: Math.abs(panel.left + panel.width / 2 - row.left - row.width / 2),
+              alignment: getComputedStyle(status).justifyContent,
+              indicatorWidth: indicator.getBoundingClientRect().width,
+              overflow: document.documentElement.scrollWidth - innerWidth,
+            };
+          });
+          assert.ok(geometry.padding > 0);
+          assert.equal(geometry.border, 'solid');
+          assert.notEqual(geometry.background, 'rgba(0, 0, 0, 0)');
+          assert.ok(geometry.centerOffset <= 1);
+          assert.equal(geometry.alignment, 'center');
+          assert.ok(geometry.indicatorWidth > 0 && geometry.overflow <= 1);
+        }
+      }
+      const indicator = loading.locator('.ds-loading-indicator');
+      await page.emulateMedia({reducedMotion: 'no-preference'});
+      assert.notEqual(await indicator.evaluate(el => getComputedStyle(el).animationName), 'none');
+      await page.emulateMedia({reducedMotion: 'reduce'});
+      assert.equal(await indicator.evaluate(el => getComputedStyle(el).animationName), 'none');
+    } finally {release();}
+    await page.locator('.analytics-page').waitFor();
+    assert.equal(await page.locator('main .ds-loading-state').count(), 0);
+  });
+});
