@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.19.5 - 2026-11-30
+
+- fix: stabilize cover geometry and preserve navigation shell
+- fix: eliminate navigation flicker and improve photo loading feedback
+- fix: use cross-platform photo processing and provider-neutral imports
+- test: extend performance budgets and add WebKit regression coverage
+- refactor: consolidate resource lifecycle and persistent asset caches
+
 ## 1.19.4 - 2026-11-30
 
 - test: synchronize asynchronous browser navigation and dialogs
