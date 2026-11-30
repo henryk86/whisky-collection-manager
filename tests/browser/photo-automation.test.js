@@ -122,11 +122,16 @@ test('browser: camera and file uploads show persistent feedback and respect the 
       await openSettingsSection(page, 'general');
       const form = page.locator('#photo-automation-form');
       const field = form.locator('[name="photoMaxSide"]');
+      const displayField = form.locator('[name="photoDisplayMaxSide"]');
+      assert.equal(await displayField.inputValue(), index === 0 ? '1600' : '1200');
       if (index === 0) assert.equal(await field.inputValue(), '');
+      await displayField.fill('1200');
       await field.fill(limit === null ? '' : String(limit));
       await form.locator('button[type="submit"]').click();
       await page.getByText('Fotobearbeitungseinstellungen gespeichert', {exact: true}).waitFor();
-      assert.equal((await requestJson(base, '/api/collection')).data.settings.photoMaxSide, limit);
+      const settings = (await requestJson(base, '/api/collection')).data.settings;
+      assert.equal(settings.photoMaxSide, limit);
+      assert.equal(settings.photoDisplayMaxSide, 1200);
       await page.locator('header [data-act="toggle-menu"]').click();
       await page.locator('#site-drawer [data-act="goto-home"]').click();
       await page.locator(`[data-act="open"][data-id="${created.bottling.id}"]`).first().click();
@@ -264,7 +269,7 @@ test('browser: large camera photos are encoded within the configured edge and up
         return native.call(this, callback, type === 'image/webp' ? 'image/png' : type, quality);
       };
       try {
-        for (const [source, maxSide, automation] of [[jpeg, 3000, {cutout: true, adjustments: true}], [png, 3000, {}], [png, null, {}], [jpeg, null, {adjustments: true}]]) {
+        for (const [source, maxSide, automation] of [[jpeg, 3000, {cutout: true, adjustments: true, displayMaxSide: 1800}], [png, 3000, {}], [png, null, {}], [jpeg, null, {adjustments: true, displayMaxSide: 1000}]]) {
           const failures = await uploadPhotos(bottleId, [source], {maxSide, ...automation});
           if (failures) throw Error('Photo automation failed');
         }
@@ -295,10 +300,10 @@ test('browser: large camera photos are encoded within the configured edge and up
     assert.match(photos[0].cutout.path, /\.png$/);
     const cutout = await dimensions(photos[0].cutout.path);
     assert.equal(cutout.width * 3, cutout.height * 2);
-    assert.equal(cutout.height, 1599);
-    for (const path of [photos[0].cutout.adjustment.path, photos[3].adjustment.path]) {
+    assert.equal(cutout.height, 1800);
+    for (const [path, maxSide] of [[photos[0].cutout.adjustment.path, 1800], [photos[3].adjustment.path, 1000]]) {
       const adjusted = await dimensions(path);
-      assert.ok(Math.max(adjusted.width, adjusted.height) <= 1600);
+      assert.equal(Math.max(adjusted.width, adjusted.height), maxSide);
       assert.ok(adjusted.bytes <= 10_000_000);
     }
   });

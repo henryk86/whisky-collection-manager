@@ -13,7 +13,7 @@ npm run cutout:verify
 
 Für den erstmaligen Download kann Internet nötig sein; im laufenden Betrieb funktioniert die Funktion offline. Fehlen Modell-Dateien, bleibt die normale Fotoverwaltung verfügbar. Modell- und Runtime-Lizenzbedingungen sind für Weiterverteilung zu beachten; die Apache-2.0-Lizenz befindet sich unter [`public/ai/licenses/Apache-2.0.txt`](../public/ai/licenses/Apache-2.0.txt).
 
-Die Freistellung erzeugt ein transparentes PNG und hält das Original unverändert. Die Auswahl der aktuellen Darstellung ist in den Fotometadaten gespeichert (`cutout.selected`). Rotation wird nur bei plausiblen Schräglagen bis 20° automatisch angewendet. Freistellungen und korrigierte Anzeigevarianten haben unabhängig von der Originalgröße eine längste Seite von höchstens 1600 px; kleinere Bilder werden nicht hochskaliert. Die Dateigröße pro Bild bleibt auf 10 MB begrenzt. Der Versicherungsexport verwendet weiterhin das gespeicherte Original.
+Die Freistellung erzeugt ein transparentes PNG und hält das Original unverändert. Die Auswahl der aktuellen Darstellung ist in den Fotometadaten gespeichert (`cutout.selected`). Rotation wird nur bei plausiblen Schräglagen bis 20° automatisch angewendet. Freistellungen und korrigierte Anzeigevarianten haben unabhängig von der Originalgröße eine konfigurierbare maximale Kantenlänge (Standard: 1600 px, 3 bis 4096 px); kleinere Bilder werden nicht hochskaliert. Die Dateigröße pro Bild bleibt auf 10 MB begrenzt. Der Versicherungsexport verwendet weiterhin das gespeicherte Original.
 
 ## Automatische Bearbeitung neuer Fotos
 

@@ -1,3 +1,4 @@
+import {validPhotoDisplayMaxSide} from '../../shared/photo-images.js';
 import {validateAdjustmentValues as validatePhotoAdjustments}
   from '../../shared/photo-adjustments.js';
 /**
@@ -133,7 +134,8 @@ export function validate(collection) {
     }
     assert(
       (collection.settings.photoAutomation === undefined || validPhotoAutomation(collection.settings.photoAutomation)) &&
-      (collection.settings.photoMaxSide === undefined || validPhotoMaxSide(collection.settings.photoMaxSide)),
+      (collection.settings.photoMaxSide === undefined || validPhotoMaxSide(collection.settings.photoMaxSide)) &&
+      (collection.settings.photoDisplayMaxSide === undefined || validPhotoDisplayMaxSide(collection.settings.photoDisplayMaxSide)),
       'Ungültige Sammlungseinstellungen', 400, 'api.errors.invalidCollectionSettings'
     );
     const year = collection.settings.establishedYear;

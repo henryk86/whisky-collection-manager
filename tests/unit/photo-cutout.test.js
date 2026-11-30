@@ -273,8 +273,8 @@ test(
     assert.deepEqual(cutoutOutputSize({height: 3600}, full[0]), {width: 1066, height: 1599});
     assert.equal(cutoutExportSizes(4600)[0], 1600, 'very large inputs respect display resolution');
     assert.equal(cutoutExportSizes(1400)[0], 1400, 'small inputs are not upscaled');
-    assert.equal(cutoutExportSizes(3900, 3000)[0], 1600);
-    assert.ok(cutoutExportSizes(3900, 3000).every(side => side <= 1600));
+    assert.equal(cutoutExportSizes(3900, 3000)[0], 3000);
+    assert.ok(cutoutExportSizes(3900, 3000).every(side => side <= 3000));
     assert.equal(cutoutExportSizes(1400, 3000)[0], 1400);
     assert.equal(cutoutExportSizes(3900, 900)[0], 900);
   }

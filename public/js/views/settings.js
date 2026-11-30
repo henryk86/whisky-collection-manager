@@ -1,3 +1,4 @@
+import {DEFAULT_PHOTO_DISPLAY_MAX_SIDE, MIN_PHOTO_DISPLAY_MAX_SIDE, MAX_PHOTO_DISPLAY_MAX_SIDE} from '../../../shared/photo-images.js';
 import {createSettingsViewModel} from './models/settings.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {actionButton} from '../ui/buttons.js';
@@ -63,6 +64,9 @@ export function createSettingsView(state, auth = {
       establishedYear,
       photoHeading: headingTitle({title: t('settings.photoAutomation.title')}),
       photoMaxSide: state.collection.settings?.photoMaxSide ?? '',
+      photoDisplayMaxSide: state.collection.settings?.photoDisplayMaxSide ?? DEFAULT_PHOTO_DISPLAY_MAX_SIDE,
+      photoDisplayMin: MIN_PHOTO_DISPLAY_MAX_SIDE,
+      photoDisplayMax: MAX_PHOTO_DISPLAY_MAX_SIDE,
       photoCutout: checkboxInput(t('settings.photoAutomation.cutout'), 'cutout', state.collection.settings?.photoAutomation?.cutout === true),
       photoAdjustments: checkboxInput(t('settings.photoAutomation.adjustments'), 'adjustments', state.collection.settings?.photoAutomation?.adjustments === true),
     });

@@ -43,6 +43,20 @@
       aria-describedby="photo-max-side-hint">
   </label>
   <p id="photo-max-side-hint" class="hint">{{t:settings.photoAutomation.maxSideHint}}</p>
+  <label class="form-field" for="photo-display-max-side">{{t:settings.photoAutomation.displayMaxSide}}
+    <input
+      id="photo-display-max-side"
+      name="photoDisplayMaxSide"
+      type="number"
+      min="{{text:photoDisplayMin}}"
+      max="{{text:photoDisplayMax}}"
+      step="1"
+      inputmode="numeric"
+      required
+      value="{{text:photoDisplayMaxSide}}"
+      aria-describedby="photo-display-max-side-hint">
+  </label>
+  <p id="photo-display-max-side-hint" class="hint">{{t:settings.photoAutomation.displayMaxSideHint}}</p>
   <button type="submit" class="btn primary">{{t:common.actions.save}}</button>
 </form>
 

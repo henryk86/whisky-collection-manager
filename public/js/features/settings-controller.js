@@ -1,3 +1,4 @@
+import {validPhotoDisplayMaxSide} from '../../../shared/photo-images.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {replaceContent} from '../ui/dom-renderer.js';
 import {actionButton} from '../ui/buttons.js';
@@ -270,6 +271,11 @@ export function createSettingsController({state, action, navigate, closeModal,
       toast(t('settings.photoAutomation.invalidMaxSide'), true);
       return;
     }
+    const photoDisplayMaxSide = Number(/** @type {HTMLInputElement} */ (form.elements.namedItem('photoDisplayMaxSide')).value);
+    if (!validPhotoDisplayMaxSide(photoDisplayMaxSide)) {
+      toast(t('settings.photoAutomation.invalidDisplayMaxSide'), true);
+      return;
+    }
     button.disabled = true;
     const cutout = /** @type {HTMLInputElement} */ (form.elements.namedItem('cutout')).checked;
     const photoAutomation = {
@@ -278,7 +284,7 @@ export function createSettingsController({state, action, navigate, closeModal,
     };
     try {
       const saved = await action(() => request('/api/settings', {
-        method: 'PATCH', body: JSON.stringify({photoAutomation, photoMaxSide}),
+        method: 'PATCH', body: JSON.stringify({photoAutomation, photoMaxSide, photoDisplayMaxSide}),
       }), {scope: 'collection'});
       if (saved.ok) toast(t('settings.photoAutomation.saved'));
     } finally {

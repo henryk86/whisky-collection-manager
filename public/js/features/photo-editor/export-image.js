@@ -1,23 +1,25 @@
+import {DEFAULT_PHOTO_DISPLAY_MAX_SIDE} from '../../../../shared/photo-images.js';
 import {t} from '../../i18n/index.js';
 import {adjustPhotoPixels} from './adjustments.js';
 import {applyMaskStrokes} from './mask-brush.js';
-import {MAX_EXPORT_SIDE, MAX_IMAGE_BYTES, canvasFromImage, imageDataFromCanvas, blobFromCanvas, blobAsDataUrl} from './image-io.js';
+import {MAX_IMAGE_BYTES, canvasFromImage, imageDataFromCanvas, blobFromCanvas, blobAsDataUrl} from './image-io.js';
 
 /**
  * Encodes the raw cutout and adjusted derivative within the upload limits.
  * The transparent base never contains baked-in adjustments.
  * @param {!Object} source Source image, pending cutout and mask strokes.
  * @param {!Object} storedSettings Validated adjustment settings.
+ * @param {number=} maxSide Maximum edge length of newly generated display variants.
  * @return {!Promise<!Object>} Encoded image payload fields and adjustment flag.
  */
-export async function encodePhotoExport({image, pendingCutout, maskStrokes}, storedSettings) {
+export async function encodePhotoExport({image, pendingCutout, maskStrokes}, storedSettings, maxSide = DEFAULT_PHOTO_DISPLAY_MAX_SIDE) {
   // Export the current RAW base (original or new transparent cutout) once.
   // No correction gets baked into the saved transparent PNG.
   const hasEdits = Object.values(storedSettings).some(value => value !== 0);
   let cutoutCanvas;
   let cutoutDataUrl = pendingCutout;
   if (maskStrokes.length) {
-    cutoutCanvas = canvasFromImage(image, MAX_EXPORT_SIDE);
+    cutoutCanvas = canvasFromImage(image, maxSide);
     const masked = applyMaskStrokes(imageDataFromCanvas(cutoutCanvas), maskStrokes);
     cutoutCanvas.getContext('2d').putImageData(new ImageData(masked.data, masked.width, masked.height), 0, 0);
     cutoutDataUrl = cutoutCanvas.toDataURL('image/png');
@@ -34,7 +36,7 @@ export async function encodePhotoExport({image, pendingCutout, maskStrokes}, sto
   }
   let imageDataUrl;
   if (hasEdits) {
-    let canvas = cutoutCanvas || canvasFromImage(image, MAX_EXPORT_SIDE);
+    let canvas = cutoutCanvas || canvasFromImage(image, maxSide);
     const source = imageDataFromCanvas(canvas);
     const adjusted = adjustPhotoPixels(source, storedSettings);
     canvas.getContext('2d').putImageData(new ImageData(adjusted.data, adjusted.width, adjusted.height), 0, 0);

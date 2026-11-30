@@ -93,3 +93,31 @@ test('maximum uploaded photo edge is optional, persisted and validated atomicall
     assert.deepEqual(cleared.photoAutomation, photoAutomation);
   } finally {await server.stop();}
 });
+
+test('display derivative edge persists independently of the original and rejects invalid imported settings', async () => {
+  const server = await startTestServer();
+  try {
+    const initial = (await requestJson(server.base, '/api/collection')).data;
+    assert.equal(initial.settings.photoDisplayMaxSide, undefined);
+    const photoAutomation = {cutout: true, adjustments: true};
+    const saved = await requestJson(server.base, '/api/settings', 'PATCH', {photoAutomation, photoMaxSide: 3000, photoDisplayMaxSide: 2400});
+    assert.equal(saved.status, 200);
+    assert.equal(saved.data.photoDisplayMaxSide, 2400);
+    const stored = JSON.parse(fs.readFileSync(path.join(server.dir, 'data/settings.json'), 'utf8'));
+    assert.equal(stored.settings.photoDisplayMaxSide, 2400);
+    assert.equal(stored.settings.photoMaxSide, 3000);
+    for (const photoDisplayMaxSide of [null, 0, 2, 4097, 1.5, '1600', false, {}, []]) {
+      assert.equal((await requestJson(server.base, '/api/settings', 'PATCH', {photoDisplayMaxSide, photoMaxSide: null})).status, 400);
+    }
+    const current = (await requestJson(server.base, '/api/collection')).data;
+    assert.equal(current.settings.photoMaxSide, 3000);
+    assert.equal(current.settings.photoDisplayMaxSide, 2400);
+    assert.equal((await requestJson(server.base, '/api/import/json', 'POST', {...current, settings: {...current.settings, photoDisplayMaxSide: 4097}})).status, 400);
+    assert.equal((await requestJson(server.base, '/api/import/json', 'POST', current)).status, 200);
+    assert.equal((await requestJson(server.base, '/api/settings', 'PATCH', {photoDisplayMaxSide: 800})).status, 200);
+    const updated = (await requestJson(server.base, '/api/collection')).data.settings;
+    assert.equal(updated.photoDisplayMaxSide, 800);
+    assert.equal(updated.photoMaxSide, 3000);
+    assert.deepEqual(updated.photoAutomation, photoAutomation);
+  } finally {await server.stop();}
+});

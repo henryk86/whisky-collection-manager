@@ -88,7 +88,7 @@ export async function imageData(file, maxSide = null, fitOversized = false) {
  * Applies the existing reversible editor pipeline to a newly stored original.
  * @param {string} bottleId Identifier of the physical bottle.
  * @param {{id: string, path: string}} photo Newly uploaded photo metadata.
- * @param {{cutout?: boolean, adjustments?: boolean, maxSide?: number|null}} preferences Enabled automation options.
+ * @param {{cutout?: boolean, adjustments?: boolean, maxSide?: number|null, displayMaxSide?: number}} preferences Enabled automation options.
  * @param {(stage: string) => void} report Reports the current processing stage identifier.
  * @return {!Promise<void>} Completion of saving the requested derivatives.
  */
@@ -98,7 +98,7 @@ async function automatePhoto(bottleId, photo, preferences, report) {
   if (preferences.cutout === true) {
     report('cutout');
     await new Promise(resolve => setTimeout(resolve, 0));
-    pendingCutout = await cutoutImage(imageUrl(photo.path), undefined, {maxSide: preferences.maxSide ?? undefined});
+    pendingCutout = await cutoutImage(imageUrl(photo.path), undefined, {maxSide: preferences.displayMaxSide});
   }
   let image;
   if (preferences.adjustments === true) {
@@ -117,7 +117,7 @@ async function automatePhoto(bottleId, photo, preferences, report) {
     : EMPTY_PHOTO_ADJUSTMENTS;
   report('saving');
   await new Promise(resolve => setTimeout(resolve, 0));
-  const {hasEdits, cutoutDataUrl, imageDataUrl} = await encodePhotoExport({image, pendingCutout, maskStrokes: []}, settings);
+  const {hasEdits, cutoutDataUrl, imageDataUrl} = await encodePhotoExport({image, pendingCutout, maskStrokes: []}, settings, preferences.displayMaxSide);
   if (preferences.cutout === true) {
     await request(`${endpoint}/cutout`, {
       method: 'PUT', body: JSON.stringify({image: cutoutDataUrl, ...(hasEdits ? {adjustment: {image: imageDataUrl, settings}} : {})}),
@@ -134,7 +134,7 @@ async function automatePhoto(bottleId, photo, preferences, report) {
  *
  * @param {string} bottleId Identifier of the physical bottle.
  * @param {!Array<*>} files Files selected for the operation.
- * @param {{cutout?: boolean, adjustments?: boolean, maxSide?: number|null}=} preferences Collection-wide automation and resize options.
+ * @param {{cutout?: boolean, adjustments?: boolean, maxSide?: number|null, displayMaxSide?: number}=} preferences Collection-wide automation and resize options.
  * @param {(stage: string, index: number) => void=} report Visual stage identifier and zero-based file index.
  * @return {!Promise<number>} Number of photos saved but not fully processed.
  */

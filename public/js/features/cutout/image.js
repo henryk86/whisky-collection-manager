@@ -3,7 +3,7 @@ import {MODEL_SIZE, segment} from './model.js';
 import {analyzeBottleMask, cutoutOutputSize, tightenedCrop, visibleAlphaRows}
   from './crop.js';
 import {sharpenCutoutAlpha} from './edge.js';
-import {MAX_EXPORT_SIDE} from '../photo-editor/image-io.js';
+import {DEFAULT_PHOTO_DISPLAY_MAX_SIDE} from '../../../../shared/photo-images.js';
 
 /**
  * Loads and decodes an image for local pixel processing.
@@ -43,12 +43,12 @@ function canvas(width, height) {
  * Keep smaller crops at native resolution and step down if needed.
  *
  * @param {number} cropHeight Height of the source crop in pixels.
- * @param {number=} maxSide Optional longest edge limit for the stored photo.
+ * @param {number=} maxSide Optional longest edge limit for the display variant.
  * @return {!Array<number>} Candidate maximum side lengths in pixels, ordered from largest to smallest.
  */
-export function cutoutExportSizes(cropHeight, maxSide = MAX_EXPORT_SIDE) {
-  const native = Math.max(1, Math.min(MAX_EXPORT_SIDE, maxSide, Math.ceil(cropHeight)));
-  return [native, 1280, 1024, 800].filter((size, index, all) => size > 0 && size <= native && all.indexOf(size) === index);
+export function cutoutExportSizes(cropHeight, maxSide = DEFAULT_PHOTO_DISPLAY_MAX_SIDE) {
+  const native = Math.max(1, Math.min(maxSide, Math.ceil(cropHeight)));
+  return [native, 3200, 2800, 2400, 2000, 1600, 1280, 1024, 800].filter((size, index, all) => size > 0 && size <= native && all.indexOf(size) === index);
 }
 
 /**
@@ -57,10 +57,10 @@ export function cutoutExportSizes(cropHeight, maxSide = MAX_EXPORT_SIDE) {
  *
  * @param {HTMLImageElement} image Decoded source photograph with natural dimensions.
  * @param {*} rawMask Model segmentation mask, before normalization and compositing.
- * @param {number=} maxSide Optional longest edge limit for the stored photo.
+ * @param {number=} maxSide Optional longest edge limit for the display variant.
  * @return {string} Transparent PNG data URL of the composited and cropped image.
  */
-export function composeCutout(image, rawMask, maxSide = MAX_EXPORT_SIDE) {
+export function composeCutout(image, rawMask, maxSide = DEFAULT_PHOTO_DISPLAY_MAX_SIDE) {
   if (maxSide < 3) throw Error(t('errors.images.invalidCrop'));
   const geometry = analyzeBottleMask(rawMask, MODEL_SIZE, MODEL_SIZE, image.naturalWidth, image.naturalHeight);
   const sourceMask = canvas(MODEL_SIZE, MODEL_SIZE);
