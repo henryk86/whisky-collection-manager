@@ -190,12 +190,7 @@ img[data-photo-loading][data-photo-visible] {
   }
 }
 
-/* The few flexible photo frames need a temporary box before intrinsic
-   image dimensions are known. Their settled layout remains unchanged. */
-.hero-photo img[data-photo-loading] {
-  height: 276px;
-}
-
+/* The finder has a fixed frame; the pending image fills it. */
 .warehouse-finder-photo img[data-photo-loading] {
   width: 100%;
   height: 100%;

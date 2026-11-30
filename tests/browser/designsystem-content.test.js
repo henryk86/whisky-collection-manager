@@ -282,3 +282,85 @@ test('browser: only actual pending photos show a subtle loading skeleton', async
     } finally {release();}
   });
 });
+
+test('browser: reopening the drawer during navigation preserves it across the route commit', async () => {
+  await session(async ({page, open}) => {
+    await open();
+    let release;
+    const hold = new Promise(resolve => {release = resolve;});
+    await page.route('**/js/views/analytics.js', async route => {
+      await hold;
+      await route.fallback();
+    });
+    const drawer = page.locator('#site-drawer');
+    const link = drawer.locator('[data-act="goto-warehouse"]');
+    try {
+      await page.locator('#menu-button').click();
+      await drawer.locator('[data-act="goto-analysis"]').click();
+      await page.locator('main[inert]').waitFor();
+      await page.locator('#menu-button').click();
+      await drawer.waitFor();
+      await link.focus();
+      await link.evaluate(element => {window.__pendingDrawerLink = element;});
+      release();
+      await page.locator('main:not([inert]) .analytics-page:not(.warehouse-page)').waitFor();
+      assert.equal(await drawer.isVisible(), true);
+      assert.equal(await page.locator('#menu-button').getAttribute('aria-expanded'), 'true');
+      assert.equal(await link.evaluate(element => element === window.__pendingDrawerLink && element === document.activeElement), true);
+      assert.equal(await drawer.locator('[data-act="goto-analysis"]').getAttribute('aria-current'), 'page');
+      await link.click();
+      await page.locator('main:not([inert]) .warehouse-page').waitFor();
+      assert.equal(await drawer.isVisible(), false);
+      assert.equal(await link.getAttribute('aria-current'), 'page');
+    } finally {release();}
+  });
+});
+
+test('browser: pending cover replacement keeps the summary and bottle position stable', async () => {
+  await session(async ({page, base, open}) => {
+    const {bottling, bottle} = await seed(base, 'COVER-GEOMETRY');
+    const png = fs.readFileSync(new URL('../fixtures/photo-import-reference.png', import.meta.url));
+    assert.equal((await requestJson(base, `/api/bottles/${bottle.id}/photos`, 'POST', {
+      image: `data:image/png;base64,${png.toString('base64')}`,
+    })).status, 201);
+    await open({query: `?bottling=${bottling.id}`});
+    const selector = '.detail-summary-photo .hero-photo-open img';
+    const image = page.locator(selector);
+    await page.waitForFunction(selector => {
+      const image = document.querySelector(selector);
+      return image?.complete && image.naturalWidth > 0;
+    }, selector);
+    for (const width of [1366, 390]) {
+      await page.setViewportSize({width, height: 900});
+      let release;
+      const hold = new Promise(resolve => {release = resolve;});
+      const marker = `cover-geometry-${width}`;
+      await page.route(url => url.searchParams.has(marker), async route => {
+        await hold;
+        await route.fulfill({status: 200, contentType: 'image/png', body: png, headers: {'Access-Control-Allow-Origin': '*'}});
+      });
+      const geometry = () => page.evaluate(() => {
+        const cover = document.querySelector('.detail-summary-photo .hero-photo').getBoundingClientRect();
+        const summary = document.querySelector('.detail-summary-grid').getBoundingClientRect();
+        const card = document.querySelector('.bottle-entry').getBoundingClientRect();
+        return {coverHeight: cover.height, summaryHeight: summary.height, cardY: card.top + window.scrollY};
+      });
+      try {
+        const before = await geometry();
+        await image.evaluate((element, marker) => {
+          const url = new URL(element.src);
+          url.searchParams.set(marker, '1');
+          element.src = url.href;
+        }, marker);
+        await page.locator(`${selector}[data-photo-loading]`).waitFor();
+        assert.deepEqual(await geometry(), before, 'pending cover must not shift the summary or the physical bottles');
+        release();
+        await page.waitForFunction(selector => {
+          const image = document.querySelector(selector);
+          return image?.complete && image.naturalWidth > 0 && !image.hasAttribute('data-photo-loading');
+        }, selector);
+        assert.deepEqual(await geometry(), before, 'decoded cover must retain the reserved frame');
+      } finally {release();}
+    }
+  });
+});

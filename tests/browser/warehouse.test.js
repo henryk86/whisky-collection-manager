@@ -1479,7 +1479,8 @@ test(
         for (const [destination] of [['analysis'], ['warehouse']]) {
           await page.locator('header [data-act="toggle-menu"]').click();
           await page.locator(`#site-drawer [data-act="goto-${destination}"]`).click();
-          const dimensions = await page.locator('.analytics-page').evaluate(element => {
+          const target = destination === 'warehouse' ? '.warehouse-page' : '.analytics-page:not(.warehouse-page)';
+          const dimensions = await page.locator(`main:not([inert]) ${target}`).evaluate(element => {
             const main = element.closest('main');
             const mainStyle = getComputedStyle(main);
             const bounds = main.getBoundingClientRect();

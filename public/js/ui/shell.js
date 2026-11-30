@@ -18,6 +18,28 @@ const renderTemplate = await loadTemplates('components/shell.html');
  */
 export function createShell({root, state, applyTheme, renderModal, mountContent = replaceContent}) {
   let displayedRoute = null;
+  let displayedAuth = null;
+  let displayedVersion = null;
+
+  /**
+   * Builds the shared drawer links for the committed route.
+   * @return {import("./render-plan.js").RenderContent} Localized navigation links.
+   */
+  function navigationLinks() {
+    return composeMarkup(MAIN_PAGES.map(item => renderTemplate('a', {
+      url: item.url,
+      action: item.action,
+      homeAttributes: item.id === state.page || (item.id === 'home' && state.page === 'detail') ||
+        (item.id === 'tastings-home' && ['tastings', 'tasting', 'external-tasting', 'tasting-flight'].includes(state.page)) ? {"aria-current": "page"} : {},
+      navClass: item.navClass || '',
+      viewBox: item.viewBox || '0 0 24 24',
+      filled: item.filled ? 'currentColor' : 'none',
+      stroke: item.filled ? 'none' : 'currentColor',
+      icon: item.icon,
+      label: item.label,
+    })));
+  }
+
   /**
    * Mounts a new route or reconciles the existing main content.
    *
@@ -26,8 +48,8 @@ export function createShell({root, state, applyTheme, renderModal, mountContent 
   function shell(content) {
     // Data updates must not tear down the header, page scroll container and
     // modal host. Rebuilding #app briefly sends long pages to the top,
-    // especially after deleting a photo or attachment. Only actual route
-    // changes require a full shell; they scroll to the top in navigation.
+    // especially after deleting a photo or attachment. A route change
+    // replaces the page, not the shared controls of the same session.
     const route = [
       state.page,
       state.selected,
@@ -36,7 +58,8 @@ export function createShell({root, state, applyTheme, renderModal, mountContent 
       state.auth?.user?.id || 'guest',
     ].join('::');
     const main = root.querySelector?.(':scope > main');
-    if (main && displayedRoute === route) {
+    const sameShell = main && displayedAuth === state.auth && displayedVersion === state.version;
+    if (sameShell && displayedRoute === route) {
       const scrollY = typeof window !== 'undefined' ? window.scrollY : null;
       const next = materialize(content, root.ownerDocument, main);
       // All routes share one reconciler. Interactive widgets mark their
@@ -52,23 +75,24 @@ export function createShell({root, state, applyTheme, renderModal, mountContent 
       return;
     }
     displayedRoute = route;
+    const nav = root.querySelector?.('#site-drawer .site-nav');
+    if (sameShell && nav) {
+      // A user may reopen the drawer while a route is loading. Keep its
+      // controls and focus alive, and update the active link in place.
+      main.replaceChildren(materialize(content, root.ownerDocument, main));
+      reconcileChildren(nav, materialize(navigationLinks(), root.ownerDocument, nav));
+      applyTheme();
+      if (state.modal) renderModal();
+      return;
+    }
+    displayedAuth = state.auth;
+    displayedVersion = state.version;
     mountContent(root, renderTemplate('back', {
       themeMoonIcon: themeMoonIcon,
       inventoryScanIcon: inventoryScanIcon,
       newBottlingIcon: newBottlingIcon,
       closeIcon: closeIcon,
-      navigationLinks: composeMarkup(MAIN_PAGES.map(item => renderTemplate('a', {
-        url: item.url,
-        action: item.action,
-        homeAttributes: item.id === state.page || (item.id === 'home' && state.page === 'detail') ||
-          (item.id === 'tastings-home' && ['tastings', 'tasting', 'external-tasting', 'tasting-flight'].includes(state.page)) ? {"aria-current": "page"} : {},
-        navClass: item.navClass || '',
-        viewBox: item.viewBox || '0 0 24 24',
-        filled: item.filled ? 'currentColor' : 'none',
-        stroke: item.filled ? 'none' : 'currentColor',
-        icon: item.icon,
-        label: item.label,
-      }))),
+      navigationLinks: navigationLinks(),
       muted: state.auth?.user ? renderTemplate('muted', {
         username: state.auth.user.username,
         authOpenChangeButton: actionButton({
