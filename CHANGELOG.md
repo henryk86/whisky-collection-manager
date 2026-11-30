@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.19.4 - 2026-11-30
+
+- test: synchronize asynchronous browser navigation and dialogs
+- test: await asynchronous collection navigation and mode restoration
+- test: await asynchronous warehouse finder navigation
+- fix: resolve asynchronous browser regressions and unnecessary flight resource loading
+- perf: introduce route-specific data projections and startup budgets
+- fix: use design system loading state for page navigation
+- fix: synchronize nested warehouse dialogs after mutations
+- fix: remove empty photo slot and correct bulk assignment labels
+- fix: refresh bottle preview after warehouse relocation
+- perf: introduce lazy feature loading and targeted detail resources
+
 ## 1.19.3 - 2026-11-30
 
 - fix: use shared full-page capture harness for visual comparisons
