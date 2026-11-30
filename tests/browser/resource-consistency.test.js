@@ -91,3 +91,33 @@ test('browser: a pending route cannot replace the optional sign-in form or its d
     } finally {await page.evaluate(() => window.__authRouteTest.release());}
   });
 });
+
+test('browser: field review preserves the local draft and incorporates independent remote changes', async () => {
+  await session(async ({page, base, open}) => {
+    const created = await requestJson(base, '/api/bottlings', 'POST', {name: 'Conflict merge', abv: 46, firstBottle: {inventoryNumber: '000302'}});
+    assert.equal(created.status, 201);
+    const {bottling} = created.data;
+    await open();
+    const card = page.locator(`.whisky-card[data-id="${bottling.id}"]`);
+    await card.click();
+    await page.locator('[data-act="edit-bottling"]').click();
+    const form = page.locator('#bottling-form');
+    await form.locator('[name="name"]').fill('Local name');
+    await form.locator('[name="subtitle"]').fill('Local subtitle');
+    assert.equal((await requestJson(base, `/api/bottlings/${bottling.id}`, 'PATCH', {name: 'Remote name', abv: 48})).status, 200);
+    await form.locator('[type="submit"]').click();
+    await form.locator('[data-edit-resolution]').waitFor();
+    await form.locator('[data-edit-choice="name"]').selectOption('draft');
+    await form.locator('[data-apply-edit-resolution]').click();
+    assert.equal(await form.locator('[name="name"]').inputValue(), 'Local name');
+    assert.equal(await form.locator('[name="subtitle"]').inputValue(), 'Local subtitle');
+    assert.equal(await form.locator('[name="abv"]').inputValue(), '48');
+    assert.equal((await requestJson(base, `/api/bottlings/${bottling.id}`)).data.bottling.name, 'Remote name', 'review itself does not write');
+    await form.locator('[type="submit"]').click();
+    await form.waitFor({state: 'detached'});
+    const record = (await requestJson(base, `/api/bottlings/${bottling.id}`)).data.bottling;
+    assert.equal(record.name, 'Local name');
+    assert.equal(record.subtitle, 'Local subtitle');
+    assert.equal(record.abv, 48);
+  });
+});

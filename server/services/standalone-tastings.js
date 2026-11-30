@@ -1,3 +1,4 @@
+import {requireEditRevision, editableRecord} from '../domain/edit-revision.js';
 /** CRUD for a single tasting of a whisky outside the collection. */
 import {read, change} from '../storage/collection-store.js';
 import {externalTastingMetadata} from '../domain/bottling-metadata.js';
@@ -72,11 +73,13 @@ export function create(input) {
  *
  * @param {string} id Identifier used to select the relevant record.
  * @param {*} input Input to process.
+ * @param {string=} expected Optional validator captured when editing began.
  * @return {!Promise<*>} Updated standalone tasting record.
  */
-export function update(id, input) {
+export function update(id, input, expected) {
   return change(collection => {
     const record = find(collection, id);
+    requireEditRevision(record, expected);
     Object.assign(record, clean(input, record), {updatedAt: now()});
     return externalTastingMetadata(record);
   });

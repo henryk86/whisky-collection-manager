@@ -1,4 +1,5 @@
 import test from 'node:test';
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {startTestServer, requestJson} from '../helpers/server.js';
 
@@ -90,5 +91,79 @@ test('conditional bottling and bottle writes reject stale editors atomically wit
     assert.equal(actual.bottles[0].comment, 'Saved by other device');
     assert.notEqual(actual.editRevision, original.editRevision);
     assert.notEqual(actual.bottles[0].editRevision, bottleTag);
+  } finally {await ctx.stop();}
+});
+
+
+test('photo changes do not invalidate independent metadata edits', async () => {
+  const ctx = await startTestServer();
+  try {
+    const {base} = ctx;
+    const {bottling, bottle} = await create(base, 'Independent photo', '000204');
+    const url = `/api/bottlings/${bottling.id}`;
+    const initial = (await requestJson(base, url)).data.bottling;
+    const png = fs.readFileSync(new URL('../fixtures/photo-import-reference.png', import.meta.url));
+    const upload = await requestJson(base, `/api/bottles/${bottle.id}/photos`, 'POST', {image: `data:image/png;base64,${png.toString('base64')}`});
+    assert.equal(upload.status, 201);
+    const updated = (await requestJson(base, url)).data.bottling;
+    assert.equal(updated.editRevision, initial.editRevision);
+    assert.equal(updated.bottles[0].editRevision, initial.bottles[0].editRevision);
+    assert.equal((await patch(base, `/api/bottles/${bottle.id}`, initial.bottles[0].editRevision, {comment: 'Independent edit'})).status, 200);
+    assert.equal((await patch(base, `/api/bottles/${bottle.id}`, initial.bottles[0].editRevision, {comment: 'Stale'})).status, 412);
+  } finally {await ctx.stop();}
+});
+
+test('tastings, flights, settings and catalog edits reject stale validators', async () => {
+  const ctx = await startTestServer();
+  try {
+    const {base} = ctx;
+    const {bottling} = await create(base, 'Tasting revision', '000205');
+    const root = `/api/bottlings/${bottling.id}/tastings`;
+    const owned = await requestJson(base, root, 'POST', {tastedOn: '2026-11-30', rating: 80});
+    assert.equal(owned.status, 201);
+    const external = await requestJson(base, '/api/external-tastings', 'POST', {bottling: {name: 'External revision'}, tastedOn: '2026-11-30', rating: 80});
+    assert.equal(external.status, 201);
+    const flight = await requestJson(base, '/api/tasting-flights', 'POST', {name: 'Flight revision', date: '2026-11-30'});
+    assert.equal(flight.status, 201);
+    const settings = (await requestJson(base, '/api/collection/settings')).data;
+    const distillery = settings.distilleries[0];
+    for (const [url, first, second] of [
+      [`${root}/${owned.data.id}`, {rating: 81}, {rating: 82}],
+      [`/api/external-tastings/${external.data.id}`, {rating: 81}, {rating: 82}],
+      [`/api/tasting-flights/${flight.data.id}`, {name: 'Updated flight'}, {name: 'Stale flight'}],
+      [`/api/distilleries/${distillery.id}`, {name: 'Updated catalog entry'}, {name: 'Stale catalog entry'}],
+    ]) {
+      const current = (await requestJson(base, url)).data;
+      assert.match(current.editRevision, /^"[a-f0-9]{64}"$/, url);
+      assert.equal((await patch(base, url, current.editRevision, first)).status, 200, url);
+      const stale = await patch(base, url, current.editRevision, second);
+      assert.equal(stale.status, 412, url);
+      assert.equal((await stale.json()).errorCode, 'api.errors.editConflict');
+    }
+    assert.equal((await patch(base, '/api/settings', settings.settings.editRevision, {establishedYear: 2016})).status, 200);
+    assert.equal((await patch(base, '/api/settings', settings.settings.editRevision, {establishedYear: 2015})).status, 412);
+  } finally {await ctx.stop();}
+});
+
+test('room, furniture and shelf updates validate the captured record revision atomically', async () => {
+  const ctx = await startTestServer();
+  try {
+    const {base} = ctx;
+    const roomInput = {name: 'Room', width: 5, height: 4};
+    const room = (await requestJson(base, '/api/warehouse/rooms', 'POST', roomInput)).data;
+    const furnitureInput = {name: 'Cabinet', type: 'schrank', x: .5, y: .4, width: 1.6, depth: .5, rotation: 0, elevation: 0, itemHeight: 2};
+    const furniture = (await requestJson(base, `/api/warehouse/rooms/${room.id}/furniture`, 'POST', furnitureInput)).data;
+    const shelfInput = {name: 'Shelf', capacity: 5, front: 'open', heightCm: 60};
+    const shelf = (await requestJson(base, `/api/warehouse/furniture/${furniture.id}/shelves`, 'POST', shelfInput)).data;
+    const current = (await requestJson(base, '/api/warehouse')).data.rooms[0];
+    for (const [url, record, input] of [
+      [`/api/warehouse/rooms/${room.id}`, current, roomInput],
+      [`/api/warehouse/furniture/${furniture.id}`, current.furniture[0], furnitureInput],
+      [`/api/warehouse/shelves/${shelf.id}`, current.furniture[0].shelves[0], shelfInput],
+    ]) {
+      assert.match(record.editRevision, /^"[a-f0-9]{64}"$/, url);
+      assert.equal((await patch(base, url, record.editRevision, {...input, name: 'Updated'})).status, 200, url);
+      assert.equal((await patch(base, url, record.editRevision, {...input, name: 'Stale'})).status, 412, url);
+    }
   } finally {await ctx.stop();}
 });

@@ -454,7 +454,9 @@ test(
       const stored = path.join(ctx.dir, 'data/collection.json');
       const warehouse = path.join(ctx.dir, 'data/warehouse.json');
       const warehouseBefore = fs.readFileSync(warehouse);
-      const before = (await api(ctx.base, '/api/collection')).data;
+      // The legacy disk fixture must contain canonical fields, not response-only validators.
+      const {canonicalCollectionInput} = await import('../../server/domain/bottling-metadata.js');
+      const before = canonicalCollectionInput((await api(ctx.base, '/api/collection')).data);
       before.schemaVersion = 5;
       const original = Buffer.from(JSON.stringify(before, null, 2) + '\n');
       removeSeparateCollectionFiles(path.dirname(stored));

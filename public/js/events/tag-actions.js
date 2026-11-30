@@ -1,4 +1,4 @@
-import {request} from '../api.js';
+import {request, editCondition} from '../api.js';
 import {t} from '../i18n/index.js';
 import {toast} from '../ui/notifications.js';
 import {openTagPicker, openTagRename} from '../ui/tags.js';
@@ -26,6 +26,7 @@ export function createTagActions({state, modal, action}) {
     const bottling = physical ? owner?.bottling : state.collection.bottlings.find(item => item.id === id);
     const record = physical ? owner?.bottle : bottling;
     if (!record || !bottling || pending.has(key)) return;
+    const revision = record.editRevision;
     const name = bottling.fullName || bottling.name;
     const inventory = physical ? record.inventoryNumber ? `#${record.inventoryNumber}` : t('imports.bottles.noInventoryNumber') : '';
     const context = [t(physical ? 'tags.bottle' : 'tags.bottling'), name, inventory].filter(Boolean).join(' · ');
@@ -39,7 +40,7 @@ export function createTagActions({state, modal, action}) {
         if (pending.has(key)) return false;
         pending.add(key);
         try {
-          const result = await action(() => request(`/api/${kind}/${encodeURIComponent(id)}`, {method: 'PATCH', body: JSON.stringify({tags})}), {scope: 'collection'});
+          const result = await action(() => request(`/api/${kind}/${encodeURIComponent(id)}`, {method: 'PATCH', headers: editCondition(revision), body: JSON.stringify({tags})}), {scope: 'collection'});
           if (result.ok && !result.refreshError) toast(t('tags.saved'));
           return result.ok;
         } finally {pending.delete(key);}

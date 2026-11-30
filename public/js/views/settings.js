@@ -63,6 +63,7 @@ export function createSettingsView(state, auth = {
       collectionHeading: headingTitle({title: t('settings.collection.title')}),
       fullYear: new Date().getFullYear(),
       establishedYear,
+      editRevision: preferences?.editRevision || '',
       photoHeading: headingTitle({title: t('settings.photoAutomation.title')}),
       photoMaxSide: preferences?.photoMaxSide ?? '',
       photoDisplayMaxSide: preferences?.photoDisplayMaxSide ?? DEFAULT_PHOTO_DISPLAY_MAX_SIDE,

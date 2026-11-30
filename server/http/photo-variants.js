@@ -5,7 +5,9 @@ import {execFile} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {imageSignatureMatches} from '../storage/photos.js';
-import {readPhotoDisplayMaxSide} from '../storage/collection-store.js';
+import {displayPhotoPath} from '../../shared/photo-images.js';
+import {readWarehouse, warehouseETag} from '../storage/warehouse-store.js';
+import {read, readPhotoDisplayMaxSide, collectionETag} from '../storage/collection-store.js';
 import {IMAGE_DIR, PHOTO_CACHE_DIR} from '../storage/paths.js';
 import {createPhotoDiskCache} from './photo-disk-cache.js';
 import {createPhotoWorkQueue} from './photo-work-queue.js';
@@ -233,21 +235,46 @@ let warmAll = false;
 const warmOwners = new Set();
 
 /**
- * Traverses regular image files without following aliases. Stop at the
- * prewarm quota; a restart never churns through an over-capacity cache.
- * @param {string} directory Canonical image directory or descendant.
- * @param {VariantKind} kind Thumbnail pass precedes the display pass.
- * @return {Promise<void>} Completion of the bounded low-priority traversal.
+ * Selects currently displayed, referenced photos only; never scans orphan files.
+ * @param {import('../../shared/types.js').Collection} collection Current collection.
+ * @param {!Object} warehouse Current warehouse layout.
+ * @param {Set<string>|null=} owners Optional restricted set of owner IDs.
+ * @return {string[]} Unique relative image paths, restricted to their owner directory.
  */
-async function warmDirectory(directory, kind) {
-  if (!await disk.hasWarmCapacity() || !(await fs.lstat(directory)).isDirectory()) return;
-  const entries = await fs.opendir(directory);
-  for await (const entry of entries) {
+export function referencedPhotoPaths(collection, warehouse, owners = null) {
+  const records = [...collection.bottlings.flatMap(b => b.bottles), ...warehouse.rooms.flatMap(room => room.furniture)];
+  const paths = new Set();
+  for (const owner of records) {
+    if (owners && !owners.has(owner.id)) continue;
+    for (const photo of owner.photos || []) {
+      const relative = displayPhotoPath(photo);
+      if (/^images\/[\w-]+\/[\w.-]+\.(?:jpg|jpeg|png|webp)$/i.test(relative) && relative.split('/')[1] === owner.id) paths.add(relative);
+    }
+  }
+  return [...paths];
+}
+
+/**
+ * Warms only currently referenced image paths with the existing low priority quota.
+ * @param {Set<string>|null} owners Owner filter or null for all.
+ * @param {VariantKind} kind Requested variant.
+ * @return {Promise<void>} Completion of bounded preparation.
+ */
+async function warmReferences(owners, kind) {
+  let revision = `${collectionETag()}:${warehouseETag()}`;
+  const initial = referencedPhotoPaths(read(), readWarehouse(), owners);
+  let current = new Set(initial);
+  for (const relative of initial) {
     if (!await disk.hasWarmCapacity()) break;
-    const file = path.join(directory, entry.name);
-    if (entry.isDirectory()) {await warmDirectory(file, kind).catch(() => {}); continue;}
-    if (!entry.isFile() || !/\.(?:jpg|jpeg|png|webp)$/i.test(entry.name)) continue;
     while (queue.size) await delay(250, undefined, {ref: false});
+    const file = path.join(IMAGE_DIR, ...relative.split('/').slice(1));
+    // Do not process a photo removed or superseded since the pass began.
+    const next = `${collectionETag()}:${warehouseETag()}`;
+    if (next !== revision) {
+      revision = next;
+      current = new Set(referencedPhotoPaths(read(), readWarehouse(), owners));
+    }
+    if (!current.has(relative) || !(await fs.lstat(path.dirname(file)).catch(() => null))?.isDirectory()) continue;
     await getPhotoVariant(file, kind, true).catch(() => null);
     await delay(50, undefined, {ref: false});
   }
@@ -265,15 +292,12 @@ export function schedulePhotoPrewarm(owner) {
   warmTimer = setTimeout(async () => {
     warmTimer = null;
     warming = true;
-    const directories = warmAll ? [IMAGE_DIR] : [...warmOwners].map(id => path.join(IMAGE_DIR, id));
+    const owners = warmAll ? null : new Set(warmOwners);
     warmAll = false;
     warmOwners.clear();
     try {
       if (await photoConverter()) for (const kind of /** @type {const} */ (['thumb', 'display'])) {
-        for (const directory of directories) {
-          if (!await disk.hasWarmCapacity()) break;
-          await warmDirectory(directory, kind).catch(() => {});
-        }
+        await warmReferences(owners, kind).catch(() => {});
       }
     } finally {
       warming = false;

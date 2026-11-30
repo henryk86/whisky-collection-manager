@@ -61,13 +61,15 @@ export function createWarehouseFormController({w, currentRoom, selectedFurniture
    */
   function openForm(kind, id, {replaceCurrent = false} = {}) {
     const data = w();
-    let endpoint = '', method = 'POST', title = '';
+    let endpoint = '', method = 'POST', title = '', revision = '';
+    let bulkRevisions = null;
     /** @type {import('../ui/render-plan.js').RenderPlan|string} */
     let fields = '';
     /** @type {import('../ui/render-plan.js').RenderPlan|string} */
     let shelfNavigation = '';
     if (kind === 'room') {
       const item = data.rooms.find(r => r.id === id);
+      revision = item?.editRevision || '';
       title = item ? t("warehouse.rooms.edit") : t("warehouse.rooms.create");
       endpoint = item ? `/api/warehouse/rooms/${item.id}` : '/api/warehouse/rooms'; method = item ? 'PATCH' : 'POST';
       fields = composeMarkup(
@@ -80,6 +82,7 @@ export function createWarehouseFormController({w, currentRoom, selectedFurniture
       const room = found?.room || currentRoom();
       if (!room) return toast(t("warehouse.empty.createRoomFirst"), true);
       const item = found?.furniture;
+      revision = item?.editRevision || '';
       title = item ? t("warehouse.furniture.edit") : t("warehouse.furniture.add");
       endpoint = item ? `/api/warehouse/furniture/${item.id}` : `/api/warehouse/rooms/${room.id}/furniture`; method = item ? 'PATCH' : 'POST';
       fields = composeMarkup(field('name', t("warehouse.fields.name"), item?.name || t("warehouse.furniture.defaultShelfName")), choices('type', t("warehouse.fields.furnitureType"), typeChoices(), item?.type || 'regal'), field('x', t("warehouse.fields.positionXMeters"), item?.x ?? 0, 'number', {step: '0.01', min: '0'}), field('y', t("warehouse.fields.positionYMeters"), item?.y ?? 0, 'number', {step: '0.01', min: '0'}), field('width', t("warehouse.fields.widthMetersShort"), item?.width ?? 1, 'number', {min: '0.2', step: '0.01'}), field('depth', t("warehouse.fields.depthMetersShort"), item?.depth ?? 0.5, 'number', {min: '0.2', step: '0.01'}), choices(
@@ -137,6 +140,7 @@ export function createWarehouseFormController({w, currentRoom, selectedFurniture
     } else if (kind === 'furniture-bulk') {
       const room = currentRoom();
       const ids = selectedFurniture(room);
+      bulkRevisions = Object.fromEntries(ids.map(id => [id, room.furniture.find(f => f.id === id)?.editRevision]));
       if (!ids.length) return toast(t("warehouse.validation.selectFurnitureFirst"), true);
       title = t("warehouse.bulk.editTitle", {count: ids.length});
       endpoint = '/api/warehouse/furniture/bulk'; method = 'PATCH';
@@ -224,6 +228,7 @@ export function createWarehouseFormController({w, currentRoom, selectedFurniture
       for (const room of data.rooms) for (const furniture of room.furniture)
         for (const shelf of furniture.shelves) if (shelf.id === id) found = {shelf, furniture};
       const item = found?.shelf;
+      revision = item?.editRevision || '';
       const furnitureId = found?.furniture?.id || id;
       if (item) {
         const order = found.furniture.shelves.slice().reverse();
@@ -337,7 +342,11 @@ export function createWarehouseFormController({w, currentRoom, selectedFurniture
       ['assign', 'assign-bulk'].includes(kind) ? 'assignment' : ''
     );
     const formElement = /** @type {HTMLFormElement} */ (document.querySelector('#warehouse-form'));
-    if (formElement?.tagName === 'FORM') formElement.dataset.initialValues = JSON.stringify([...new FormData(formElement).entries()]);
+    if (formElement?.tagName === 'FORM') {
+      formElement.dataset.initialValues = JSON.stringify([...new FormData(formElement).entries()]);
+      if (revision) formElement.dataset.editRevision = revision;
+      if (bulkRevisions) formElement.dataset.editRevisions = JSON.stringify(bulkRevisions);
+    }
     if (kind === 'assign' || kind === 'assign-bulk') mountWarehouseAssignment(
       document.querySelector('#warehouse-form'),
       data,

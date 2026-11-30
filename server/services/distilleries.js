@@ -1,4 +1,5 @@
-import {change} from '../storage/collection-store.js';
+import {requireEditRevision, editableRecord} from '../domain/edit-revision.js';
+import {change, readDistilleryRecord} from '../storage/collection-store.js';
 import {requireField} from '../domain/validation.js';
 import {uid} from '../domain/collection.js';
 import {fail} from '../domain/errors.js';
@@ -68,23 +69,36 @@ export function createDistillery(input) {
 }
 
 /**
+ * Reads a single catalog entry with its current editing validator.
+ * @param {string} id Distillery identifier.
+ * @return {import('../../shared/types.js').Distillery} Current editable entry.
+ */
+export function getDistillery(id) {
+  const record = readDistilleryRecord(id);
+  if (!record) throw fail('Distillery not found', 404, 'api.errors.distilleryNotFound');
+  return editableRecord(record);
+}
+
+/**
  * Updates the name, status and supplied location of an existing distillery.
  *
  * @param {string} id Identifier used to select the relevant record.
  * @param {*} input Input to process.
+ * @param {string=} expected Optional validator captured when editing began.
  * @return {Promise<import('../../shared/types.js').Distillery>} Updated distillery after the collection change is persisted.
  */
-export function updateDistillery(id, input) {
+export function updateDistillery(id, input, expected) {
   return change(collection => {
     const distillery = collection.distilleries.find(entry => entry.id === id);
     if (!distillery) {
       throw fail('Destillerie nicht gefunden', 404, "api.errors.distilleryNotFound");
     }
+    requireEditRevision(distillery, expected);
     distillery.name = uniqueName(collection, input.name, id);
     if (Object.hasOwn(input, 'status')) distillery.status = validStatus(input.status);
     if (Object.hasOwn(input, 'latitude') || Object.hasOwn(input, 'longitude')) {
       Object.assign(distillery, locationFromInput(input));
     }
-    return distillery;
+    return editableRecord(distillery);
   });
 }

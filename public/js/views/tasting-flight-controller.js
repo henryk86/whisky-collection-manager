@@ -7,7 +7,7 @@ import {helpIconButton, sectionHeader, headingTitle} from '../ui/headers.js';
 import {t} from '../i18n/index.js';
 
 import {formatDate, displayImageUrl} from '../ui/format.js';
-import {request} from '../api.js';
+import {request, editCondition} from '../api.js';
 import {toast} from '../ui/notifications.js';
 
 import {
@@ -34,6 +34,7 @@ const renderTemplate = await loadTemplates('tastings/tastings.html');
 export function createTastingFlightController({state, selectors, shell, navigate, refresh, showModal, closeModal, confirmModal, presentation, resetEditor, mountContent = replaceContent, mountAppend = appendContent}) {
   const {backLink, pageTitle, tastingListGlasses, tastingRating} = presentation;
   let flightEditing = false;
+  let flightEditRevision;
 
   let flightAdding = false;
 
@@ -424,7 +425,7 @@ export function createTastingFlightController({state, selectors, shell, navigate
     try {
       await request(
         `/api/tasting-flights/${encodeURIComponent(current.id)}`,
-        {method: 'PATCH', body: JSON.stringify({planItems: items})}
+        {method: 'PATCH', body: JSON.stringify({planItems: items}), headers: editCondition(current.editRevision)}
       ); await refresh('collection');
     }
     catch (error) {toast(error.message, true);}
@@ -472,7 +473,7 @@ export function createTastingFlightController({state, selectors, shell, navigate
     try {
       await request(
         `/api/tasting-flights/${encodeURIComponent(current.id)}`,
-        {method: 'PATCH', body: JSON.stringify({phase: target})}
+        {method: 'PATCH', body: JSON.stringify({phase: target}), headers: editCondition(current.editRevision)}
       ); await refresh('collection');
     }
     catch (error) {toast(error.message, true);}
@@ -689,7 +690,11 @@ export function createTastingFlightController({state, selectors, shell, navigate
    *
    * @param {boolean} editing Whether to enter or leave flight-edit mode.
    */
-  function toggleFlightEdit(editing) {flightEditing = editing; flight();}
+  function toggleFlightEdit(editing) {
+    if (editing) flightEditRevision = state.collection?.tastingFlights?.find(f => f.id === state.selected)?.editRevision;
+    flightEditing = editing;
+    flight();
+  }
 
   /**
    * Toggles the flight member chooser and redraws the flight.
@@ -709,7 +714,7 @@ export function createTastingFlightController({state, selectors, shell, navigate
       await request(
         `/api/tasting-flights/${encodeURIComponent(state.selected)}`,
         {
-          method: 'PATCH',
+          method: 'PATCH', headers: editCondition(flightEditRevision),
           body: JSON.stringify({name: name.value, date: date.value, notes}),
         }
       );
@@ -728,7 +733,7 @@ export function createTastingFlightController({state, selectors, shell, navigate
     try {
       await request(
         `/api/tasting-flights/${encodeURIComponent(state.selected)}/tastings`,
-        {method: 'PUT', body: JSON.stringify({tastingIds: ids})}
+        {method: 'PUT', body: JSON.stringify({tastingIds: ids}), headers: editCondition(state.collection?.tastingFlights?.find(f => f.id === state.selected)?.editRevision)}
       );
       await refresh('collection');
     } catch (error) {toast(error.message, true);}

@@ -3,7 +3,7 @@ import {fail} from './errors.js';
 
 // Child records and files are edited independently. Editing a bottle does not
 // prevent editing its parent release; changing another release never conflicts.
-const excluded = new Set(['bottles', 'tastings', 'photos', 'files', 'fullName', 'editRevision']);
+const excluded = new Set(['bottles', 'tastings', 'photos', 'files', 'fullName', 'editRevision', 'updatedAt', 'createdAt', 'furniture', 'shelves']);
 
 /**
  * Derives a strong validator of a record's editable metadata. Unlike a clock
@@ -13,6 +13,9 @@ const excluded = new Set(['bottles', 'tastings', 'photos', 'files', 'fullName', 
  */
 export function editRevision(record) {
   const fields = Object.keys(record).filter(key => !excluded.has(key)).sort().map(key => [key, record[key]]);
+  // Furniture range edits address shelves by position. Their membership and
+  // order must not change unnoticed, even though shelf contents are independent.
+  if (Array.isArray(record.shelves)) fields.push(['shelfOrder', record.shelves.map(shelf => shelf.id)]);
   return `"${crypto.createHash('sha256').update(JSON.stringify(fields)).digest('hex')}"`;
 }
 
@@ -29,4 +32,23 @@ export function requireEditRevision(record, expected) {
   if (!expected.split(',').some(value => value.trim() === editRevision(record))) {
     throw fail('Record changed during editing', 412, 'api.errors.editConflict');
   }
+}
+
+/**
+ * Projects an editing validator without mutating persisted data.
+ * @template {object} T
+ * @param {T} record Canonical record.
+ * @return {T & {editRevision: string}} Response record.
+ */
+export function editableRecord(record) {
+  return Object.assign({}, record, {editRevision: editRevision(record)});
+}
+
+/**
+ * Projects room, furniture and compartment validators from the canonical layout.
+ * @param {!Object} data Warehouse document.
+ * @return {!Object} Layout with read-only editing validators.
+ */
+export function editableWarehouse(data) {
+  return {...data, rooms: data.rooms.map(room => ({...editableRecord(room), furniture: room.furniture.map(furniture => ({...editableRecord(furniture), shelves: furniture.shelves.map(editableRecord)}))}))};
 }

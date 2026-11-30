@@ -264,6 +264,17 @@ export function readSettingsProjection() {
 }
 
 /**
+ * Reads one distillery for a conditional metadata editor without cloning inventory.
+ * @param {string} id Distillery identifier.
+ * @return {import('../../shared/types.js').Distillery|undefined} Independent record, when present.
+ */
+export function readDistilleryRecord(id) {
+  loadCurrent();
+  const item = cached.distilleries.find(entry => entry.id === id);
+  return item && structuredClone(item);
+}
+
+/**
  * Reads geographic facts and physical bottle counts without private bottle details.
  * @return {!Object} Independent map projection.
  */

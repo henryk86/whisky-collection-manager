@@ -1,0 +1,26 @@
+<!-- wcm-template:review -->
+<div data-edit-resolution>
+  <p class="hint">{{t:forms.conflict.review}}</p>
+  {{content:rows}}
+  <button type="button" class="btn primary" data-apply-edit-resolution>{{t:forms.conflict.apply}}</button>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:row -->
+<div class="form-field">
+  <strong>{{text:label}}</strong>
+  <span>{{t:forms.conflict.server}}: {{text:server}}</span>
+  <span>{{t:forms.conflict.draft}}: {{text:draft}}</span>
+  {{content:choice}}
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:choice -->
+<label class="form-field">{{t:forms.conflict.choose}}
+  <select data-edit-choice="{{attr:key}}" required>
+    <option value="">{{t:forms.conflict.choose}}</option>
+    <option value="server">{{t:forms.conflict.server}}</option>
+    <option value="draft">{{t:forms.conflict.draft}}</option>
+  </select>
+</label>
+<!-- /wcm-template -->

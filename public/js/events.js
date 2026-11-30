@@ -661,6 +661,8 @@ export function bindEvents(
     }
   });
   root.addEventListener('input', event => {
+    const settingsForm = /** @type {HTMLElement|null} */ (/** @type {Element} */ (event.target).closest?.('#collection-settings-form, #photo-automation-form'));
+    if (settingsForm) settingsForm.dataset.editDirty = 'true';
     handleFlavorRange(event);
     if (/** @type {Element} */ (event.target).matches?.('[data-flavor-detail] [data-tasting-score]'))
       tastingsView.previewRating();

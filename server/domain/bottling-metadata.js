@@ -1,5 +1,5 @@
 /** Derived response metadata; never part of persisted collection records. */
-import {editRevision} from './edit-revision.js';
+import {editRevision, editableRecord} from './edit-revision.js';
 
 /**
  * Adds the complete release label without altering the canonical input fields.
@@ -18,7 +18,7 @@ export function bottlingMetadata(bottling) {
  */
 export function editableBottlingMetadata(bottling) {
   return {...bottlingMetadata(bottling), editRevision: editRevision(bottling),
-    bottles: bottling.bottles.map(bottle => ({...bottle, editRevision: editRevision(bottle)}))};
+    bottles: bottling.bottles.map(editableRecord), tastings: (bottling.tastings || []).map(editableRecord)};
 }
 
 /**
@@ -27,7 +27,7 @@ export function editableBottlingMetadata(bottling) {
  * @return {import('../../shared/types.js').StandaloneTasting} Response with derived release name.
  */
 export function externalTastingMetadata(record) {
-  return {...record, bottling: bottlingMetadata(record.bottling)};
+  return {...editableRecord(record), bottling: bottlingMetadata(record.bottling)};
 }
 
 /**
@@ -40,6 +40,8 @@ export function collectionMetadata(collection) {
     ...collection,
     bottlings: collection.bottlings.map(editableBottlingMetadata),
     externalTastings: collection.externalTastings.map(externalTastingMetadata),
+    tastingFlights: collection.tastingFlights.map(editableRecord),
+    settings: collection.settings && editableRecord(collection.settings),
   };
 }
 
@@ -55,6 +57,9 @@ export function canonicalCollectionInput(source) {
       if (bottling && typeof bottling === 'object') {
         delete bottling.fullName;
         delete bottling.editRevision;
+        if (Array.isArray(bottling.tastings)) for (const tasting of bottling.tastings) {
+          if (tasting && typeof tasting === 'object') delete tasting.editRevision;
+        }
         if (Array.isArray(bottling.bottles)) for (const bottle of bottling.bottles) {
           if (bottle && typeof bottle === 'object') delete bottle.editRevision;
         }
@@ -63,8 +68,15 @@ export function canonicalCollectionInput(source) {
   }
   if (Array.isArray(collection?.externalTastings)) {
     for (const record of collection.externalTastings) {
+      if (record && typeof record === 'object') delete record.editRevision;
       if (record?.bottling && typeof record.bottling === 'object') delete record.bottling.fullName;
     }
   }
+  for (const key of ['tastingFlights', 'distilleries']) {
+    if (Array.isArray(collection?.[key])) for (const record of collection[key]) {
+      if (record && typeof record === 'object') delete record.editRevision;
+    }
+  }
+  if (collection?.settings && typeof collection.settings === 'object') delete collection.settings.editRevision;
   return collection;
 }

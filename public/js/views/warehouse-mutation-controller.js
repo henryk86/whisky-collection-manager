@@ -2,7 +2,7 @@
 
 import {t} from '../i18n/index.js';
 import {toast} from '../ui/notifications.js';
-import {request} from '../api.js';
+import {request, editCondition} from '../api.js';
 
 import {assignmentPayload, bulkAssignmentPayload, approveShelfCapacityIncrease} from '../ui/warehouse-assignment.js';
 
@@ -62,7 +62,7 @@ export function createWarehouseMutationController({w, modal, selectedFurniture, 
       const ids = selectedFurniture(currentRoom());
       if (!ids.length) return toast(t("warehouse.selection.noFurniture"), true);
       try {
-        const result = await request('/api/warehouse/furniture/bulk', {method: 'PATCH', body: JSON.stringify({ids, changes})});
+        const result = await request('/api/warehouse/furniture/bulk', {method: 'PATCH', body: JSON.stringify({ids, changes, editRevisions: JSON.parse(form.dataset.editRevisions || '{}')})});
         modal.closeModal();
         await refresh();
         toast(t("warehouse.bulk.editedSuccess", {count: result.count}));
@@ -121,7 +121,7 @@ export function createWarehouseMutationController({w, modal, selectedFurniture, 
     if ('shelfId' in data) data.shelfId = data.shelfId || null;
     if (form.querySelector('[name="withShelves"]')) data.withShelves = /** @type {HTMLInputElement} */ (form.querySelector('[name="withShelves"]')).checked;
     try {
-      const result = await request(form.dataset.endpoint, {method: form.dataset.method, body: JSON.stringify(data)});
+      const result = await request(form.dataset.endpoint, {method: form.dataset.method, body: JSON.stringify(data), ...(form.dataset.method === 'PATCH' ? {headers: editCondition(form.dataset.editRevision)} : {})});
       if (form.dataset.newFurniture === 'true' && result?.id) {
         // Keep the current room-plan tab and select the newly placed unit.
         // Its shelf manager can then be opened from the plan without routing.

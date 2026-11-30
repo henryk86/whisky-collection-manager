@@ -1,3 +1,4 @@
+import {requireEditRevision} from '../domain/edit-revision.js';
 import {validPhotoDisplayMaxSide} from '../../shared/photo-images.js';
 /**
  * Collection-wide preferences are stored in settings.json and its full backups.
@@ -11,9 +12,10 @@ import {normalizeSavedViews} from '../../shared/collection-saved-views.js';
  * Updates settings for settings.
  *
  * @param {*} input Input to process.
+ * @param {string=} expected Optional validator captured when editing began.
  * @return {!Promise<!Object>} Persisted collection settings.
  */
-export async function updateSettings(input) {
+export async function updateSettings(input, expected) {
   assert(
     input !== null && typeof input === 'object' && !Array.isArray(input) &&
       (Object.keys(input).length === 1 && Object.hasOwn(input, 'establishedYear') ||
@@ -35,6 +37,7 @@ export async function updateSettings(input) {
       preferences.photoDisplayMaxSide = input.photoDisplayMaxSide;
     }
     return change(collection => {
+      requireEditRevision(collection.settings || {}, expected);
       collection.settings = {...collection.settings, ...preferences};
       return collection.settings;
     });
@@ -47,6 +50,7 @@ export async function updateSettings(input) {
     "api.errors.foundingYearMustBeBetween1600AndTheCurrentYear"
   );
   return change(collection => {
+    requireEditRevision(collection.settings || {}, expected);
     collection.settings = {...collection.settings, establishedYear: year};
     return collection.settings;
   });
@@ -57,9 +61,10 @@ export async function updateSettings(input) {
  * it.
  *
  * @param {*} input Input to process.
+ * @param {string=} expected Optional validator captured when editing began.
  * @return {!Promise<(undefined|!Object)>} Updated collection settings containing the normalized saved views.
  */
-export async function updateSavedViews(input) {
+export async function updateSavedViews(input, expected) {
   assert(
     input && typeof input === 'object' && !Array.isArray(input) && Object.keys(input).length === 1 && Object.hasOwn(input, 'views'),
     'Ungültige gespeicherte Ansichten',
@@ -72,6 +77,7 @@ export async function updateSavedViews(input) {
     assert(false, 'Ungültige gespeicherte Ansichten', 400, 'api.errors.invalidCollectionSettings');
   }
   return change(collection => {
+    requireEditRevision(collection.settings || {}, expected);
     collection.settings = {...collection.settings, savedViews: views};
     return collection.settings;
   });

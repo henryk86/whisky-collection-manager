@@ -40,6 +40,9 @@ function reconcileNode(current, next) {
     return;
   }
   if (current.isEqualNode(next)) return;
+  // A settings form may be refreshed while its user is editing. Its values
+  // and the validator that belongs to them must remain paired.
+  if (current.tagName === 'FORM' && current.hasAttribute('data-edit-revision') && current.dataset.editDirty === 'true') return;
   if (current.nodeType !== 1) {
     if (current.nodeValue !== next.nodeValue) current.nodeValue = next.nodeValue;
     return;

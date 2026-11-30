@@ -1,9 +1,11 @@
 import {replaceContent} from '../ui/dom-renderer.js';
+import {composeMarkup} from '../ui/render-plan.js';
+import {loadTemplates} from '../ui/templates.js';
 import {t} from '../i18n/index.js';
 import {query} from '../ui/dom.js';
 import {request} from '../api.js';
 import {toast} from '../ui/notifications.js';
-import {formValues} from './forms/values.js';
+import {formValues, compareEditFields, applyEditFields} from './forms/values.js';
 import {startPhotoUploadStatus, uploadPhotos} from './photos.js';
 import {uploadFiles} from './files.js';
 import {bottlingChoiceDialog, bottlingChoiceOptions, matchingBottlings}
@@ -29,6 +31,7 @@ export function createEditors({
   markImageAttached = () => {}
 }) {
   const {findBottle} = selectors;
+  const editBaselines = new WeakMap();
   /**
    * The global New Bottle action can reuse an existing bottling.
    *
@@ -82,6 +85,7 @@ export function createEditors({
     showModal(t("features.bottlings.edit"), bottlingForm(b), true);
     const form = /** @type {HTMLFormElement} */ (query('#bottling-form'));
     if (b.editRevision) form.dataset.editRevision = b.editRevision;
+    editBaselines.set(form, formValues(form));
   }
 
   /**
@@ -127,6 +131,7 @@ export function createEditors({
     const form = /** @type {HTMLFormElement} */ (query('#bottle-form'));
     form.dataset.id = id;
     if (b.editRevision) form.dataset.editRevision = b.editRevision;
+    editBaselines.set(form, formValues(form));
   }
 
   /**
@@ -141,7 +146,7 @@ export function createEditors({
     ev.preventDefault();
     // Set the lock synchronously, before the first await. Duplicated clicks,
     // Enter presses and scripted submit events must all be ignored.
-    if (form.dataset.saving === '1') return;
+    if (form.dataset.saving === '1' || form.querySelector('[data-edit-resolution]')) return;
     form.dataset.saving = '1';
     form.setAttribute('aria-busy', 'true');
     const buttons = [...form.querySelectorAll('button[type="submit"],input[type="submit"]')];
@@ -177,8 +182,9 @@ export function createEditors({
    * Keeps the rejected draft mounted and gives a persistent conflict explanation.
    * @param {HTMLFormElement} form Mounted editor.
    * @param {Error & {status?: number}} error Failed save.
+   * @return {Promise<void>} Completion of current-record comparison, if still available.
    */
-  function showEditConflict(form, error) {
+  async function showEditConflict(form, error) {
     if (!form.dataset.id || ![404, 412].includes(error?.status)) return;
     const notice = /** @type {HTMLElement|null} */ (form.querySelector('[data-edit-conflict]'));
     if (!notice) return;
@@ -186,6 +192,57 @@ export function createEditors({
     notice.hidden = false;
     notice.parentElement.hidden = false;
     notice.focus();
+    if (error.status !== 412 || !editBaselines.has(form)) return;
+    try {
+      const physical = form.id === 'bottle-form';
+      const id = physical ? form.dataset.bottlingId : form.dataset.id;
+      const {bottling} = await request(`/api/bottlings/${encodeURIComponent(id)}`);
+      const record = physical ? bottling.bottles.find(item => item.id === form.dataset.id) : bottling;
+      if (!record?.editRevision || !form.isConnected) return;
+      const holder = document.createElement('div');
+      replaceContent(holder, physical ? bottleForm(record, id) : bottlingForm(record));
+      const latest = formValues(/** @type {HTMLFormElement} */ (holder.querySelector('form')));
+      if (!physical) latest.distilleryIds = record.distilleryIds || [];
+      const renderTemplate = await loadTemplates('forms/edit-conflict.html');
+      if (!form.isConnected) return;
+      const base = editBaselines.get(form);
+      const draft = formValues(form);
+      const {merged, changes} = compareEditFields(base, draft, latest);
+      const wrapper = notice.parentElement;
+      wrapper.querySelector('[data-edit-resolution]')?.remove();
+      const panel = document.createElement('div');
+      replaceContent(panel, renderTemplate('review', {rows: composeMarkup(changes.map(change => {
+        const field = [...form.querySelectorAll('[name]')].find(input => input.getAttribute('name') === change.key);
+        const label = field?.closest('label');
+        const text = label?.firstChild?.textContent?.trim() || change.key;
+        return renderTemplate('row', {label: text, server: String(change.server ?? '–'), draft: String(change.draft ?? '–'),
+          choice: change.conflict ? renderTemplate('choice', {key: change.key}) : ''});
+      }))}));
+      wrapper.append(panel.firstElementChild);
+      wrapper.querySelector('[data-apply-edit-resolution]').addEventListener('click', () => {
+        // If a draft changed while the comparison was open, refresh the review
+        // rather than applying a choice to values the user has not reviewed.
+        if (JSON.stringify(formValues(form)) !== JSON.stringify(draft)) {
+          void showEditConflict(form, error);
+          return;
+        }
+        for (const select of wrapper.querySelectorAll('[data-edit-choice]')) {
+          const choice = /** @type {HTMLSelectElement} */ (select);
+          if (!choice.reportValidity()) return;
+          if (choice.value === 'server') merged[choice.dataset.editChoice] = latest[choice.dataset.editChoice];
+        }
+        if (!applyEditFields(form, merged)) {
+          toast(t('forms.conflict.unavailable'), true);
+          return;
+        }
+        form.dataset.editRevision = record.editRevision;
+        editBaselines.set(form, latest);
+        wrapper.querySelector('[data-edit-resolution]')?.remove();
+        wrapper.hidden = true;
+        notice.hidden = true;
+        toast(t('forms.conflict.ready'));
+      });
+    } catch (failure) {toast(failure.message, true);}
   }
 
   /**
@@ -258,7 +315,7 @@ export function createEditors({
         }
         return {id, importPhotoError, photoAutomationFailures};
       });
-      if (!result.ok) {showEditConflict(form, result.error); return;}
+      if (!result.ok) {await showEditConflict(form, result.error); return;}
       const {id, importPhotoError, photoAutomationFailures} = result.value;
       navigate('detail', id);
       toast(
@@ -323,7 +380,7 @@ export function createEditors({
         }
         return {bottleId, importPhotoError, photoAutomationFailures};
       });
-      if (!result.ok) {showEditConflict(form, result.error); return;}
+      if (!result.ok) {await showEditConflict(form, result.error); return;}
       closeModal();
       const {bottleId, importPhotoError, photoAutomationFailures} = result.value;
       toast(

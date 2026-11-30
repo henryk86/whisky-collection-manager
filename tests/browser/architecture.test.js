@@ -61,8 +61,8 @@ test(
       await open();
       await openSettingsFromMenu(page);
       await openSettingsSection(page, 'general');
-      const prior = await requestJson(base, '/api/settings', 'PATCH', {establishedYear: 2010});
-      assert.equal(prior.status, 200);
+      const prior = await requestJson(base, '/api/bottlings', 'POST', {name: 'Unrelated concurrent release', firstBottle: {inventoryNumber: '000710'}});
+      assert.equal(prior.status, 201);
       const requests = [];
       page.on(
         'request',
@@ -151,3 +151,17 @@ test(
     });
   }
 );
+
+test('browser: a stale settings form cannot overwrite a concurrent edit', async () => {
+  await session(async ({page, open, base}) => {
+    await open();
+    await openSettingsFromMenu(page);
+    await openSettingsSection(page, 'general');
+    await page.locator('#established-year').fill('2016');
+    assert.equal((await requestJson(base, '/api/settings', 'PATCH', {establishedYear: 2010})).status, 200);
+    await page.locator('#collection-settings-form button[type="submit"]').click();
+    await page.locator('.toast.error').waitFor();
+    assert.equal(await page.locator('#established-year').inputValue(), '2016');
+    assert.equal((await requestJson(base, '/api/collection/settings')).data.settings.establishedYear, 2010);
+  });
+});

@@ -1,3 +1,4 @@
+import {requireEditRevision, editableWarehouse} from '../domain/edit-revision.js';
 import {PublishedWriteError} from '../../shared/durable-files.js';
 /**
  * Physical storage locations and individual bottle allocations. No collection
@@ -99,7 +100,7 @@ export function getWarehouse() {
   const known = new Set(bottles.map(b => b.id));
   const assignments = Object.fromEntries(Object.entries(data.assignments).filter(([id]) => known.has(id)));
   return {
-    schemaVersion: data.schemaVersion, rooms: data.rooms, assignments, bottles,
+    schemaVersion: data.schemaVersion, rooms: editableWarehouse(data).rooms, assignments, bottles,
     // References to removed collection bottles remain distinguishable until
     // cleaned.
     staleAssignments: Object.keys(data.assignments).filter(id => !known.has(id)).length,
@@ -144,10 +145,12 @@ export const createRoom = input => changeWarehouse(data => {
  *
  * @param {string} id Identifier used to select the relevant record.
  * @param {*} input Input to process.
+ * @param {string=} expected Optional validator captured when editing began.
  * @return {!Promise<*>} Persisted room with the validated name and dimensions.
  */
-export const updateRoom = (id, input) => changeWarehouse(data => {
+export const updateRoom = (id, input, expected) => changeWarehouse(data => {
   const room = roomById(data, id);
+  requireEditRevision(room, expected);
   const next = {
     ...room,
     name: name(input?.name),
@@ -209,10 +212,12 @@ export const createFurniture = (roomId, input) => changeWarehouse(data => {
  *
  * @param {string} id Identifier used to select the relevant record.
  * @param {*} input Input to process.
+ * @param {string=} expected Optional validator captured when editing began.
  * @return {!Promise<*>} Persisted furniture with the revised layout.
  */
-export const updateFurniture = (id, input) => changeWarehouse(data => {
+export const updateFurniture = (id, input, expected) => changeWarehouse(data => {
   const {room, furniture} = furnishingById(data, id);
+  requireEditRevision(furniture, expected);
   const next = layout({...input, shelves: furniture.shelves}, room);
   ensureShelfHeights(furniture, furniture.shelves, next.itemHeight);
   // Existing installations may contain furniture that was positioned before
@@ -262,6 +267,11 @@ export const bulkUpdateFurniture = input => changeWarehouse(data => {
   }
   const updates = ids.map(id => {
     const {room, furniture} = furnishingById(data, id);
+    if (input.editRevisions !== undefined) {
+      const expected = input.editRevisions?.[id];
+      if (typeof expected !== 'string') throw fail('Record changed during editing', 412, 'api.errors.editConflict');
+      requireEditRevision(furniture, expected);
+    }
     const next = layout({...furniture, ...changes, shelves: furniture.shelves}, room);
     ensureShelfHeights(furniture, furniture.shelves, next.itemHeight);
     return {furniture, next};
@@ -423,10 +433,12 @@ export const createShelf = (furnitureId, input) => changeWarehouse(data => {
  *
  * @param {string} id Identifier used to select the relevant record.
  * @param {*} input Input to process.
+ * @param {string=} expected Optional validator captured when editing began.
  * @return {!Promise<*>} Updated shelf, including validated capacity and front geometry.
  */
-export const updateShelf = (id, input) => changeWarehouse(data => {
+export const updateShelf = (id, input, expected) => changeWarehouse(data => {
   const {furniture, shelf} = shelfById(data, id);
+  requireEditRevision(shelf, expected);
   const next = {
     ...shelf,
     name: name(input?.name),

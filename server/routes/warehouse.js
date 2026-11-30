@@ -73,9 +73,10 @@ export const warehouseRoutes = [
      *
      * @param {string[]} items Captured room identifier or route value.
      * @param {*} body Untrusted JSON: Room changes.
+     * @param {import('node:http').IncomingMessage} req Request carrying the edit condition.
      * @return {ReturnType<typeof warehouse.updateRoom>} Updated room.
      */
-    run: ([id], body) => warehouse.updateRoom(id, body),
+    run: ([id], body, req) => warehouse.updateRoom(id, body, req.headers['if-match']),
   },
   {
     method: 'DELETE',
@@ -140,9 +141,10 @@ export const warehouseRoutes = [
      *
      * @param {string[]} items Captured furniture identifier or route value.
      * @param {*} body Untrusted JSON: Furniture changes.
+     * @param {import('node:http').IncomingMessage} req Request carrying the edit condition.
      * @return {ReturnType<typeof warehouse.updateFurniture>} Updated furniture item.
      */
-    run: ([id], body) => warehouse.updateFurniture(id, body),
+    run: ([id], body, req) => warehouse.updateFurniture(id, body, req.headers['if-match']),
   },
   {
     method: 'DELETE',
@@ -237,9 +239,10 @@ export const warehouseRoutes = [
      *
      * @param {string[]} items Captured shelf identifier or route value.
      * @param {*} body Untrusted JSON: Shelf changes.
+     * @param {import('node:http').IncomingMessage} req Request carrying the edit condition.
      * @return {ReturnType<typeof warehouse.updateShelf>} Updated shelf.
      */
-    run: ([id], body) => warehouse.updateShelf(id, body),
+    run: ([id], body, req) => warehouse.updateShelf(id, body, req.headers['if-match']),
   },
   {
     method: 'DELETE',

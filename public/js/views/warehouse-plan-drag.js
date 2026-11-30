@@ -1,4 +1,4 @@
-import {request} from '../api.js';
+import {request, editCondition} from '../api.js';
 import {toast} from '../ui/notifications.js';
 import {moveFurnitureTowards} from '../../../shared/warehouse-placement.js';
 import {createFurnitureActivation} from '../ui/warehouse-furniture-activation.js';
@@ -26,6 +26,7 @@ export function attachWarehousePlanDrag({w, selectFurniture, editFurnitureFromPl
     const found = findFurniture(w(), g.dataset.id); if (!found) return;
     drag = {
       id: g.dataset.id,
+      revision: found.furniture.editRevision,
       origX: found.furniture.x,
       origY: found.furniture.y,
       startX: e.clientX,
@@ -65,7 +66,7 @@ export function attachWarehousePlanDrag({w, selectFurniture, editFurnitureFromPl
       await request(
         `/api/warehouse/furniture/${current.id}`,
         {
-          method: 'PATCH',
+          method: 'PATCH', headers: editCondition(current.revision),
           body: JSON.stringify({
             ...item, x: current.newX ?? item.x, y: current.newY ?? item.y,
           }),

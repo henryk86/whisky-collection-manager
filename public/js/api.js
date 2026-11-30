@@ -86,6 +86,16 @@ export function httpResponseError(status, data) {
   return error;
 }
 
+/**
+ * Builds a conditional edit header for a captured server validator.
+ * @param {string|undefined} revision Validator from the original editing snapshot.
+ * @return {Record<string, string>} Request headers.
+ */
+export function editCondition(revision) {
+  if (!revision || !/^"[a-f0-9]{64}"$/.test(revision)) throw new Error(t('errors.api.resourceChanged'));
+  return {'If-Match': revision};
+}
+
 /** Local validator cache. A 304 reuses parsed JSON instead of transmitting MBs.
  * API mutation results are never cached and an HTTP error never returns
  * stale data.
