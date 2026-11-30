@@ -36,7 +36,7 @@ async function openApp(page, base, options = {}) {
     `${base}/**`,
     async (route) => {
       const request = route.request();
-      const pathname = new URL(request.url()).pathname;
+      const pathname = new URL(request.url()).pathname.replace(/^\/build\/[0-9a-f]{64}\/public\//, '/');
       // The photo cutout tests register a synthetic ONNX runtime before open().
       // In DOM-only mode this catch-all route is installed later, so it must
       // defer to that earlier, more specific route rather than shadow it.

@@ -70,7 +70,9 @@ test(
     response.writeHead = () => response;
     try {
       await assert.rejects(
-        serveStatic({}, response, new URL('http://localhost/index.html')),
+        // The entry point is now snapshotted in memory; the unversioned
+        // stylesheet still exercises the actual streaming failure path.
+        serveStatic({}, response, new URL('http://localhost/style.css')),
         /Simulated file removed during read/
       );
       assert.equal(response.destroyed, true);

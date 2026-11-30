@@ -20,8 +20,6 @@ import {routeUrl} from './navigation/routes.js';
 import {readAnalyticsDate} from './domain/analytics-period.js';
 import {saveCollectionViewPreference}
   from './domain/collection-view-preference.js';
-import {activateHelpTopic} from './views/help.js';
-import {activateSettingsSection} from './views/settings.js';
 import {handleFlavorRange, setFlavorFromPointer} from './ui/flavor-profile.js';
 import {loadTemplates} from './ui/templates.js';
 
@@ -56,7 +54,9 @@ export function bindEvents(
     tastingsView,
     home,
     mapView,
-    auth
+    auth,
+    prepareAction = null,
+    retryDetailStorage = null,
   }
 ) {
   /**
@@ -185,6 +185,11 @@ export function bindEvents(
      */
     'close-menu': () => setMenu(false),
     /**
+     * Retries an unavailable detail storage projection.
+     * @return {*} Completion of retrying the targeted storage lookup.
+     */
+    'retry-detail-storage': () => retryDetailStorage?.(),
+    /**
      * Navigates to the collection overview.
      * @return {void} Navigation is synchronous; no result is consumed.
      */
@@ -208,9 +213,9 @@ export function bindEvents(
      * Handles the help tab interaction.
      *
      * @param {*} button Button control involved in the interaction.
-     * @return {boolean} True if the requested help topic was activated.
+     * @return {Promise<boolean>} Whether the requested help topic was activated.
      */
-    'help-tab': button => activateHelpTopic(button.dataset.helpTopic, button.closest('.help-page')),
+    'help-tab': async button => (await import('./views/help.js')).activateHelpTopic(button.dataset.helpTopic, button.closest('.help-page')),
     /**
      * Opens the map for the currently selected bottling.
      * @return {void} Navigation is synchronous; no result is consumed.
@@ -233,6 +238,7 @@ export function bindEvents(
      * @return {!Promise<*>} Completion of settings-section navigation and any required data load.
      */
     'settings-section': async button => {
+      const {activateSettingsSection} = await import('./views/settings.js');
       if (activateSettingsSection(button.dataset.settingsSection, button.closest('.settings-page'))) {
         state.settingsSection = button.dataset.settingsSection;
         if (state.settingsSection === 'users') await auth.loadUsers();
@@ -303,12 +309,12 @@ export function bindEvents(
      *
      * @param {*} button Button control involved in the interaction.
      */
-    open: button => {
+    open: async button => {
       const bottleId = button.dataset.bottleId || null;
-      navigate('detail', button.dataset.id, {highlightBottleId: bottleId});
+      await navigate('detail', button.dataset.id, {highlightBottleId: bottleId});
       // In bottle mode show the chosen physical bottle, not only its parent
       // bottling.
-      if (bottleId) document.getElementById(`bottle-${bottleId}`)?.scrollIntoView({block: 'center', behavior: 'auto'});
+      if (bottleId && state.page === 'detail' && state.selected === button.dataset.id) document.getElementById(`bottle-${bottleId}`)?.scrollIntoView({block: 'center', behavior: 'auto'});
     },
     /**
      * Sets the explicitly selected collection display mode.
@@ -545,6 +551,7 @@ export function bindEvents(
   bindSplitButtons(root);
   bindDualRanges(root);
   bindFlightSorting(root, (from, to, after) => tastingsView.reorderFlightMember(from, to, after));
+  const preparing = new WeakSet();
   root.addEventListener('click', async (/** @type {MouseEvent} */ event) => {
     const target = /** @type {Element} */ (event.target);
     // Close the saved-view menu on outside clicks. Inline filters remain open.
@@ -571,6 +578,14 @@ export function bindEvents(
     }
     try {
       if (button.dataset.act.startsWith('auth-')) {await auth.handleAction(button); return;}
+      if (prepareAction) {
+        if (preparing.has(button)) return;
+        const page = state.page, selected = state.selected, session = state.auth, modal = state.modal;
+        preparing.add(button);
+        try {await prepareAction(button.dataset.act);}
+        finally {preparing.delete(button);}
+        if (!button.isConnected || state.page !== page || state.selected !== selected || state.auth !== session || state.modal !== modal) return;
+      }
       await handlers[button.dataset.act]?.(button);
     }
     catch (error) {
@@ -744,11 +759,15 @@ export function bindEvents(
       return;
     }
     if (target.dataset.sectionSwitch === 'settings') {
-      if (activateSettingsSection(target.value, target.closest('.settings-page'))) state.settingsSection = target.value;
+      void import('./views/settings.js').then(({activateSettingsSection}) => {
+        if (target.isConnected && activateSettingsSection(target.value, target.closest('.settings-page'))) state.settingsSection = target.value;
+      }).catch(error => toast(error.message, true));
       return;
     }
     if (target.dataset.sectionSwitch === 'help') {
-      activateHelpTopic(target.value, target.closest('.help-page'));
+      void import('./views/help.js').then(({activateHelpTopic}) => {
+        if (target.isConnected) activateHelpTopic(target.value, target.closest('.help-page'));
+      }).catch(error => toast(error.message, true));
       return;
     }
     if (target.name === 'type' && /** @type {HTMLElement} */ (target.closest?.('#warehouse-form'))?.dataset.newFurniture === 'true') {

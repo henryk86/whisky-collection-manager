@@ -5,7 +5,7 @@ import {replaceContent} from './dom-renderer.js';
  * shelfId.
  */
 import {t} from '../i18n/index.js';
-import {imageUrl} from './format.js';
+import {displayImageUrl} from './format.js';
 import {bottleLabel, count, storagePath}
   from '../views/warehouse-presentation.js';
 import {loadTemplates} from './templates.js';
@@ -196,7 +196,7 @@ export function renderWarehouseAssignment(warehouse, bottle) {
   const roomId = current?.room.id || '';
   const furnitureId = current?.furniture.id || '';
   const shelfId = current?.shelf.id || '';
-  const photo = isBulk ? '' : bottle.photoPath ? renderTemplate('img', {src: String((imageUrl(bottle.photoPath)) ?? ''), }) : renderTemplate('photoSvg');
+  const photo = isBulk ? '' : bottle.photoPath ? renderTemplate('img', {src: String((displayImageUrl(bottle.photoPath, 'thumb')) ?? ''), }) : renderTemplate('photoSvg');
   return renderTemplate('warehouseAssignment', {
     ariaLabel: t('warehouse.assignment.bottleLabel'),
     photo: photo,

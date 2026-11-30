@@ -1,4 +1,5 @@
 import * as collection from '../services/collection.js';
+import {getBottlingStorage} from '../services/warehouse.js';
 import * as bottlings from '../services/bottlings.js';
 import * as bottles from '../services/bottles.js';
 import * as exports from '../services/exports.js';
@@ -29,6 +30,26 @@ export const collectionRoutes = [
      * @return {ReturnType<typeof collection.getCollection>} Current collection.
      */
     run: () => collection.getCollection(),
+  },
+  {
+    method: 'GET',
+    path: /^\/api\/bottlings\/([\w-]+)$/,
+    /**
+     * Reads the targeted detail resource without exposing unrelated inventory.
+     * @param {string[]} items Captured bottling identifier.
+     * @return {ReturnType<typeof collection.getBottlingDetail>} Detail projection.
+     */
+    run: ([id]) => collection.getBottlingDetail(id),
+  },
+  {
+    method: 'GET',
+    path: /^\/api\/bottlings\/([\w-]+)\/storage$/,
+    /**
+     * Reads the release's physical bottle locations.
+     * @param {string[]} items Captured bottling identifier.
+     * @return {ReturnType<typeof getBottlingStorage>} Storage projection.
+     */
+    run: ([id]) => getBottlingStorage(id),
   },
   {
     method: 'GET',

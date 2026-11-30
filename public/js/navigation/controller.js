@@ -17,6 +17,7 @@ export function createNavigation({state, render, closeModal,
    * @param {string} page Target application page.
    * @param {?string=} selected Selected record or section identifier for that page.
    * @param {!Object=} options3 Destructured options for this operation.
+   * @return {void|Promise<void>} Completion if the destination loads asynchronously.
    */
   function navigate(
     page,
@@ -48,8 +49,9 @@ export function createNavigation({state, render, closeModal,
     state.tastingId = ['tasting', 'external-tasting'].includes(page) ? tastingId : null;
     state.flightId = ['tasting', 'external-tasting'].includes(page) ? flightId : null;
     state.highlightBottleId = highlightBottleId;
-    render();
+    const rendered = render();
     browser.scrollTo({top: 0, left: 0, behavior: 'instant'});
+    return rendered;
   }
 
   /**

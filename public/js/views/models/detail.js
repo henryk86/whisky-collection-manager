@@ -1,3 +1,4 @@
+import {createSelectors} from '../../domain/selectors.js';
 import {storagePath} from '../../domain/warehouse-storage-path.js';
 import {latestTasting} from '../../../../shared/tasting-records.js';
 import {t} from '../../i18n/index.js';
@@ -13,8 +14,11 @@ import {bottlingDistilleryIds} from '../../domain/bottling-map-focus.js';
  * @return {?Object} Prepared presentation data.
  */
 export function createDetailViewModel(state, selectors) {
-  const {bottles, distilleryNames} = selectors;
-  const bottling = state.collection.bottlings.find(entry => entry.id === state.selected);
+  const resource = state.detailResource?.bottling?.id === state.selected ? state.detailResource : null;
+  const collection = resource ? {bottlings: [resource.bottling], distilleries: resource.distilleries} : state.collection;
+  const detailSelectors = resource ? createSelectors({collection}) : selectors;
+  const {bottles, distilleryNames} = detailSelectors;
+  const bottling = collection?.bottlings.find(entry => entry.id === state.selected);
   if (!bottling) return null;
   const latest = latestTasting(bottling);
   const tastingCount = bottling.tastings?.length || 0;
@@ -26,14 +30,20 @@ export function createDetailViewModel(state, selectors) {
   const bottleRows = physicalBottles.map(entry => {
     const entryPhotos = entry.photos || [];
     const firstPhoto = entryPhotos[0];
-    const storageShelfId = state.warehouse?.assignments?.[entry.id];
-    const storageName = state.warehouse ? storagePath(state.warehouse, storageShelfId)?.label || t('detail.fields.unassigned') : null;
+    const targeted = resource && state.detailStorageStatus !== 'idle';
+    const location = state.detailStorage?.[entry.id];
+    const storageShelfId = targeted ? (state.detailStorageStatus === 'ready' ? location?.shelfId : null) : state.warehouse?.assignments?.[entry.id];
+    const storageName = targeted ? (
+      state.detailStorageStatus === 'loading' ? t('warehouse.storage.loading') :
+        state.detailStorageStatus === 'error' ? t('detail.fields.storageUnavailable') :
+          location?.label || t('detail.fields.unassigned')
+    ) : state.warehouse ? storagePath(state.warehouse, storageShelfId)?.label || t('detail.fields.unassigned') : null;
     return {entry, entryPhotos, firstPhoto, storageShelfId, storageName, highlighted: state.highlightBottleId === entry.id};
   });
   const ratingFills = latest?.rating != null ? Array.from({length: 5}, (_, i) => Math.max(0, Math.min(100, (Number(latest.rating) - i * 20) * 5))) : [];
   const radar = latest?.flavorProfile && Object.values(latest.flavorProfile).some(Number.isInteger) ? latest.flavorProfile : null;
-  const cover = selectors.coverPhoto?.(bottling.id);
-  const facts = bottlingDetails(bottling, distilleryNames, state.collection.distilleries);
+  const cover = detailSelectors.coverPhoto?.(bottling.id);
+  const facts = bottlingDetails(bottling, distilleryNames, collection.distilleries);
   const originLabel = bottlingOriginLabel(bottling, distilleryNames);
   const relatedDistilleries = bottlingDistilleryIds(bottling);
   const statusText = bottling.completionStatus === 'complete' ? t("detail.status.complete") : t("detail.status.incomplete");

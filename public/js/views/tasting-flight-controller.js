@@ -6,7 +6,7 @@ import {checkboxInput} from '../ui/fields.js';
 import {helpIconButton, sectionHeader, headingTitle} from '../ui/headers.js';
 import {t} from '../i18n/index.js';
 
-import {formatDate, imageUrl} from '../ui/format.js';
+import {formatDate, displayImageUrl} from '../ui/format.js';
 import {request} from '../api.js';
 import {toast} from '../ui/notifications.js';
 
@@ -372,7 +372,7 @@ export function createTastingFlightController({state, selectors, shell, navigate
       planItems: composeMarkup(members.map(({item, b, bottle, label, unavailable, photo, place}, index) => {
         return renderTemplate('flightPlanMember', {
           index: index + 1,
-          flightPlanMemberPhoto: photo ? renderTemplate('flightPlanMemberPhoto', {imageUrl: imageUrl(photo), }) : '',
+          flightPlanMemberPhoto: photo ? renderTemplate('flightPlanMemberPhoto', {imageUrl: displayImageUrl(photo, 'thumb'), }) : '',
           label: label,
           unavailable: unavailable ? t('flightPlan.missing') : t(`flightPlan.reason.${item.reason || 'manual'}`),
           bottle: bottle ? ' · ' + t(bottle.status === 'open' ? 'analytics.inventory.openedStatus' : 'home.status.closed') : '',

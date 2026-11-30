@@ -1,7 +1,7 @@
 import {composeMarkup} from '../ui/render-plan.js';
 /** Compact results for locating an actual physical bottle, not bulk editing. */
 import {t} from '../i18n/index.js';
-import {imageUrl} from '../ui/format.js';
+import {displayImageUrl} from '../ui/format.js';
 import {routeUrl} from '../navigation/routes.js';
 import {loadTemplates} from '../ui/templates.js';
 
@@ -26,7 +26,7 @@ export function renderWarehouseFinderResults({items, total, page, pages}) {
       resultSummary: String((total ? t('warehouse.find.matches', {count: total}) : t('warehouse.find.noMatches')) ?? ''),
     });
   const cards = composeMarkup(items.map(({bottle, place}) => {
-    const photo = bottle.photoPath ? renderTemplate('img', {src: String(imageUrl(bottle.photoPath) ?? ''), }) : renderTemplate('img2');
+    const photo = bottle.photoPath ? renderTemplate('img', {src: String(displayImageUrl(bottle.photoPath, 'thumb') ?? ''), }) : renderTemplate('img2');
     const inventory = bottle.number ? `#${String(bottle.number ?? '')} · ` : '';
     const status = statusKeys[bottle.status] ? t(statusKeys[bottle.status]) : '';
     const volume = bottle.volumeMl != null ? `${String(bottle.volumeMl ?? '')} ml` : '';

@@ -1,3 +1,4 @@
+import {resourceUrl} from '../ui/resource-url.js';
 import {getBrowserStorage} from '../browser-storage.js';
 /**
  * Key-based UI localization: no matching against rendered German source text.
@@ -140,7 +141,7 @@ export function chooseLanguage(code) {
 export async function initializeLanguage(fetcher = globalThis.fetch) {
   if (typeof fetcher !== 'function') return language;
   try {
-    const response = await fetcher('/locales/index.json');
+    const response = await fetcher(resourceUrl('/locales/index.json'));
     if (response.ok) {
       const candidates = await response.json();
       if (candidates && typeof candidates === 'object' && !Array.isArray(candidates)) {
@@ -153,9 +154,9 @@ export async function initializeLanguage(fetcher = globalThis.fetch) {
   const requested = fromQuery || savedLanguage() || DEFAULT_LANGUAGE;
   language = Object.hasOwn(languages, requested) ? requested : DEFAULT_LANGUAGE;
   let messages = language === 'en' ? english : german;
-  if (language !== DEFAULT_LANGUAGE) {
+  if (language !== DEFAULT_LANGUAGE && language !== 'en') {
     try {
-      const response = await fetcher(`/locales/${language}.json`);
+      const response = await fetcher(resourceUrl(`/locales/${language}.json`));
       if (!response.ok) throw new Error('Language file unavailable');
       const catalog = await response.json();
       if (!catalog || typeof catalog !== 'object' || Array.isArray(catalog)) throw new Error('Invalid language file');

@@ -2,10 +2,7 @@ import {t} from '../i18n/index.js';
 import {request} from '../api.js';
 import {startOperationStatus} from '../ui/notifications.js';
 import {imageUrl} from '../ui/format.js';
-import {cutoutImage} from './cutout/image.js';
-import {autoPhotoAdjustments, EMPTY_PHOTO_ADJUSTMENTS, validatePhotoAdjustments} from './photo-editor/adjustments.js';
-import {encodePhotoExport} from './photo-editor/export-image.js';
-import {canvasFromImage, imageDataFromCanvas, loadSourceImage, MAX_PREVIEW_SIDE} from './photo-editor/image-io.js';
+import {canvasFromImage} from './photo-editor/image-io.js';
 const MAX_UPLOAD_BYTES = 10_000_000;
 
 /**
@@ -93,6 +90,10 @@ export async function imageData(file, maxSide = null, fitOversized = false) {
  * @return {!Promise<void>} Completion of saving the requested derivatives.
  */
 async function automatePhoto(bottleId, photo, preferences, report) {
+  const [{cutoutImage}, {autoPhotoAdjustments, EMPTY_PHOTO_ADJUSTMENTS, validatePhotoAdjustments}, {encodePhotoExport}, {imageDataFromCanvas, loadSourceImage, MAX_PREVIEW_SIDE}] = await Promise.all([
+    import('./cutout/image.js'), import('./photo-editor/adjustments.js'),
+    import('./photo-editor/export-image.js'), import('./photo-editor/image-io.js'),
+  ]);
   const endpoint = `/api/bottles/${encodeURIComponent(bottleId)}/photos/${encodeURIComponent(photo.id)}`;
   let pendingCutout;
   if (preferences.cutout === true) {

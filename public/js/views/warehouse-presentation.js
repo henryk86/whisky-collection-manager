@@ -7,7 +7,7 @@ import {createRoomDiagramModel, createShelfPanelModel, warehouseBottleLabel, cre
  */
 import {addActionLabel, arrowUpIcon, arrowDownIcon, closeIcon}
   from '../ui/action-icons.js';
-import {imageUrl} from '../ui/format.js';
+import {displayImageUrl} from '../ui/format.js';
 import {routeUrl} from '../navigation/routes.js';
 import {t, formatNumber} from '../i18n/index.js';
 import {loadTemplates} from '../ui/templates.js';
@@ -290,7 +290,7 @@ function bottleSymbol(
   // unaffected.
   const showPlaceholder = placeholderImage && !b.photoPath;
   const photo = b.photoPath ?
-    renderTemplate('warehouseBottlePhoto', {src: String((imageUrl(b.photoPath)) ?? ''), })
+    renderTemplate('warehouseBottlePhoto', {src: String((displayImageUrl(b.photoPath, 'thumb')) ?? ''), })
     : showPlaceholder ? renderTemplate('warehouseBottlePhoto2') : '';
   // In the shelf content dialog the picture is decorative. Selection and
   // relocation are intentionally handled outside this picture (actions below).
@@ -354,7 +354,7 @@ function bottlePreview(w, bottle, bottling, physicalBottle) {
   const fields = createBottlePreviewFacts(w, bottle, bottling, physicalBottle);
   const photo = bottle.photoPath
     ? renderTemplate('img', {
-      src: String((imageUrl(bottle.photoPath)) ?? ''),
+      src: String((displayImageUrl(bottle.photoPath, 'thumb')) ?? ''),
       alt: String(bottle.name ?? ''),
     })
     : renderTemplate('img2');

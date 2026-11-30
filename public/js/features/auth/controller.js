@@ -216,6 +216,11 @@ export function createAuthController({root, state, render, refresh, applyTheme,
    */
   async function resume() {
     clearResourceCache();
+    state.collection = null;
+    state.warehouse = null;
+    state.detailResource = null;
+    state.detailStorage = null;
+    state.detailStorageStatus = 'idle';
     if (state.auth?.required && !state.auth?.user) {
       mode = 'login'; state.collection = null; show(); return;
     }

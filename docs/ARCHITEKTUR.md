@@ -112,3 +112,12 @@ Optionale Anmeldung mit Administrator-/Nutzerrollen und Passwörtern als scrypt-
 2. Neue API: Routen, Services, Fehlercodes, deutsche/englische Übersetzungen und Integrations-/Browsertests abstimmen.
 3. Neue UI: bestehende Renderer aus [Designsystem](DESIGNSYSTEM.md) nutzen; fachspezifische Geometrie lokal lassen.
 4. Dokumentation des **aktuellen** Vertrags bei tatsächlicher Betroffenheit im gesamten PR aktualisieren; einzelne Commits benötigen keine eigene Dokumentationsänderung (siehe [Entwicklung](ENTWICKLUNG.md)).
+
+
+### Bedarfsgerechter Anwendungsstart
+
+Der Composition Root (`public/app.js`) initialisiert Seiten- und Aktionscontroller über einen gemeinsamen Lazy-Loader. Der Direktaufruf einer Abfüllung verwendet eine getrennte Detailressource; die vollständige Sammlung wird erst für entsprechende Aktionen oder Übersichtsseiten geladen. Die Lagerorte werden separat angefragt und können unabhängig von der ersten Detailanzeige eintreffen oder fehlschlagen. Ein fehlgeschlagener Abruf ist nicht mit einer fehlenden Zuordnung gleichzusetzen. Routen- und Sitzungswechsel verhindern die Veröffentlichung verspäteter Ergebnisse.
+
+Der Server stellt beim ersten Abruf des Anwendungsrahmens einen inhaltsadressierten Snapshot der Anwendungsressourcen bereit. Der HTML-Einstieg bleibt revalidierungspflichtig; JavaScript, Stylesheets, Templates, Übersetzungen und eingebundene Bibliotheken unter `/build/<sha256>/` sind unveränderlich. Unversionierte URLs bleiben kompatibel. Nach einem Serverneustart mit geändertem Build muss ein alter Tab bei einem nicht mehr verfügbaren Modul die Seite neu laden. Private Ressourcen gehören nicht zum Build-Snapshot.
+
+Fotos können über `?variant=display` oder `?variant=thumb` als WebP-Anzeigevarianten abgerufen werden. Die Anzeigegröße folgt der Sammlungseinstellung (Standard 1600 px); Vorschaubilder sind auf maximal 480 px begrenzt. Originale, Freistellungen und Bearbeitungen bleiben unverändert und werden weiterhin für die bisherigen Export- und Editorpfade genutzt. ImageMagick erzeugt Varianten lokal bei Bedarf, mit maximal zwei parallelen Konvertierungen, einer begrenzten Warteschlange und einem flüchtigen 64-MiB-Cache. Bei fehlendem Konverter, GIF, Überlastung oder Konvertierungsfehler wird die Originaldatei privat ausgeliefert. Die reproduzierbaren Varianten sind nicht Bestandteil der Sicherungen; nach Neustarts werden sie bei Bedarf neu erzeugt. Das Docker-Image enthält ImageMagick, bei nativen Installationen ist es optional separat zu installieren.

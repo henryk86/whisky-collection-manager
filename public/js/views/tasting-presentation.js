@@ -3,7 +3,7 @@ import {actionButton} from '../ui/buttons.js';
 import {headingTitle, pageHeader, backNavigation} from '../ui/headers.js';
 import {t} from '../i18n/index.js';
 import {detailField, detailGrid, actionToolbar} from '../ui/content.js';
-import {formatDate, imageUrl} from '../ui/format.js';
+import {formatDate, displayImageUrl} from '../ui/format.js';
 import {flavorChart} from '../ui/flavor-profile.js';
 import {glencairnRatingSymbol} from '../ui/glencairn-icon.js';
 import {whiskyColorDisplay} from '../ui/whisky-color-selector.js';
@@ -103,7 +103,7 @@ export function createTastingPresentation({state, selectors}) {
       }) :
         renderTemplate('tastingBottlingSummary2', {
           tastingBottlingPhoto: photo ? renderTemplate('tastingBottlingPhoto', {
-            imageUrl: imageUrl(photo),
+            imageUrl: displayImageUrl(photo, 'thumb'),
             bottleAlt: t('home.image.bottleAlt', {name: bottling.fullName ?? bottling.name}),
           }) : '',
           name: bottling.fullName ?? bottling.name,

@@ -1,4 +1,3 @@
-import {buildInsuranceExport, insuranceSnapshot, prepareInsuranceZip} from '../features/insurance/export.js';
 import {t} from '../i18n/index.js';
 import {toast, startOperationStatus} from '../ui/notifications.js';
 import {routeUrl} from '../navigation/routes.js';
@@ -42,6 +41,7 @@ export function createAnalyticsActions({navigate, state, render}) {
       let status;
       try {
         status = startOperationStatus(t('insurance.export'), t('insurance.exportWorking'), 'preparing');
+        const {buildInsuranceExport, insuranceSnapshot, prepareInsuranceZip} = await import('../features/insurance/export.js');
         const snapshot = await insuranceSnapshot(Boolean(state.insuranceIncludeSamples));
         const format = button.dataset.format;
         const report = await buildInsuranceExport(snapshot, format === 'zip' ? 'detail' : format, (current, total) =>

@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import {projectedWarehouseBottles}
   from '../../shared/warehouse-bottle-projection.js';
 import {createRoomExport, planRoomImport} from './room-transfer.js';
-import {read} from '../storage/collection-store.js';
+import {read, readBottlingBottleIds} from '../storage/collection-store.js';
 import {collectionMetadata} from '../domain/bottling-metadata.js';
 import {readWarehouse, changeWarehouse} from '../storage/warehouse-store.js';
 import {fail} from '../domain/errors.js';
@@ -104,6 +104,22 @@ export function getWarehouse() {
     // cleaned.
     staleAssignments: Object.keys(data.assignments).filter(id => !known.has(id)).length,
   };
+}
+
+/**
+ * Returns only the storage paths of bottles belonging to the requested release.
+ * @param {string} id Bottling identifier.
+ * @return {!Object} Bottle ID to assigned shelf and display label, or null for an unassigned bottle.
+ */
+export function getBottlingStorage(id) {
+  const bottleIds = readBottlingBottleIds(id);
+  if (!bottleIds) throw fail('Abfüllung nicht gefunden', 404, 'api.errors.bottlingNotFound');
+  const data = readWarehouse();
+  const locations = new Map();
+  for (const room of data.rooms) for (const furniture of room.furniture) for (const shelf of furniture.shelves) {
+    locations.set(shelf.id, {shelfId: shelf.id, label: `${room.name} / ${furniture.name} / ${shelf.name}`});
+  }
+  return Object.fromEntries(bottleIds.map(bottleId => [bottleId, locations.get(data.assignments[bottleId]) || null]));
 }
 
 /**

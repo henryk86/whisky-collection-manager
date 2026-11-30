@@ -1,3 +1,4 @@
+import {resourceUrl} from '../../ui/resource-url.js';
 import {actionButton} from '../../ui/buttons.js';
 import {t} from '../../i18n/index.js';
 import {query} from '../../ui/dom.js';
@@ -62,7 +63,7 @@ export function createScanner({state, showModal, resolveCode}) {
     if (!scannerLibraryPromise) {
       scannerLibraryPromise = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = '/vendor/html5-qrcode.min.js';
+        script.src = resourceUrl('/vendor/html5-qrcode.min.js');
         script.async = true;
         script.onload = () => window.Html5Qrcode ? resolve(window.Html5Qrcode) : reject(Error('Scanner-Bibliothek konnte nicht geladen werden'));
         script.onerror = () => reject(Error(t('scanner.errors.libraryMissing')));

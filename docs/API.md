@@ -38,6 +38,8 @@ Der Browser kann bei `POST`, `PUT`, `PATCH` und `DELETE` den optionalen Header `
 | GET | `/api/collection` | Vollständige Sammlung, Schema 10, einschließlich optionaler `settings.establishedYear`; `ETag`, `If-None-Match` → HTTP 304 |
 | PATCH | `/api/settings` | Gründungsjahr als `{ "establishedYear": 1992 }` speichern oder mit `null` entfernen; alternativ Fotoautomatik als `{ "photoAutomation": { "cutout": true, "adjustments": true } }` speichern. Beide booleschen Werte sind unabhängig wählbar. Sind beide aktiv, erfolgt die Freistellung vor den Anpassungen. `photoMaxSide` (positive ganze Pixelzahl oder `null` für unbegrenzt) kann einzeln oder zusammen mit `photoAutomation` gespeichert werden. `photoDisplayMaxSide` (ganze Pixelzahl von 3 bis 4096, Standard 1600 bei fehlendem Feld) begrenzt neue Freistellungen und korrigierte Anzeigevarianten unabhängig vom Original. Der Browser verkleinert neue Flaschenfotos vor dem Upload proportional; bestehende Fotos bleiben unverändert. |
 | GET | `/api/suggest-number` | `{ "number": "000001" }` als Vorschlag; noch nicht reserviert |
+| GET | `/api/bottlings/:id` | Einzelne Abfüllung mit Flaschen, Verkostungen, zugehörigen Brennereien und Fotoeinstellungen (404 bei unbekannter ID) |
+| GET | `/api/bottlings/:id/storage` | Nur die Lagerorte der Flaschen dieser Abfüllung; Schlüssel sind Flaschen-IDs, Werte sind `null` oder `{shelfId, label}` |
 | POST | `/api/bottlings` | Abfüllung mit erster physischer Flasche, Status 201 |
 | PATCH | `/api/bottlings/:id` | Aktualisierte Abfüllung |
 | DELETE | `/api/bottlings/:id` | Nur ohne enthaltene Flaschen möglich |

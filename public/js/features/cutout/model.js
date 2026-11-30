@@ -1,3 +1,4 @@
+import {resourceUrl} from '../../ui/resource-url.js';
 import {t} from '../../i18n/index.js';
 /**
  * Local browser inference: no image bytes, telemetry or prompts leave the
@@ -59,12 +60,12 @@ async function session() {
     inferenceSession = (async () => {
       // These files are downloaded only while preparing the Docker image /
       // installation.
-      const ort = await import('/ai/vendor/ort.wasm.min.mjs');
-      ort.env.wasm.wasmPaths = '/ai/vendor/';
+      const ort = /** @type {typeof import('/ai/vendor/ort.wasm.min.mjs')} */ (await import(resourceUrl('/ai/vendor/ort.wasm.min.mjs')));
+      ort.env.wasm.wasmPaths = resourceUrl('/ai/vendor/');
       ort.env.wasm.numThreads = 1; // no cross-origin isolation or large worker pool
       ort.env.wasm.proxy = false;
       const engine = await ort.InferenceSession.create(
-        '/ai/models/u2netp.onnx',
+        resourceUrl('/ai/models/u2netp.onnx'),
         {
           executionProviders: ['wasm'],
           graphOptimizationLevel: 'all',

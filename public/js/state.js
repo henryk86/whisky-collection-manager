@@ -12,6 +12,9 @@ import {getCollectionViewPreference}
 export function createState(route) {
   return {
     collection: null,
+    detailResource: null,
+    detailStorage: null,
+    detailStorageStatus: 'idle',
     warehouse: null,
     warehouseRoomId: route.roomId || null,
     warehouseFurnitureId: route.furnitureId || null,

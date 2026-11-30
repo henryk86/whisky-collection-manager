@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import {DATA_DIR, IMAGE_DIR, DOCUMENT_DIR, BACKUP_DIR, DATA_FILE}
   from './paths.js';
 import {validate} from '../domain/validation.js';
+import {DEFAULT_PHOTO_DISPLAY_MAX_SIDE} from '../../shared/photo-images.js';
 import {fail} from '../domain/errors.js';
 import {PublishedWriteError, ensureDurableDirectory, syncFile, syncDirectory, writeDurableFile} from '../../shared/durable-files.js';
 import {trackMutation} from '../domain/mutation-tracker.js';
@@ -144,6 +145,43 @@ export function initialize() {
 export function read() {
   loadCurrent();
   return structuredClone(cached);
+}
+
+/**
+ * Reads just the selected release and referenced catalog entries from the
+ * validated in-process store. No unrelated collection records are cloned.
+ * @param {string} id Bottling identifier.
+ * @return {?Object} Independent detail snapshot, or null if absent.
+ */
+export function readBottlingProjection(id) {
+  loadCurrent();
+  const bottling = cached.bottlings.find(entry => entry.id === id);
+  if (!bottling) return null;
+  const ids = new Set(bottling.distilleryIds || (bottling.distilleryId ? [bottling.distilleryId] : []));
+  return structuredClone({bottling, distilleries: cached.distilleries.filter(entry => ids.has(entry.id)), settings: {
+    photoAutomation: cached.settings?.photoAutomation,
+    photoMaxSide: cached.settings?.photoMaxSide,
+    photoDisplayMaxSide: cached.settings?.photoDisplayMaxSide,
+  }});
+}
+
+/**
+ * Returns only physical bottle identifiers for a selected release.
+ * @param {string} id Bottling identifier.
+ * @return {string[]|null} Independent identifiers or null for an unknown release.
+ */
+export function readBottlingBottleIds(id) {
+  loadCurrent();
+  return cached.bottlings.find(entry => entry.id === id)?.bottles.map(bottle => bottle.id) ?? null;
+}
+
+/**
+ * Reads only the display size preference without cloning the whole collection.
+ * @return {number} Configured display size or its default.
+ */
+export function readPhotoDisplayMaxSide() {
+  loadCurrent();
+  return cached.settings?.photoDisplayMaxSide ?? DEFAULT_PHOTO_DISPLAY_MAX_SIDE;
 }
 
 /**

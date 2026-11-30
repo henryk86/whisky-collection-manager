@@ -77,7 +77,10 @@ export function resolveTemplateURL(name) {
 export async function loadTemplates(name) {
   const url = resolveTemplateURL(name);
   if (!cache.has(url.href)) {
-    cache.set(url.href, readTemplateFile(url).then(parseTemplates).then(createPlanRenderer));
+    cache.set(url.href, readTemplateFile(url).then(parseTemplates).then(createPlanRenderer).catch(error => {
+      cache.delete(url.href);
+      throw error;
+    }));
   }
   return cache.get(url.href);
 }
