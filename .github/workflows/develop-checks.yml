@@ -1,0 +1,68 @@
+name: Develop push checks
+
+# Do not duplicate the complete suite when Checks already tests develop -> main.
+on:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      full: ${{ steps.pr.outputs.full }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Validate directly pushed develop commits
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then
+            node scripts/release-automation.js validate --range "$PUSH_BEFORE..HEAD"
+          else
+            node scripts/release-automation.js validate --range "HEAD^..HEAD"
+          fi
+      - name: Determine whether the exact push is covered by a release PR
+        id: pr
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Default to running everything if GitHub cannot confirm PR coverage.
+          full=true
+          for attempt in 1 2 3; do
+            if ! prs="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --base main --head develop --limit 100 --json number,headRefOid,isCrossRepository,mergeable)"; then
+              echo '::warning::PR lookup failed; running the full develop suite.'
+              break
+            fi
+            if jq -e --arg sha "$GITHUB_SHA" 'any(.[]; .headRefOid == $sha and .isCrossRepository == false and .mergeable == "MERGEABLE")' <<< "$prs" > /dev/null; then
+              full=false
+              echo 'The open release PR checks this exact develop revision.'
+              break
+            fi
+            if ! jq -e --arg sha "$GITHUB_SHA" 'any(.[]; .headRefOid == $sha and .isCrossRepository == false and .mergeable == "UNKNOWN")' <<< "$prs" > /dev/null; then
+              break
+            fi
+            # GitHub may still be calculating mergeability after a push.
+            if [ "$attempt" -lt 3 ]; then sleep 2; fi
+          done
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+
+  development:
+    needs: scope
+    if: needs.scope.outputs.full == 'true'
+    uses: ./.github/workflows/check.yml
