@@ -15,16 +15,19 @@ import {
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {setTimeout as pause} from 'node:timers/promises';
-import {fileURLToPath} from 'node:url';
 import {startTestServer, requestJson} from '../tests/helpers/server.js';
 import {assertModalBackdrop, comparePNG} from './visual-png.js';
 import {assessCapture, browserWarning, pixelMode} from './visual-policy.js';
+import {scenarioApplies} from './visual-capture-pair.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// The shared capture harness runs with the target application's checkout as cwd.
+const ROOT = process.cwd();
 const BASELINES = path.join(ROOT, 'tests/visual/baselines');
 const ARTIFACTS = path.join(ROOT, 'test-artifacts/designsystem-visual');
 const update = process.argv.includes('--update');
 const capture = process.argv.includes('--capture');
+const comparisonBase = process.argv.includes('--comparison-base');
+if (comparisonBase && !capture) throw new Error('Base comparison requires capture mode.');
 const CAPTURES = path.join(ARTIFACTS, 'captures');
 if (capture && update) throw new Error('Capture cannot update baselines.');
 const pixels = pixelMode(process.argv.slice(2), process.env);
@@ -40,6 +43,8 @@ const snapshotClock = '2026-11-23T12:00:00.000Z';
 // No global screenshot-area tolerance: even a small icon change must be
 // visible in the report. Strict pixel mode requires an identical browser.
 const COLOR_DELTA = 36;
+// Optional fourth field limits a transitional scenario to 'base' or 'head'.
+/** @type {Array<[string, string|null, string, ('base'|'head')?]>} */
 const scenarios = [
   ['collection-empty', '/', '.empty-state'],
   ['bottling-partial', null, '.bottle-entry-facts'],
@@ -671,16 +676,17 @@ try {
       source: 'corrected Phase-5 UI baseline', browser: browserVersion,
       snapshotClock, timezone: 'Europe/Berlin', locale: 'de-DE',
       dimensions: {widths, collectionFilterWidths, height: 1100, scale: 1}, themes,
-      scenarios: scenarios.map(([id]) => id),
+      scenarios: scenarios.filter(([, , , side]) => scenarioApplies(side, comparisonBase)).map(([id]) => id),
       note: 'Arial/sans-serif fallback, animation/transition and caret suppression only during capture',
     }, null, 2) + '\n');
   }
   let fixture;
-  for (const [name, defaultRoute, selector] of scenarios) {
+  for (const [name, defaultRoute, selector, side] of scenarios) {
     // Capture the genuinely empty collection before inserting deterministic
     // bottles.
     if (name === 'bottling-partial') fixture = await seedFixtures();
     if (name === 'collection-filters-closed') await seedCollectionFilters();
+    if (!scenarioApplies(side, comparisonBase)) continue;
     const collectionFilterScenario = name.startsWith('collection-filters-');
     const routes = fixture ? {
       'bottling-partial': `/?bottling=${fixture.partialId}`,

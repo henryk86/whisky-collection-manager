@@ -43,27 +43,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/visual/base" "$RUNNER_TEMP/visual/head"
-          (
-            cd baseline
-            if grep -q -- "includes('--capture')" scripts/designsystem-visual.js; then
-              node scripts/designsystem-visual.js --capture
-              cp test-artifacts/designsystem-visual/captures/* "$RUNNER_TEMP/visual/base/"
-            else
-              # One-time compatibility with pre-capture revisions. Only a disposable
-              # checkout is modified; no baselines are committed or uploaded as source.
-              rm -rf tests/visual/baselines
-              env -u CI -u GITHUB_STEP_SUMMARY npm run visual:update
-              cp tests/visual/baselines/*.png tests/visual/baselines/*__*.json "$RUNNER_TEMP/visual/base/"
-            fi
-            cp test-artifacts/designsystem-visual/report.json "$RUNNER_TEMP/visual/base/"
-          )
-          (
-            cd candidate
-            node scripts/designsystem-visual.js --capture
-            cp test-artifacts/designsystem-visual/captures/* "$RUNNER_TEMP/visual/head/"
-            cp test-artifacts/designsystem-visual/report.json "$RUNNER_TEMP/visual/head/"
-          )
+          node candidate/scripts/visual-capture-pair.js baseline candidate "$RUNNER_TEMP/visual"
       - name: Compare captures and bind result to PR revision
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}

@@ -171,9 +171,15 @@ test('full-page captures validate coverage and detect changes only at the bottom
     writeFileSync(geometryPath, JSON.stringify(geometry));
     writeFileSync(imagePath, encodeRGB(width, 1100, Buffer.alloc(width * 1100 * 3)));
     assert.throws(() => loadCaptures(directory), /Invalid capture dimensions/);
-    // Legacy base captures must remain readable during rollout.
+    // A viewport-only page is not a valid fresh PR capture, even on the base.
     writeFileSync(geometryPath, JSON.stringify({overflow: 0}));
-    assert.equal(loadCaptures(directory).entries.size, 1);
+    assert.throws(() => loadCaptures(directory), /Invalid full-page capture coverage/);
+    // A genuinely short page still has a full-page coverage record.
+    writeFileSync(geometryPath, JSON.stringify({overflow: 0, captureHeight: 1100, documentHeight: 1100}));
+    const short = loadCaptures(directory);
+    const [heightChange] = compareCaptures(before, short, path.join(directory, 'review'));
+    assert.equal(heightChange.kind, 'changed');
+    assert.equal(heightChange.geometryChanged, true);
   } finally {
     rmSync(directory, {recursive: true, force: true});
   }

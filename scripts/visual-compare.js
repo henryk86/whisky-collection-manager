@@ -27,11 +27,12 @@ export function loadCaptures(directory) {
     const geometry = JSON.parse(readFileSync(path.join(directory, `${id}.json`), 'utf8'));
     const decoded = decodePNG(image);
     const expandedModal = id.startsWith('modal-flight-expanded__');
-    const fullPage = geometry.documentHeight !== undefined;
+    const fullPage = !id.startsWith('modal-');
     const expectedHeight = fullPage || expandedModal ? geometry.captureHeight : 1100;
-    if (fullPage && (id.startsWith('modal-') || !Number.isInteger(geometry.documentHeight) ||
+    if ((fullPage && (!Number.isInteger(geometry.documentHeight) ||
       geometry.documentHeight < 1 || geometry.documentHeight > 20000 ||
-      expectedHeight !== Math.max(1100, geometry.documentHeight))) {
+      expectedHeight !== Math.max(1100, geometry.documentHeight))) ||
+      (!fullPage && geometry.documentHeight !== undefined)) {
       throw new Error(`Invalid full-page capture coverage: ${id}`);
     }
     if (decoded.width !== Number(id.split('__')[1]) || !Number.isInteger(expectedHeight) || expectedHeight < 1100 ||

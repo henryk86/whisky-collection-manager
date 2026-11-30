@@ -45,9 +45,17 @@ mit einer visuellen Freigabe umgehen.
 checkt den exakten Basis-Commit und den von GitHub erzeugten Merge-Kandidaten
 in getrennten Verzeichnissen aus. Beide Versionen erhalten ihre eigenen
 npm-Abhängigkeiten und verwenden denselben, anhand des Kandidaten gepinnten
-Playwright-Chromium auf demselben Runner. Die Testserver benutzen temporäre
-Datenverzeichnisse. Bei Änderungen der Testfixtures sind die fachlichen Zustände
-kompatibel zu halten; bewusst neue oder entfernte Szenarien erscheinen separat.
+Playwright-Chromium auf demselben Runner. Der Aufnahmerunner des Merge-Kandidaten
+wird für beide Stände verwendet; er startet den jeweiligen Testserver aus dem
+zugehörigen Checkout mit dessen Anwendungsdateien und Abhängigkeiten. Es werden
+keine Testskripte oder Anwendungsdateien im Basisstand überschrieben. Die
+Testserver benutzen temporäre Datenverzeichnisse. Bei Änderungen der Testfixtures
+und der Selektoren sind die fachlichen Zustände für beide Stände kompatibel zu
+halten. Bewusst neue bzw. entfernte Szenarien können im gemeinsamen Szenariokatalog
+vorübergehend mit einem vierten Eintrag `head` bzw. `base` beschränkt werden;
+die Beschränkung ist nach Übernahme in beide Zielbranches zu entfernen bzw. das
+entfallene Szenario zu löschen. Fehlgeschlagene gemeinsame Szenarien werden
+nicht automatisch als neu oder entfernt eingestuft.
 Unvereinbare Browser-, Zeit-, Locale- oder Zeitzonen-Einstellungen schlagen fehl.
 
 Die Auswertung vergleicht die gemessene Geometrie und die gerenderten Pixel
@@ -64,17 +72,16 @@ oder neue Felder dürfen nach Sichtprüfung freigegeben werden. Das Artefakt
 für Abweichungen, bei Geometrieänderungen zusätzlich Vorher-/Nachher-Rechtecke
 als JSON sowie die Aufnahmeberichte. Neue bzw. entfernte Szenarien
 haben nur das jeweils vorhandene Bild. Die Vorher-/Nachher-/Diff-Bilder langer Seiten lassen sich im HTML-Bericht
-gemeinsam bis zum Seitenende scrollen. Historische Aufnahmen mit 1100 px Höhe
-bleiben lesbar; der erste vollständige Vergleich meldet die erweiterte
-Aufnahmefläche zur Freigabe. Safari, Firefox und echte Mobilgeräte benötigen
+gemeinsam bis zum Seitenende scrollen. Für normale Seiten sind in beiden frischen
+Aufnahmesätzen die gemessene Dokumenthöhe und die vollständige Bildhöhe erforderlich.
+Fehlende oder unvollständige Aufnahmen blockieren den Vergleich; unterschiedliche
+tatsächliche Seitenhöhen bleiben freigabepflichtig. Safari, Firefox und echte Mobilgeräte benötigen
 gesonderte Prüfungen.
 
 Die lokalen historischen Referenzen sind nicht Bestandteil dieses CI-Vergleichs.
-Für ältere Basisstände mit der bisherigen visuellen Suite wird ausschließlich
-im wegwerfbaren Checkout der lokale Aufnahmemodus verwendet; es werden keine
-Referenzänderungen committed. Fehlt die Suite im Basisstand ganz, scheitert der
-Vergleich ausdrücklich. `visual:update` bleibt außerhalb dieser Übergangslösung
-in CI verboten. `test:visual:strict` benötigt weiterhin identische historische
+Auch für ältere Basisstände wird der aktuelle Aufnahmerunner verwendet. Ist der
+Testserver des Basisstands nicht kompatibel, schlägt der Vergleich ausdrücklich
+fehl. `visual:update` ist in CI verboten. `test:visual:strict` benötigt weiterhin identische historische
 Browser-Baselines, ist aber kein Pflichtcheck.
 
 ## Freigabe im Pull Request
