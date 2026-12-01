@@ -683,14 +683,16 @@ export function createHomeView({
       const addAxis = /** @type {HTMLSelectElement|null} */ (document.getElementById?.('collection-add-flavor-axis'));
       if (addAxis) addAxis.value = '';
     }
-
-    // Retain the native table-column picker state across rendering.
-    const picker = /** @type {HTMLDetailsElement} */ (typeof document === 'undefined' ? null : document.querySelector?.('.collection-table-columns'));
-    picker?.addEventListener?.('toggle', () => {
-      if (picker.isConnected === false) return; // Ignore retired render trees.
-      columnPickerOpen = picker.open;
-    });
   }
+
+  /**
+   * Tracks native disclosure state from the delegated capture listener.
+   * @param {HTMLDetailsElement} picker Current collection column picker.
+   */
+  function handleColumnToggle(picker) {
+    if (state.page === 'home' && picker.isConnected) columnPickerOpen = picker.open;
+  }
+  home.handleColumnToggle = handleColumnToggle;
   home.handleClick = handleClick;
   home.handleChange = handleChange;
   home.handleInput = handleInput;

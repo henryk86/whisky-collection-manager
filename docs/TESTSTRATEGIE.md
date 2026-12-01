@@ -14,6 +14,10 @@ UI-Assertions liegen unter `tests/browser/` und verwenden den produktiven DOM-Re
 
 **Testgrundsatz:** Verhalten, API-Ausgaben und DOM messen; keine Unit-Tests, die nur konkrete CSS-/JS-Quelltextzeilen erwarten. Ein fehlgeschlagener Verhaltenstest darf nicht durch das bloße Entfernen seiner Assertion „behoben“ werden.
 
+## Listener-Lebenszyklus
+
+Die AST-basierte View-Prüfung in `scripts/check.js` erfasst direkte und optionale Listener-Referenzen, berechnete literale Schlüssel (auch Template-Literale ohne Ausdrücke), sichtbare lokale `const`-Schlüssel mit direktem String-Initialisierer sowie Referenzen über Memberzugriff und Destrukturierung. Lokale Überschattung wird berücksichtigt. Zusammengesetzte Ausdrücke, mutable Schlüssel, importierte Konstanten und allgemeine Datenflussanalyse werden nicht ausgewertet. Die Prüfung ist eine statische Architekturregel, kein Beweis gegen sämtliche Listener-Lecks; Browser- und Dauerlauftests ergänzen sie.
+
 ## Persistenz- und Migrationstests
 
 Startup-Migrationen verwenden den echten Neustart des isolierten Testservers (`ctx.restart(prepare)`). Legacy-Dateien und Transaktionsjournale werden erst nach dem vollständigen Beenden des vorherigen Prozesses vorbereitet; der neue Prozess übernimmt dasselbe Datenverzeichnis und meldet seine eigene HTTP-Bereitschaft. Anschließende API-Prüfungen verwenden seine aktuelle Adresse. Synchrone ZIP-Prüfungen zwischen HTTP-Aufrufen erfolgen ebenfalls im gestoppten Zustand, damit keine ungenutzten HTTP-Verbindungen während der blockierenden Arbeit bestehen bleiben. Keine pauschalen Wiederholungen fehlgeschlagener HTTP-Mutationen.

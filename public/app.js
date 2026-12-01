@@ -144,6 +144,7 @@ function showFailure(error) {
 function resetSession() {
   routes.cancelPending();
   if (state.modal) modal.closeModal(true);
+  backup.current()?.lock(false);
   resources.reset();
   document.querySelector('.toast')?.remove();
 }

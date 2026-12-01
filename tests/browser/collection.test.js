@@ -2092,3 +2092,36 @@ test('browser: collection cards reuse heading subtitle typography in both invent
     }
   });
 });
+
+test('browser: column disclosure retains state without accumulating listeners after repeated filtering', async () => {
+  await session(async ({page, open, base}) => {
+    const created = await requestJson(base, '/api/bottlings', 'POST', {
+      name: 'Listener fixture', firstBottle: {inventoryNumber: 'LISTENER-1'},
+    });
+    assert.equal(created.status, 201);
+    await open();
+    await page.locator('[data-act="toggle-view"][aria-pressed="false"]').click();
+    const picker = page.locator('.collection-table-columns');
+    await picker.locator('summary').click();
+    // Wait for the native asynchronous toggle event before subsequent renders.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const cdp = await page.context().newCDPSession(page);
+    const initial = await picker.elementHandle();
+    try {
+      const object = await cdp.send('Runtime.evaluate', {expression: 'document.querySelector(".collection-table-columns")'});
+      const objectId = object.result.objectId;
+      assert.ok(objectId);
+      const count = async () => (await cdp.send('DOMDebugger.getEventListeners', {objectId})).listeners.filter(listener => listener.type === 'toggle').length;
+      assert.equal(await count(), 0, 'disclosure has no direct listener; the root owns delegation');
+      for (let i = 0; i < 100; i++) await page.locator('#search').fill(i % 2 ? 'Listener' : 'Listen');
+      assert.equal(await picker.evaluate((node, previous) => node === previous, initial), true, 'the same details node is retained');
+      assert.equal(await count(), 0);
+      assert.equal(await picker.evaluate(node => node.open), true);
+      await picker.locator('summary').click();
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await page.locator('#search').fill('');
+      assert.equal(await picker.evaluate(node => node.open), false);
+      await cdp.send('Runtime.releaseObject', {objectId});
+    } finally {await initial.dispose(); await cdp.detach();}
+  });
+});

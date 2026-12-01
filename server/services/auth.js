@@ -9,7 +9,7 @@ import {promisify} from 'node:util';
 import {DATA_DIR} from '../storage/paths.js';
 import {fail} from '../domain/errors.js';
 import {LoginAttemptLimiter} from '../domain/login-attempts.js';
-import {validateStore} from '../domain/auth-store.js';
+import {validateStore, SCRYPT_OPTIONS} from '../domain/auth-store.js';
 import {ensureDurableDirectory, writeDurableFile} from '../../shared/durable-files.js';
 
 /** @typedef {import('node:http').IncomingMessage} AuthRequest */
@@ -23,7 +23,6 @@ import {ensureDurableDirectory, writeDurableFile} from '../../shared/durable-fil
 // Node's promisify declaration selects the overload without ScryptOptions.
 const scrypt = /** @type {(password: import('node:crypto').BinaryLike, salt: import('node:crypto').BinaryLike, keylen: number, options: import('node:crypto').ScryptOptions) => Promise<Buffer>} */ (promisify(crypto.scrypt));
 const FILE = path.join(DATA_DIR, 'user.json');
-const SCRYPT_OPTIONS = {N: 131072, r: 8, p: 1, maxmem: 256 * 1024 * 1024};
 const COOKIE = 'wcm_session';
 const SESSION_AGE = 12 * 60 * 60 * 1000;
 const IDLE_AGE = 2 * 60 * 60 * 1000;
@@ -277,6 +276,16 @@ function requireUser(req, admin = false, allowChange = false) {
   if (user.mustChangePassword && !allowChange) throw authError('api.errors.passwordChangeRequired', 403);
   if (admin && user.role !== 'admin') throw authError('api.errors.adminRequired', 403);
   return user;
+}
+
+/**
+ * Requires the application administrator role for privileged backup operations
+ * when login is mandatory. The independent backup token remains required.
+ * @param {AuthRequest} req Request carrying the session cookie.
+ * @throws {import('../domain/errors.js').HttpError} When authentication or administrator authorization is missing.
+ */
+export function authorizeBackupAdministrator(req) {
+  if (store().loginRequired) requireUser(req, true);
 }
 
 /**

@@ -1,6 +1,6 @@
 /** @fileoverview Clones static templates and binds values through the DOM. */
 import {RenderPlan, SLOT, slotValue, scalarBinding} from './render-plan.js';
-import {attributeEntries, checkedAttribute, checkedTag} from './bindings.js';
+import {attributeEntries, checkedAttribute, checkedTag, safeBoundUrl} from './bindings.js';
 
 /**
  * Parsed template slot located by an inert marker in the static DOM.
@@ -107,6 +107,7 @@ function cloneStatic(doc, context, source) {
  * @param {string} value Literal bound value.
  */
 function setAttribute(element, name, value) {
+  if (!safeBoundUrl(name, value)) {element.removeAttribute(name); return;}
   const namespace = name.startsWith('xlink:') ? xlinkNamespace : name.startsWith('xml:') ? xmlNamespace : null;
   if (namespace) element.setAttributeNS(namespace, name, value);
   else element.setAttribute(name, value);

@@ -168,3 +168,11 @@ test(
     assert.equal(bottlingDetails({whiskybaseId: '   ', distilleryIds: []}, () => '', []).length, 0);
   }
 );
+
+test('legacy unsafe or conflicting Whiskybase references are not displayed as links', async () => {
+  for (const whiskybaseUrl of ['javascript:alert(1)', 'data:text/html,test', 'vbscript:msgbox(1)', 'https://evil.example/whiskies/whisky/123', 'https://whiskybase.com/whiskies/whisky/456']) {
+    const html = render({bottlingFields: {whiskybaseUrl, whiskybaseId: '123'}});
+    assert.doesNotMatch(await domText(html), /Whiskybase-Eintrag öffnen/);
+    assert.match(await domText(html), /Whiskybase-ID/);
+  }
+});

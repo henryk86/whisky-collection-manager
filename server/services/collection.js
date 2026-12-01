@@ -42,6 +42,8 @@ export function getNextInventoryNumber() {
  */
 export async function importCollection(input) {
   const migrated = migrateCollectionToCurrent(canonicalCollectionInput(input)).collection;
+  // Like ZIP restore, a complete snapshot may contain historical references.
+  // Preserve them as data; new record edits and link rendering enforce the URL policy.
   await change(collection => {
     migrated.reservedInventoryNumbers = [...new Set([...migrated.reservedInventoryNumbers, ...collection.reservedInventoryNumbers,])];
     for (const key of Object.keys(collection)) {

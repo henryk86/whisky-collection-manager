@@ -1,3 +1,4 @@
+import {safeWhiskybaseUrl} from '../../shared/bottling-references.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import {read} from '../storage/collection-store.js';
@@ -87,7 +88,7 @@ export function exportCsv() {
         bottle.currency,
         bottle.merchant,
         bottle.comment,
-        b.whiskybaseUrl,
+        safeWhiskybaseUrl(b),
         (bottle.photos || []).flatMap(p => [
           p.path,
           p.cutout?.path,

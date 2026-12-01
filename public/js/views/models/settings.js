@@ -6,7 +6,8 @@ import {availableLanguages, currentLanguage, t} from '../../i18n/index.js';
  * @return {!Object} Prepared presentation data.
  */
 export function createSettingsViewModel(state) {
-  const tabs = [...['general', 'backups', 'transfer', 'distilleries', 'tags'], ...(state.auth?.canManageUsers ? ['users'] : []),].map(id => ({
+  const canManageBackups = !state.auth?.required || state.auth?.canManageUsers === true;
+  const tabs = ['general', ...(canManageBackups ? ['backups'] : []), ...['transfer', 'distilleries', 'tags'], ...(state.auth?.canManageUsers ? ['users'] : []),].map(id => ({
     id,
     label: id === 'users' ? t('auth.users') : t(`settings.navigation.${id}`),
   }));
@@ -20,7 +21,7 @@ export function createSettingsViewModel(state) {
   }));
   const matchCount = distilleries.filter(d => d.visible).length;
   return {
-    tabs, active, languages, distillerySearch, distilleries, matchCount,
+    tabs, active, canManageBackups, languages, distillerySearch, distilleries, matchCount,
     establishedYear: resource.settings?.establishedYear ?? '',
   };
 }

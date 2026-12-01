@@ -1,3 +1,4 @@
+import {safeWhiskybaseUrl} from '../../../../shared/bottling-references.js';
 import {createSelectors} from '../../domain/selectors.js';
 import {storagePath} from '../../domain/warehouse-storage-path.js';
 import {latestTasting} from '../../../../shared/tasting-records.js';
@@ -48,7 +49,7 @@ export function createDetailViewModel(state, selectors) {
   const relatedDistilleries = bottlingDistilleryIds(bottling);
   const statusText = bottling.completionStatus === 'complete' ? t("detail.status.complete") : t("detail.status.incomplete");
   const description = hasBottlingDetail(bottling.description) ? bottling.description : null;
-  const whiskybaseUrl = hasBottlingDetail(bottling.whiskybaseUrl) ? bottling.whiskybaseUrl : null;
+  const whiskybaseUrl = safeWhiskybaseUrl(bottling);
   return {
     bottling, latest, tastingCount, tastingNotes, physicalBottles, bottleRows, ratingFills, radar, cover, facts,
     originLabel, relatedDistilleries, statusText, description, whiskybaseUrl,

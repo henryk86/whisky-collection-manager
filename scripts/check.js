@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {countListenerReferences} from './javascript-ast.js';
 /**
  * Recursively locates JavaScript modules and returns absolute paths.
  * @param {string} directory Root of the directory scan.
@@ -168,7 +169,7 @@ const allowedViewListeners = new Map([
 ]);
 for (const file of sources.filter(name => name.includes(`${path.sep}public${path.sep}js${path.sep}views${path.sep}`))) {
   const view = path.relative(path.resolve('public/js/views'), file).replaceAll(path.sep, '/');
-  const listenerCount = (fs.readFileSync(file, 'utf8').match(/\.addEventListener\s*\(/g) || []).length;
+  const listenerCount = countListenerReferences(file, fs.readFileSync(file, 'utf8'));
   const allowedCount = allowedViewListeners.get(view) ?? 0;
   if (listenerCount !== allowedCount) {
     throw new Error(
