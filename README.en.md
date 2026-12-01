@@ -1,7 +1,7 @@
 # Whisky Collection Manager v1.20.0
 
 <p align="center">
-  <img src="public/assets/logo-original.svg" width="96" alt="Whisky Collection Manager logo">
+  <img src="public/assets/wcm-logo-github.svg" width="96" alt="Whisky Collection Manager logo">
 </p>
 
 <p align="center"><strong>Your whisky. Your records. Your data.</strong></p>
