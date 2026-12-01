@@ -15,7 +15,7 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/henryk86/whisky-collection-manager"></a>
 </p>
 
-Whisky Collection Manager (WCM) is a self-hosted web application for managing a whisky collection locally. It combines **inventory management, insurance documentation, tasting notes, tasting flights, storage planning and encrypted backups** in a single application – without a database and without a frontend build step.
+Whisky Collection Manager (WCM) is a self-hosted web application for managing a whisky collection locally. It combines **inventory management, insurance documentation, tasting notes, tasting flights, storage planning and encrypted backups** in a single application.
 
 All data is stored locally in versioned JSON files. WCM is especially useful for collectors who want to **document their collection in a traceable way** and keep photos, purchase records and inventory reports ready for their own insurance documentation.
 
