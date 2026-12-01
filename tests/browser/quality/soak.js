@@ -18,6 +18,20 @@ test('repeated navigation, modal edits and durable writes do not retain unbounde
       const {bottling, bottle} = created.data;
       const cdp = await page.context().newCDPSession(page);
       await open();
+      // Exercise the retained table picker, not only routes that unmount it.
+      await page.locator('[data-act="toggle-view"][aria-pressed="false"]').click();
+      const picker = page.locator('.collection-table-columns');
+      await picker.locator('summary').click();
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const {result: {objectId}} = await cdp.send('Runtime.evaluate', {expression: 'document.querySelector(".collection-table-columns")'});
+      assert.ok(objectId);
+      for (let i = 0; i < cycles; i++) await page.locator('#search').fill(i % 2 ? 'Soak' : 'So');
+      assert.equal((await cdp.send('DOMDebugger.getEventListeners', {objectId})).listeners.filter(item => item.type === 'toggle').length, 0);
+      assert.equal(await picker.evaluate(node => node.open), true);
+      await cdp.send('Runtime.releaseObject', {objectId});
+      await picker.locator('summary').click();
+      await page.locator('#search').fill('');
+      await page.locator('[data-act="toggle-view"][aria-pressed="false"]').click();
       for (let i = 0; i < cycles; i++) {
         await page.locator(`.whisky-card[data-id="${bottling.id}"]`).click();
         await page.locator(`#bottle-${bottle.id} [data-act="edit-bottle"]`).click();

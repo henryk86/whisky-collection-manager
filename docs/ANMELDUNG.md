@@ -10,7 +10,7 @@ Im Seitenmenü **Anmelden** wählen. Nach dem Passwortwechsel über **Einstellun
 
 ## Konten und Berechtigungen
 
-Der Administrator kann weitere Benutzer mit Namen (3–32 Zeichen: `a-z`, `0-9`, `.`, `_`, `-`) und einem temporären Passwort von mindestens 12 Zeichen anlegen. Neue Benutzer haben die Rolle `user`, dürfen alle bisherigen Sammlungsfunktionen verwenden und müssen ihr Passwort beim ersten Login ändern. Sie können weder Benutzer verwalten noch die Loginpflicht ändern. Neue Administratorenkonten und feinere Berechtigungsrollen werden derzeit nicht unterstützt.
+Der Administrator kann weitere Benutzer mit Namen (3–32 Zeichen: `a-z`, `0-9`, `.`, `_`, `-`) und einem temporären Passwort von mindestens 12 Zeichen anlegen. Neue Benutzer haben die Rolle `user`, dürfen alle bisherigen Sammlungsfunktionen verwenden und müssen ihr Passwort beim ersten Login ändern. Sie können weder Benutzer verwalten noch die Loginpflicht ändern oder bei aktiver Loginpflicht administrative Backup-Funktionen nutzen. Neue Administratorenkonten und feinere Berechtigungsrollen werden derzeit nicht unterstützt.
 
 Der Administrator kann Passwörter anderer Benutzer zurücksetzen oder Konten löschen; die betroffenen aktiven Sitzungen werden sofort ungültig. Jeder angemeldete Benutzer kann im Seitenmenü sein eigenes Passwort ändern und sich abmelden.
 
@@ -20,13 +20,13 @@ Die Konten und die Einstellung zur Loginpflicht liegen in `data/user.json` unter
 
 Sitzungen verwenden zufällige 256-Bit-Tokens in **HttpOnly**, **SameSite=Strict**-Cookies, unter HTTPS zusätzlich **Secure**. Sitzungen laufen nach 12 Stunden absolut oder 2 Stunden Inaktivität ab und gehen beim Server-Neustart verloren.
 
-Für Loginversuche gelten fünf Fehlversuche je Konto und direkter Peer-IP sowie zwanzig Fehlversuche insgesamt je Peer-IP. Bereits laufende Passwortprüfungen reservieren einen Versuch, sodass parallele Anfragen die Grenzen nicht umgehen können. Nach Erreichen eines Limits gilt eine Sperre von 60 Sekunden. Danach wird zunächst nur ein neuer Versuch gleichzeitig zugelassen; nach fünf Minuten ohne weitere Fehlversuche verfällt die Historie. Ein erfolgreicher Login setzt nur den Kontozähler zurück. Es sind höchstens vier gleichzeitig zugelassene Login-Passwortprüfungen und 4.096 Zählereinträge pro Serverprozess möglich; bei ausgeschöpfter Kapazität antwortet der Server ebenfalls mit HTTP 429. Die Zähler liegen im Arbeitsspeicher und werden beim Prozessneustart zurückgesetzt. Hinter einem Reverse Proxy teilen sich Clients den Zähler seiner direkten IP; weitergereichte IP-Header werden nicht vertraut.
+Für Loginversuche gelten fünf Fehlversuche je Konto und direkter Peer-IP sowie zwanzig Fehlversuche insgesamt je Peer-IP. Bereits laufende Passwortprüfungen reservieren einen Versuch, sodass parallele Anfragen die Grenzen nicht umgehen können. Nach Erreichen eines Limits gilt eine Sperre von 60 Sekunden. Danach wird zunächst nur ein neuer Versuch gleichzeitig zugelassen; nach fünf Minuten ohne weitere Fehlversuche verfällt die Historie. Ein erfolgreicher Login setzt nur den Kontozähler zurück. Es sind höchstens vier gleichzeitig zugelassene Login-Passwortprüfungen und 4.096 Zählereinträge pro Serverprozess möglich; bei ausgeschöpfter Kapazität antwortet der Server ebenfalls mit HTTP 429. Die Zähler liegen im Arbeitsspeicher und werden beim Prozessneustart zurückgesetzt. Hinter einem Reverse Proxy teilen sich Clients den Zähler seiner direkten IP; weitergereichte IP-Header werden nicht vertraut. Dadurch können wiederholte Fehlversuche eines einzelnen Clients zeitweise die Anmeldung aller über denselben Proxy angebundenen Nutzer sperren. Bereits angemeldete Sitzungen bleiben davon unberührt. Bei einer Sperre die fehlerhaften Anmeldeversuche beenden und die Sperrfrist abwarten; der Anmeldeschutz sollte nicht als Gegenmaßnahme deaktiviert werden. Bei direktem HTTPS-Zugriff gelten die Zähler pro direkter Peer-IP.
 
 Nach einer externen Änderung oder Wiederherstellung von `user.json` werden vorhandene Sitzungen bereits beim nächsten Zugriff ungültig. Laufende Passwortprüfungen dürfen danach keine Sitzung aus veralteten Zugangsdaten erstellen. Schreibanfragen mit JSON-Body werden nach dem Einlesen erneut auf ihre Berechtigung geprüft.
 
 Die Authentifizierung ersetzt nicht HTTPS. WCM ist für ein vertrauenswürdiges privates LAN oder VPN vorgesehen, nicht für den direkten öffentlichen Internetzugriff. Die Loginpflicht ist bei gemeinsam genutzten Netzen zu aktivieren. Eine Host-Allowlist oder ein gültiges Zertifikat ersetzt keine Netzwerk-Zugriffskontrolle. Router-Portfreigaben und unbeschränkte IPv4-/IPv6-Erreichbarkeit vermeiden. Auch angemeldete normale Nutzer dürfen die gemeinsame Sammlung verändern; getrennte Mandanten oder feinere Rollen sind nicht vorgesehen.
 
-Die bestehende AES-verschlüsselte ZIP-Sicherung enthält auch `data/user.json` mit den Passwort-Hashes. Bei einer Wiederherstellung können die damaligen Nutzer und Passwörter wieder aktiv werden. Fehlt `user.json` in einem älteren ZIP, bleiben die aktuellen Konten und Login-Einstellungen erhalten. Backups daher nur verschlüsselt aufbewahren. Der bestehende Backup-Worker nutzt weiterhin seine eigene Administrator-/Worker-Authentifizierung.
+Die bestehende AES-verschlüsselte ZIP-Sicherung enthält auch `data/user.json` mit den Passwort-Hashes. Bei einer Wiederherstellung können die damaligen Nutzer und Passwörter wieder aktiv werden. Fehlt `user.json` in einem älteren ZIP, bleiben die aktuellen Konten und Login-Einstellungen erhalten. Backups daher nur verschlüsselt aufbewahren. Bei aktiver Loginpflicht benötigen sämtliche administrativen Backup-Operationen zusätzlich zum Backup-Administrator-Schlüssel eine angemeldete App-Administratorrolle mit abgeschlossenem Passwortwechsel. Bei deaktivierter Loginpflicht genügt wie bisher der Backup-Schlüssel. Der bestehende Backup-Worker nutzt weiterhin seinen separaten Worker-Token.
 
 **Externe Browser-Erweiterung:** Mit der separaten Browser-Erweiterung funktioniert die Bildübernahme auch bei aktivierter Loginpflicht. Die Extension nutzt einen bestehenden oder neu geöffneten Collection-Manager-Tab für einen gleichursprünglichen Upload mit dessen Sitzung; Zugangsdaten und Sitzungscookie werden nicht in der Extension abgelegt. Der Benutzer muss im Manager angemeldet sein und den ersten Passwortwechsel abgeschlossen haben. Andernfalls den Manager-Tab öffnen, anmelden und den Import erneut auslösen. Bildübertragungen ohne gültige Sitzung sind bei aktivierter Loginpflicht gesperrt. `EXTENSION_IDS` ist für den neuen Tab-basierten Upload nicht nötig.
 
@@ -51,3 +51,21 @@ docker compose start app
 ```
 
 Nach dem Zurücksetzen werden vorhandene Admin-Sitzungen beim nächsten Zugriff ungültig. `user.json` darf **nicht** gelöscht oder manuell umgeschrieben werden, um die Anmeldung zu umgehen. Eine beschädigte Datei verhindert den Serverstart; wenn sie im laufenden Betrieb fehlt, werden Zugriffe aus Sicherheitsgründen verweigert. Beim Neustart ohne Datei würde eine neue Ersteinrichtung beginnen und die Loginpflicht wäre zunächst deaktiviert. Deshalb `user.json` nicht löschen, sondern das Wiederherstellungsskript verwenden.
+
+## Ressourcenbedarf der Passwortprüfung messen
+
+Auf dem vorgesehenen Server kann die unveränderte scrypt-Konfiguration mit synthetischen Zugangsdaten gemessen werden. Das Werkzeug liest keine Konten und schreibt keine Daten. Es liefert die Gesamtlaufzeit, die Latenz je Ableitung sowie die abgetastete Prozess-RSS (Ausgangswert, Spitzenwert und Differenz) als JSON. Je gleichzeitiger Ableitung können etwa 128 MiB zusätzlich benötigt werden. Zunächst mit einer Ableitung beginnen; vier parallele Ableitungen nur bei ausreichendem freiem Speicher und außerhalb kritischer Betriebszeiten messen.
+
+```bash
+node scripts/benchmark-auth.js 1
+node scripts/benchmark-auth.js 4
+```
+
+Für einen isolierten Messlauf im Docker-Setup:
+
+```bash
+docker compose run --rm --no-deps app node scripts/benchmark-auth.js 1
+docker compose run --rm --no-deps app node scripts/benchmark-auth.js 4
+```
+
+Die Messung verwendet dieselben KDF-Parameter wie die Anwendung, bildet aber weder HTTP-Latenz noch die zusätzliche Last durch Bildverarbeitung oder Backups ab. Für die Abnahme auf dem Raspberry Pi zusätzlich reale Anmeldungen während normaler Nutzung, während Fotoverarbeitung und während eines Backups messen. Kryptografische Parameter erst nach belastbaren Messungen bewerten; bei Speicherengpässen ist die Parallelität der Passwortoperationen der erste Ansatzpunkt.

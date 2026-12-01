@@ -22,6 +22,9 @@ test(
         env: {
           ...process.env,
           WHISKY_DATA_DIR: data,
+          BACKUP_CONTROL_DIR: path.join(data, 'backup-control'),
+          BACKUP_ADMIN_TOKEN: 'a'.repeat(64),
+          BACKUP_ADMIN_TOKEN_FILE: '',
           HTTP_ENABLED: 'true',
           HTTPS_ENABLED: 'false',
         },
@@ -41,9 +44,10 @@ test(
        * @param {string=} cookie Value used by this operation.
        * @return {!Promise<*>} Promise for the asynchronous operation.
        */
-      const call = async (url, method = 'GET', body, cookie = '') => {
+      const call = async (url, method = 'GET', body, cookie = '', headers = {}) => {
         const response = await fetch(base + url, {
           method, headers: {
+            ...headers,
             ...(cookie ? {Cookie: cookie} : {}),
             ...(body ? {'Content-Type': 'application/json'} : {}),
           }, ...(body ? {body: JSON.stringify(body)} : {}),
@@ -61,7 +65,10 @@ test(
       assert.equal(seed.users[0].role, 'admin');
       assert.equal(seed.users[0].mustChangePassword, true);
       assert.equal(fs.statSync(path.join(data, 'data/user.json')).mode & 0o777, 0o600);
+      const backupHeader = {'X-Backup-Admin-Token': 'a'.repeat(64)};
       assert.equal((await call('/api/collection')).status, 200);
+      fs.mkdirSync(path.join(data, 'backup-control'), {recursive: true});
+      assert.equal((await call('/api/backups', 'GET', undefined, '', backupHeader)).status, 200);
       assert.equal(
         (await call('/data/user.json')).status,
         404,
@@ -93,6 +100,9 @@ test(
       assert.equal((await call('/api/settings/saved-views', 'PUT', {savedViews: []})).status, 401);
       assert.equal((await call('/api/map/find-distillery', 'POST', {})).status, 401);
       assert.equal((await call('/api/backups')).status, 401);
+      assert.equal((await call('/api/backups', 'GET', undefined, '', backupHeader)).status, 401);
+      assert.equal((await call('/api/backups', 'GET', undefined, adminCookie)).status, 401);
+      assert.equal((await call('/api/backups', 'GET', undefined, adminCookie, backupHeader)).status, 200);
       assert.equal((await call('/api/backups/import-zip/test-archive')).status, 401);
       fs.writeFileSync(path.join(data, 'images', 'secret.png'), 'PRIVATE');
       assert.equal((await call('/images/secret.png')).status, 401);
@@ -142,6 +152,19 @@ test(
       const anonymousCache = await fetch(base + '/images/secret.png', {headers: {'If-None-Match': imageETag}});
       assert.equal(anonymousCache.status, 401, 'conditional requests still require authorization');
       assert.equal((await call('/api/auth/users', 'GET', undefined, userCookie)).status, 403);
+      for (const [url, method] of [
+        ['/api/backups', 'GET'], ['/api/backups', 'POST'], ['/api/backups/password', 'POST'],
+        ['/api/backups/example', 'PUT'], ['/api/backups/example', 'DELETE'],
+        ['/api/backups/example/run', 'POST'], ['/api/backups/example/files/whisky-backup-test.zip', 'GET'],
+        ['/api/backups/import-zip/example', 'GET'], ['/api/backups/import-zip/example/unlock', 'POST'],
+        ['/api/backups/import-zip/example/download', 'GET'], ['/api/backups/import-zip/example/apply', 'POST'],
+        ['/api/export/zip', 'GET'],
+      ]) {
+        const result = await call(url, method, ['POST', 'PUT'].includes(method) ? {} : undefined, userCookie, backupHeader);
+        assert.equal(result.status, 403, `${method} ${url}`);
+        assert.equal(result.value.errorCode, 'api.errors.adminRequired', `${method} ${url}`);
+      }
+      assert.equal((await fetch(base + '/api/backups/import-zip', {method: 'POST', headers: {...backupHeader, Cookie: userCookie, 'Content-Type': 'application/zip'}, body: Buffer.from('not a ZIP')})).status, 403);
       assert.equal((await call('/api/auth/config', 'PATCH', {required: false}, userCookie)).status, 403);
       const reset = await call(`/api/auth/users/${added.value.id}/reset-password`, 'POST', {password: 'NewTempPassword-2026'}, adminCookie);
       assert.equal(reset.status, 200);
@@ -156,6 +179,7 @@ test(
       assert.equal(adminLogin.status, 200);
       assert.equal((await call('/api/auth/config', 'PATCH', {required: false}, adminLogin.cookie)).status, 200);
       assert.equal((await call('/api/collection')).status, 200);
+      assert.equal((await call('/api/backups', 'GET', undefined, '', backupHeader)).status, 200);
       assert.equal(
         (await call('/api/auth/users')).status,
         401,

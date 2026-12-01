@@ -6,6 +6,7 @@ import {fail} from './errors.js';
 import {writableTags} from './tags.js';
 import {requireField} from './validation.js';
 import {WHISKY_TYPES} from './collection.js';
+import {normalizeBottlingReferences} from '../../shared/bottling-references.js';
 const fields = [
   'name',
   'subtitle',
@@ -65,6 +66,20 @@ function filtered(source, keys) {
 }
 
 /**
+ * Validates and canonicalizes newly written references, preserving explicit clears.
+ * @param {!Object} fields Bottling record to validate and normalize in place.
+ * @throws {import('./errors.js').HttpError} HTTP 400 for an invalid or conflicting reference.
+ */
+export function validateBottlingReferences(fields) {
+  let normalized;
+  try {normalized = normalizeBottlingReferences(fields);}
+  catch {throw fail('Ungültige oder widersprüchliche Whiskybase-Referenz', 400, 'api.errors.invalidWhiskybaseReference');}
+  for (const key of ['whiskybaseId', 'whiskybaseUrl']) {
+    if (Object.hasOwn(fields, key)) fields[key] = normalized[key] ?? null;
+  }
+}
+
+/**
  * Normalizes bottling for normalization.
  *
  * @param {*} input Input to process.
@@ -85,6 +100,10 @@ export function normalizeBottling(input, old = {}, collection) {
   };
   if (Object.hasOwn(input, 'tags')) value.tags = writableTags(input.tags, collection);
   value.name = requireField(value.name, 'name');
+  const referenceFields = ['whiskybaseId', 'whiskybaseUrl'];
+  if (referenceFields.some(key => Object.hasOwn(input, key) && (input[key] ?? '') !== (old[key] ?? ''))) {
+    validateBottlingReferences(value);
+  }
   if (Object.hasOwn(value, 'subtitle')) {
     if (value.subtitle != null && (typeof value.subtitle !== 'string' || value.subtitle.length > 180)) {
       throw fail('Ungültige Zusatzbezeichnung', 400, 'api.errors.invalidSubtitle');

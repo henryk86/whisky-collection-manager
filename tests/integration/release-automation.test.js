@@ -160,6 +160,7 @@ test(
     // as docs/TESTSTATUS.md on develop, even before snapshot-specific tests
     // run.
     const releaseStatus = run(dir, 'git', 'show', 'v1.5.0:docs/TESTSTATUS.md');
+    assert.ok(releaseStatus.includes(`Automatischer Release-Snapshot v1.5.0 aus Merge ${mergeSha.slice(0, 12)}. Vorheriger Release: v1.4.0.`));
     assert.match(releaseStatus, /npm test[^\n]*\*\*Noch nicht ausgeführt\*\*/);
     assert.match(releaseStatus, /npm run test:browser[^\n]*\*\*Nicht lokal ausgeführt\*\*/);
     assert.match(releaseStatus, /CHANGELOG\.md/);

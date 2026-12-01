@@ -1,4 +1,7 @@
 /** Account file contract shared by authentication and recovery. */
+
+/** KDF parameters shared by password operations and the operator benchmark. */
+export const SCRYPT_OPTIONS = Object.freeze({N: 131072, r: 8, p: 1, maxmem: 256 * 1024 * 1024});
 /**
  * Safe account metadata sent to clients; no password hash or salt.
  * @typedef {{id: string, username: string, role: 'admin'|'user', mustChangePassword: boolean}} PublicUser

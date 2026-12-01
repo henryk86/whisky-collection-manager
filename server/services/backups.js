@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {fail} from '../domain/errors.js';
+import {authorizeBackupAdministrator} from './auth.js';
 import {read} from '../storage/collection-store.js';
 import {loadCollectionFiles} from '../storage/collection-files.js';
 import {DATA_DIR, IMAGE_DIR, DOCUMENT_DIR, DATA_FILE}
@@ -86,6 +87,7 @@ function assertConfigured() {
  * @param {!Object} req Incoming HTTP request.
  */
 export function authorizeAdmin(req) {
+  authorizeBackupAdministrator(req);
   assertConfigured();
   if (!secureEqual(secret('BACKUP_ADMIN_TOKEN'), req.headers['x-backup-admin-token'])) {
     throw fail(

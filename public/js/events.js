@@ -678,6 +678,11 @@ export function bindEvents(
     try {warehouseView.openShelfDetails(shelf.dataset.shelfId);}
     catch (error) {toast(error.message, true);}
   });
+  // The native details toggle event does not bubble. Capture it on the stable root.
+  root.addEventListener('toggle', event => {
+    const target = event.target;
+    if (target instanceof HTMLDetailsElement && target.matches('.collection-table-columns')) home.handleColumnToggle?.(target);
+  }, true);
   root.addEventListener('keydown', (/** @type {KeyboardEvent} */ event) => {
     if (/** @type {Element} */ (event.target).matches?.('[data-whisky-picker-area]') && ['Enter', ' '].includes(event.key)) {
       event.preventDefault();

@@ -27,6 +27,26 @@ export function checkedAttribute(name) {
 }
 
 /**
+ * Checks bound URL attributes, independently of the application's CSP.
+ * Relative HTTP paths and local fragments are valid. Blob URLs are used for
+ * downloads and photo previews; only raster image data URLs are accepted as src.
+ * @param {string} name Attribute name.
+ * @param {string} value Literal URL value.
+ * @return {boolean} Whether the dynamic attribute can be applied safely.
+ */
+export function safeBoundUrl(name, value) {
+  const attribute = name.toLowerCase();
+  if (['srcset', 'imagesrcset', 'ping'].includes(attribute)) return false;
+  if (!['href', 'xlink:href', 'src', 'action', 'formaction', 'poster', 'cite', 'background', 'data'].includes(attribute)) return true;
+  let url;
+  try {url = new URL(value, 'https://wcm.invalid/');}
+  catch {return false;}
+  if (['https:', 'http:'].includes(url.protocol)) return true;
+  if (url.protocol === 'blob:') return ['href', 'src', 'poster'].includes(attribute);
+  return ['src', 'poster'].includes(attribute) && /^data:image\/(?:png|jpeg|webp|gif|avif);base64,[a-z0-9+/=]+$/i.test(value);
+}
+
+/**
  * Converts an attribute map into validated literal values. Nullish values
  * omit attributes; false only omits HTML boolean attributes (ARIA retains it).
  * @param {*} value Attribute map, not an HTML string.

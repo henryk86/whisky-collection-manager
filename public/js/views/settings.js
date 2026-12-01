@@ -33,7 +33,7 @@ export function createSettingsView(state, auth = {
    * @return {!import('../ui/render-plan.js').RenderPlan} Settings workspace with navigation and active panel.
    */
   function settings() {
-    const {tabs, active, languages, distillerySearch, distilleries,
+    const {tabs, active, canManageBackups, languages, distillerySearch, distilleries,
       matchCount, establishedYear} = createSettingsViewModel(state);
     /**
      * Prepares settings section with visibility derived from the selected tab.
@@ -72,7 +72,6 @@ export function createSettingsView(state, auth = {
       photoCutout: checkboxInput(t('settings.photoAutomation.cutout'), 'cutout', preferences?.photoAutomation?.cutout === true),
       photoAdjustments: checkboxInput(t('settings.photoAutomation.adjustments'), 'adjustments', preferences?.photoAutomation?.adjustments === true),
     });
-    const backups = renderBackupSection(state);
     const transfer = renderTemplate('panel2', {
       headingTitle: headingTitle({title: t('settings.exports.additionalExports'), }),
       importButton: actionButton({
@@ -105,7 +104,7 @@ export function createSettingsView(state, auth = {
       },
       composeMarkup(
         panel('general', general),
-        panel('backups', backups),
+        canManageBackups ? panel('backups', renderBackupSection(state)) : '',
         panel('transfer', transfer),
         panel('distilleries', distilleryPanel),
         panel('tags', tagManagement(state.collection, state.settingsResource?.tags)),

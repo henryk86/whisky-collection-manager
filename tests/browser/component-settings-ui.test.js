@@ -54,3 +54,16 @@ test(
     assert.ok((await domElements(disclosure, 'input[type="file"][id="import-file"]')).length > 0);
   }
 );
+
+test('backup administration is only shown to app administrators when login is required', async () => {
+  const state = {collection: {distilleries: [], bottlings: []}, settingsSection: 'backups', auth: {required: true, user: {role: 'user'}, canManageUsers: false}};
+  const render = createSettingsView(state);
+  const restricted = render();
+  assert.equal((await domElements(restricted, '[data-settings-section="backups"]')).length, 0);
+  assert.equal((await domElements(restricted, '[data-settings-panel="backups"]')).length, 0);
+  assert.equal((await domElements(restricted, '[data-settings-panel="general"]:not([hidden])')).length, 1);
+  state.auth = {required: true, user: {role: 'admin'}, canManageUsers: true};
+  assert.equal((await domElements(render(), '[data-settings-panel="backups"]:not([hidden])')).length, 1);
+  state.auth = {required: false, user: null, canManageUsers: false};
+  assert.equal((await domElements(render(), '[data-settings-panel="backups"]:not([hidden])')).length, 1);
+});

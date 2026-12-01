@@ -1,3 +1,4 @@
+import {validateBottlingReferences} from '../domain/normalization.js';
 import {editableRecord} from '../domain/edit-revision.js';
 import {fail} from '../domain/errors.js';
 import {bottlingMetadata, editableBottlingMetadata, collectionMetadata, canonicalCollectionInput} from '../domain/bottling-metadata.js';
@@ -42,6 +43,7 @@ export function getNextInventoryNumber() {
  */
 export async function importCollection(input) {
   const migrated = migrateCollectionToCurrent(canonicalCollectionInput(input)).collection;
+  for (const bottling of migrated.bottlings) validateBottlingReferences(bottling);
   await change(collection => {
     migrated.reservedInventoryNumbers = [...new Set([...migrated.reservedInventoryNumbers, ...collection.reservedInventoryNumbers,])];
     for (const key of Object.keys(collection)) {

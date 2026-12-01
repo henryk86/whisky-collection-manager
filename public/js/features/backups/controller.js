@@ -54,7 +54,7 @@ export function createBackupController({state, render, showModal, closeModal}) {
       redraw();
       if (!quiet) toast(t("backups.status.refreshed"));
     } catch (err) {
-      if (err.code === 'api.errors.backupManagementIsLockedAdministratorKeyRequired' || err.status === 401) lock();
+      if (err.code === 'api.errors.backupManagementIsLockedAdministratorKeyRequired' || err.status === 401 || err.code === 'api.errors.adminRequired') lock();
       else {
         state.backupError = err.message; if (!quiet) toast(err.message, true);
       }
@@ -87,15 +87,16 @@ export function createBackupController({state, render, showModal, closeModal}) {
 
   /**
    * Clears backup credentials and dashboard data and stops job polling.
+   * @param {boolean=} redrawView Whether to update the visible settings page.
    */
-  function lock() {
+  function lock(redrawView = true) {
     token = '';
     restorePassword = '';
     state.backupUnlocked = false;
     state.backupDashboard = null;
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = null;
-    redraw();
+    if (redrawView) redraw();
   }
 
   /**

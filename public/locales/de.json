@@ -270,6 +270,7 @@
   "api.errors.invalidBottlingAssignment": "Ungültige Abfüllungszuordnung",
   "api.errors.invalidBrand": "Ungültige Marke.",
   "api.errors.invalidSubtitle": "Ungültige Zusatzbezeichnung.",
+  "api.errors.invalidWhiskybaseReference": "Ungültige oder widersprüchliche Whiskybase-Referenz.",
   "api.errors.invalidCollectionSettings": "Ungültige Sammlungseinstellungen.",
   "api.errors.invalidCollectionStructure": "Ungültige Sammlungsstruktur.",
   "api.errors.invalidCompartmentFront": "Ungültige Fachfront.",

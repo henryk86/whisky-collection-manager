@@ -73,6 +73,7 @@
  * @property {string|null} [subtitle] Optional release subtitle, up to 180 characters.
  * @property {string} [fullName] Derived read-only API metadata; not persisted.
  * @property {string|null} [distilleryId] Legacy single-distillery reference.
+ * @property {string|null} [whiskybaseId] Optional numeric external catalogue identifier.
  * @property {string|null} [whiskybaseUrl] External Whiskybase reference URL.
  * @property {string[]} distilleryIds Zero, one, or multiple known contributors.
  * @property {string|null} [whiskyType]

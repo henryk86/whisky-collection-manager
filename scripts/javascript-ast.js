@@ -38,6 +38,37 @@ export function forEachChild(node, visit) {
 }
 
 /**
+ * Counts static addEventListener references, including optional chaining,
+ * computed string keys and aliases obtained through member access/destructuring.
+ * Dynamic property construction is not statically decidable.
+ * @param {string} filename Diagnostic source name.
+ * @param {string} source JavaScript module source.
+ * @return {number} Number of static registration references.
+ */
+export function countListenerReferences(filename, source) {
+  const {program} = parseJavaScript(filename, source);
+  let count = 0;
+  /**
+   * Visits each syntax node, including optional-chain member expressions.
+   * @param {*} node Current ESTree node.
+   */
+  function visit(node) {
+    if (node.type === 'MemberExpression') {
+      const name = node.computed ? node.property.value : node.property.name;
+      if (name === 'addEventListener') count++;
+    }
+    if (node.type === 'ObjectPattern') {
+      for (const property of node.properties) {
+        if (property.type === 'Property' && (property.computed ? property.key.value : property.key.name ?? property.key.value) === 'addEventListener') count++;
+      }
+    }
+    forEachChild(node, visit);
+  }
+  visit(program);
+  return count;
+}
+
+/**
  * Checks whether a node introduces its own function scope.
  * @param {*} node Syntax node or absent child.
  * @return {boolean} True for declarations, expressions and arrows.

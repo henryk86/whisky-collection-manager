@@ -86,3 +86,19 @@ test('browser: scalar bindings preserve literal entities without reparsing text'
     assert.deepEqual(actual, {title: `A & ${value} & B`, label: value, content: value, text: value, textarea: value, injected: 0});
   });
 });
+
+test('browser: unsafe dynamic URL bindings are removed without blocking legitimate download URLs', async () => {
+  await session(async ({page, open, base}) => {
+    await open();
+    const result = await page.evaluate(async url => {
+      const {RenderPlan} = await import(`${url}/js/ui/render-plan.js`);
+      const {materialize} = await import(`${url}/js/ui/dom-renderer.js`);
+      const fragment = materialize(new RenderPlan('<div><a href="{{text:url}}">Link</a><a {{attrs:unsafe}}>Link</a><a href="{{attr:blob}}" download>Download</a><img src="{{text:url}}"><img src="{{text:raster}}"></div>', {
+        url: 'java\tscript:alert(1)', unsafe: {href: 'data:text/html,test'},
+        blob: 'blob:https://example.invalid/download', raster: 'data:image/png;base64,AAAA',
+      }), document);
+      return [...fragment.querySelectorAll('a,img')].map(node => node.getAttribute(node.localName === 'a' ? 'href' : 'src'));
+    }, base);
+    assert.deepEqual(result, [null, null, 'blob:https://example.invalid/download', null, 'data:image/png;base64,AAAA']);
+  });
+});

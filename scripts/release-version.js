@@ -269,7 +269,7 @@ export function applyAutomatedRelease(version, commits, mergeSha, previousTag) {
   write(
     'docs/TESTSTATUS.md',
     `# Teststatus - Whisky Collection Manager v${version}\n\n`
-    + `**Stand:** ${date}. Automatischer Release-Snapshot aus Merge ${mergeSha.slice(0, 12)} (${previousTag}).\n\n`
+    + `**Stand:** ${date}. Automatischer Release-Snapshot v${version} aus Merge ${mergeSha.slice(0, 12)}. Vorheriger Release: ${previousTag}.\n\n`
     + `## Pruefungen\n\n`
     + `- \`npm test\`: **${PENDING_STATUS}**`
     + ` auf dem Release-Snapshot; `
