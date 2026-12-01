@@ -8,6 +8,7 @@ import {createRoomDiagramModel, createShelfPanelModel, warehouseBottleLabel, cre
 import {addActionLabel, arrowUpIcon, arrowDownIcon, closeIcon}
   from '../ui/action-icons.js';
 import {displayImageUrl} from '../ui/format.js';
+import {bottlePreviewLayout} from '../ui/bottle-preview.js';
 import {routeUrl} from '../navigation/routes.js';
 import {t, formatNumber} from '../i18n/index.js';
 import {loadTemplates} from '../ui/templates.js';
@@ -351,25 +352,13 @@ function bottleActionButtons(bottle, {detailLabelKey =
  * @return {!import('../ui/render-plan.js').RenderPlan} Read-only bottle preview with facts, photo and placement actions.
  */
 function bottlePreview(w, bottle, bottling, physicalBottle) {
-  const fields = createBottlePreviewFacts(w, bottle, bottling, physicalBottle);
-  const photo = bottle.photoPath
-    ? renderTemplate('img', {
-      src: String((displayImageUrl(bottle.photoPath, 'thumb')) ?? ''),
-      alt: String(bottle.name ?? ''),
-    })
-    : renderTemplate('img2');
-  return renderTemplate('warehouseBottlePreview', {
-    bottleId: String(bottle.id ?? ''),
-    photo: photo,
+  return bottlePreviewLayout({
     name: String(bottle.name ?? ''),
-    fields: composeMarkup(fields.map(([label,
-      value]) => renderTemplate('bottlePreviewDiv', {
-        label: String(label ?? ''),
-        value: String(value ?? ''),
-      }))),
-    warehouseBottlePreviewComment: (physicalBottle || bottle)?.comment ?
-      renderTemplate('warehouseBottlePreviewComment', {comment: String((physicalBottle || bottle).comment ?? ''), }) : '',
-    bottleActionButtons: bottleActionButtons(bottle, {detailLabelKey: 'warehouse.bottles.goToBottleDetails'}),
+    photoPath: bottle.photoPath || null,
+    fields: createBottlePreviewFacts(w, bottle, bottling, physicalBottle),
+    recordAttributes: {'data-bottle-id': String(bottle.id ?? '')},
+    comment: String((physicalBottle || bottle)?.comment ?? ''),
+    actions: bottleActionButtons(bottle, {detailLabelKey: 'warehouse.bottles.goToBottleDetails'}),
   });
 }
 

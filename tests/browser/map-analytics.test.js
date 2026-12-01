@@ -393,7 +393,7 @@ test(
 
 
 test(
-  'browser: map menu, location-based aggregation, responsive fit and detail link',
+  'browser: map menu, location-based aggregation, responsive fit and read-only bottling preview',
   async () => {
     await session(async ({page, open, base}) => {
       const list = (await requestJson(base, '/api/collection')).data.distilleries;
@@ -401,8 +401,8 @@ test(
       const ardbeg = list.find(d => d.name === 'Ardbeg');
       assert.ok(kilchoman && ardbeg);
       for (const [name, id, count] of [
-        ['Map Kilchoman A', kilchoman.id, 3],
         ['Map Kilchoman B', kilchoman.id, 1],
+        ['Map Kilchoman A', kilchoman.id, 3],
         ['Map Ardbeg', ardbeg.id, 1],
       ]) {
         const response = await requestJson(base, '/api/bottlings', 'POST', {
@@ -476,6 +476,7 @@ test(
       );
       await page.locator('[data-act="close-modal"]').last().click();
       assert.equal(await page.locator('.map-bottling-link').count(), 2);
+      assert.deepEqual(await page.locator('.map-bottling-link > span').allTextContents(), ['Map Kilchoman A', 'Map Kilchoman B']);
       const annotated = page.locator('.map-bottling-link').filter({hasText: 'Map Kilchoman A'});
       assert.equal(
         await annotated.locator('.map-bottling-facts').innerText(),
@@ -489,7 +490,29 @@ test(
       );
       await page.locator('#map-bottling-search').fill('Kilchoman B');
       assert.equal(await page.locator('.map-bottling-link').count(), 1);
-      await page.locator('.map-bottling-link').first().click();
+      const mapNode = await page.locator('#distillery-map').elementHandle();
+      const zoom = await page.locator('.map-zoom-level').innerText();
+      const row = page.locator('.map-bottling-link').first();
+      const selectedBottlingId = await row.getAttribute('data-map-bottling');
+      await row.click();
+      const preview = page.locator('#modal-root .warehouse-bottle-preview');
+      await preview.waitFor({state: 'visible'});
+      assert.equal(await preview.getAttribute('data-bottling-id'), selectedBottlingId);
+      assert.match(await preview.innerText(), /Map Kilchoman B/);
+      assert.match(await preview.innerText(), /1 Flasche/);
+      assert.equal(await preview.locator('img').getAttribute('src'), '/assets/photo-placeholder.svg');
+      assert.equal(await page.locator('#modal-root [data-act="warehouse-assign"]').count(), 0);
+      assert.equal(await page.locator('[data-act="edit-bottling"]').count(), 0, 'preview does not navigate');
+      assert.equal(await page.locator('#modal-root [data-act="open"]').getAttribute('data-id'), selectedBottlingId);
+      assert.equal(await page.locator('#modal-root [data-act="open"]').getAttribute('data-bottle-id'), null);
+      await page.locator('#modal-root [data-act="close-modal"]').click();
+      assert.equal(await page.locator('#map-site-select').inputValue(), kilchoman.id);
+      assert.equal(await page.locator('#map-bottling-search').inputValue(), 'Kilchoman B');
+      assert.equal(await page.locator('.map-zoom-level').innerText(), zoom);
+      assert.equal(await mapNode.evaluate(node => node === document.getElementById('distillery-map')), true);
+      await row.click();
+      await preview.waitFor({state: 'visible'});
+      await page.locator('#modal-root [data-act="open"]').click();
       await page.locator('[data-act="edit-bottling"]').waitFor({state: 'visible'});
       assert.match(await page.locator('.section-head h2').first().innerText(), /Map Kilchoman B/);
       await page.locator('[data-act="toggle-menu"]').click();
@@ -510,7 +533,7 @@ test(
     await session(async ({page, open, base}) => {
       const added = await requestJson(base, '/api/distilleries', 'POST', {name: 'Private Test Destillery'});
       assert.equal(added.status, 201);
-      for (let i = 0; i < 15; i++) {
+      for (let i = 14; i >= 0; i--) {
         const response = await requestJson(base, '/api/bottlings', 'POST', {
           name: `Unlocated Whisky ${String(i).padStart(2, '0')}`,
           distilleryIds: [added.data.id],
@@ -536,8 +559,10 @@ test(
       await marker.waitFor({state: 'visible'});
       await page.locator('#map-site-select').selectOption(added.data.id);
       assert.equal(await page.locator('.map-bottling-link').count(), 12);
+      assert.deepEqual(await page.locator('.map-bottling-link > span').allTextContents(), Array.from({length: 12}, (_, i) => `Unlocated Whisky ${String(i).padStart(2, '0')}`));
       await page.locator('[data-map-page="next"]').click();
       assert.equal(await page.locator('.map-bottling-link').count(), 3);
+      assert.deepEqual(await page.locator('.map-bottling-link > span').allTextContents(), ['Unlocated Whisky 12', 'Unlocated Whisky 13', 'Unlocated Whisky 14']);
       assert.match(await page.locator('.map-list-pager').innerText(), /Seite 2 von 2/);
     });
   }

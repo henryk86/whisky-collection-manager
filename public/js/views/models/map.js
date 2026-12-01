@@ -1,6 +1,10 @@
 import {buildDistilleryMap} from '../../domain/distillery-map.js';
 import {matchingBottlingSites} from '../../domain/bottling-map-focus.js';
 import {mapBottlingFacts} from '../../domain/map-bottling-meta.js';
+import {hasBottlingDetail} from '../../domain/bottling-details.js';
+import {displayPhotoPath} from '../../../../shared/photo-images.js';
+import {displayedTastingRating} from '../../../../shared/tasting-records.js';
+import {t, formatNumber} from '../../i18n/index.js';
 
 /**
  * Prepares the selected map site and its paginated bottlings.
@@ -14,7 +18,11 @@ import {mapBottlingFacts} from '../../domain/map-bottling-meta.js';
 export function createMapSidebarViewModel(sites, selectedId, search, page,
   pageLimit) {
   const selected = sites.find(site => site.id === selectedId) || null;
-  const filtered = selected ? selected.bottlings.filter(entry => entry.name.toLocaleLowerCase('de').includes(search.toLocaleLowerCase('de'))) : [];
+  const query = search.toLocaleLowerCase('de');
+  const filtered = selected ? selected.bottlings.filter(entry => entry.name.toLocaleLowerCase('de').includes(query))
+    .sort((a, b) => (a.baseName ?? a.name).localeCompare(b.baseName ?? b.name, 'de') ||
+      (a.subtitle ?? '').localeCompare(b.subtitle ?? '', 'de') ||
+      String(a.id ?? '').localeCompare(String(b.id ?? ''), 'de')) : [];
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageLimit));
   const currentPage = Math.max(1, Math.min(page, totalPages));
   const subset = filtered.slice((currentPage - 1) * pageLimit, currentPage * pageLimit);
@@ -49,4 +57,36 @@ export function createMapDataModel(state, showAllDistilleries, selectedId, prior
   if (priorFocusId !== relatedBottling?.id) selectedId = firstRelated;
   if (!sites.some(site => site.id === selectedId)) selectedId = relatedBottling ? firstRelated : (sites.find(site => site.bottleCount > 0)?.id || sites[0]?.id || null);
   return {sites, missing, relatedBottling, relatedSites, selectedId, priorFocusId: relatedBottling?.id || null, bottleTotal: sites.reduce((sum, site) => sum + site.bottleCount, 0)};
+}
+
+/**
+ * Prepares a release-level preview. Only the representative image is taken from
+ * physical inventory; no individual bottle's status or location is inferred.
+ * @param {!Object} resource Isolated bottling detail resource from the API.
+ * @return {{name: string, photoPath: string, fields: Array<Array<string>>}} Localized preview facts and effective cover path.
+ */
+export function createMapBottlingPreviewModel(resource) {
+  const {bottling, distilleries} = resource;
+  const bottles = bottling.bottles || [];
+  const count = bottles.length;
+  const names = (bottling.distilleryIds || []).map(id => distilleries.find(entry => entry.id === id)?.name).filter(Boolean).join(', ');
+  const rating = displayedTastingRating(bottling);
+  const fields = [
+    ['home.inventory.stock', `${formatNumber(count)} ${t(count === 1 ? 'forms.bottle.title' : 'forms.bottle.plural')}`],
+    ['forms.bottling.participatingDistilleries', names],
+    ['forms.bottling.ageYears', bottling.ageYears == null ? null : t('home.facts.years', {count: bottling.ageYears})],
+    ['forms.bottling.abv', bottling.abv == null ? null : `${formatNumber(bottling.abv)} % Vol.`],
+    ['forms.bottling.distillationYear', bottling.distillationYear],
+    ['forms.bottling.bottlingYear', bottling.bottlingYear],
+    ['forms.bottling.releaseYear', bottling.releaseYear],
+    ['forms.bottling.caskType', bottling.caskType],
+    ['forms.bottling.bottler', bottling.bottler],
+    ['forms.bottling.nominalVolume', bottling.volumeMl == null ? null : `${formatNumber(bottling.volumeMl)} ml`],
+    ['forms.bottle.rating', rating == null ? null : formatNumber(rating)],
+  ];
+  return {
+    name: bottling.fullName ?? [bottling.name, bottling.subtitle?.trim()].filter(Boolean).join(' · '),
+    photoPath: displayPhotoPath(bottles.flatMap(bottle => bottle.photos || [])[0]),
+    fields: fields.filter(([, value]) => hasBottlingDetail(value)).map(([key, value]) => [t(key), String(value)]),
+  };
 }

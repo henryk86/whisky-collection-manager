@@ -12,6 +12,7 @@ Die Anwendung verwendet bestehende Farben und Typografie; das Designsystem verei
 | Seiten- und Abschnittsüberschriften, Zurück-Navigation, Hilfeicons | `public/js/ui/headers.js` | `public/styles/headers.css` |
 | Buttons und Formularfelder | `public/js/ui/buttons.js`, `fields.js` | `public/styles/controls.css` |
 | Modals, Fokus, verschachtelte Dialoge | `public/js/ui/modal.js`, `modal-layout.js` | `public/styles/modals.css` |
+| Foto- und Detailvorschau von Flaschen und Abfüllungen (Lager, Landkarte) | `public/js/ui/bottle-preview.js`, `public/templates/components/bottle-preview.html` | `public/styles/warehouse.css` |
 | Panel/Card, DetailField/Grid, EmptyState, LoadingState, Divider, Toolbar, Dokumentliste | `public/js/ui/content.js` | `public/styles/content.css` |
 | Spezialdarstellungen | jeweilige `views/` und `ui/` | `collection.css`, `bottle-details.css`, `analytics.css`, `warehouse.css`, weitere Fachstyles |
 
