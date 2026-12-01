@@ -1,0 +1,34 @@
+<!-- wcm-template:previewPhoto -->
+<img
+  src="{{attr:src}}"
+  alt="{{attr:alt}}"
+  data-photo-load
+  decoding="async">
+<!-- /wcm-template -->
+
+<!-- wcm-template:previewPlaceholder -->
+<img src="/assets/photo-placeholder.svg" alt="" aria-hidden="true">
+<!-- /wcm-template -->
+
+<!-- wcm-template:previewField -->
+<div><dt>{{content:label}}</dt><dd>{{content:value}}</dd>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:previewComment -->
+<div class="warehouse-bottle-preview-comment"><strong>{{t:forms.bottle.personalComment}}</strong><p>{{content:comment}}</p>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:preview -->
+<div class="warehouse-bottle-preview" {{attrs:recordAttributes}}>
+  <div class="warehouse-bottle-preview-photo">{{content:photo}}</div>
+  <div class="warehouse-bottle-preview-info"><strong class="warehouse-bottle-preview-name">{{content:name}}</strong>
+    <dl class="warehouse-bottle-preview-fields">{{content:fields}}</dl>
+    {{content:comment}}
+  </div>
+</div>
+<div class="actions warehouse-bottle-preview-actions">
+  {{content:actions}}
+</div>
+<!-- /wcm-template -->

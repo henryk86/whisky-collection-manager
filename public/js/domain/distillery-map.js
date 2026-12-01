@@ -94,7 +94,9 @@ export function buildDistilleryMap(collection, {includeAllDistilleries =
       const bottleCount = Number.isInteger(bottling.bottleCount) ? bottling.bottleCount : (bottling.bottles || []).length;
       site.bottlings.push({
         id: bottling.id,
-        name: bottling.fullName ?? bottling.name,
+        name: bottling.fullName ?? [bottling.name, bottling.subtitle?.trim()].filter(Boolean).join(' · '),
+        baseName: bottling.name,
+        subtitle: bottling.subtitle ?? '',
         bottleCount: bottleCount,
         ageYears: bottling.ageYears,
         abv: bottling.abv,

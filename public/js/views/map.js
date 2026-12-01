@@ -1,5 +1,5 @@
 import {getBrowserStorage} from '../browser-storage.js';
-import {createMapSidebarViewModel, createMapMissingModel, createMapDataModel} from './models/map.js';
+import {createMapSidebarViewModel, createMapMissingModel, createMapDataModel, createMapBottlingPreviewModel} from './models/map.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {replaceContent, replaceElement} from '../ui/dom-renderer.js';
 import {pageHeader} from '../ui/headers.js';
@@ -12,6 +12,11 @@ import {
 import {backToCollectionButton} from '../ui/navigation-controls.js';
 import {createTileMap, mapCanvasHtml} from '../features/map/tile-map.js';
 import {loadTemplates} from '../ui/templates.js';
+import {request} from '../api.js';
+import {serverSnapshotCurrent} from '../resources/server-revisions.js';
+import {bottlePreviewLayout} from '../ui/bottle-preview.js';
+import {actionButton} from '../ui/buttons.js';
+import {loadingState, emptyState} from '../ui/content.js';
 
 const renderTemplate = await loadTemplates('map/map.html');
 
@@ -92,7 +97,7 @@ export function mapLegendHtml(showAllDistilleries = false) {
  * @param {!Object} options Optional configuration for the operation.
  * @return {!Object} Map view rendering, site selection and interactive-map lifecycle operations.
  */
-export function createMapView({state, shell, navigate, settings}) {
+export function createMapView({state, shell, modal, settings}) {
   let tileMap = null;
   let selectedId = null;
   let search = '';
@@ -339,6 +344,40 @@ export function createMapView({state, shell, navigate, settings}) {
   }
 
   /**
+   * Opens a read-only release preview without changing the map route or loading
+   * the full collection. A dismissed dialog or changed session cannot receive
+   * a late response.
+   * @param {string} id Selected bottling identifier.
+   * @return {Promise<void>} Completion of the preview request.
+   */
+  async function openBottlingPreview(id) {
+    modal.showModal(t('map.bottling.detailsTitle'), loadingState(t('detail.documents.previewLoading')), false, false);
+    const activeModal = state.modal;
+    const session = state.auth;
+    /**
+     * Checks that the pending request still belongs to the visible preview.
+     * @return {boolean} True if the current preview can be updated.
+     */
+    const active = () => state.page === 'map' && state.auth === session && state.modal === activeModal;
+    try {
+      const endpoint = `/api/bottlings/${encodeURIComponent(id)}`;
+      let resource = await request(endpoint);
+      if (!active()) return;
+      if (!serverSnapshotCurrent(resource)) resource = await request(endpoint);
+      if (!active()) return;
+      if (!serverSnapshotCurrent(resource)) throw new Error(t('errors.api.resourceChanged'));
+      const model = createMapBottlingPreviewModel(resource);
+      modal.updateContent(bottlePreviewLayout({
+        ...model,
+        recordAttributes: {'data-bottling-id': id},
+        actions: actionButton({label: t('tastings.openBottlingDetails'), action: 'open', variant: 'primary', data: {id}}),
+      }));
+    } catch (error) {
+      if (active()) modal.updateContent(emptyState({description: error.message}));
+    }
+  }
+
+  /**
    * Handles the click interaction.
    *
    * @param {*} target Target of the operation.
@@ -348,7 +387,7 @@ export function createMapView({state, shell, navigate, settings}) {
     else if (target.dataset.mapPage) {
       page += target.dataset.mapPage === 'next' ? 1 : -1;
       renderSidebar();
-    } else if (target.dataset.mapBottling) navigate('detail', target.dataset.mapBottling);
+    } else if (target.dataset.mapBottling) void openBottlingPreview(target.dataset.mapBottling);
     else if (target.dataset.mapEdit) settings.promptDistillery(target.dataset.mapEdit);
   }
 

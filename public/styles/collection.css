@@ -130,12 +130,57 @@ tr.clickable:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-.card-bottle-meta {
+/* Physical bottle identifiers belong to the photo, not the release title. */
+.collection-card-inventory {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  right: 12px;
+  max-width: calc(100% - 24px);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  padding: 3px 7px;
+  border: 1px solid var(--ds-color-button-border);
+  border-radius: 2px;
+  background: color-mix(in srgb,var(--ds-color-surface) 94%,transparent);
+  color: var(--ds-color-text-subtle);
+  font-family: var(--ds-font-ui);
   font-size: 12px;
   font-weight: 650;
-  color: var(--ink);
+  font-variant-numeric: tabular-nums;
   line-height: 1.4;
-  margin: 1px 0 5px;
+}
+
+.collection-card-inventory > svg {
+  flex: 0 0 12px;
+  width: 12px;
+  height: 12px;
+}
+
+.collection-card-inventory-number {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width:740px) {
+  .collection-card-inventory {
+    top: 8px;
+    right: 8px;
+    max-width: calc(100% - 16px);
+    padding-inline: 5px;
+    font-size: 11px;
+  }
+}
+
+/* Keep the bottle neck visible in the narrow two-column card layout. */
+@media (min-width:381px) and (max-width:540px) {
+  .whisky-card[data-bottle-id] > .card-img:has(> .collection-card-inventory) {
+    padding-top: 24px;
+  }
 }
 
 /* At narrow widths the selector takes a new flex row *within the heading*;

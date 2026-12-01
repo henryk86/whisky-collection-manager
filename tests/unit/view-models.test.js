@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMapSidebarViewModel} from
+import {createMapSidebarViewModel, createMapBottlingPreviewModel} from
   '../../public/js/views/models/map.js';
 import {createSettingsViewModel} from
   '../../public/js/views/models/settings.js';
 import {createBackupDashboardViewModel} from
   '../../public/js/views/models/backups.js';
 import {formatTemplateFile} from '../../scripts/format-html-templates.js';
+import {buildDistilleryMap} from '../../public/js/domain/distillery-map.js';
 
 test('view models filter and paginate without mutating their inputs', () => {
   const sites = [{id: 'a', bottlings: [{name: 'Alpha'}, {name: 'Beta'}]}];
@@ -103,6 +104,58 @@ test('warehouse geometry and shelf contents preserve source records and physical
   assert.equal(selection.hasHidden, true);
   assert.equal(selection.items[0].occupied, 2);
   assert.deepEqual(warehouse, before);
+});
+
+test('map sidebar sorts all matches by base name and subtitle before pagination without changing the map dataset', () => {
+  const distilleries = [{id: 'k', name: 'Kilchoman'}];
+  const bottlings = [
+    {id: '5', name: 'Zulu'},
+    {id: '4', name: 'Alpha Reserve'},
+    {id: '3', name: 'Alpha', subtitle: 'Zulu'},
+    {id: '2', name: 'Alpha', subtitle: 'Beta'},
+    {id: '1', name: 'Alpha'},
+    {id: '0', name: 'Alpha', subtitle: 'Beta'},
+  ].map(entry => ({...entry, distilleryIds: ['k'], bottleCount: 1}));
+  const {located: sites} = buildDistilleryMap({distilleries, bottlings});
+  const before = structuredClone(sites);
+  const first = createMapSidebarViewModel(sites, 'k', '', 1, 3);
+  const second = createMapSidebarViewModel(sites, 'k', '', 2, 3);
+  assert.deepEqual(first.subset.map(entry => entry.id), ['1', '0', '2']);
+  assert.deepEqual(second.subset.map(entry => entry.id), ['3', '4', '5']);
+  assert.deepEqual(createMapSidebarViewModel(sites, 'k', 'BETA', 1, 3).subset.map(entry => entry.id), ['0', '2']);
+  assert.equal(first.subset[1].name, 'Alpha · Beta');
+  assert.deepEqual(sites, before);
+});
+
+test('map preview represents the release rather than an arbitrary physical bottle', () => {
+  const resource = {
+    bottling: {
+      id: 'release', name: 'Kilchoman', subtitle: 'Loch Gorm', distilleryIds: ['k'],
+      ageYears: 8, abv: 46.2, releaseYear: 2020, caskType: 'Sherry',
+      bottles: [
+        {id: 'a', inventoryNumber: '0001', status: 'closed', comment: 'Private bottle'},
+        {id: 'b', inventoryNumber: '0002', status: 'open', photos: [{path: 'images/original.png', cutout: {selected: true, path: 'images/cutout.png'}}]},
+      ],
+    },
+    distilleries: [{id: 'k', name: 'Kilchoman'}],
+  };
+  const before = structuredClone(resource);
+  const model = createMapBottlingPreviewModel(resource);
+  assert.equal(model.name, 'Kilchoman · Loch Gorm');
+  assert.equal(model.photoPath, 'images/cutout.png');
+  const facts = Object.fromEntries(model.fields);
+  assert.equal(facts.Bestand, '2 Flaschen');
+  assert.equal(facts.Alkoholgehalt, '46,2 % Vol.');
+  assert.equal(facts.Fasstyp, 'Sherry');
+  assert.equal(facts.Erscheinungsjahr, '2020');
+  assert.equal(facts.Inventarnummer, undefined);
+  assert.equal(facts.Status, undefined);
+  assert.equal(facts.Lagerort, undefined);
+  assert.equal(facts.Bewertung, undefined);
+  assert.deepEqual(resource, before);
+  const empty = createMapBottlingPreviewModel({bottling: {name: 'Empty', bottles: []}, distilleries: []});
+  assert.equal(empty.photoPath, '');
+  assert.deepEqual(empty.fields, [['Bestand', '0 Flaschen']]);
 });
 
 test('photo drafts keep editable values independent of saved settings and other sessions', async () => {

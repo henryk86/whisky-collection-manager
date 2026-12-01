@@ -223,9 +223,13 @@
 <p>{{text:description}}</p>
 <!-- /wcm-template -->
 
-<!-- wcm-template:content2 -->
-{{content:divider}}
-<a href="{{text:whiskybaseUrl}}" target="_blank" rel="noopener noreferrer">{{t:detail.actions.openWhiskybase}}</a>
+<!-- wcm-template:whiskybaseLink -->
+<a
+  class="detail-whiskybase-link"
+  href="{{attr:whiskybaseUrl}}"
+  target="_blank"
+  rel="noopener noreferrer"
+  aria-label="{{t:detail.actions.openWhiskybase}}">Whiskybase{{content:externalLinkIcon}}</a>
 <!-- /wcm-template -->
 
 <!-- wcm-template:tastingSummaryGlasses -->
@@ -266,7 +270,6 @@
 {{content:backNavigation}}
 <div data-region="detail-bottling" class="section detail-bottling-section">
   {{content:pageHeader}}
-  {{content:tags}}
   <div class="two-col detail-summary-grid">
     <div class="detail-summary-photo">
       {{content:openPhoto}}

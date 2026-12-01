@@ -160,7 +160,17 @@ test(
       assert.equal((await domElements(html, '[class="collection-mode-toggle"]')).length, 1);
       await assertDomOrder(html, ".section-head.ds-page-header.collection-heading", ".collection-mode-toggle", ".stats");
       assert.ok(await domIndex(html, '.collection-mode-toggle') < await domIndex(html, '.stats'));
-      assert.match(await domText(html), /#000102 · 50 ml/);
+      for (const [id, number] of [['a-1', '000101'], ['a-2', '000102'], ['a-3', '000103']]) {
+        await assertDom(cardFor(id), '.card-img > .collection-card-inventory', {text: `#${number}`, title: `#${number}`});
+        await assertDom(cardFor(id), '.collection-card-inventory > svg[aria-hidden="true"]');
+        assert.doesNotMatch(await domText(domScope(cardFor(id), '.card-body')), new RegExp(number));
+      }
+      await assertDom(cardFor('a-2'), '.card-body > .card-facts', {text: '50 ml · 12 Jahre'});
+      collection.bottlings[0].bottles[2].inventoryNumber = '';
+      collection.bottlings[0].bottles[2].volumeMl = null;
+      view();
+      await assertDom(cardFor('a-3'), '.card-img > .collection-card-inventory', {}, true);
+      await assertDom(cardFor('a-3'), '.card-body > .card-facts', {text: '12 Jahre'});
       await assertDom(html, "span[class=\"badge open\"]", {"text": new RegExp("^Geöffnet$")});
       await assertDom(html, "span[class=\"badge sample\"]", {"text": new RegExp("^Sample$")});
       assert.match(await domText(html), /1–3 von 3 Flaschen/);
@@ -191,6 +201,12 @@ test(
       assert.match((await domElements(html, 'button[data-act="collection-sort-column"][data-column="inventory"]'))[0].text.trim(), /^Flasche/);
       assert.ok((await domElements(html, '[data-bottle-id="a-2"]')).length > 0);
       assert.match(await domText(html), /#000102/);
+      assert.equal((await domElements(html, '.collection-card-inventory')).length, 0);
+      state.view = 'cards';
+      state.overviewMode = 'bottlings';
+      view();
+      assert.equal((await domElements(html, '.collection-card-inventory')).length, 0);
+      await assertDom(html, 'article[data-id="a"] .card-facts', {text: '12 Jahre'});
     } finally {
       for (const [key, value] of Object.entries(original)) {
         if (value === undefined) delete globalThis[key];

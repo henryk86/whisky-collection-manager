@@ -1,4 +1,4 @@
-import {domText, assertDom} from './component-dom.js';
+import {domText, assertDom, domElements, assertDomOrder} from './component-dom.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createDetailView} from '../../public/js/views/detail.js';
@@ -116,7 +116,13 @@ test(
       assert.ok((await domText(html)).includes(value), `Bottling value ${value} must be shown`);
     }
     assert.match(await domText(html), /Whiskybase-ID/);
-    assert.match(await domText(html), /Whiskybase-Eintrag öffnen/);
+    const links = await domElements(html, '.detail-facts-heading a.detail-whiskybase-link');
+    assert.equal(links.length, 1);
+    assert.equal(links[0].text.trim(), 'Whiskybase');
+    assert.equal(links[0].attributes['aria-label'], 'Whiskybase-Eintrag öffnen');
+    assert.equal(links[0].attributes.href, 'https://www.whiskybase.com/whiskies/whisky/12345');
+    assert.equal(links[0].attributes.target, '_blank');
+    assert.equal(links[0].attributes.rel, 'noopener noreferrer');
   }
 );
 
@@ -172,7 +178,21 @@ test(
 test('legacy unsafe or conflicting Whiskybase references are not displayed as links', async () => {
   for (const whiskybaseUrl of ['javascript:alert(1)', 'data:text/html,test', 'vbscript:msgbox(1)', 'https://evil.example/whiskies/whisky/123', 'https://whiskybase.com/whiskies/whisky/456']) {
     const html = render({bottlingFields: {whiskybaseUrl, whiskybaseId: '123'}});
-    assert.doesNotMatch(await domText(html), /Whiskybase-Eintrag öffnen/);
+    assert.equal((await domElements(html, '.detail-whiskybase-link, a[href*="whiskybase.com"]')).length, 0);
     assert.match(await domText(html), /Whiskybase-ID/);
   }
+});
+
+
+test('bottling tags are the final facts panel content and omitted when empty', async () => {
+  const html = render({bottlingFields: {
+    abv: 46, tags: ['Rarität', 'Sammlerstück'], description: 'Kommentar zur Abfüllung',
+    whiskybaseUrl: 'https://www.whiskybase.com/whiskies/whisky/12345',
+  }, bottleFields: {tags: ['Geschenk']}});
+  await assertDomOrder(html, '.detail-facts-heading h3', '.detail-facts-heading .detail-whiskybase-link',
+    '.detail-bottling-facts [data-ds-detail-grid]', '.detail-bottling-facts > p', '.detail-bottling-facts > .tag-list:last-child');
+  assert.equal((await domElements(html, '.detail-bottling-section > .tag-list')).length, 0);
+  assert.equal((await domElements(html, '.detail-bottling-facts > .tag-list .tag-origin-bottling')).length, 2);
+  assert.equal((await domElements(html, '.bottle-entry .tag-list .tag-origin-bottle')).length, 1);
+  assert.equal((await domElements(render(), '.detail-bottling-facts > .tag-list, .detail-whiskybase-link')).length, 0);
 });

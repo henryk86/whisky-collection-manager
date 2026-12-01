@@ -1209,6 +1209,35 @@
   align-items: stretch;
 }
 
+.detail-facts-heading {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+  margin: 0 0 15px;
+}
+
+.detail-facts-heading > h3 {
+  margin: 0;
+}
+
+.detail-whiskybase-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  margin-inline-start: auto;
+  font-size: var(--ds-type-ui-sm);
+}
+
+.detail-whiskybase-link .ui-symbol {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+}
+
+.detail-bottling-facts > .tag-list {
+  margin-block: var(--ds-space-6) 0;
+}
+
 .detail-summary-photo {
   display: flex;
   min-width: 0;

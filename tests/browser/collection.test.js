@@ -2070,7 +2070,7 @@ test('browser: collection cards reuse heading subtitle typography in both invent
               size: parseFloat(subStyle.fontSize),
               titleSize: parseFloat(mainStyle.fontSize),
               expectedSize: matchMedia('(max-width: 740px)').matches ? 13 : 15,
-              metadataSizes: [...title.parentElement.querySelectorAll('.card-facts, .card-bottle-meta')].map(meta => parseFloat(getComputedStyle(meta).fontSize)),
+              metadataSizes: [...title.parentElement.querySelectorAll('.card-facts')].map(meta => parseFloat(getComputedStyle(meta).fontSize)),
               gap: parseFloat(subStyle.marginTop),
               display: subStyle.display,
               fits: [...range.getClientRects()].every(line => line.right <= rect.right + 1 && line.left >= rect.left - 1),
@@ -2090,6 +2090,66 @@ test('browser: collection cards reuse heading subtitle typography in both invent
         }
       }
     }
+  });
+});
+
+test('browser: physical collection cards place inventory badges inside the photo at responsive widths', async () => {
+  await session(async ({page, open, base}) => {
+    const number = '000002';
+    const longNumber = 'INVENTORY-' + '1234567890'.repeat(5);
+    for (const [name, inventoryNumber] of [['Inventory card', number], ['Long identifier', longNumber], ['Unnumbered bottle', '']]) {
+      const created = await requestJson(base, '/api/bottlings', 'POST', {
+        name, ageYears: 25, abv: 52.1,
+        firstBottle: {inventoryNumber, status: 'closed', volumeType: 'standard', volumeMl: 700},
+      });
+      assert.equal(created.status, 201);
+    }
+    await open();
+    assert.equal(await page.locator('.collection-card-inventory').count(), 0, 'bottling cards do not identify an individual bottle');
+    await page.locator('[data-collection-mode="bottles"]').click();
+    const card = page.locator('.whisky-card').filter({hasText: 'Inventory card'});
+    const badge = card.locator('.card-img > .collection-card-inventory');
+    await badge.waitFor();
+    assert.equal(await badge.textContent(), '#000002');
+    assert.equal(await badge.locator('svg[aria-hidden="true"]').count(), 1);
+    const unnumbered = page.locator('.whisky-card').filter({hasText: 'Unnumbered bottle'});
+    assert.equal(await unnumbered.count(), 1);
+    assert.equal(await unnumbered.locator('.collection-card-inventory').count(), 0);
+    assert.equal(await card.locator('.card-body .card-facts').textContent(), '700 ml · 25 Jahre · 52.1 % Vol.');
+    assert.doesNotMatch(await card.locator('.card-body').textContent(), /000002/);
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(value => {document.documentElement.dataset.theme = value;}, theme);
+      for (const width of [320, 390, 540, 768, 1024, 1440]) {
+        await page.setViewportSize({width, height: 900});
+        const layout = await page.locator('.collection-card-inventory').evaluateAll(badges => badges.map(el => {
+          const photo = el.parentElement.getBoundingClientRect();
+          const rect = el.getBoundingClientRect();
+          const number = el.querySelector('.collection-card-inventory-number');
+          const icon = el.querySelector('svg').getBoundingClientRect();
+          const expected = matchMedia('(max-width:740px)').matches ? 8 : 12;
+          return {
+            text: el.textContent,
+            fullTitle: el.title,
+            inset: Math.abs(photo.top + expected - rect.top) < 1 && Math.abs(photo.right - expected - rect.right) < 1,
+            inside: rect.left >= photo.left && rect.bottom <= photo.bottom,
+            clipped: number.scrollWidth > number.clientWidth + 1,
+            iconVisible: icon.width === 12 && icon.height === 12 && icon.left >= rect.left && icon.right <= rect.right,
+            size: parseFloat(getComputedStyle(el).fontSize),
+          };
+        }));
+        const context = `${theme}/${width}`;
+        assert.equal(layout.length, 2);
+        assert.ok(layout.every(item => item.inset && item.inside && item.iconVisible && item.text === item.fullTitle), `${context}: badge stays in the photo corner and exposes the full identifier`);
+        const normal = layout.find(item => item.text === '#000002');
+        assert.equal(normal.clipped, false, `${context}: ordinary inventory number must remain readable`);
+        assert.equal(normal.size, width <= 740 ? 11 : 12);
+        const padding = await unnumbered.locator('.card-img').evaluate(el => parseFloat(getComputedStyle(el).paddingTop));
+        assert.notEqual(padding, 24, `${context}: no extra space reserved for an absent badge`);
+      }
+    }
+    await page.locator('[data-display-view="table"]').click();
+    assert.equal(await page.locator('.collection-card-inventory').count(), 0);
+    assert.match(await page.locator('tbody').innerText(), /#000002/);
   });
 });
 

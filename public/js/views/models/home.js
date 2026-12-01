@@ -65,18 +65,17 @@ export function createCollectionEntryModels(entries, selectors) {
     const age = hasBottlingDetail(bottling.ageYears) ? t('home.facts.years', {count: bottling.ageYears}) : '';
     const abv = hasBottlingDetail(bottling.abv) ? `${bottling.abv} % Vol.` : '';
     const bottleAccessibleName = bottle ? t('home.image.bottleAccessibleName', {name: bottling.fullName ?? bottling.name, number: bottle.inventoryNumber || t('home.inventory.withoutInventoryNumber')}) : null;
-    const bottleInfo = bottle ? [
-      bottle.inventoryNumber ? `#${String(bottle.inventoryNumber ?? '')}` : t('imports.bottles.noInventoryNumber'),
-      bottle.volumeMl != null ? `${String(bottle.volumeMl ?? '')} ml` : '',
-    ].filter(Boolean).join(' · ') : '';
+    const inventoryNumber = String(bottle?.inventoryNumber ?? '').trim();
+    const inventoryLabel = inventoryNumber ? `#${inventoryNumber}` : '';
+    const volume = bottle?.volumeMl != null ? `${String(bottle.volumeMl)} ml` : '';
     const physicalBottles = bottle ? [bottle] : bottles(bottling.id);
     const origin = bottlingOriginLabel(bottling, distilleryNames);
     return {
       bottling, bottle, physicalBottles, origin,
       table: createCollectionTableModel({bottling, bottle}, physicalBottles, origin),
       age, abv,
-      facts: [age, abv ? String(abv ?? '') : ''].filter(Boolean).join(' · '),
-      bottleInfo, bottleAccessibleName,
+      facts: [volume, age, abv].filter(Boolean).join(' · '),
+      inventoryLabel, bottleAccessibleName,
       photo: displayPhotoPath((bottle?.photos || [])[0]) || coverPhoto(bottling.id),
     };
   });

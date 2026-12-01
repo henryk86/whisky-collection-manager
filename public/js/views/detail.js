@@ -55,7 +55,7 @@ const factLabel = label => FACT_KEYS[label] ? t(FACT_KEYS[label]) : label;
 import {
   editIcon, deleteIcon, arrowDownIcon, locationIcon, newBottlingIcon,
   addActionLabel, closeIcon, arrowLeftIcon, arrowRightIcon, gripIcon,
-  sparkleIcon, successIcon, minusIcon, tagIcon
+  sparkleIcon, successIcon, minusIcon, tagIcon, externalLinkIcon
 } from '../ui/action-icons.js';
 import {glencairnRatingSymbol} from '../ui/glencairn-icon.js';
 import {flavorChart} from '../ui/flavor-profile.js';
@@ -336,13 +336,18 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
           {className: 'detail-head-actions'}
         ),
       }),
-      tags: directTagList(bottling.tags || [], false),
       openPhoto: cover ?
         renderTemplate('openPhoto2', {imageUrl: displayImageUrl(cover), }) : renderTemplate('heroPhoto'),
       panel: panel({
+        className: 'detail-bottling-facts',
         content: composeMarkup(
           "\n    ",
-          headingTitle({title: t('detail.sections.bottlingData')}),
+          sectionHeader({
+            title: t('detail.sections.bottlingData'),
+            className: 'detail-facts-heading',
+            actionsBare: true,
+            actions: whiskybaseUrl ? renderTemplate('whiskybaseLink', {whiskybaseUrl, externalLinkIcon}) : '',
+          }),
           "\n    ",
           facts.length ? detailGrid(
             composeMarkup(facts.map(([label, value, suffix = '']) =>
@@ -358,10 +363,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
             headingTitle: headingTitle({title: t('detail.fields.comment')}),
             description: description,
           }) : '',
-          whiskybaseUrl ? renderTemplate('content2', {
-            divider: divider(),
-            whiskybaseUrl: whiskybaseUrl,
-          }) : ''
+          directTagList(bottling.tags || [], false, {outlined: true})
         ),
       }),
       latest: latest ? '' : ' is-empty',

@@ -60,6 +60,9 @@ test('browser: tags are deliberately assigned, reused, displayed, filtered and m
     await modal.locator('[data-tag-save]').click();
     await modal.waitFor({state: 'detached'});
     await page.locator('[data-region="detail-bottling"] .tag-chip', {hasText: 'Rarität'}).waitFor();
+    const releaseTag = page.locator('[data-region="detail-bottling"] .tag-chip', {hasText: 'Rarität'});
+    assert.equal(await releaseTag.locator('svg.tag-origin-bottling[aria-hidden="true"]').count(), 1);
+    assert.equal(await releaseTag.locator('svg').count(), 1);
     const physical = page.locator(`#bottle-${bottle.id}`);
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({width, height: 844});
@@ -81,11 +84,18 @@ test('browser: tags are deliberately assigned, reused, displayed, filtered and m
     await modal.locator('[data-tag-save]').click();
     await modal.waitFor({state: 'detached'});
     await physical.locator('.tag-chip', {hasText: 'Geschenk'}).waitFor();
+    const physicalTag = physical.locator('.tag-chip', {hasText: 'Geschenk'});
+    assert.equal(await physicalTag.locator('svg.tag-origin-bottle[aria-hidden="true"]').count(), 1);
+    assert.equal(await physicalTag.locator('svg').count(), 1);
     assert.equal(await page.locator('[data-region="detail-bottling"] .tag-chip').count(), 1);
     await page.locator('[data-act="back"]').first().click();
     const card = page.locator(`.whisky-card[data-id="${bottling.id}"]`);
     await card.locator('.tag-chip', {hasText: 'Geschenk'}).waitFor();
     assert.equal(await card.locator('.tag-chip', {hasText: 'Rarität'}).count(), 1);
+    const sharedTag = card.locator('.tag-chip', {hasText: 'Rarität'});
+    assert.equal(await sharedTag.locator('svg').count(), 2);
+    assert.equal(await sharedTag.locator('svg.tag-origin-bottling + svg.tag-origin-bottle').count(), 1);
+    assert.equal(await card.locator('.tag-chip', {hasText: 'Geschenk'}).locator('svg.tag-origin-bottle').count(), 1);
     const tagRow = card.locator('.tag-list-compact');
     const untagged = page.locator(`.whisky-card[data-id="${other.data.id}"]`);
     assert.equal(await untagged.locator('.tag-list-compact').count(), 0);
@@ -566,5 +576,44 @@ test('browser: many and long tags remain searchable and selectable on narrow scr
     await search.fill('');
     assert.equal(await choices.count(), 60);
     assert.equal(await panel.locator('[data-tag-filter-choice][aria-pressed="true"]').count(), 2);
+  });
+});
+
+
+test('browser: bottling tags finish the facts panel and Whiskybase stays in its header', async () => {
+  await session(async ({page, open, base}) => {
+    const {bottling} = await seed(base);
+    const url = 'https://www.whiskybase.com/whiskies/whisky/12345/example';
+    const names = ['Rarität', 'Sammlerstück', 'X'.repeat(60)];
+    assert.equal((await requestJson(base, `/api/bottlings/${bottling.id}`, 'PATCH', {tags: names, whiskybaseUrl: url, description: 'Test comment'})).status, 200);
+    await open();
+    await page.locator(`.whisky-card[data-id="${bottling.id}"]`).click();
+    const panel = page.locator('.detail-bottling-facts');
+    const header = panel.locator('.detail-facts-heading');
+    const link = header.getByRole('link', {name: 'Whiskybase-Eintrag öffnen'});
+    await link.waitFor();
+    assert.equal(await link.getAttribute('href'), url);
+    const row = panel.locator(':scope > .tag-list:last-child');
+    assert.equal(await row.locator('.tag-chip').count(), names.length);
+    assert.equal(await page.locator('.detail-bottling-section > .tag-list').count(), 0);
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(value => document.documentElement.setAttribute('data-theme', value), theme);
+      for (const width of [320, 390, 768, 1440]) {
+        await page.setViewportSize({width, height: 900});
+        const heading = await header.locator('h3').boundingBox();
+        const anchor = await link.boundingBox();
+        const bounds = await panel.boundingBox();
+        assert.ok(anchor.x >= heading.x + heading.width - 1, `link stays beside heading: ${theme}/${width}`);
+        assert.ok(Math.abs((anchor.y + anchor.height / 2) - (heading.y + heading.height / 2)) <= 1, `header alignment: ${theme}/${width}`);
+        assert.ok(anchor.x + anchor.width <= bounds.x + bounds.width && anchor.x >= bounds.x, `link fits: ${theme}/${width}`);
+        const style = await row.evaluate(element => {
+          const icon = element.querySelector('.tag-origin-bottling').getBoundingClientRect();
+          return {width: icon.width, height: icon.height, overflow: element.scrollWidth > element.clientWidth + 1};
+        });
+        assert.equal(style.width, 16);
+        assert.equal(style.height, 16);
+        assert.equal(style.overflow, false, `all tags fit: ${theme}/${width}`);
+      }
+    }
   });
 });

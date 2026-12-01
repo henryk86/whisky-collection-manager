@@ -408,7 +408,8 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   border-top: 1px solid var(--ds-color-border);
 }
 
-.tag-list-compact .tag-chip {
+.tag-list-compact .tag-chip,
+.tag-list-outlined .tag-chip {
   background: transparent;
   color: var(--ds-color-text);
   border-color: var(--ds-color-control-border);
@@ -417,9 +418,9 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 .tag-chip svg {
-  flex: 0 0 12px;
-  width: 12px;
-  height: 12px;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
   margin-inline-end: 3px;
 }
 

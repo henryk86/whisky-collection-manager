@@ -76,6 +76,7 @@ export const chevronsRightIcon = uiSymbol(renderTemplate('chevronsRightIconPath'
 export const arrowLeftIcon = uiSymbol(renderTemplate('arrowLeftIconPath'));
 export const arrowRightIcon = uiSymbol(renderTemplate('arrowRightIconPath'));
 export const arrowUpIcon = uiSymbol(renderTemplate('arrowUpIconPath'));
+export const externalLinkIcon = uiSymbol(renderTemplate('externalLinkIconPath'));
 export const arrowDownIcon = uiSymbol(renderTemplate('arrowDownIconPath'));
 export const arrowsUpDownIcon = uiSymbol(renderTemplate('arrowsUpDownIconPath'));
 export const closeIcon = uiSymbol(renderTemplate('closeIconPath'));
@@ -93,6 +94,9 @@ export const successIcon = uiSymbol(renderTemplate('successIconPath'));
 export const warningIcon = uiSymbol(renderTemplate('warningIconPath'));
 export const moreIcon = uiSymbol(renderTemplate('moreIconCircle'));
 export const sparkleIcon = uiSymbol(renderTemplate('sparkleIconPath'));
+/** Tag origin symbols distinguish a release from an individual physical bottle. */
+export const bottlingTagIcon = uiSymbol(renderTemplate('bottlingTagIconPath'), 'tag-origin-bottling');
+export const bottleTagIcon = uiSymbol(renderTemplate('bottleTagIconPath'), 'tag-origin-bottle');
 export const analysisOverviewIcon = uiSymbol(renderTemplate('analysisOverviewIconRect'));
 export const analysisInventoryIcon = uiSymbol(renderTemplate('analysisInventoryIconPath'));
 export const analysisOriginsIcon = uiSymbol(renderTemplate('analysisOriginsIconCircle'));
