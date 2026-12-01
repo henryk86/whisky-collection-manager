@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.20.2 - 2026-12-01
+
+- fix: update various documentation images for improved clarity and consistency
+- fix: add bottom elevation field to warehouse and update related templates
+- fix: integrate bottling tags and Whiskybase link into detail panel
+- fix: display inventory badge only for numbered bottles
+- fix: sort map bottlings and add read-only detail preview
+
 ## 1.20.1 - 2026-12-01
 
 - fix: preserve legacy import references and extend AST listener detection
