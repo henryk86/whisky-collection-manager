@@ -24,12 +24,6 @@ test('API rejects dangerous new Whiskybase references while preserving legacy re
     assert.equal(changed.data.whiskybaseId, '12345');
     assert.equal((await api(endpoint, 'PATCH', {whiskybaseUrl: 'javascript:alert(1)'})).status, 400);
     const exported = await api('/api/collection');
-    const invalidImport = structuredClone(exported.data);
-    invalidImport.bottlings.find(item => item.id === id).whiskybaseUrl = 'javascript:alert(1)';
-    const rejected = await api('/api/import/json', 'POST', invalidImport);
-    assert.equal(rejected.status, 400);
-    assert.equal(rejected.data.errorCode, 'api.errors.invalidWhiskybaseReference');
-    assert.equal((await api(endpoint)).data.bottling.whiskybaseUrl, url);
     await server.restart(() => {
       const file = path.join(server.dir, 'data', 'collection.json');
       const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -48,4 +42,74 @@ test('API rejects dangerous new Whiskybase references while preserving legacy re
     assert.equal(validImport.status, 200);
     assert.equal((await api(endpoint)).data.bottling.whiskybaseUrl, url);
   } finally {await server.stop();}
+});
+
+
+test('JSON export roundtrips historical Whiskybase references on existing and new installations, like ZIP restore', async () => {
+  const source = await startTestServer();
+  let target;
+  const url = 'https://whiskybase.com/whiskies/whisky/12345/example';
+  const token = process.env.BACKUP_ADMIN_TOKEN || 'a'.repeat(64);
+  const password = 'SicheresTestpasswort-2026-mindestens-14!';
+  const references = [
+    {whiskybaseUrl: 'javascript:alert(1)', whiskybaseId: '12345'},
+    {whiskybaseUrl: url, whiskybaseId: '54321'},
+    {whiskybaseUrl: url, whiskybaseId: 'WB-12345'},
+    {whiskybaseUrl: url, whiskybaseId: '12345'},
+  ];
+  try {
+    const ids = [];
+    for (let i = 0; i < references.length; i++) {
+      const created = await requestJson(source.base, '/api/bottlings', 'POST', {name: `Historical ${i}`, firstBottle: {inventoryNumber: `LEGACY-${i}`}});
+      assert.equal(created.status, 201);
+      ids.push(created.data.bottling.id);
+    }
+    await source.restart(() => {
+      const file = path.join(source.dir, 'data', 'collection.json');
+      const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+      for (let i = 0; i < ids.length; i++) Object.assign(saved.bottlings.find(item => item.id === ids[i]), references[i]);
+      fs.writeFileSync(file, JSON.stringify(saved));
+    });
+    const exported = await fetch(source.base + '/api/export/json');
+    assert.equal(exported.status, 200);
+    const json = await exported.text();
+    const snapshot = JSON.parse(json);
+    for (let i = 0; i < ids.length; i++) {
+      const record = snapshot.bottlings.find(item => item.id === ids[i]);
+      assert.equal(record.whiskybaseUrl, references[i].whiskybaseUrl);
+      assert.equal(record.whiskybaseId, references[i].whiskybaseId);
+    }
+    target = await startTestServer();
+    for (const installation of [source, target]) {
+      const imported = await fetch(installation.base + '/api/import/json', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: json});
+      assert.equal(imported.status, 200, await imported.text());
+      assert.deepEqual((await requestJson(installation.base, '/api/export/json')).data, snapshot);
+      const csv = await (await fetch(installation.base + '/api/export/csv')).text();
+      assert.ok(!csv.includes(references[0].whiskybaseUrl));
+      assert.ok(csv.includes(url), 'valid historical and current links still appear in CSV');
+      const invalid = await requestJson(installation.base, `/api/bottlings/${ids[0]}`, 'PATCH', {whiskybaseUrl: 'data:text/html,test'});
+      assert.equal(invalid.status, 400);
+      assert.equal(invalid.data.errorCode, 'api.errors.invalidWhiskybaseReference');
+      assert.deepEqual((await requestJson(installation.base, '/api/export/json')).data, snapshot);
+    }
+    const archive = await fetch(source.base + '/api/export/zip', {headers: {'X-Backup-Admin-Token': token}});
+    assert.equal(archive.status, 200);
+    const zip = Buffer.from(await archive.arrayBuffer());
+    const edited = await requestJson(target.base, `/api/bottlings/${ids[0]}`, 'PATCH', {name: 'After JSON import', whiskybaseUrl: null});
+    assert.equal(edited.status, 200);
+    assert.notDeepEqual((await requestJson(target.base, '/api/export/json')).data, snapshot);
+    const uploaded = await fetch(target.base + '/api/backups/import-zip', {
+      method: 'POST', headers: {'Content-Type': 'application/zip', 'X-Backup-Admin-Token': token, 'X-Backup-Zip-Password': encodeURIComponent(password)}, body: zip,
+    });
+    assert.equal(uploaded.status, 201, await uploaded.clone().text());
+    const preview = await uploaded.json();
+    const applied = await fetch(target.base + `/api/backups/import-zip/${preview.id}/apply`, {
+      method: 'POST', headers: {'Content-Type': 'application/json', 'X-Backup-Admin-Token': token}, body: JSON.stringify({acknowledge: true, password}),
+    });
+    assert.equal(applied.status, 200, await applied.text());
+    assert.deepEqual((await requestJson(target.base, '/api/export/json')).data, snapshot);
+  } finally {
+    try {await target?.stop();}
+    finally {await source.stop();}
+  }
 });

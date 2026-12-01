@@ -52,3 +52,29 @@ test('view listener analysis sees optional, computed and aliased registrations w
   `;
   assert.equal(countListenerReferences('fixture.js', source), 7);
 });
+
+
+test('view listener analysis resolves literal templates and lexically visible const keys', () => {
+  const cases = [
+    ['el[`addEventListener`](cb)', 1],
+    ['const m = "addEventListener"; el[m](cb)', 1],
+    ['const m = `addEventListener`; el?.[m]?.(cb)', 1],
+    ['const { [`addEventListener`]: add } = el; add(cb)', 1],
+    ['const m = "addEventListener"; const {[m]: add} = el; add(cb)', 1],
+    ['const m = "addEventListener"; function nested() { el[m](cb) }', 1],
+    ['const m = "other"; { const m = "addEventListener"; el[m](cb) } el[m](cb)', 1],
+    ['const m = "addEventListener"; { const m = "other"; el[m](cb) } el[m](cb)', 1],
+    ['const m = "addEventListener"; function nested(m) { el[m](cb) }', 0],
+    ['const m = "addEventListener"; function nested() { { var m; } el[m](cb) }', 0],
+    ['const m = "addEventListener"; { let m; el[m](cb) }', 0],
+    ['const m = "addEventListener"; try {} catch (m) { el[m](cb) }', 0],
+    ['const m = "addEventListener"; { const {m} = obj; el[m](cb) }', 0],
+    ['const m = "addEventListener"; for (const m of keys) { el[m](cb) } el[m](cb)', 1],
+    ['let m = "addEventListener"; el[m](cb)', 0],
+    ['el[`add${part}`](cb)', 0],
+    ['el[`removeEventListener`](cb)', 0],
+    ['el["add" + "EventListener"](cb)', 0],
+    ['const m = "addEventListener"; el.onclick = cb', 0],
+  ];
+  for (const [source, expected] of cases) assert.equal(countListenerReferences('fixture.js', source), expected, source);
+});
