@@ -222,8 +222,8 @@
 <div class="card-kicker">{{text:origin}}</div>
 <!-- /wcm-template -->
 
-<!-- wcm-template:cardBottleMeta -->
-<div class="card-bottle-meta">{{content:bottleInfo}}</div>
+<!-- wcm-template:collectionCardInventory -->
+<span class="collection-card-inventory" title="{{text:inventoryLabel}}">{{content:icon}}<span class="collection-card-inventory-number">{{text:inventoryLabel}}</span></span>
 <!-- /wcm-template -->
 
 <!-- wcm-template:cardFacts -->
@@ -248,11 +248,10 @@
   class="whisky-card"
   data-act="open"
   data-id="{{text:id}}"{{attrs:dataBottleIdAttributes}}>
-  <div class="card-img">{{content:img}}{{content:collectionCardRating}}</div>
+  <div class="card-img">{{content:img}}{{content:collectionCardInventory}}{{content:collectionCardRating}}</div>
   <div class="card-body">
     {{content:cardKicker}}
     {{content:headingTitle}}
-    {{content:cardBottleMeta}}
     {{content:cardFacts}}
     <div class="badges">
       {{content:badge}}{{content:incompleteBadge}}</div>
