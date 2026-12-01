@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.20.1 - 2026-12-01
+
+- fix: preserve legacy import references and extend AST listener detection
+- fix: address code review findings and harden security
+- docs: modified readmes
+- docs: resized logo
+- docs: replace readme wcm logo
+
 ## 1.20.0 - 2026-11-30
 
 - ci: avoid duplicate push and pull request test suites
