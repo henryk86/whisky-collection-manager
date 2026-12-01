@@ -2,7 +2,7 @@ import {t} from '../i18n/index.js';
 import {composeMarkup} from './render-plan.js';
 import {loadTemplates} from './templates.js';
 import {actionButton} from './buttons.js';
-import {closeIcon, plusIcon, editIcon, deleteIcon, tagIcon, analysisInventoryIcon} from './action-icons.js';
+import {closeIcon, plusIcon, editIcon, deleteIcon, bottlingTagIcon, bottleTagIcon} from './action-icons.js';
 import {modalFooter} from './modal-layout.js';
 import {replaceContent} from './dom-renderer.js';
 import {collectionTags, normalizeTagName, normalizeTags, tagKey, TAG_LIMIT} from '../../../shared/collection-tags.js';
@@ -13,28 +13,31 @@ const renderTemplate = await loadTemplates('components/tags.html');
  * Renders non-interactive tags with origin information and an optional compact limit.
  * @param {Array<{name:string,bottling:boolean,bottle:boolean}>} tags Display labels and their origins.
  * @param {number=} limit Maximum visible labels; the remainder gets a count and tooltip.
+ * @param {{outlined?: boolean}=} options Visual treatment independent of the compact card layout.
  * @return {import('./render-plan.js').RenderPlan|string} Tag row, or no content for an empty list.
  */
-export function tagList(tags, limit = Infinity) {
+export function tagList(tags, limit = Infinity, {outlined = false} = {}) {
   if (!tags.length) return '';
   const items = tags.slice(0, limit).map(tag => {
     const origin = t(tag.bottling && tag.bottle ? 'tags.both' : tag.bottling ? 'tags.bottling' : 'tags.bottle');
-    return renderTemplate('tagChip', {name: tag.name, icon: tag.bottle ? composeMarkup(tag.bottling ? tagIcon : '', analysisInventoryIcon) : tagIcon, accessibleName: `${tag.name} (${origin})`});
+    return renderTemplate('tagChip', {name: tag.name, icon: tag.bottle ? composeMarkup(tag.bottling ? bottlingTagIcon : '', bottleTagIcon) : bottlingTagIcon, accessibleName: `${tag.name} (${origin})`});
   });
   if (tags.length > limit) items.push(renderTemplate('tagOverflow', {
     count: t('tags.more', {count: tags.length - limit}), names: tags.slice(limit).map(tag => tag.name).join(', '),
   }));
-  return renderTemplate('tagList', {className: Number.isFinite(limit) ? 'tag-list tag-list-compact' : 'tag-list', items: composeMarkup(items)});
+  const className = Number.isFinite(limit) ? 'tag-list tag-list-compact' : outlined ? 'tag-list tag-list-outlined' : 'tag-list';
+  return renderTemplate('tagList', {className, items: composeMarkup(items)});
 }
 
 /**
  * Builds direct tags without inheriting labels from another inventory level.
  * @param {string[]} names Stored labels.
  * @param {boolean} physical True when these labels belong to a physical bottle.
- * @return {import('./render-plan.js').RenderContent} Direct labels at the selected level.
+ * @param {{outlined?: boolean}=} options Visual treatment for direct labels.
+ * @return {import('./render-plan.js').RenderPlan|string} Direct labels at the selected level.
  */
-export function directTagList(names, physical) {
-  return tagList(names.map(name => ({name, bottling: !physical, bottle: physical})));
+export function directTagList(names, physical, options = {}) {
+  return tagList(names.map(name => ({name, bottling: !physical, bottle: physical})), Infinity, options);
 }
 
 /**

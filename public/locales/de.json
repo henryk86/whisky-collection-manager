@@ -824,7 +824,7 @@
   "detail.actions.markIncomplete": "Als unvollständig markieren",
   "detail.actions.markedComplete": "Abfüllung als vollständig markiert.",
   "detail.actions.markedIncomplete": "Abfüllung als unvollständig markiert.",
-  "detail.actions.openWhiskybase": "Whiskybase-Eintrag öffnen ↗",
+  "detail.actions.openWhiskybase": "Whiskybase-Eintrag öffnen",
   "detail.actions.showOnMap": "Auf Landkarte anzeigen",
   "detail.documents.deleteNamed": "Datei {name} löschen",
   "detail.documents.download": "Herunterladen",
