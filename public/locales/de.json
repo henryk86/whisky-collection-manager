@@ -2007,6 +2007,7 @@
   "warehouse.empty.createRoomFirst": "Bitte zuerst einen Raum anlegen",
   "warehouse.fields.angle": "Winkel",
   "warehouse.fields.automatic": "Automatisch",
+  "warehouse.fields.bottomElevation": "Unterkante über Boden",
   "warehouse.fields.bottomElevationMeters": "Unterkante über Boden (m)",
   "warehouse.fields.bottomElevationShort": "Unterkante (m)",
   "warehouse.fields.depthMeters": "Tiefe (Meter)",

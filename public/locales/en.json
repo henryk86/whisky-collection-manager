@@ -2007,6 +2007,7 @@
   "warehouse.empty.createRoomFirst": "Please create a room first",
   "warehouse.fields.angle": "Angle",
   "warehouse.fields.automatic": "Automatic",
+  "warehouse.fields.bottomElevation": "Height above floor to bottom edge",
   "warehouse.fields.bottomElevationMeters": "Height above floor to bottom edge (m)",
   "warehouse.fields.bottomElevationShort": "Bottom elevation (m)",
   "warehouse.fields.depthMeters": "Depth (metres)",

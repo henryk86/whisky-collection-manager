@@ -1037,6 +1037,7 @@ test(
     assert.ok((await domElements(html, '[class="warehouse-section-boundary warehouse-plan-focus"]')).length > 0);
     assert.match(await domText(html), /Top unit/);
     assert.match(await domText(html), /X: 1,2 m/);
+    assert.equal(await domText(domScope(html, ".warehouse-plan-focus-info span")), "Hängeregal · X: 1,2 m · Y: 0,4 m · Unterkante über Boden: 1,9 m");
     assert.ok((await domElements(html, '[data-act="warehouse-open-shelves"]')).length > 0);
     assert.equal((await domMatches(html, "[class=\"warehouse-management-drawer\"], .warehouse-furniture-panel")), false);
   }
