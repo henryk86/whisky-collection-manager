@@ -55,3 +55,22 @@ test('intentional new and removed scenarios retain explicit comparison sides', (
   assert.equal(scenarioApplies('head', true), false);
   assert.equal(scenarioApplies('head', false), true);
 });
+
+test('role capability probe accepts only the explicit endpoint absence or invalid role response', async () => {
+  const {supportsAuthRoleChange} = await import('../../scripts/visual-capture-pair.js');
+  const base = 'http://127.0.0.1:12345';
+  const cookie = 'wcm_session=fixture';
+  const response = (status, errorCode) => async (url, options) => {
+    assert.equal(url.href, `${base}/api/auth/users/visual-capability-probe/role`);
+    assert.equal(options.method, 'PATCH');
+    assert.equal(options.headers.Cookie, cookie);
+    assert.equal(options.body, '{}');
+    return Response.json({errorCode}, {status});
+  };
+  assert.equal(await supportsAuthRoleChange(base, cookie, response(404, 'api.errors.apiEndpointNotFound')), false);
+  assert.equal(await supportsAuthRoleChange(base, cookie, response(400, 'api.errors.invalidUserRole')), true);
+  for (const [status, code] of [[401, 'api.errors.loginRequired'], [403, 'api.errors.forbidden'], [404, 'api.errors.userNotFound'], [500, 'api.errors.internal'], [200, undefined], [400, 'api.errors.invalidJson']]) {
+    await assert.rejects(supportsAuthRoleChange(base, cookie, response(status, code)), /Unexpected visual auth role probe response/);
+  }
+  await assert.rejects(supportsAuthRoleChange(base, cookie, async () => {throw new Error('network failure');}), /network failure/);
+});

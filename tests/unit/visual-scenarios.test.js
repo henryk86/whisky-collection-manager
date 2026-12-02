@@ -37,3 +37,15 @@ test('visual catalog explicitly covers drawer roles, page sections, menus and di
     'modal-external-assign', 'modal-furniture-bulk-edit', 'modal-warehouse-photo', 'modal-backup-restore', 'modal-backup-delete', 'menu-settings-transfer',
   ]) assert.ok(names.has(name), name);
 });
+
+test('verified absent role API removes only two base captures; candidate and supported base retain both', () => {
+  const absent = ['auth-user-role'];
+  const base = captureIds(true);
+  const unsupported = captureIds(true, absent);
+  const head = captureIds(false);
+  assert.deepEqual(base.filter(id => !unsupported.includes(id)), ['modal-auth-role__390__dark', 'modal-auth-role__1440__light']);
+  assert.deepEqual(captureIds(false, absent), head);
+  assert.deepEqual(captureIds(true, ['unknown-feature']), base);
+  assert.ok(head.includes('modal-auth-role__390__dark'));
+  assert.ok(head.includes('modal-auth-role__1440__light'));
+});

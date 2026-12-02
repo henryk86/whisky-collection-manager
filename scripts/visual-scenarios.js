@@ -1,4 +1,6 @@
 /** Declarative visual coverage: unique UI states, not every combination of data. */
+import {scenarioApplies} from './visual-capture-pair.js';
+
 const detail = '/?bottling={fullId}';
 const tasting = `${detail}&tasting={tastingId}`;
 const flight = '/?view=tasting-flight&flight={flightId}';
@@ -24,7 +26,8 @@ const settingsTab = id => `[data-settings-section="${id}"]`;
  * A visual scenario opens a real application route and operates its controls.
  * Actions are CSS selectors or explicit input, keyboard, file or hash steps. The ready selector
  * must be visible, not merely present in a hidden panel. `side` can explicitly
- * restrict a transitional scenario to base or head.
+ * restrict a transitional scenario to base or head. `baseFeature` permits an
+ * explicitly verified absent feature on the base only, never on the candidate.
  * @param {string} name Stable screenshot prefix.
  * @param {string} route Route with optional fixture substitutions.
  * @param {string} ready Required visible element.
@@ -143,7 +146,7 @@ export const scenarios = [
   view('auth-password-change', '/', '#auth-change-form', {actions: ['#menu-button', '[data-act="auth-open-change"]'], session: 'admin', matrix: 'secondary'}),
   settingsView('users', {session: 'admin', ready: '.auth-user-row [data-act="auth-reset-user"]'}),
   view('modal-auth-reset', settings, '#auth-reset-form', {actions: [settingsTab('users'), '[data-act="auth-reset-user"]'], session: 'admin'}),
-  view('modal-auth-role', settings, '#auth-role-form', {actions: [settingsTab('users'), '[data-act="auth-change-role"]:not(:disabled)'], session: 'admin', matrix: 'secondary'}),
+  view('modal-auth-role', settings, '#auth-role-form', {actions: [settingsTab('users'), '[data-act="auth-change-role"]:not(:disabled)'], session: 'admin', matrix: 'secondary', baseFeature: 'auth-user-role'}),
   view('modal-auth-delete', settings, '[data-act="auth-confirm-delete"]', {actions: [settingsTab('users'), '[data-act="auth-delete-user"]'], session: 'admin', matrix: 'secondary'}),
   view('modal-auth-required', settings, '[data-act="auth-confirm-required"]', {actions: [settingsTab('users'), '[data-act="auth-toggle-required"]'], session: 'admin', matrix: 'secondary'}),
 ];
@@ -160,11 +163,24 @@ export function captureMatrix(scenario) {
 }
 
 /**
+ * Selects scenarios for the comparison side. Only independently verified
+ * missing base features may exclude their explicitly associated scenarios.
+ * @param {boolean=} comparisonBase Whether the base checkout is selected.
+ * @param {string[]=} unavailableBaseFeatures Feature identifiers absent from the base API.
+ * @return {!Array<!Object>} Required scenarios for this checkout.
+ */
+export function scenariosForSide(comparisonBase = false, unavailableBaseFeatures = []) {
+  return scenarios.filter(scenario => scenarioApplies(scenario.side, comparisonBase) &&
+    (!comparisonBase || !unavailableBaseFeatures.includes(scenario.baseFeature)));
+}
+
+/**
  * Returns the complete screenshot IDs expected for one comparison side.
  * @param {boolean=} comparisonBase Whether the base checkout is selected.
+ * @param {string[]=} unavailableBaseFeatures Feature identifiers absent from the base API.
  * @return {string[]} Unique planned screenshot identifiers.
  */
-export function captureIds(comparisonBase = false) {
-  return scenarios.filter(scenario => !scenario.side || scenario.side === (comparisonBase ? 'base' : 'head'))
+export function captureIds(comparisonBase = false, unavailableBaseFeatures = []) {
+  return scenariosForSide(comparisonBase, unavailableBaseFeatures)
     .flatMap(scenario => captureMatrix(scenario).map(([width, theme]) => `${scenario.name}__${width}__${theme}`));
 }

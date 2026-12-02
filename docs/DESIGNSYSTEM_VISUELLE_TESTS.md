@@ -89,8 +89,15 @@ und der Selektoren sind die fachlichen Zustände für beide Stände kompatibel z
 halten. Bewusst neue bzw. entfernte Szenarien können im gemeinsamen Szenariokatalog
 vorübergehend mit der Eigenschaft `side: "head"` bzw. `side: "base"` beschränkt werden;
 die Beschränkung ist nach Übernahme in beide Zielbranches zu entfernen bzw. das
-entfallene Szenario zu löschen. Fehlgeschlagene gemeinsame Szenarien werden
-nicht automatisch als neu oder entfernt eingestuft.
+entfallene Szenario zu löschen. Der Rollenänderungsdialog verwendet zusätzlich
+`baseFeature: "auth-user-role"`: Eine absichtlich ungültige, nicht mutierende
+API-Anfrage mit dem Testadministrator prüft, ob der Basisstand den Endpunkt
+bereits besitzt. Nur HTTP 404 mit `api.errors.apiEndpointNotFound` schließt
+seine zwei Aufnahmen im Basisstand aus; der Kandidat muss sie immer liefern.
+Sobald der Endpunkt existiert, wird der Dialog auf beiden Seiten geprüft.
+Die bestätigte Abwesenheit steht als `unavailableBaseFeatures` im Aufnahmebericht.
+Andere API-Fehler, fehlende UI-Elemente und fehlgeschlagene gemeinsame Szenarien
+blockieren weiterhin und werden nicht automatisch als neu oder entfernt eingestuft.
 Unvereinbare Browser-, Zeit-, Locale- oder Zeitzonen-Einstellungen schlagen fehl.
 
 Die Auswertung vergleicht die gemessene Geometrie und die gerenderten Pixel

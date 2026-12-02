@@ -18,8 +18,8 @@ import {setTimeout as pause} from 'node:timers/promises';
 import {startTestServer, requestJson} from '../tests/helpers/server.js';
 import {assertModalBackdrop, comparePNG} from './visual-png.js';
 import {assessCapture, browserWarning, pixelMode} from './visual-policy.js';
-import {scenarioApplies} from './visual-capture-pair.js';
-import {scenarios, captureMatrix, captureIds} from './visual-scenarios.js';
+import {supportsAuthRoleChange} from './visual-capture-pair.js';
+import {scenariosForSide, captureMatrix, captureIds} from './visual-scenarios.js';
 
 // The shared capture harness runs with the target application's checkout as cwd.
 const ROOT = process.cwd();
@@ -61,6 +61,8 @@ const problems = [];
 const warnings = [];
 const results = [];
 const interactionChecks = [];
+/** @type {string[]} Independently verified feature absences in the base checkout. */
+const unavailableBaseFeatures = [];
 /**
  * Sends a Chrome DevTools Protocol request and rejects it if no response arrives within 25 seconds.
  * @param {string} method DevTools method name.
@@ -788,24 +790,30 @@ try {
       source: 'corrected Phase-5 UI baseline', browser: browserVersion,
       snapshotClock, timezone: 'Europe/Berlin', locale: 'de-DE',
       dimensions: {widths, height: HEIGHT, scale: 1}, themes,
-      scenarios: scenarios.filter(({side}) => scenarioApplies(side, comparisonBase)).map(({name}) => name),
-      captureIds: captureIds(comparisonBase),
+      scenarios: scenariosForSide(comparisonBase, unavailableBaseFeatures).map(({name}) => name),
+      captureIds: captureIds(comparisonBase, unavailableBaseFeatures),
       note: 'Arial/sans-serif fallback, animation/transition and caret suppression only during capture',
     }, null, 2) + '\n');
   }
   let fixture = {};
   let sessions;
-  for (const scenario of scenarios) {
-    const {name, ready, actions, side} = scenario;
+  for (const scenario of scenariosForSide(comparisonBase)) {
+    const {name, ready, actions} = scenario;
     if (name === 'bottling-partial') {
       fixture = await seedFixtures();
       await seedCollectionFilters();
       await seedAdditionalFixtures(fixture);
     }
-    if (scenario.session && !sessions) sessions = await seedAuthSessions();
+    if (scenario.session && !sessions) {
+      sessions = await seedAuthSessions();
+      if (comparisonBase && !await supportsAuthRoleChange(server.base, sessions.admin)) {
+        unavailableBaseFeatures.push('auth-user-role');
+        console.log('Visual base does not implement account role changes; modal-auth-role is new in the candidate.');
+      }
+    }
+    if (!scenariosForSide(comparisonBase, unavailableBaseFeatures).includes(scenario)) continue;
     connectionFailure = name === 'connection-failed';
     sessionCookie = scenario.session ? sessions[scenario.session] : '';
-    if (!scenarioApplies(side, comparisonBase)) continue;
     const route = scenario.route.replace(/\{(\w+)\}/g, (_, key) => {
       if (!fixture[key]) throw new Error(`Missing visual fixture ${key}`);
       return encodeURIComponent(fixture[key]);
@@ -936,7 +944,7 @@ try {
 } finally {
   if (capture) {
     const actual = new Set(results.map(result => result.id));
-    const missing = captureIds(comparisonBase).filter(id => !actual.has(id));
+    const missing = captureIds(comparisonBase, unavailableBaseFeatures).filter(id => !actual.has(id));
     if (missing.length) problems.push(`Missing planned captures: ${missing.join(', ')}`);
   }
   socket?.close(); browser?.kill(); await server?.stop();
@@ -953,7 +961,8 @@ try {
     timezone: 'Europe/Berlin',
     locale: 'de-DE',
     viewportWidths: widths,
-    expectedIds: captureIds(comparisonBase),
+    expectedIds: captureIds(comparisonBase, unavailableBaseFeatures),
+    unavailableBaseFeatures,
     themes,
     interactionChecks,
     total: results.length,
