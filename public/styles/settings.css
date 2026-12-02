@@ -662,8 +662,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 19px;
-  color: var(--ds-color-text-subtle);
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border: 1px solid var(--ds-color-button-border);
+  border-radius: 50%;
+  background: var(--ds-color-button-bg);
+  color: var(--ds-color-button-text);
 }
 
 .auth-drawer-account-icon .ui-symbol {

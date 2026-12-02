@@ -32,6 +32,9 @@ for (const [role, roleLabel] of [['admin', 'Administrator'], ['user', 'Nutzer']]
             const group = element.querySelector('.auth-drawer-buttons');
             const buttons = [...group.querySelectorAll('button')];
             const [first, second] = buttons.map(button => button.getBoundingClientRect());
+            const avatar = element.querySelector('.auth-drawer-account-icon');
+            const avatarRect = avatar.getBoundingClientRect();
+            const avatarStyle = getComputedStyle(avatar);
             return {
               firstWidth: first.width, secondWidth: second.width,
               firstHeight: first.height, secondHeight: second.height,
@@ -39,7 +42,10 @@ for (const [role, roleLabel] of [['admin', 'Administrator'], ['user', 'Nutzer']]
               fullWidth: Math.abs(first.width - group.getBoundingClientRect().width) < 1,
               fits: group.scrollWidth <= group.clientWidth + 1 && element.scrollWidth <= element.clientWidth + 1,
               labelsFit: buttons.every(button => button.scrollWidth <= button.clientWidth + 1),
-              color: getComputedStyle(element.querySelector('.auth-drawer-account-icon')).color,
+              color: avatarStyle.color,
+              circularAvatar: avatarStyle.borderRadius === '50%' && avatarRect.width === 38 && avatarRect.height === 38,
+              avatarBorder: avatarStyle.borderTopStyle === 'solid' && avatarStyle.borderTopWidth === '1px' && avatarStyle.borderTopColor !== 'rgba(0, 0, 0, 0)',
+              avatarBackground: avatarStyle.backgroundColor !== 'rgba(0, 0, 0, 0)',
               frameless: buttons.every(button => getComputedStyle(button).borderTopColor === 'rgba(0, 0, 0, 0)'),
               transparent: buttons.every(button => getComputedStyle(button).backgroundColor === 'rgba(0, 0, 0, 0)'),
               aligned: buttons.every(button => getComputedStyle(button).justifyContent === 'flex-start'),
@@ -49,6 +55,7 @@ for (const [role, roleLabel] of [['admin', 'Administrator'], ['user', 'Nutzer']]
           assert.ok(Math.abs(layout.firstHeight - layout.secondHeight) < 1);
           assert.ok(layout.stacked && layout.fullWidth && layout.fits && layout.labelsFit && layout.frameless && layout.transparent && layout.aligned, JSON.stringify(layout));
           assert.ok(layout.firstHeight >= 44);
+          assert.ok(layout.circularAvatar && layout.avatarBorder && layout.avatarBackground, JSON.stringify(layout));
           if (width === 1366) themeColors.push(layout.color);
         }
         await change.hover();
