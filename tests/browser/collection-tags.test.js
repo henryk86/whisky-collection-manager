@@ -261,7 +261,7 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
       if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('header [data-act="toggle-theme"]').click();
       for (const width of [320, 390, 768, 1024, 1440, 1920]) {
         await page.setViewportSize({width, height: 900});
-        const headingHeights = await page.locator('.collection-mode-button,.collection-saved-menu > summary').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().height));
+        const headingHeights = await page.locator('.collection-mode-toggle,.collection-saved-menu > summary').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().height));
         assert.equal(new Set(headingHeights).size, 1, 'header controls have equal heights');
         const generalLayout = await page.locator('#collection-general-filter').evaluate(element => {
           const gap = parseFloat(getComputedStyle(element).columnGap);
@@ -298,7 +298,8 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
           const available = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
           return {width: bounds.width, height: bounds.height, right: bounds.right, textWidth, available, iconRight: icon.right, arrowLeft: arrow.left, textLeft: bounds.left + parseFloat(style.paddingLeft), textRight: bounds.right - parseFloat(style.paddingRight)};
         });
-        assert.equal(sortLayout.height, 38);
+        assert.equal(sortLayout.height, 42);
+        assert.equal((await page.locator('.collection-display-switch').boundingBox()).height, sortLayout.height);
         assert.ok(sortLayout.right <= width + 1, 'sort control fits viewport');
         assert.ok(sortLayout.textWidth <= sortLayout.available + 1, 'sort label fits without clipping');
         assert.ok(sortLayout.iconRight <= sortLayout.textLeft && sortLayout.arrowLeft >= sortLayout.textRight, 'sort icons do not overlap label');

@@ -538,39 +538,6 @@
 }
 
 /* Real Three.js WebGL scene. The GPU depth buffer handles overlap correctly. */
-.warehouse-view-switch {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-
-.warehouse-view-switch legend {
-  float: left;
-  padding: 0 12px 0 0;
-  margin-top: 14px;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.warehouse-view-switch .btn {
-  min-width: 58px;
-}
-
-.warehouse-camera-toolbar {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin: 10px 0;
-}
-
-.warehouse-camera-toolbar .btn {
-  flex: 0 0 auto;
-}
-
 .warehouse-three-viewport {
   position: relative;
   border: 1px solid var(--line);
@@ -601,14 +568,6 @@
 }
 
 @media (max-width:740px) {
-  .warehouse-view-switch {
-    width: 100%;
-  }
-
-  .warehouse-camera-toolbar .btn {
-    min-height: 38px;
-  }
-
   .warehouse-three-viewport {
     height: min(58vh, 480px);
     min-height: 240px;
@@ -801,10 +760,6 @@
   gap: 8px;
 }
 
-.warehouse-plan-stage .warehouse-camera-toolbar {
-  margin: 0;
-}
-
 .warehouse-plan-stage .warehouse-three-viewport {
   height: auto;
   min-height: 0;
@@ -961,15 +916,6 @@
     min-height: 210px;
   }
 
-  .warehouse-plan-stage .warehouse-camera-toolbar {
-    gap: 4px;
-  }
-
-  .warehouse-plan-stage .warehouse-camera-toolbar .btn {
-    padding: 6px;
-    font-size: 11px;
-  }
-
   .warehouse-bulk-panel--sidebar .warehouse-bulk-count {
     display: none;
   }
@@ -1041,52 +987,24 @@
 }
 
 .warehouse-plan-tools .btn {
-  min-height: 32px;
-  height: 32px;
+  min-height: 42px;
+  height: 42px;
   padding: 5px 10px;
   font-size: 12px;
   line-height: 1.15;
 }
 
-.warehouse-plan-tools .warehouse-view-switch {
-  border-radius: var(--ds-control-radius);
-  display: inline-flex;
-  width: auto;
-  align-items: center;
-  gap: 0;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-.warehouse-plan-tools .warehouse-view-switch legend {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0,0,0,0);
-  white-space: nowrap;
-  padding: 0;
-  margin: 0;
-  border: 0;
-}
-
-.warehouse-plan-tools .warehouse-view-switch .btn {
+.warehouse-plan-tools .warehouse-view-switch > button {
   min-width: 42px;
-  border: 0;
-  border-radius: 0;
 }
 
-.warehouse-plan-tools .warehouse-view-switch .btn + .btn {
-  border-left: 1px solid var(--line);
-}
-
-.warehouse-plan-tools .warehouse-camera-toolbar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  margin: 0;
-  gap: 5px;
+/* The four camera labels need a second row on narrow screens in both
+   languages. */
+@media (max-width:420px) {
+  .warehouse-plan-tools .warehouse-camera-toolbar {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
 }
 
 .warehouse-plan-tools .warehouse-plan-filter {
@@ -1101,8 +1019,8 @@
 
 .warehouse-plan-tools .warehouse-plan-filter select {
   border-radius: var(--ds-control-radius);
-  min-height: 32px;
-  height: 32px;
+  min-height: 42px;
+  height: 42px;
   min-width: 80px;
   width: auto;
   max-width: 220px;
@@ -1246,13 +1164,6 @@
 
   .warehouse-room-metrics {
     gap: 5px 14px;
-  }
-
-  .warehouse-plan-tools .warehouse-camera-toolbar .btn {
-    min-height: 32px;
-    height: 32px;
-    padding: 5px 9px;
-    font-size: 12px;
   }
 
   .warehouse-plan-tools .warehouse-plan-filter {

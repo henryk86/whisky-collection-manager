@@ -293,17 +293,17 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:collectionModeToggle -->
-<div class="collection-mode-toggle" role="group" aria-label="{{t:home.view.displayAs}}">
+<div class="collection-mode-toggle ds-segmented-control" role="group" aria-label="{{t:home.view.displayAs}}">
   <button
     type="button"
-    class="collection-mode-button{{attr:mode}}"
+    class="collection-mode-button"
     data-collection-mode="bottlings"
-    aria-pressed="{{attr:ariaPressed}}">{{t:analytics.inventory.bottlings}} <span class="collection-mode-count">{{content:length}}</span></button>
+    aria-pressed="{{attr:ariaPressed}}">{{content:bottlingsIcon}}{{t:analytics.inventory.bottlings}} <span class="collection-mode-count">{{content:length}}</span></button>
   <button
     type="button"
-    class="collection-mode-button{{attr:bottlesModeClass}}"
+    class="collection-mode-button"
     data-collection-mode="bottles"
-    aria-pressed="{{attr:bottlesModePressed}}">{{t:forms.bottle.plural}} <span class="collection-mode-count">{{content:total}}</span></button>
+    aria-pressed="{{attr:bottlesModePressed}}">{{content:bottlesIcon}}{{t:forms.bottle.plural}} <span class="collection-mode-count">{{content:total}}</span></button>
 </div>
 <!-- /wcm-template -->
 
@@ -318,7 +318,7 @@
     <select id="filter-sort" aria-label="{{t:home.sort.title}}">{{content:options}}</select>
     <svg class="collection-sort-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
   </div>
-  <div class="collection-display-switch" role="group" aria-label="{{t:home.view.layout}}">
+  <div class="collection-display-switch ds-segmented-control" role="group" aria-label="{{t:home.view.layout}}">
     <button
       type="button"
       data-act="toggle-view"

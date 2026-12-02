@@ -157,7 +157,9 @@ test(
       assert.ok((await domElements(cardFor('a-3'), '[src="/bottling-cover.jpg"]')).length > 0);
       await assertDom(cardFor('a-1'), "img[src*=\"bottling-cover.jpg\"]", {}, true);
       await assertDom(cardFor('a-2'), "img[src*=\"bottling-cover.jpg\"]", {}, true);
-      assert.equal((await domElements(html, '[class="collection-mode-toggle"]')).length, 1);
+      assert.equal((await domElements(html, '.collection-mode-toggle.ds-segmented-control')).length, 1);
+      await assertDom(html, '.collection-mode-toggle > [data-collection-mode="bottlings"] > svg[aria-hidden="true"]');
+      await assertDom(html, '.collection-mode-toggle > [data-collection-mode="bottles"] > svg[aria-hidden="true"]');
       await assertDomOrder(html, ".section-head.ds-page-header.collection-heading", ".collection-mode-toggle", ".stats");
       assert.ok(await domIndex(html, '.collection-mode-toggle') < await domIndex(html, '.stats'));
       for (const [id, number] of [['a-1', '000101'], ['a-2', '000102'], ['a-3', '000103']]) {

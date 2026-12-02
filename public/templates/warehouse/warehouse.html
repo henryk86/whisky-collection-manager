@@ -132,19 +132,17 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseViewSwitch -->
-<fieldset class="warehouse-view-switch" aria-label="{{t:warehouse.view.planDisplay}}">
-  <legend>{{t:warehouse.view.label}}</legend><button
+<div class="warehouse-view-switch ds-segmented-control" role="group" aria-label="{{t:warehouse.view.planDisplay}}">
+  <button
     type="button"
     data-act="warehouse-plan-mode"
     data-mode="2d"
-    class="btn small{{attr:planMode}}"
     aria-pressed="{{attr:ariaPressed}}">{{t:warehouse.view.twoDimensional}}</button><button
     type="button"
     data-act="warehouse-plan-mode"
     data-mode="3d"
-    class="btn small{{attr:threeDimensionalClass}}"
     aria-pressed="{{attr:threeDimensionalPressed}}">{{t:warehouse.view.threeDimensional}}</button>
-</fieldset>
+</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehousePlanFilter -->
@@ -162,14 +160,13 @@
 <!-- wcm-template:smallButton -->
 <button
   type="button"
-  class="btn small{{attr:planCorner}}"
   data-act="warehouse-camera"
   data-corner="{{attr:id}}"
   aria-pressed="{{attr:ariaPressed}}">{{content:t}}</button>
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseCameraToolbar -->
-<div class="warehouse-camera-toolbar" role="group" aria-label="{{t:warehouse.view.cameraAngle}}">{{content:cameraButtons}}</div>
+<div class="warehouse-camera-toolbar ds-segmented-control" role="group" aria-label="{{t:warehouse.view.cameraAngle}}">{{content:cameraButtons}}</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseFurnitureNew -->

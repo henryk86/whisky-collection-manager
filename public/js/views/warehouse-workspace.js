@@ -86,9 +86,7 @@ export function renderWarehouseWorkspace(model) {
       const {level, planMode, planCorner, zoom} = roomModel;
       const viewSwitch =
         renderTemplate('warehouseViewSwitch', {
-          planMode: planMode === '2d' ? ' primary' : '',
           ariaPressed: planMode === '2d',
-          threeDimensionalClass: planMode === '3d' ? ' primary' : '',
           threeDimensionalPressed: planMode === '3d',
         });
       const planFilter = planMode === '2d' ?
@@ -110,7 +108,6 @@ export function renderWarehouseWorkspace(model) {
         renderTemplate('warehouseCameraToolbar', {
           cameraButtons: composeMarkup(WAREHOUSE_CAMERAS.map(([id,
             label]) => renderTemplate('smallButton', {
-              planCorner: planCorner === id ? ' primary' : '',
               id: id,
               ariaPressed: planCorner === id,
               t: t(CAMERA_KEYS[id]),

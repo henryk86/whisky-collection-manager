@@ -10,7 +10,7 @@ Die Anwendung verwendet bestehende Farben und Typografie; das Designsystem verei
 | Fachliche Farbpaletten (Flasche, Karte, Lager) | jeweilige Fachansicht | `public/styles/palette-bottle.css`, `palette-map.css`, `palette-warehouse.css` |
 | Seitenbreite und Layouthelfer | – | `public/styles/layout.css` |
 | Seiten- und Abschnittsüberschriften, Zurück-Navigation, Hilfeicons | `public/js/ui/headers.js` | `public/styles/headers.css` |
-| Buttons und Formularfelder | `public/js/ui/buttons.js`, `fields.js` | `public/styles/controls.css` |
+| Buttons, Formularfelder und segmentierte Auswahl | `public/js/ui/buttons.js`, `fields.js` | `public/styles/controls.css` |
 | Modals, Fokus, verschachtelte Dialoge | `public/js/ui/modal.js`, `modal-layout.js` | `public/styles/modals.css` |
 | Foto- und Detailvorschau von Flaschen und Abfüllungen (Lager, Landkarte) | `public/js/ui/bottle-preview.js`, `public/templates/components/bottle-preview.html` | `public/styles/warehouse.css` |
 | Panel/Card, DetailField/Grid, EmptyState, LoadingState, Divider, Toolbar, Dokumentliste | `public/js/ui/content.js` | `public/styles/content.css` |
@@ -26,6 +26,7 @@ Die Anwendung verwendet bestehende Farben und Typografie; das Designsystem verei
 - `npm run check` führt `scripts/check-css-colors.js` aus: harte Hex-, RGB-/HSL- und benannte Farbwerte außerhalb `tokens.css` und der drei Fachpaletten sind untersagt. Auch Fallbackfarben wie `var(--danger, #bb4848)` sind unzulässig. `transparent`, `currentColor` und dynamische `color-mix()`-Berechnungen mit Tokens bleiben erlaubt.
 - Hauptseite/Seitengutter werden durch das gemeinsame Layout gesteuert (max. 1350 px; mobile Umbrüche u. a. bei 740 px). CSS Custom Properties sind **nicht** direkt in `@media`-Bedingungen einsetzbar.
 - Standardaktionen über `actionButton()` aus `ui/buttons.js` erzeugen; dieser Renderer besitzt Größen, Varianten, Delegation, Icons und die sichere HTML-Attributausgabe. Fachliche Spezialsteuerelemente (z. B. Fotogalerie, 3D-Lager) dürfen ihre eigene DOM-Struktur behalten.
+- Segmentierte Auswahlschalter verwenden `.ds-segmented-control` mit `role="group"`, einer zugänglichen Gruppenbezeichnung und Buttons mit `aria-pressed`. Auswahlfläche, Symbolfarbe, Hover und Fokus sind zentral in `controls.css` definiert. Abfüllungen/Flaschen, Kacheln/Tabelle, 2D/3D und die vier Sichtachsen verwenden denselben neutralen Rahmen; Hover ist schwächer als die Auswahl. Die Reihenfolge bleibt unabhängig von der persönlichen Voreinstellung stabil.
 - `splitActionButton()` kombiniert eine unveränderte Hauptaktion mit einem separat aufklappbaren Bereich für sekundäre Aktionen. Nur die Auswahl im Menü löst die sekundäre Aktion aus; Escape, Fokuswechsel oder ein Klick außerhalb schließen das Menü. Die Abfüllungsdetailseite nutzt dies für die direkte Änderung des Bearbeitungsstatus.
 - Oberflächenradien werden über `--ds-surface-radius` gesteuert; die zugehörigen Selektoren gehören in die CSS-Datei der jeweiligen Fachansicht statt in eine global nachgeladene Liste.
 - Fach-CSS darf gemeinsame globale `.btn`, `.panel`, `.form-field` und Header-Basiselemente nicht neu definieren. Lokale, begründete Varianten mit eng begrenzten Selektoren sind möglich.

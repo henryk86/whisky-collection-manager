@@ -13,7 +13,7 @@ import {t} from '../i18n/index.js';
 import {loadTemplates} from '../ui/templates.js';
 
 const renderTemplate = await loadTemplates('collection/home.html');
-import {newBottlingIcon, inventoryScanIcon, chevronLeftIcon, chevronRightIcon, arrowUpIcon, arrowDownIcon, arrowsUpDownIcon, closeIcon, collectionTableIcon, collectionCardsIcon, flightPlanIcon, tagIcon} from '../ui/action-icons.js';
+import {newBottlingIcon, inventoryScanIcon, chevronLeftIcon, chevronRightIcon, arrowUpIcon, arrowDownIcon, arrowsUpDownIcon, closeIcon, collectionTableIcon, collectionCardsIcon, flightPlanIcon, tagIcon, bottlingTagIcon, bottleTagIcon} from '../ui/action-icons.js';
 import {emptyState, panel as contentPanel} from '../ui/content.js';
 import {displayImageUrl} from '../ui/format.js';
 import {bottleStatusLabels} from '../domain/labels.js';
@@ -475,10 +475,10 @@ export function createHomeView({
           renderTemplate('collectionHeadingActions', {
             savedViews: savedViewsMenuHtml(),
             modeToggle: renderTemplate('collectionModeToggle', {
-              mode: mode === 'bottlings' ? ' active' : '',
+              bottlingsIcon: bottlingTagIcon,
               ariaPressed: mode === 'bottlings',
               length: collection.bottlings.length,
-              bottlesModeClass: mode === 'bottles' ? ' active' : '',
+              bottlesIcon: bottleTagIcon,
               bottlesModePressed: mode === 'bottles',
               total: total,
             }),
