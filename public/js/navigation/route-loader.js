@@ -98,7 +98,7 @@ export function createRouteLoader({state, root, shell, showFailure, resources, c
       case 'tastings': case 'external-tastings': tastings.current().list(); break;
       case 'tasting': case 'external-tasting': tastings.current().editor(); break;
       case 'detail': detail.current()(); break;
-      case 'settings': shell(settingsView.current()()); break;
+      case 'settings': settingsView.current()(); break;
       default: home.current()();
     }
   }

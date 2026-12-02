@@ -22,6 +22,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
   let mode = 'login';
   let pendingDelete = null;
   let pendingRequired = null;
+  let pendingUsers = null;
   /**
    * Resolves an authentication translation key.
    *
@@ -265,13 +266,28 @@ export function createAuthController({root, state, render, refresh, applyTheme,
    * @return {!Promise<*>} Completion of the user-list refresh.
    */
   async function loadUsers() {
-    if (!state.auth?.canManageUsers) return;
-    const result = await request('/api/auth/users');
-    state.authUsers = result.users;
-    state.auth.required = result.required;
-    const host = root.querySelector('#auth-users-content');
-    if (host) replaceContent(host, usersSection());
-    else render();
+    const session = state.auth;
+    if (!session?.canManageUsers) return;
+    const task = request('/api/auth/users').then(result => {
+      if (state.auth !== session || !session.canManageUsers || pendingUsers?.task !== task) return;
+      state.authUsers = result.users;
+      state.auth.required = result.required;
+      const host = root.querySelector('#auth-users-content');
+      if (host) replaceContent(host, usersSection());
+      else if (state.page === 'settings') render();
+    }).finally(() => {if (pendingUsers?.task === task) pendingUsers = null;});
+    pendingUsers = {session, task};
+    await task;
+  }
+
+  /**
+   * Restores the selected user-management section after navigation or a session
+   * reset, without retaining its private data across authentication boundaries.
+   * @return {Promise<void>} Completion of the necessary list request.
+   */
+  async function ensureUsers() {
+    if (state.page !== 'settings' || state.settingsSection !== 'users' || !state.auth?.canManageUsers || state.authUsers !== null) return;
+    await (pendingUsers?.session === state.auth ? pendingUsers.task : loadUsers());
   }
 
   /**
@@ -501,6 +517,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
     resume,
     logout,
     loadUsers,
+    ensureUsers,
     usersSection,
     handleAction,
     handleSubmit,

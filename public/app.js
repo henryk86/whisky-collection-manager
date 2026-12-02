@@ -55,7 +55,11 @@ const detail = lazyController(async () => (await import('./js/views/detail.js'))
 const tastings = lazyController(async () => (await import('./js/views/tastings.js')).createTastingsView(viewOptions));
 const settingsView = lazyController(async () => {
   const [{createSettingsView}] = await Promise.all([import('./js/views/settings.js'), settings.load(), backup.load()]);
-  return createSettingsView(state, auth);
+  const view = createSettingsView(state, auth);
+  return () => {
+    shell(view());
+    void auth.ensureUsers().catch(reportLoadFailure);
+  };
 });
 const help = lazyController(async () => (await import('./js/views/help.js')).helpView);
 const analytics = lazyController(async () => (await import('./js/views/analytics.js')).createAnalyticsView({state, shell}));

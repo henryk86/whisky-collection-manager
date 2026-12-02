@@ -833,8 +833,11 @@ export function bindEvents(
       return;
     }
     if (target.dataset.sectionSwitch === 'settings') {
-      void import('./views/settings.js').then(({activateSettingsSection}) => {
-        if (target.isConnected && activateSettingsSection(target.value, target.closest('.settings-page'))) state.settingsSection = target.value;
+      void import('./views/settings.js').then(async ({activateSettingsSection}) => {
+        if (target.isConnected && activateSettingsSection(target.value, target.closest('.settings-page'))) {
+          state.settingsSection = target.value;
+          if (state.settingsSection === 'users') await auth.loadUsers();
+        }
       }).catch(reportLoadFailure);
       return;
     }
