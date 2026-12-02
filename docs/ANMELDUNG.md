@@ -10,9 +10,9 @@ Im Seitenmenü **Anmelden** wählen. Nach dem Passwortwechsel über **Einstellun
 
 ## Konten und Berechtigungen
 
-Der Administrator kann weitere Benutzer mit Namen (3–32 Zeichen: `a-z`, `0-9`, `.`, `_`, `-`) und einem temporären Passwort von mindestens 12 Zeichen anlegen. Neue Benutzer haben die Rolle `user`, dürfen alle bisherigen Sammlungsfunktionen verwenden und müssen ihr Passwort beim ersten Login ändern. Sie können weder Benutzer verwalten noch die Loginpflicht ändern oder bei aktiver Loginpflicht administrative Backup-Funktionen nutzen. Neue Administratorenkonten und feinere Berechtigungsrollen werden derzeit nicht unterstützt.
+Der Administrator kann weitere Benutzer mit Namen (3–32 Zeichen: `a-z`, `0-9`, `.`, `_`, `-`) und einem temporären Passwort von mindestens 12 Zeichen anlegen. Neue Benutzer haben die Rolle `user`, dürfen alle bisherigen Sammlungsfunktionen verwenden und müssen ihr Passwort beim ersten Login ändern. Sie können weder Benutzer verwalten noch die Loginpflicht ändern oder bei aktiver Loginpflicht administrative Backup-Funktionen nutzen. Weitere Administratoren können über **Einstellungen → Nutzerverwaltung → Zum Administrator machen** ernannt werden. Administratoren können dort auch wieder zu normalen Nutzern herabgestuft werden. Jede Rollenänderung erfordert eine Bestätigung und widerruft sämtliche Sitzungen des betroffenen Kontos, damit vorhandene Sitzungstokens keine neuen Rechte erhalten. Die eigene Herabstufung ist nur zulässig, wenn ein anderer Administrator mit abgeschlossenem Passwortwechsel vorhanden ist; dabei wird man abgemeldet. Mindestens ein solcher Administrator bleibt erhalten. Der verpflichtende erste Passwortwechsel bleibt auch bei einer Beförderung bestehen. Feinere Berechtigungsrollen werden nicht unterstützt.
 
-Der Administrator kann Passwörter anderer Benutzer zurücksetzen oder Konten löschen; die betroffenen aktiven Sitzungen werden sofort ungültig. Jeder angemeldete Benutzer kann im Seitenmenü sein eigenes Passwort ändern und sich abmelden.
+Der Administrator kann Passwörter anderer Benutzer zurücksetzen oder normale Nutzerkonten löschen (Administratorenkonten müssen zunächst herabgestuft werden); die betroffenen aktiven Sitzungen werden sofort ungültig. Jeder angemeldete Benutzer kann im Seitenmenü sein eigenes Passwort ändern und sich abmelden.
 
 ## Speicherung, Sicherung und Sicherheit
 
@@ -32,7 +32,7 @@ Die bestehende AES-verschlüsselte ZIP-Sicherung enthält auch `data/user.json` 
 
 ## Administrator-Passwort vergessen
 
-Für die Wiederherstellung ist Schreibzugriff auf das lokale Datenverzeichnis erforderlich. Das erzeugte Passwort erscheint nur im Terminal; der nächste Login erzwingt wieder einen Passwortwechsel. Andere Nutzer, Sammlungsdaten und der Login-Schalter bleiben erhalten.
+Für die Wiederherstellung ist Schreibzugriff auf das lokale Datenverzeichnis erforderlich. Das erzeugte Passwort erscheint nur im Terminal; der nächste Login erzwingt wieder einen Passwortwechsel. Bei mehreren Administratoren setzt das Skript das Passwort des ersten Administratorkontos in der Kontendatei zurück. Andere Nutzer, Sammlungsdaten und der Login-Schalter bleiben erhalten.
 
 Vor dem Zurücksetzen die Anwendung vollständig stoppen, damit kein laufender Schreibvorgang oder Restore den Kontenbestand gleichzeitig verändert. Ein unterbrochener Restore muss zuerst durch einen normalen Anwendungsstart abgeschlossen werden.
 

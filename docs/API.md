@@ -13,7 +13,8 @@ POST/PATCH: `Content-Type: application/json` und ein JSON-Objekt. Maximal 26 MiB
 - `GET /api/auth/users`: Administrator; gibt nur öffentliche Nutzerinformationen zurück
 - `POST /api/auth/users`: Administrator, JSON `{username, password}`; neuer Nutzer mit Rolle `user` und verpflichtendem Passwortwechsel
 - `POST /api/auth/users/:id/reset-password`: Administrator, JSON `{password}`; widerruft Sitzungen des Nutzers
-- `DELETE /api/auth/users/:id`: Administrator; kann das eigene Administratorkonto nicht löschen
+- `PATCH /api/auth/users/:id/role`: Administrator, JSON `{role: "admin"|"user"}`; bei tatsächlicher Rollenänderung werden alle Sitzungen des Zielkontos widerrufen. Eigene Herabstufung löscht den Sitzungscookie; 409, falls kein Administrator mit abgeschlossenem Passwortwechsel übrig bliebe. Der Passwortwechselstatus und die Zugangsdaten bleiben unverändert. Eine unveränderte Rolle ist ein erfolgreicher No-op.
+- `DELETE /api/auth/users/:id`: Administrator; nur normale Nutzerkonten können gelöscht werden
 - `PATCH /api/auth/config`: Administrator, JSON `{required: true|false}`; schaltet die Loginpflicht um
 
 Bei aktiver Loginpflicht antworten geschützte Endpunkte ohne Sitzung mit 401. Bei erzwungenem Passwortwechsel sind sie bis zur Änderung mit 403 gesperrt. `GET /api/version` bleibt für den Docker-Healthcheck öffentlich; interne Backup-Routen behalten ihre eigene Token-Authentifizierung. Weitere Einzelheiten: [Anmeldung](ANMELDUNG.md).

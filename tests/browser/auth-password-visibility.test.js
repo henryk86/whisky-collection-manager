@@ -58,3 +58,50 @@ test('browser: password reset visibility only changes the password in the open d
     assert.deepEqual(submitted, {password: 'Reset-Password-456'});
   });
 });
+
+
+test('browser: administrators can confirm role changes and cannot demote the last active administrator', async () => {
+  await session(async ({page, open, base}) => {
+    const admin = {id: 'admin-fixture', username: 'admin', role: 'admin', mustChangePassword: false};
+    const user = {id: 'user-fixture', username: 'collector', role: 'user', mustChangePassword: false};
+    const headers = {'Access-Control-Allow-Origin': '*'};
+    await page.route(`${base}/api/auth/session`, route => route.fulfill({status: 200, json: {required: false, user: admin, canManageUsers: true}, headers}));
+    await page.route(`${base}/api/auth/users`, route => route.fulfill({status: 200, json: {required: false, users: [admin, user]}, headers}));
+    const submitted = [];
+    await page.route(`${base}/api/auth/users/${user.id}/role`, route => {
+      assert.equal(route.request().method(), 'PATCH');
+      const body = route.request().postDataJSON();
+      submitted.push(body);
+      user.role = body.role;
+      return route.fulfill({status: 200, json: user, headers});
+    });
+    await open();
+    await openSettingsFromMenu(page);
+    await openSettingsSection(page, 'users');
+    const roleAction = page.locator(`[data-act="auth-change-role"][data-id="${user.id}"]`);
+    const ownAction = page.locator(`[data-act="auth-change-role"][data-id="${admin.id}"]`);
+    const userRow = page.locator('.auth-user-row').filter({has: roleAction});
+    const dialog = page.locator('#auth-role-form');
+    assert.equal(await ownAction.isDisabled(), true);
+    assert.match(await roleAction.textContent(), /Zum Administrator machen/);
+    await roleAction.click();
+    assert.match(await dialog.innerText(), /collector.*Administratorrechte/);
+    await dialog.locator('[data-act="close-modal"]').click();
+    assert.equal(submitted.length, 0);
+    await roleAction.click();
+    await dialog.locator('[type="submit"]').click();
+    await dialog.waitFor({state: 'detached'});
+    await roleAction.filter({hasText: 'Zum Nutzer machen'}).waitFor();
+    assert.match(await userRow.locator('.muted').textContent(), /Administrator/);
+    assert.equal(await ownAction.isEnabled(), true);
+    assert.equal(await userRow.locator('[data-act="auth-delete-user"]').count(), 0);
+    await roleAction.click();
+    assert.match(await dialog.innerText(), /collector.*Administratorrechte verlieren/);
+    await dialog.locator('[type="submit"]').click();
+    await dialog.waitFor({state: 'detached'});
+    await roleAction.filter({hasText: 'Zum Administrator machen'}).waitFor();
+    assert.equal(await ownAction.isDisabled(), true);
+    assert.equal(await userRow.locator('[data-act="auth-delete-user"]').count(), 1);
+    assert.deepEqual(submitted, [{role: 'admin'}, {role: 'user'}]);
+  });
+});

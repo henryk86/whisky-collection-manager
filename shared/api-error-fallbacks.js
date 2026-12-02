@@ -287,6 +287,8 @@ export const apiErrorFallbacks = Object.freeze({
   "api.errors.changeOwnPassword": "Change your own password using Change password.",
   "api.errors.invalidCredentials": "Incorrect username or password.",
   "api.errors.invalidLoginSetting": "Invalid login setting.",
+  "api.errors.invalidUserRole": "Invalid user role.",
+  "api.errors.lastActiveAdministrator": "At least one administrator who has completed the password change must remain.",
   "api.errors.invalidPassword": "Password must be at least 12 characters (up to 256 bytes).",
   "api.errors.invalidUsername": "Username: 3–32 characters (a–z, 0–9, dot, underscore, hyphen).",
   "api.errors.loginRequired": "Sign in required.",

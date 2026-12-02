@@ -102,6 +102,19 @@ export const authRoutes = [
     run: ([id], body, req) => auth.resetPassword(req, id, body),
   },
   {
+    method: 'PATCH',
+    path: /^\/api\/auth\/users\/([\w-]+)\/role$/,
+    /**
+     * Changes an account role and revokes its existing sessions.
+     * @param {string[]} items Captured user identifier.
+     * @param {*} body Untrusted JSON: New role.
+     * @param {import('node:http').IncomingMessage} req Incoming request used for authorization.
+     * @param {import('node:http').ServerResponse} res Response used to expire the cookie on self-demotion.
+     * @return {ReturnType<typeof auth.changeUserRole>} Updated public account.
+     */
+    run: ([id], body, req, res) => auth.changeUserRole(req, id, body, res),
+  },
+  {
     method: 'DELETE',
     path: /^\/api\/auth\/users\/([\w-]+)$/,
     /**
