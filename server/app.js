@@ -17,10 +17,10 @@ import {cleanInsuranceExports} from './services/insurance-export.js';
 import {ROOT} from './storage/paths.js';
 /**
  * Initializes persisted stores and returns the secured HTTP request dispatcher.
- * @param {{prewarmPhotos?: boolean, prepareAssets?: boolean}=} options Photo prewarming and eager build snapshot initialization (isolated API tests may opt out).
+ * @param {{prewarmPhotos?: boolean, prepareAssets?: boolean, liveAssets?: boolean}=} options Photo prewarming, eager production build initialization and explicit development-only live assets.
  * @return {(request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse) => Promise<void>} Asynchronous request handler.
  */
-export function createRequestHandler({prewarmPhotos = false, prepareAssets = true} = {}) {
+export function createRequestHandler({prewarmPhotos = false, prepareAssets = true, liveAssets = false} = {}) {
   // Recovery must precede initialization: a missing live directory may be temporarily parked.
   recoverInterruptedRestore(ROOT);
   const restoreGate = new RestoreGate();
@@ -28,7 +28,9 @@ export function createRequestHandler({prewarmPhotos = false, prepareAssets = tru
   cleanInsuranceExports();
   initWarehouse();
   initializeAuth();
-  if (prepareAssets) {
+  if (liveAssets) {
+    console.log('Development mode: live browser resources (no build snapshot).');
+  } else if (prepareAssets) {
     const {stats} = prepareBrowserBuild();
     console.log(`Build snapshot ready: ${stats.reused} reused, ${stats.captured} captured (${stats.durationMs} ms).`);
   }
@@ -87,7 +89,7 @@ export function createRequestHandler({prewarmPhotos = false, prepareAssets = tru
           if (request.method !== 'GET') {
             throw fail('Methode nicht erlaubt', 405, 'api.errors.methodNotAllowed');
           }
-          await serveStatic(request, response, url);
+          await serveStatic(request, response, url, {liveAssets});
         });
       }
       catch (error) {
@@ -117,7 +119,7 @@ export function createRequestHandler({prewarmPhotos = false, prepareAssets = tru
 
 /**
  * Creates the HTTP server using the initialized application request handler.
- * @param {{prepareAssets?: boolean}=} options Eager build initialization, enabled by default.
+ * @param {{prepareAssets?: boolean, liveAssets?: boolean}=} options Eager build initialization, enabled by default; live assets only by explicit opt-in.
  * @return {import('node:http').Server} Server instance; the caller starts listening.
  */
 export function createServer(options = {}) {

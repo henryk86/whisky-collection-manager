@@ -13,9 +13,10 @@ export {createServer} from './app.js';
 /**
  * Initializes and starts the configured HTTP and HTTPS listeners.
  *
+ * @param {{liveAssets?: boolean}=} options Explicit development-only live browser resources.
  * @return {!Array<*>} Started HTTP and HTTPS server instances.
  */
-export function startServers() {
+export function startServers({liveAssets = false} = {}) {
   let tlsOptions;
   if (HTTPS_ENABLED) {
     if (!fs.existsSync(HTTPS_KEY_FILE) || !fs.existsSync(HTTPS_CERT_FILE)) {
@@ -27,7 +28,7 @@ export function startServers() {
     };
   }
   console.log(`Erlaubte Hosts: ${[...ALLOWED_HOSTS].sort().join(', ')} (zusaetzliche Adressen: ALLOWED_HOSTS)`);
-  const handler = createRequestHandler({prewarmPhotos: true});
+  const handler = createRequestHandler({prewarmPhotos: true, liveAssets});
   const servers = [];
   if (HTTPS_ENABLED) {
     const secure = https.createServer(tlsOptions, handler);
@@ -52,7 +53,7 @@ export function startServers() {
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    startServers();
+    startServers({liveAssets: process.argv.slice(2).includes('--dev')});
   }
   catch (error) {
     console.error(error.message);

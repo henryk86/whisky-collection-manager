@@ -2,7 +2,7 @@
 
 ## Schnellstart
 
-Node.js ≥ 26 (CI und Docker: Node.js 26, Typdefinitionen: `@types/node` 26.x). `npm start` startet den Setup-/Starthelfer; `npm run dev` startet den Node-Server im Watch-Modus. Unit- und Integrationstests benötigen kein Chromium. Chromium nur für die Browser- und visuellen Tests installieren:
+Node.js ≥ 26 (CI und Docker: Node.js 26, Typdefinitionen: `@types/node` 26.x). `npm start` startet den Setup-/Starthelfer; `npm run dev` startet den Node-Server im Watch-Modus mit explizit aktiviertem Live-Asset-Modus. Unit- und Integrationstests benötigen kein Chromium. Chromium nur für die Browser- und visuellen Tests installieren:
 
 ```bash
 npm ci
@@ -14,6 +14,12 @@ npm run test:visual
 ```
 
 `npm run hooks:install` installiert optional die lokale Commit-Nachrichtenprüfung. npm-Abhängigkeiten und Modelldateien können beim erstmaligen Setup Internetzugang benötigen. Die Anwendung nutzt native Browser-ES-Module ohne Frontend-Build.
+
+## Entwicklungsserver
+
+Nach dem einmaligen Setup (`npm start`, anschließend beenden) genügt für die laufende Entwicklung `npm run dev`. Die Frontend-Dateien (HTML, CSS, JavaScript, Templates und Sprachdateien) werden direkt aus dem Arbeitsverzeichnis ohne Browser-Cache ausgeliefert. Nach einer Änderung reicht ein Neuladen im Browser (F5); die laufende Serversitzung bleibt dabei erhalten. Änderungen an serverseitig importierten JavaScript-Modulen (einschließlich gemeinsam genutzter Module) lösen weiterhin einen automatischen Node-Watch-Neustart aus. Dabei gehen die prozesslokalen Anmeldesitzungen verloren.
+
+Der Live-Asset-Modus ist ausschließlich über den expliziten Startparameter `--dev` aktiv. Er erzeugt keinen Build-Snapshot und bietet keine unveränderliche Version für bereits geöffnete Seiten. Für Produktion, Release-Prüfung und unveränderliche Asset-Tests weiterhin `npm start` bzw. Docker und die regulären Testbefehle verwenden. Host-, Sitzungs-, Pfad- und CSP-Prüfungen bleiben auch im Entwicklungsmodus aktiv.
 
 ## Wo ist die Änderung richtig?
 
