@@ -9,27 +9,61 @@ npm run test:visual:strict  # optionaler Vergleich mit historischen Baselines
 npm run visual:update       # nur lokal, für den optionalen historischen Vergleich
 ```
 
-Die visuelle Suite erzeugt 194 Aufnahmen (18 bisherige Zustände × vier Breiten
-390/768/1024/1440 px sowie fünf Sammlungsfilter-Zustände × fünf Breiten
-320/390/768/1024/1440 px, jeweils im Hell- und Dunkelmodus) mit festen Testdaten,
-Browserzeit, Locale, Fonts und deaktivierten Animationen. Sie prüft Überlauf,
-Modal-Fokus, Tab-Falle, Escape, verschachtelte Formulare und Hintergrundscroll.
-Die Sammlungsfilter-Szenarien erfassen die geschlossene Steuerung, Allgemein,
-Geschmack mit drei aktiven Wertebereichen, Tags mit langen Bezeichnungen und
-zahlreichen Einträgen sowie die Kombination von Geschmacks- und Tag-Filtern.
-Sie prüfen zusätzlich den horizontalen Überlauf innerhalb der Filtersteuerung
-und die vertikale Anordnung der Geschmacksachsen. Die neuen Szenarien werden
-über die reguläre PR-Freigabe geprüft; historische lokale Referenzen bleiben
-unverändert.
-Der zusätzliche Zustand `modal-flight-expanded` öffnet sämtliche Fassgruppen
-und Untertypen über die echten Bedienelemente, aktiviert die Altersspanne und
-harte Filter und erfasst den vollständigen Dialog mit bedarfsgerechter Höhe.
-Normale Seiten werden über ihre gesamte Dokumenthöhe aufgenommen, bei unveränderter
-Layout-Viewport-Höhe von 1100 px. Sichtbare Lazy-Loading-Bilder werden vor der
-Aufnahme geladen. Die Dokumenthöhe wird vor und nach der Aufnahme geprüft;
-mehr als 20000 px gelten als expliziter Aufnahmefehler statt als stiller
-Beschnitt. Die Anzahl der Szenarien und ihre Screenshot-IDs bleiben gleich.
-Normal große Modals behalten ihre Viewport-Aufnahme.
+Der gemeinsame Katalog `scripts/visual-scenarios.js` definiert 104 unterschiedliche
+UI-Zustände und 290 gezielt gewählte Aufnahmen je Vergleichsseite. Früher wurden
+23 Zustände in 194 weitgehend kartesisch kombinierten Aufnahmen abgedeckt.
+Die neue Matrix vermeidet eine pauschale Wiederholung desselben Zustands:
+
+| Matrix | Zustände | Aufnahmen pro Zustand |
+| --- | ---: | ---: |
+| Primär: 390 und 1440 px, beide Themes | 33 | 4 |
+| Sekundär: 390 px dunkel, 1440 px hell | 69 | 2 |
+| Responsive Filter: 320/390/768/1024/1440 px, beide Themes | 2 | 10 |
+
+Der Katalog trennt funktional unterschiedliche Zustände von bloßen Varianten
+von Datenwerten. Er umfasst folgende Gruppen:
+
+| Gruppe | Abdeckung |
+| --- | --- |
+| Sammlung | Leerzustand, Karten und Tabelle für Abfüllungen und Flaschen, Filterzustände, Abfüllungsdetails einschließlich langer Namen, Fotos, Inventarnummern, Tags und Whiskybase-Link |
+| Navigation und Menüs | Navigationsdrawer ohne Anmeldung, als Administrator und als Nutzer; gespeicherte Ansichten, Spaltenauswahl, Abfüllungs-/Flaschenaktionen, Verkostungswahl, Flight-Auswahl und unzugeordnete Flaschen |
+| Analyse | Übersicht sowie Inventar, Herkunft, Profil, Finanzen, Zeitverlauf, Qualität und Versicherung |
+| Einstellungen | Allgemein, Destillerien (mit Suchfilter), Tags, Datentransfer, Backups gesperrt/entsperrt, Nutzerverwaltung |
+| Lager und Landkarte | Raumübersicht mit 3D-Vorschauen, Raumplan 2D/3D, Regale, Flaschensuche, Kartenausschnitte und Abfüllungsvorschau |
+| Verkostung | Gesamt- und Abfüllungsliste, Anzeige und Bearbeitung interner/externer Verkostungen, Flight geplant/erfasst sowie Metadatenbearbeitung |
+| Authentifizierung und Hilfe | Login, erzwungener und freiwilliger Passwortwechsel, Verbindungsfehler, Hilfe; zusätzliche englische Stichproben |
+| Dialoge | Abfüllung/Flasche anlegen und bearbeiten, Bestätigung, Tag-Verwaltung, Ansichten speichern/umbenennen, Scanner ohne Kamera, Foto-/Dokumentvorschau, Fotoeditor, Destillerie, Flight-Planer inklusive erweiterten Optionen und verschachtelter Hilfe, Flight anlegen, Raum/Möbel/Fächer, Lagerzuordnung/-transfer/-vorschau und Möbelfoto, externe Verkostung zuordnen, JSON-Importbestätigung, externer Import einschließlich Vorschau und Duplikatdialog, Backup-Profil und Wiederherstellungsauswahl, Passwort-Reset, Rollenwechsel und Benutzerlöschung/Anmeldepflicht |
+
+Spezialisierte Dateiauswahl, Kamera-/Betriebssystemdialoge, der native PDF-Viewer,
+externe Dienste und jede einzelne Variante von Bestätigungs- oder Fehlermeldungen
+werden nicht als eigene Screenshot-Matrix abgebildet. Die vorbereitete bzw. hochgeladene verschlüsselte ZIP-Wiederherstellung,
+deren Vorschau und Worker-Fehler benötigen zusätzliche eigene Fixtures;
+diese bleiben funktional geprüft, sind aber noch nicht visuell vollständig erfasst.
+Der Importkonflikt bei einem bereits geöffneten Editor benötigt ebenfalls noch
+einen zuverlässigen Aufnahmeablauf.
+Die Kartenkacheln werden im Aufnahmerunner durch ein festes Testmuster ersetzt;
+Kartenmarker und Bedienoberfläche stammen aus der Anwendung. Für die tatsächlichen
+3D-Aufnahmen ist Three.js mit WebGL erforderlich; ein fehlendes Rendering ist ein
+Aufnahmefehler, kein akzeptierter Ersatz-Screenshot.
+
+Die Suite verwendet feste Testdaten, Browserzeit, Locale, Fonts und deaktivierte
+Animationen. Die Filter-Szenarien prüfen zusätzlich horizontalen Überlauf und die
+vertikale Anordnung der Geschmacksachsen. `modal-flight-expanded` öffnet sämtliche
+Fassgruppen und Untertypen über die echten Bedienelemente, aktiviert Altersspanne
+und harte Filter. Normale Seiten werden über ihre gesamte Dokumenthöhe aufgenommen,
+bei unveränderter Layout-Viewport-Höhe von 1100 px. Lazy-Loading-Bilder werden
+vor der Aufnahme geladen. Die Dokumenthöhe wird vor und nach der Aufnahme geprüft;
+mehr als 20000 px gelten als expliziter Aufnahmefehler. Geöffnete Menüs werden als
+Viewport-Aufnahmen erfasst. Dialoge erhalten bei Bedarf einen höheren Viewport,
+damit ihre Inhalte nicht am unteren Rand abgeschnitten werden. Der Katalog und der
+Aufnahmebericht definieren alle erwarteten Screenshot-IDs; fehlende Aufnahmen
+sind Fehler. Historische lokale Referenzen werden nicht automatisch überschrieben.
+
+Der externe Duplikat-Import wird auf einer bereits geladenen Abfüllungsdetailseite
+aufgenommen. Der zusätzliche Wechsel von der Sammlung zu dieser Detailseite ist
+kein zweiter visueller Zustand; dabei wurde ein separater Fehler der Inert-
+Wiederherstellung nach dem Schließen des Dialogs festgestellt. Dieser asynchrone
+Navigationspfad bleibt als offene funktionale Regression zu beheben.
 Nach Änderungen der Viewport-Größe und des Themes wartet die Aufnahme auf
 zwei Browser-Frames. Beim erweiterten Dialog werden zusätzlich die Pixel
 außerhalb des Dialograhmens gegen die maximal mögliche Helligkeit des
@@ -52,7 +86,7 @@ keine Testskripte oder Anwendungsdateien im Basisstand überschrieben. Die
 Testserver benutzen temporäre Datenverzeichnisse. Bei Änderungen der Testfixtures
 und der Selektoren sind die fachlichen Zustände für beide Stände kompatibel zu
 halten. Bewusst neue bzw. entfernte Szenarien können im gemeinsamen Szenariokatalog
-vorübergehend mit einem vierten Eintrag `head` bzw. `base` beschränkt werden;
+vorübergehend mit der Eigenschaft `side: "head"` bzw. `side: "base"` beschränkt werden;
 die Beschränkung ist nach Übernahme in beide Zielbranches zu entfernen bzw. das
 entfallene Szenario zu löschen. Fehlgeschlagene gemeinsame Szenarien werden
 nicht automatisch als neu oder entfernt eingestuft.

@@ -26,9 +26,10 @@ export function loadCaptures(directory) {
     const image = readFileSync(path.join(directory, `${id}.png`));
     const geometry = JSON.parse(readFileSync(path.join(directory, `${id}.json`), 'utf8'));
     const decoded = decodePNG(image);
-    const expandedModal = id.startsWith('modal-flight-expanded__');
-    const fullPage = !id.startsWith('modal-');
-    const expectedHeight = fullPage || expandedModal ? geometry.captureHeight : 1100;
+    const modal = id.startsWith('modal-');
+    const menu = id.startsWith('menu-');
+    const fullPage = !modal && !menu;
+    const expectedHeight = fullPage || id.startsWith('modal-flight-expanded__') ? geometry.captureHeight : modal ? (geometry.captureHeight ?? 1100) : 1100;
     if ((fullPage && (!Number.isInteger(geometry.documentHeight) ||
       geometry.documentHeight < 1 || geometry.documentHeight > 20000 ||
       expectedHeight !== Math.max(1100, geometry.documentHeight))) ||
@@ -43,6 +44,7 @@ export function loadCaptures(directory) {
     entries.set(id, {image, geometry});
   }
   if (readdirSync(directory).filter(n => n.endsWith('.png')).length !== entries.size) throw new Error('Unexpected captures');
+  if (report.expectedIds && (new Set(report.expectedIds).size !== report.expectedIds.length || entries.size !== report.expectedIds.length || report.expectedIds.some(id => !entries.has(id)))) throw new Error('Incomplete planned capture set');
   return {report, entries};
 }
 
