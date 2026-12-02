@@ -15,15 +15,17 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/henryk86/whisky-collection-manager"></a>
 </p>
 
-Whisky Collection Manager (WCM) is a self-hosted web application for managing a whisky collection locally. It combines **inventory management, insurance documentation, tasting notes, tasting flights, storage planning and encrypted backups** in a single application.
+Whisky Collection Manager (WCM) is a self-hosted web application for managing a whisky collection locally. It combines **inventory management, tasting notes, tasting flights, storage planning, insurance documentation and encrypted backups** in a single application.
 
-All data is stored locally in versioned JSON files. WCM is especially useful for collectors who want to **document their collection in a traceable way** and keep photos, purchase records and inventory reports ready for their own insurance documentation.
+All data is stored locally in versioned JSON files. WCM is especially useful for collectors who want to **organise and document their collection in a traceable way**, record tasting notes, plan tasting flights and manage storage locations. Photos, purchase records and inventory reports are available for their own insurance documentation when needed. Encrypted backups protect collection data.
 
 ## Why WCM?
 
-- **Insurance documentation instead of just an inventory list:** inventory numbers, bottle photos, purchase data, purchase evidence markers and PDF/ZIP exports for your own records.
+- **Inventory management:** bottlings and individual bottles, inventory numbers, purchase data, search, filters and custom tags.
+- **Tasting notes:** independent and bottling-linked tastings, ratings, flavour profiles and notes.
+- **Tasting flights:** intelligent flight planning with multiple planning strategies and optimised tasting order.
 - **Physical storage management:** rooms, furniture, shelves, 2D/3D views and bottle lookup by storage location.
-- **Tasting and planning:** free and bottle-linked tastings, flavour profiles, notes and intelligent tasting-flight planning.
+- **Insurance documentation:** inventory numbers, bottle photos, purchase data, purchase evidence markers and PDF/ZIP exports for your own records.
 - **Self-hosted and privacy-friendly:** no cloud requirement, no database, encrypted backups and offline releases.
 
 ## Feature overview
@@ -33,8 +35,8 @@ All data is stored locally in versioned JSON files. WCM is especially useful for
 | Collection and bottles | Bottlings, standard and sample bottles, inventory numbers, purchase and storage data, search, filters, custom bottling and bottle tags, scanner |
 | Tastings | Independent or bottling-linked; ratings with comments, flavour profile plus nose/palate/finish notes |
 | Tasting flights | Multiple planning strategies, shared flight notes, availability filters and optimised tasting order |
-| Photos and evidence | Bottle photo editing and ordering, optional local AI cutouts; documents per physical bottle with preview and download |
 | Storage | Rooms, furniture and shelves, bottle moves, bottle finder and 2D/3D room plans |
+| Photos and evidence | Bottle photo editing and ordering, optional local AI cutouts; documents per physical bottle with preview and download |
 | Insurance documentation | Evidence completeness per physical bottle, purchase evidence markers, PDF reports and ZIP package with originals |
 | Analytics and map | Collection and value analytics plus an OpenStreetMap distillery map |
 | Backup | Encrypted backups with scheduled profiles, different targets and restore support |
@@ -52,6 +54,17 @@ The screenshots show example data only and use the English interface. The storag
 <summary>Mobile collection view</summary>
 
 ![Collection overview on a smartphone in dark mode](docs/images/collection-mobile-dark-en.png)
+
+</details>
+
+**Tasting and flight planning**
+
+![Tasting editor with colour selection, completed flavor radar, tasting notes and rating](docs/images/tasting-notes-en.png)
+
+<details>
+<summary>Show tasting-flight planning</summary>
+
+![Planning a tasting flight in the dialog](docs/images/tasting-flight-planning-en.png)
 
 </details>
 
@@ -79,17 +92,6 @@ The screenshots show example data only and use the English interface. The storag
 | Evidence review | Insurance report |
 | --- | --- |
 | ![Insurance documentation with missing evidence overview](docs/images/insurance-documentation-en.png) | ![Searchable insurance PDF report preview](docs/images/insurance-report-summary-en.png) |
-
-**Tasting and flight planning**
-
-![Tasting editor with colour selection, completed flavor radar, tasting notes and rating](docs/images/tasting-notes-en.png)
-
-<details>
-<summary>Show tasting-flight planning</summary>
-
-![Planning a tasting flight in the dialog](docs/images/tasting-flight-planning-en.png)
-
-</details>
 
 **Distillery map**
 
