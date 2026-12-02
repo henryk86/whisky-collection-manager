@@ -58,7 +58,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
   const field = (
     id,
     label,
-    {type = 'password', autocomplete = 'off', minLength = null, value = ''} = {}
+    {type = 'password', name = id, autocomplete = 'off', minLength = null, value = ''} = {}
   ) => {
     const isPassword = type === 'password';
     return renderTemplate('formField', {
@@ -68,7 +68,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
       authPasswordInput: isPassword
         ? renderTemplate('authPasswordInput', {
           id: id,
-          name: id,
+          name: name,
           autocomplete: autocomplete,
           minlengthAttributes: minLength ? {"minlength": minLength} : {},
           valueAttributes: value ? {"value": value} : {},
@@ -76,7 +76,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
         })
         : renderTemplate('fieldInput', {
           id: id,
-          name: id,
+          name: name,
           type: type,
           autocomplete: autocomplete,
           minlengthAttributes: minLength ? {"minlength": minLength} : {},
@@ -324,8 +324,8 @@ export function createAuthController({root, state, render, refresh, applyTheme,
     else if (act === 'auth-cancel') await resume();
     else if (act === 'auth-toggle-required') changeSetting(!state.auth.required);
     else if (act === 'auth-toggle-password') {
-      const input = /** @type {HTMLInputElement} */ (document.getElementById(button.dataset.target || ''));
-      if (!input) return;
+      const input = /** @type {HTMLInputElement|null} */ (button.closest('.auth-password-input')?.querySelector('input'));
+      if (!input || input.id !== button.dataset.target) return;
       const hidden = input.type === 'password';
       input.type = hidden ? 'text' : 'password';
       replaceContent(button, hidden ? eyeOffIcon : eyeIcon);
@@ -345,7 +345,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
       showModal(tr('resetPassword'), renderTemplate('handleActionP', {
         username: user.username,
         id: user.id,
-        field: field('password', tr('temporaryPassword'), {autocomplete: 'new-password', minLength: 12}),
+        field: field('auth-reset-password', tr('temporaryPassword'), {name: 'password', autocomplete: 'new-password', minLength: 12}),
         newUserHint: tr('newUserHint'),
         closeModalButton: actionButton({
           label: tr('cancel'),
