@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {session} from './support.js';
 
 for (const [role, roleLabel] of [['admin', 'Administrator'], ['user', 'Nutzer']]) {
-  test(`browser: drawer account profile for ${role} has equal-width actions in both themes`, async () => {
+  test(`browser: drawer account profile for ${role} has frameless full-width menu actions in both themes`, async () => {
     await session(async ({page, open, base}) => {
       const user = {id: 'account-fixture', username: 'collector-with-a-long-username', role, mustChangePassword: false};
       const headers = {'Access-Control-Allow-Origin': '*'};
@@ -17,13 +17,15 @@ for (const [role, roleLabel] of [['admin', 'Administrator'], ['user', 'Nutzer']]
       await page.locator('[data-act="toggle-menu"]').click();
       assert.equal(await profile.locator('strong').textContent(), user.username);
       assert.equal(await profile.locator('.auth-drawer-user .muted').textContent(), roleLabel);
-      assert.equal(await profile.locator('.auth-drawer-avatar svg[aria-hidden="true"]').count(), 1);
+      assert.equal(await profile.locator('.auth-drawer-account-icon svg[aria-hidden="true"]').count(), 1);
       assert.equal(await change.locator('svg[aria-hidden="true"]').count(), 1);
       assert.equal(await logout.locator('svg[aria-hidden="true"]').count(), 1);
-      const themeBackgrounds = [];
+      const themeColors = [];
       for (const theme of ['dark', 'light']) {
         await page.emulateMedia({colorScheme: theme});
         await page.locator(`html[data-theme="${theme}"]`).waitFor({state: 'attached'});
+        await page.mouse.move(0, 0);
+        await profile.evaluate(element => Promise.all(element.getAnimations({subtree: true}).map(animation => animation.finished.catch(() => {}))));
         for (const width of [320, 390, 768, 1366]) {
           await page.setViewportSize({width, height: 900});
           const layout = await profile.evaluate(element => {
@@ -33,20 +35,32 @@ for (const [role, roleLabel] of [['admin', 'Administrator'], ['user', 'Nutzer']]
             return {
               firstWidth: first.width, secondWidth: second.width,
               firstHeight: first.height, secondHeight: second.height,
-              sameRow: Math.abs(first.top - second.top) < 1,
+              stacked: second.top >= first.bottom - 1 && Math.abs(first.left - second.left) < 1,
+              fullWidth: Math.abs(first.width - group.getBoundingClientRect().width) < 1,
               fits: group.scrollWidth <= group.clientWidth + 1 && element.scrollWidth <= element.clientWidth + 1,
               labelsFit: buttons.every(button => button.scrollWidth <= button.clientWidth + 1),
-              background: getComputedStyle(element.querySelector('.auth-drawer-avatar')).backgroundColor,
+              color: getComputedStyle(element.querySelector('.auth-drawer-account-icon')).color,
+              frameless: buttons.every(button => getComputedStyle(button).borderTopColor === 'rgba(0, 0, 0, 0)'),
+              transparent: buttons.every(button => getComputedStyle(button).backgroundColor === 'rgba(0, 0, 0, 0)'),
+              aligned: buttons.every(button => getComputedStyle(button).justifyContent === 'flex-start'),
             };
           });
           assert.ok(Math.abs(layout.firstWidth - layout.secondWidth) < 1, JSON.stringify(layout));
           assert.ok(Math.abs(layout.firstHeight - layout.secondHeight) < 1);
-          assert.ok(layout.sameRow && layout.fits && layout.labelsFit, JSON.stringify(layout));
-          assert.ok(layout.firstHeight >= 43);
-          if (width === 1366) themeBackgrounds.push(layout.background);
+          assert.ok(layout.stacked && layout.fullWidth && layout.fits && layout.labelsFit && layout.frameless && layout.transparent && layout.aligned, JSON.stringify(layout));
+          assert.ok(layout.firstHeight >= 44);
+          if (width === 1366) themeColors.push(layout.color);
         }
+        await change.hover();
+        await change.evaluate(button => Promise.all(button.getAnimations().map(animation => animation.finished.catch(() => {}))));
+        const hover = await change.evaluate(button => {
+          const style = getComputedStyle(button);
+          return {background: style.backgroundColor, border: style.borderTopColor};
+        });
+        assert.notEqual(hover.background, 'rgba(0, 0, 0, 0)');
+        assert.equal(hover.border, 'rgba(0, 0, 0, 0)');
       }
-      assert.notEqual(themeBackgrounds[0], themeBackgrounds[1]);
+      assert.notEqual(themeColors[0], themeColors[1]);
       await change.click();
       await page.locator('#auth-change-form').waitFor({state: 'visible'});
       await page.locator('#auth-change-form [data-act="auth-cancel"]').click();

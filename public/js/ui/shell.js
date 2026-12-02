@@ -100,12 +100,14 @@ export function createShell({root, state, applyTheme, renderModal, mountContent 
         authOpenChangeButton: actionButton({
           label: t('auth.changeTitle'),
           action: 'auth-open-change',
+          variant: 'text',
           icon: keyIcon,
           wrapLabel: true,
         }),
         authLogoutButton: actionButton({
           label: t('auth.signOut'),
           action: 'auth-logout',
+          variant: 'text',
           icon: logoutIcon,
           wrapLabel: true,
         }),
