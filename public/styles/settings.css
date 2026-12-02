@@ -693,9 +693,10 @@
 }
 
 .auth-drawer-buttons .btn.ds-button--text {
+  display: grid;
+  grid-template-columns: 19px minmax(0,1fr);
   background: transparent;
   border-color: transparent;
-  justify-content: flex-start;
   min-width: 0;
   min-height: var(--ds-control-height);
   padding: var(--ds-space-3) var(--ds-space-4);
@@ -715,7 +716,6 @@
 .auth-drawer-buttons .btn .ui-symbol {
   width: 19px;
   height: 19px;
-  flex: 0 0 19px;
   color: var(--ds-color-text-subtle);
 }
 

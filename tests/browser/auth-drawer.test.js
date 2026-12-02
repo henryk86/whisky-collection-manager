@@ -35,6 +35,21 @@ for (const [role, roleLabel] of [['admin', 'Administrator'], ['user', 'Nutzer']]
             const avatar = element.querySelector('.auth-drawer-account-icon');
             const avatarRect = avatar.getBoundingClientRect();
             const avatarStyle = getComputedStyle(avatar);
+            // Measure rendered alignment rather than browser-specific CSS serialization.
+            const actionAlignment = buttons.map(button => {
+              const style = getComputedStyle(button);
+              const icon = button.querySelector('svg').getBoundingClientRect();
+              const label = button.querySelector('span');
+              const labelRect = label.getBoundingClientRect();
+              const range = document.createRange();
+              range.selectNodeContents(label);
+              const contentLeft = button.getBoundingClientRect().left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+              return {
+                iconOffset: icon.left - contentLeft,
+                labelOffset: labelRect.left - icon.right - parseFloat(style.columnGap),
+                textOffset: range.getBoundingClientRect().left - labelRect.left,
+              };
+            });
             return {
               firstWidth: first.width, secondWidth: second.width,
               firstHeight: first.height, secondHeight: second.height,
@@ -48,7 +63,8 @@ for (const [role, roleLabel] of [['admin', 'Administrator'], ['user', 'Nutzer']]
               avatarBackground: avatarStyle.backgroundColor !== 'rgba(0, 0, 0, 0)',
               frameless: buttons.every(button => getComputedStyle(button).borderTopColor === 'rgba(0, 0, 0, 0)'),
               transparent: buttons.every(button => getComputedStyle(button).backgroundColor === 'rgba(0, 0, 0, 0)'),
-              aligned: buttons.every(button => getComputedStyle(button).justifyContent === 'flex-start'),
+              actionAlignment: actionAlignment,
+              aligned: actionAlignment.every(offsets => Object.values(offsets).every(offset => Math.abs(offset) <= 1)),
             };
           });
           assert.ok(Math.abs(layout.firstWidth - layout.secondWidth) < 1, JSON.stringify(layout));
