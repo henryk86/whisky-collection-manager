@@ -64,7 +64,9 @@ test(
     assert.ok((await domElements(html, '[data-act="tasting-flight-note-open"]')).length > 0);
     assert.match(await domText(html), /peat and smoke/);
     state.page = 'tasting'; state.selected = 'b-1'; state.tastingId = 'note-1'; view.editor();
-    assert.ok((await domElements(html, '[data-act="tasting-open-flight"]')).length > 0);
+    const card = '.tasting-readonly-meta-panel';
+    assert.equal((await domElements(html, `${card} > .tasting-flight-context [data-act="tasting-open-flight"][data-flight-id="flight-1"]`)).length, 1);
+    assert.equal((await domElements(html, `${card} > .tasting-flight-context .tasting-flight-step.is-current`)).length, 1);
     assert.match(await domText(html), /Position 1 von 1/);
     assert.equal(flightForTasting(collection, 'note-1').id, 'flight-1');
     assert.equal(flightEntries(collection, collection.tastingFlights[0])[0].record.id, 'note-1');

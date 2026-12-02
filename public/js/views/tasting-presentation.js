@@ -8,7 +8,7 @@ import {flavorChart} from '../ui/flavor-profile.js';
 import {glencairnRatingSymbol} from '../ui/glencairn-icon.js';
 import {whiskyColorDisplay} from '../ui/whisky-color-selector.js';
 import {flightForTasting} from '../../../shared/tasting-flights.js';
-import {editIcon, chevronRightIcon} from '../ui/action-icons.js';
+import {editIcon, chevronRightIcon, flightPlanIcon, calendarIcon} from '../ui/action-icons.js';
 
 import {loadTemplates} from '../ui/templates.js';
 
@@ -134,11 +134,19 @@ export function createTastingPresentation({state, selectors}) {
   const flightHint = record => {
     const flight = associatedFlight(record);
     if (!flight) return '';
+    const count = flight.tastingIds.length;
     const pos = flight.tastingIds.indexOf(record.id) + 1;
+    // Long flights keep the exact text rather than crowding the card with dots.
     return renderTemplate('tastingOpenFlight', {
+      flightPlanIcon,
       id: flight.id,
       name: flight.name,
-      position: t('tastingFlights.position', {position: pos, count: flight.tastingIds.length}),
+      position: t('tastingFlights.position', {position: pos, count}),
+      steps: count <= 12 ? renderTemplate('tastingFlightSteps', {
+        dots: composeMarkup(flight.tastingIds.map((_, index) => renderTemplate('tastingFlightStep', {
+          currentClass: index + 1 === pos ? ' is-current' : '',
+        }))),
+      }) : '',
     });
   };
 
@@ -184,22 +192,10 @@ export function createTastingPresentation({state, selectors}) {
    */
   const tastingReadOnly = value =>
     renderTemplate('flavorDetailPanel', {
-      detailGrid: detailGrid(composeMarkup([
-        detailField({
-          label: t('tastings.date'),
-          value: formatDate(value.tastedOn || ''),
-          variant: 'readonly',
-          className: 'tasting-readonly-field',
-          labelClass: 'tasting-readonly-label',
-        }),
-        value.title ? detailField({
-          label: t('tastings.nameReadonly'),
-          value: value.title,
-          variant: 'readonly',
-          className: 'tasting-readonly-field',
-          labelClass: 'tasting-readonly-label',
-        }) : '',
-      ]), {columns: 2, className: 'tasting-readonly-meta-fields'}),
+      recordTitle: headingTitle({title: value.title?.trim() ? value.title : t('tastings.editorSection'), className: 'tasting-record-title'}),
+      calendarIcon,
+      tastedOn: formatDate(value.tastedOn || ''),
+      flightHint: flightHint(value),
       actionToolbar: actionToolbar(
         renderTemplate('tastingEditStart', {
           editIcon: editIcon,

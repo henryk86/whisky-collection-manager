@@ -2134,6 +2134,20 @@
 .tasting-edit-meta-panel {
   grid-template-columns: minmax(150px,200px) minmax(200px,1fr) max-content;
   align-items: end;
+  margin: 0;
+}
+
+.tasting-edit-meta-panel > .tasting-editor-section-head,
+.tasting-edit-meta-panel > .tasting-flight-context {
+  grid-column: 1 / -1;
+}
+
+.tasting-edit-meta-panel > .tasting-editor-section-head {
+  margin: 0;
+}
+
+.tasting-edit-meta-panel > .tasting-editor-section-head h3 {
+  margin: 0;
 }
 
 .tasting-edit-meta-panel .tasting-editor-actions {
@@ -2288,39 +2302,52 @@
   gap: 8px;
 }
 
-/* Keep the edit action inside the first readonly information block, not the
-   outer "Eindrücke" section heading. The record details remain top aligned. */
+/* Saved tasting: a compact metadata card with the title as heading. */
 .tasting-readonly-meta-panel {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 16px;
+  display: grid;
+  gap: var(--ds-space-6);
+  margin: 0;
 }
 
-.tasting-readonly-meta-fields {
-  display: grid;
-  grid-template-columns: repeat(2,minmax(0,1fr));
-  gap: 16px;
-  flex: 1 1 360px;
+.tasting-readonly-meta-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ds-space-4);
+}
+
+.tasting-readonly-meta-copy {
+  flex: 1 1 180px;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tasting-readonly-meta-copy .tasting-record-title {
+  margin: 0;
+  font-size: clamp(18px,2vw,24px);
+}
+
+.tasting-record-date {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  margin: var(--ds-space-2) 0 0;
+  color: var(--ds-color-text-subtle);
+  font-size: var(--ds-type-ui-md);
+}
+
+.tasting-record-date .ui-symbol {
+  width: 16px;
+  height: 16px;
+  flex-basis: 16px;
 }
 
 .tasting-readonly-meta-actions {
   flex: 0 0 auto;
   justify-content: flex-end;
   margin-left: auto;
-}
-
-@media (max-width:540px) {
-  .tasting-readonly-meta-fields {
-    grid-template-columns: 1fr;
-    flex-basis: 100%;
-  }
-
-  .tasting-readonly-meta-actions {
-    width: 100%;
-  }
+  max-width: 100%;
 }
 
 /* Saved tasting: static presentation until the pencil action enables
@@ -2719,13 +2746,76 @@
   min-width: 36px;
 }
 
+/* Flight membership is part of the record card, not a floating page link. */
 .tasting-flight-context {
-  margin: 0 0 14px;
-  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--ds-space-3);
+  min-width: 0;
+  padding-top: var(--ds-space-5);
+  border-top: 1px solid var(--ds-color-border);
+  color: var(--ds-color-text-subtle);
+  font-size: var(--ds-type-ui-md);
+  overflow-wrap: anywhere;
+}
+
+.tasting-flight-reference {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+  min-width: 0;
+}
+
+.tasting-flight-reference .ui-symbol {
+  color: var(--ds-color-inline-link-text);
 }
 
 .tasting-flight-context .inline-link {
+  max-width: 100%;
+  font-size: inherit;
   font-weight: 600;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.tasting-flight-context .inline-link:hover {
+  text-decoration: underline;
+}
+
+.tasting-flight-position-info,
+.tasting-flight-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+  min-width: 0;
+}
+
+.tasting-flight-steps {
+  gap: var(--ds-space-1);
+}
+
+.tasting-flight-step {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--ds-color-text-subtle);
+  border-radius: 50%;
+}
+
+.tasting-flight-step.is-current {
+  background: var(--ds-color-accent);
+  border-color: var(--ds-color-inline-link-text);
+}
+
+@media (max-width:540px) {
+  .tasting-flight-reference {
+    flex-basis: 100%;
+  }
 }
 
 /* Avoid squeezing the name between five glasses and the score on phones. */

@@ -1223,3 +1223,62 @@ test(
     });
   }
 );
+
+test('browser: tasting metadata card keeps title, date, editing and flight position together in both themes', async () => {
+  await session(async ({page, base, open}) => {
+    const {bottling} = await seed(base);
+    const title = 'Vergleichsverkostung';
+    const note = (await requestJson(base, `/api/bottlings/${bottling.id}/tastings`, 'POST', {
+      title, tastedOn: '2026-11-16', rating: 85,
+    })).data;
+    const second = (await requestJson(base, `/api/bottlings/${bottling.id}/tastings`, 'POST', {
+      tastedOn: '2026-11-16', rating: 86,
+    })).data;
+    const flight = (await requestJson(base, '/api/tasting-flights', 'POST', {
+      name: 'Islay Vergleich', date: '2026-11-16',
+    })).data;
+    assert.equal((await requestJson(base, `/api/tasting-flights/${flight.id}/tastings`, 'PUT', {
+      tastingIds: [second.id, note.id],
+    })).status, 200);
+    await open({query: `?bottling=${bottling.id}&tasting=${note.id}`});
+    const card = page.locator('.tasting-readonly-meta-panel');
+    const flightContext = card.locator('.tasting-flight-context');
+    await card.waitFor();
+    assert.equal(await card.locator('h3.tasting-record-title').innerText(), title);
+    assert.equal(await card.locator('.tasting-record-date > span').innerText(), '16.11.2026');
+    assert.equal(await flightContext.locator('[data-act="tasting-open-flight"]').getAttribute('data-flight-id'), flight.id);
+    assert.equal(await flightContext.locator('.tasting-flight-position-info > span').first().innerText(), 'Position 2 von 2');
+    assert.equal(await flightContext.locator('.tasting-flight-step').count(), 2);
+    assert.equal(await flightContext.locator('.tasting-flight-step.is-current').count(), 1);
+    assert.equal(await flightContext.locator('.tasting-flight-step').last().evaluate(node => node.classList.contains('is-current')), true);
+    for (const theme of ['light', 'dark']) {
+      if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('header [data-act="toggle-theme"]').click();
+      for (const width of [320, 390, 768, 1440]) {
+        await page.setViewportSize({width, height: 900});
+        const layout = await card.evaluate(element => {
+          const bounds = element.getBoundingClientRect();
+          const head = element.querySelector('.tasting-readonly-meta-head').getBoundingClientRect();
+          const flightRow = element.querySelector('.tasting-flight-context').getBoundingClientRect();
+          const children = [...element.querySelectorAll('h3, .tasting-record-date, button, .tasting-flight-position-info')].map(child => child.getBoundingClientRect());
+          return {inside: children.every(child => child.left >= bounds.left - 1 && child.right <= bounds.right + 1), flightBelow: flightRow.top >= head.bottom, overflow: element.scrollWidth > element.clientWidth + 1};
+        });
+        assert.ok(layout.inside && layout.flightBelow && !layout.overflow, `${theme}/${width}: ${JSON.stringify(layout)}`);
+      }
+    }
+    await card.locator('[data-act="tasting-edit-start"]').click();
+    const edit = page.locator('.tasting-edit-meta-panel');
+    await edit.waitFor();
+    assert.equal(await edit.locator('[data-tasting-title]').inputValue(), title);
+    assert.equal(await edit.locator('[data-tasting-date]').inputValue(), '2026-11-16');
+    assert.match(await edit.locator('.tasting-flight-context').innerText(), /Position 2 von 2/);
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({width, height: 900});
+      assert.ok(await edit.evaluate(element => element.scrollWidth <= element.clientWidth + 1), `editor overflows at ${width}`);
+    }
+    await edit.locator('[data-act="tasting-edit-done"]').click();
+    await card.waitFor();
+    await flightContext.locator('[data-act="tasting-open-flight"]').click();
+    await page.locator('.tasting-flight-page').waitFor();
+    assert.match(await page.locator('.tasting-flight-summary').innerText(), /Islay Vergleich/);
+  });
+});

@@ -87,6 +87,7 @@ export const collectionCardsIcon = uiSymbol(renderTemplate('collectionCardsIconR
  */
 export const helpCircleIcon = uiSymbol(renderTemplate('helpCircleIconCircle'));
 export const flightPlanIcon = uiSymbol(renderTemplate('flightPlanIconPath'));
+export const calendarIcon = uiSymbol(renderTemplate('calendarIconPath'));
 export const plusIcon = uiSymbol(renderTemplate('plusIconPath'));
 export const minusIcon = uiSymbol(renderTemplate('minusIconPath'));
 export const gripIcon = uiSymbol(renderTemplate('gripIconCircle'));

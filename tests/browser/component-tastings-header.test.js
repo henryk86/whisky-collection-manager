@@ -226,8 +226,9 @@ test(
     assert.equal((new RegExp("Named bottling|Bourbon Barrel").test(await domText(header))), false);
     const subject = await domIndex(html, '.analytics-panel.tasting-bottling-info');
     assert.ok(subject > await domIndex(html, 'header.analytics-page-heading'));
-    assert.ok(subject < await domIndex(html, 'h3', {text: 'Eindrücke'}));
-    assert.ok(subject < await domIndex(html, '.tasting-record-fields.analytics-panel'));
+    assert.ok(subject < await domIndex(html, '.analytics-panel.tasting-readonly-meta-panel'));
+    await assertDom(html, '.tasting-readonly-meta-panel h3.tasting-record-title', {text: 'Eindrücke'});
+    await assertDom(html, '[data-flavor-detail] > .section-head', {}, true);
     assert.equal((await domElements(html, '[data-act="tastings-back-list"] > svg.ui-symbol[aria-hidden="true"] > path[d="m12 19-7-7 7-7M5 12h14"]')).length, 1);
     state.tastingId = 'new';
     view.editor();
@@ -638,7 +639,8 @@ test(
     });
     view.editor();
     assert.ok((await domElements(html, '[data-tasting-readonly="true"]')).length > 0);
-    await assertDom(html, "span.tasting-readonly-label:has(+ strong)", {text: "Titel", nextText: "Evening tasting"});
+    await assertDom(html, '.tasting-readonly-meta-panel h3.tasting-record-title', {text: 'Evening tasting'});
+    await assertDom(html, '.tasting-readonly-meta-panel .tasting-record-date > span', {text: '15.11.2026'});
     assert.doesNotMatch(await domText(html), /Titel \(optional\)/);
     await assertDom(html, "[data-act=\"tasting-edit-start\"] > svg.action-icon");
     assert.ok((await domElements(html, '[class="tasting-notes tasting-readonly-notes"]')).length > 0);
