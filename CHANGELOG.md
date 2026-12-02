@@ -2,6 +2,8 @@
 
 ## Unreleased (develop)
 
+- fix: redraw bottling characteristic icons on a consistent padded SVG canvas to avoid clipped strokes and improve the non-chill-filtered symbol.
+
 - fix: display confirmed bottling characteristics as gold-outlined system tags, simplify the non-chill-filtered symbol and retain the tag separator.
 - fix: prevent native image dragging in the photo lightbox, recover interrupted pointer gestures and constrain panning to the actual scaled image.
 
