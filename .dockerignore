@@ -37,3 +37,7 @@ public/ai/models/*.onnx
 # Local development entrypoint and debug assets never enter the image.
 scripts/dev.js
 scripts/dev-debug/
+
+# Documentation, release archives and CI output are not runtime build inputs.
+/docs/
+/dist/
