@@ -205,10 +205,10 @@ function streamStatic(req, res, file, contentType, cacheControl,
  * @param {!Object} req Incoming HTTP request.
  * @param {!Object} res Outgoing HTTP response.
  * @param {URL} url Parsed request URL.
- * @param {{liveAssets?: boolean}=} options Explicitly bypass the immutable build for local development.
+ * @param {{liveAssets?: boolean, transformIndex?: (html: string) => string}=} options Live assets and optional development-only HTML entrypoint transformation.
  * @return {!Promise<*>} Completion of serving or rejecting the requested public resource.
  */
-export async function serveStatic(req, res, url, {liveAssets = false} = {}) {
+export async function serveStatic(req, res, url, {liveAssets = false, transformIndex} = {}) {
   if (!liveAssets && (url.pathname === '/' || url.pathname === '/index.html')) {
     const build = prepareBrowserBuild();
     return sendBuildAsset(req, res, build.index, 'no-cache', htmlSecurityHeaders(build.index.bytes.toString('utf8')));
@@ -326,7 +326,9 @@ export async function serveStatic(req, res, url, {liveAssets = false} = {}) {
   // Hash exactly the HTML bytes served in development; source edits must not
   // cause the inline-script CSP to describe a different version of the file.
   if (liveAssets && ext === '.html') {
-    const bytes = fs.readFileSync(file);
+    const original = fs.readFileSync(file);
+    const bytes = transformIndex && (url.pathname === '/' || url.pathname === '/index.html') ?
+      Buffer.from(transformIndex(original.toString('utf8'))) : original;
     res.writeHead(200, {
       'Content-Type': types[ext], 'Content-Length': bytes.length, 'X-Content-Type-Options': 'nosniff',
       'Cache-Control': cacheControl, ...htmlSecurityHeaders(bytes.toString('utf8')),

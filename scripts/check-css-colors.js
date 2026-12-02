@@ -75,6 +75,11 @@ export function colorViolations(directory) {
       errors.push(`${name}: ${value}`);
     }
   }
+  if (path.resolve(directory) === STYLES) {
+    const debugCss = fs.readFileSync(path.resolve(directory, '../../scripts/dev-debug/toolbar.css'), 'utf8');
+    sources.push(debugCss);
+    for (const value of directColors(debugCss)) errors.push(`dev-debug/toolbar.css: ${value}`);
+  }
   for (const token of missingDesignTokens(sources)) {
     errors.push(`Undefined design token: ${token}`);
   }

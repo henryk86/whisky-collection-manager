@@ -19,7 +19,60 @@ npm run test:visual
 
 Nach dem einmaligen Setup (`npm start`, anschließend beenden) genügt für die laufende Entwicklung `npm run dev`. Die Frontend-Dateien (HTML, CSS, JavaScript, Templates und Sprachdateien) werden direkt aus dem Arbeitsverzeichnis ohne Browser-Cache ausgeliefert. Nach einer Änderung reicht ein Neuladen im Browser (F5); die laufende Serversitzung bleibt dabei erhalten. Änderungen an serverseitig importierten JavaScript-Modulen (einschließlich gemeinsam genutzter Module) lösen weiterhin einen automatischen Node-Watch-Neustart aus. Dabei gehen die prozesslokalen Anmeldesitzungen verloren.
 
-Der Live-Asset-Modus ist ausschließlich über den expliziten Startparameter `--dev` aktiv. Er erzeugt keinen Build-Snapshot und bietet keine unveränderliche Version für bereits geöffnete Seiten. Für Produktion, Release-Prüfung und unveränderliche Asset-Tests weiterhin `npm start` bzw. Docker und die regulären Testbefehle verwenden. Host-, Sitzungs-, Pfad- und CSP-Prüfungen bleiben auch im Entwicklungsmodus aktiv.
+Der Live-Asset-Modus ist ausschließlich über `npm run dev` (lokaler Watch-Launcher) oder den expliziten Startparameter `--dev` des Servers aktiv. Er erzeugt keinen Build-Snapshot und bietet keine unveränderliche Version für bereits geöffnete Seiten. Für Produktion, Release-Prüfung und unveränderliche Asset-Tests weiterhin `npm start` bzw. Docker und die regulären Testbefehle verwenden. Host-, Sitzungs-, Pfad- und CSP-Prüfungen bleiben auch im Entwicklungsmodus aktiv.
+
+
+### Lokale Web Debug Toolbar
+
+Die Toolbar ist standardmäßig deaktiviert. Für die lokale Entwicklung in `.env`
+explizit `WCM_DEBUG_TOOLBAR=true` setzen und anschließend starten:
+
+```bash
+npm run dev
+```
+
+Mit aktivierter Toolbar lauscht der Entwicklungsserver ausschließlich auf
+`127.0.0.1`. Die Anwendung unter der konfigurierten localhost-HTTP(S)-Adresse
+öffnen. Kein LAN-Zugriff, Reverse Proxy oder Port-Tunnel für diesen Modus;
+für Tests auf anderen Geräten die Toolbar wieder deaktivieren. Die Einstellung
+wird beim Serverstart gelesen. Zum Abschalten die Zeile entfernen oder auf
+`false` setzen und den Server neu starten. `npm start` und Docker aktivieren
+keine Debug-Funktionen, selbst wenn das Flag gesetzt ist. Ein Start des
+Debug-Launchers mit aktiviertem Flag und `NODE_ENV=production` wird abgelehnt.
+
+Die Leiste am unteren Rand öffnet ihre Detailpanels per Klick. Escape oder das
+Schließsymbol schließt das Panel; das Minus minimiert die ganze Leiste zum
+Wiederöffnen. Auf kleinen Displays lässt sich die Kategorienleiste horizontal
+scrollen. Die Toolbar folgt Sprache und Theme der Anwendung.
+
+| Panel | Messwerte und Grenzen |
+| --- | --- |
+| Route | Aktive Seite und anonymisierte Route, Navigation Timing des Dokuments, Zeit bis zum ersten App-Render, letzte Routennavigation und synchroner Render. Kein GPU-/Bildladezeitmesser. |
+| API | Aufrufzahlen, Status, offene, abgebrochene, fehlgeschlagene und langsame Fetch-Aufrufe (ab 500 ms). Serverzeit über `Server-Timing` bis Antwortheader, Clientzeit bis Header, vollständige Transferzeit aus Resource Timing soweit eindeutig zuordenbar. Summen paralleler Aufrufe sind keine verstrichene Gesamtzeit. |
+| JS | Fehler, unbehandelte Rejections, Ressourcenfehler und `console.warn`/`console.error`. Ereigniskategorie, bekannte Fehlerklasse und ggf. Zeilennummer statt Meldung oder Stacktrace. Native Browsermeldungen sind nicht vollständig erfassbar. |
+| Cache | Tatsächliche 304-Wiederverwendung des validierten JSON, gemeinsam genutzte GETs, Invalidierungen, Cache-Einträge, Delta-Anwendung. Null Transferbytes bei dekodierten Ressourcen sind nur ein Indiz für Browser-Cache-Nutzung. Live-Assets bleiben `no-store`. |
+| Umgebung | WCM-/Node-Version, Dev-Modus, JSON-Persistenz, Node-Prozessspeicher (RSS, Heap, external), optionaler Browser-Heap, Sprache, Theme, Manifest, PWA-Anzeigemodus und Service-Worker-Status. Kein SQL-Profiler, weil WCM keine Datenbank verwendet. |
+
+Die Laufzeitprobe erfolgt bei Start und Öffnen des Umgebungspanels; nicht
+verfügbare Werte bleiben als Strich gekennzeichnet. Die Messwerte gelten für
+den aktuellen Browser-Tab seit dem letzten vollständigen Seitenladen.
+Es werden höchstens 100 API-Aufrufe und 50 Fehler-/Warnereignisse im RAM des
+Tabs gehalten. Keine Cookies, Tokens, IDs, Querywerte, Bodies, privaten
+Cache-Schlüssel, Konsolenargumente oder Stacktraces. Für die detaillierte
+Fehlersuche weiterhin die Browser-Entwicklertools verwenden.
+
+Die Module liegen außerhalb von `public/` unter `scripts/dev-debug/`. Der
+optionale Server-Hook prüft die tatsächliche Socket-Adresse, den lokalen Host,
+Origin/Fetch-Metadata und verbietet Proxy-Header; er liefert nur fest erlaubte
+Assets und eine minimale `info`-Antwort ohne Cache. Die reguläre Authentifizierung
+und Autorisierung der API bleibt unverändert. Ohne Aktivierung werden weder
+die Debug-Module importiert noch Timer, PerformanceObserver oder Fetch-Wrapper
+installiert. Die Docker-Build-Konfiguration schließt den Launcher und die
+Debug-Module aus. Neue Panels werden im Panelregister `panels.js` ergänzt;
+Messwerte und Erfassung bleiben in `metrics.js`/`network.js`, Rendering in
+`toolbar.js`. Die gezielten visuellen Aufnahmen können lokal mit
+`npm run test:visual -- --debug-toolbar-only` ausgeführt werden, ohne den
+allgemeinen visuellen CI-Vergleich zu ersetzen.
 
 ## Wo ist die Änderung richtig?
 

@@ -49,3 +49,13 @@ test('verified absent role API removes only two base captures; candidate and sup
   assert.ok(head.includes('modal-auth-role__390__dark'));
   assert.ok(head.includes('modal-auth-role__1440__light'));
 });
+
+test('all debug panels have both themes and only an independently absent base feature excludes them', () => {
+  const debug = scenarios.filter(scenario => scenario.debug);
+  assert.equal(debug.length, 7);
+  assert.ok(debug.every(scenario => scenario.baseFeature === 'debug-toolbar'));
+  const expected = captureIds().filter(id => id.startsWith('menu-debug-'));
+  assert.equal(expected.length, 18);
+  assert.deepEqual(captureIds(true).filter(id => !captureIds(true, ['debug-toolbar']).includes(id)), expected);
+  assert.deepEqual(captureIds(false, ['debug-toolbar']), captureIds(false));
+});

@@ -17,10 +17,13 @@ import {cleanInsuranceExports} from './services/insurance-export.js';
 import {ROOT} from './storage/paths.js';
 /**
  * Initializes persisted stores and returns the secured HTTP request dispatcher.
- * @param {{prewarmPhotos?: boolean, prepareAssets?: boolean, liveAssets?: boolean}=} options Photo prewarming, eager production build initialization and explicit development-only live assets.
+ * @param {{prewarmPhotos?: boolean, prepareAssets?: boolean, liveAssets?: boolean, developmentRequest?: Function}=} options Photo prewarming, eager production build initialization and explicit development-only live assets.
  * @return {(request: import('node:http').IncomingMessage, response: import('node:http').ServerResponse) => Promise<void>} Asynchronous request handler.
  */
-export function createRequestHandler({prewarmPhotos = false, prepareAssets = true, liveAssets = false} = {}) {
+export function createRequestHandler({prewarmPhotos = false, prepareAssets = true, liveAssets = false, developmentRequest} = {}) {
+  if (developmentRequest && (!liveAssets || process.env.NODE_ENV === 'production' || process.env.WCM_DEBUG_TOOLBAR !== 'true')) {
+    throw new Error('Development diagnostics require an explicitly enabled non-production live-asset server.');
+  }
   // Recovery must precede initialization: a missing live directory may be temporarily parked.
   recoverInterruptedRestore(ROOT);
   const restoreGate = new RestoreGate();
@@ -47,6 +50,8 @@ export function createRequestHandler({prewarmPhotos = false, prepareAssets = tru
       try {
         requireAllowedHost(request);
         const url = new URL(request.url, `http://${request.headers.host || 'localhost'}`);
+        const development = developmentRequest?.(request, response, url);
+        if (development?.handled) return;
         // The local image staging endpoint may be called directly by the
         // Chrome/Edge extension origins (optionally restricted by
         // EXTENSION_IDS).
@@ -89,7 +94,7 @@ export function createRequestHandler({prewarmPhotos = false, prepareAssets = tru
           if (request.method !== 'GET') {
             throw fail('Methode nicht erlaubt', 405, 'api.errors.methodNotAllowed');
           }
-          await serveStatic(request, response, url, {liveAssets});
+          await serveStatic(request, response, url, {liveAssets, transformIndex: development?.transformIndex});
         });
       }
       catch (error) {
@@ -119,7 +124,7 @@ export function createRequestHandler({prewarmPhotos = false, prepareAssets = tru
 
 /**
  * Creates the HTTP server using the initialized application request handler.
- * @param {{prepareAssets?: boolean, liveAssets?: boolean}=} options Eager build initialization, enabled by default; live assets only by explicit opt-in.
+ * @param {{prepareAssets?: boolean, liveAssets?: boolean, developmentRequest?: Function}=} options Eager build initialization, enabled by default; live assets only by explicit opt-in.
  * @return {import('node:http').Server} Server instance; the caller starts listening.
  */
 export function createServer(options = {}) {

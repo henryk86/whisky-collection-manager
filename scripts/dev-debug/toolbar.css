@@ -1,0 +1,235 @@
+/* Dev-only surface. All colours are inherited from WCM's design tokens. */
+#wcm-debug {
+  position: fixed;
+  z-index: 120;
+  inset: auto 0 0;
+  background: var(--ds-color-surface);
+  color: var(--ds-color-text);
+  border-top: 1px solid var(--ds-color-border);
+  font: 12px/1.45 var(--ds-font-ui);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  box-shadow: 0 -4px 18px var(--ds-color-panel-box-shadow);
+  min-width: 0;
+}
+
+body:has(#wcm-debug:not([data-minimized="true"])) {
+  padding-bottom: calc(44px + env(safe-area-inset-bottom, 0px));
+}
+
+#wcm-debug [hidden] {
+  display: none !important;
+}
+
+.wcm-debug-bar {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  height: 44px;
+}
+
+.wcm-debug-brand {
+  display: flex;
+  align-items: center;
+  padding-inline: 14px;
+  flex-shrink: 0;
+  font-weight: 700;
+  color: var(--ds-color-card-kicker-text);
+  border-inline-end: 1px solid var(--ds-color-border);
+  white-space: nowrap;
+}
+
+.wcm-debug-tabs {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow: auto hidden;
+  scrollbar-width: thin;
+}
+
+#wcm-debug button {
+  appearance: none;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#wcm-debug button:hover {
+  background: var(--ds-color-button-hover-bg);
+}
+
+#wcm-debug button:focus-visible {
+  outline: 2px solid var(--ds-color-accent);
+  outline-offset: -3px;
+}
+
+.wcm-debug-tabs button {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-inline-end: 1px solid var(--ds-color-border) !important;
+}
+
+#wcm-debug .wcm-debug-tabs button[aria-expanded="true"] {
+  background: var(--ds-color-filter-surface-background);
+  box-shadow: inset 0 3px 0 var(--ds-color-accent);
+}
+
+.wcm-debug-tabs strong {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--ds-color-text-subtle);
+}
+
+.wcm-debug-tabs button[data-alert="true"] strong {
+  color: var(--ds-color-button-danger-text);
+}
+
+#wcm-debug .wcm-debug-minimize {
+  flex-shrink: 0;
+  min-width: 44px;
+  font-size: 15px;
+  font-weight: 700;
+  border-inline-start: 1px solid var(--ds-color-border);
+}
+
+#wcm-debug[data-minimized="true"] {
+  inset: auto 12px env(safe-area-inset-bottom, 0px) auto;
+  padding-bottom: 0;
+  border: 1px solid var(--ds-color-border);
+}
+
+#wcm-debug[data-minimized="true"] .wcm-debug-tabs,
+#wcm-debug[data-minimized="true"] .wcm-debug-brand {
+  display: none;
+}
+
+#wcm-debug[data-minimized="true"] .wcm-debug-bar {
+  height: 36px;
+}
+
+#wcm-debug[data-minimized="true"] .wcm-debug-minimize {
+  border: 0;
+  font-size: 12px;
+}
+
+.wcm-debug-detail {
+  border-bottom: 1px solid var(--ds-color-border);
+  max-height: 60vh;
+  max-height: 60dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.wcm-debug-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 38px;
+  padding-inline-start: 16px;
+  border-bottom: 1px solid var(--ds-color-border);
+}
+
+.wcm-debug-heading h2 {
+  font: 700 13px/1.4 var(--ds-font-ui);
+  margin: 0;
+  color: var(--ds-color-text);
+}
+
+#wcm-debug .wcm-debug-close {
+  height: 38px;
+  min-width: 44px;
+  font-size: 18px;
+}
+
+.wcm-debug-content {
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding: 16px;
+}
+
+.wcm-debug-definitions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%, 190px),1fr));
+  gap: 12px 20px;
+  margin: 0 0 16px;
+}
+
+.wcm-debug-definitions div {
+  min-width: 0;
+}
+
+.wcm-debug-definitions dt {
+  color: var(--ds-color-text-subtle);
+  margin: 0 0 3px;
+}
+
+.wcm-debug-definitions dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.wcm-debug-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--ds-color-border);
+}
+
+#wcm-debug table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+#wcm-debug th,
+#wcm-debug td {
+  text-align: left;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--ds-color-border);
+  white-space: nowrap;
+}
+
+#wcm-debug th {
+  background: var(--ds-color-filter-surface-background);
+  color: var(--ds-color-text-subtle);
+  font-weight: 700;
+}
+
+#wcm-debug tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+#wcm-debug tbody tr[data-state="failed"] {
+  color: var(--ds-color-button-danger-text);
+}
+
+#wcm-debug tbody tr[data-state="slow"] {
+  color: var(--ds-color-card-kicker-text);
+}
+
+#wcm-debug .wcm-debug-note {
+  margin: 12px 0 0;
+  color: var(--ds-color-text-subtle);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+  .wcm-debug-brand {
+    display: none;
+  }
+
+  .wcm-debug-content {
+    padding: 12px;
+  }
+}

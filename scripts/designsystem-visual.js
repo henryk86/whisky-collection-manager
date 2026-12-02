@@ -24,11 +24,13 @@ import {scenariosForSide, captureMatrix, captureIds} from './visual-scenarios.js
 // The shared capture harness runs with the target application's checkout as cwd.
 const ROOT = process.cwd();
 const BASELINES = path.join(ROOT, 'tests/visual/baselines');
-const ARTIFACTS = path.join(ROOT, 'test-artifacts/designsystem-visual');
+const debugOnly = process.argv.includes('--debug-toolbar-only');
+const ARTIFACTS = path.join(ROOT, debugOnly ? 'test-artifacts/designsystem-visual-debug' : 'test-artifacts/designsystem-visual');
 const update = process.argv.includes('--update');
 const capture = process.argv.includes('--capture');
 const comparisonBase = process.argv.includes('--comparison-base');
 if (comparisonBase && !capture) throw new Error('Base comparison requires capture mode.');
+if (debugOnly && (!capture || comparisonBase || process.env.CI)) throw new Error('Focused debug capture is local-only and cannot replace CI or baseline comparison.');
 const CAPTURES = path.join(ARTIFACTS, 'captures');
 if (capture && update) throw new Error('Capture cannot update baselines.');
 const pixels = pixelMode(process.argv.slice(2), process.env);
@@ -63,6 +65,63 @@ const results = [];
 const interactionChecks = [];
 /** @type {string[]} Independently verified feature absences in the base checkout. */
 const unavailableBaseFeatures = [];
+
+/**
+ * Selects the full capture plan, or its explicitly local debug-only subset.
+ * @return {!Array<!Object>} Scenarios required in this run.
+ */
+function plannedScenarios() {
+  return scenariosForSide(comparisonBase, unavailableBaseFeatures).filter(scenario => !debugOnly || scenario.debug);
+}
+
+/**
+ * Derives required screenshot IDs without relaxing the paired CI plan.
+ * @return {string[]} Expected image identifiers for this run.
+ */
+function plannedIds() {
+  return captureIds(comparisonBase, unavailableBaseFeatures).filter(id => !debugOnly || id.startsWith('menu-debug-'));
+}
+
+// Synthetic metric values belong to the capture harness, never the served
+// debug assets. They keep screenshots independent of clock, load and memory.
+const debugFixture = {
+  page: 'home', route: '/', initialMs: 182, routeMs: 96, renderMs: 13, renders: 3,
+  documentResponse: 12, documentLoad: 160, language: 'de', theme: 'dark',
+  api: {total: 4, pending: 0, failed: 1, slow: 1, cancelled: 0, headerMs: 785, serverMs: 720, serverCount: 4, transfers: 4, transferMs: 805},
+  requests: [
+    {method: 'GET', endpoint: '/api/version', status: 200, duration: 12, serverMs: 7, transferMs: 14},
+    {method: 'GET', endpoint: '/api/collection', status: 200, duration: 680, serverMs: 640, transferMs: 690, slow: true},
+    {method: 'GET', endpoint: '/api/bottlings/:id', status: 404, duration: 63, serverMs: 51, transferMs: 65, failed: true},
+    {method: 'GET', endpoint: '/api/collection', status: 304, duration: 30, serverMs: 22, transferMs: 36},
+  ],
+  errors: [{event: 'console.warn', name: null, line: null, at: 240}, {event: 'exception', name: 'TypeError', line: 42, at: 540}],
+  errorCount: 1, warningCount: 1,
+  cache: {reused: 1, shared: 2, invalidated: 0, entries: 3, delta: 0, resourceCount: 18, zeroTransfer: 0},
+  runtime: {version: '1.0.0', node: 'v26.0.0', mode: 'development', storage: 'json', memory: {rss: 100663296, heapUsed: 12582912, heapTotal: 25165824, external: 4194304}},
+  browserMemory: null, registrations: 0, workerStatus: 'none', manifest: true, standalone: false,
+};
+
+/**
+ * Starts a fresh opt-in local server for the final developer-only scenarios.
+ * Only a missing implementation AND the absent endpoint permit a base skip.
+ * @return {Promise<void>} Debug server readiness and verified feature availability.
+ */
+async function startDebugVisualServer() {
+  sessionCookie = '';
+  connectionFailure = false;
+  await command('Fetch.disable');
+  await server.stop();
+  server = await startTestServer({liveAssets: true, debugToolbar: true});
+  const response = await fetch(`${server.base}/__wcm_debug/info`);
+  if (comparisonBase && response.status === 404 && !existsSync(path.join(ROOT, 'scripts/dev-debug/server.js'))) {
+    unavailableBaseFeatures.push('debug-toolbar');
+    console.log('Visual base does not implement the developer toolbar; debug scenarios are new in the candidate.');
+  } else {
+    if (!response.ok || (await response.json()).mode !== 'development') throw new Error('Debug toolbar capability probe failed');
+  }
+  await command('Fetch.enable', {patterns: [{urlPattern: `${server.base}/*`}, {urlPattern: 'https://tile.openstreetmap.org/*'}]});
+}
+
 /**
  * Sends a Chrome DevTools Protocol request and rejects it if no response arrives within 25 seconds.
  * @param {string} method DevTools method name.
@@ -284,6 +343,16 @@ async function render(route, selector, actions = [], scenarioName = '') {
     document.head.append(style);
     if(document.fonts?.ready) await document.fonts.ready;
   })()`);
+  if (scenarioName.startsWith('menu-debug-')) {
+    await until(`document.querySelector('#wcm-debug') && document.querySelector('#app > main:not(:has(> .ds-loading-state))')`, 'debug toolbar and collection');
+    await evaluate(`(async()=>{
+      const {toolbar}=await import(new URL('/__wcm_debug/bootstrap.js',document.baseURI).href);
+      toolbar.destroy();
+      const {mountToolbar}=await import(new URL('/__wcm_debug/toolbar.js',document.baseURI).href);
+      const data=${JSON.stringify(debugFixture)};
+      globalThis.__wcmVisualDebugToolbar=mountToolbar(()=>({...data,theme:document.documentElement.dataset.theme}),{interval:0});
+    })()`);
+  }
   for (const action of actions) {
     if (typeof action !== 'string' && action.hash) {
       await evaluate(`location.hash = '#wcm-import=' + encodeURIComponent(JSON.stringify(${JSON.stringify(action.hash)}))`);
@@ -791,13 +860,18 @@ try {
       snapshotClock, timezone: 'Europe/Berlin', locale: 'de-DE',
       dimensions: {widths, height: HEIGHT, scale: 1}, themes,
       scenarios: scenariosForSide(comparisonBase, unavailableBaseFeatures).map(({name}) => name),
-      captureIds: captureIds(comparisonBase, unavailableBaseFeatures),
+      captureIds: plannedIds(),
       note: 'Arial/sans-serif fallback, animation/transition and caret suppression only during capture',
     }, null, 2) + '\n');
   }
   let fixture = {};
   let sessions;
-  for (const scenario of scenariosForSide(comparisonBase)) {
+  let debugServerStarted = false;
+  for (const scenario of plannedScenarios()) {
+    if (scenario.debug && !debugServerStarted) {
+      await startDebugVisualServer();
+      debugServerStarted = true;
+    }
     const {name, ready, actions} = scenario;
     if (name === 'bottling-partial') {
       fixture = await seedFixtures();
@@ -811,7 +885,7 @@ try {
         console.log('Visual base does not implement account role changes; modal-auth-role is new in the candidate.');
       }
     }
-    if (!scenariosForSide(comparisonBase, unavailableBaseFeatures).includes(scenario)) continue;
+    if (!plannedScenarios().includes(scenario)) continue;
     connectionFailure = name === 'connection-failed';
     sessionCookie = scenario.session ? sessions[scenario.session] : '';
     const route = scenario.route.replace(/\{(\w+)\}/g, (_, key) => {
@@ -833,8 +907,10 @@ try {
       try {
         await command('Emulation.setDeviceMetricsOverride', {width, height: HEIGHT, deviceScaleFactor: 1, mobile: false});
         await evaluate(`document.documentElement.dataset.theme=${JSON.stringify(theme)};document.documentElement.style.colorScheme=${JSON.stringify(theme)}`);
+        if (scenario.debug) await evaluate('globalThis.__wcmVisualDebugToolbar.refresh()');
         await settleCapture();
         await until(visibleElement(ready), ready);
+        if (scenario.debug && !await evaluate(`(()=>{const r=document.querySelector('#wcm-debug').getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.top>=0&&Math.abs(r.bottom-innerHeight)<=1;})()`)) throw new Error('Debug toolbar does not fit the viewport');
         if (collectionFilterScenario) await checkCollectionFilterLayout();
         if (name === 'warehouse') {
             await until(`[...document.querySelectorAll('.warehouse-room-preview')].every(el => el.dataset.previewState === 'ready')`, 'rendered 3D room previews');
@@ -944,7 +1020,7 @@ try {
 } finally {
   if (capture) {
     const actual = new Set(results.map(result => result.id));
-    const missing = captureIds(comparisonBase, unavailableBaseFeatures).filter(id => !actual.has(id));
+    const missing = plannedIds().filter(id => !actual.has(id));
     if (missing.length) problems.push(`Missing planned captures: ${missing.join(', ')}`);
   }
   socket?.close(); browser?.kill(); await server?.stop();
@@ -961,7 +1037,7 @@ try {
     timezone: 'Europe/Berlin',
     locale: 'de-DE',
     viewportWidths: widths,
-    expectedIds: captureIds(comparisonBase, unavailableBaseFeatures),
+    expectedIds: plannedIds(),
     unavailableBaseFeatures,
     themes,
     interactionChecks,
@@ -985,12 +1061,12 @@ if (process.env.GITHUB_STEP_SUMMARY && !capture) {
 if (capture) {
   console.log(`Designsystem visual: ${results.length} fresh captures, ` +
     `${problems.length} blocking issues; no local baseline comparison. ` +
-    'Report: test-artifacts/designsystem-visual/report.json');
+    `Report: ${path.relative(ROOT, ARTIFACTS)}/report.json`);
 } else {
   console.log(`Designsystem visual: ${results.length} captures, ` + `${problems.length} blocking issues, ` +
     `${results.filter(r => r.pixelChanged).length} pixel differences (${pixels} mode), ` +
     `${results.filter(r => r.diffSaved).length} diagnostic diffs saved. ` +
-    'Report: test-artifacts/designsystem-visual/report.json');
+    `Report: ${path.relative(ROOT, ARTIFACTS)}/report.json`);
 }
 if (problems.length) {
   for (const problem of problems) console.error(`FAIL ${problem}`); process.exitCode = 1;

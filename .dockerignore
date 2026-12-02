@@ -33,3 +33,7 @@ public/ai/models/*.onnx
 # Reproducible private caches, not source or backup contents
 /.wcm-photo-cache/
 /.wcm-build-cache/
+
+# Local development entrypoint and debug assets never enter the image.
+scripts/dev.js
+scripts/dev-debug/

@@ -5,6 +5,8 @@ import {t} from '../i18n/index.js';
 import {lazyController} from '../ui/lazy-controller.js';
 import {acquireInert} from '../ui/inert-lock.js';
 
+const diagnostics = Reflect.get(globalThis, '__wcmDevelopmentDiagnostics');
+
 /**
  * Coordinates lazy route loading, transitions and rendering; resource ownership
  * stays with the resource manager.
@@ -18,6 +20,7 @@ export function createRouteLoader({state, root, shell, showFailure, resources, c
   let routeGeneration = 0;
   let displayedKey = null;
   let pendingView = null;
+  diagnostics?.setRoute(state.page, ['analytics', 'warehouse'].includes(state.page) ? state.selected : undefined);
 
   /**
    * Keeps the mounted page visible while its replacement is being prepared.
@@ -83,6 +86,18 @@ export function createRouteLoader({state, root, shell, showFailure, resources, c
    */
   function renderPage(refresh = false) {
     if (!resources.isAuthorized()) return;
+    if (!diagnostics) {renderCurrentPage(refresh); return;}
+    const complete = diagnostics.beginRender(state.page, ['analytics', 'warehouse'].includes(state.page) ? state.selected : undefined);
+    let success = false;
+    try {renderCurrentPage(refresh); success = true;}
+    finally {complete(success);}
+  }
+
+  /**
+   * Performs the actual synchronous page mount, excluding asynchronous images and GPU work.
+   * @param {boolean} refresh Whether the current data is being refreshed.
+   */
+  function renderCurrentPage(refresh) {
     const key = routeKey(state);
     const sameRoute = key === displayedKey;
     displayedKey = key;
@@ -113,6 +128,7 @@ export function createRouteLoader({state, root, shell, showFailure, resources, c
     const key = routeKey(state);
     if (key !== observedKey) {
       observedKey = key;
+      diagnostics?.startRoute(state.page, ['analytics', 'warehouse'].includes(state.page) ? state.selected : undefined);
       routeGeneration++;
       pendingRoute = null;
       resources.supersedeRoute();

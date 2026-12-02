@@ -11,7 +11,10 @@ import path from 'node:path';
 
 // API-only fixtures avoid copying large model files into each temporary root.
 // A dedicated startup test exercises the production eager-initialization path.
+const developmentRequest = process.env.WCM_TEST_DEBUG_TOOLBAR === '1' ?
+  (await import('../../scripts/dev-debug/server.js')).createDevelopmentRequest() : undefined;
 const server = createServer({
+  developmentRequest,
   prepareAssets: process.env.WCM_TEST_PREPARE_ASSETS === '1',
   liveAssets: process.env.WCM_TEST_LIVE_ASSETS === '1',
 });

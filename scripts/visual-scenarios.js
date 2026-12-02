@@ -149,6 +149,12 @@ export const scenarios = [
   view('modal-auth-role', settings, '#auth-role-form', {actions: [settingsTab('users'), '[data-act="auth-change-role"]:not(:disabled)'], session: 'admin', matrix: 'secondary', baseFeature: 'auth-user-role'}),
   view('modal-auth-delete', settings, '[data-act="auth-confirm-delete"]', {actions: [settingsTab('users'), '[data-act="auth-delete-user"]'], session: 'admin', matrix: 'secondary'}),
   view('modal-auth-required', settings, '[data-act="auth-confirm-required"]', {actions: [settingsTab('users'), '[data-act="auth-toggle-required"]'], session: 'admin', matrix: 'secondary'}),
+  // Dev toolbar uses a separate opt-in server and a stable, sanitized snapshot.
+  view('menu-debug-toolbar', '/', '#wcm-debug .wcm-debug-bar', {debug: true, baseFeature: 'debug-toolbar'}),
+  view('menu-debug-api', '/', '#wcm-debug-detail:not([hidden])', {debug: true, baseFeature: 'debug-toolbar', actions: ['[data-debug-panel="api"]']}),
+  ...['route', 'errors', 'cache', 'runtime'].map(id => view(`menu-debug-${id}`, '/', '#wcm-debug-detail:not([hidden])', {
+    debug: true, baseFeature: 'debug-toolbar', actions: [`[data-debug-panel="${id}"]`], matrix: 'secondary'})),
+  view('menu-debug-minimized', '/', '#wcm-debug[data-minimized="true"]', {debug: true, baseFeature: 'debug-toolbar', actions: ['.wcm-debug-minimize'], matrix: 'secondary'}),
 ];
 
 /**

@@ -9,15 +9,15 @@ npm run test:visual:strict  # optionaler Vergleich mit historischen Baselines
 npm run visual:update       # nur lokal, für den optionalen historischen Vergleich
 ```
 
-Der gemeinsame Katalog `scripts/visual-scenarios.js` definiert 104 unterschiedliche
-UI-Zustände und 290 gezielt gewählte Aufnahmen je Vergleichsseite. Früher wurden
+Der gemeinsame Katalog `scripts/visual-scenarios.js` definiert 111 unterschiedliche
+UI-Zustände und 308 gezielt gewählte Aufnahmen je Vergleichsseite. Früher wurden
 23 Zustände in 194 weitgehend kartesisch kombinierten Aufnahmen abgedeckt.
 Die neue Matrix vermeidet eine pauschale Wiederholung desselben Zustands:
 
 | Matrix | Zustände | Aufnahmen pro Zustand |
 | --- | ---: | ---: |
-| Primär: 390 und 1440 px, beide Themes | 33 | 4 |
-| Sekundär: 390 px dunkel, 1440 px hell | 69 | 2 |
+| Primär: 390 und 1440 px, beide Themes | 35 | 4 |
+| Sekundär: 390 px dunkel, 1440 px hell | 74 | 2 |
 | Responsive Filter: 320/390/768/1024/1440 px, beide Themes | 2 | 10 |
 
 Der Katalog trennt funktional unterschiedliche Zustände von bloßen Varianten
@@ -31,6 +31,7 @@ von Datenwerten. Er umfasst folgende Gruppen:
 | Einstellungen | Allgemein, Destillerien (mit Suchfilter), Tags, Datentransfer, Backups gesperrt/entsperrt, Nutzerverwaltung |
 | Lager und Landkarte | Raumübersicht mit 3D-Vorschauen, Raumplan 2D/3D, Regale, Flaschensuche, Kartenausschnitte und Abfüllungsvorschau |
 | Verkostung | Gesamt- und Abfüllungsliste, Anzeige und Bearbeitung interner/externer Verkostungen, Flight geplant/erfasst sowie Metadatenbearbeitung |
+| Lokale Debug Toolbar | Kompakte Leiste, alle fünf Detailpanels, minimierter Zustand; separater lokaler Opt-in-Server und feste synthetische Messwerte |
 | Authentifizierung und Hilfe | Login, erzwungener und freiwilliger Passwortwechsel, Verbindungsfehler, Hilfe; zusätzliche englische Stichproben |
 | Dialoge | Abfüllung/Flasche anlegen und bearbeiten, Bestätigung, Tag-Verwaltung, Ansichten speichern/umbenennen, Scanner ohne Kamera, Foto-/Dokumentvorschau, Fotoeditor, Destillerie, Flight-Planer inklusive erweiterten Optionen und verschachtelter Hilfe, Flight anlegen, Raum/Möbel/Fächer, Lagerzuordnung/-transfer/-vorschau und Möbelfoto, externe Verkostung zuordnen, JSON-Importbestätigung, externer Import einschließlich Vorschau und Duplikatdialog, Backup-Profil und Wiederherstellungsauswahl, Passwort-Reset, Rollenwechsel und Benutzerlöschung/Anmeldepflicht |
 
@@ -47,7 +48,13 @@ Kartenmarker und Bedienoberfläche stammen aus der Anwendung. Für die tatsächl
 Aufnahmefehler, kein akzeptierter Ersatz-Screenshot.
 
 Die Suite verwendet feste Testdaten, Browserzeit, Locale, Fonts und deaktivierte
-Animationen. Die Filter-Szenarien prüfen zusätzlich horizontalen Überlauf und die
+Animationen. Für die lokale Debug Toolbar werden zusätzlich Zeit-, Fehler- und
+Speichermesswerte durch einen deterministischen Snapshot ersetzt, der ausschließlich
+im Testharness existiert. Die echte Toolbar und ihre Panelrenderer bleiben dabei
+unverändert. Erst ein nachweislich fehlendes Debug-Modul zusammen mit HTTP 404
+beim lokalen Debug-Endpunkt erlaubt das Auslassen der 18 neuen Basisaufnahmen;
+der Kandidat muss alle liefern. `npm run test:visual -- --debug-toolbar-only`
+ist eine separate, ausschließlich lokale Aufnahmematrix. Die Filter-Szenarien prüfen zusätzlich horizontalen Überlauf und die
 vertikale Anordnung der Geschmacksachsen. `modal-flight-expanded` öffnet sämtliche
 Fassgruppen und Untertypen über die echten Bedienelemente, aktiviert Altersspanne
 und harte Filter. Normale Seiten werden über ihre gesamte Dokumenthöhe aufgenommen,
