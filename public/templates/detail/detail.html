@@ -197,7 +197,7 @@
 <!-- wcm-template:openPhoto2 -->
 <button
   type="button"
-  class="hero-photo hero-photo-open"
+  class="detail-cover-stage hero-photo-open"
   data-act="open-photo"
   title="{{t:detail.photos.enlargeBottle}}"
   aria-label="{{t:detail.photos.openOverlay}}"><img
@@ -210,11 +210,45 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:heroPhoto -->
-<div class="hero-photo"><img
+<div class="detail-cover-stage"><img
     class="image-placeholder"
     src="/assets/photo-placeholder.svg"
     alt=""
     aria-hidden="true"></div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:bottlingCharacteristics -->
+<ul class="detail-bottling-characteristics" role="list" aria-label="{{t:detail.sections.bottlingCharacteristics}}">{{content:items}}</ul>
+<!-- /wcm-template -->
+
+<!-- wcm-template:bottlingCharacteristic -->
+<li class="detail-bottling-characteristic" data-bottling-characteristic="{{attr:key}}">{{content:icon}}<span>{{text:label}}</span>
+</li>
+<!-- /wcm-template -->
+
+<!-- wcm-template:naturalColourIcon -->
+<svg class="detail-characteristic-icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+  <path d="M16 3C12 10 6 15 6 21a10 10 0 0 0 2 6M16 3c3 5 5 8 7 11m3 5a10 10 0 0 1-13 11M3 29 29 3"/>
+</svg>
+<!-- /wcm-template -->
+
+<!-- wcm-template:nonChillFilteredIcon -->
+<svg class="detail-characteristic-icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+  <path d="M16 3v10m0 7v9M12 6l4 4 4-4M12 26l4-4 4 4M5 9l8 5m6 4 8 5M5 14l4-3-1-5M24 26l-1-5 5-2M5 23l4-2m14-13 4-2M3 29 29 3"/>
+</svg>
+<!-- /wcm-template -->
+
+<!-- wcm-template:caskStrengthIcon -->
+<svg class="detail-characteristic-icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+  <path d="M17 3c1 9 10 12 10 19a11 11 0 0 1-22 0c0-5 4-9 8-13-1 6 1 8 4 9 4-5 2-10 0-15Z"/>
+</svg>
+<!-- /wcm-template -->
+
+<!-- wcm-template:singleCaskIcon -->
+<svg class="detail-characteristic-icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+  <ellipse cx="16" cy="5" rx="9" ry="3"/>
+  <path d="M7 5Q2 16 7 27Q16 32 25 27Q30 16 25 5M5 11Q16 15 27 11M5 23Q16 27 27 23M13 8Q10 16 13 29M19 8Q22 16 19 29"/>
+</svg>
 <!-- /wcm-template -->
 
 <!-- wcm-template:content -->
@@ -272,7 +306,7 @@
   {{content:pageHeader}}
   <div class="two-col detail-summary-grid">
     <div class="detail-summary-photo">
-      {{content:openPhoto}}
+      <div class="hero-photo">{{content:openPhoto}}{{content:characteristics}}</div>
     </div>
     {{content:panel}}
   </div>

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- fix: show confirmed bottling characteristics inside the cover photo frame and restore the tag separator.
+
 - feat: add independent three-state bottling properties for colouring, chill filtration, cask strength and single cask, including import, editing, collection filters and export.
 
 ## 1.20.2 - 2026-12-01

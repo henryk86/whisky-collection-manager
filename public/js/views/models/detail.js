@@ -1,5 +1,4 @@
-import {BOTTLING_PROPERTIES} from '../../../../shared/bottling-properties.js';
-import {propertyLabel, propertyValueLabel} from '../../domain/bottling-properties.js';
+import {propertyValueLabel} from '../../domain/bottling-properties.js';
 import {safeWhiskybaseUrl} from '../../../../shared/bottling-references.js';
 import {createSelectors} from '../../domain/selectors.js';
 import {storagePath} from '../../domain/warehouse-storage-path.js';
@@ -46,15 +45,22 @@ export function createDetailViewModel(state, selectors) {
   const ratingFills = latest?.rating != null ? Array.from({length: 5}, (_, i) => Math.max(0, Math.min(100, (Number(latest.rating) - i * 20) * 5))) : [];
   const radar = latest?.flavorProfile && Object.values(latest.flavorProfile).some(Number.isInteger) ? latest.flavorProfile : null;
   const cover = detailSelectors.coverPhoto?.(bottling.id);
-  const facts = [...bottlingDetails(bottling, distilleryNames, collection.distilleries),
-    ...BOTTLING_PROPERTIES.map(key => [propertyLabel(key), propertyValueLabel(key, bottling[key])])];
+  const facts = bottlingDetails(bottling, distilleryNames, collection.distilleries);
+  // Only confirmed characteristics are shown; absence is not evidence.
+  const characteristics = [
+    {key: 'coloured', value: false},
+    {key: 'chillFiltered', value: false},
+    {key: 'caskStrength', value: true},
+    {key: 'singleCask', value: true},
+  ].filter(({key, value}) => bottling[key] === value)
+      .map(({key, value}) => ({key, label: propertyValueLabel(key, value)}));
   const originLabel = bottlingOriginLabel(bottling, distilleryNames);
   const relatedDistilleries = bottlingDistilleryIds(bottling);
   const statusText = bottling.completionStatus === 'complete' ? t("detail.status.complete") : t("detail.status.incomplete");
   const description = hasBottlingDetail(bottling.description) ? bottling.description : null;
   const whiskybaseUrl = safeWhiskybaseUrl(bottling);
   return {
-    bottling, latest, tastingCount, tastingNotes, physicalBottles, bottleRows, ratingFills, radar, cover, facts,
+    bottling, latest, tastingCount, tastingNotes, physicalBottles, bottleRows, ratingFills, radar, cover, facts, characteristics,
     originLabel, relatedDistilleries, statusText, description, whiskybaseUrl,
   };
 }

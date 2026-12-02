@@ -10,7 +10,7 @@ import {bottlingDetails} from '../../public/js/domain/bottling-details.js';
  * @param {!Object=} options Optional configuration for the operation.
  * @return {import('../../public/js/ui/render-plan.js').RenderContent} Captured detail view plan used to inspect metadata fields.
  */
-function render({bottlingFields = {}, bottleFields = {}} = {}) {
+function render({bottlingFields = {}, bottleFields = {}, cover = ''} = {}) {
   const previousDocument = globalThis.document;
   globalThis.document = {
     /**
@@ -41,10 +41,10 @@ function render({bottlingFields = {}, bottleFields = {}} = {}) {
          */
         bottles: () => [bottle],
         /**
-         * Simulates a bottling without a cover photo.
-         * @return {string} Empty path to exercise the no-photo state.
+         * Supplies the fixture cover or the no-photo state.
+         * @return {string} Cover path, possibly empty.
          */
-        coverPhoto: () => '',
+        coverPhoto: () => cover,
         /**
          * Omits distillery labels for this test.
          * @return {string} Empty label; no distillery name is supplied by this fixture.
@@ -195,4 +195,34 @@ test('bottling tags are the final facts panel content and omitted when empty', a
   assert.equal((await domElements(html, '.detail-bottling-facts > .tag-list .tag-origin-bottling')).length, 2);
   assert.equal((await domElements(html, '.bottle-entry .tag-list .tag-origin-bottle')).length, 1);
   assert.equal((await domElements(render(), '.detail-bottling-facts > .tag-list, .detail-whiskybase-link')).length, 0);
+});
+
+
+test('only confirmed characteristics appear in the cover frame, never in the facts grid', async () => {
+  const confirmed = {coloured: false, chillFiltered: false, caskStrength: true, singleCask: true};
+  const opposite = {coloured: true, chillFiltered: true, caskStrength: false, singleCask: false};
+  const unknown = Object.fromEntries(Object.keys(confirmed).map(key => [key, null]));
+  const labels = ['Ohne Farbstoff', 'Nicht kühlfiltriert', 'Fassstärke', 'Einzelfassabfüllung'];
+  for (const [fields, expected] of [
+    [confirmed, Object.keys(confirmed)],
+    [opposite, []],
+    [unknown, []],
+    [{}, []],
+    ...Object.keys(confirmed).map(key => [{...opposite, [key]: confirmed[key]}, [key]]),
+  ]) {
+    const html = render({bottlingFields: {...fields, abv: 46, tags: ['Favorit']}, cover: '/images/cover.png'});
+    const items = await domElements(html, '.detail-summary-photo > .hero-photo > .detail-bottling-characteristics > li');
+    assert.deepEqual(items.map(item => item.attributes['data-bottling-characteristic']), expected);
+    assert.deepEqual(items.map(item => item.text.trim()), expected.map(key => labels[Object.keys(confirmed).indexOf(key)]));
+    assert.equal((await domElements(html, '.detail-bottling-characteristics')).length, expected.length ? 1 : 0);
+    assert.equal((await domElements(html, '.hero-photo-open .detail-bottling-characteristics, .detail-bottling-facts [data-bottling-characteristic]')).length, 0);
+    const icons = await domElements(html, '.detail-bottling-characteristics li > svg[aria-hidden="true"]');
+    assert.equal(icons.length, expected.length);
+    assert.ok(icons.every(icon => icon.namespace === 'http://www.w3.org/2000/svg'));
+    const facts = await domElements(html, '.detail-bottling-facts [data-ds-detail-field="fact"]');
+    assert.equal(facts.length, 1);
+    assert.equal((await domElements(html, '.detail-bottling-facts > .tag-list:last-child .tag-chip')).length, 1);
+  }
+  const noPhoto = render({bottlingFields: confirmed});
+  await assertDomOrder(noPhoto, '.hero-photo .image-placeholder', '.hero-photo .detail-bottling-characteristics');
 });

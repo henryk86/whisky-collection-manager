@@ -898,6 +898,7 @@
   "detail.sections.bottleData": "Flaschendaten",
   "detail.sections.bottlePhotos": "Fotos ({count})",
   "detail.sections.bottlingData": "Abfüllungsdaten",
+  "detail.sections.bottlingCharacteristics": "Bestätigte Abfüllungseigenschaften",
   "detail.sections.mapLocations": "Standorte auf Landkarte",
   "detail.statistics.attachmentCount": "Dateien & Nachweise ({count})",
   "detail.statistics.bottleAndSampleCount": "Flaschen und Samples ({count})",

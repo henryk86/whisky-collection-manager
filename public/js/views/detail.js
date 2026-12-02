@@ -14,6 +14,12 @@ import {t} from '../i18n/index.js';
 import {loadTemplates} from '../ui/templates.js';
 
 const renderTemplate = await loadTemplates('detail/detail.html');
+const CHARACTERISTIC_ICONS = Object.freeze({
+  coloured: renderTemplate('naturalColourIcon'),
+  chillFiltered: renderTemplate('nonChillFilteredIcon'),
+  caskStrength: renderTemplate('caskStrengthIcon'),
+  singleCask: renderTemplate('singleCaskIcon'),
+});
 
 /**
  * Returns the localized label of a physical bottle's current inventory status.
@@ -110,7 +116,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
       return;
     }
     const {bottling, latest, tastingCount, tastingNotes, physicalBottles, bottleRows, ratingFills, radar, cover,
-      facts, originLabel, relatedDistilleries, statusText, description, whiskybaseUrl} = model;
+      facts, characteristics, originLabel, relatedDistilleries, statusText, description, whiskybaseUrl} = model;
     const complete = bottling.completionStatus === 'complete';
     const tastingRadar = radar ? flavorChart(radar, {compact: true}) : '';
     const list = composeMarkup(bottleRows.map(({entry, entryPhotos, firstPhoto, storageShelfId, storageName, highlighted}) => {
@@ -338,6 +344,11 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
       }),
       openPhoto: cover ?
         renderTemplate('openPhoto2', {imageUrl: displayImageUrl(cover), }) : renderTemplate('heroPhoto'),
+      characteristics: characteristics.length ? renderTemplate('bottlingCharacteristics', {
+        items: composeMarkup(characteristics.map(({key, label}) => renderTemplate('bottlingCharacteristic', {
+          key, label, icon: CHARACTERISTIC_ICONS[key],
+        }))),
+      }) : '',
       panel: panel({
         className: 'detail-bottling-facts',
         content: composeMarkup(
