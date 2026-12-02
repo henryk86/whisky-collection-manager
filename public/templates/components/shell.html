@@ -5,10 +5,19 @@
 </a>
 <!-- /wcm-template -->
 
-<!-- wcm-template:muted -->
-<p class="muted">{{text:username}}</p>
-        {{content:authOpenChangeButton}}
-        {{content:authLogoutButton}}
+<!-- wcm-template:accountProfile -->
+<div class="auth-drawer-profile">
+  <div class="auth-drawer-identity">
+    <span class="auth-drawer-avatar" aria-hidden="true">{{content:userIcon}}</span>
+    <div class="auth-drawer-user">
+      <strong>{{text:username}}</strong>
+      <span class="muted">{{text:role}}</span>
+    </div>
+  </div>
+  <div class="auth-drawer-buttons">
+    {{content:authOpenChangeButton}}{{content:authLogoutButton}}
+  </div>
+</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:back -->
@@ -84,7 +93,7 @@
   </div>
   <nav class="site-nav" aria-label="{{t:ui.navigation.primary}}">{{content:navigationLinks}}</nav>
   <div class="auth-drawer-actions">
-    {{content:muted}}
+    {{content:accountActions}}
   </div>
 </aside>
 <main data-live-regions>{{content:content}}</main>

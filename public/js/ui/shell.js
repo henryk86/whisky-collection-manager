@@ -2,7 +2,7 @@ import {composeMarkup} from './render-plan.js';
 import {replaceContent, materialize} from './dom-renderer.js';
 import {actionButton} from './buttons.js';
 import {t} from '../i18n/index.js';
-import {newBottlingIcon, inventoryScanIcon, themeMoonIcon, closeIcon}
+import {newBottlingIcon, inventoryScanIcon, themeMoonIcon, closeIcon, userIcon, keyIcon, logoutIcon}
   from './action-icons.js';
 import {MAIN_PAGES} from '../navigation/pages.js';
 import {reconcileChildren} from './dom-reconcile.js';
@@ -93,15 +93,21 @@ export function createShell({root, state, applyTheme, renderModal, mountContent 
       newBottlingIcon: newBottlingIcon,
       closeIcon: closeIcon,
       navigationLinks: navigationLinks(),
-      muted: state.auth?.user ? renderTemplate('muted', {
+      accountActions: state.auth?.user ? renderTemplate('accountProfile', {
         username: state.auth.user.username,
+        role: t(state.auth.user.role === 'admin' ? 'auth.administrator' : 'auth.standardUser'),
+        userIcon,
         authOpenChangeButton: actionButton({
           label: t('auth.changeTitle'),
           action: 'auth-open-change',
+          icon: keyIcon,
+          wrapLabel: true,
         }),
         authLogoutButton: actionButton({
           label: t('auth.signOut'),
           action: 'auth-logout',
+          icon: logoutIcon,
+          wrapLabel: true,
         }),
       }) :
         actionButton({label: t('auth.signIn'), action: 'auth-open-login'}),

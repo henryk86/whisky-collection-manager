@@ -643,9 +643,70 @@
   flex-wrap: wrap;
 }
 
-.auth-drawer-actions .muted {
+.auth-drawer-profile {
+  display: grid;
+  gap: var(--ds-space-4);
   width: 100%;
-  margin: 0;
+  min-width: 0;
+}
+
+.auth-drawer-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+  min-width: 0;
+}
+
+.auth-drawer-avatar {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border: 1px solid var(--ds-color-button-border);
+  border-radius: 50%;
+  background: var(--ds-color-button-bg);
+  color: var(--ds-color-button-text);
+}
+
+.auth-drawer-avatar .ui-symbol {
+  width: 20px;
+  height: 20px;
+}
+
+.auth-drawer-user {
+  display: grid;
+  gap: var(--ds-space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.auth-drawer-user .muted {
+  font-size: var(--ds-type-ui-sm);
+}
+
+.auth-drawer-buttons {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: var(--ds-space-2);
+}
+
+.auth-drawer-buttons .btn {
+  min-width: 0;
+  padding-inline: var(--ds-space-2);
+  gap: var(--ds-space-1);
+  letter-spacing: normal;
+  text-align: center;
+}
+
+.auth-drawer-buttons .btn .ui-symbol {
+  width: 16px;
+  height: 16px;
+  flex-basis: 16px;
+}
+
+.auth-drawer-buttons .btn span {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
