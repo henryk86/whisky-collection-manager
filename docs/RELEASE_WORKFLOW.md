@@ -137,3 +137,76 @@ oder `docker cp` gelesen werden.
 Bei jedem Release wird zusätzlich ein vollständiges Offline-Installations-ZIP (npm-Cache, ONNX/WASM, Modell und Lizenzen) gebaut, in einem frischen Verzeichnis mit `npm_config_offline=true` installiert und anhand SHA-256 versiegelt. Außerdem werden die publizierten Images als separate ARM64-/AMD64-Docker-TARs gesichert und ohne Netzwerkverbindung getestet. Das `latest`-Tag wird erst nach erfolgreichem Abschluss aller Release-Jobs befördert.
 
 Für Archivierung und Wiederherstellung siehe [Offline-Releases](OFFLINE_RELEASES.md). Ein normales `git archive` enthält weiterhin **keine** großen KI-Dateien oder npm-Cache; diese sind ausschließlich im Offline-Artefakt enthalten.
+
+## Docker-Image-Größen und Build-Nachvollziehbarkeit
+
+Der `docker`-Job protokolliert nach dem Push die Größe der komprimierten
+Registry-Layer für AMD64 und ARM64 getrennt. Er liest den exakten Index-Digest
+aus dem Build-Schritt und vergleicht ihn mit dem letzten veröffentlichten
+GitHub-Release (nicht mit einem Draft oder einem unkontrolliert wechselnden
+`latest`-Tag). Der Report steht in der GitHub-Actions-Job-Zusammenfassung und im
+Log. Er enthält die Bytewerte, absolute und prozentuale Differenzen,
+Architektur-, Layer- und Index-Digests, nach Möglichkeit die Docker-History,
+Node-Version sowie die tatsächlich in der Provenance erfassten Node-Basis-Digests.
+Der Report summiert zudem die komprimierten Bytes neuer Layer-Digests je
+Architektur, ohne doppelte Digests. Dieser Wert schätzt das Update-Downloadvolumen
+bei vorhandenen Layern des Vorgänger-Releases, nicht den tatsächlich gemessenen
+Netzwerktransfer: Weitere lokale Layer können es verringern, fehlende Layer
+erhöhen. Ein gleich großes Image kann deshalb einen fast vollständigen Pull
+erfordern. Einzelne Fortschrittsanzeigen beim `docker pull` beziehen sich auf
+Layer, nicht notwendigerweise auf das vollständige Image.
+Index, Config und Attestierungs-Manifeste werden getrennt von den Runtime-Layern
+angegeben; fehlende Metadaten werden als unbekannt ausgewiesen. Eine Größenänderung (Zunahme oder Abnahme) von
+mindestens 10 MB oder 10 % je Architektur ist ein Hinweis zur Prüfung, kein
+hartes Größenlimit. Nicht erreichbare historische Manifeste verhindern die
+Veröffentlichung nicht; auch ein fehlgeschlagener Größenreport ersetzt oder
+überspringt keine verpflichtende Laufzeit- oder Offline-Prüfung.
+
+Die bereits für die Laufzeitprüfung gezogenen Images liefern zusätzlich Node-
+und npm-Versionen, die tatsächlich installierten Produktions- und Debian-Pakete
+sowie ausgewählte Dateisystemgrößen (KiB; verschachtelte Pfade nicht addieren).
+`docker-offline` protokolliert die Größe der erzeugten TAR.GZ-Dateien in Bytes.
+Diese drei Größenarten sind nicht austauschbar:
+
+- Registry: Summe der Layer-Deskriptoren einer Architektur; komprimierte Bytes,
+  ohne Index, Config oder Attestierungen. Lokal vorhandene Layer können Downloads
+  verkleinern; bei mehreren Architekturen werden gemeinsame Blobs nicht mehrfach
+  gespeichert. Eine Attestierung mit `unknown/unknown` ist kein drittes Runtime-Image.
+- Lokales Image: von Docker gemeldete Image-Größe; nicht automatisch der zusätzliche
+  physische Speicherplatz des Image-Stores. `du` misst Dateisystembelegung und
+  bildet weder komprimierte Layer noch durch spätere Layer verdeckte Dateien ab.
+- Offline-TAR.GZ: exportiertes und erneut komprimiertes Image inklusive
+  Archiv-/Manifestmetadaten. Das Offline-Installations-ZIP ist ein anderes
+  Artefakt und enthält bewusst auch den plattformübergreifenden npm-Tarball-Cache.
+
+Historische Vergleiche können mit einem aktuellen Docker Buildx ohne Pull der
+Runtime-Layer lokal nachvollzogen werden:
+
+```bash
+node scripts/docker-image-report.js ghcr.io/henryk86/whisky-collection-manager:v1.20.2 ghcr.io/henryk86/whisky-collection-manager:v1.20.1
+```
+
+Für die Analyse einzelner Images zusätzlich die gewünschte Architektur ziehen
+und `docker image history --no-trunc IMAGE`, `docker image inspect --platform
+linux/arm64 IMAGE` und bei Bedarf `docker run --rm --network none --platform
+linux/arm64 --entrypoint /bin/sh IMAGE` verwenden. `IMAGE` bezeichnet dabei den
+konkreten Plattform-Manifest-Digest oder Release-Tag. Alte Images nicht zur
+Installation verwenden, nur isoliert zur Diagnose. Bei Bedarf die tatsächlichen
+Layerarchive über `docker image save --platform` untersuchen: Das Löschen von
+Dateien in späteren Layern entfernt deren Bytes in früheren Layern nicht.
+
+Der Produktions-Build bleibt auf Debian Bookworm Slim und verwendet die
+plattformgerechten optionalen Sharp-/libvips-Pakete. Keine Entfernung der
+Backup-Werkzeuge, der KI-Modelle, Lizenzinformationen oder von nativen Laufzeit-
+Abhängigkeiten allein aus Größengründen. `npm ci --omit=dev --ignore-scripts`
+verwendet einen temporären Cache, der im selben Layer vollständig entfernt wird.
+Dokumentation und Release-Ausgaben sind zusätzlich aus dem Build-Kontext
+ausgeschlossen; dies spart Kontextdaten, nicht automatisch Image-Bytes.
+
+Die Versionsbindung des Lockfiles und der KI-Asset-Versionen sowie die
+Provenance verbessern die Nachvollziehbarkeit. Der Release-Build zieht jedoch
+bewusst die aktuelle Node-Basis des unterstützten Major-Tags (`pull: true`) und
+installiert aktuelle Debian-Pakete. Auch Zeitstempel, Toolchain und nicht vollständig
+per Hash gebundene WASM-Assets können sich ändern. Bitidentische Rebuilds alter
+Tags sind daher nicht garantiert. Die tatsächlich publizierten Digests und
+geprüften Offline-Archive sind die Referenz für eine identische Installation.

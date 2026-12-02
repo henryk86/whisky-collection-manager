@@ -184,3 +184,23 @@ test('full-page captures validate coverage and detect changes only at the bottom
     rmSync(directory, {recursive: true, force: true});
   }
 });
+
+test('menu captures use the viewport and cannot silently omit planned screenshots', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'wcm-menu-'));
+  try {
+    const menu = 'menu-drawer-admin__390__dark';
+    const geometry = path.join(directory, `${menu}.json`);
+    const reportFile = path.join(directory, 'report.json');
+    writeFileSync(path.join(directory, `${menu}.png`), encodeRGB(390, 1100, Buffer.alloc(390 * 1100 * 3)));
+    writeFileSync(geometry, JSON.stringify({overflow: 0, captureHeight: 1100}));
+    writeFileSync(reportFile, JSON.stringify({...report, failed: 0, results: [{id: menu}], expectedIds: [menu]}));
+    assert.equal(loadCaptures(directory).entries.size, 1);
+    writeFileSync(geometry, JSON.stringify({overflow: 0, captureHeight: 1100, documentHeight: 1100}));
+    assert.throws(() => loadCaptures(directory), /Invalid full-page capture coverage/);
+    writeFileSync(geometry, JSON.stringify({overflow: 0, captureHeight: 1100}));
+    writeFileSync(reportFile, JSON.stringify({...report, failed: 0, results: [{id: menu}], expectedIds: [menu, 'menu-drawer-user__390__dark']}));
+    assert.throws(() => loadCaptures(directory), /Incomplete planned capture set/);
+  } finally {
+    rmSync(directory, {recursive: true, force: true});
+  }
+});

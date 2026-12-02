@@ -1,3 +1,4 @@
+import {BOTTLING_PROPERTIES} from '../../../../shared/bottling-properties.js';
 import {composeMarkup} from '../../ui/render-plan.js';
 import {appendContent, replaceContent} from '../../ui/dom-renderer.js';
 import {t} from '../../i18n/index.js';
@@ -5,7 +6,7 @@ import {query, queryAll} from '../../ui/dom.js';
 import {whiskyTypeLabels} from '../../domain/labels.js';
 import {toast} from '../../ui/notifications.js';
 import {request} from '../../api.js';
-import {importChoice} from './choice-template.js';
+import {importChoice, importPropertyChoice} from './choice-template.js';
 import {matchImportedDistilleries} from './distillery-matching.js';
 import {suggestSingleDistilleryComposition} from '../forms/composition.js';
 import {loadTemplates} from '../../ui/templates.js';
@@ -98,7 +99,7 @@ export function createExternalImport({
     }
     const distilleries = matchImportedDistilleries(importDetails.distilleryName, state.collection.distilleries);
     const selectedDistilleries = new Set(queryAll('input[name=distilleryIds]:checked', form).map((/** @type {HTMLInputElement} */ input) => input.value));
-    const values = Object.entries(importDetails.fields).filter(([k, v]) => v !== null && v !== undefined && v !== '');
+    const values = Object.entries(importDetails.fields).filter(([k, v]) => !BOTTLING_PROPERTIES.includes(k) && v !== null && v !== undefined && v !== '');
     const distilleryChoice = composeMarkup(distilleries.map(distillery =>
       importChoice({
         label: t("imports.fields.distillery"),
@@ -116,6 +117,10 @@ export function createExternalImport({
         currentValue: old, checked: !old,
       });
     }));
+    const propertyChoices = composeMarkup(BOTTLING_PROPERTIES.filter(key => form.elements[key]).map(key => {
+      const old = form.elements[key].value;
+      return importPropertyChoice(key, importDetails.fields[key] ?? null, old === '' ? null : old === 'true');
+    }));
     mountContent(panel, renderTemplate('panel', {
       title: importDetails.referenceId ? t('imports.preview.titleWithReference', {id: importDetails.referenceId}) : t('imports.preview.title'),
       openPhoto: importDetails.imageToken ?
@@ -127,7 +132,7 @@ export function createExternalImport({
           referenceNotOwnership: t("imports.images.referenceNotOwnership"),
         }) : '',
       distilleryChoice: distilleryChoice,
-      fieldChoices: fieldChoices,
+      fieldChoices: composeMarkup(fieldChoices, propertyChoices),
     }));
   }
 
@@ -219,7 +224,11 @@ export function createExternalImport({
     }
     for (const checkbox of /** @type {Iterable<HTMLElement>} */ (queryAll('[data-import-field]:checked', query('#import-panel')))) {
       const k = checkbox.dataset.importField;
-      if (form.elements[k] && importDetails.fields[k] != null) {
+      if (!form.elements[k]) continue;
+      if (BOTTLING_PROPERTIES.includes(k)) {
+        const choice = /** @type {HTMLSelectElement|null} */ (query(`[data-import-property="${k}"]`, query('#import-panel')));
+        if (choice && ['', 'true', 'false'].includes(choice.value)) form.elements[k].value = choice.value;
+      } else if (importDetails.fields[k] != null) {
         form.elements[k].value = importDetails.fields[k];
       }
     }

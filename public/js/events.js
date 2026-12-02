@@ -219,6 +219,8 @@ export function bindEvents(
   actionLoader?.require(['find-distillery-location', 'apply-distillery-location', 'add-distillery', 'rename-distillery', 'import', 'confirm-import'], {features: ['settings']});
   actionLoader?.require(['scan', 'scan-into-bottle', 'submit-code'], {features: ['scanner']});
   actionLoader?.require(['edit-tags'], {resources: ['collection']});
+  actionLoader?.require(['preview-file'], {features: ['filePreview']});
+  actionLoader?.require(['open-photo'], {features: ['photoViewer']});
   const handlers = {
     ...createCollectionActions({home, tastingsView}),
     ...createTagActions({state, modal, action}),
@@ -245,10 +247,10 @@ export function bindEvents(
      */
     'retry-detail-storage': () => retryDetailStorage?.(),
     /**
-     * Navigates to the collection overview.
-     * @return {void} Navigation is synchronous; no result is consumed.
+     * Opens the first collection page without changing its active filters or view.
+     * @return {void|Promise<void>} Completion of navigation.
      */
-    'goto-home': () => navigate('home'),
+    'goto-home': () => navigate('home', null, {resetPagination: true}),
     /**
      * Opens the global tasting and flight overview.
      * @return {void} Navigation is synchronous; no result is consumed.
@@ -833,8 +835,11 @@ export function bindEvents(
       return;
     }
     if (target.dataset.sectionSwitch === 'settings') {
-      void import('./views/settings.js').then(({activateSettingsSection}) => {
-        if (target.isConnected && activateSettingsSection(target.value, target.closest('.settings-page'))) state.settingsSection = target.value;
+      void import('./views/settings.js').then(async ({activateSettingsSection}) => {
+        if (target.isConnected && activateSettingsSection(target.value, target.closest('.settings-page'))) {
+          state.settingsSection = target.value;
+          if (state.settingsSection === 'users') await auth.loadUsers();
+        }
       }).catch(reportLoadFailure);
       return;
     }
@@ -971,10 +976,10 @@ export function bindEvents(
     } else if (event.key === 'Escape' && document.getElementById('site-drawer')?.hidden === false) {
       setMenu(false);
     }
-    if (photoViewer.isOpen() && event.key === 'ArrowLeft') {
+    if (photoViewer.isOpen?.() && event.key === 'ArrowLeft') {
       event.preventDefault();
       photoViewer.step(-1);
-    } else if (photoViewer.isOpen() && event.key === 'ArrowRight') {
+    } else if (photoViewer.isOpen?.() && event.key === 'ArrowRight') {
       event.preventDefault();
       photoViewer.step(1);
     }

@@ -1,3 +1,4 @@
+import {confirmedCharacteristics} from '../../domain/bottling-properties.js';
 import {safeWhiskybaseUrl} from '../../../../shared/bottling-references.js';
 import {createSelectors} from '../../domain/selectors.js';
 import {storagePath} from '../../domain/warehouse-storage-path.js';
@@ -45,13 +46,14 @@ export function createDetailViewModel(state, selectors) {
   const radar = latest?.flavorProfile && Object.values(latest.flavorProfile).some(Number.isInteger) ? latest.flavorProfile : null;
   const cover = detailSelectors.coverPhoto?.(bottling.id);
   const facts = bottlingDetails(bottling, distilleryNames, collection.distilleries);
+  const characteristics = confirmedCharacteristics(bottling);
   const originLabel = bottlingOriginLabel(bottling, distilleryNames);
   const relatedDistilleries = bottlingDistilleryIds(bottling);
   const statusText = bottling.completionStatus === 'complete' ? t("detail.status.complete") : t("detail.status.incomplete");
   const description = hasBottlingDetail(bottling.description) ? bottling.description : null;
   const whiskybaseUrl = safeWhiskybaseUrl(bottling);
   return {
-    bottling, latest, tastingCount, tastingNotes, physicalBottles, bottleRows, ratingFills, radar, cover, facts,
+    bottling, latest, tastingCount, tastingNotes, physicalBottles, bottleRows, ratingFills, radar, cover, facts, characteristics,
     originLabel, relatedDistilleries, statusText, description, whiskybaseUrl,
   };
 }

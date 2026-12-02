@@ -252,12 +252,6 @@ export function createTastingActions({tastingsView, warehouseView, state, naviga
       navigate('external-tasting', 'new', {flightId: state.selected}),
 
     /**
-     * Returns to the selected bottling's details.
-     * @return {void} Navigation is synchronous; no result is consumed.
-     */
-    'tastings-back-detail': () => navigate('detail', state.selected),
-
-    /**
      * Returns to the global tasting overview.
      * @return {void} Navigation is synchronous; no result is consumed.
      */

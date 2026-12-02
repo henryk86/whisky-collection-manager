@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node scripts/start.js",
-    "dev": "node --watch server/index.js",
+    "dev": "node --watch scripts/dev.js",
     "auth:reset-admin": "node scripts/reset-admin-password.js",
     "https:setup": "node scripts/setup-https.js",
     "test": "node scripts/test.js",
@@ -43,11 +43,11 @@
   "license": "MIT",
   "dependencies": {
     "html5-qrcode": "2.3.8",
-    "sharp": "0.35.5",
+    "sharp": "0.35.6",
     "three": "0.187.0"
   },
   "devDependencies": {
-    "@types/node": "26.6.7",
+    "@types/node": "26.6.11",
     "acorn": "8.19.0",
     "playwright-core": "1.65.1",
     "typescript": "7.0.2"

@@ -72,6 +72,7 @@ export const SHARED_BROWSER_FILES = new Set([
   'collection-saved-views.js',
   'collection-tags.js',
   'bottling-references.js',
+  'bottling-properties.js',
   'photo-images.js',
   'warehouse-compartments.js',
   'warehouse-placement.js',
@@ -168,6 +169,10 @@ function htmlSecurityHeaders(html) {
  */
 function streamStatic(req, res, file, contentType, cacheControl,
   securityHeaders = {}) {
+  if (cacheControl === 'no-store') {
+    res.writeHead(200, {'Content-Type': contentType, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': cacheControl, ...securityHeaders});
+    return pipeline(fs.createReadStream(file), res);
+  }
   const stat = fs.statSync(file);
   const etag = `W/"${stat.size.toString(16)}-${Math.trunc(stat.mtimeMs).toString(16)}"`;
   const lastModified = stat.mtime.toUTCString();
@@ -201,20 +206,22 @@ function streamStatic(req, res, file, contentType, cacheControl,
  * @param {!Object} req Incoming HTTP request.
  * @param {!Object} res Outgoing HTTP response.
  * @param {URL} url Parsed request URL.
+ * @param {{liveAssets?: boolean, transformIndex?: (html: string) => string}=} options Live assets and optional development-only HTML entrypoint transformation.
  * @return {!Promise<*>} Completion of serving or rejecting the requested public resource.
  */
-export async function serveStatic(req, res, url) {
-  if (url.pathname === '/' || url.pathname === '/index.html') {
+export async function serveStatic(req, res, url, {liveAssets = false, transformIndex} = {}) {
+  if (!liveAssets && (url.pathname === '/' || url.pathname === '/index.html')) {
     const build = prepareBrowserBuild();
     return sendBuildAsset(req, res, build.index, 'no-cache', htmlSecurityHeaders(build.index.bytes.toString('utf8')));
   }
-  if (url.pathname === '/build/current') {
+  if (!liveAssets && url.pathname === '/build/current') {
     const build = prepareBrowserBuild();
     res.writeHead(200, {'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'});
     res.end(build.prefix);
     return;
   }
   if (url.pathname.startsWith('/build/')) {
+    if (liveAssets) throw fail('Datei nicht gefunden', 404, 'api.errors.fileNotFound');
     const build = prepareBrowserBuild();
     const asset = url.pathname.startsWith(build.prefix) && build.assets.get(url.pathname.slice(build.prefix.length));
     if (!asset) throw fail('Datei nicht gefunden', 404, 'api.errors.fileNotFound');
@@ -234,7 +241,7 @@ export async function serveStatic(req, res, url) {
       503,
       "api.errors.scannerLibraryIsMissingRunNpmInstall"
     );
-    return streamStatic(req, res, vendor, 'text/javascript; charset=utf-8', 'public, max-age=3600');
+    return streamStatic(req, res, vendor, 'text/javascript; charset=utf-8', liveAssets ? 'no-store' : 'public, max-age=3600');
   }
   // Only these fixed Three.js ESM files are exposed from node_modules.
   // No CDN dependency and no arbitrary access to installed packages.
@@ -246,7 +253,7 @@ export async function serveStatic(req, res, url) {
   if (Object.hasOwn(threeFiles, url.pathname)) {
     const vendor = path.resolve(WEB, '../node_modules/three', threeFiles[url.pathname]);
     if (!fs.existsSync(vendor)) throw fail('Three.js fehlt. Bitte npm ci ausführen.', 503, "api.errors.threeJsIsMissingRunNpmCi");
-    return streamStatic(req, res, vendor, 'text/javascript; charset=utf-8', 'public, max-age=3600');
+    return streamStatic(req, res, vendor, 'text/javascript; charset=utf-8', liveAssets ? 'no-store' : 'public, max-age=3600');
   }
   if (url.pathname.startsWith('/shared/')) {
     const name = decodePath(url.pathname.slice('/shared/'.length));
@@ -316,7 +323,20 @@ export async function serveStatic(req, res, url) {
   const versionedAi = url.pathname.startsWith('/ai/') &&
     /(?:^|\/)(?:v?\d+\.\d+\.\d+|[a-f0-9]{16,})(?:\/|[-.])/i.test(url.pathname.slice(4));
   const cacheControl = base === IMAGE_DIR ? 'private, no-cache' :
-    versionedAi ? 'public, max-age=31536000, immutable' : 'no-cache';
+    liveAssets ? 'no-store' : versionedAi ? 'public, max-age=31536000, immutable' : 'no-cache';
+  // Hash exactly the HTML bytes served in development; source edits must not
+  // cause the inline-script CSP to describe a different version of the file.
+  if (liveAssets && ext === '.html') {
+    const original = fs.readFileSync(file);
+    const bytes = transformIndex && (url.pathname === '/' || url.pathname === '/index.html') ?
+      Buffer.from(transformIndex(original.toString('utf8'))) : original;
+    res.writeHead(200, {
+      'Content-Type': types[ext], 'Content-Length': bytes.length, 'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': cacheControl, ...htmlSecurityHeaders(bytes.toString('utf8')),
+    });
+    res.end(bytes);
+    return;
+  }
   return streamStatic(
     req,
     res,

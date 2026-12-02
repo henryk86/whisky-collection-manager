@@ -63,6 +63,10 @@ export function exportCsv() {
     'Leerdatum',
     'Abfüllungstags',
     'Flaschentags',
+    'Farbstoff',
+    'Kühlfiltrierung',
+    'Fassstärke',
+    'Einzelfassabfüllung',
   ]];
   for (const b of db.bottlings) {
     for (const bottle of b.bottles) {
@@ -100,6 +104,10 @@ export function exportCsv() {
         bottle.emptiedAt,
         (b.tags || []).join(' | '),
         (bottle.tags || []).join(' | '),
+        b.coloured,
+        b.chillFiltered,
+        b.caskStrength,
+        b.singleCask,
       ]);
     }
   }

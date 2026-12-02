@@ -500,6 +500,35 @@ export async function resetPassword(req, id, body) {
 }
 
 /**
+ * Changes an account role under the same serialized mutation lock as password resets and deletions.
+ * A privilege change revokes every existing session of the affected account.
+ * @param {AuthRequest} req Administrator request.
+ * @param {string} id Target account identifier.
+ * @param {*} body Untrusted role field.
+ * @param {AuthResponse} response Response used to expire a demoted administrator's own cookie.
+ * @return {Promise<PublicUser>} Updated public account, or rejection if authorization, validation or persistence fails.
+ */
+export function changeUserRole(req, id, body, response) {
+  return serialize(() => {
+    const admin = requireUser(req, true);
+    const role = body?.role;
+    if (role !== 'admin' && role !== 'user') throw authError('api.errors.invalidUserRole', 400);
+    const data = structuredClone(store());
+    const user = data.users.find(item => item.id === id);
+    if (!user) throw authError('api.errors.userNotFound', 404);
+    if (user.role === role) return publicUser(user);
+    if (role === 'user' && !data.users.some(item => item.id !== id && item.role === 'admin' && !item.mustChangePassword)) {
+      throw authError('api.errors.lastActiveAdministrator', 409);
+    }
+    user.role = role;
+    save(data);
+    invalidateUser(id);
+    if (id === admin.id) response.setHeader('Set-Cookie', cookieHeaders(req));
+    return publicUser(user);
+  });
+}
+
+/**
  * Deletes a non-administrator account and revokes its sessions; prevents removing the current administrator.
  *
  * @param {AuthRequest} req Administrator request.

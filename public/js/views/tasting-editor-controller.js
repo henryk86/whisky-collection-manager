@@ -438,8 +438,6 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
         backLink: backLink(backAction, backLabel),
         pageTitle: pageTitle(t('tastings.editorViewTitle'), t('tastings.editorViewIntro')),
         bottlingInfo: bottlingInfo(bottling, external, false),
-        flightHint: flightHint(existing),
-        sectionHeader: sectionHeader({title: t('tastings.editorSection')}),
         tastingReadOnly: tastingReadOnly(value),
       }));
       return;

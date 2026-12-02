@@ -61,7 +61,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [chromium, webkit]
+        engine: [chromium, webkit, firefox]
     container:
       image: ${{ needs.playwright-image.outputs.image }}
       options: --init --ipc=host
@@ -93,6 +93,13 @@ jobs:
         env:
           WHISKY_BROWSER_ENGINE: webkit
         run: npm run test:browser:webkit
+      - name: Verify photo lightbox zoom and pan in Firefox
+        if: matrix.engine == 'firefox'
+        env:
+          WHISKY_BROWSER_ENGINE: firefox
+          # GitHub mounts /github/home for pwuser, while the container step runs as root.
+          HOME: /root
+        run: node --test tests/browser/photo-viewer-zoom.test.js
       - name: Upload browser regression artifacts on failure
         if: failure() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7
@@ -108,7 +115,7 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Require general checks, both browser engines and Windows persistence
+      - name: Require general checks, browser engines and Windows persistence
         env:
           CHECKS_RESULT: ${{ needs.checks.result }}
           BROWSERS_RESULT: ${{ needs.browser-tests.result }}

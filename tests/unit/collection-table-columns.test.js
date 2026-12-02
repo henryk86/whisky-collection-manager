@@ -107,10 +107,16 @@ test(
 );
 
 test(
-  'every available column has two sort directions and toggles deterministically',
+  'sortable columns have two directions; the combined characteristics column has no sort',
   () => {
     for (const mode of ['bottles', 'bottlings']) for (
       const column of TABLE_COLUMNS[mode]) {
+      if (column.id === 'characteristics') {
+        assert.equal(column.asc, null);
+        assert.equal(column.desc, null);
+        assert.equal(sortForColumn(column, 'name'), 'name');
+        continue;
+      }
       assert.ok(column.asc && column.desc && column.asc !== column.desc, `${mode}/${column.id}`);
       const first = sortForColumn(column, 'name');
       assert.ok([column.asc, column.desc].includes(first));

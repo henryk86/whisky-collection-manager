@@ -1,7 +1,7 @@
 import test, {before, after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {chromium, webkit} from 'playwright-core';
+import {chromium, firefox, webkit} from 'playwright-core';
 import {startTestServer, requestJson} from '../helpers/server.js';
 import {installHttpBridge} from './http-bridge.js';
 import {quiesceRoutePage} from './route-lifecycle.js';
@@ -15,9 +15,9 @@ export const browserEngine = process.env.WHISKY_BROWSER_ENGINE || 'chromium';
 let browser;
 let failedSessionCapture = 0;
 before(async () => {
-  assert.ok(['chromium', 'webkit'].includes(browserEngine), `Unsupported browser engine: ${browserEngine}`);
+  assert.ok(['chromium', 'firefox', 'webkit'].includes(browserEngine), `Unsupported browser engine: ${browserEngine}`);
   assert.ok(!domOnly || browserEngine === 'chromium', 'DOM-only mode supports Chromium only');
-  browser = await (browserEngine === 'webkit' ? webkit : chromium).launch({
+  browser = await ({chromium, firefox, webkit})[browserEngine].launch({
     executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined,
     headless: true,
     args: browserEngine === 'chromium' && (process.env.CI || domOnly) ? ['--no-sandbox'] : [],

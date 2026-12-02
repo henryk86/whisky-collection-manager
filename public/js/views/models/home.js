@@ -1,3 +1,5 @@
+import {BOTTLING_PROPERTIES} from '../../../../shared/bottling-properties.js';
+import {propertyLabel, propertyValueLabel, confirmedCharacteristics} from '../../domain/bottling-properties.js';
 import {displayedTastingRating, latestTasting} from '../../../../shared/tasting-records.js';
 import {bottlingOriginLabel} from '../../domain/bottling-origin.js';
 import {hasBottlingDetail} from '../../domain/bottling-details.js';
@@ -39,6 +41,7 @@ export function createCollectionViewModel(state, selectors, columnSelection) {
     distillery,
     volumeType: state.volumeType,
     rating: state.rating,
+    properties: state.properties,
     flavorCriteria: state.flavorCriteria,
     profileMissing: state.profileMissing,
     profilePresent: state.profilePresent,
@@ -70,11 +73,13 @@ export function createCollectionEntryModels(entries, selectors) {
     const volume = bottle?.volumeMl != null ? `${String(bottle.volumeMl)} ml` : '';
     const physicalBottles = bottle ? [bottle] : bottles(bottling.id);
     const origin = bottlingOriginLabel(bottling, distilleryNames);
+    const table = createCollectionTableModel({bottling, bottle}, physicalBottles, origin);
     return {
       bottling, bottle, physicalBottles, origin,
-      table: createCollectionTableModel({bottling, bottle}, physicalBottles, origin),
+      table,
       age, abv,
       facts: [volume, age, abv].filter(Boolean).join(' · '),
+      characteristics: table.characteristics,
       inventoryLabel, bottleAccessibleName,
       photo: displayPhotoPath((bottle?.photos || [])[0]) || coverPhoto(bottling.id),
     };
@@ -124,6 +129,10 @@ export function createActiveCollectionFilters(state, distilleries) {
     ],
     ['distillery', distillery?.name, t('home.filters.filterDistillery')],
     ['rating', rating, t('home.filters.filterRating')],
+    ...BOTTLING_PROPERTIES.map(key => {
+      const token = state.properties?.[key];
+      return [key, token && token !== 'all' ? propertyValueLabel(key, token === 'unknown' ? null : token === 'true') : null, propertyLabel(key)];
+    }),
     [
       'volumeType',
       state.volumeType === 'sample' ?
@@ -163,6 +172,7 @@ export function createCollectionTableModel(entry, displayedBottles, origin) {
   return {
     bottling, bottle, displayedBottles, origin, score: score != null && Number.isFinite(Number(score)) ? Number(score) : null,
     price: purchasePrice(entry), updated: latestUpdate(entry), tasted: latestTasting(bottling)?.tastedOn,
+    characteristics: confirmedCharacteristics(bottling),
   };
 }
 

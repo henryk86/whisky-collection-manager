@@ -35,8 +35,8 @@ export async function installHttpBridge(context, base, fetchResponse = fetch) {
       headers: {
         'Content-Type': response.headers.get('content-type') || 'text/plain',
         'Access-Control-Allow-Origin': '*',
-        'Access-Control-Expose-Headers': 'ETag, X-WCM-Store-ETag, X-WCM-Collection-Revision, X-WCM-Warehouse-Revision',
-        ...Object.fromEntries(['x-wcm-collection-revision', 'x-wcm-warehouse-revision'].filter(name => response.headers.has(name)).map(name => [name, response.headers.get(name)])),
+        'Access-Control-Expose-Headers': 'ETag, X-WCM-Store-ETag, X-WCM-Collection-Revision, X-WCM-Warehouse-Revision, Server-Timing',
+        ...Object.fromEntries(['x-wcm-collection-revision', 'x-wcm-warehouse-revision', 'server-timing'].filter(name => response.headers.has(name)).map(name => [name, response.headers.get(name)])),
         ...(response.headers.get('etag') ? {'ETag': response.headers.get('etag')} : {}),
         ...(response.headers.get('x-wcm-store-etag') ? {'X-WCM-Store-ETag': response.headers.get('x-wcm-store-etag')} : {}),
       },

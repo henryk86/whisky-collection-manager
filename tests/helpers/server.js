@@ -7,10 +7,10 @@ import path from 'node:path';
  * Every integration test uses an isolated temporary collection and a separate
  * process.
  *
- * @param {{parentDirectory?: string, prepareAssets?: boolean, measureMemory?: boolean}=} options Isolated data root and production-style asset preparation.
+ * @param {{parentDirectory?: string, prepareAssets?: boolean, measureMemory?: boolean, liveAssets?: boolean, debugToolbar?: boolean, debugConfigured?: boolean, production?: boolean}=} options Isolated data root, asset mode and optional memory measurement.
  * @return {!Promise<!Object>} Promise fulfilled when the operation completes.
  */
-export async function startTestServer({parentDirectory = os.tmpdir(), prepareAssets = false, measureMemory = false} = {}) {
+export async function startTestServer({parentDirectory = os.tmpdir(), prepareAssets = false, measureMemory = false, liveAssets = false, debugToolbar = false, debugConfigured = false, production = false} = {}) {
   const dir = fs.mkdtempSync(path.join(parentDirectory, 'whisky-test-'));
   const backupControl = process.env.BACKUP_CONTROL_DIR || path.join(dir, 'backup-control');
   fs.mkdirSync(backupControl, {recursive: true});
@@ -31,7 +31,7 @@ export async function startTestServer({parentDirectory = os.tmpdir(), prepareAss
     if (running) await running.shutdown();
     running = null;
     if (prepare) await prepare();
-    running = await launchTestServer(dir, backupControl, prepareAssets, measureMemory);
+    running = await launchTestServer(dir, backupControl, prepareAssets, measureMemory, liveAssets, {debugToolbar, debugConfigured, production});
   }
 
   /** Terminates the current process and removes the isolated data root. */
@@ -62,7 +62,7 @@ export async function startTestServer({parentDirectory = os.tmpdir(), prepareAss
 }
 
 /** Starts one isolated server process without owning or deleting its data root. */
-async function launchTestServer(dir, backupControl, prepareAssets, measureMemory) {
+async function launchTestServer(dir, backupControl, prepareAssets, measureMemory, liveAssets, {debugToolbar, debugConfigured, production}) {
   // Never probe and release a "free" port before spawning the child. Parallel
   // test workers can receive the same port and accidentally hit one another's
   // server (or kill it while a request is in flight).
@@ -76,6 +76,10 @@ async function launchTestServer(dir, backupControl, prepareAssets, measureMemory
       WHISKY_DATA_DIR: dir,
       WCM_TEST_PREPARE_ASSETS: prepareAssets ? '1' : '0',
       WCM_TEST_MEASURE_MEMORY: measureMemory ? '1' : '0',
+      WCM_TEST_LIVE_ASSETS: liveAssets ? '1' : '0',
+      WCM_TEST_DEBUG_TOOLBAR: debugToolbar ? '1' : '0',
+      WCM_DEBUG_TOOLBAR: debugToolbar || debugConfigured ? 'true' : 'false',
+      ...(debugToolbar ? {NODE_ENV: 'development'} : production ? {NODE_ENV: 'production'} : {}),
       HOST: '127.0.0.1',
       HTTP_ENABLED: 'true',
       HTTPS_ENABLED: 'false',

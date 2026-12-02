@@ -182,6 +182,7 @@ const codes = Object.freeze({
   "Ungültiger Origin-Header": "api.errors.invalidOriginHeader",
   "Ungültiger Pfad": "api.errors.invalidPath",
   "Ungültiger Türbereich": "api.errors.invalidDoorArea",
+  "Ungültige Abfüllungseigenschaft": "api.errors.invalidBottlingProperty",
   "Ungültiger Zusammensetzungsstatus": "api.errors.invalidCompositionStatus",
   "Ungültiger alter Bildpfad": "api.errors.invalidLegacyImagePath",
   "Ungültiges Backup-Profil": "api.errors.invalidBackupProfile",

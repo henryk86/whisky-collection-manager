@@ -92,17 +92,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:authResetUser -->
-<div class="actions"><button
-    type="button"
-    class="btn small"
-    data-act="auth-reset-user"
-    data-id="{{text:id}}">{{content:resetPassword}}</button>
-  <button
-    type="button"
-    class="btn small danger"
-    data-act="auth-delete-user"
-    data-id="{{text:deleteUserId}}">{{content:delete}}</button>
-</div>
+<div class="actions">{{content:actions}}</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:authUserRow -->
@@ -147,4 +137,16 @@
 <p>{{content:deleteConfirm}} <strong>{{text:username}}</strong>?</p>
 <div class="actions">{{content:closeModalButton}}
             {{content:authConfirmDeleteButton}}</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:authRoleForm -->
+<form
+  id="auth-role-form"
+  class="auth-form"
+  data-user-id="{{attr:id}}"
+  data-role="{{attr:role}}">
+  <p>{{text:message}}</p>
+  <p class="muted">{{text:sessionHint}}</p>
+  <div class="actions ds-modal-footer ds-modal-footer--flush">{{content:closeModalButton}}{{content:confirmButton}}</div>
+</form>
 <!-- /wcm-template -->

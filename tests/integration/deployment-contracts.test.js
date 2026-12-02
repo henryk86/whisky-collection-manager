@@ -123,8 +123,14 @@ for (const [description, file, search, replacement] of [
   [
     'rejects removing WebKit coverage',
     '.github/workflows/check.yml',
-    'engine: [chromium, webkit]',
-    'engine: [chromium]',
+    'engine: [chromium, webkit, firefox]',
+    'engine: [chromium, firefox]',
+  ],
+  [
+    'rejects removing Firefox coverage for photo zoom',
+    '.github/workflows/check.yml',
+    'run: node --test tests/browser/photo-viewer-zoom.test.js',
+    'run: node --test tests/browser/skipped.test.js',
   ],
   [
     'rejects a required status that can skip failed dependencies',
@@ -147,8 +153,20 @@ for (const [description, file, search, replacement] of [
   [
     'rejects missing offline isolation in release',
     '.github/workflows/release.yml',
-    '--network none',
-    '--network host',
+    'docker run --rm --network none --platform "$platform" --entrypoint /bin/sh "$image"',
+    'docker run --rm --network host --platform "$platform" --entrypoint /bin/sh "$image"',
+  ],
+  [
+    'rejects removing isolated npm cache cleanup',
+    'docker/app.Dockerfile',
+    '&& rm -rf /tmp/wcm-npm-cache',
+    '&& true',
+  ],
+  [
+    'rejects mutable references in image size reporting',
+    '.github/workflows/release.yml',
+    'DIGEST: ${{ steps.build.outputs.digest }}',
+    'DIGEST: latest',
   ],
   [
     'rejects unscoped GitHub upload commands',

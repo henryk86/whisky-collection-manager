@@ -3,6 +3,9 @@ import {resourceRevision} from '../api.js';
 import {loadingState} from '../ui/content.js';
 import {t} from '../i18n/index.js';
 import {lazyController} from '../ui/lazy-controller.js';
+import {acquireInert} from '../ui/inert-lock.js';
+
+const diagnostics = Reflect.get(globalThis, '__wcmDevelopmentDiagnostics');
 
 /**
  * Coordinates lazy route loading, transitions and rendering; resource ownership
@@ -17,6 +20,7 @@ export function createRouteLoader({state, root, shell, showFailure, resources, c
   let routeGeneration = 0;
   let displayedKey = null;
   let pendingView = null;
+  diagnostics?.setRoute(state.page, ['analytics', 'warehouse'].includes(state.page) ? state.selected : undefined);
 
   /**
    * Keeps the mounted page visible while its replacement is being prepared.
@@ -32,20 +36,20 @@ export function createRouteLoader({state, root, shell, showFailure, resources, c
     const indicator = /** @type {HTMLElement|null} */ (root.querySelector('.ds-route-progress'));
     const controls = /** @type {!HTMLButtonElement[]} */ ([...root.querySelectorAll('.site-header button[data-act="scan"], .site-header button[data-act="new"]')]);
     const disabled = controls.map(control => control.disabled);
-    main.setAttribute('inert', '');
+    const releaseMain = acquireInert(/** @type {HTMLElement} */ (main));
     main.setAttribute('aria-busy', 'true');
     controls.forEach(control => {control.disabled = true;});
     const timer = setTimeout(() => {if (indicator?.isConnected) indicator.hidden = false;}, 180);
-    pendingView = {main, indicator, controls, disabled, timer};
+    pendingView = {main, indicator, controls, disabled, timer, releaseMain};
   }
 
   /** Restores controls and removes progress without an intermediate paint. */
   function finishPending() {
     if (!pendingView) return;
-    const {main, indicator, controls, disabled, timer} = pendingView;
+    const {main, indicator, controls, disabled, timer, releaseMain} = pendingView;
     pendingView = null;
     clearTimeout(timer);
-    main.removeAttribute('inert');
+    releaseMain();
     main.removeAttribute('aria-busy');
     controls.forEach((control, index) => {control.disabled = disabled[index];});
     if (indicator) indicator.hidden = true;
@@ -82,6 +86,18 @@ export function createRouteLoader({state, root, shell, showFailure, resources, c
    */
   function renderPage(refresh = false) {
     if (!resources.isAuthorized()) return;
+    if (!diagnostics) {renderCurrentPage(refresh); return;}
+    const complete = diagnostics.beginRender(state.page, ['analytics', 'warehouse'].includes(state.page) ? state.selected : undefined);
+    let success = false;
+    try {renderCurrentPage(refresh); success = true;}
+    finally {complete(success);}
+  }
+
+  /**
+   * Performs the actual synchronous page mount, excluding asynchronous images and GPU work.
+   * @param {boolean} refresh Whether the current data is being refreshed.
+   */
+  function renderCurrentPage(refresh) {
     const key = routeKey(state);
     const sameRoute = key === displayedKey;
     displayedKey = key;
@@ -98,7 +114,7 @@ export function createRouteLoader({state, root, shell, showFailure, resources, c
       case 'tastings': case 'external-tastings': tastings.current().list(); break;
       case 'tasting': case 'external-tasting': tastings.current().editor(); break;
       case 'detail': detail.current()(); break;
-      case 'settings': shell(settingsView.current()()); break;
+      case 'settings': settingsView.current()(); break;
       default: home.current()();
     }
   }
@@ -112,6 +128,7 @@ export function createRouteLoader({state, root, shell, showFailure, resources, c
     const key = routeKey(state);
     if (key !== observedKey) {
       observedKey = key;
+      diagnostics?.startRoute(state.page, ['analytics', 'warehouse'].includes(state.page) ? state.selected : undefined);
       routeGeneration++;
       pendingRoute = null;
       resources.supersedeRoute();

@@ -57,12 +57,29 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:tastingOpenFlight -->
-<div class="tasting-flight-context"><button
-    type="button"
-    class="inline-link"
-    data-act="tasting-open-flight"
-    data-flight-id="{{text:id}}">{{text:name}} · {{text:position}}</button>
+<div class="tasting-flight-context">
+  <div class="tasting-flight-reference">
+    {{content:flightPlanIcon}}
+    <span>{{t:tastingFlights.detailTitle}}:</span>
+    <button
+      type="button"
+      class="inline-link"
+      data-act="tasting-open-flight"
+      data-flight-id="{{text:id}}">{{text:name}}</button>
+  </div>
+  <div class="tasting-flight-position-info">
+    <span>{{text:position}}</span>
+    {{content:steps}}
+  </div>
 </div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:tastingFlightSteps -->
+<span class="tasting-flight-steps" aria-hidden="true">{{content:dots}}</span>
+<!-- /wcm-template -->
+
+<!-- wcm-template:tastingFlightStep -->
+<span class="tasting-flight-step{{attr:currentClass}}"></span>
 <!-- /wcm-template -->
 
 <!-- wcm-template:muted3 -->
@@ -84,9 +101,16 @@
 
 <!-- wcm-template:flavorDetailPanel -->
 <div class="flavor-detail-panel tasting-panel tasting-readonly-panels">
-  <div class="tasting-record-fields analytics-panel tasting-readonly-meta-panel">
-    {{content:detailGrid}}
-    {{content:actionToolbar}}
+  <div class="analytics-panel tasting-readonly-meta-panel">
+    <div class="tasting-readonly-meta-head">
+      <div class="tasting-readonly-meta-copy">
+        {{content:recordTitle}}
+        <p class="tasting-record-date">{{content:calendarIcon}}<span>{{text:tastedOn}}</span>
+        </p>
+      </div>
+      {{content:actionToolbar}}
+    </div>
+    {{content:flightHint}}
   </div>
   <div class="tasting-top-row">
     <section class="analytics-panel tasting-color-panel">{{content:headingTitle}}
@@ -679,8 +703,6 @@
     data-flavor-detail
     data-tasting-readonly="true">
     {{content:bottlingInfo}}
-    {{content:flightHint}}
-    {{content:sectionHeader}}
     {{content:tastingReadOnly}}
   </section>
 </div>
@@ -740,10 +762,9 @@
     data-bottling-id="{{text:id}}"
     aria-label="{{text:title}}">
     {{content:bottlingInfo}}
-    {{content:existing}}
-    {{content:sectionHeader}}
     <div class="flavor-detail-panel tasting-panel">
       <div class="tasting-record-fields analytics-panel tasting-edit-meta-panel">
+        {{content:sectionHeader}}
         <label>{{text:date}}<input
             type="date"
             data-tasting-date
@@ -774,6 +795,7 @@
           </div>
           {{content:draft}}
         </div>
+        {{content:existing}}
       </div>
       <div class="tasting-top-row">
         <section class="analytics-panel tasting-color-panel">

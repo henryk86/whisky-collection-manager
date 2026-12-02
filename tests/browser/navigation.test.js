@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {session, domOnly, seed} from './support.js';
+import {requestJson} from '../helpers/server.js';
+
+test('browser: logo and menu start the collection on page one while detail return restores pagination', async () => {
+  await session(async ({page, base, open}) => {
+    const source = await seed(base, '000001');
+    const collection = (await requestJson(base, '/api/collection')).data;
+    collection.bottlings = Array.from({length: 15}, (_, index) => ({
+      ...source.bottling, id: `navigation-${index}`, name: `Navigation malt ${index}`, fullName: undefined,
+      bottles: [{...source.bottle, id: `navigation-bottle-${index}`, inventoryNumber: String(index + 1).padStart(6, '0')}],
+    }));
+    assert.equal((await requestJson(base, '/api/import/json', 'POST', collection)).status, 200);
+    await open();
+    await page.locator('#pagination-size').selectOption('12');
+    await page.locator('#search').fill('Navigation malt');
+    await page.locator('[data-collection-mode="bottles"]').click();
+    await page.locator('[data-display-view="table"]').click();
+    const rows = page.locator('tbody tr[data-bottle-id]');
+    const secondPage = page.locator('.pagination-pages [aria-label="Seite 2"]');
+    const firstPage = page.locator('.pagination-pages [aria-label="Seite 1"]');
+    const brand = page.locator('.site-header .brand');
+    assert.equal(await rows.count(), 12);
+    await secondPage.click();
+    assert.equal(await rows.count(), 3);
+    const previousRows = await rows.evaluateAll(items => items.map(item => item.dataset.bottleId));
+    await rows.first().click();
+    await page.locator('.ds-back-nav--inline [data-act="back"]').click();
+    await secondPage.waitFor();
+    assert.deepEqual(await rows.evaluateAll(items => items.map(item => item.dataset.bottleId)), previousRows);
+    assert.equal(await page.locator('#search').inputValue(), 'Navigation malt');
+    await rows.first().click();
+    await page.locator('.ds-back-nav--inline [data-act="back"]').waitFor();
+    await brand.click();
+    await firstPage.waitFor();
+    assert.equal(await rows.count(), 12);
+    assert.equal(await page.locator('#search').inputValue(), 'Navigation malt');
+    assert.equal(await page.locator('[data-collection-mode="bottles"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('[data-display-view="table"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#pagination-size').inputValue(), '12');
+    await secondPage.click();
+    await brand.click();
+    await page.waitForFunction(() => document.querySelectorAll('tbody tr[data-bottle-id]').length === 12);
+    assert.equal(await page.evaluate(() => window.scrollY), 0);
+    await secondPage.click();
+    await page.locator('#menu-button').click();
+    await page.locator('#site-drawer [data-act="goto-home"]').click();
+    await page.waitForFunction(() => document.querySelectorAll('tbody tr[data-bottle-id]').length === 12);
+    if (domOnly) {
+      assert.equal(await page.evaluate(() => window.__historyCalls.at(-1).url), '/?mode=bottles');
+    } else {
+      await page.waitForURL('**/?mode=bottles');
+      await page.goBack();
+      await page.waitForFunction(() => document.querySelectorAll('tbody tr[data-bottle-id]').length === 3);
+      assert.equal(new URL(page.url()).searchParams.get('page'), '2');
+      await page.goForward();
+      await page.waitForFunction(() => document.querySelectorAll('tbody tr[data-bottle-id]').length === 12);
+    }
+  });
+});
+
+test('browser: secondary pages use global navigation and bottling tasting list returns to all tastings', async () => {
+  await session(async ({page, base, open}) => {
+    const {bottling} = await seed(base);
+    await open({query: `?bottling=${bottling.id}&view=tastings`});
+    const back = page.locator('.tasting-child-page .ds-back-nav--inline button');
+    assert.equal((await back.innerText()).trim(), 'Alle Verkostungsnotizen');
+    await back.click();
+    await page.locator('.tasting-home-page').waitFor();
+    for (const [action, heading] of [
+      ['goto-map', '.map-heading'], ['goto-help', '.help-heading'], ['goto-settings-menu', '.settings-heading'],
+    ]) {
+      await page.locator('#menu-button').click();
+      await page.locator(`#site-drawer [data-act="${action}"]`).click();
+      await page.locator(heading).waitFor();
+      assert.equal(await page.locator('main [data-act="goto-home"], main [data-act="back"]').count(), 0);
+      await page.locator('.site-header .brand').click();
+      await page.locator('.collection-heading').waitFor();
+    }
+  });
+});

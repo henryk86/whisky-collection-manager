@@ -23,6 +23,8 @@ function cssFiles() {
   for (const entry of fs.readdirSync(styles).sort()) {
     if (entry.endsWith('.css')) files.push(path.join(styles, entry));
   }
+  const debugStyles = path.resolve('scripts/dev-debug/toolbar.css');
+  if (fs.existsSync(debugStyles)) files.push(debugStyles);
   return files;
 }
 

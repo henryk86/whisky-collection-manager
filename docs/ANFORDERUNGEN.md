@@ -27,3 +27,5 @@ WhiskyCollectionManager ist eine lokale, responsive Whisky-Sammlungsverwaltung m
 - Bei späterer Nutzung mit erhaltenswerten Daten Restore, Schema-Migration und Hardware vor einem Produktionswechsel gesondert abnehmen.
 
 Details: [Lager](LAGER.md), [Geschmacksprofil](GESCHMACKSPROFIL.md), [Flight-Planung](FLIGHT_PLANUNG.md), [Analysen](ANALYSE.md), [Karte](KARTE.md), [API](API.md).
+
+Abfüllungen unterstützen vier unabhängige optionale Eigenschaften: Farbstoff, Kühlfiltrierung, Fassstärke und Einzelfassabfüllung. Die generische Importvorschau und die Sammlungsfilter unterstützen alle vier. Im JSON-Schema 10 stehen `coloured`, `chillFiltered`, `caskStrength` und `singleCask` jeweils für `true` (zutreffend), `false` (nicht zutreffend) oder `null` bzw. fehlend (unbekannt). Fehlende Importwerte überschreiben keine bekannten Angaben. CSV exportiert diese Eigenschaften als `true`, `false` oder leere Zelle. JSON und ZIP-Sicherungen erhalten sie ohne Schemawechsel.

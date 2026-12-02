@@ -301,3 +301,102 @@ test('the first privileged request after external account-store replacement is r
     assert.equal((await fetch(context.base + '/api/collection', {headers})).status, 401);
   } finally {await context.stop();}
 });
+
+
+test('role changes require administrator privileges, revoke sessions and protect the last active administrator', async () => {
+  const context = await startTestServer();
+  try {
+    /**
+     * Calls the real authentication API with an optional session cookie.
+     * @param {string} url API path.
+     * @param {string} method HTTP method.
+     * @param {*} body JSON request body, or undefined.
+     * @param {string=} cookie Session cookie.
+     * @return {Promise<*>} HTTP result and session cookie.
+     */
+    const call = async (url, method, body, cookie = '') => {
+      const response = await fetch(context.base + url, {
+        method,
+        headers: {...(cookie ? {Cookie: cookie} : {}), ...(body ? {'Content-Type': 'application/json'} : {})},
+        ...(body ? {body: JSON.stringify(body)} : {}),
+      });
+      const setCookie = response.headers.get('set-cookie');
+      return {status: response.status, data: await response.json(), cookie: setCookie?.split(';')[0], setCookie};
+    };
+    const first = await call('/api/auth/login', 'POST', {username: 'admin', password: context.initialPassword});
+    assert.equal(first.status, 200);
+    const adminId = first.data.user.id;
+    const adminPath = `/api/auth/users/${adminId}/role`;
+    assert.equal((await call(adminPath, 'PATCH', {role: 'user'}, first.cookie)).status, 403);
+    const changed = await call('/api/auth/password', 'POST', {currentPassword: context.initialPassword, newPassword: 'RoleTestAdmin-2026'}, first.cookie);
+    assert.equal(changed.status, 200);
+    const admin = changed.cookie;
+    // The administrative API is protected even when login is optional.
+    assert.equal((await call(adminPath, 'PATCH', {role: 'user'})).status, 401);
+    const blocked = await call(adminPath, 'PATCH', {role: 'user'}, admin);
+    assert.equal(blocked.status, 409);
+    assert.equal(blocked.data.errorCode, 'api.errors.lastActiveAdministrator');
+    const invalid = await call(adminPath, 'PATCH', {role: 'owner'}, admin);
+    assert.equal(invalid.status, 400);
+    assert.equal(invalid.data.errorCode, 'api.errors.invalidUserRole');
+    assert.equal((await call('/api/auth/users/nonexistent/role', 'PATCH', {role: 'admin'}, admin)).status, 404);
+    const added = await call('/api/auth/users', 'POST', {username: 'collector', password: 'RoleTestTemporary-2026', role: 'admin'}, admin);
+    assert.equal(added.status, 201);
+    assert.equal(added.data.role, 'user', 'account creation does not grant administrator privileges');
+    const userPath = `/api/auth/users/${added.data.id}/role`;
+    const initialUser = await call('/api/auth/login', 'POST', {username: 'collector', password: 'RoleTestTemporary-2026'});
+    assert.equal(initialUser.status, 200);
+    const promotedPending = await call(userPath, 'PATCH', {role: 'admin'}, admin);
+    assert.equal(promotedPending.status, 200);
+    assert.equal(promotedPending.data.mustChangePassword, true);
+    assert.equal((await call('/api/auth/session', 'GET', undefined, initialUser.cookie)).data.user, null);
+    // A promoted temporary-password account cannot manage users and cannot be
+    // used as the last active administrator for a self-demotion.
+    assert.equal((await call(adminPath, 'PATCH', {role: 'user'}, admin)).status, 409);
+    const pending = await call('/api/auth/login', 'POST', {username: 'collector', password: 'RoleTestTemporary-2026'});
+    assert.equal(pending.data.canManageUsers, false);
+    assert.equal((await call(adminPath, 'PATCH', {role: 'user'}, pending.cookie)).status, 403);
+    const activated = await call('/api/auth/password', 'POST', {currentPassword: 'RoleTestTemporary-2026', newPassword: 'RoleTestCollector-2026'}, pending.cookie);
+    assert.equal(activated.status, 200);
+    assert.equal(activated.data.canManageUsers, true);
+    assert.equal((await call('/api/auth/config', 'PATCH', {required: true}, admin)).status, 200);
+    assert.equal((await call('/api/auth/users', 'GET', undefined, activated.cookie)).status, 200);
+    const peer = await call('/api/auth/login', 'POST', {username: 'collector', password: 'RoleTestCollector-2026'});
+    assert.equal(peer.status, 200);
+    const noChange = await call(userPath, 'PATCH', {role: 'admin'}, admin);
+    assert.equal(noChange.status, 200);
+    assert.equal((await call('/api/auth/users', 'GET', undefined, peer.cookie)).status, 200, 'a no-op retains existing sessions');
+    const file = path.join(context.dir, 'data', 'user.json');
+    const before = JSON.parse(fs.readFileSync(file, 'utf8')).users.find(user => user.id === added.data.id);
+    const demoted = await call(userPath, 'PATCH', {role: 'user'}, admin);
+    assert.equal(demoted.status, 200);
+    assert.equal(demoted.data.role, 'user');
+    assert.equal(demoted.data.passwordHash, undefined);
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).users.find(user => user.id === added.data.id), {...before, role: 'user'});
+    for (const cookie of [activated.cookie, peer.cookie]) {
+      assert.equal((await call('/api/collection', 'GET', undefined, cookie)).status, 401);
+      assert.equal((await call(userPath, 'PATCH', {role: 'admin'}, cookie)).status, 401);
+    }
+    const standard = await call('/api/auth/login', 'POST', {username: 'collector', password: 'RoleTestCollector-2026'});
+    assert.equal(standard.data.user.role, 'user');
+    assert.equal((await call(userPath, 'PATCH', {role: 'admin'}, standard.cookie)).status, 403);
+    assert.equal((await call('/api/collection', 'GET', undefined, standard.cookie)).status, 200);
+    assert.equal((await call(userPath, 'PATCH', {role: 'admin'}, admin)).status, 200);
+    assert.equal((await call('/api/collection', 'GET', undefined, standard.cookie)).status, 401, 'promotion revokes the existing standard-user session');
+    const elevated = await call('/api/auth/login', 'POST', {username: 'collector', password: 'RoleTestCollector-2026'});
+    assert.equal(elevated.data.canManageUsers, true);
+    // Concurrent self-demotions may not remove the last administrator.
+    const results = await Promise.all([
+      call(adminPath, 'PATCH', {role: 'user'}, admin),
+      call(userPath, 'PATCH', {role: 'user'}, elevated.cookie),
+    ]);
+    assert.deepEqual(results.map(result => result.status).sort(), [200, 409]);
+    const successful = results.findIndex(result => result.status === 200);
+    assert.match(results[successful].setCookie, /Max-Age=0/);
+    const cookies = [admin, elevated.cookie];
+    assert.equal((await call('/api/auth/users', 'GET', undefined, cookies[successful])).status, 401);
+    assert.equal((await call('/api/auth/users', 'GET', undefined, cookies[1 - successful])).status, 200);
+    const accounts = JSON.parse(fs.readFileSync(file, 'utf8')).users;
+    assert.equal(accounts.filter(user => user.role === 'admin' && !user.mustChangePassword).length, 1);
+  } finally {await context.stop();}
+});

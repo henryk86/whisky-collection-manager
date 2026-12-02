@@ -178,19 +178,20 @@ test(
 test(
   'browser: German and English back-navigation labels never contain text arrows',
   async () => {
-    await session(async ({page, open}) => {
+    await session(async ({page, open, base}) => {
+      const {bottling} = await seed(base, '008045');
       for (const [lang, label] of [['de', 'Zur Sammlung'], ['en',
         'Back to collection']]) {
-        await open({query: `?view=settings&lang=${lang}`});
-        await page.locator('.settings-heading .ds-back-button').waitFor();
-        const button = page.locator('.settings-heading .ds-back-button');
+        await open({query: `?bottling=${bottling.id}&lang=${lang}`});
+        await page.locator('.ds-back-nav--inline .ds-back-button').waitFor();
+        const button = page.locator('.ds-back-nav--inline .ds-back-button');
         assert.equal((await button.innerText()).trim(), label);
         assert.equal(await button.locator('svg').count(), 1);
         assert.equal(await button.getAttribute('aria-label'), null, 'accessible name is supplied by labelled text');
-        const nav = page.locator('.settings-heading .ds-back-nav');
+        const nav = page.locator('.ds-back-nav--inline');
         assert.equal(await nav.getAttribute('aria-label'), label);
       }
-      await page.locator('.settings-heading [data-act="goto-home"]').click();
+      await page.locator('.ds-back-nav--inline [data-act="back"]').click();
       await page.locator('.collection-heading').waitFor({state: 'visible'});
     });
   }

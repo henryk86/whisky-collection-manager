@@ -15,15 +15,17 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/henryk86/whisky-collection-manager"></a>
 </p>
 
-Whisky Collection Manager (WCM) ist eine selbst gehostete Webanwendung zur lokalen Verwaltung einer Whisky-Sammlung. Sie verbindet **Bestandsverwaltung, Versicherungsdokumentation, Verkostungsnotizen, Tasting-Flights, Lagerplanung und verschlüsselte Backups** in einer Anwendung.
+Whisky Collection Manager (WCM) ist eine selbst gehostete Webanwendung zur lokalen Verwaltung einer Whisky-Sammlung. Sie verbindet **Bestandsverwaltung, Verkostungsnotizen, Tasting-Flights, Lagerplanung, Versicherungsdokumentation und verschlüsselte Backups** in einer Anwendung.
 
-Alle Daten werden lokal in versionierten JSON-Dateien gespeichert. WCM eignet sich besonders für Sammler, die ihren Bestand **nachvollziehbar dokumentieren** und bei Bedarf durch Fotos, Rechnungen und Bestandsberichte gegenüber der eigenen Versicherung belegen möchten.
+Alle Daten werden lokal in versionierten JSON-Dateien gespeichert. WCM eignet sich besonders für Sammler, die ihren Bestand **übersichtlich verwalten und nachvollziehbar dokumentieren**, Verkostungsnotizen festhalten, Tasting-Flights planen und ihre Lagerorte organisieren möchten. Bei Bedarf lässt sich der Bestand durch Fotos, Rechnungen und Bestandsberichte gegenüber der eigenen Versicherung belegen. Verschlüsselte Backups schützen die Sammlungsdaten.
 
 ## Warum WCM?
 
-- **Versicherungsdokumentation statt nur Inventarliste:** Inventarnummern, Flaschenfotos, Kaufdaten, Kaufnachweis-Markierungen sowie PDF- und ZIP-Exporte für die eigene Dokumentation.
+- **Bestandsverwaltung:** Abfüllungen und einzelne Flaschen, Inventarnummern, Kaufdaten, Suche, Filter und frei definierbare Tags.
+- **Verkostungsnotizen:** Freie und abfüllungsbezogene Verkostungen, Bewertungen, Geschmacksprofile und Notizen.
+- **Tasting-Flights:** Intelligente Flight-Planung mit mehreren Planungsstrategien und optimierter Verkostungsreihenfolge.
 - **Physische Lagerverwaltung:** Räume, Möbel, Fächer, 2D- und 3D-Ansichten sowie Flaschensuche nach Lagerort.
-- **Verkostung und Planung:** Freie und flaschenbezogene Tastings, Geschmacksprofile, Notizen und intelligente Tasting-Flight-Planung.
+- **Versicherungsdokumentation:** Inventarnummern, Flaschenfotos, Kaufdaten, Kaufnachweis-Markierungen sowie PDF- und ZIP-Exporte für die eigene Dokumentation.
 - **Self-hosted und datenhoheitlich:** Keine Cloudpflicht, keine Datenbank, verschlüsselte Backups und Offline-Releases.
 
 ## Funktionsüberblick
@@ -33,8 +35,8 @@ Alle Daten werden lokal in versionierten JSON-Dateien gespeichert. WCM eignet si
 | Sammlung und Flaschen | Abfüllungen, Standard- und Sample-Flaschen, Inventarnummern, Kauf- und Lagerdaten, Suche, Filter, frei definierbare Abfüllungs- und Flaschentags, Scanner |
 | Verkostungen | Unabhängig oder einer Abfüllung zugeordnet; Bewertungen mit Kommentar, Geschmacksprofil sowie Notizen zu Nase, Geschmack und Abgang |
 | Tasting-Flights | Mehrere Planungsstrategien, gemeinsame Flight-Notiz, Verfügbarkeitsfilter und optimierte Verkostungsreihenfolge |
-| Fotos und Nachweise | Flaschenfotos bearbeiten und sortieren, optionale lokale KI-Freistellung; Dokumente je physischer Flasche mit Vorschau und Download |
 | Lager | Räume, Möbel und Fächer, Umlagerungen, Flaschensuche und Raumpläne in 2D und 3D |
+| Fotos und Nachweise | Flaschenfotos bearbeiten und sortieren, optionale lokale KI-Freistellung; Dokumente je physischer Flasche mit Vorschau und Download |
 | Versicherungsdokumentation | Nachweisvollständigkeit pro physischer Flasche, Kaufnachweis-Markierungen, PDF-Berichte und ZIP-Paket mit Originalen |
 | Analysen und Karte | Sammlungs- und Wertauswertungen sowie eine Destilleriekarte mit OpenStreetMap |
 | Datensicherung | Verschlüsselte Backups mit geplanten Sicherungen, verschiedenen Speicherzielen und Wiederherstellung |
@@ -52,6 +54,17 @@ Die Abbildungen zeigen Beispieldaten ohne private Sammlungsdaten. Für die Lager
 <summary>Mobile Sammlungsansicht</summary>
 
 ![Sammlungsübersicht auf einem Smartphone im Dunkelmodus](docs/images/collection-mobile-dark.png)
+
+</details>
+
+**Verkostung und Flight-Planung**
+
+![Verkostung im Bearbeitungsmodus mit Farbwahl, ausgefülltem Geschmacksradar, Notizen und Bewertung](docs/images/tasting-notes.png)
+
+<details>
+<summary>Tasting-Flight-Planung anzeigen</summary>
+
+![Planung eines Tasting-Flights im Dialog](docs/images/tasting-flight-planning.png)
 
 </details>
 
@@ -79,17 +92,6 @@ Die Abbildungen zeigen Beispieldaten ohne private Sammlungsdaten. Für die Lager
 | Nachweisprüfung | Versicherungsreport |
 | --- | --- |
 | ![Versicherungsdokumentation mit Übersicht fehlender Nachweise](docs/images/insurance-documentation.png) | ![Durchsuchbarer Versicherungsreport als PDF-Vorschau](docs/images/insurance-report-summary.png) |
-
-**Verkostung und Flight-Planung**
-
-![Verkostung im Bearbeitungsmodus mit Farbwahl, ausgefülltem Geschmacksradar, Notizen und Bewertung](docs/images/tasting-notes.png)
-
-<details>
-<summary>Tasting-Flight-Planung anzeigen</summary>
-
-![Planung eines Tasting-Flights im Dialog](docs/images/tasting-flight-planning.png)
-
-</details>
 
 **Destillerie-Karte**
 
@@ -167,3 +169,5 @@ Der Release-Prozess und die Versionssynchronisierung sind in [Release-Workflow](
 - **Repository-Präsentation:** [GitHub repository profile](docs/GITHUB_REPOSITORY_PROFILE.md).
 
 Lizenz: [MIT](LICENSE). Für mitgelieferte Fremdbibliotheken und Medien können weitere Lizenzbedingungen gelten.
+
+Abfüllungen unterstützen vier unabhängige optionale Eigenschaften: Farbstoff, Kühlfiltrierung, Fassstärke und Einzelfassabfüllung. Bestätigte Merkmale erscheinen als gold umrandete, automatisch abgeleitete System-Tags vor den individuellen Tags der Abfüllung; unbekannte oder nicht zutreffende Merkmale werden nicht angezeigt. Die generische Importvorschau und die Sammlungsfilter unterstützen alle vier. Im JSON-Schema 10 stehen `coloured`, `chillFiltered`, `caskStrength` und `singleCask` jeweils für `true` (zutreffend), `false` (nicht zutreffend) oder `null` bzw. fehlend (unbekannt). Fehlende Importwerte überschreiben keine bekannten Angaben. CSV exportiert diese Eigenschaften als `true`, `false` oder leere Zelle. JSON und ZIP-Sicherungen erhalten sie ohne Schemawechsel.

@@ -1,3 +1,4 @@
+import {BOTTLING_PROPERTIES, validBottlingProperty} from '../../shared/bottling-properties.js';
 import {validPhotoDisplayMaxSide, isReferencePhoto} from '../../shared/photo-images.js';
 import {validateAdjustmentValues as validatePhotoAdjustments}
   from '../../shared/photo-adjustments.js';
@@ -202,6 +203,9 @@ export function validate(collection) {
       "api.errors.invalidBottling"
     );
     validateStoredTags(bottling.tags);
+    for (const key of BOTTLING_PROPERTIES) {
+      assert(validBottlingProperty(bottling[key]), 'Ungültige Abfüllungseigenschaft', 400, 'api.errors.invalidBottlingProperty');
+    }
     assert(!bottlingIds.has(bottling.id), 'Doppelte Abfüllungs-ID', 400, "api.errors.duplicateBottlingID");
     assert(
       Array.isArray(bottling.bottles),

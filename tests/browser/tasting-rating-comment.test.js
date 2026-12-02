@@ -41,7 +41,10 @@ test(
       await editor.locator('[data-act="tasting-edit-done"]').click();
       assert.equal(await comment.textContent(), 'Noch einmal probieren.');
       await page.locator('[data-act="tastings-back-list"]').click();
-      await page.locator('[data-act="tastings-back-detail"]').click();
+      await page.locator('[data-act="tastings-back-home"]').click();
+      await page.locator('.tasting-home-page').waitFor();
+      await page.locator('.site-header .brand').click();
+      await page.locator('.whisky-card').first().click();
       const fontSize = await page.locator('.tasting-summary-note-value').first().evaluate(el => getComputedStyle(el).fontSize);
       assert.equal(fontSize, '14px');
       await page.setViewportSize({width: 390, height: 844});

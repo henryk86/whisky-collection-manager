@@ -18,16 +18,22 @@ import {setTimeout as pause} from 'node:timers/promises';
 import {startTestServer, requestJson} from '../tests/helpers/server.js';
 import {assertModalBackdrop, comparePNG} from './visual-png.js';
 import {assessCapture, browserWarning, pixelMode} from './visual-policy.js';
-import {scenarioApplies} from './visual-capture-pair.js';
+import {supportsAuthRoleChange} from './visual-capture-pair.js';
+import {scenariosForSide, captureMatrix, captureIds} from './visual-scenarios.js';
 
 // The shared capture harness runs with the target application's checkout as cwd.
 const ROOT = process.cwd();
 const BASELINES = path.join(ROOT, 'tests/visual/baselines');
-const ARTIFACTS = path.join(ROOT, 'test-artifacts/designsystem-visual');
+const debugOnly = process.argv.includes('--debug-toolbar-only');
+const tableOnly = process.argv.includes('--collection-table-only');
+const tableScenarios = ['collection-table', 'collection-bottles-table', 'menu-table-columns'];
+const ARTIFACTS = path.join(ROOT, debugOnly ? 'test-artifacts/designsystem-visual-debug' : tableOnly ? 'test-artifacts/designsystem-visual-table' : 'test-artifacts/designsystem-visual');
 const update = process.argv.includes('--update');
 const capture = process.argv.includes('--capture');
 const comparisonBase = process.argv.includes('--comparison-base');
 if (comparisonBase && !capture) throw new Error('Base comparison requires capture mode.');
+if (debugOnly && tableOnly) throw new Error('Select only one focused capture plan.');
+if ((debugOnly || tableOnly) && (!capture || comparisonBase || process.env.CI)) throw new Error('Focused capture is local-only and cannot replace CI or baseline comparison.');
 const CAPTURES = path.join(ARTIFACTS, 'captures');
 if (capture && update) throw new Error('Capture cannot update baselines.');
 const pixels = pixelMode(process.argv.slice(2), process.env);
@@ -35,48 +41,23 @@ if (update && process.env.CI) throw new Error('CI must never update visual basel
 if ((update || capture) && pixels === 'strict') {
   throw new Error('Capture/update cannot use strict verification.');
 }
-const widths = [390, 768, 1024, 1440];
+const widths = [320, 390, 768, 1024, 1440];
 const themes = ['light', 'dark'];
-const collectionFilterWidths = [320, ...widths];
 const date = '2026-11-20';
 const snapshotClock = '2026-11-23T12:00:00.000Z';
-// No global screenshot-area tolerance: even a small icon change must be
-// visible in the report. Strict pixel mode requires an identical browser.
-const COLOR_DELTA = 36;
-// Optional fourth field limits a transitional scenario to 'base' or 'head'.
-/** @type {Array<[string, string|null, string, ('base'|'head')?]>} */
-const scenarios = [
-  ['collection-empty', '/', '.empty-state'],
-  ['bottling-partial', null, '.bottle-entry-facts'],
-  ['bottling-full', null, '.tasting-summary-notes'],
-  ['tasting-readonly', null, '.tasting-readonly-notes'],
-  ['analytics', '/?view=analysis', '.analytics-page'],
-  ['settings', '/?view=settings', '.settings-page'],
-  ['settings-en', '/?view=settings&lang=en', '.settings-page'],
-  ['help', '/?view=help', '.help-page'],
-  ['help-en', '/?view=help&lang=en', '.help-page'],
-  ['warehouse', '/?view=warehouse', '.warehouse-page'],
-  ['tasting-list', '/?view=tastings', '.tasting-home-page'],
-  ['modal-new', '/', '#modal-root .dialog'],
-  ['modal-flight', '/?view=tastings', '#modal-root .flight-plan-form'],
-  ['modal-flight-expanded', '/?view=tastings',
-    '#modal-root .flight-plan-form'],
-  ['modal-flight-help', '/?view=tastings', '#modal-root .flight-plan-help'],
-  ['modal-edit', null, '#bottling-form'],
-  ['modal-confirm', null, '#modal-root .ds-modal-footer'],
-  ['bottling-long', null, '.bottle-entry-facts'],
-  ['collection-filters-closed', '/', '.collection-filter-primary'],
-  ['collection-filters-general', '/', '#collection-general-filter'],
-  ['collection-filters-flavor', '/', '#collection-flavor-filter'],
-  ['collection-filters-tags', '/', '#collection-tag-filter'],
-  ['collection-filters-combined', '/', '#collection-tag-filter'],
-];
+const HEIGHT = 1100;
+// Test-only, non-geographic tile: the real map renders its controls, markers,
+// sidebar and attribution without depending on external network access.
+const mapTile = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#e6e9e2"/><path d="M0 64H256M0 192H256M64 0V256M192 0V256" stroke="#d5d9d2"/></svg>').toString('base64');
+let sessionCookie = '';
+let connectionFailure = false;
+const backupToken = 'a'.repeat(64);
 
 /** @type {import('node:child_process').ChildProcess|undefined} */
 let browser;
 /** @type {WebSocket|undefined} */
 let socket;
-/** @type {{base: string, stop: () => Promise<void>}|undefined} */
+/** @type {{base: string, initialPassword: string, stop: () => Promise<void>}|undefined} */
 let server;
 let browserVersion;
 let seq = 0;
@@ -85,6 +66,65 @@ const problems = [];
 const warnings = [];
 const results = [];
 const interactionChecks = [];
+/** @type {string[]} Independently verified feature absences in the base checkout. */
+const unavailableBaseFeatures = [];
+
+/**
+ * Selects the full capture plan, or an explicitly local focused subset.
+ * @return {!Array<!Object>} Scenarios required in this run.
+ */
+function plannedScenarios() {
+  return scenariosForSide(comparisonBase, unavailableBaseFeatures).filter(scenario => (!debugOnly || scenario.debug) && (!tableOnly || tableScenarios.includes(scenario.name)));
+}
+
+/**
+ * Derives required screenshot IDs without relaxing the paired CI plan.
+ * @return {string[]} Expected image identifiers for this run.
+ */
+function plannedIds() {
+  return captureIds(comparisonBase, unavailableBaseFeatures).filter(id => (!debugOnly || id.startsWith('menu-debug-')) && (!tableOnly || tableScenarios.some(name => id.startsWith(`${name}__`))));
+}
+
+// Synthetic metric values belong to the capture harness, never the served
+// debug assets. They keep screenshots independent of clock, load and memory.
+const debugFixture = {
+  page: 'home', route: '/', initialMs: 182, routeMs: 96, renderMs: 13, renders: 3,
+  documentResponse: 12, documentLoad: 160, language: 'de', theme: 'dark',
+  api: {total: 4, pending: 0, failed: 1, slow: 1, cancelled: 0, headerMs: 785, serverMs: 720, serverCount: 4, transfers: 4, transferMs: 805},
+  requests: [
+    {method: 'GET', endpoint: '/api/version', status: 200, duration: 12, serverMs: 7, transferMs: 14},
+    {method: 'GET', endpoint: '/api/collection', status: 200, duration: 680, serverMs: 640, transferMs: 690, slow: true},
+    {method: 'GET', endpoint: '/api/bottlings/:id', status: 404, duration: 63, serverMs: 51, transferMs: 65, failed: true},
+    {method: 'GET', endpoint: '/api/collection', status: 304, duration: 30, serverMs: 22, transferMs: 36},
+  ],
+  errors: [{event: 'console.warn', name: null, line: null, at: 240}, {event: 'exception', name: 'TypeError', line: 42, at: 540}],
+  errorCount: 1, warningCount: 1,
+  cache: {reused: 1, shared: 2, invalidated: 0, entries: 3, delta: 0, resourceCount: 18, zeroTransfer: 0},
+  runtime: {version: '1.0.0', node: 'v26.0.0', mode: 'development', storage: 'json', memory: {rss: 100663296, heapUsed: 12582912, heapTotal: 25165824, external: 4194304}},
+  browserMemory: null, registrations: 0, workerStatus: 'none', manifest: true, standalone: false,
+};
+
+/**
+ * Starts a fresh opt-in local server for the final developer-only scenarios.
+ * Only a missing implementation AND the absent endpoint permit a base skip.
+ * @return {Promise<void>} Debug server readiness and verified feature availability.
+ */
+async function startDebugVisualServer() {
+  sessionCookie = '';
+  connectionFailure = false;
+  await command('Fetch.disable');
+  await server.stop();
+  server = await startTestServer({liveAssets: true, debugToolbar: true});
+  const response = await fetch(`${server.base}/__wcm_debug/info`);
+  if (comparisonBase && response.status === 404 && !existsSync(path.join(ROOT, 'scripts/dev-debug/server.js'))) {
+    unavailableBaseFeatures.push('debug-toolbar');
+    console.log('Visual base does not implement the developer toolbar; debug scenarios are new in the candidate.');
+  } else {
+    if (!response.ok || (await response.json()).mode !== 'development') throw new Error('Debug toolbar capability probe failed');
+  }
+  await command('Fetch.enable', {patterns: [{urlPattern: `${server.base}/*`}, {urlPattern: 'https://tile.openstreetmap.org/*'}]});
+}
+
 /**
  * Sends a Chrome DevTools Protocol request and rejects it if no response arrives within 25 seconds.
  * @param {string} method DevTools method name.
@@ -152,20 +192,38 @@ async function until(expression, label, tries = 80) {
  */
 async function intercept({requestId, request}) {
   try {
+    if (new URL(request.url).hostname === 'tile.openstreetmap.org') {
+      await command('Fetch.fulfillRequest', {requestId, responseCode: 200,
+        responseHeaders: [{name: 'Content-Type', value: 'image/svg+xml'}], body: mapTile});
+      return;
+    }
+    if (connectionFailure && new URL(request.url).pathname === '/api/auth/session') {
+      await command('Fetch.failRequest', {requestId, errorReason: 'ConnectionRefused'});
+      return;
+    }
+    if (request.method === 'OPTIONS') {
+      await command('Fetch.fulfillRequest', {requestId, responseCode: 204, responseHeaders: [
+        {name: 'Access-Control-Allow-Origin', value: '*'},
+        {name: 'Access-Control-Allow-Methods', value: 'GET, POST, PUT, PATCH, DELETE, OPTIONS'},
+        {name: 'Access-Control-Allow-Headers', value: 'Content-Type, If-Match, X-Backup-Admin-Token, X-WCM-State-Delta'},
+      ]});
+      return;
+    }
+    const forwarded = Object.fromEntries(Object.entries(request.headers).filter(([name]) =>
+      ['content-type', 'if-match', 'x-backup-admin-token', 'x-wcm-state-delta'].includes(name.toLowerCase())));
+    if (sessionCookie) forwarded.Cookie = sessionCookie;
     const response = await fetch(request.url, {
       method: request.method,
-      headers: {'Content-Type': request.headers['Content-Type'] || 'application/json', },
+      headers: forwarded,
       body: request.method === 'GET' || request.method === 'HEAD' ? undefined : request.postData,
     });
     const contents = Buffer.from(await response.arrayBuffer());
     const headers = [
-      {
-        name: 'Content-Type',
-        value: response.headers.get('content-type') || 'text/plain',
-      },
+      {name: 'Content-Type', value: response.headers.get('content-type') || 'text/plain'},
       {name: 'Access-Control-Allow-Origin', value: '*'},
       {name: 'Access-Control-Expose-Headers', value: 'ETag, X-WCM-Store-ETag'},
       ...(response.headers.get('etag') ? [{name: 'ETag', value: response.headers.get('etag')}] : []),
+      ...(response.headers.get('x-wcm-store-etag') ? [{name: 'X-WCM-Store-ETag', value: response.headers.get('x-wcm-store-etag')}] : []),
     ];
     await command(
       'Fetch.fulfillRequest',
@@ -197,11 +255,16 @@ const scratch = mkdtempSync(path.join(tmpdir(), 'wcm-visual-'));
  * @return {!Promise<*>} Completion of launching and preparing the visual-test browser session.
  */
 async function boot() {
+  // Do not inherit a developer's real backup directory or credentials.
+  process.env.BACKUP_CONTROL_DIR = path.join(scratch, 'backup-control');
+  process.env.BACKUP_TARGET_ROOT = path.join(scratch, 'backup-targets');
+  process.env.BACKUP_ADMIN_TOKEN = backupToken;
   server = await startTestServer();
   browser = spawn(absoluteChromium(), [
     '--headless=new',
     '--no-sandbox',
-    '--disable-gpu',
+    '--use-angle=swiftshader',
+    '--enable-unsafe-swiftshader',
     '--disable-dev-shm-usage',
     '--no-first-run',
     '--disable-extensions',
@@ -243,56 +306,82 @@ async function boot() {
   await command('Runtime.enable');
   await command('Emulation.setTimezoneOverride', {timezoneId: 'Europe/Berlin'});
   await command('Emulation.setLocaleOverride', {locale: 'de-DE'});
-  await command('Fetch.enable', {patterns: [{urlPattern: `${server.base}/*`}]});
+  await command('Fetch.enable', {patterns: [{urlPattern: `${server.base}/*`}, {urlPattern: 'https://tile.openstreetmap.org/*'}]});
 }
 
 /**
- * Renders the designsystem visual state.
- *
- * @param {string} route Application route to open for the visual scenario.
- * @param {string} selector CSS selector of the rendered region that must be ready before capture.
- * @param {?string[]} action Ordered CSS selectors of controls to activate before capture.
- * @param {string} scenarioName Name used to identify the visual scenario in diagnostics.
+ * Builds a readiness expression for an actually displayed element.
+ * @param {string} selector CSS selector.
+ * @return {string} Browser expression returning the first visible match.
  */
-async function render(route, selector, action, scenarioName) {
-  // The project DOM-only browser harness uses the same intercepted HTTP assets.
-  // This allows capture when top-level localhost navigation is blocked.
+function visibleElement(selector) {
+  return `[...document.querySelectorAll(${JSON.stringify(selector)})].find(el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[hidden]'))`;
+}
+
+/**
+ * Renders a real route and opens its controls in order.
+ * @param {string} route Application route.
+ * @param {string} selector Required visible state.
+ * @param {!Array<*>=} actions CSS click selectors or explicit fixture input steps.
+ * @param {string=} scenarioName Scenario identifier for nested-dialog checks.
+ * @return {Promise<void>} Completion of rendering and interaction setup.
+ */
+async function render(route, selector, actions = [], scenarioName = '') {
+  await command('Emulation.setDeviceMetricsOverride', {width: 1440, height: HEIGHT, deviceScaleFactor: 1, mobile: false});
+  // The project DOM-only browser harness uses intercepted HTTP assets. The
+  // target server still supplies the application, resources and API results.
   await command('Page.navigate', {url: `about:blank${route === '/' ? '' : route.slice(1)}`});
   await evaluate('history.pushState = () => undefined; history.replaceState = () => undefined');
-  // Freeze only browser time before the application's entry module executes.
-  // API data remains isolated/deterministic and unchanged.
   await evaluate(`(()=>{const NativeDate=Date;const fixed=${JSON.stringify(snapshotClock)};
     globalThis.Date=class extends NativeDate{constructor(...args){super(...(args.length?args:[fixed]));}
     static now(){return NativeDate.parse(fixed);}};})()`);
   const html = await (await fetch(server.base)).text();
   const frame = (await command('Page.getFrameTree')).frameTree.frame.id;
-  await command(
-    'Page.setDocumentContent',
-    {
-      frameId: frame,
-      html: html.replace('<head>', `<head><base href="${server.base}/">`),
-    }
-  );
-  await until(`document.querySelector('.site-header')`, 'site-header');
-  if (action) {
-    await until(`document.querySelector(${JSON.stringify(action[0])})`, action[0]);
-    await evaluate(`document.querySelector(${JSON.stringify(action[0])}).click()`);
-    if (action[1]) {
-      if (scenarioName === 'modal-flight-help') {
-        await evaluate(
-          `(()=>{const form=document.querySelector('.flight-plan-form'); form.dataset.qaIdentity='original-dom'; form.querySelector('[data-flight-name]').value='Preserved flight';form.querySelector('[data-flight-notes]').value='Unsaved notes';})()`);
-      }
-      await until(`document.querySelector(${JSON.stringify(action[1])})`, action[1]);
-      await evaluate(`document.querySelector(${JSON.stringify(action[1])}).click()`);
-    }
-  }
-  await until(`document.querySelector(${JSON.stringify(selector)})`, selector);
+  await command('Page.setDocumentContent', {frameId: frame,
+    html: html.replace('<head>', `<head><base href="${server.base}/">`)});
+  await until(`document.querySelector('.site-header, .auth-page, #retry-connection')`, 'application or authentication screen');
   await evaluate(`(async()=>{
     const style = document.createElement('style');
     style.textContent = ':root{--sans:Arial,sans-serif} *,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important;scroll-behavior:auto!important}';
     document.head.append(style);
     if(document.fonts?.ready) await document.fonts.ready;
   })()`);
+  if (scenarioName.startsWith('menu-debug-')) {
+    await until(`document.querySelector('#wcm-debug') && document.querySelector('#app > main:not(:has(> .ds-loading-state))')`, 'debug toolbar and collection');
+    await evaluate(`(async()=>{
+      const {toolbar}=await import(new URL('/__wcm_debug/bootstrap.js',document.baseURI).href);
+      toolbar.destroy();
+      const {mountToolbar}=await import(new URL('/__wcm_debug/toolbar.js',document.baseURI).href);
+      const data=${JSON.stringify(debugFixture)};
+      globalThis.__wcmVisualDebugToolbar=mountToolbar(()=>({...data,theme:document.documentElement.dataset.theme}),{interval:0});
+    })()`);
+  }
+  for (const action of actions) {
+    if (typeof action !== 'string' && action.hash) {
+      await evaluate(`location.hash = '#wcm-import=' + encodeURIComponent(JSON.stringify(${JSON.stringify(action.hash)}))`);
+      await settleCapture();
+      continue;
+    }
+    const target = typeof action === 'string' ? action : action.press || action.fill || action.file;
+    const expression = visibleElement(target);
+    await until(`(${expression}) && !(${expression}).disabled`, target);
+    if (typeof action === 'string') {
+      if (scenarioName === 'modal-flight-help' && action.includes('flight-plan-help')) {
+        await evaluate(`(()=>{const form=document.querySelector('.flight-plan-form'); form.dataset.qaIdentity='original-dom'; form.querySelector('[data-flight-name]').value='Preserved flight';form.querySelector('[data-flight-notes]').value='Unsaved notes';})()`);
+      }
+      await evaluate(`(${expression}).click()`);
+    } else if (action.file) {
+      await evaluate(`(()=>{const field=${expression};const files=new DataTransfer();files.items.add(new File([${JSON.stringify(action.content)}], ${JSON.stringify(action.name)}, {type:'application/json'}));field.files=files.files;field.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    } else if (action.press) {
+      await evaluate(`(${expression}).focus({preventScroll:true})`);
+      await key(action.key, action.key, 13);
+    } else await evaluate(`(()=>{const field=${expression};field.value=${JSON.stringify(action.value)};field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    await settleCapture();
+  }
+  // Filters open their own sub-panels below; the closed collection first
+  // needs to have rendered actual cards, not only its toolbar.
+  if (scenarioName.startsWith('collection-filters-')) await configureCollectionFilters(scenarioName);
+  await until(visibleElement(selector), selector);
 }
 
 /**
@@ -354,21 +443,67 @@ async function settleCapture() {
   })()`);
 }
 
+// A failed decode may still be followed by the shared loader's bounded retries.
+// Completion alone is not sufficient while its loading state remains active.
+const imagesSettled = `[...document.images].filter(img=>img.getClientRects().length).every(img=>img.complete && !img.hasAttribute('data-photo-loading'))`;
+
 /**
- * Prepares a full-document capture without enlarging the layout viewport.
- * Lazy images must be loaded even when their rows are below the fold.
+ * Forces native lazy images to load in the test only, waits for retries to
+ * finish, then decodes the final successful sources before the screenshot.
+ * Unexpected pending images fail the capture instead of producing random diffs.
+ * @return {Promise<void>} Stable image rendering opportunity.
+ */
+async function settleCaptureImages() {
+  await evaluate(`(async()=>{
+    const images = [...document.images].filter(img=>img.getClientRects().length);
+    for (const image of images) if (image.loading === 'lazy') image.loading = 'eager';
+    await Promise.all(images.map(image=>image.decode().catch(()=>{})));
+  })()`);
+  await until(imagesSettled, 'completed image loading and retry state', 160);
+  await evaluate(`Promise.all([...document.images].filter(img=>img.getClientRects().length && img.naturalWidth>0).map(img=>img.decode())).then(()=>true)`);
+  await settleCapture();
+}
+
+/**
+ * Checks the existing table scenarios against the representative real photo
+ * and missing-photo fixtures. Older base versions still capture their table
+ * normally; the new column is mandatory in the candidate.
+ * @return {Promise<void>} Validated table geometry and settled thumbnail states.
+ */
+async function checkCollectionTablePhotos() {
+  if (comparisonBase && !await evaluate(`document.querySelector('.collection-table-photo-cell') !== null`)) return;
+  const valid = await evaluate(`(()=>{
+    const table=document.querySelector('.collection-table-wrap table');
+    const header=table?.tHead?.rows[0]?.cells[0];
+    const rows=[...(table?.tBodies[0]?.rows || [])];
+    if (!header?.matches('.collection-table-photo-cell') || header.querySelector('button') || header.hasAttribute('aria-sort')) return false;
+    let real=0, missing=0;
+    for (const row of rows) {
+      const cell=row.cells[0], image=cell?.querySelector('.collection-table-photo > img');
+      if (!cell?.matches('.collection-table-photo-cell') || !image?.complete || !image.naturalWidth || image.hasAttribute('data-photo-loading')) return false;
+      const r=image.getBoundingClientRect(), c=cell.getBoundingClientRect(), f=image.parentElement.getBoundingClientRect();
+      const padding=[r.left-f.left,r.top-f.top,f.right-r.right,f.bottom-r.bottom];
+      const padded=padding.every(value=>Math.abs(value-4)<=0.1);
+      const unpadded=padding.every(value=>Math.abs(value)<=0.1);
+      if (!padded && !(${comparisonBase} && unpadded)) return false;
+      if (Math.abs(f.width-48)>1 || Math.abs(f.height-60)>1 || c.width>66 || getComputedStyle(image).objectFit!=='contain' ||
+          Math.abs(r.left+r.width/2-c.left-c.width/2)>1 || Math.abs(r.top+r.height/2-c.top-c.height/2)>1) return false;
+      if (image.hasAttribute('data-photo-load') && new URL(image.src).searchParams.get('variant')==='thumb') real++;
+      if (image.matches('.image-placeholder')) missing++;
+    }
+    return real>0 && missing>0;
+  })()`);
+  if (!valid) throw new Error('Collection table must contain centered, decoded thumbnails and static missing-photo placeholders');
+}
+
+/**
+ * Measures a full-document capture without enlarging the layout viewport.
+ * Image readiness is handled once for pages, menus and dialogs before this step.
  * @param {number} width Current viewport width in CSS pixels.
  * @return {Promise<{captureHeight: number, documentHeight: number}>} Measured document extent.
  */
 async function fullPageGeometry(width) {
-  await evaluate(`(async()=>{
-    scrollTo(0, 0);
-    for (const image of document.querySelectorAll('img[loading="lazy"]')) {
-      if (image.getClientRects().length) image.loading = 'eager';
-    }
-    await Promise.all([...document.images].filter(image => image.getClientRects().length)
-      .map(image => image.decode().catch(() => {})));
-  })()`);
+  await evaluate('scrollTo(0, 0)');
   await settleCapture();
   const geometry = await evaluate(`({width:innerWidth,height:innerHeight,
     scrollY,documentHeight:document.scrollingElement.scrollHeight})`);
@@ -410,16 +545,17 @@ async function expandedBackdrop() {
 }
 
 /**
- * Enlarges only the expanded scenario to include the entire scrollable modal.
+ * Enlarges the viewport to include the entire scrollable modal if needed.
  * @param {number} width Viewport width in CSS pixels.
  * @return {!Promise<number>} Actual capture viewport height.
  */
-async function fitFlightPlanner(width) {
+async function fitModal(width) {
   const required = await evaluate(`(()=>{
     const dialog = document.querySelector('#modal-root .dialog');
     return Math.ceil((dialog.scrollHeight + 12) / 0.94) + 32;
   })()`);
-  const height = Math.max(1100, required);
+  const height = Math.max(HEIGHT, required);
+  if (height > 20000) throw new Error('Modal exceeds maximum capture height');
   await command('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
   await evaluate(`document.querySelector('#modal-root .dialog').scrollTop = 0`);
   await settleCapture();
@@ -432,7 +568,7 @@ async function fitFlightPlanner(width) {
       rect.top >= 0 && rect.bottom <= innerHeight;
   })()`);
   if (!complete) {
-    throw new Error('Expanded flight modal is clipped or overflows');
+    throw new Error('Modal is clipped or overflows');
   }
   return height;
 }
@@ -489,6 +625,18 @@ async function checkModalInteractions(name) {
   if (!await evaluate(`Boolean(document.activeElement?.closest?.('#modal-root .dialog'))`))
     throw new Error(`${name}: Tab escaped modal focus trap`);
   await key('Escape', 'Escape', 27);
+  if (name === 'modal-shelf-edit' || name === 'modal-warehouse-photo') {
+    await until(`document.querySelector('#modal-root .warehouse-furniture-manager')`, 'restored furniture manager');
+    await key('Escape', 'Escape', 27);
+  }
+  if (name === 'modal-furniture-bulk-edit') {
+    await until(`document.querySelector('#modal-root .warehouse-furniture-bulk-manager')`, 'restored bulk furniture manager');
+    await key('Escape', 'Escape', 27);
+  }
+  if (name === 'modal-new-bottling') {
+    await until(`document.querySelector('#modal-root #new-bottle-choice-form')`, 'restored bottling chooser');
+    await key('Escape', 'Escape', 27);
+  }
   if (name === 'modal-flight-help') {
     await until(`document.querySelector('#modal-root [data-flight-name]')`, 'restored parent flight');
     const original = await evaluate(
@@ -526,6 +674,8 @@ async function checkModalInteractions(name) {
  * @return {!Promise<*>} Identifiers of the seeded collection and warehouse fixtures.
  */
 async function seedFixtures() {
+  const distillery = await requestJson(server.base, '/api/distilleries', 'POST', {name: 'Visual Islay Distillery', latitude: 55.76, longitude: -6.43});
+  if (distillery.status !== 201) throw new Error('Unable to seed distillery');
   const partial = await requestJson(server.base, '/api/bottlings', 'POST', {
     name: 'Designsystem Partially Filled',
     firstBottle: {inventoryNumber: '001230', status: 'closed'},
@@ -533,6 +683,10 @@ async function seedFixtures() {
   const full = await requestJson(server.base, '/api/bottlings', 'POST', {
     name: 'Designsystem Test Bottle',
     whiskyType: 'single_malt',
+    distilleryIds: [distillery.data.id],
+    subtitle: 'Visual reference release', tags: ['Favorit'],
+    coloured: false, chillFiltered: false, caskStrength: true, singleCask: true,
+    whiskybaseUrl: 'https://www.whiskybase.com/whiskies/whisky/12345', whiskybaseId: '12345',
     abv: 46,
     volumeMl: 700,
     description: 'Ein Beschreibungstext mit mehreren Zeilen.\nDie zweite Zeile.',
@@ -552,7 +706,8 @@ async function seedFixtures() {
     `/api/bottlings/${fullId}/tastings`,
     'POST',
     {
-      tastedOn: date, rating: 85, whiskyColor: 'amber',
+      title: 'Vergleichsverkostung', tastedOn: date, rating: 85, whiskyColor: 'amber',
+      flavorProfile: {woody: 6, smoky: 2, cereal: 3, fruity: 4, peaty: 5, floral: 2, medicinal: 1, winey: 2, feinty: 0, sulphury: 0},
       tastingNotes: {
         nose: 'Reife Früchte',
         palate: 'Vanille und Eiche',
@@ -561,7 +716,7 @@ async function seedFixtures() {
       ratingComment: 'Rund und harmonisch',
     }
   );
-  if (tasting.status !== 201) throw new Error('Unable to seed tasting');
+  if (tasting.status !== 201) throw new Error('Unable to seed tasting: ' + JSON.stringify(tasting.data));
   const long = await requestJson(server.base, '/api/bottlings', 'POST', {
     name: 'A very long single malt whisky title with numerous words, exceptional descriptors and a deliberately overflowing-looking name to test responsive line breaks in every interface language',
     description: 'An extended description that must not produce horizontal overflow. '.repeat(12),
@@ -569,6 +724,7 @@ async function seedFixtures() {
   });
   if (long.status !== 201) throw new Error('Unable to seed long-title fixture');
   return {
+    bottleId: full.data.bottle.id,
     partialId: partial.data.bottling.id,
     fullId,
     tastingId: tasting.data.id,
@@ -592,6 +748,83 @@ async function seedCollectionFilters() {
     tastedOn: date, rating: 85, flavorProfile: {woody: 4, smoky: 7, cereal: 3, peaty: 5, fruity: 6, floral: 2, medicinal: 1, winey: 2, feinty: 0, sulphury: 0},
   });
   if (tasting.status !== 201) throw new Error('Unable to seed collection filter tasting');
+}
+
+/**
+ * Seeds representative photos, a saved view, tasting flights and an occupied
+ * warehouse. All writes use the target application's ordinary test API.
+ * @param {!Object} fixture Existing collection identifiers.
+ * @return {Promise<void>} Completion of the richer fixture setup.
+ */
+async function seedAdditionalFixtures(fixture) {
+  /**
+   * Creates or updates a fixture, failing explicitly on an unexpected response.
+   * @param {string} endpoint API path.
+   * @param {string} method HTTP method.
+   * @param {!Object} body Test fixture data.
+   * @param {number=} status Expected successful status.
+   * @return {Promise<*>} Actual API payload.
+   */
+  async function seed(endpoint, method, body, status = 201) {
+    const result = await requestJson(server.base, endpoint, method, body);
+    if (result.status !== status) throw new Error(`Visual fixture ${endpoint}: ${result.status} ${JSON.stringify(result.data)}`);
+    return result.data;
+  }
+  const photo = 'data:image/png;base64,' + readFileSync(new URL('../tests/fixtures/photo-import-reference.png', import.meta.url)).toString('base64');
+  await seed(`/api/bottles/${fixture.bottleId}/photos`, 'POST', {image: photo});
+  await seed(`/api/bottles/${fixture.bottleId}/files`, 'POST', {filename: 'Beleg.png', data: photo});
+  const external = await seed('/api/external-tastings', 'POST', {bottling: {name: 'External reference whisky', abv: 48}, tastedOn: date, rating: 88});
+  fixture.externalId = external.id;
+  const flight = await seed('/api/tasting-flights', 'POST', {name: 'Islay Vergleich', date, notes: 'Zwei Verkostungen'});
+  fixture.flightId = flight.id;
+  await seed(`/api/tasting-flights/${flight.id}/tastings`, 'PUT', {tastingIds: [fixture.tastingId, external.id]}, 200);
+  const planned = await seed('/api/tasting-flights', 'POST', {name: 'Geplanter Flight', date, phase: 'planned', planItems: [{bottlingId: fixture.fullId, bottleId: fixture.bottleId, reason: 'manual'}]});
+  fixture.plannedId = planned.id;
+  const room = await seed('/api/warehouse/rooms', 'POST', {name: 'Testlager', width: 4, height: 3});
+  fixture.roomId = room.id;
+  await seed('/api/warehouse/rooms', 'POST', {name: 'Zweites Lager', width: 3, height: 3});
+  const furniture = await seed(`/api/warehouse/rooms/${room.id}/furniture`, 'POST', {name: 'Testregal', type: 'regal', x: .2, y: .2, width: 1.2, depth: .5, rotation: 0, elevation: 0, itemHeight: 1.8});
+  fixture.furnitureId = furniture.id;
+  await seed(`/api/warehouse/furniture/${furniture.id}/photos`, 'POST', {image: photo});
+  const shelf = await seed(`/api/warehouse/furniture/${furniture.id}/shelves`, 'POST', {name: 'Fach 1', capacity: 5});
+  fixture.shelfId = shelf.id;
+  await seed(`/api/warehouse/bottles/${fixture.bottleId}`, 'PUT', {shelfId: shelf.id}, 200);
+  const backup = await fetch(server.base + '/api/backups', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Backup-Admin-Token': backupToken}, body: JSON.stringify({name: 'Testbackup', provider: 'local', format: 'zip', targetPath: 'usb/sammlung', enabled: true, schedule: {frequency: 'daily', hour: 3, minute: 15, weekday: 1}, retention: {daily: 7, weekly: 4, monthly: 12}})});
+  if (backup.status !== 201) throw new Error(`Visual backup fixture: ${backup.status}`);
+  await seed('/api/settings/saved-views', 'PUT', {views: [{id: 'visual-view', name: 'Testansicht', filters: {search: '', status: 'all', completion: 'all', distillery: 'all', rating: 'all', volumeType: 'all', profileMissing: false}, display: {sort: 'name', view: 'cards', mode: 'bottlings', columns: {bottlings: [], bottles: []}}}]}, 200);
+}
+
+/**
+ * Initializes real, isolated server sessions for the authenticated visual states.
+ * The test bridge supplies the cookie only to the same test server; the browser
+ * document remains the existing about:blank isolation environment.
+ * @return {Promise<Record<string, string>>} Session cookies by fixture role.
+ */
+async function seedAuthSessions() {
+  /**
+   * Runs an authentication fixture request and returns its response and cookie.
+   * @param {string} endpoint API path.
+   * @param {string} method HTTP verb.
+   * @param {!Object} data Fixture credentials or setting.
+   * @param {string=} cookie Existing fixture session.
+   * @return {Promise<{cookie: string, data: *}>} Successful response.
+   */
+  async function auth(endpoint, method, data, cookie = '') {
+    const response = await fetch(server.base + endpoint, {method, headers: {'Content-Type': 'application/json', Cookie: cookie}, body: JSON.stringify(data)});
+    const result = await response.json();
+    if (!response.ok) throw new Error(`Visual auth fixture ${endpoint}: ${response.status}`);
+    return {cookie: response.headers.get('set-cookie')?.split(';')[0] || cookie, data: result};
+  }
+  const initial = await auth('/api/auth/login', 'POST', {username: 'admin', password: server.initialPassword});
+  const admin = await auth('/api/auth/password', 'POST', {currentPassword: server.initialPassword, newPassword: 'Visual-Admin-2026!'}, initial.cookie);
+  const temp = 'Visual-Temporary-2026!';
+  await auth('/api/auth/users', 'POST', {username: 'collector', password: temp}, admin.cookie);
+  await auth('/api/auth/users', 'POST', {username: 'new-collector', password: temp}, admin.cookie);
+  const firstUser = await auth('/api/auth/login', 'POST', {username: 'collector', password: temp});
+  const user = await auth('/api/auth/password', 'POST', {currentPassword: temp, newPassword: 'Visual-Collector-2026!'}, firstUser.cookie);
+  const temporary = await auth('/api/auth/login', 'POST', {username: 'new-collector', password: temp});
+  await auth('/api/auth/config', 'PATCH', {required: true}, admin.cookie);
+  return {anonymous: '', admin: admin.cookie, user: user.cookie, temporary: temporary.cookie};
 }
 
 /**
@@ -675,86 +908,95 @@ try {
       description: 'Explicitly approved design-system baseline. Do not rewrite in CI.',
       source: 'corrected Phase-5 UI baseline', browser: browserVersion,
       snapshotClock, timezone: 'Europe/Berlin', locale: 'de-DE',
-      dimensions: {widths, collectionFilterWidths, height: 1100, scale: 1}, themes,
-      scenarios: scenarios.filter(([, , , side]) => scenarioApplies(side, comparisonBase)).map(([id]) => id),
+      dimensions: {widths, height: HEIGHT, scale: 1}, themes,
+      scenarios: scenariosForSide(comparisonBase, unavailableBaseFeatures).map(({name}) => name),
+      captureIds: plannedIds(),
       note: 'Arial/sans-serif fallback, animation/transition and caret suppression only during capture',
     }, null, 2) + '\n');
   }
-  let fixture;
-  for (const [name, defaultRoute, selector, side] of scenarios) {
-    // Capture the genuinely empty collection before inserting deterministic
-    // bottles.
-    if (name === 'bottling-partial') fixture = await seedFixtures();
-    if (name === 'collection-filters-closed') await seedCollectionFilters();
-    if (!scenarioApplies(side, comparisonBase)) continue;
-    const collectionFilterScenario = name.startsWith('collection-filters-');
-    const routes = fixture ? {
-      'bottling-partial': `/?bottling=${fixture.partialId}`,
-      'bottling-full': `/?bottling=${fixture.fullId}`,
-      'tasting-readonly': `/?bottling=${fixture.fullId}&tasting=${fixture.tastingId}`,
-      'modal-edit': `/?bottling=${fixture.fullId}`,
-      'modal-confirm': `/?bottling=${fixture.fullId}`,
-      'bottling-long': `/?bottling=${fixture.longId}`,
-    } : {};
-    const route = routes[name] || defaultRoute;
-    const action = name === 'modal-new' ? ['header [data-act="new"]']
-      : name === 'modal-edit' ? ['[data-act="edit-bottling"]']
-        : name === 'modal-confirm' ? ['[data-act="delete-bottling"]']
-          : ['modal-flight', 'modal-flight-expanded'].includes(name) ?
-            ['.tasting-flight-home [data-act="flight-plan-new"]']
-            : name === 'modal-flight-help' ? [
-              '.tasting-flight-home [data-act="flight-plan-new"]',
-              '#modal-root [data-act="flight-plan-help"]',
-            ]
-              : null;
-    try {
-      await render(route, selector, action, name);
-      if (name === 'modal-flight-expanded') await expandFlightPlanner();
-      if (collectionFilterScenario) await configureCollectionFilters(name);
+  let fixture = {};
+  let sessions;
+  let debugServerStarted = false;
+  for (const scenario of plannedScenarios()) {
+    if (scenario.debug && !debugServerStarted) {
+      await startDebugVisualServer();
+      debugServerStarted = true;
     }
-    catch (error) {
+    const {name, ready, actions} = scenario;
+    if (name === 'bottling-partial' || (tableOnly && !fixture.fullId)) {
+      fixture = await seedFixtures();
+      await seedCollectionFilters();
+      await seedAdditionalFixtures(fixture);
+    }
+    if (scenario.session && !sessions) {
+      sessions = await seedAuthSessions();
+      if (comparisonBase && !await supportsAuthRoleChange(server.base, sessions.admin)) {
+        unavailableBaseFeatures.push('auth-user-role');
+        console.log('Visual base does not implement account role changes; modal-auth-role is new in the candidate.');
+      }
+    }
+    if (!plannedScenarios().includes(scenario)) continue;
+    connectionFailure = name === 'connection-failed';
+    sessionCookie = scenario.session ? sessions[scenario.session] : '';
+    const route = scenario.route.replace(/\{(\w+)\}/g, (_, key) => {
+      if (!fixture[key]) throw new Error(`Missing visual fixture ${key}`);
+      return encodeURIComponent(fixture[key]);
+    });
+    const collectionFilterScenario = name.startsWith('collection-filters-');
+    const modalScenario = name.startsWith('modal-');
+    const menuScenario = name.startsWith('menu-');
+    try {
+      await render(route, ready, actions, name);
+      if (name === 'modal-flight-expanded') await expandFlightPlanner();
+    } catch (error) {
       problems.push(`${name}: ${error.message}`);
       console.error('FAIL', name, error.message); continue;
     }
-    for (const width of collectionFilterScenario ? collectionFilterWidths : widths) {
-      await command('Emulation.setDeviceMetricsOverride', {width, height: 1100, deviceScaleFactor: 1, mobile: false});
-      for (const theme of themes) {
-        const id = `${name}__${width}__${theme}`;
-        try {
-          await evaluate(`document.documentElement.dataset.theme=${JSON.stringify(theme)};document.documentElement.style.colorScheme=${JSON.stringify(theme)}`);
-          // Let viewport and theme changes reach the renderer before capture.
-          await settleCapture();
-          if (collectionFilterScenario) {
-            await checkCollectionFilterLayout();
+    for (const [width, theme] of captureMatrix(scenario)) {
+      const id = `${name}__${width}__${theme}`;
+      try {
+        await command('Emulation.setDeviceMetricsOverride', {width, height: HEIGHT, deviceScaleFactor: 1, mobile: false});
+        await evaluate(`document.documentElement.dataset.theme=${JSON.stringify(theme)};document.documentElement.style.colorScheme=${JSON.stringify(theme)}`);
+        if (scenario.debug) await evaluate('globalThis.__wcmVisualDebugToolbar.refresh()');
+        await settleCapture();
+        await until(visibleElement(ready), ready);
+        if (scenario.debug && !await evaluate(`(()=>{const r=document.querySelector('#wcm-debug').getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.top>=0&&Math.abs(r.bottom-innerHeight)<=1;})()`)) throw new Error('Debug toolbar does not fit the viewport');
+        if (collectionFilterScenario) await checkCollectionFilterLayout();
+        if (name === 'warehouse') {
+            await until(`[...document.querySelectorAll('.warehouse-room-preview')].every(el => el.dataset.previewState === 'ready')`, 'rendered 3D room previews');
           }
-          let captureHeight = 1100;
-          if (name === 'modal-flight-expanded') {
-            captureHeight = await fitFlightPlanner(width);
+        let captureHeight = HEIGHT;
+        if (modalScenario) captureHeight = await fitModal(width);
+        if (menuScenario) {
+            await evaluate(`(${visibleElement(ready)}).scrollIntoView({block:'nearest',inline:'nearest'})`);
+            await settleCapture();
           }
-          const fullPage = !name.startsWith('modal-') ? await fullPageGeometry(width) : null;
-          if (fullPage) captureHeight = fullPage.captureHeight;
-          const currentGeometry = JSON.parse(await evaluate(geometryExpression()));
-          if (fullPage) Object.assign(currentGeometry, fullPage);
-          if (name === 'modal-flight-expanded') {
-            currentGeometry.captureHeight = captureHeight;
-          }
-          const backdrop = name === 'modal-flight-expanded' ? await expandedBackdrop() : null;
-          const image = Buffer.from(
+        await settleCaptureImages();
+        if (tableScenarios.includes(name)) await checkCollectionTablePhotos();
+        const fullPage = !modalScenario && !menuScenario ? await fullPageGeometry(width) : null;
+        if (fullPage) captureHeight = fullPage.captureHeight;
+        const currentGeometry = JSON.parse(await evaluate(geometryExpression()));
+        if (fullPage) Object.assign(currentGeometry, fullPage);
+        if (modalScenario) currentGeometry.captureHeight = captureHeight;
+        if (menuScenario) currentGeometry.captureHeight = HEIGHT;
+        const backdrop = name === 'modal-flight-expanded' ? await expandedBackdrop() : null;
+        const image = Buffer.from(
             (await command('Page.captureScreenshot', {
               format: 'png', captureBeyondViewport: Boolean(fullPage),
               ...(fullPage ? {clip: {x: 0, y: 0, width, height: captureHeight, scale: 1}} : {}),
             })).data,
             'base64'
           );
-          if (image.readUInt32BE(16) !== width || image.readUInt32BE(20) !== captureHeight) {
+        if (!await evaluate(imagesSettled)) throw new Error('Image loading state changed during capture');
+        if (image.readUInt32BE(16) !== width || image.readUInt32BE(20) !== captureHeight) {
             throw new Error('Screenshot dimensions do not cover the requested capture area');
           }
-          if (fullPage) {
+        if (fullPage) {
             const stable = await evaluate(`innerWidth === ${width} && innerHeight === 1100 &&
               scrollY === 0 && document.scrollingElement.scrollHeight === ${fullPage.documentHeight}`);
             if (!stable) throw new Error('Document geometry changed during full-page capture');
           }
-          if (backdrop) {
+        if (backdrop) {
             try {assertModalBackdrop(image, width, captureHeight, backdrop.dialog, backdrop.maximum);}
             catch (error) {
               const invalidDir = path.join(ARTIFACTS, 'invalid');
@@ -763,9 +1005,9 @@ try {
               throw error;
             }
           }
-          const reference = path.join(BASELINES, `${id}.png`);
-          const referenceGeometry = path.join(BASELINES, `${id}.json`);
-          if (capture) {
+        const reference = path.join(BASELINES, `${id}.png`);
+        const referenceGeometry = path.join(BASELINES, `${id}.json`);
+        if (capture) {
             writeFileSync(path.join(CAPTURES, `${id}.png`), image);
             writeFileSync(path.join(CAPTURES, `${id}.json`), JSON.stringify(currentGeometry) + '\n');
             if (!Number.isFinite(currentGeometry.overflow) || currentGeometry.overflow > 1) {
@@ -812,18 +1054,11 @@ try {
               status: assessment.status,
             });
           }
-        } catch (error) {
-          problems.push(`${id}: ${error.message}`); console.error('FAIL', id, error.stack);
-        }
+      } catch (error) {
+        problems.push(`${id}: ${error.message}`); console.error('FAIL', id, error.stack);
       }
     }
-    if (name === 'modal-flight-expanded') {
-      await command('Emulation.setDeviceMetricsOverride',
-        {
-          width: widths.at(-1), height: 1100, deviceScaleFactor: 1,
-          mobile: false,
-        });
-    }
+    if (modalScenario) await command('Emulation.setDeviceMetricsOverride', {width: 1440, height: HEIGHT, deviceScaleFactor: 1, mobile: false});
     try {await checkModalInteractions(name);} catch (error) {
       problems.push(`${name} interaction: ${error.message}`); console.error('FAIL', name, error.message);
     }
@@ -832,6 +1067,11 @@ try {
 } catch (error) {
   problems.push(`fatal: ${error.stack || error.message}`);
 } finally {
+  if (capture) {
+    const actual = new Set(results.map(result => result.id));
+    const missing = plannedIds().filter(id => !actual.has(id));
+    if (missing.length) problems.push(`Missing planned captures: ${missing.join(', ')}`);
+  }
   socket?.close(); browser?.kill(); await server?.stop();
   await pause(100);
   rmSync(scratch, {recursive: true, force: true});
@@ -846,7 +1086,8 @@ try {
     timezone: 'Europe/Berlin',
     locale: 'de-DE',
     viewportWidths: widths,
-    collectionFilterWidths,
+    expectedIds: plannedIds(),
+    unavailableBaseFeatures,
     themes,
     interactionChecks,
     total: results.length,
@@ -869,12 +1110,12 @@ if (process.env.GITHUB_STEP_SUMMARY && !capture) {
 if (capture) {
   console.log(`Designsystem visual: ${results.length} fresh captures, ` +
     `${problems.length} blocking issues; no local baseline comparison. ` +
-    'Report: test-artifacts/designsystem-visual/report.json');
+    `Report: ${path.relative(ROOT, ARTIFACTS)}/report.json`);
 } else {
   console.log(`Designsystem visual: ${results.length} captures, ` + `${problems.length} blocking issues, ` +
     `${results.filter(r => r.pixelChanged).length} pixel differences (${pixels} mode), ` +
     `${results.filter(r => r.diffSaved).length} diagnostic diffs saved. ` +
-    'Report: test-artifacts/designsystem-visual/report.json');
+    `Report: ${path.relative(ROOT, ARTIFACTS)}/report.json`);
 }
 if (problems.length) {
   for (const problem of problems) console.error(`FAIL ${problem}`); process.exitCode = 1;

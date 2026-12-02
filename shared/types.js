@@ -80,6 +80,10 @@
  * @property {string|null} [brand]
  * @property {string} [bottler]
  * @property {boolean} [compositionComplete]
+ * @property {boolean|null} [coloured] Unknown when null or absent.
+ * @property {boolean|null} [chillFiltered] Unknown when null or absent.
+ * @property {boolean|null} [caskStrength] Unknown when null or absent.
+ * @property {boolean|null} [singleCask] Unknown when null or absent.
  * @property {number|null} [ageYears]
  * @property {number|null} [abv]
  * @property {number|null} [volumeMl] Optional nominal size stated for the

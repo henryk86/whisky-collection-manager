@@ -6,6 +6,7 @@ import {query} from './dom.js';
 import {actionButton} from './buttons.js';
 import {modalFrame, modalFooter} from './modal-layout.js';
 import {loadTemplates} from './templates.js';
+import {acquireInert} from './inert-lock.js';
 
 const renderTemplate = await loadTemplates('dialogs/modal.html');
 
@@ -26,10 +27,10 @@ export function createModal({state, onClose, mountContent = replaceContent}) {
   let pendingChoice = null;
   let scrollLock = null;
   let originFocus = null;
-  let pageSiblings = [];
+  let releaseSiblings = [];
   /**
    * Freezes page scrolling and marks the siblings of the modal host inert while
-   * saving their previous states.
+   * acquiring independent interaction locks.
    *
    * @param {?Element} host Container that holds the active modal.
    */
@@ -50,20 +51,19 @@ export function createModal({state, onClose, mountContent = replaceContent}) {
     html.style.overflowY = 'scroll';
     html.style.overscrollBehavior = 'none';
     // Keep application content out of the keyboard and accessibility tree.
-    pageSiblings = [...(host?.parentElement?.children || [])].filter(element => element !== host).map((/** @type {HTMLElement} */ element) => ({element, wasInert: element.inert}));
-    for (const {element} of pageSiblings) /** @type {HTMLElement} */ (element).inert = true;
+    releaseSiblings = [...(host?.parentElement?.children || [])].filter(element => element !== host).map(element => acquireInert(/** @type {HTMLElement} */ (element)));
   }
 
   /**
-   * Restores the original page styles, inert flags and scroll position after
+   * Releases dialog-owned interaction locks and restores page styles and scroll after
    * the final dialog closes.
    */
   function unlockBackground() {
     if (!scrollLock || typeof document === 'undefined') return;
     const {top, bodyCss, htmlCss} = scrollLock;
     scrollLock = null;
-    for (const {element, wasInert} of pageSiblings) element.inert = wasInert;
-    pageSiblings = [];
+    for (const release of releaseSiblings) release();
+    releaseSiblings = [];
     if (bodyCss === null) document.body.removeAttribute('style'); else document.body.setAttribute('style', bodyCss);
     if (htmlCss === null) document.documentElement.removeAttribute('style'); else document.documentElement.setAttribute('style', htmlCss);
     if (typeof window !== 'undefined' && typeof window.scrollTo === 'function')

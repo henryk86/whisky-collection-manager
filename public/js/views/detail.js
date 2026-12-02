@@ -55,7 +55,7 @@ const factLabel = label => FACT_KEYS[label] ? t(FACT_KEYS[label]) : label;
 import {
   editIcon, deleteIcon, arrowDownIcon, locationIcon, newBottlingIcon,
   addActionLabel, closeIcon, arrowLeftIcon, arrowRightIcon, gripIcon,
-  sparkleIcon, successIcon, minusIcon, tagIcon, externalLinkIcon
+  sparkleIcon, successIcon, minusIcon, tagIcon, externalLinkIcon, bottlingCharacteristicIcons
 } from '../ui/action-icons.js';
 import {glencairnRatingSymbol} from '../ui/glencairn-icon.js';
 import {flavorChart} from '../ui/flavor-profile.js';
@@ -110,7 +110,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
       return;
     }
     const {bottling, latest, tastingCount, tastingNotes, physicalBottles, bottleRows, ratingFills, radar, cover,
-      facts, originLabel, relatedDistilleries, statusText, description, whiskybaseUrl} = model;
+      facts, characteristics, originLabel, relatedDistilleries, statusText, description, whiskybaseUrl} = model;
     const complete = bottling.completionStatus === 'complete';
     const tastingRadar = radar ? flavorChart(radar, {compact: true}) : '';
     const list = composeMarkup(bottleRows.map(({entry, entryPhotos, firstPhoto, storageShelfId, storageName, highlighted}) => {
@@ -363,7 +363,10 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
             headingTitle: headingTitle({title: t('detail.fields.comment')}),
             description: description,
           }) : '',
-          directTagList(bottling.tags || [], false, {outlined: true})
+          directTagList(bottling.tags || [], false, {
+            outlined: true,
+            systemTags: characteristics.map(({key, label}) => ({key, name: label, icon: bottlingCharacteristicIcons[key]})),
+          })
         ),
       }),
       latest: latest ? '' : ' is-empty',

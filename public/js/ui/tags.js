@@ -10,18 +10,35 @@ import {collectionTags, normalizeTagName, normalizeTags, tagKey, TAG_LIMIT} from
 const renderTemplate = await loadTemplates('components/tags.html');
 
 /**
+ * Derived, read-only labels; never part of the persisted tag catalog.
+ * @typedef {{key: string, name: string, icon: import('./render-plan.js').RenderPlan}} SystemTag
+ */
+
+/**
+ * Visual options for a tag row. System tags precede all user-defined labels.
+ * @typedef {{outlined?: boolean, systemTags?: SystemTag[]}} TagListOptions
+ */
+
+/**
  * Renders non-interactive tags with origin information and an optional compact limit.
  * @param {Array<{name:string,bottling:boolean,bottle:boolean}>} tags Display labels and their origins.
  * @param {number=} limit Maximum visible labels; the remainder gets a count and tooltip.
- * @param {{outlined?: boolean}=} options Visual treatment independent of the compact card layout.
+ * @param {TagListOptions=} options Visual treatment and optional derived labels.
  * @return {import('./render-plan.js').RenderPlan|string} Tag row, or no content for an empty list.
  */
-export function tagList(tags, limit = Infinity, {outlined = false} = {}) {
-  if (!tags.length) return '';
-  const items = tags.slice(0, limit).map(tag => {
+export function tagList(tags, limit = Infinity, {outlined = false, systemTags = []} = {}) {
+  if (!tags.length && !systemTags.length) return '';
+  const items = systemTags.map(tag => renderTemplate('tagChip', {
+    name: tag.name, icon: tag.icon, accessibleName: tag.name,
+    className: 'tag-chip tag-chip-system', attributes: {'data-system-tag': tag.key},
+  }));
+  items.push(...tags.slice(0, limit).map(tag => {
     const origin = t(tag.bottling && tag.bottle ? 'tags.both' : tag.bottling ? 'tags.bottling' : 'tags.bottle');
-    return renderTemplate('tagChip', {name: tag.name, icon: tag.bottle ? composeMarkup(tag.bottling ? bottlingTagIcon : '', bottleTagIcon) : bottlingTagIcon, accessibleName: `${tag.name} (${origin})`});
-  });
+    return renderTemplate('tagChip', {
+      name: tag.name, icon: tag.bottle ? composeMarkup(tag.bottling ? bottlingTagIcon : '', bottleTagIcon) : bottlingTagIcon,
+      accessibleName: `${tag.name} (${origin})`, className: 'tag-chip', attributes: {},
+    });
+  }));
   if (tags.length > limit) items.push(renderTemplate('tagOverflow', {
     count: t('tags.more', {count: tags.length - limit}), names: tags.slice(limit).map(tag => tag.name).join(', '),
   }));
@@ -33,7 +50,7 @@ export function tagList(tags, limit = Infinity, {outlined = false} = {}) {
  * Builds direct tags without inheriting labels from another inventory level.
  * @param {string[]} names Stored labels.
  * @param {boolean} physical True when these labels belong to a physical bottle.
- * @param {{outlined?: boolean}=} options Visual treatment for direct labels.
+ * @param {TagListOptions=} options Visual treatment and optional derived labels.
  * @return {import('./render-plan.js').RenderPlan|string} Direct labels at the selected level.
  */
 export function directTagList(names, physical, options = {}) {

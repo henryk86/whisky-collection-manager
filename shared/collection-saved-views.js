@@ -1,3 +1,4 @@
+import {BOTTLING_PROPERTIES} from './bottling-properties.js';
 import {FLAVOR_AXES} from './flavor-profile.js';
 import {normalizeTags} from './collection-tags.js';
 
@@ -5,7 +6,7 @@ import {normalizeTags} from './collection-tags.js';
 /**
  * Collection filter and display state stored by a saved view.
  * @typedef {Object} SavedViewConfig
- * @property {{search: string, status: string, completion: string, distillery: string, rating: string, volumeType: string, flavorCriteria: FlavorCriterion[], profileMissing: boolean, profilePresent?: boolean, tags?: string[], tagMatch?: string, tagScope?: string, tagsMissing?: boolean}} filters
+ * @property {{search: string, status: string, completion: string, distillery: string, rating: string, volumeType: string, flavorCriteria: FlavorCriterion[], profileMissing: boolean, profilePresent?: boolean, tags?: string[], tagMatch?: string, tagScope?: string, tagsMissing?: boolean, properties?: Record<string, string>}} filters
  * @property {{sort: string, view: 'cards'|'table', mode: 'bottlings'|'bottles', columns: {bottlings: string[], bottles: string[]}}} display
  */
 /** @typedef {SavedViewConfig & {id: string, name: string}} SavedView */
@@ -18,6 +19,7 @@ export const VIEW_FILTER_KEYS = Object.freeze([
   'distillery',
   'rating',
   'volumeType',
+  'properties',
   'flavorCriteria',
   'profileMissing',
   'profilePresent',
@@ -75,6 +77,8 @@ export function normalizeSavedViews(input) {
       'rating', 'volumeType']) {
       if (typeof f[key] !== 'string' || f[key].length > 300) throw new Error('Invalid saved filter');
     }
+    if (f.properties !== undefined && (!f.properties || typeof f.properties !== 'object' || Array.isArray(f.properties) ||
+      Object.entries(f.properties).some(([key, value]) => !BOTTLING_PROPERTIES.includes(key) || !['all', 'true', 'false', 'unknown'].includes(String(value)) || typeof value !== 'string'))) throw new Error('Invalid bottling property filter');
     if (typeof f.profileMissing !== 'boolean' || (f.profilePresent !== undefined && typeof f.profilePresent !== 'boolean') ||
       (f.profileMissing && f.profilePresent)) throw new Error('Invalid profile filter');
     if ((f.tagMatch !== undefined && !['all', 'any'].includes(f.tagMatch)) ||
@@ -82,6 +86,10 @@ export function normalizeSavedViews(input) {
         (f.tagsMissing !== undefined && typeof f.tagsMissing !== 'boolean') ||
         (f.tagsMissing && f.tags?.length)) throw Error('Invalid tag filter');
     const tags = f.tags === undefined ? {} : {tags: normalizeTags(f.tags)};
+    const properties = Object.fromEntries(BOTTLING_PROPERTIES.filter(key => f.properties?.[key] && f.properties[key] !== 'all').map(key => [key, f.properties[key]]));
+    const filters = {...f};
+    delete filters.properties;
+    if (Object.keys(properties).length) filters.properties = properties;
     if (typeof d.sort !== 'string' || d.sort.length > 80 || !['cards', 'table'].includes(d.view) ||
       !['bottlings', 'bottles'].includes(d.mode) || !d.columns ||
       typeof d.columns !== 'object' || Array.isArray(d.columns) ||
@@ -93,7 +101,7 @@ export function normalizeSavedViews(input) {
       id: item.id,
       name: item.name.trim(),
       filters: {
-        ...f, ...tags, flavorCriteria: normalizeFlavorCriteria(f.flavorCriteria),
+        ...filters, ...tags, flavorCriteria: normalizeFlavorCriteria(f.flavorCriteria),
       },
       display: {
         ...d,

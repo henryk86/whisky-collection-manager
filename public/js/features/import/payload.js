@@ -1,3 +1,4 @@
+import {BOTTLING_PROPERTIES, validBottlingProperty} from '../../../../shared/bottling-properties.js';
 import {t} from '../../i18n/index.js';
 import {normalizeBottlingReferences} from '../../domain/bottling-references.js';
 
@@ -20,6 +21,7 @@ const IMPORT_FIELDS = Object.freeze([
   'releaseYear',
   'caskType',
   'caskNumber',
+  ...BOTTLING_PROPERTIES,
   'limitedEditionCount',
   'region',
   'country',
@@ -46,9 +48,12 @@ export function normalizeImportPayload(data) {
     throw Error(t('imports.errors.invalidPayload'));
   }
   const referenceId = data.referenceId?.trim() || null;
+  for (const key of BOTTLING_PROPERTIES) {
+    if (!validBottlingProperty(data.fields[key])) throw Error(t('api.errors.invalidBottlingProperty'));
+  }
   const allowed = new Set(IMPORT_FIELDS);
   const fields = Object.fromEntries(Object.entries(normalizeBottlingReferences(data.fields)).filter(([key, value]) =>
-    allowed.has(key) && (value === null || typeof value === 'string' || typeof value === 'number')));
+    allowed.has(key) && (value === null || typeof value === 'string' || typeof value === 'number' || (BOTTLING_PROPERTIES.includes(key) && typeof value === 'boolean'))));
   const token = data.imageToken;
   if (token != null && (typeof token !== 'string' || !/^[a-f0-9-]{36}$/i.test(token))) {
     throw Error(t('imports.errors.invalidImageToken'));

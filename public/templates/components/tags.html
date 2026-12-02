@@ -4,7 +4,8 @@
 
 <!-- wcm-template:tagChip -->
 <span
-  class="tag-chip"
+  class="{{attr:className}}"
+  {{attrs:attributes}}
   title="{{attr:accessibleName}}"
   role="group"
   aria-label="{{attr:accessibleName}}">{{content:icon}}<span class="tag-name">{{text:name}}</span></span>

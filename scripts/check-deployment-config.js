@@ -111,6 +111,8 @@ export function verifyDeploymentConfiguration(read = name =>
     check(ignored.includes(ignoredPath), `local private data must be ignored: ${ignoredPath}`);
 
   requireText(docker, 'npm ci --omit=dev', 'production dependencies must be locked');
+  requireText(docker, '--cache /tmp/wcm-npm-cache', 'npm build cache must remain isolated');
+  requireText(docker, '&& rm -rf /tmp/wcm-npm-cache', 'npm build cache and logs must be removed');
   requireText(docker, 'restic rclone openssh-client', 'backup tools must be installed in the same container');
   requireText(
     docker,
@@ -139,10 +141,11 @@ export function verifyDeploymentConfiguration(read = name =>
   }
   requireText(browserImage, 'workflow_call:', 'image resolution must be shared by browser workflows');
   requireText(browserImage, 'node scripts/playwright-image.js', 'image resolution must use the lockfile resolver');
-  requireText(checkWorkflow, 'engine: [chromium, webkit]', 'PR CI must cover both browser engines');
+  requireText(checkWorkflow, 'engine: [chromium, webkit, firefox]', 'PR CI must cover Chromium, WebKit and targeted Firefox tests');
   requireText(checkWorkflow, 'node --test tests/browser/performance-startup.test.js', 'PR CI must execute WebKit performance contracts');
   requireText(checkWorkflow, 'run: npm run test:browser\n', 'PR CI must execute the full Chromium suite');
   requireText(checkWorkflow, 'run: npm run test:browser:webkit\n', 'PR CI must execute functional WebKit scenarios');
+  requireText(checkWorkflow, 'run: node --test tests/browser/photo-viewer-zoom.test.js', 'PR CI must execute the Firefox photo zoom regression tests');
   const requiredStatus = checkWorkflow.split('  test:\n')[1]?.split('  windows-persistence:')[0] || '';
   requireText(requiredStatus, 'needs: [checks, browser-tests, windows-persistence]', 'required status must depend on general, browser and Windows checks');
   requireText(requiredStatus, 'WINDOWS_RESULT: ${{ needs.windows-persistence.result }}', 'required status must consume the actual Windows job result');
@@ -206,7 +209,6 @@ export function verifyDeploymentConfiguration(read = name =>
     'verify-release-files.js',
     'node scripts/offline-bundle.js seal',
     'npm_config_offline=true',
-    '--network none',
     'docker image save --platform "$platform"',
     'docker load',
     'docker/build-push-action@v7',
@@ -228,6 +230,11 @@ export function verifyDeploymentConfiguration(read = name =>
     'ssh -V',
   ])
     requireText(release, command, `release pipeline must include ${command}`);
+  const offlineJob = release.split('  docker-offline:\n')[1]?.split('  publish:')[0] || '';
+  requireText(offlineJob, '--network none', 'offline Docker archive validation must run without network');
+  const dockerJob = release.split('  docker:\n')[1]?.split('  docker-offline:')[0] || '';
+  requireText(dockerJob, 'node scripts/docker-image-report.js', 'release must report per-platform compressed image sizes');
+  requireText(dockerJob, 'DIGEST: ${{ steps.build.outputs.digest }}', 'size reporting must use the exact built image digest');
   noText(release, 'docker/backup-worker.Dockerfile', 'only the unified image is published');
   check(!/branches: \[main, master\]/.test(release), 'release must not accept an unprotected master branch');
   check(!fs.existsSync(path.join(ROOT, '.github/workflows/docker-publish.yml')),

@@ -2,6 +2,14 @@ import {loadTemplates} from './templates.js';
 
 const renderTemplate = await loadTemplates('icons/action-icons.html');
 
+/** Release characteristic symbols shared by collection cards and detail tags. */
+export const bottlingCharacteristicIcons = Object.freeze({
+  coloured: renderTemplate('naturalColourIcon'),
+  chillFiltered: renderTemplate('nonChillFilteredIcon'),
+  caskStrength: renderTemplate('caskStrengthIcon'),
+  singleCask: renderTemplate('singleCaskIcon'),
+});
+
 /** Shared accessible action icons: the header and hero reuse the same SVGs. */
 export const newBottlingIcon = renderTemplate('newIcon');
 /**
@@ -87,6 +95,10 @@ export const collectionCardsIcon = uiSymbol(renderTemplate('collectionCardsIconR
  */
 export const helpCircleIcon = uiSymbol(renderTemplate('helpCircleIconCircle'));
 export const flightPlanIcon = uiSymbol(renderTemplate('flightPlanIconPath'));
+export const calendarIcon = uiSymbol(renderTemplate('calendarIconPath'));
+export const userIcon = uiSymbol(renderTemplate('userIconPath'));
+export const keyIcon = uiSymbol(renderTemplate('keyIconPath'));
+export const logoutIcon = uiSymbol(renderTemplate('logoutIconPath'));
 export const plusIcon = uiSymbol(renderTemplate('plusIconPath'));
 export const minusIcon = uiSymbol(renderTemplate('minusIconPath'));
 export const gripIcon = uiSymbol(renderTemplate('gripIconCircle'));

@@ -35,15 +35,16 @@ export function constrainPhotoPan(view, stage, image) {
  * @param {*} point Zoom anchor relative to the viewport in CSS pixels.
  * @param {*} stage Viewport width and height in CSS pixels.
  * @param {*} image Unscaled image width and height in CSS pixels.
+ * @param {*=} targetPoint New position of the zoom anchor (for a moving pinch midpoint).
  * @return {*} Constrained zoom and pan state retaining the specified interaction point where possible.
  */
-export function zoomPhotoAt(view, requestedZoom, point, stage, image) {
+export function zoomPhotoAt(view, requestedZoom, point, stage, image, targetPoint = point) {
   const zoom = clampPhotoZoom(requestedZoom);
   const ratio = zoom / view.zoom;
   return constrainPhotoPan({
     zoom,
-    x: point.x - stage.width / 2 - (point.x - stage.width / 2 - view.x) * ratio,
-    y: point.y - stage.height / 2 - (point.y - stage.height / 2 - view.y) * ratio,
+    x: targetPoint.x - stage.width / 2 - (point.x - stage.width / 2 - view.x) * ratio,
+    y: targetPoint.y - stage.height / 2 - (point.y - stage.height / 2 - view.y) * ratio,
   }, stage, image);
 }
 
@@ -53,11 +54,17 @@ export function zoomPhotoAt(view, requestedZoom, point, stage, image) {
  * @return {!Object} Image mounting, navigation and zoom operations.
  */
 export function createPhotoZoom() {
+  /** @type {?HTMLElement} */
   let stage = null;
+  /** @type {?HTMLImageElement} */
   let image = null;
   let view = {zoom: 1, x: 0, y: 0};
+  /** @type {Map<number, {x: number, y: number, type: string}>} */
   const pointers = new Map();
-  let lastPinchDistance = null;
+  /** @type {?AbortController} */
+  let listeners = null;
+  /** @type {?ResizeObserver} */
+  let resizeObserver = null;
 
   /**
    * Reads the viewport and unscaled image layout dimensions for pan constraints.
@@ -78,14 +85,14 @@ export function createPhotoZoom() {
     const {stage: area, image: picture} = dimensions();
     view = constrainPhotoPan(view, area, picture);
     image.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`;
-    stage.classList.toggle('is-zoomed', view.zoom > PHOTO_ZOOM_MIN);
+    updateCursor();
     const controls = stage.closest('.photo-lightbox')?.querySelector('.photo-lightbox-zoom');
     if (!controls) return;
     const value = controls.querySelector('[data-photo-zoom-level]');
     if (value) value.textContent = `${Math.round(view.zoom * 100)} %`;
-    const minus = controls.querySelector('[data-act="photo-zoom-out"]');
-    const plus = controls.querySelector('[data-act="photo-zoom-in"]');
-    const reset = controls.querySelector('[data-act="photo-zoom-reset"]');
+    const minus = /** @type {?HTMLButtonElement} */ (controls.querySelector('[data-act="photo-zoom-out"]'));
+    const plus = /** @type {?HTMLButtonElement} */ (controls.querySelector('[data-act="photo-zoom-in"]'));
+    const reset = /** @type {?HTMLButtonElement} */ (controls.querySelector('[data-act="photo-zoom-reset"]'));
     if (minus) minus.disabled = view.zoom <= PHOTO_ZOOM_MIN;
     if (plus) plus.disabled = view.zoom >= PHOTO_ZOOM_MAX;
     if (reset) reset.disabled = view.zoom <= PHOTO_ZOOM_MIN;
@@ -116,83 +123,145 @@ export function createPhotoZoom() {
   }
 
   /**
+   * Reflects the current tracked gesture rather than the browser's :active
+   * state, which may remain active after capture is interrupted.
+   */
+  function updateCursor() {
+    stage?.classList.toggle('is-zoomed', view.zoom > PHOTO_ZOOM_MIN);
+    stage?.classList.toggle('is-panning', view.zoom > PHOTO_ZOOM_MIN && pointers.size > 0);
+  }
+
+  /**
+   * Releases one tracked pointer, including a capture that is still active.
+   * @param {number} id Pointer identifier from the native pointer event.
+   */
+  function releasePointer(id) {
+    pointers.delete(id);
+    if (stage?.hasPointerCapture(id)) stage.releasePointerCapture(id);
+    updateCursor();
+  }
+
+  /** Releases every active pointer without modifying the current image view. */
+  function clearPointers() {
+    for (const id of [...pointers.keys()]) releasePointer(id);
+  }
+
+  /**
    * Resets zoom or multiplies the current zoom by the supplied factor.
-   *
-   * @param {*} direction Direction used for traversal or movement.
+   * @param {number} direction Zoom multiplier; zero resets the view and gesture.
    */
   function zoom(direction) {
-    if (direction === 0) zoomTo(1);
+    if (direction === 0) reset();
     else zoomTo(view.zoom * direction);
   }
 
-  /**
-   * Resets zoom, pan and tracked pointer gestures to the initial view.
-   */
+  /** Resets zoom, pan and tracked pointer gestures to the initial view. */
   function reset() {
+    clearPointers();
     view = {zoom: 1, x: 0, y: 0};
-    pointers.clear();
-    lastPinchDistance = null;
     render();
   }
 
+  /** Releases the old modal's listeners, observer and any captured pointers. */
+  function detach() {
+    clearPointers();
+    listeners?.abort();
+    resizeObserver?.disconnect();
+    listeners = null;
+    resizeObserver = null;
+    stage = null;
+    image = null;
+  }
+
   /**
-   * Registers the photo zoom state.
+   * Starts a primary-button drag or a touch gesture. Only two touch pointers
+   * can participate in a pinch; mouse and touch input never form a pinch pair.
+   * @param {!PointerEvent} event Native pointer-down event on the stage.
    */
+  function startPointer(event) {
+    if (event.button !== 0 || pointers.has(event.pointerId) || pointers.size >= 2) return;
+    if (pointers.size && (event.pointerType !== 'touch' || [...pointers.values()][0].type !== 'touch')) return;
+    // Capture does not cancel browser defaults. In particular a browser may
+    // otherwise start a selection or native drag and cancel the pointer stream.
+    event.preventDefault();
+    try {
+      stage.setPointerCapture(event.pointerId);
+    } catch (error) {
+      if (error?.name !== 'NotFoundError') throw error;
+      return;
+    }
+    pointers.set(event.pointerId, {x: event.clientX, y: event.clientY, type: event.pointerType});
+    updateCursor();
+  }
+
+  /**
+   * Applies drag deltas in viewport pixels or a pinch around its moving midpoint.
+   * @param {!PointerEvent} event Native pointer-move event, including captured moves.
+   */
+  function movePointer(event) {
+    const previous = pointers.get(event.pointerId);
+    if (!previous) return;
+    // Recover if the browser delivered a move after losing a mouse/pen release.
+    if (event.pointerType !== 'touch' && !(event.buttons & 1)) {
+      releasePointer(event.pointerId);
+      return;
+    }
+    const before = [...pointers.values()];
+    const current = {x: event.clientX, y: event.clientY, type: previous.type};
+    pointers.set(event.pointerId, current);
+    if (pointers.size === 2) {
+      const [oldA, oldB] = before;
+      const [a, b] = [...pointers.values()];
+      const oldDistance = Math.max(1, Math.hypot(oldA.x - oldB.x, oldA.y - oldB.y));
+      const distance = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+      const origin = pointOf({clientX: (oldA.x + oldB.x) / 2, clientY: (oldA.y + oldB.y) / 2});
+      const destination = pointOf({clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2});
+      const {stage: area, image: picture} = dimensions();
+      view = zoomPhotoAt(view, view.zoom * distance / oldDistance, origin, area, picture, destination);
+      render();
+    } else if (view.zoom > PHOTO_ZOOM_MIN) {
+      view = {...view, x: view.x + current.x - previous.x, y: view.y + current.y - previous.y};
+      render();
+    }
+  }
+
+  /** Registers one scoped set of gesture listeners for the mounted lightbox. */
   function attach() {
-    stage = typeof document === 'undefined' ? null : document.querySelector('.photo-lightbox-stage');
-    image = stage?.querySelector('.photo-lightbox-image') || null;
+    detach();
+    stage = typeof document === 'undefined' ? null : /** @type {?HTMLElement} */ (document.querySelector('.photo-lightbox-stage'));
+    image = /** @type {?HTMLImageElement} */ (stage?.querySelector('.photo-lightbox-image') || null);
     if (!stage || !image) return;
     reset();
-    image.addEventListener('load', render);
+    listeners = new AbortController();
+    const {signal} = listeners;
+    image.draggable = false;
+    image.addEventListener('load', render, {signal});
+    stage.addEventListener('dragstart', event => event.preventDefault(), {capture: true, signal});
     stage.addEventListener('wheel', (/** @type {WheelEvent} */ event) => {
       event.preventDefault();
       zoomTo(view.zoom * (event.deltaY < 0 ? 1.2 : 1 / 1.2), pointOf(event));
-    }, {passive: false});
+    }, {passive: false, signal});
     stage.addEventListener('dblclick', (/** @type {MouseEvent} */ event) => {
       event.preventDefault();
       zoomTo(view.zoom > 1 ? 1 : 2, pointOf(event));
+    }, {signal});
+    stage.addEventListener('pointerdown', startPointer, {signal});
+    stage.addEventListener('pointermove', movePointer, {signal});
+    stage.addEventListener('pointerup', event => releasePointer(event.pointerId), {signal});
+    stage.addEventListener('pointercancel', event => releasePointer(event.pointerId), {signal});
+    stage.addEventListener('lostpointercapture', event => {
+      if (!stage.hasPointerCapture(event.pointerId)) releasePointer(event.pointerId);
+    }, {signal});
+    stage.ownerDocument.defaultView?.addEventListener('blur', clearPointers, {signal});
+    // Image decoding, gallery navigation and viewport changes can alter the
+    // permissible pan range. Observe layout, not the transformed rectangle.
+    resizeObserver = new ResizeObserver(() => {
+      if (signal.aborted) return;
+      if (!stage.isConnected) detach();
+      else render();
     });
-    stage.addEventListener('pointerdown', (/** @type {PointerEvent} */ event) => {
-      if (event.pointerType === 'mouse' && event.button !== 0) return;
-      pointers.set(event.pointerId, {x: event.clientX, y: event.clientY});
-      stage.setPointerCapture?.(event.pointerId);
-      lastPinchDistance = null;
-    });
-    stage.addEventListener('pointermove', (/** @type {PointerEvent} */ event) => {
-      const previous = pointers.get(event.pointerId);
-      if (!previous) return;
-      pointers.set(event.pointerId, {x: event.clientX, y: event.clientY});
-      if (pointers.size === 2) {
-        const [a, b] = [...pointers.values()];
-        const distance = Math.hypot(a.x - b.x, a.y - b.y);
-        if (lastPinchDistance) zoomTo(view.zoom * distance / lastPinchDistance, pointOf({clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2}));
-        lastPinchDistance = Math.max(distance, 1);
-      } else if (view.zoom > 1) {
-        const {stage: area, image: picture} = dimensions();
-        view = constrainPhotoPan(
-          {
-            ...view,
-            x: view.x + event.clientX - previous.x,
-            y: view.y + event.clientY - previous.y,
-          },
-          area,
-          picture
-        );
-        render();
-      }
-    });
-    /**
-     * Removes the released pointer and resets the pinch-distance baseline.
-     *
-     * @param {!PointerEvent} event Event that triggered this operation.
-     */
-    const endPointer = event => {
-      pointers.delete(event.pointerId);
-      lastPinchDistance = null;
-    };
-    stage.addEventListener('pointerup', endPointer);
-    stage.addEventListener('pointercancel', endPointer);
-    stage.addEventListener('lostpointercapture', endPointer);
+    resizeObserver.observe(stage);
+    resizeObserver.observe(image);
   }
   return {attach, zoom, reset};
 }

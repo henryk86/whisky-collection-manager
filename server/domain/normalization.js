@@ -1,3 +1,4 @@
+import {BOTTLING_PROPERTIES, validBottlingProperty} from '../../shared/bottling-properties.js';
 /**
  * Only explicitly writable fields reach the collection; IDs and photos cannot
  * be patched.
@@ -15,6 +16,7 @@ const fields = [
   'whiskyType',
   'brand',
   'compositionComplete',
+  ...BOTTLING_PROPERTIES,
   'bottler',
   'ageYears',
   'releaseYear',
@@ -100,6 +102,10 @@ export function normalizeBottling(input, old = {}, collection) {
   };
   if (Object.hasOwn(input, 'tags')) value.tags = writableTags(input.tags, collection);
   value.name = requireField(value.name, 'name');
+  for (const key of BOTTLING_PROPERTIES) {
+    if (!validBottlingProperty(value[key])) throw fail('Ungültige Abfüllungseigenschaft', 400, 'api.errors.invalidBottlingProperty');
+    value[key] = value[key] ?? null;
+  }
   const referenceFields = ['whiskybaseId', 'whiskybaseUrl'];
   if (referenceFields.some(key => Object.hasOwn(input, key) && (input[key] ?? '') !== (old[key] ?? ''))) {
     validateBottlingReferences(value);

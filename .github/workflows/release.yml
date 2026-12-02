@@ -212,6 +212,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.tag }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
       - name: Set lowercase GHCR image name
         id: image
         shell: bash
@@ -224,12 +227,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v7
+        id: build
         with:
           context: .
           file: docker/app.Dockerfile
           platforms: linux/arm64,linux/amd64
           push: true
           provenance: true
+          pull: true
           tags: |
             ${{ steps.image.outputs.name }}:${{ needs.prepare.outputs.tag }}
             ${{ steps.image.outputs.name }}:${{ needs.prepare.outputs.version }}
@@ -237,6 +242,26 @@ jobs:
             org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
+      - name: Report compressed image sizes and changed layers
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          previous="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)"
+          args=("$IMAGE@$DIGEST")
+          if [[ "$previous" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$previous" != "$TAG" ]]; then
+            args+=("$IMAGE:$previous")
+          fi
+          echo "# Docker size report for $TAG" >> "$GITHUB_STEP_SUMMARY"
+          if ! node scripts/docker-image-report.js "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"; then
+            echo "Image size report unavailable; runtime validation remains mandatory." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
       - name: Check published image can load its package config on both architectures
         shell: bash
         env:
@@ -257,6 +282,28 @@ jobs:
             docker run --rm --platform "$platform" --entrypoint /bin/sh "$IMAGE:$TAG" \
               -c 'node --version && restic version && rclone version && ssh -V'
             echo "$platform: package.json, entrypoint and backup tools are valid ($actual)"
+            # Reuse the image already pulled for validation. No second download.
+            {
+              echo "### $platform: local image inspection"
+              echo '```text'
+              if ! docker image inspect --platform "$platform" --format 'Docker reported image bytes: {{.Size}}' "$IMAGE:$TAG"; then
+                echo 'Docker reported image bytes: unavailable'
+              fi
+              if ! docker run --rm --network none --platform "$platform" --entrypoint /bin/sh "$IMAGE:$TAG" -ec '
+                node --version
+                npm --version
+                npm ls --omit=dev --depth=0
+                echo "Installed Debian packages (KiB, version, name):"
+                dpkg-query -W -f="\${Installed-Size}\t\${Version}\t\${Package}\n" | sort -nr
+                echo "Selected filesystem sizes (KiB; nested paths overlap):"
+                du -sk /app/public /app/public/ai /app/server /app/shared /app/worker /app/seed
+                du -sk /app/node_modules/* /usr/local/bin/node /usr/local/lib/node_modules /usr/bin/restic /usr/bin/rclone /usr/bin/ssh
+                du -sk /app/node_modules/@img/*
+              '; then
+                echo 'Optional local image size diagnostics incomplete.'
+              fi
+              echo '```'
+            } | tee -a "$GITHUB_STEP_SUMMARY" || echo "::warning::Could not write optional image size diagnostics for $platform"
           done
 
   docker-offline:
@@ -290,6 +337,7 @@ jobs:
             docker image save --platform "$platform" "$image" | gzip -n > "dist/$archive"
             test -s "dist/$archive"
             gzip -t "dist/$archive"
+            echo "- $platform offline TAR.GZ: $(wc -c < "dist/$archive") bytes" >> "$GITHUB_STEP_SUMMARY"
             (cd dist && sha256sum "$archive" > "$archive.sha256")
             # Verify the actual tar archive can be reimported without a registry.
             docker image rm "$image"

@@ -12,9 +12,9 @@ COPY package.json package-lock.json ./
 # Stop the build if /app/package.json or the lockfile is invalid. A broken
 # package manifest prevents Node from even loading the app entrypoint.
 RUN node -e 'const fs=require("node:fs"); for (const f of ["package.json","package-lock.json"]) JSON.parse(fs.readFileSync(f,"utf8"));' \
-    && npm ci --omit=dev --ignore-scripts \
+    && npm ci --omit=dev --ignore-scripts --cache /tmp/wcm-npm-cache \
     && node -p 'require("./package.json").version' \
-    && npm cache clean --force
+    && rm -rf /tmp/wcm-npm-cache
 COPY --chown=node:node public/ ./public/
 COPY scripts/prepare-cutout-assets.js ./scripts/prepare-cutout-assets.js
 COPY scripts/reset-admin-password.js ./scripts/reset-admin-password.js

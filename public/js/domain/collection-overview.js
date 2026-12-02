@@ -1,3 +1,4 @@
+import {BOTTLING_PROPERTIES, bottlingPropertyToken} from '../../../shared/bottling-properties.js';
 /**
  * Presentation-only entries: one row per bottling or one row per physical
  * bottle.
@@ -245,6 +246,7 @@ export function collectionOverviewEntries(collection, {
   distillery = 'all',
   volumeType = 'all',
   rating = 'all',
+  properties = {},
   flavorCriteria = [],
   profileMissing = false,
   profilePresent = false,
@@ -257,6 +259,7 @@ export function collectionOverviewEntries(collection, {
   const needle = String(search).trim().toLocaleLowerCase('de');
   const entries = [];
   for (const bottling of collection.bottlings) {
+    if (BOTTLING_PROPERTIES.some(key => properties[key] && properties[key] !== 'all' && properties[key] !== bottlingPropertyToken(bottling[key]))) continue;
     if (!matchesOverviewRating(bottling, rating) || !matchesFlavorCriteria(bottling, flavorCriteria, profileMissing, profilePresent)) continue;
     const distilleryIds = Array.isArray(bottling.distilleryIds)
       ? bottling.distilleryIds : (bottling.distilleryId ? [bottling.distilleryId] : []);

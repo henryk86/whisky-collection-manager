@@ -42,6 +42,7 @@ export function createSavedViewsController({state, columnSelection, refresh, hom
         distillery: state.distillery,
         rating: state.rating,
         volumeType: state.volumeType,
+        ...(Object.keys(state.properties || {}).length ? {properties: {...state.properties}} : {}),
         flavorCriteria: normalizeFlavorCriteria(state.flavorCriteria || []),
         profileMissing: !!state.profileMissing,
         profilePresent: !!state.profilePresent,
@@ -184,6 +185,7 @@ export function createSavedViewsController({state, columnSelection, refresh, hom
     if (!item) {state.activeSavedViewId = null; home(); return;}
     for (const field of ['search', 'status', 'completion', 'distillery',
       'rating', 'volumeType']) state[field] = item.filters[field];
+    state.properties = {...item.filters.properties};
     state.flavorCriteria = normalizeFlavorCriteria(item.filters.flavorCriteria);
     state.profileMissing = !!item.filters.profileMissing;
     state.profilePresent = !!item.filters.profilePresent;
@@ -205,6 +207,7 @@ export function createSavedViewsController({state, columnSelection, refresh, hom
   function resetStandardView() {
     for (const field of ['status', 'completion', 'distillery', 'rating',
       'volumeType']) state[field] = 'all';
+    state.properties = {};
     state.search = ''; state.sort = 'name'; state.flavorCriteria = [];
     state.profileMissing = false; state.profilePresent = false;
     state.tags = []; state.tagMatch = 'all'; state.tagScope = 'both'; state.tagsMissing = false;
@@ -220,9 +223,12 @@ export function createSavedViewsController({state, columnSelection, refresh, hom
     const saved = savedViews().find(item => item.id === state.activeSavedViewId);
     if (!saved) return false;
     const current = captureView();
-    return JSON.stringify(current.filters) !==
+    const {properties: currentProperties = {}, ...currentFilters} = current.filters;
+    const {properties: savedProperties = {}, ...savedFilters} = saved.filters;
+    if (Object.keys({...currentProperties, ...savedProperties}).some(key => currentProperties[key] !== savedProperties[key])) return true;
+    return JSON.stringify(currentFilters) !==
       JSON.stringify({
-        ...saved.filters, profilePresent: !!saved.filters.profilePresent,
+        ...savedFilters, profilePresent: !!saved.filters.profilePresent,
         tags: saved.filters.tags || [], tagMatch: saved.filters.tagMatch || 'all', tagScope: saved.filters.tagScope || 'both', tagsMissing: !!saved.filters.tagsMissing,
       }) ||
       JSON.stringify(current.display) !== JSON.stringify(saved.display);

@@ -254,10 +254,13 @@ test(
        */
       refresh() {},
     }).editor();
-    const recordPanel = domScope(html, '.tasting-record-fields.analytics-panel.tasting-readonly-meta-panel');
+    const recordPanel = domScope(html, '.analytics-panel.tasting-readonly-meta-panel');
     await assertDomOrder(html, '.tasting-readonly-meta-panel', '.tasting-top-row');
     assert.ok((await domElements(recordPanel, '[data-act="tasting-edit-start"]')).length > 0);
     assert.ok((await domElements(recordPanel, '[class="actions tasting-readonly-meta-actions"]')).length > 0);
+    await assertDom(recordPanel, 'h3.tasting-record-title', {text: 'Evening'});
+    await assertDom(recordPanel, '.tasting-record-date > span', {text: '15.11.2026'});
+    await assertDom(recordPanel, '.tasting-flight-context', {}, true);
     await assertDom(html, ".section-head:has(> h3) > .actions", {}, true);
     assert.equal((await domElements(html, '[data-act="tasting-edit-start"]')).length, 1);
   }

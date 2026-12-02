@@ -3,6 +3,9 @@ import {t} from './i18n/index.js';
 import {revisionTicket, resetServerRevisions, observeRevision, observeSnapshot, inheritRevisions} from './resources/server-revisions.js';
 import {applyResourceDelta} from '../../shared/resource-delta.js';
 
+// The observer exists only when the explicitly local development bootstrap ran.
+const diagnostics = Reflect.get(globalThis, '__wcmDevelopmentDiagnostics');
+
 /**
  * All frontend HTTP requests use this helper for consistent localized
  * response/error handling.
@@ -155,6 +158,7 @@ export function invalidateResourceCache() {
   domainBaseline = revision;
   domainRevisions.clear();
   validatedResponses.clear();
+  diagnostics?.cache('invalidated', validatedResponses.size);
   pendingUpdates.length = 0;
 }
 const pendingUpdates = [];
@@ -195,6 +199,10 @@ export function takeMutationUpdates(affected = new Set()) {
       applied.delete(kind);
     }
   }
+  if (diagnostics) {
+    for (const _kind of applied) diagnostics.cache('delta');
+    diagnostics.cache('entries', validatedResponses.size);
+  }
   return applied;
 }
 
@@ -221,6 +229,7 @@ export async function requestCachedJson(url) {
   const epoch = revision;
   const existing = inFlight.get(url);
   if (existing) {
+    diagnostics?.cache('shared', validatedResponses.size);
     const value = await existing.promise;
     if (epoch !== revision) throw superseded();
     return inheritRevisions(structuredClone(value), value);
@@ -258,6 +267,7 @@ async function fetchValidatedJson(url, previous, signal, epoch) {
   }
   if (epoch !== revision) throw superseded();
   if (res.status === 304 && previous) {
+    diagnostics?.cache('reused', validatedResponses.size);
     observeSnapshot(previous.data, res.headers, ticket);
     return previous.data;
   }
@@ -272,5 +282,6 @@ async function fetchValidatedJson(url, previous, signal, epoch) {
   const etag = res.headers.get('etag');
   if (etag) validatedResponses.set(url, {etag, storeEtag: res.headers.get('x-wcm-store-etag') || etag, data: inheritRevisions(structuredClone(data), data)});
   else validatedResponses.delete(url);
+  diagnostics?.cache('entries', validatedResponses.size);
   return data;
 }

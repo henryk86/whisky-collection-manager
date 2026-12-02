@@ -16,3 +16,22 @@
   </span>
 </label>
 <!-- /wcm-template -->
+
+<!-- wcm-template:propertyChoice -->
+<div class="import-choice">
+  <input
+    type="checkbox"
+    data-import-field="{{attr:key}}"
+    aria-label="{{attr:applyLabel}}"
+    {{attrs:checked}}>
+  <label class="import-choice-copy">
+    <span class="import-choice-label">{{text:label}}</span>
+    <select data-import-property="{{attr:key}}">{{content:options}}</select>
+    <small class="import-choice-current">{{text:current}}</small>
+  </label>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:propertyChoiceOption -->
+<option value="{{attr:value}}" {{attrs:selected}}>{{text:caption}}</option>
+<!-- /wcm-template -->

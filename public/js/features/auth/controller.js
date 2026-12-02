@@ -22,6 +22,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
   let mode = 'login';
   let pendingDelete = null;
   let pendingRequired = null;
+  let pendingUsers = null;
   /**
    * Resolves an authentication translation key.
    *
@@ -58,7 +59,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
   const field = (
     id,
     label,
-    {type = 'password', autocomplete = 'off', minLength = null, value = ''} = {}
+    {type = 'password', name = id, autocomplete = 'off', minLength = null, value = ''} = {}
   ) => {
     const isPassword = type === 'password';
     return renderTemplate('formField', {
@@ -68,7 +69,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
       authPasswordInput: isPassword
         ? renderTemplate('authPasswordInput', {
           id: id,
-          name: id,
+          name: name,
           autocomplete: autocomplete,
           minlengthAttributes: minLength ? {"minlength": minLength} : {},
           valueAttributes: value ? {"value": value} : {},
@@ -76,7 +77,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
         })
         : renderTemplate('fieldInput', {
           id: id,
-          name: id,
+          name: name,
           type: type,
           autocomplete: autocomplete,
           minlengthAttributes: minLength ? {"minlength": minLength} : {},
@@ -265,13 +266,28 @@ export function createAuthController({root, state, render, refresh, applyTheme,
    * @return {!Promise<*>} Completion of the user-list refresh.
    */
   async function loadUsers() {
-    if (!state.auth?.canManageUsers) return;
-    const result = await request('/api/auth/users');
-    state.authUsers = result.users;
-    state.auth.required = result.required;
-    const host = root.querySelector('#auth-users-content');
-    if (host) replaceContent(host, usersSection());
-    else render();
+    const session = state.auth;
+    if (!session?.canManageUsers) return;
+    const task = request('/api/auth/users').then(result => {
+      if (state.auth !== session || !session.canManageUsers || pendingUsers?.task !== task) return;
+      state.authUsers = result.users;
+      state.auth.required = result.required;
+      const host = root.querySelector('#auth-users-content');
+      if (host) replaceContent(host, usersSection());
+      else if (state.page === 'settings') render();
+    }).finally(() => {if (pendingUsers?.task === task) pendingUsers = null;});
+    pendingUsers = {session, task};
+    await task;
+  }
+
+  /**
+   * Restores the selected user-management section after navigation or a session
+   * reset, without retaining its private data across authentication boundaries.
+   * @return {Promise<void>} Completion of the necessary list request.
+   */
+  async function ensureUsers() {
+    if (state.page !== 'settings' || state.settingsSection !== 'users' || !state.auth?.canManageUsers || state.authUsers !== null) return;
+    await (pendingUsers?.session === state.auth ? pendingUsers.task : loadUsers());
   }
 
   /**
@@ -290,19 +306,30 @@ export function createAuthController({root, state, render, refresh, applyTheme,
         action: 'auth-toggle-required',
       }),
       users: tr('users'),
-      userList: composeMarkup(users.map(user =>
-        renderTemplate('authUserRow', {
+      userList: composeMarkup(users.map(user => {
+        const demotionBlocked = user.role === 'admin' && !users.some(other => other.id !== user.id && other.role === 'admin' && !other.mustChangePassword);
+        return renderTemplate('authUserRow', {
           username: user.username,
           role: user.role === 'admin' ? tr('administrator') : tr('standardUser'),
           mustChangePassword: user.mustChangePassword ? ' · ' + tr('changePending') : '',
-          authResetUser: user.id !== state.auth.user.id ?
-            renderTemplate('authResetUser', {
-              id: user.id,
-              resetPassword: tr('resetPassword'),
-              deleteUserId: user.id,
-              delete: tr('delete'),
-            }) : '',
-        }))),
+          authResetUser: renderTemplate('authResetUser', {
+            actions: composeMarkup(
+              actionButton({
+                label: tr(user.role === 'admin' ? 'makeUser' : 'makeAdministrator'),
+                action: 'auth-change-role', size: 'small', data: {id: user.id},
+                disabled: demotionBlocked,
+                title: demotionBlocked ? t('api.errors.lastActiveAdministrator') : '',
+              }),
+              user.id !== state.auth.user.id ? actionButton({
+                label: tr('resetPassword'), action: 'auth-reset-user', size: 'small', data: {id: user.id},
+              }) : '',
+              user.id !== state.auth.user.id && user.role === 'user' ? actionButton({
+                label: tr('delete'), action: 'auth-delete-user', size: 'small', variant: 'destructive', data: {id: user.id},
+              }) : ''
+            ),
+          }),
+        });
+      })),
       createUser: tr('createUser'),
       field: field('username', tr('username'), {type: 'text', autocomplete: 'off'}),
       temporaryPasswordField: field('password', tr('temporaryPassword'), {autocomplete: 'new-password', minLength: 12}),
@@ -324,8 +351,8 @@ export function createAuthController({root, state, render, refresh, applyTheme,
     else if (act === 'auth-cancel') await resume();
     else if (act === 'auth-toggle-required') changeSetting(!state.auth.required);
     else if (act === 'auth-toggle-password') {
-      const input = /** @type {HTMLInputElement} */ (document.getElementById(button.dataset.target || ''));
-      if (!input) return;
+      const input = /** @type {HTMLInputElement|null} */ (button.closest('.auth-password-input')?.querySelector('input'));
+      if (!input || input.id !== button.dataset.target) return;
       const hidden = input.type === 'password';
       input.type = hidden ? 'text' : 'password';
       replaceContent(button, hidden ? eyeOffIcon : eyeIcon);
@@ -339,14 +366,27 @@ export function createAuthController({root, state, render, refresh, applyTheme,
       state.auth.required = result.required;
       closeModal();
       await loadUsers();
+    } else if (act === 'auth-change-role') {
+      if (!state.auth?.canManageUsers) return;
+      const user = state.authUsers?.find(u => u.id === button.dataset.id);
+      if (!user) return;
+      const role = user.role === 'admin' ? 'user' : 'admin';
+      showModal(tr('changeRole'), renderTemplate('authRoleForm', {
+        id: user.id,
+        role,
+        message: t(role === 'admin' ? 'auth.promoteConfirm' : 'auth.demoteConfirm', {username: user.username}),
+        sessionHint: tr(user.id === state.auth.user.id ? 'selfRoleSessionHint' : 'roleSessionHint'),
+        closeModalButton: actionButton({label: tr('cancel'), action: 'close-modal'}),
+        confirmButton: actionButton({label: tr(role === 'admin' ? 'makeAdministrator' : 'makeUser'), type: 'submit', variant: 'primary'}),
+      }));
     } else if (act === 'auth-reset-user') {
       const user = state.authUsers?.find(u => u.id === button.dataset.id);
       if (!user) return;
       showModal(tr('resetPassword'), renderTemplate('handleActionP', {
         username: user.username,
         id: user.id,
-        field: field('password', tr('temporaryPassword'), {autocomplete: 'new-password', minLength: 12}),
-        newUserHint: tr('newUserHint'),
+        field: field('auth-reset-password', tr('temporaryPassword'), {name: 'password', autocomplete: 'new-password', minLength: 12}),
+        newUserHint: tr('resetPasswordHint'),
         closeModalButton: actionButton({
           label: tr('cancel'),
           action: 'close-modal',
@@ -394,6 +434,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
       'auth-change-form',
       'auth-create-form',
       'auth-reset-form',
+      'auth-role-form',
     ].includes(form.id)) return false;
     event.preventDefault();
     const submit = /** @type {HTMLButtonElement} */ (form.querySelector('button[type="submit"]'));
@@ -441,6 +482,18 @@ export function createAuthController({root, state, render, refresh, applyTheme,
           }
         );
         await loadUsers(); toast(tr('userCreated'));
+      } else if (form.id === 'auth-role-form') {
+        const id = form.dataset.userId;
+        await request(`/api/auth/users/${encodeURIComponent(id)}/role`, {
+          method: 'PATCH', body: JSON.stringify({role: form.dataset.role}),
+        });
+        closeModal();
+        if (id === state.auth.user?.id) {
+          state.auth = {...state.auth, user: null, canManageUsers: false};
+          state.authUsers = null;
+          await resume();
+        } else await loadUsers();
+        toast(tr('roleChanged'));
       } else if (form.id === 'auth-reset-form') {
         await request(
           `/api/auth/users/${encodeURIComponent(form.dataset.userId)}/reset-password`,
@@ -464,6 +517,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
     resume,
     logout,
     loadUsers,
+    ensureUsers,
     usersSection,
     handleAction,
     handleSubmit,

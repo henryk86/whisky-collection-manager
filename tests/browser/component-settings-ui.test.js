@@ -43,7 +43,7 @@ test(
     await assertDom(view, "span[class=\"eyebrow dark\"]", {"text": new RegExp("^DEINE SAMMLUNG VERWALTEN$")});
     await assertDom(view, "h2:has(> span.heading-period[aria-hidden=\"true\"])", {directText: "Einstellungen & Datensicherung"});
     await assertDom(view, "p.intro", {"text": new RegExp("^Die Sammlung wird lokal gespeichert")}, true);
-    assert.ok((await domElements(view, '[data-act="goto-home"]')).length > 0);
+    assert.equal((await domElements(view, '[data-act="goto-home"]')).length, 0);
     const english = JSON.parse(fs.readFileSync('public/locales/en.json', 'utf8'));
     assert.equal(english['settings.page.eyebrow'], 'MANAGE YOUR COLLECTION');
     assert.ok((await domElements(view, '[data-settings-panel="transfer"][hidden]')).length > 0, 'import/export is not shown in General settings');

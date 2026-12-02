@@ -57,6 +57,7 @@
   --ds-color-badge-empty-text: #89534d;
   --ds-color-badge-neutral-background: #eeece5;
   --ds-color-badge-neutral-text: #526271;
+  --ds-color-tag-system-text: var(--ds-color-card-kicker-text);
   --ds-color-badge-open-background: #f7ead7;
   --ds-color-badge-open-text: #926a32;
   --ds-color-badge-sample-background: #f1dfb4;
@@ -75,7 +76,6 @@
   --ds-color-rating-glass-shadow: rgba(0,0,0,.38);
   --ds-color-flavor-popover-shadow: rgb(0 0 0 / .15);
   --ds-color-filter-chip-selected-text: var(--ds-color-on-interactive);
-  --ds-color-collection-mode-active-text: var(--ds-color-on-strong);
   --ds-color-dropdown-shadow: rgb(0 0 0 / .14);
   --ds-color-popup-shadow: rgb(0 0 0 / .13);
   --ds-color-dialog-box-shadow: #0005;
@@ -254,6 +254,7 @@
   --ds-color-badge-empty-text: #f4c9c9;
   --ds-color-badge-neutral-background: #344555;
   --ds-color-badge-neutral-text: #e2eaf2;
+  --ds-color-tag-system-text: var(--ds-color-accent);
   --ds-color-badge-open-background: #52412b;
   --ds-color-badge-open-text: #f6d7a5;
   --ds-color-badge-sample-background: #4b3a25;
