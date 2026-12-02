@@ -24,12 +24,13 @@ test(
       },
     };
     let panel = null;
-    const choices = [{dataset: {importField: 'name'}}, {dataset: {importField: 'abv'}},];
+    const choices = [{dataset: {importField: 'name'}}, {dataset: {importField: 'abv'}}, {dataset: {importField: 'coloured'}}];
+    const propertyChoices = {coloured: {value: 'false'}, chillFiltered: {value: ''}};
     const distilleryChoice = {value: 'local-d', checked: false};
     const form = {
       dataset: {},
       elements: {
-        name: {value: ''}, abv: {value: ''},
+        name: {value: ''}, abv: {value: ''}, coloured: {value: ''}, chillFiltered: {value: 'false'}, caskStrength: {value: 'true'}, singleCask: {value: ''},
         whiskyType: {value: ''}, compositionComplete: {value: 'false'},
         namedItem(name) {return this[name] ?? null;},
       },
@@ -93,7 +94,10 @@ test(
            * Simulates an element lookup that finds nothing.
            * @return {null} Null to represent a missing element.
            */
-          querySelector() {return null;},
+          querySelector(selector) {
+            for (const [key, choice] of Object.entries(propertyChoices)) if (selector === `[data-import-property="${key}"]`) return choice;
+            return null;
+          },
           /**
            * Updates the insert adjacent html state for its caller.
            */
@@ -131,12 +135,22 @@ test(
         version: 2, source: 'external', referenceId: 'LC-12',
         distilleryName: 'Test Distillery',
         imageToken: null,
-        fields: {name: 'Example', abv: 48},
+        fields: {name: 'Example', abv: 48, coloured: false, chillFiltered: null, caskStrength: false},
       });
       assert.equal(panel.id, 'import-panel');
       assert.ok((await domElements(panel.renderedContent, '[data-import-field="name"]')).length > 0);
       assert.ok((await domElements(panel.renderedContent, '[name="import-distillery"][value="local-d"]')).length > 0);
+      assert.equal((await domElements(panel.renderedContent, '[data-import-field="coloured"]'))[0].checked, true);
+      assert.equal((await domElements(panel.renderedContent, '[data-import-field="chillFiltered"]'))[0].checked, false);
+      assert.equal((await domElements(panel.renderedContent, '[data-import-field="caskStrength"]'))[0].checked, false);
+      assert.equal((await domElements(panel.renderedContent, '[data-import-field="singleCask"]'))[0].checked, false);
       controller.applyImport();
+      assert.equal(form.elements.coloured.value, 'false');
+      assert.equal(form.elements.chillFiltered.value, 'false');
+      assert.equal(form.elements.caskStrength.value, 'true');
+      choices.push({dataset: {importField: 'chillFiltered'}});
+      controller.applyImport();
+      assert.equal(form.elements.chillFiltered.value, '');
       assert.equal(form.elements.name.value, 'Example');
       assert.equal(form.elements.abv.value, 48);
       assert.equal(distilleryChoice.checked, true);

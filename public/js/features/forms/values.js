@@ -1,3 +1,4 @@
+import {BOTTLING_PROPERTIES} from '../../../../shared/bottling-properties.js';
 import {queryAll} from '../../ui/dom.js';
 /**
  * Reads and normalizes current form-control values for saving.
@@ -13,6 +14,12 @@ export function formValues(form) {
   if (form.id === 'bottling-form') {
     data.distilleryIds = queryAll('input[name=distilleryIds]:checked', form).map((/** @type {HTMLInputElement} */ x) => x.value);
     data.compositionComplete = data.compositionComplete === 'true';
+    for (const key of BOTTLING_PROPERTIES) {
+      if (!Object.hasOwn(data, key)) continue;
+      if (data[key] === 'true') data[key] = true;
+      else if (data[key] === 'false') data[key] = false;
+      else if (data[key] !== null) throw Error(`Invalid bottling property: ${key}`);
+    }
   }
   for (const key of [
     'ageYears',

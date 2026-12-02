@@ -1,3 +1,5 @@
+import {BOTTLING_PROPERTIES} from '../../../../shared/bottling-properties.js';
+import {propertyLabel, propertyOptions} from '../../domain/bottling-properties.js';
 import {composeMarkup} from '../../ui/render-plan.js';
 import {actionButton} from '../../ui/buttons.js';
 import {t} from '../../i18n/index.js';
@@ -109,6 +111,7 @@ export function createBottlingForm({state, selectors}) {
       ),
       bottlingDateField: textInput(t("forms.bottling.bottlingDate"), 'bottlingDate', bottling.bottlingDate, {type: 'date', }),
       bottlingYearField: textInput(t("forms.bottling.bottlingYear"), 'bottlingYear', bottling.bottlingYear, {type: 'number', }),
+      propertyFields: composeMarkup(BOTTLING_PROPERTIES.map(key => selectInput(propertyLabel(key), key, propertyOptions(key), String(bottling[key] ?? '')))),
       caskTypeField: textInput(t("forms.bottling.caskType"), 'caskType', bottling.caskType),
       caskNumberField: textInput(t("forms.bottling.caskNumber"), 'caskNumber', bottling.caskNumber),
       limitedEditionCountField: textInput(

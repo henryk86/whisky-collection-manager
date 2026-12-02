@@ -1,4 +1,6 @@
 import {t} from '../../i18n/index.js';
+import {composeMarkup} from '../../ui/render-plan.js';
+import {propertyLabel, propertyOptions, propertyValueLabel} from '../../domain/bottling-properties.js';
 import {loadTemplates} from '../../ui/templates.js';
 
 const renderTemplate = await loadTemplates('import/choice-template.html');
@@ -35,5 +37,25 @@ export function importChoice({
     value: String(value),
     existing: existing,
     importChoiceCurrent: disabled ? renderTemplate('importChoiceCurrent2') : '',
+  });
+}
+
+/**
+ * Renders an independently editable incoming property. Known stored values and
+ * unknown incoming values are never selected for replacement by default.
+ * @param {string} key Release attribute name.
+ * @param {boolean|null} incoming Source value, null when unknown.
+ * @param {boolean|null} current Current form value.
+ * @return {!import('../../ui/render-plan.js').RenderPlan} Accessible checkbox and three-state select.
+ */
+export function importPropertyChoice(key, incoming, current) {
+  const label = propertyLabel(key);
+  return renderTemplate('propertyChoice', {
+    key, label, applyLabel: t('imports.preview.applyProperty', {label}),
+    checked: incoming !== null && current === null ? {checked: true} : {},
+    options: composeMarkup(propertyOptions(key).map(([value, caption]) => renderTemplate('propertyChoiceOption', {
+      value, caption, selected: value === String(incoming ?? '') ? {selected: true} : {},
+    }))),
+    current: t('imports.preview.currentValue', {value: propertyValueLabel(key, current)}),
   });
 }

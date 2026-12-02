@@ -45,6 +45,7 @@ export function createState(route) {
     distillery: 'all',
     volumeType: 'all',
     rating: 'all',
+    properties: {},
     flavorCriteria: [],
     tags: [],
     tagMatch: 'all',

@@ -169,3 +169,5 @@ Der Release-Prozess und die Versionssynchronisierung sind in [Release-Workflow](
 - **Repository-Präsentation:** [GitHub repository profile](docs/GITHUB_REPOSITORY_PROFILE.md).
 
 Lizenz: [MIT](LICENSE). Für mitgelieferte Fremdbibliotheken und Medien können weitere Lizenzbedingungen gelten.
+
+Abfüllungen unterstützen vier unabhängige optionale Eigenschaften: Farbstoff, Kühlfiltrierung, Fassstärke und Einzelfassabfüllung. Die generische Importvorschau und die Sammlungsfilter unterstützen alle vier. Im JSON-Schema 10 stehen `coloured`, `chillFiltered`, `caskStrength` und `singleCask` jeweils für `true` (zutreffend), `false` (nicht zutreffend) oder `null` bzw. fehlend (unbekannt). Fehlende Importwerte überschreiben keine bekannten Angaben. CSV exportiert diese Eigenschaften als `true`, `false` oder leere Zelle. JSON und ZIP-Sicherungen erhalten sie ohne Schemawechsel.

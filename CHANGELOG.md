@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feat: add independent three-state bottling properties for colouring, chill filtration, cask strength and single cask, including import, editing, collection filters and export.
+
 ## 1.20.2 - 2026-12-01
 
 - fix: update various documentation images for improved clarity and consistency

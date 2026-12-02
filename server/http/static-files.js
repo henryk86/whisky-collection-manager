@@ -72,6 +72,7 @@ export const SHARED_BROWSER_FILES = new Set([
   'collection-saved-views.js',
   'collection-tags.js',
   'bottling-references.js',
+  'bottling-properties.js',
   'photo-images.js',
   'warehouse-compartments.js',
   'warehouse-placement.js',

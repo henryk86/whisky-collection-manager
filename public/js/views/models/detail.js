@@ -1,3 +1,5 @@
+import {BOTTLING_PROPERTIES} from '../../../../shared/bottling-properties.js';
+import {propertyLabel, propertyValueLabel} from '../../domain/bottling-properties.js';
 import {safeWhiskybaseUrl} from '../../../../shared/bottling-references.js';
 import {createSelectors} from '../../domain/selectors.js';
 import {storagePath} from '../../domain/warehouse-storage-path.js';
@@ -44,7 +46,8 @@ export function createDetailViewModel(state, selectors) {
   const ratingFills = latest?.rating != null ? Array.from({length: 5}, (_, i) => Math.max(0, Math.min(100, (Number(latest.rating) - i * 20) * 5))) : [];
   const radar = latest?.flavorProfile && Object.values(latest.flavorProfile).some(Number.isInteger) ? latest.flavorProfile : null;
   const cover = detailSelectors.coverPhoto?.(bottling.id);
-  const facts = bottlingDetails(bottling, distilleryNames, collection.distilleries);
+  const facts = [...bottlingDetails(bottling, distilleryNames, collection.distilleries),
+    ...BOTTLING_PROPERTIES.map(key => [propertyLabel(key), propertyValueLabel(key, bottling[key])])];
   const originLabel = bottlingOriginLabel(bottling, distilleryNames);
   const relatedDistilleries = bottlingDistilleryIds(bottling);
   const statusText = bottling.completionStatus === 'complete' ? t("detail.status.complete") : t("detail.status.incomplete");

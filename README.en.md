@@ -171,3 +171,5 @@ The release process and version synchronisation are documented in the [release w
 - **Repository presentation:** [GitHub repository profile](docs/GITHUB_REPOSITORY_PROFILE.md).
 
 License: [MIT](LICENSE). Additional licence terms may apply to bundled third-party libraries or media.
+
+Releases support four independent optional attributes: colouring, chill filtration, cask strength and single cask. Each is editable, filterable and supported by generic external import. JSON keys `coloured`, `chillFiltered`, `caskStrength` and `singleCask` accept `true`, `false` or `null` (unknown; missing is also unknown). CSV uses true, false or an empty cell. JSON and ZIP backups retain the attributes.

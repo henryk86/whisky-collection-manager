@@ -431,6 +431,7 @@
         <option value="standard" {{attrs:standardAttributes}}>{{t:home.inventory.standardBottles}}</option>
         <option value="sample" {{attrs:sampleAttributes}}>{{t:analytics.inventory.samples}}</option>
       </select>
+      {{content:propertyFilters}}
     </div>
     {{content:flavorFilterPanel}}
     {{content:tagFilterPanel}}
@@ -596,4 +597,12 @@
 
 <!-- wcm-template:collectionTagFilterEmpty -->
 <p class="muted">{{text:message}}</p>
+<!-- /wcm-template -->
+
+<!-- wcm-template:propertyFilter -->
+<select id="{{attr:id}}" aria-label="{{attr:label}}">{{content:options}}</select>
+<!-- /wcm-template -->
+
+<!-- wcm-template:propertyFilterOption -->
+<option value="{{attr:value}}" {{attrs:selected}}>{{text:label}}</option>
 <!-- /wcm-template -->

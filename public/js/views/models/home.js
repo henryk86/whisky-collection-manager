@@ -1,3 +1,5 @@
+import {BOTTLING_PROPERTIES} from '../../../../shared/bottling-properties.js';
+import {propertyLabel, propertyValueLabel} from '../../domain/bottling-properties.js';
 import {displayedTastingRating, latestTasting} from '../../../../shared/tasting-records.js';
 import {bottlingOriginLabel} from '../../domain/bottling-origin.js';
 import {hasBottlingDetail} from '../../domain/bottling-details.js';
@@ -39,6 +41,7 @@ export function createCollectionViewModel(state, selectors, columnSelection) {
     distillery,
     volumeType: state.volumeType,
     rating: state.rating,
+    properties: state.properties,
     flavorCriteria: state.flavorCriteria,
     profileMissing: state.profileMissing,
     profilePresent: state.profilePresent,
@@ -124,6 +127,10 @@ export function createActiveCollectionFilters(state, distilleries) {
     ],
     ['distillery', distillery?.name, t('home.filters.filterDistillery')],
     ['rating', rating, t('home.filters.filterRating')],
+    ...BOTTLING_PROPERTIES.map(key => {
+      const token = state.properties?.[key];
+      return [key, token && token !== 'all' ? propertyValueLabel(key, token === 'unknown' ? null : token === 'true') : null, propertyLabel(key)];
+    }),
     [
       'volumeType',
       state.volumeType === 'sample' ?

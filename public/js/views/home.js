@@ -1,3 +1,5 @@
+import {BOTTLING_PROPERTIES} from '../../../shared/bottling-properties.js';
+import {propertyLabel, propertyOptions} from '../domain/bottling-properties.js';
 import {tagList} from '../ui/tags.js';
 import {entryTags, collectionTags, tagKey, TAG_LIMIT} from '../../../shared/collection-tags.js';
 import {createSavedViewsController} from './collection-saved-views-controller.js';
@@ -114,14 +116,14 @@ export function createHomeView({
       return;
     }
     if (button.dataset.act === 'reset-all-collection-filters') {
-      Object.assign(state, {search: '', status: 'all', completion: 'all', distillery: 'all', rating: 'all', volumeType: 'all', flavorCriteria: [], profilePresent: false, profileMissing: false, tags: [], tagMatch: 'all', tagScope: 'both', tagsMissing: false});
+      Object.assign(state, {search: '', properties: {}, status: 'all', completion: 'all', distillery: 'all', rating: 'all', volumeType: 'all', flavorCriteria: [], profilePresent: false, profileMissing: false, tags: [], tagMatch: 'all', tagScope: 'both', tagsMissing: false});
       tagSearch = '';
       applyFilters('#search');
       return;
     }
     if (button.dataset.act === 'reset-collection-filter-panel') {
       if (button.dataset.filterPanel === 'general') {
-        Object.assign(state, {status: 'all', completion: 'all', distillery: 'all', rating: 'all', volumeType: 'all'});
+        Object.assign(state, {properties: {}, status: 'all', completion: 'all', distillery: 'all', rating: 'all', volumeType: 'all'});
       } else if (button.dataset.filterPanel === 'flavor') {
         state.flavorCriteria = [];
         state.profilePresent = false;
@@ -185,6 +187,7 @@ export function createHomeView({
     if (button.dataset.resetCollectionFilter) {
       const key = button.dataset.resetCollectionFilter;
       if (![
+        ...BOTTLING_PROPERTIES,
         'search',
         'status',
         'completion',
@@ -201,6 +204,7 @@ export function createHomeView({
       else if (key === 'profileMissing') state.profileMissing = false;
       else if (key === 'profilePresent') state.profilePresent = false;
       else if (key === 'tags') {state.tags = []; state.tagMatch = 'all'; state.tagScope = 'both'; state.tagsMissing = false;}
+      else if (BOTTLING_PROPERTIES.includes(key)) {delete state.properties?.[key];}
       else state[key] = 'all';
       state.pageNumber = 1;
       updatePageUrl(true);
@@ -247,6 +251,13 @@ export function createHomeView({
       state.pageSize = Number(input.value);
       savePageSizePreference(state.pageSize);
     } else {
+      const property = input.id.slice('filter-'.length);
+      if (BOTTLING_PROPERTIES.includes(property)) {
+        state.properties ||= {};
+        if (input.value === 'all') delete state.properties[property];
+        else if (['true', 'false', 'unknown'].includes(input.value)) state.properties[property] = input.value;
+        applyFilters(); return;
+      }
       const field = {
         'filter-status': 'status',
         'filter-completion': 'completion',
@@ -494,7 +505,7 @@ export function createHomeView({
       }))),
       activeFilterSummary: (() => {
         const active = createActiveCollectionFilters(state, distilleries);
-        const generalCount = active.filter(([key]) => ['status', 'completion', 'distillery', 'rating', 'volumeType'].includes(key)).length;
+        const generalCount = active.filter(([key]) => ['status', 'completion', 'distillery', 'rating', 'volumeType', ...BOTTLING_PROPERTIES].includes(key)).length;
         const flavorCount = (state.flavorCriteria || []).length + Number(!!(state.profileMissing || state.profilePresent));
         const tagCount = state.tagsMissing ? 1 : (state.tags || []).length;
         const filterCount = generalCount + flavorCount + tagCount;
@@ -536,6 +547,12 @@ export function createHomeView({
               ),
             }))),
           unratedAttributes: state.rating === 'unrated' ? {"selected": true} : {},
+          propertyFilters: composeMarkup(BOTTLING_PROPERTIES.map(key => renderTemplate('propertyFilter', {
+            id: `filter-${key}`, label: propertyLabel(key),
+            options: composeMarkup([['all', `${propertyLabel(key)}: ${t('bottling.properties.all')}`], ...propertyOptions(key).map(([value, label]) => [value || 'unknown', label])].map(([value, label]) => renderTemplate('propertyFilterOption', {
+              value, label, selected: (state.properties?.[key] || 'all') === value ? {selected: true} : {},
+            }))),
+          }))),
           allVolumesSelected: state.volumeType === 'all' ? {"selected": true} : {},
           standardAttributes: state.volumeType === 'standard' ? {"selected": true} : {},
           sampleAttributes: state.volumeType === 'sample' ? {"selected": true} : {},
@@ -659,6 +676,7 @@ export function createHomeView({
       'filter-completion': state.completion,
       'filter-distillery': state.distillery,
       'filter-rating': state.rating,
+      ...Object.fromEntries(BOTTLING_PROPERTIES.map(key => [`filter-${key}`, state.properties?.[key] || 'all'])),
       'filter-volume-type': state.volumeType,
       'filter-tag-match': state.tagMatch || 'all',
       'filter-tag-scope': state.tagScope || 'both',

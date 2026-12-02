@@ -110,6 +110,7 @@ export const apiErrorFallbacks = Object.freeze({
   "api.errors.invalidCollectionStructure": "Invalid collection structure.",
   "api.errors.invalidCompartmentFront": "Invalid compartment front.",
   "api.errors.invalidCompartmentID": "Invalid compartment ID.",
+  "api.errors.invalidBottlingProperty": "Invalid bottling property.",
   "api.errors.invalidCompositionStatus": "Invalid composition status.",
   "api.errors.invalidCopyOption": "Invalid copy option.",
   "api.errors.invalidCutout": "Invalid background removal.",
