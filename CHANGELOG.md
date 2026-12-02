@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## Unreleased (develop)
 
-- fix: show confirmed bottling characteristics inside the cover photo frame and restore the tag separator.
+- fix: display confirmed bottling characteristics as gold-outlined system tags, simplify the non-chill-filtered symbol and retain the tag separator.
+- fix: prevent native image dragging in the photo lightbox, recover interrupted pointer gestures and constrain panning to the actual scaled image.
 
 - feat: add independent three-state bottling properties for colouring, chill filtration, cask strength and single cask, including import, editing, collection filters and export.
 

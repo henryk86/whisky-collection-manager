@@ -1248,37 +1248,9 @@
 .detail-summary-photo > .hero-photo {
   flex: 1 1 auto;
   min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0,1fr);
-  grid-template-rows: minmax(278px,1fr) auto;
-  align-items: stretch;
-  justify-content: stretch;
+  height: 100%;
   box-sizing: border-box;
   position: relative;
-}
-
-.detail-cover-stage {
-  display: grid;
-  place-items: center;
-  min-width: 0;
-  min-height: 0;
-  position: relative;
-}
-
-.detail-summary-photo .hero-photo-open {
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
-.detail-summary-photo .hero-photo:has(.hero-photo-open:hover),
-.detail-summary-photo .hero-photo:has(.hero-photo-open:focus-visible) {
-  border-color: var(--gold);
-}
-
-.detail-summary-photo .hero-photo-open:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: -2px;
 }
 
 .detail-summary-photo .hero-photo img {
@@ -1290,42 +1262,10 @@
    frame, never by the pending or decoded intrinsic size of a cover. */
 .detail-summary-photo .hero-photo-open img {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  inset: 8px 8px 12px;
+  width: calc(100% - 16px);
+  height: calc(100% - 20px);
   margin: auto;
-}
-
-/* Confirmed release characteristics share the existing image frame, but are
-   outside the zoom control. No list is rendered for an unknown/empty set. */
-.detail-bottling-characteristics {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: var(--ds-space-2) var(--ds-space-3);
-  min-width: 0;
-  margin: var(--ds-space-3) 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--ds-color-text);
-  font: 400 var(--ds-type-ui-sm)/1.4 var(--sans);
-}
-
-.detail-bottling-characteristic {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ds-space-1);
-  min-width: 0;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-
-.detail-characteristic-icon {
-  flex: 0 0 18px;
-  width: 18px;
-  height: 18px;
-  color: var(--ds-color-accent);
 }
 
 /* Compact flavour controls, now grouped under one heading with the radar

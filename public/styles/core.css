@@ -1359,9 +1359,13 @@ tr.clickable:hover {
   align-items: center;
   justify-content: center;
   min-height: min(42vh, 280px);
+  padding: 10px;
   overflow: hidden;
   position: relative;
   touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
   cursor: zoom-in;
 }
 
@@ -1369,7 +1373,7 @@ tr.clickable:hover {
   cursor: grab;
 }
 
-.photo-lightbox-stage.is-zoomed:active {
+.photo-lightbox-stage.is-zoomed.is-panning {
   cursor: grabbing;
 }
 
@@ -1378,11 +1382,13 @@ tr.clickable:hover {
   width: auto;
   height: auto;
   max-width: 100%;
-  max-height: calc(94vh - 180px);
+  max-height: calc(94vh - 200px);
+  flex: none;
   object-fit: contain;
-  padding: 10px;
   transform-origin: center;
+  -webkit-user-select: none;
   user-select: none;
+  -webkit-user-drag: none;
   pointer-events: none;
 }
 
@@ -1429,9 +1435,12 @@ tr.clickable:hover {
 }
 
 @media (max-width: 740px) {
-  .photo-lightbox-image {
-    max-height: calc(94dvh - 165px);
+  .photo-lightbox-stage {
     padding: 5px;
+  }
+
+  .photo-lightbox-image {
+    max-height: calc(94dvh - 175px);
   }
 }
 

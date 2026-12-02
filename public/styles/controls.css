@@ -482,6 +482,11 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   padding: 2px 7px;
 }
 
+.tag-list-outlined .tag-chip-system {
+  color: var(--ds-color-tag-system-text);
+  border-color: var(--ds-color-accent);
+}
+
 .tag-chip svg {
   flex: 0 0 16px;
   width: 16px;

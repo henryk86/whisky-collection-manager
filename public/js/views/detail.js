@@ -344,11 +344,6 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
       }),
       openPhoto: cover ?
         renderTemplate('openPhoto2', {imageUrl: displayImageUrl(cover), }) : renderTemplate('heroPhoto'),
-      characteristics: characteristics.length ? renderTemplate('bottlingCharacteristics', {
-        items: composeMarkup(characteristics.map(({key, label}) => renderTemplate('bottlingCharacteristic', {
-          key, label, icon: CHARACTERISTIC_ICONS[key],
-        }))),
-      }) : '',
       panel: panel({
         className: 'detail-bottling-facts',
         content: composeMarkup(
@@ -374,7 +369,10 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
             headingTitle: headingTitle({title: t('detail.fields.comment')}),
             description: description,
           }) : '',
-          directTagList(bottling.tags || [], false, {outlined: true})
+          directTagList(bottling.tags || [], false, {
+            outlined: true,
+            systemTags: characteristics.map(({key, label}) => ({key, name: label, icon: CHARACTERISTIC_ICONS[key]})),
+          })
         ),
       }),
       latest: latest ? '' : ' is-empty',

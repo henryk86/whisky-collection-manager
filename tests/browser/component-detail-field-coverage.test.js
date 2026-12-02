@@ -198,7 +198,7 @@ test('bottling tags are the final facts panel content and omitted when empty', a
 });
 
 
-test('only confirmed characteristics appear in the cover frame, never in the facts grid', async () => {
+test('confirmed characteristics are system tags, ordered before stored tags and omitted when unknown', async () => {
   const confirmed = {coloured: false, chillFiltered: false, caskStrength: true, singleCask: true};
   const opposite = {coloured: true, chillFiltered: true, caskStrength: false, singleCask: false};
   const unknown = Object.fromEntries(Object.keys(confirmed).map(key => [key, null]));
@@ -211,18 +211,20 @@ test('only confirmed characteristics appear in the cover frame, never in the fac
     ...Object.keys(confirmed).map(key => [{...opposite, [key]: confirmed[key]}, [key]]),
   ]) {
     const html = render({bottlingFields: {...fields, abv: 46, tags: ['Favorit']}, cover: '/images/cover.png'});
-    const items = await domElements(html, '.detail-summary-photo > .hero-photo > .detail-bottling-characteristics > li');
-    assert.deepEqual(items.map(item => item.attributes['data-bottling-characteristic']), expected);
-    assert.deepEqual(items.map(item => item.text.trim()), expected.map(key => labels[Object.keys(confirmed).indexOf(key)]));
-    assert.equal((await domElements(html, '.detail-bottling-characteristics')).length, expected.length ? 1 : 0);
-    assert.equal((await domElements(html, '.hero-photo-open .detail-bottling-characteristics, .detail-bottling-facts [data-bottling-characteristic]')).length, 0);
-    const icons = await domElements(html, '.detail-bottling-characteristics li > svg[aria-hidden="true"]');
+    const chips = await domElements(html, '.detail-bottling-facts > .tag-list:last-child .tag-chip');
+    assert.deepEqual(chips.slice(0, -1).map(item => item.attributes['data-system-tag']), expected);
+    assert.deepEqual(chips.slice(0, -1).map(item => item.text.trim()), expected.map(key => labels[Object.keys(confirmed).indexOf(key)]));
+    assert.equal(chips.at(-1).text.trim(), 'Favorit');
+    assert.equal(chips.length, expected.length + 1);
+    assert.equal((await domElements(html, '.hero-photo .tag-chip, .detail-bottling-facts [data-ds-detail-grid] [data-system-tag]')).length, 0);
+    const icons = await domElements(html, '.tag-chip-system > svg[aria-hidden="true"]');
     assert.equal(icons.length, expected.length);
     assert.ok(icons.every(icon => icon.namespace === 'http://www.w3.org/2000/svg'));
-    const facts = await domElements(html, '.detail-bottling-facts [data-ds-detail-field="fact"]');
-    assert.equal(facts.length, 1);
-    assert.equal((await domElements(html, '.detail-bottling-facts > .tag-list:last-child .tag-chip')).length, 1);
+    assert.equal((await domElements(html, '.detail-bottling-facts [data-ds-detail-field="fact"]')).length, 1);
+    assert.equal((await domElements(html, '.detail-bottling-facts > .tag-list')).length, 1);
   }
   const noPhoto = render({bottlingFields: confirmed});
-  await assertDomOrder(noPhoto, '.hero-photo .image-placeholder', '.hero-photo .detail-bottling-characteristics');
+  assert.equal((await domElements(noPhoto, '.detail-bottling-facts > .tag-list:last-child .tag-chip-system')).length, 4);
+  assert.equal((await domElements(noPhoto, '.hero-photo .image-placeholder')).length, 1);
+  assert.equal((await domElements(render({bottlingFields: unknown}), '.detail-bottling-facts > .tag-list')).length, 0);
 });

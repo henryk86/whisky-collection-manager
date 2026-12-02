@@ -34,3 +34,11 @@ test(
     assert.deepEqual(constrainPhotoPan({zoom: 2, x: 80, y: 500}, stage, portrait), {zoom: 2, x: 0, y: 200});
   }
 );
+
+
+test('moving the pinch midpoint preserves the anchored image point before applying pan limits', () => {
+  assert.deepEqual(zoomPhotoAt({zoom: 2, x: 0, y: 0}, 3, {x: 400, y: 250}, stage, photo, {x: 420, y: 240}),
+    {zoom: 3, x: -30, y: -35});
+  assert.deepEqual(zoomPhotoAt({zoom: 2, x: 0, y: 0}, 2, {x: 300, y: 200}, stage, photo, {x: 360, y: 160}),
+    {zoom: 2, x: 60, y: -40});
+});

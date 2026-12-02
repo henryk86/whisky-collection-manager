@@ -197,7 +197,7 @@
 <!-- wcm-template:openPhoto2 -->
 <button
   type="button"
-  class="detail-cover-stage hero-photo-open"
+  class="hero-photo hero-photo-open"
   data-act="open-photo"
   title="{{t:detail.photos.enlargeBottle}}"
   aria-label="{{t:detail.photos.openOverlay}}"><img
@@ -210,20 +210,11 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:heroPhoto -->
-<div class="detail-cover-stage"><img
+<div class="hero-photo"><img
     class="image-placeholder"
     src="/assets/photo-placeholder.svg"
     alt=""
     aria-hidden="true"></div>
-<!-- /wcm-template -->
-
-<!-- wcm-template:bottlingCharacteristics -->
-<ul class="detail-bottling-characteristics" role="list" aria-label="{{t:detail.sections.bottlingCharacteristics}}">{{content:items}}</ul>
-<!-- /wcm-template -->
-
-<!-- wcm-template:bottlingCharacteristic -->
-<li class="detail-bottling-characteristic" data-bottling-characteristic="{{attr:key}}">{{content:icon}}<span>{{text:label}}</span>
-</li>
 <!-- /wcm-template -->
 
 <!-- wcm-template:naturalColourIcon -->
@@ -233,8 +224,8 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:nonChillFilteredIcon -->
-<svg class="detail-characteristic-icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-  <path d="M16 3v10m0 7v9M12 6l4 4 4-4M12 26l4-4 4 4M5 9l8 5m6 4 8 5M5 14l4-3-1-5M24 26l-1-5 5-2M5 23l4-2m14-13 4-2M3 29 29 3"/>
+<svg class="detail-characteristic-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+  <path d="M12 2v6m0 8v6M9 5l3 3 3-3M9 19l3-3 3 3M3.3 7l5.2 3M15.5 14l5.2 3M3.6 10.5l4.1-1.1L6.6 5.3M17.4 18.7l-1.1-4.1 4.1-1.1M3 21 21 3"/>
 </svg>
 <!-- /wcm-template -->
 
@@ -306,7 +297,7 @@
   {{content:pageHeader}}
   <div class="two-col detail-summary-grid">
     <div class="detail-summary-photo">
-      <div class="hero-photo">{{content:openPhoto}}{{content:characteristics}}</div>
+      {{content:openPhoto}}
     </div>
     {{content:panel}}
   </div>

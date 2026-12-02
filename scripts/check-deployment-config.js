@@ -141,10 +141,11 @@ export function verifyDeploymentConfiguration(read = name =>
   }
   requireText(browserImage, 'workflow_call:', 'image resolution must be shared by browser workflows');
   requireText(browserImage, 'node scripts/playwright-image.js', 'image resolution must use the lockfile resolver');
-  requireText(checkWorkflow, 'engine: [chromium, webkit]', 'PR CI must cover both browser engines');
+  requireText(checkWorkflow, 'engine: [chromium, webkit, firefox]', 'PR CI must cover Chromium, WebKit and targeted Firefox tests');
   requireText(checkWorkflow, 'node --test tests/browser/performance-startup.test.js', 'PR CI must execute WebKit performance contracts');
   requireText(checkWorkflow, 'run: npm run test:browser\n', 'PR CI must execute the full Chromium suite');
   requireText(checkWorkflow, 'run: npm run test:browser:webkit\n', 'PR CI must execute functional WebKit scenarios');
+  requireText(checkWorkflow, 'run: node --test tests/browser/photo-viewer-zoom.test.js', 'PR CI must execute the Firefox photo zoom regression tests');
   const requiredStatus = checkWorkflow.split('  test:\n')[1]?.split('  windows-persistence:')[0] || '';
   requireText(requiredStatus, 'needs: [checks, browser-tests, windows-persistence]', 'required status must depend on general, browser and Windows checks');
   requireText(requiredStatus, 'WINDOWS_RESULT: ${{ needs.windows-persistence.result }}', 'required status must consume the actual Windows job result');

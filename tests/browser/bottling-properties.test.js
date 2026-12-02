@@ -37,7 +37,7 @@ test('browser: create and edit independent three-state properties on desktop and
 });
 
 
-test('browser: confirmed characteristics stay inside the photo frame and tags retain their separator', async () => {
+test('browser: confirmed characteristics use gold outlined system tags in the existing tag row', async () => {
   await session(async ({page, open, base}) => {
     const {bottling, bottle} = await seed(base, 'PROPERTY-LAYOUT');
     const png = fs.readFileSync(new URL('../fixtures/photo-import-reference.png', import.meta.url));
@@ -49,40 +49,48 @@ test('browser: confirmed characteristics stay inside the photo frame and tags re
     })).status, 200);
     for (const language of ['de', 'en']) {
       await open({query: `?bottling=${bottling.id}&lang=${language}`});
-      const rail = page.locator('.detail-summary-photo > .hero-photo > .detail-bottling-characteristics');
-      await rail.waitFor();
-      assert.deepEqual(await rail.locator('li span').allTextContents(), language === 'de' ?
+      const row = page.locator('.detail-bottling-facts > .tag-list:last-child');
+      await row.waitFor();
+      const expected = language === 'de' ?
         ['Ohne Farbstoff', 'Nicht kühlfiltriert', 'Fassstärke', 'Einzelfassabfüllung'] :
-        ['Natural Colour', 'Non-chill-filtered', 'Cask Strength', 'Single Cask Whisky']);
+        ['Natural Colour', 'Non-chill-filtered', 'Cask Strength', 'Single Cask Whisky'];
+      assert.deepEqual(await row.locator('.tag-chip .tag-name').allTextContents(), [...expected, 'Favorit', 'Sammlung']);
+      assert.equal(await row.locator('.tag-chip-system').count(), 4);
+      assert.equal(await page.locator('.hero-photo .tag-chip, .detail-bottling-section > .tag-list').count(), 0);
       for (const width of [320, 390, 768, 1440]) {
         await page.setViewportSize({width, height: 900});
         for (const theme of ['light', 'dark']) {
           await page.evaluate(value => {document.documentElement.dataset.theme = value;}, theme);
-          const geometry = await rail.evaluate(el => {
-            const frame = el.parentElement;
-            const image = frame.querySelector('.hero-photo-open');
-            const facts = document.querySelector('.detail-bottling-facts');
-            const tags = facts.querySelector(':scope > .tag-list:last-child');
-            const railRect = el.getBoundingClientRect();
-            const frameRect = frame.getBoundingClientRect();
-            const factsRect = facts.getBoundingClientRect();
-            const icon = el.querySelector('svg');
-            const iconStyle = getComputedStyle(icon);
+          const geometry = await row.evaluate(el => {
+            const facts = el.parentElement;
+            const frame = document.querySelector('.detail-summary-photo > .hero-photo');
+            const system = el.querySelector('.tag-chip-system');
+            const ordinary = el.querySelector('.tag-chip:not(.tag-chip-system)');
+            const systemStyle = getComputedStyle(system);
+            const ordinaryStyle = getComputedStyle(ordinary);
+            const icon = system.querySelector('svg').getBoundingClientRect();
             return {
-              belowImage: railRect.top >= image.getBoundingClientRect().bottom - 1,
-              insideFrame: railRect.bottom <= frameRect.bottom && railRect.left >= frameRect.left && railRect.right <= frameRect.right,
               fits: el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1,
-              sameHeight: Math.abs(frameRect.height - factsRect.height) < 1.5,
-              iconSize: icon.getBoundingClientRect().width,
-              iconColor: iconStyle.color,
-              tagBorder: getComputedStyle(tags).borderTopWidth,
-              tagPadding: parseFloat(getComputedStyle(tags).paddingTop),
+              sameHeight: Math.abs(frame.getBoundingClientRect().height - facts.getBoundingClientRect().height) < 1.5,
+              iconWidth: icon.width, iconHeight: icon.height,
+              systemBorder: systemStyle.borderTopColor, normalBorder: ordinaryStyle.borderTopColor,
+              systemText: systemStyle.color, normalText: ordinaryStyle.color,
+              sameShape: systemStyle.borderRadius === ordinaryStyle.borderRadius && systemStyle.fontSize === ordinaryStyle.fontSize && systemStyle.padding === ordinaryStyle.padding,
+              background: systemStyle.backgroundColor, normalBackground: ordinaryStyle.backgroundColor,
+              tagBorder: getComputedStyle(el).borderTopWidth,
+              tagPadding: parseFloat(getComputedStyle(el).paddingTop),
             };
           });
-          assert.ok(geometry.belowImage && geometry.insideFrame && geometry.fits, JSON.stringify({language, width, theme, geometry}));
+          assert.ok(geometry.fits, JSON.stringify({language, width, theme, geometry}));
           if (width === 1440) assert.ok(geometry.sameHeight, 'desktop panels retain equal heights');
-          assert.equal(geometry.iconSize, 18);
-          assert.equal(geometry.iconColor, theme === 'dark' ? 'rgb(201, 164, 107)' : 'rgb(189, 152, 98)');
+          assert.equal(geometry.iconWidth, 16);
+          assert.equal(geometry.iconHeight, 16);
+          assert.equal(geometry.systemBorder, theme === 'dark' ? 'rgb(201, 164, 107)' : 'rgb(189, 152, 98)');
+          assert.equal(geometry.systemText, theme === 'dark' ? 'rgb(201, 164, 107)' : 'rgb(133, 95, 48)');
+          assert.notEqual(geometry.systemBorder, geometry.normalBorder);
+          assert.notEqual(geometry.systemText, geometry.normalText);
+          assert.equal(geometry.background, geometry.normalBackground);
+          assert.ok(geometry.sameShape);
           assert.equal(geometry.tagBorder, '1px');
           assert.ok(geometry.tagPadding > 0);
         }
@@ -91,5 +99,19 @@ test('browser: confirmed characteristics stay inside the photo frame and tags re
       await page.locator('.photo-lightbox').waitFor();
       await page.locator('.dialog [data-act="close-modal"]').click();
     }
+    const saved = (await requestJson(base, '/api/collection')).data.bottlings.find(item => item.id === bottling.id);
+    assert.deepEqual(saved.tags, ['Favorit', 'Sammlung'], 'system labels must never become stored tags');
+    assert.equal((await requestJson(base, `/api/bottlings/${bottling.id}`, 'PATCH', {tags: []})).status, 200);
+    await open({query: `?bottling=${bottling.id}`});
+    const row = page.locator('.detail-bottling-facts > .tag-list:last-child');
+    await row.waitFor();
+    assert.equal(await row.locator('.tag-chip-system').count(), 4);
+    assert.equal(await row.locator('.tag-chip:not(.tag-chip-system)').count(), 0);
+    assert.equal((await requestJson(base, `/api/bottlings/${bottling.id}`, 'PATCH', {
+      coloured: null, chillFiltered: null, caskStrength: null, singleCask: null,
+    })).status, 200);
+    await open({query: `?bottling=${bottling.id}`});
+    await page.locator('.detail-bottling-facts').waitFor();
+    assert.equal(await page.locator('.detail-bottling-facts > .tag-list').count(), 0);
   });
 });

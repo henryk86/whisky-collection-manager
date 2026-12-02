@@ -123,8 +123,14 @@ for (const [description, file, search, replacement] of [
   [
     'rejects removing WebKit coverage',
     '.github/workflows/check.yml',
-    'engine: [chromium, webkit]',
-    'engine: [chromium]',
+    'engine: [chromium, webkit, firefox]',
+    'engine: [chromium, firefox]',
+  ],
+  [
+    'rejects removing Firefox coverage for photo zoom',
+    '.github/workflows/check.yml',
+    'run: node --test tests/browser/photo-viewer-zoom.test.js',
+    'run: node --test tests/browser/skipped.test.js',
   ],
   [
     'rejects a required status that can skip failed dependencies',
