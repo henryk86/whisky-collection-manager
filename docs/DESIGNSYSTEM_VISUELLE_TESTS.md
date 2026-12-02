@@ -61,9 +61,10 @@ sind Fehler. Historische lokale Referenzen werden nicht automatisch überschrieb
 
 Der externe Duplikat-Import wird auf einer bereits geladenen Abfüllungsdetailseite
 aufgenommen. Der zusätzliche Wechsel von der Sammlung zu dieser Detailseite ist
-kein zweiter visueller Zustand; dabei wurde ein separater Fehler der Inert-
-Wiederherstellung nach dem Schließen des Dialogs festgestellt. Dieser asynchrone
-Navigationspfad bleibt als offene funktionale Regression zu beheben.
+kein zweiter visueller Zustand. Der asynchrone Navigationspfad ist durch
+`tests/browser/external-import-navigation.test.js` funktional abgesichert:
+Navigation und Dialog geben ihre Interaktionssperren unabhängig voneinander frei,
+sowohl bei zuerst abgeschlossener Navigation als auch bei zuerst geschlossenem Dialog.
 Nach Änderungen der Viewport-Größe und des Themes wartet die Aufnahme auf
 zwei Browser-Frames. Beim erweiterten Dialog werden zusätzlich die Pixel
 außerhalb des Dialograhmens gegen die maximal mögliche Helligkeit des

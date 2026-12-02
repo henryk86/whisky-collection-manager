@@ -3,6 +3,7 @@ import {resourceRevision} from '../api.js';
 import {loadingState} from '../ui/content.js';
 import {t} from '../i18n/index.js';
 import {lazyController} from '../ui/lazy-controller.js';
+import {acquireInert} from '../ui/inert-lock.js';
 
 /**
  * Coordinates lazy route loading, transitions and rendering; resource ownership
@@ -32,20 +33,20 @@ export function createRouteLoader({state, root, shell, showFailure, resources, c
     const indicator = /** @type {HTMLElement|null} */ (root.querySelector('.ds-route-progress'));
     const controls = /** @type {!HTMLButtonElement[]} */ ([...root.querySelectorAll('.site-header button[data-act="scan"], .site-header button[data-act="new"]')]);
     const disabled = controls.map(control => control.disabled);
-    main.setAttribute('inert', '');
+    const releaseMain = acquireInert(/** @type {HTMLElement} */ (main));
     main.setAttribute('aria-busy', 'true');
     controls.forEach(control => {control.disabled = true;});
     const timer = setTimeout(() => {if (indicator?.isConnected) indicator.hidden = false;}, 180);
-    pendingView = {main, indicator, controls, disabled, timer};
+    pendingView = {main, indicator, controls, disabled, timer, releaseMain};
   }
 
   /** Restores controls and removes progress without an intermediate paint. */
   function finishPending() {
     if (!pendingView) return;
-    const {main, indicator, controls, disabled, timer} = pendingView;
+    const {main, indicator, controls, disabled, timer, releaseMain} = pendingView;
     pendingView = null;
     clearTimeout(timer);
-    main.removeAttribute('inert');
+    releaseMain();
     main.removeAttribute('aria-busy');
     controls.forEach((control, index) => {control.disabled = disabled[index];});
     if (indicator) indicator.hidden = true;
