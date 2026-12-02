@@ -1,4 +1,4 @@
-import {propertyValueLabel} from '../../domain/bottling-properties.js';
+import {confirmedCharacteristics} from '../../domain/bottling-properties.js';
 import {safeWhiskybaseUrl} from '../../../../shared/bottling-references.js';
 import {createSelectors} from '../../domain/selectors.js';
 import {storagePath} from '../../domain/warehouse-storage-path.js';
@@ -46,14 +46,7 @@ export function createDetailViewModel(state, selectors) {
   const radar = latest?.flavorProfile && Object.values(latest.flavorProfile).some(Number.isInteger) ? latest.flavorProfile : null;
   const cover = detailSelectors.coverPhoto?.(bottling.id);
   const facts = bottlingDetails(bottling, distilleryNames, collection.distilleries);
-  // Only confirmed characteristics are shown; absence is not evidence.
-  const characteristics = [
-    {key: 'coloured', value: false},
-    {key: 'chillFiltered', value: false},
-    {key: 'caskStrength', value: true},
-    {key: 'singleCask', value: true},
-  ].filter(({key, value}) => bottling[key] === value)
-      .map(({key, value}) => ({key, label: propertyValueLabel(key, value)}));
+  const characteristics = confirmedCharacteristics(bottling);
   const originLabel = bottlingOriginLabel(bottling, distilleryNames);
   const relatedDistilleries = bottlingDistilleryIds(bottling);
   const statusText = bottling.completionStatus === 'complete' ? t("detail.status.complete") : t("detail.status.incomplete");

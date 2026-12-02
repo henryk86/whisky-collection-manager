@@ -227,7 +227,24 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:cardFacts -->
-<div class="card-facts muted">{{content:facts}}</div>
+<div class="card-facts muted">{{content:facts}}{{content:characteristics}}</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:cardCharacteristics -->
+<span class="card-characteristics">{{content:separator}}{{content:icons}}</span>
+<!-- /wcm-template -->
+
+<!-- wcm-template:cardCharacteristicsSeparator -->
+<span class="card-characteristics-separator" aria-hidden="true"> · </span>
+<!-- /wcm-template -->
+
+<!-- wcm-template:cardCharacteristic -->
+<span
+  class="card-characteristic"
+  data-bottling-characteristic="{{attr:key}}"
+  role="img"
+  title="{{attr:label}}"
+  aria-label="{{attr:label}}">{{content:icon}}</span>
 <!-- /wcm-template -->
 
 <!-- wcm-template:badge4 -->

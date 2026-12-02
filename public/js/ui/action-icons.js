@@ -2,6 +2,14 @@ import {loadTemplates} from './templates.js';
 
 const renderTemplate = await loadTemplates('icons/action-icons.html');
 
+/** Release characteristic symbols shared by collection cards and detail tags. */
+export const bottlingCharacteristicIcons = Object.freeze({
+  coloured: renderTemplate('naturalColourIcon'),
+  chillFiltered: renderTemplate('nonChillFilteredIcon'),
+  caskStrength: renderTemplate('caskStrengthIcon'),
+  singleCask: renderTemplate('singleCaskIcon'),
+});
+
 /** Shared accessible action icons: the header and hero reuse the same SVGs. */
 export const newBottlingIcon = renderTemplate('newIcon');
 /**

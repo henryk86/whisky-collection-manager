@@ -15,7 +15,7 @@ import {t} from '../i18n/index.js';
 import {loadTemplates} from '../ui/templates.js';
 
 const renderTemplate = await loadTemplates('collection/home.html');
-import {newBottlingIcon, inventoryScanIcon, chevronLeftIcon, chevronRightIcon, arrowUpIcon, arrowDownIcon, arrowsUpDownIcon, closeIcon, collectionTableIcon, collectionCardsIcon, flightPlanIcon, tagIcon, bottlingTagIcon, bottleTagIcon} from '../ui/action-icons.js';
+import {newBottlingIcon, inventoryScanIcon, chevronLeftIcon, chevronRightIcon, arrowUpIcon, arrowDownIcon, arrowsUpDownIcon, closeIcon, collectionTableIcon, collectionCardsIcon, flightPlanIcon, tagIcon, bottlingTagIcon, bottleTagIcon, bottlingCharacteristicIcons} from '../ui/action-icons.js';
 import {emptyState, panel as contentPanel} from '../ui/content.js';
 import {bottleStatusLabels} from '../domain/labels.js';
 
@@ -400,7 +400,7 @@ export function createHomeView({
     const visibleList = createCollectionEntryModels(pageData.items, selectors);
     activeList = list;
     activePageSize = pageSize;
-    const cards = composeMarkup(visibleList.map(({bottling, bottle, physicalBottles, origin, facts, inventoryLabel, bottleAccessibleName, photo}) => {
+    const cards = composeMarkup(visibleList.map(({bottling, bottle, physicalBottles, origin, facts, characteristics, inventoryLabel, bottleAccessibleName, photo}) => {
       return renderTemplate('open', {
         id: bottling.id,
         dataBottleIdAttributes: bottle ? {'data-bottle-id': bottle.id, 'aria-label': bottleAccessibleName} : {},
@@ -409,7 +409,15 @@ export function createHomeView({
         collectionCardRating: collectionCardRating(bottling, bottle?.id),
         cardKicker: origin ? renderTemplate('cardKicker', {origin: origin, }) : '',
         headingTitle: headingTitle({title: bottling.name, subtitle: bottling.subtitle || ''}),
-        cardFacts: facts ? renderTemplate('cardFacts', {facts}) : '',
+        cardFacts: facts || characteristics.length ? renderTemplate('cardFacts', {
+          facts,
+          characteristics: characteristics.length ? renderTemplate('cardCharacteristics', {
+            separator: facts ? renderTemplate('cardCharacteristicsSeparator') : '',
+            icons: composeMarkup(characteristics.map(({key, label}) => renderTemplate('cardCharacteristic', {
+              key, label, icon: bottlingCharacteristicIcons[key],
+            }))),
+          }) : '',
+        }) : '',
         badge: bottle ? renderTemplate('badge3', {
           status: bottle.status || '',
           statusText: statusText(bottle.status),

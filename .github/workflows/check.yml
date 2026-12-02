@@ -97,6 +97,8 @@ jobs:
         if: matrix.engine == 'firefox'
         env:
           WHISKY_BROWSER_ENGINE: firefox
+          # GitHub mounts /github/home for pwuser, while the container step runs as root.
+          HOME: /root
         run: node --test tests/browser/photo-viewer-zoom.test.js
       - name: Upload browser regression artifacts on failure
         if: failure() && github.event_name == 'pull_request'

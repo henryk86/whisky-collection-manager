@@ -14,12 +14,6 @@ import {t} from '../i18n/index.js';
 import {loadTemplates} from '../ui/templates.js';
 
 const renderTemplate = await loadTemplates('detail/detail.html');
-const CHARACTERISTIC_ICONS = Object.freeze({
-  coloured: renderTemplate('naturalColourIcon'),
-  chillFiltered: renderTemplate('nonChillFilteredIcon'),
-  caskStrength: renderTemplate('caskStrengthIcon'),
-  singleCask: renderTemplate('singleCaskIcon'),
-});
 
 /**
  * Returns the localized label of a physical bottle's current inventory status.
@@ -61,7 +55,7 @@ const factLabel = label => FACT_KEYS[label] ? t(FACT_KEYS[label]) : label;
 import {
   editIcon, deleteIcon, arrowDownIcon, locationIcon, newBottlingIcon,
   addActionLabel, closeIcon, arrowLeftIcon, arrowRightIcon, gripIcon,
-  sparkleIcon, successIcon, minusIcon, tagIcon, externalLinkIcon
+  sparkleIcon, successIcon, minusIcon, tagIcon, externalLinkIcon, bottlingCharacteristicIcons
 } from '../ui/action-icons.js';
 import {glencairnRatingSymbol} from '../ui/glencairn-icon.js';
 import {flavorChart} from '../ui/flavor-profile.js';
@@ -371,7 +365,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
           }) : '',
           directTagList(bottling.tags || [], false, {
             outlined: true,
-            systemTags: characteristics.map(({key, label}) => ({key, name: label, icon: CHARACTERISTIC_ICONS[key]})),
+            systemTags: characteristics.map(({key, label}) => ({key, name: label, icon: bottlingCharacteristicIcons[key]})),
           })
         ),
       }),

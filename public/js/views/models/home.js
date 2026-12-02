@@ -1,5 +1,5 @@
 import {BOTTLING_PROPERTIES} from '../../../../shared/bottling-properties.js';
-import {propertyLabel, propertyValueLabel} from '../../domain/bottling-properties.js';
+import {propertyLabel, propertyValueLabel, confirmedCharacteristics} from '../../domain/bottling-properties.js';
 import {displayedTastingRating, latestTasting} from '../../../../shared/tasting-records.js';
 import {bottlingOriginLabel} from '../../domain/bottling-origin.js';
 import {hasBottlingDetail} from '../../domain/bottling-details.js';
@@ -78,6 +78,7 @@ export function createCollectionEntryModels(entries, selectors) {
       table: createCollectionTableModel({bottling, bottle}, physicalBottles, origin),
       age, abv,
       facts: [volume, age, abv].filter(Boolean).join(' · '),
+      characteristics: confirmedCharacteristics(bottling),
       inventoryLabel, bottleAccessibleName,
       photo: displayPhotoPath((bottle?.photos || [])[0]) || coverPhoto(bottling.id),
     };

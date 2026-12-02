@@ -555,6 +555,34 @@ h3 {
   margin: 0 0 9px;
 }
 
+/* Compact release properties share the metadata line and its muted colour. */
+.card-characteristics {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  vertical-align: middle;
+  max-width: 100%;
+  color: inherit;
+}
+
+.card-characteristics-separator {
+  margin-inline-start: var(--ds-space-1);
+}
+
+.card-characteristic {
+  display: inline-flex;
+  flex: 0 0 14px;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+}
+
+.card-characteristic svg {
+  width: 14px;
+  height: 14px;
+}
+
 .badges {
   display: flex;
   flex-wrap: wrap;

@@ -145,3 +145,76 @@ test('browser: confirmed characteristics use gold outlined system tags in the ex
     assert.equal(await page.locator('.detail-bottling-facts > .tag-list').count(), 0);
   });
 });
+
+
+test('browser: card characteristics follow metadata with a conditional separator and inherit its colour', async () => {
+  await session(async ({page, open, base}) => {
+    const confirmed = {coloured: false, chillFiltered: false, caskStrength: true, singleCask: true};
+    const opposite = {coloured: true, chillFiltered: true, caskStrength: false, singleCask: false};
+    const unknown = {coloured: null, chillFiltered: null, caskStrength: null, singleCask: null};
+    const cases = [
+      {name: 'A all', fields: confirmed, keys: Object.keys(confirmed), abv: 50, ageYears: 5},
+      {name: 'B one', fields: {...unknown, singleCask: true}, keys: ['singleCask'], abv: 46},
+      {name: 'C opposite', fields: opposite, keys: [], abv: 46},
+      {name: 'D unknown', fields: unknown, keys: [], abv: 46},
+      {name: 'E missing', fields: {}, keys: [], abv: 46},
+      {name: 'F no metadata', fields: confirmed, keys: Object.keys(confirmed)},
+      {name: 'G age only', fields: {...unknown, caskStrength: true}, keys: ['caskStrength'], ageYears: 5},
+      {name: 'H empty', fields: unknown, keys: []},
+    ];
+    for (const [i, entry] of cases.entries()) {
+      const created = await requestJson(base, '/api/bottlings', 'POST', {
+        name: entry.name, ...entry.fields, abv: entry.abv, ageYears: entry.ageYears,
+        tags: ['Favorit'], firstBottle: {inventoryNumber: `CARD-${i}`},
+      });
+      assert.equal(created.status, 201);
+      entry.id = created.data.bottling.id;
+    }
+    for (const language of ['de', 'en']) {
+      await open({query: `?lang=${language}`});
+      await page.locator('.whisky-card').first().waitFor();
+      for (const entry of cases) {
+        const card = page.locator(`.whisky-card[data-id="${entry.id}"]`);
+        const facts = card.locator('.card-facts');
+        const icons = facts.locator('[data-bottling-characteristic]');
+        const hasFacts = entry.abv != null || entry.ageYears != null;
+        assert.equal(await facts.count(), hasFacts || entry.keys.length ? 1 : 0);
+        assert.deepEqual(await icons.evaluateAll(nodes => nodes.map(node => node.dataset.bottlingCharacteristic)), entry.keys);
+        assert.equal(await facts.locator('.card-characteristics-separator').count(), hasFacts && entry.keys.length ? 1 : 0);
+        assert.equal(await facts.locator('.card-characteristics').count(), entry.keys.length ? 1 : 0);
+        assert.equal(await card.locator('.tag-list .tag-chip').count(), 1);
+        assert.equal(await card.locator('.tag-chip-system, .card-img [data-bottling-characteristic]').count(), 0);
+        for (const icon of await icons.all()) {
+          assert.equal(await icon.getAttribute('title'), await icon.getAttribute('aria-label'));
+          assert.ok(await icon.getAttribute('aria-label'));
+          assert.equal(await icon.locator('svg[aria-hidden="true"]').count(), 1);
+        }
+      }
+      const all = page.locator(`.whisky-card[data-id="${cases[0].id}"] .card-facts`);
+      assert.match(await all.textContent(), /50 % Vol\.\s*·\s*$/);
+      assert.deepEqual(await all.locator('[data-bottling-characteristic]').evaluateAll(nodes => nodes.map(node => node.getAttribute('title'))), language === 'de' ?
+        ['Ohne Farbstoff', 'Nicht kühlfiltriert', 'Fassstärke', 'Einzelfassabfüllung'] :
+        ['Natural Colour', 'Non-chill-filtered', 'Cask Strength', 'Single Cask Whisky']);
+      for (const width of [320, 390, 768, 1440]) {
+        await page.setViewportSize({width, height: 900});
+        for (const theme of ['light', 'dark']) {
+          await page.evaluate(value => {document.documentElement.dataset.theme = value;}, theme);
+          const geometry = await all.evaluate(el => {
+            const group = el.querySelector('.card-characteristics');
+            const groupBounds = group.getBoundingClientRect();
+            const factsBounds = el.getBoundingClientRect();
+            const color = getComputedStyle(el).color;
+            return {
+              fits: groupBounds.left >= factsBounds.left - 1 && groupBounds.right <= factsBounds.right + 1 && el.scrollWidth <= el.clientWidth + 1,
+              inheritsColor: Array.from(group.querySelectorAll('svg')).every(svg => getComputedStyle(svg).color === color),
+              sizes: Array.from(group.querySelectorAll('svg'), svg => [svg.getBoundingClientRect().width, svg.getBoundingClientRect().height]),
+              unframed: Array.from(group.querySelectorAll('.card-characteristic')).every(icon => getComputedStyle(icon).borderTopWidth === '0px'),
+            };
+          });
+          assert.ok(geometry.fits && geometry.inheritsColor && geometry.unframed, JSON.stringify({language, width, theme, geometry}));
+          assert.deepEqual(geometry.sizes, Array(4).fill([14, 14]));
+        }
+      }
+    }
+  });
+});
