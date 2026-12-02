@@ -112,7 +112,7 @@ export function createTastingsView({
     if (!bottling) {navigate('tastings-home', null, {replace: true}); return;}
     const {tastings} = createTastingListViewModel(bottling);
     shell(renderTemplate('analyticsPage4', {
-      backLink: backLink('tastings-back-detail', 'tastings.backDetail'),
+      backLink: backLink('tastings-back-home', 'tastings.backHome'),
       pageTitle: pageTitle(t('tastings.overviewTitle'), t('tastings.overviewIntro')),
       bottlingInfo: bottlingInfo(bottling),
       sectionHeader: sectionHeader({

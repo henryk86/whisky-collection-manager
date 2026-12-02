@@ -17,7 +17,7 @@ export function createNavigation({state, render, closeModal,
    *
    * @param {string} page Target application page.
    * @param {?string=} selected Selected record or section identifier for that page.
-   * @param {!Object=} options3 Destructured options for this operation.
+   * @param {{replace?: boolean, resetPagination?: boolean, highlightBottleId?: ?string, tastingId?: ?string, flightId?: ?string}=} options3 Navigation options; resetPagination applies only to a deliberate collection entry.
    * @return {void|Promise<void>} Completion if the destination loads asynchronously.
    */
   function navigate(
@@ -25,11 +25,15 @@ export function createNavigation({state, render, closeModal,
     selected = null,
     {
       replace = false,
+      resetPagination = false,
       highlightBottleId = null,
       tastingId = null,
       flightId = null
     } = {}
   ) {
+    // A deliberate entry to the collection starts on page one. Contextual
+    // return navigation keeps the current pagination and collection settings.
+    if (page === 'home' && resetPagination) state.pageNumber = 1;
     const url = page === 'home' ? homePageUrl(state.pageNumber || 1, state.overviewMode) : routeUrl(
       page,
       selected,

@@ -3,7 +3,6 @@ import {composeMarkup} from '../ui/render-plan.js';
 import {headingTitle, pageHeader} from '../ui/headers.js';
 /** Contextual guidance belongs on this page, not on everyday work screens. */
 import {t} from '../i18n/index.js';
-import {backToCollectionButton} from '../ui/navigation-controls.js';
 import {sectionWorkspace} from '../ui/section-navigation.js';
 import {helpGuides} from './help-guides.js';
 import {loadTemplates} from '../ui/templates.js';
@@ -60,7 +59,6 @@ export function helpView(activeTopic = 'basics') {
       eyebrow: t('help.eyebrow'),
       intro: t('help.intro'),
       className: 'help-heading',
-      actions: backToCollectionButton(),
     }),
     workspace: workspace,
   });

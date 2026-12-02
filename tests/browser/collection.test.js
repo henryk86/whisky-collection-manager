@@ -743,7 +743,7 @@ test(
       await page.getByRole('heading', {name: 'Einstellungen & Datensicherung'}).waitFor();
       assert.equal(await page.locator('.settings-heading .eyebrow.dark').innerText(), 'DEINE SAMMLUNG VERWALTEN');
       assert.equal(await page.locator('.settings-heading .heading-period').innerText(), '.');
-      assert.equal(await page.locator('.settings-heading [data-act="goto-home"]').count(), 1);
+      assert.equal(await page.locator('.settings-heading [data-act="goto-home"]').count(), 0);
       await page.setViewportSize({width: 390, height: 844});
       const settingsOverflow = await page.evaluate(() => document.body.scrollWidth - document.body.getBoundingClientRect().width);
       assert.ok(settingsOverflow <= 1, `Settings header must not overflow on mobile (${settingsOverflow}px)`);
@@ -890,7 +890,7 @@ test(
       await page.locator('#collection-settings-form button[type="submit"]').click();
       await page.getByText('Gründungsjahr gespeichert', {exact: true}).waitFor();
       assert.equal(await page.locator('#established-year').inputValue(), '1992');
-      await page.locator('button[data-act="goto-home"]').first().click();
+      await page.locator('.site-header .brand').click();
       await page.locator('.hero-footnote').waitFor();
       assert.match(await page.locator('.hero-footnote').innerText(), /COLLECTION · EST\. 1992/);
       if (!domOnly) {

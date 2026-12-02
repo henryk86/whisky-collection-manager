@@ -53,7 +53,7 @@ test(
     await assertDom(html, "h2.analytics-section-title#help-title-basics + div.help-content-panel");
     assert.ok((await domElements(html, '[data-help-topic="basics"][aria-current="page"]')).length > 0);
     assert.ok((await domElements(html, '[id="help-panel-basics"]')).length > 0);
-    assert.ok((await domElements(html, '[data-act="goto-home"]')).length > 0);
+    assert.equal((await domElements(html, '[data-act="goto-home"]')).length, 0);
   }
 );
 

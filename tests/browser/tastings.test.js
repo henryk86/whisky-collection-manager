@@ -219,7 +219,10 @@ test(
       await section.locator('[data-act="flavor-detail-redo"]').click();
       assert.equal(await section.locator('[data-tasting-note="nose"]').inputValue(), 'Sherry and vanilla');
       await page.locator('[data-act="tastings-back-list"]').click();
-      await page.locator('[data-act="tastings-back-detail"]').click();
+      await page.locator('[data-act="tastings-back-home"]').click();
+      await page.locator('.tasting-home-page').waitFor();
+      await page.locator('.site-header .brand').click();
+      await page.locator('.whisky-card').first().click();
       await page.locator('[data-act="edit-bottling"]').click();
       await page.locator('#bottling-form').waitFor();
       assert.equal(await page.locator('#bottling-form [data-flavor-range]').count(), 0);
@@ -783,7 +786,10 @@ test(
       await list.nth(1).waitFor();
       assert.equal(await list.count(), 2);
       assert.match(await list.first().innerText(), /Spätere Verkostung/);
-      await page.locator('[data-act="tastings-back-detail"]').click();
+      await page.locator('[data-act="tastings-back-home"]').click();
+      await page.locator('.tasting-home-page').waitFor();
+      await page.locator('.site-header .brand').click();
+      await page.locator('.whisky-card').first().click();
       assert.match(
         await page.locator('.tasting-summary-rating').innerText(),
         /Nicht bewertet/,
@@ -823,7 +829,10 @@ test(
       await page.locator('[data-act="confirm-action"]').click();
       await page.waitForFunction(() => document.querySelectorAll('.tasting-list-row').length === 1);
       assert.equal(await page.locator('.tasting-list-row').count(), 1);
-      await page.locator('[data-act="tastings-back-detail"]').click();
+      await page.locator('[data-act="tastings-back-home"]').click();
+      await page.locator('.tasting-home-page').waitFor();
+      await page.locator('.site-header .brand').click();
+      await page.locator('.whisky-card').first().click();
       assert.match(await page.locator('.tasting-summary-rating').innerText(), /81 \/ 100/);
       await page.setViewportSize({width: 320, height: 720});
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));

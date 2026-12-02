@@ -202,8 +202,8 @@ test(
       }
       for (const [language, expected] of [['de', 'Zur Sammlung'], ['en',
         'Back to collection']]) {
-        await open({query: `?view=settings&lang=${language}`});
-        const nav = page.locator('.settings-heading .ds-back-button');
+        await open({query: `?bottling=${response.data.bottling.id}&lang=${language}`});
+        const nav = page.locator('.ds-back-nav--inline .ds-back-button');
         await nav.waitFor({state: 'visible'});
         assert.equal((await nav.innerText()).trim(), expected);
         assert.equal(await nav.locator('svg').count(), 1);

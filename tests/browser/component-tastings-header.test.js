@@ -148,7 +148,7 @@ test(
     assert.match(await domText(html), /Alter: 12 Jahre/);
     assert.match(await domText(html), /Fasstyp: Sherry Butt/);
     assert.match(await domText(html), /Alkoholgehalt: 48,5 % Vol\./);
-    assert.equal((await domElements(html, '[data-act="tastings-back-detail"] > svg.ui-symbol[aria-hidden="true"] > path[d="m12 19-7-7 7-7M5 12h14"]')).length, 1);
+    assert.equal((await domElements(html, '[data-act="tastings-back-home"] > svg.ui-symbol[aria-hidden="true"] > path[d="m12 19-7-7 7-7M5 12h14"]')).length, 1);
     state.page = 'tasting'; state.tastingId = 'note-1';
     view.editor();
     for (const label of ['Alter: 12 Jahre', 'Fasstyp: Sherry Butt',
@@ -313,7 +313,7 @@ test(
       refresh() {},
     });
     view.list();
-    await assertDom(html, ".analytics-page.tasting-child-page > nav.page-back-nav.ds-back-nav.ds-back-nav--inline > button[data-act=\"tastings-back-detail\"]");
+    await assertDom(html, ".analytics-page.tasting-child-page > nav.page-back-nav.ds-back-nav.ds-back-nav--inline > button[data-act=\"tastings-back-home\"]");
     assert.ok(await domIndex(html, '.page-back-nav.ds-back-nav.ds-back-nav--inline') <
       await domIndex(html, '.section-head.ds-page-header.analytics-page-heading')
     );
@@ -802,7 +802,7 @@ test(
     const button = `${navigation} > button.inline-link.page-back.ds-back-button.ds-back-button--inline`;
     assert.equal((await domElements(detailHtml, `${button} > svg > path`))[0].attributes.d, (await domElements(tastingHtml, `${button} > svg > path`))[0].attributes.d);
     assert.equal((await domElements(detailHtml, `${button}[data-region="detail-back"]`)).length, 1);
-    assert.equal((await domElements(tastingHtml, `${button}[data-act="tastings-back-detail"]`)).length, 1);
+    assert.equal((await domElements(tastingHtml, `${button}[data-act="tastings-back-home"]`)).length, 1);
     assert.equal((await domElements(detailHtml, '[class="page-back-nav ds-back-nav ds-back-nav--inline"]')).length, 1);
     assert.equal((await domElements(tastingHtml, '[class="page-back-nav ds-back-nav ds-back-nav--inline"]')).length, 1);
     assert.equal(

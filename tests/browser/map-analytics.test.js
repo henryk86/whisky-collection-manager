@@ -8,7 +8,7 @@ import {
   seed, mockDecoder
 } from './support.js';
 test(
-  'browser: map and collection use the same full-width content frame, right drawer and unified return button',
+  'browser: map and collection use the same full-width content frame, right drawer and global navigation',
   async () => {
     await session(async ({page, open}) => {
       await open();
@@ -103,19 +103,15 @@ test(
           assert.equal(mapFrame.actualGridColumns, 1, `${width}px: stack the layout on smaller displays`);
         }
         assert.ok(mapFrame.overflow <= 1, `${width}px: map must not overflow`);
-        const mapBack = page.locator('main .section-head .ds-back-button--page-action');
-        assert.equal(await mapBack.innerText(), 'Zur Sammlung');
-        assert.equal(await mapBack.getAttribute('data-act'), 'goto-home');
-        await mapBack.click();
+        assert.equal(await page.locator('main .section-head .ds-back-button--page-action').count(), 0);
+        await page.locator('.site-header .brand').click();
         await page.locator('.collection-hero').waitFor({state: 'visible'});
       }
       await page.locator('#menu-button').click();
       await page.locator('#site-drawer [data-act="goto-settings-menu"]').click();
       await page.getByRole('heading', {name: 'Einstellungen & Datensicherung'}).waitFor();
-      const settingsBack = page.locator('main .section-head .ds-back-button--page-action');
-      assert.equal(await settingsBack.innerText(), 'Zur Sammlung');
-      assert.equal(await settingsBack.getAttribute('data-act'), 'goto-home');
-      await settingsBack.click();
+      assert.equal(await page.locator('main .section-head .ds-back-button--page-action').count(), 0);
+      await page.locator('.site-header .brand').click();
       await page.locator('.collection-hero').waitFor({state: 'visible'});
     });
   }

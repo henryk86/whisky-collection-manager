@@ -8,7 +8,6 @@ import {headingTitle, pageHeader} from '../ui/headers.js';
 import {addActionLabel} from '../ui/action-icons.js';
 import {t} from '../i18n/index.js';
 import {renderBackupSection} from './backups.js';
-import {backToCollectionButton} from '../ui/navigation-controls.js';
 import {sectionWorkspace} from '../ui/section-navigation.js';
 import {loadTemplates} from '../ui/templates.js';
 
@@ -126,7 +125,6 @@ export function createSettingsView(state, auth = {
         eyebrow: t('settings.page.eyebrow'),
         intro: t('settings.page.intro'),
         className: 'settings-heading',
-        actions: backToCollectionButton(),
       }),
       workspace: workspace,
     });

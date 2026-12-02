@@ -9,7 +9,6 @@ import {
   editIcon, pagodaRoofIcon, closedDistilleryIcon, chevronLeftIcon,
   chevronRightIcon
 } from '../ui/action-icons.js';
-import {backToCollectionButton} from '../ui/navigation-controls.js';
 import {createTileMap, mapCanvasHtml} from '../features/map/tile-map.js';
 import {loadTemplates} from '../ui/templates.js';
 import {request} from '../api.js';
@@ -319,7 +318,6 @@ export function createMapView({state, shell, modal, settings}) {
         intro: t('map.page.description'),
         className: 'map-heading',
         copyClass: '',
-        actions: backToCollectionButton(),
       }),
       length: sites.length,
       bottleTotal: bottleTotal,

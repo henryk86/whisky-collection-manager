@@ -139,3 +139,33 @@ test('asynchronous navigation retains scroll until the current destination is re
   assert.deepEqual(context.calls.at(-1), ['scroll', {top: 0, left: 0, behavior: 'instant'}]);
   assert.equal(context.calls.filter(call => call[0] === 'scroll').length, 1);
 });
+
+test('deliberate collection entry resets only pagination and avoids duplicate history', () => {
+  const context = setup();
+  const preferences = {
+    overviewMode: 'bottles', search: 'Islay', status: 'open', distillery: 'all',
+    tags: ['Favourite'], sort: 'name', view: 'table', pageSize: 12, activeSavedViewId: 'view-a',
+  };
+  Object.assign(context.state, preferences, {pageNumber: 7});
+  context.navigate('home');
+  context.navigate('detail', 'bottling-a');
+  context.navigate('home');
+  assert.equal(context.browser.location.search, '?mode=bottles&page=7');
+  context.navigate('detail', 'bottling-b');
+  context.navigate('home', null, {resetPagination: true});
+  assert.equal(context.state.pageNumber, 1);
+  assert.equal(context.browser.location.search, '?mode=bottles');
+  for (const [key, value] of Object.entries(preferences)) assert.deepEqual(context.state[key], value, key);
+  const historyCount = context.calls.filter(call => call[0] === 'pushState').length;
+  context.navigate('home', null, {resetPagination: true});
+  assert.equal(context.calls.filter(call => call[0] === 'pushState').length, historyCount);
+  assert.deepEqual(context.calls.at(-1), ['scroll', {top: 0, left: 0, behavior: 'instant'}]);
+  context.listen();
+  context.browser.location.search = '?mode=bottles&page=7';
+  context.browser.popstate();
+  assert.equal(context.state.pageNumber, 7);
+  context.browser.location.search = '?mode=bottles';
+  context.browser.popstate();
+  assert.equal(context.state.pageNumber, 1);
+  for (const [key, value] of Object.entries(preferences)) assert.deepEqual(context.state[key], value, key);
+});

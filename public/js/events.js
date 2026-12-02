@@ -245,10 +245,10 @@ export function bindEvents(
      */
     'retry-detail-storage': () => retryDetailStorage?.(),
     /**
-     * Navigates to the collection overview.
-     * @return {void} Navigation is synchronous; no result is consumed.
+     * Opens the first collection page without changing its active filters or view.
+     * @return {void|Promise<void>} Completion of navigation.
      */
-    'goto-home': () => navigate('home'),
+    'goto-home': () => navigate('home', null, {resetPagination: true}),
     /**
      * Opens the global tasting and flight overview.
      * @return {void} Navigation is synchronous; no result is consumed.
