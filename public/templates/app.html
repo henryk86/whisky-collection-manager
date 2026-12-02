@@ -1,7 +1,12 @@
 <!-- wcm-template:main -->
-<main>
-  <h2>{{t:ui.errors.serverConnectionFailed}}</h2>
-  <p>{{text:message}}</p>
-  <button class="btn" id="retry-connection">{{t:ui.errors.retry}}</button>
+<main class="app-status-page">
+  <section class="app-status-card" role="alert" aria-live="polite">
+    <p class="app-status-kicker">Whisky Collection Manager</p>
+    <h2 class="app-status-title">{{t:ui.errors.serverConnectionFailed}}</h2>
+    <p class="app-status-message">{{text:message}}</p>
+    <div class="app-status-actions">
+      <button class="btn primary" id="retry-connection">{{t:ui.errors.retry}}</button>
+    </div>
+  </section>
 </main>
 <!-- /wcm-template -->

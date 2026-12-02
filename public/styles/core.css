@@ -2629,3 +2629,82 @@ tr.clickable:hover {
     grid-template-columns: minmax(0,1fr);
   }
 }
+
+
+.app-status-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding-block: clamp(28px, 7vh, 72px);
+}
+
+.app-status-card {
+  width: min(100%, 560px);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 40px var(--ds-color-panel-box-shadow);
+  padding: clamp(22px, 3vw, 34px);
+  position: relative;
+}
+
+.app-status-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: linear-gradient(90deg,var(--gold),var(--gold-light));
+}
+
+.app-status-kicker {
+  margin: 0 0 10px;
+  color: var(--ds-color-card-kicker-text);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+}
+
+.app-status-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(30px, 4vw, 46px);
+  font-weight: 400;
+  line-height: 1.04;
+  color: var(--ds-color-text);
+}
+
+.app-status-message {
+  margin: 16px 0 0;
+  max-width: 42ch;
+  color: var(--ds-color-text-subtle);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.app-status-actions {
+  margin-top: 24px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .app-status-page {
+    padding-inline: 14px;
+    padding-block: 18px;
+    align-items: start;
+  }
+
+  .app-status-card {
+    width: 100%;
+    padding: 20px 18px;
+  }
+
+  .app-status-title {
+    font-size: clamp(24px, 10vw, 34px);
+  }
+
+  .app-status-actions .btn {
+    width: 100%;
+  }
+}
