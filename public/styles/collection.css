@@ -74,6 +74,46 @@
   gap: 6px;
 }
 
+/* Keep the thumbnail column narrow and reserve its space before lazy loading.
+   Other cells can grow for long titles without changing the image dimensions. */
+.collection-table-wrap tbody td {
+  padding-block: 6px;
+  vertical-align: middle;
+}
+
+.collection-table-wrap .collection-table-photo-cell {
+  width: 1%;
+  padding: 4px 6px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.collection-table-photo {
+  display: block;
+  width: 48px;
+  height: 60px;
+  margin-inline: auto;
+}
+
+.collection-table-photo > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+
+/* The shared photo loader retains its bounded retry policy. On terminal
+   failure use the same static SVG as a missing photo and hide the browser's
+   broken-image indicator without collapsing the reserved frame. */
+.collection-table-photo:has(> img[data-photo-failed]) {
+  background: url("/assets/photo-placeholder.svg") center / contain no-repeat;
+}
+
+.collection-table-photo > img[data-photo-failed] {
+  visibility: hidden;
+}
+
 /* Position the mode selector beside the collection heading, where the
    static "N Abfüllungen" label used to be. It stays above the statistics. */
 .collection-heading > :first-child {

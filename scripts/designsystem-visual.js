@@ -25,12 +25,15 @@ import {scenariosForSide, captureMatrix, captureIds} from './visual-scenarios.js
 const ROOT = process.cwd();
 const BASELINES = path.join(ROOT, 'tests/visual/baselines');
 const debugOnly = process.argv.includes('--debug-toolbar-only');
-const ARTIFACTS = path.join(ROOT, debugOnly ? 'test-artifacts/designsystem-visual-debug' : 'test-artifacts/designsystem-visual');
+const tableOnly = process.argv.includes('--collection-table-only');
+const tableScenarios = ['collection-table', 'collection-bottles-table', 'menu-table-columns'];
+const ARTIFACTS = path.join(ROOT, debugOnly ? 'test-artifacts/designsystem-visual-debug' : tableOnly ? 'test-artifacts/designsystem-visual-table' : 'test-artifacts/designsystem-visual');
 const update = process.argv.includes('--update');
 const capture = process.argv.includes('--capture');
 const comparisonBase = process.argv.includes('--comparison-base');
 if (comparisonBase && !capture) throw new Error('Base comparison requires capture mode.');
-if (debugOnly && (!capture || comparisonBase || process.env.CI)) throw new Error('Focused debug capture is local-only and cannot replace CI or baseline comparison.');
+if (debugOnly && tableOnly) throw new Error('Select only one focused capture plan.');
+if ((debugOnly || tableOnly) && (!capture || comparisonBase || process.env.CI)) throw new Error('Focused capture is local-only and cannot replace CI or baseline comparison.');
 const CAPTURES = path.join(ARTIFACTS, 'captures');
 if (capture && update) throw new Error('Capture cannot update baselines.');
 const pixels = pixelMode(process.argv.slice(2), process.env);
@@ -67,11 +70,11 @@ const interactionChecks = [];
 const unavailableBaseFeatures = [];
 
 /**
- * Selects the full capture plan, or its explicitly local debug-only subset.
+ * Selects the full capture plan, or an explicitly local focused subset.
  * @return {!Array<!Object>} Scenarios required in this run.
  */
 function plannedScenarios() {
-  return scenariosForSide(comparisonBase, unavailableBaseFeatures).filter(scenario => !debugOnly || scenario.debug);
+  return scenariosForSide(comparisonBase, unavailableBaseFeatures).filter(scenario => (!debugOnly || scenario.debug) && (!tableOnly || tableScenarios.includes(scenario.name)));
 }
 
 /**
@@ -79,7 +82,7 @@ function plannedScenarios() {
  * @return {string[]} Expected image identifiers for this run.
  */
 function plannedIds() {
-  return captureIds(comparisonBase, unavailableBaseFeatures).filter(id => !debugOnly || id.startsWith('menu-debug-'));
+  return captureIds(comparisonBase, unavailableBaseFeatures).filter(id => (!debugOnly || id.startsWith('menu-debug-')) && (!tableOnly || tableScenarios.some(name => id.startsWith(`${name}__`))));
 }
 
 // Synthetic metric values belong to the capture harness, never the served
@@ -440,21 +443,63 @@ async function settleCapture() {
   })()`);
 }
 
+// A failed decode may still be followed by the shared loader's bounded retries.
+// Completion alone is not sufficient while its loading state remains active.
+const imagesSettled = `[...document.images].filter(img=>img.getClientRects().length).every(img=>img.complete && !img.hasAttribute('data-photo-loading'))`;
+
 /**
- * Prepares a full-document capture without enlarging the layout viewport.
- * Lazy images must be loaded even when their rows are below the fold.
+ * Forces native lazy images to load in the test only, waits for retries to
+ * finish, then decodes the final successful sources before the screenshot.
+ * Unexpected pending images fail the capture instead of producing random diffs.
+ * @return {Promise<void>} Stable image rendering opportunity.
+ */
+async function settleCaptureImages() {
+  await evaluate(`(async()=>{
+    const images = [...document.images].filter(img=>img.getClientRects().length);
+    for (const image of images) if (image.loading === 'lazy') image.loading = 'eager';
+    await Promise.all(images.map(image=>image.decode().catch(()=>{})));
+  })()`);
+  await until(imagesSettled, 'completed image loading and retry state', 160);
+  await evaluate(`Promise.all([...document.images].filter(img=>img.getClientRects().length && img.naturalWidth>0).map(img=>img.decode())).then(()=>true)`);
+  await settleCapture();
+}
+
+/**
+ * Checks the existing table scenarios against the representative real photo
+ * and missing-photo fixtures. Older base versions still capture their table
+ * normally; the new column is mandatory in the candidate.
+ * @return {Promise<void>} Validated table geometry and settled thumbnail states.
+ */
+async function checkCollectionTablePhotos() {
+  if (comparisonBase && !await evaluate(`document.querySelector('.collection-table-photo-cell') !== null`)) return;
+  const valid = await evaluate(`(()=>{
+    const table=document.querySelector('.collection-table-wrap table');
+    const header=table?.tHead?.rows[0]?.cells[0];
+    const rows=[...(table?.tBodies[0]?.rows || [])];
+    if (!header?.matches('.collection-table-photo-cell') || header.querySelector('button') || header.hasAttribute('aria-sort')) return false;
+    let real=0, missing=0;
+    for (const row of rows) {
+      const cell=row.cells[0], image=cell?.querySelector('.collection-table-photo > img');
+      if (!cell?.matches('.collection-table-photo-cell') || !image?.complete || !image.naturalWidth || image.hasAttribute('data-photo-loading')) return false;
+      const r=image.getBoundingClientRect(), c=cell.getBoundingClientRect();
+      if (Math.abs(r.width-48)>1 || Math.abs(r.height-60)>1 || c.width>66 || getComputedStyle(image).objectFit!=='contain' ||
+          Math.abs(r.left+r.width/2-c.left-c.width/2)>1 || Math.abs(r.top+r.height/2-c.top-c.height/2)>1) return false;
+      if (image.hasAttribute('data-photo-load') && new URL(image.src).searchParams.get('variant')==='thumb') real++;
+      if (image.matches('.image-placeholder')) missing++;
+    }
+    return real>0 && missing>0;
+  })()`);
+  if (!valid) throw new Error('Collection table must contain centered, decoded thumbnails and static missing-photo placeholders');
+}
+
+/**
+ * Measures a full-document capture without enlarging the layout viewport.
+ * Image readiness is handled once for pages, menus and dialogs before this step.
  * @param {number} width Current viewport width in CSS pixels.
  * @return {Promise<{captureHeight: number, documentHeight: number}>} Measured document extent.
  */
 async function fullPageGeometry(width) {
-  await evaluate(`(async()=>{
-    scrollTo(0, 0);
-    for (const image of document.querySelectorAll('img[loading="lazy"]')) {
-      if (image.getClientRects().length) image.loading = 'eager';
-    }
-    await Promise.all([...document.images].filter(image => image.getClientRects().length)
-      .map(image => image.decode().catch(() => {})));
-  })()`);
+  await evaluate('scrollTo(0, 0)');
   await settleCapture();
   const geometry = await evaluate(`({width:innerWidth,height:innerHeight,
     scrollY,documentHeight:document.scrollingElement.scrollHeight})`);
@@ -873,7 +918,7 @@ try {
       debugServerStarted = true;
     }
     const {name, ready, actions} = scenario;
-    if (name === 'bottling-partial') {
+    if (name === 'bottling-partial' || (tableOnly && !fixture.fullId)) {
       fixture = await seedFixtures();
       await seedCollectionFilters();
       await seedAdditionalFixtures(fixture);
@@ -921,10 +966,8 @@ try {
             await evaluate(`(${visibleElement(ready)}).scrollIntoView({block:'nearest',inline:'nearest'})`);
             await settleCapture();
           }
-          // Decode images even for menus and dialogs. Late photo decoding
-          // must never be confused with a UI change.
-        await evaluate(`(async()=>{await Promise.all([...document.images].filter(img=>img.getClientRects().length).map(img=>{img.loading='eager';return img.decode().catch(()=>{});}));})()`);
-        await settleCapture();
+        await settleCaptureImages();
+        if (tableScenarios.includes(name)) await checkCollectionTablePhotos();
         const fullPage = !modalScenario && !menuScenario ? await fullPageGeometry(width) : null;
         if (fullPage) captureHeight = fullPage.captureHeight;
         const currentGeometry = JSON.parse(await evaluate(geometryExpression()));
@@ -939,6 +982,7 @@ try {
             })).data,
             'base64'
           );
+        if (!await evaluate(imagesSettled)) throw new Error('Image loading state changed during capture');
         if (image.readUInt32BE(16) !== width || image.readUInt32BE(20) !== captureHeight) {
             throw new Error('Screenshot dimensions do not cover the requested capture area');
           }

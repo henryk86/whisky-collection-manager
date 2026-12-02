@@ -8,6 +8,7 @@ import {hasBottlingDetail} from '../domain/bottling-details.js';
 import {visiblePages, PAGE_SIZE_OPTIONS} from '../domain/pagination.js';
 import {glencairnRatingSymbol} from '../ui/glencairn-icon.js';
 import {loadTemplates} from '../ui/templates.js';
+import {displayImageUrl} from '../ui/format.js';
 
 const renderTemplate = await loadTemplates('collection/home.html');
 
@@ -59,6 +60,21 @@ export function overviewFacts(bottling) {
     hasBottlingDetail(bottling.ageYears) ? t('home.facts.years', {count: bottling.ageYears}) : '',
     overviewField(bottling.abv, ' % Vol.'),
   ].filter(Boolean);
+}
+
+/**
+ * Shares the native lazy thumbnail and missing-photo illustration between
+ * collection cards and table rows. The caller has already selected the
+ * effective bottle/cover derivative, so no additional resource lookup is needed.
+ * @param {string|null|undefined} photo Effective stored photo path, if present.
+ * @param {string} name Displayed bottling name for the accessible photo label.
+ * @return {import('../ui/render-plan.js').RenderPlan} Photo or static placeholder.
+ */
+export function collectionPhoto(photo, name) {
+  return photo ? renderTemplate('img', {
+    imageUrl: displayImageUrl(photo, 'thumb'),
+    bottleAlt: t('home.image.bottleAlt', {name}),
+  }) : renderTemplate('imagePlaceholder');
 }
 
 /**

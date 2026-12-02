@@ -2,7 +2,7 @@ import {tagList} from '../ui/tags.js';
 import {entryTags, collectionTags, tagKey, TAG_LIMIT} from '../../../shared/collection-tags.js';
 import {createSavedViewsController} from './collection-saved-views-controller.js';
 import {createCollectionFlavorController} from './collection-flavor-controller.js';
-import {statusText, inventoryBadges, collectionTableCell, collectionCardRating, pagerHtml} from './collection-presentation.js';
+import {statusText, inventoryBadges, collectionPhoto, collectionTableCell, collectionCardRating, pagerHtml} from './collection-presentation.js';
 import {createCollectionViewModel, createCollectionEntryModels, createActiveCollectionFilters} from './models/home.js';
 import {composeMarkup} from '../ui/render-plan.js';
 
@@ -15,7 +15,6 @@ import {loadTemplates} from '../ui/templates.js';
 const renderTemplate = await loadTemplates('collection/home.html');
 import {newBottlingIcon, inventoryScanIcon, chevronLeftIcon, chevronRightIcon, arrowUpIcon, arrowDownIcon, arrowsUpDownIcon, closeIcon, collectionTableIcon, collectionCardsIcon, flightPlanIcon, tagIcon, bottlingTagIcon, bottleTagIcon} from '../ui/action-icons.js';
 import {emptyState, panel as contentPanel} from '../ui/content.js';
-import {displayImageUrl} from '../ui/format.js';
 import {bottleStatusLabels} from '../domain/labels.js';
 
 import {paginate, homePageUrl} from '../domain/pagination.js';
@@ -394,12 +393,7 @@ export function createHomeView({
       return renderTemplate('open', {
         id: bottling.id,
         dataBottleIdAttributes: bottle ? {'data-bottle-id': bottle.id, 'aria-label': bottleAccessibleName} : {},
-        img: photo ?
-          renderTemplate('img', {
-            imageUrl: displayImageUrl(photo, 'thumb'),
-            bottleAlt: t("home.image.bottleAlt", {name: bottling.fullName ?? bottling.name}),
-          }) :
-          renderTemplate('imagePlaceholder'),
+        img: collectionPhoto(photo, bottling.fullName ?? bottling.name),
         collectionCardInventory: inventoryLabel ? renderTemplate('collectionCardInventory', {inventoryLabel, icon: tagIcon}) : '',
         collectionCardRating: collectionCardRating(bottling, bottle?.id),
         cardKicker: origin ? renderTemplate('cardKicker', {origin: origin, }) : '',
@@ -415,14 +409,16 @@ export function createHomeView({
         incompleteBadge: bottling.completionStatus === 'incomplete' ? renderTemplate('badge5') : '',
       });
     }));
-    const rows = composeMarkup(visibleList.map(({bottling, bottle, table, bottleAccessibleName}) => {
+    const rows = composeMarkup(visibleList.map(({bottling, bottle, table, bottleAccessibleName, photo}) => {
       const attrs = {
         class: 'clickable', tabindex: '0', 'data-act': 'open', 'data-id': bottling.id,
         'data-bottle-id': bottle?.id,
         'aria-label': bottleAccessibleName,
       };
-      const cells = composeMarkup(selectedColumns.map(column =>
-        collectionTableCell(column.id, table)));
+      const cells = composeMarkup(
+        renderTemplate('collectionTablePhotoCell', {img: collectionPhoto(photo, bottling.fullName ?? bottling.name)}),
+        selectedColumns.map(column => collectionTableCell(column.id, table))
+      );
       return renderTemplate('tr', {
         attrs: attrs,
         cells: cells,

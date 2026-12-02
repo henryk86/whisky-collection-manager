@@ -59,7 +59,14 @@ vertikale Anordnung der Geschmacksachsen. `modal-flight-expanded` öffnet sämtl
 Fassgruppen und Untertypen über die echten Bedienelemente, aktiviert Altersspanne
 und harte Filter. Normale Seiten werden über ihre gesamte Dokumenthöhe aufgenommen,
 bei unveränderter Layout-Viewport-Höhe von 1100 px. Lazy-Loading-Bilder werden
-vor der Aufnahme geladen. Die Dokumenthöhe wird vor und nach der Aufnahme geprüft;
+vor der Aufnahme testseitig auf eager gesetzt und dekodiert. Die Aufnahme wartet
+zusätzlich auf das Ende des Lade-/Retry-Zustands der gemeinsamen Fotokomponente;
+noch aktive Ladezustände sind Aufnahmefehler. Für die Tabelle werden die bestehenden
+Szenarien für Abfüllungen, Flaschen und Spaltenmenü genutzt: 10 Aufnahmen ohne
+zusätzliche Matrix. Sie prüfen echte Thumbnails, fehlende Fotos, feste 48 × 60 px
+Bildflächen und zentrierte, nicht sortierbare Fotospalten. Der fokussierte Lauf
+`npm run test:visual -- --collection-table-only` ist ausschließlich lokal zulässig;
+er schreibt in ein separates Artefaktverzeichnis. Die Dokumenthöhe wird vor und nach der Aufnahme geprüft;
 mehr als 20000 px gelten als expliziter Aufnahmefehler. Geöffnete Menüs werden als
 Viewport-Aufnahmen erfasst. Dialoge erhalten bei Bedarf einen höheren Viewport,
 damit ihre Inhalte nicht am unteren Rand abgeschnitten werden. Der Katalog und der

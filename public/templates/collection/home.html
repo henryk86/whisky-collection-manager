@@ -260,6 +260,11 @@
 </article>
 <!-- /wcm-template -->
 
+<!-- wcm-template:collectionTablePhotoCell -->
+<td class="collection-table-photo-cell"><span class="collection-table-photo">{{content:img}}</span>
+</td>
+<!-- /wcm-template -->
+
 <!-- wcm-template:tr -->
 <tr {{attrs:attrs}}>{{content:cells}}</tr>
 <!-- /wcm-template -->
@@ -463,7 +468,8 @@
 <div class="table-wrap collection-table-wrap">
   <table>
     <thead>
-      <tr>{{content:tableHead}}</tr>
+      <tr>
+        <th scope="col" class="collection-table-photo-cell">{{t:home.table.photo}}</th>{{content:tableHead}}</tr>
     </thead>
     <tbody>{{content:rows}}</tbody>
   </table>

@@ -200,6 +200,16 @@ test(
       state.view = 'table';
       view();
       assert.equal((await domElements(html, 'tr[class="clickable"]')).length, 3);
+      for (const [id, source] of [['a-1', '/one.jpg'], ['a-2', '/two.jpg'], ['a-3', '/bottling-cover.jpg']]) {
+        await assertDom(html, `tr[data-bottle-id="${id}"] td:first-child img[src="${source}"][loading="lazy"][data-photo-load]`);
+      }
+      assert.equal((await domElements(html, 'thead th:first-child button, thead th:first-child[aria-sort]')).length, 0);
+      collection.bottlings[0].bottles[1].photos[0] = {
+        path: 'images/a-2/two.jpg',
+        cutout: {selected: true, path: 'images/a-2/cutout.png', adjustment: {sourcePath: 'images/a-2/cutout.png', path: 'images/a-2/adjusted.webp'}},
+      };
+      view();
+      await assertDom(html, 'tr[data-bottle-id="a-2"] td:first-child img[src="/images/a-2/adjusted.webp?variant=thumb"]');
       assert.match((await domElements(html, 'button[data-act="collection-sort-column"][data-column="inventory"]'))[0].text.trim(), /^Flasche/);
       assert.ok((await domElements(html, '[data-bottle-id="a-2"]')).length > 0);
       assert.match(await domText(html), /#000102/);
