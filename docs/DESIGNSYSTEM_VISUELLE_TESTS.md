@@ -64,7 +64,8 @@ zusätzlich auf das Ende des Lade-/Retry-Zustands der gemeinsamen Fotokomponente
 noch aktive Ladezustände sind Aufnahmefehler. Für die Tabelle werden die bestehenden
 Szenarien für Abfüllungen, Flaschen und Spaltenmenü genutzt: 10 Aufnahmen ohne
 zusätzliche Matrix. Sie prüfen echte Thumbnails, fehlende Fotos, feste 48 × 60 px
-Bildflächen und zentrierte, nicht sortierbare Fotospalten. Der fokussierte Lauf
+Bildflächen einschließlich 4 px Innenabstand (40 × 52 px für das Bild) und
+zentrierte, nicht sortierbare Fotospalten. Der fokussierte Lauf
 `npm run test:visual -- --collection-table-only` ist ausschließlich lokal zulässig;
 er schreibt in ein separates Artefaktverzeichnis. Die Dokumenthöhe wird vor und nach der Aufnahme geprüft;
 mehr als 20000 px gelten als expliziter Aufnahmefehler. Geöffnete Menüs werden als

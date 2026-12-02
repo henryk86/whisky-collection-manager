@@ -481,8 +481,12 @@ async function checkCollectionTablePhotos() {
     for (const row of rows) {
       const cell=row.cells[0], image=cell?.querySelector('.collection-table-photo > img');
       if (!cell?.matches('.collection-table-photo-cell') || !image?.complete || !image.naturalWidth || image.hasAttribute('data-photo-loading')) return false;
-      const r=image.getBoundingClientRect(), c=cell.getBoundingClientRect();
-      if (Math.abs(r.width-48)>1 || Math.abs(r.height-60)>1 || c.width>66 || getComputedStyle(image).objectFit!=='contain' ||
+      const r=image.getBoundingClientRect(), c=cell.getBoundingClientRect(), f=image.parentElement.getBoundingClientRect();
+      const padding=[r.left-f.left,r.top-f.top,f.right-r.right,f.bottom-r.bottom];
+      const padded=padding.every(value=>Math.abs(value-4)<=0.1);
+      const unpadded=padding.every(value=>Math.abs(value)<=0.1);
+      if (!padded && !(${comparisonBase} && unpadded)) return false;
+      if (Math.abs(f.width-48)>1 || Math.abs(f.height-60)>1 || c.width>66 || getComputedStyle(image).objectFit!=='contain' ||
           Math.abs(r.left+r.width/2-c.left-c.width/2)>1 || Math.abs(r.top+r.height/2-c.top-c.height/2)>1) return false;
       if (image.hasAttribute('data-photo-load') && new URL(image.src).searchParams.get('variant')==='thumb') real++;
       if (image.matches('.image-placeholder')) missing++;

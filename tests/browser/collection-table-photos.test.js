@@ -51,11 +51,14 @@ test('browser: collection table thumbnails remain compact and stable while photo
     const failed = row(broken.bottling.id).locator('.collection-table-photo > img');
     const geometry = () => row(present.bottling.id).evaluate(el => {
       const frame = el.querySelector('.collection-table-photo').getBoundingClientRect();
+      const image = el.querySelector('.collection-table-photo > img').getBoundingClientRect();
       const cell = el.cells[0].getBoundingClientRect();
       const bounds = el.getBoundingClientRect();
-      return {width: frame.width, height: frame.height, cellWidth: cell.width, rowHeight: bounds.height,
-        centeredX: Math.abs(frame.left + frame.width / 2 - cell.left - cell.width / 2) <= 1,
-        centeredY: Math.abs(frame.top + frame.height / 2 - cell.top - cell.height / 2) <= 1};
+      return {width: frame.width, height: frame.height, imageWidth: image.width, imageHeight: image.height,
+        cellWidth: cell.width, rowHeight: bounds.height,
+        padding: [image.left - frame.left, image.top - frame.top, frame.right - image.right, frame.bottom - image.bottom],
+        centeredX: Math.abs(image.left + image.width / 2 - cell.left - cell.width / 2) <= 1,
+        centeredY: Math.abs(image.top + image.height / 2 - cell.top - cell.height / 2) <= 1};
     });
     try {
       await page.locator('.site-header .brand').click();
@@ -74,6 +77,9 @@ test('browser: collection table thumbnails remain compact and stable while photo
       const before = await geometry();
       assert.equal(before.width, 48);
       assert.equal(before.height, 60);
+      assert.equal(before.imageWidth, 40);
+      assert.equal(before.imageHeight, 52);
+      assert.deepEqual(before.padding, [4, 4, 4, 4]);
       assert.ok(before.cellWidth <= 66 && before.rowHeight <= 76 && before.centeredX && before.centeredY, JSON.stringify(before));
       release();
       await page.waitForFunction(id => {
@@ -94,13 +100,23 @@ test('browser: collection table thumbnails remain compact and stable while photo
           const layout = await geometry();
           assert.equal(layout.width, 48);
           assert.equal(layout.height, 60);
+          assert.equal(layout.imageWidth, 40);
+          assert.equal(layout.imageHeight, 52);
+          assert.deepEqual(layout.padding, [4, 4, 4, 4]);
           assert.ok(layout.cellWidth <= 66 && layout.centeredX && layout.centeredY, JSON.stringify(layout));
           assert.deepEqual(await photo.evaluate(img => {
             const css = getComputedStyle(img);
             return [css.objectFit, css.objectPosition, css.animationName];
           }), ['contain', '50% 50%', 'none']);
+          for (const thumbnail of [absent, failed]) {
+            assert.deepEqual(await thumbnail.evaluate(img => {
+              const rect = img.getBoundingClientRect();
+              return [rect.width, rect.height];
+            }), [40, 52]);
+          }
           assert.equal(await failed.evaluate(img => getComputedStyle(img).visibility), 'hidden');
           assert.equal(await failed.locator('..').evaluate(el => getComputedStyle(el).backgroundImage), `url("${placeholder}")`);
+          assert.equal(await failed.locator('..').evaluate(el => getComputedStyle(el).backgroundOrigin), 'content-box');
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'horizontal overflow stays inside the table');
         }
       }

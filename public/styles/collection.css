@@ -90,8 +90,10 @@
 
 .collection-table-photo {
   display: block;
+  box-sizing: border-box;
   width: 48px;
   height: 60px;
+  padding: 4px;
   margin-inline: auto;
 }
 
@@ -107,7 +109,7 @@
    failure use the same static SVG as a missing photo and hide the browser's
    broken-image indicator without collapsing the reserved frame. */
 .collection-table-photo:has(> img[data-photo-failed]) {
-  background: url("/assets/photo-placeholder.svg") center / contain no-repeat;
+  background: url("/assets/photo-placeholder.svg") center / contain no-repeat content-box;
 }
 
 .collection-table-photo > img[data-photo-failed] {
