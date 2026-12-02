@@ -85,7 +85,11 @@ test('browser: confirmed characteristics use gold outlined system tags in the ex
                 drawingWidth: bounds.width, drawingHeight: bounds.height,
               };
             });
+            const rowBounds = el.getBoundingClientRect();
+            const borderWidth = parseFloat(getComputedStyle(el).borderTopWidth);
             return {
+              gapBeforeSeparator: rowBounds.top - el.previousElementSibling.getBoundingClientRect().bottom,
+              gapAfterSeparator: system.getBoundingClientRect().top - rowBounds.top - borderWidth,
               fits: el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1,
               sameHeight: Math.abs(frame.getBoundingClientRect().height - facts.getBoundingClientRect().height) < 1.5,
               icons,
@@ -117,7 +121,8 @@ test('browser: confirmed characteristics use gold outlined system tags in the ex
           assert.equal(geometry.background, geometry.normalBackground);
           assert.ok(geometry.sameShape);
           assert.equal(geometry.tagBorder, '1px');
-          assert.ok(geometry.tagPadding > 0);
+          assert.equal(geometry.tagPadding, 16);
+          assert.ok(Math.abs(geometry.gapBeforeSeparator - geometry.gapAfterSeparator) <= 1, JSON.stringify(geometry));
         }
       }
       await page.locator('.hero-photo-open').click();

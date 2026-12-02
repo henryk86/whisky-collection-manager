@@ -219,6 +219,8 @@ export function bindEvents(
   actionLoader?.require(['find-distillery-location', 'apply-distillery-location', 'add-distillery', 'rename-distillery', 'import', 'confirm-import'], {features: ['settings']});
   actionLoader?.require(['scan', 'scan-into-bottle', 'submit-code'], {features: ['scanner']});
   actionLoader?.require(['edit-tags'], {resources: ['collection']});
+  actionLoader?.require(['preview-file'], {features: ['filePreview']});
+  actionLoader?.require(['open-photo'], {features: ['photoViewer']});
   const handlers = {
     ...createCollectionActions({home, tastingsView}),
     ...createTagActions({state, modal, action}),
@@ -974,10 +976,10 @@ export function bindEvents(
     } else if (event.key === 'Escape' && document.getElementById('site-drawer')?.hidden === false) {
       setMenu(false);
     }
-    if (photoViewer.isOpen() && event.key === 'ArrowLeft') {
+    if (photoViewer.isOpen?.() && event.key === 'ArrowLeft') {
       event.preventDefault();
       photoViewer.step(-1);
-    } else if (photoViewer.isOpen() && event.key === 'ArrowRight') {
+    } else if (photoViewer.isOpen?.() && event.key === 'ArrowRight') {
       event.preventDefault();
       photoViewer.step(1);
     }

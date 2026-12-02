@@ -10,8 +10,6 @@ import {parseRoute} from './js/navigation/routes.js';
 import {createNavigation} from './js/navigation/controller.js';
 import {createThemeController} from './js/theme/controller.js';
 import {createModal} from './js/ui/modal.js';
-import {createFilePreview} from './js/features/file-preview.js';
-import {createPhotoViewer} from './js/ui/photo-viewer.js';
 import {createShell} from './js/ui/shell.js';
 import {toast, reportLoadFailure} from './js/ui/notifications.js';
 import {runAction} from './js/ui/action-result.js';
@@ -33,10 +31,10 @@ const theme = createThemeController();
 const modal = createModal({
   state,
   /** Stops the active scanner and closes any file preview. */
-  onClose: () => {scanner.current()?.stopScan(); filePreview.close();},
+  onClose: () => {scanner.current()?.stopScan(); filePreview.current()?.close();},
 });
-const filePreview = createFilePreview({modal, state});
-const photoViewer = createPhotoViewer({state, showModal: modal.showModal});
+const filePreview = lazyController(async () => (await import('./js/features/file-preview.js')).createFilePreview({modal, state}));
+const photoViewer = lazyController(async () => (await import('./js/ui/photo-viewer.js')).createPhotoViewer({state, showModal: modal.showModal}));
 const navigation = createNavigation({state, render, closeModal: modal.closeModal});
 const {navigate} = navigation;
 const shell = createShell({root, state, applyTheme: theme.applyTheme, renderModal: modal.renderModal});
@@ -128,7 +126,7 @@ const resources = createResourceManager({state, navigate,
 const routes = createRouteLoader({state, root, shell, showFailure, resources,
   controllers: {home, detail, tastings, settingsView, help, analytics, warehouse, map}});
 const actionLoader = createActionLoader({state, ensureResources: resources.ensureFullResources,
-  controllers: {editors, externalImport, photoEditor, warehouse, tastings, backup, settings, scanner}});
+  controllers: {editors, externalImport, photoEditor, photoViewer, filePreview, warehouse, tastings, backup, settings, scanner}});
 
 /**
  * Shows a recoverable initialization failure; never replaces a login screen.
@@ -194,7 +192,7 @@ bindEvents(root, {
   state, render, action, navigate, actionLoader,
   editors: editors.methods, settings: settings.methods, backup: backup.methods,
   scanner: scanner.methods, externalImport: externalImport.methods, modal,
-  photoViewer, photoEditor: photoEditor.methods, filePreview, theme,
+  photoViewer: photoViewer.methods, photoEditor: photoEditor.methods, filePreview: filePreview.methods, theme,
   /**
    * Resolves a manually entered scanner code once the scanner is initialized.
    * @param {string} value Inventory number.

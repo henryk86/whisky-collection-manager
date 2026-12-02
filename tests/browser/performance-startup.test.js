@@ -31,6 +31,7 @@ test('browser: direct detail renders before storage and without full collection 
       assert.deepEqual(requests.filter(path => path.startsWith('/api/') && !['/api/auth/session', '/api/version'].includes(path)).sort(), [`/api/bottlings/${result.data.bottling.id}`, `/api/bottlings/${result.data.bottling.id}/storage`]);
       assert.ok(!requests.some(path => /\/js\/views\/(warehouse|analytics|map|settings)\.js$/.test(path)));
       assert.ok(!requests.some(path => path.endsWith('/features/photo-editor/controller.js')));
+      assert.ok(!requests.some(path => /\/js\/(?:ui\/photo-(?:viewer|zoom)|features\/file-preview)\.js$/.test(path)), 'preview controllers must not load before an open action');
       assertBudget(requests, 85, 22, message => t.diagnostic(message));
       await page.getByText('Lagerdaten werden geladen.').waitFor();
       release();
@@ -99,6 +100,7 @@ for (const entry of routes) {
         t.diagnostic(`Cold static transfer: ${transfers.transfer} bytes`);
       }
       assert.ok(!requests.some(path => path.endsWith('/features/photo-editor/controller.js')));
+      assert.ok(!requests.some(path => /\/js\/(?:ui\/photo-(?:viewer|zoom)|features\/file-preview)\.js$/.test(path)), 'preview controllers must not load before an open action');
       assert.ok(!requests.some(path => path.endsWith('/features/scanner/controller.js')));
     });
   });
