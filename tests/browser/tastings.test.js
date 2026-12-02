@@ -644,7 +644,12 @@ test(
         await section.locator('.tasting-panel > section.analytics-panel h3').last().textContent(),
         'Gesamtbewertung'
       );
-      assert.equal(await section.locator(':scope > .section-head h3').textContent(), 'Eindrücke');
+      const metadata = section.locator('.tasting-edit-meta-panel');
+      assert.equal(await metadata.locator(':scope > .tasting-editor-section-head h3').textContent(), 'Eindrücke');
+      assert.equal(await metadata.locator('[data-tasting-date]').count(), 1);
+      assert.equal(await metadata.locator('[data-tasting-title]').count(), 1);
+      assert.equal(await metadata.locator('[data-act="flavor-detail-undo"]').count(), 1);
+      assert.equal(await section.locator(':scope > .section-head').count(), 0, 'metadata heading belongs inside the shared panel');
       assert.equal(await section.locator('svg[aria-label*="Bewertung kann"]').count(), 0);
       const appearance = await panels.first().evaluate(el => {
         const style = getComputedStyle(el);
