@@ -166,7 +166,8 @@ test(
     await assertDom(html, ".collection-saved-controls", {}, true);
     assert.equal((await domElements(html, '[data-act="collection-flight-plan"] > svg.ui-symbol')).length, 1);
     assert.ok((await domElements(html, 'div[class="collection-results-heading"]')).length > 0);
-    assert.ok(await domIndex(html, '[data-act="collection-flight-plan"]') > await domIndex(html, '.collection-results-heading'));
+    assert.equal((await domElements(html, '.collection-filter-primary > [data-act="toggle-collection-filters"] + [data-act="collection-flight-plan"]')).length, 1);
+    assert.ok(await domIndex(html, '[data-act="collection-flight-plan"]') < await domIndex(html, '.collection-results-heading'));
     assert.ok(await domIndex(html, '[data-act="collection-flight-plan"]') < await domIndex(html, '.empty-state'));
   }
 );

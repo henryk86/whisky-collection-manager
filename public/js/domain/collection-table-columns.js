@@ -20,6 +20,7 @@ export const TABLE_COLUMNS = Object.freeze({
       first: 'desc',
     },
     {id: 'abv', label: 'home.filters.abv', asc: 'abvAsc', desc: 'abvDesc'},
+    {id: 'characteristics', label: 'home.table.characteristics', asc: null, desc: null},
     {
       id: 'year',
       label: 'home.filters.year',
@@ -91,6 +92,7 @@ export const TABLE_COLUMNS = Object.freeze({
       first: 'desc',
     },
     {id: 'abv', label: 'home.filters.abv', asc: 'abvAsc', desc: 'abvDesc'},
+    {id: 'characteristics', label: 'home.table.characteristics', asc: null, desc: null},
     {
       id: 'status',
       label: 'forms.bottle.statusLabel',
@@ -140,7 +142,7 @@ export const TABLE_COLUMNS = Object.freeze({
 });
 
 export const DEFAULT_TABLE_COLUMNS = Object.freeze({
-  bottlings: Object.freeze(['name', 'distillery', 'age', 'abv', 'year',
+  bottlings: Object.freeze(['name', 'distillery', 'age', 'abv', 'characteristics', 'year',
     'stock', 'rating']),
   bottles: Object.freeze([
     'name',
@@ -148,6 +150,7 @@ export const DEFAULT_TABLE_COLUMNS = Object.freeze({
     'distillery',
     'age',
     'abv',
+    'characteristics',
     'status',
     'type',
     'size',
@@ -221,7 +224,7 @@ export function saveTableColumns(preferences, storage) {
  * @return {*} Next sort key, or the unchanged key if no column is supplied.
  */
 export function sortForColumn(column, currentSort) {
-  if (!column) return currentSort;
+  if (!column?.asc || !column?.desc) return currentSort;
   if (currentSort === column.asc) return column.desc;
   if (currentSort === column.desc) return column.asc;
   return column.first === 'desc' ? column.desc : column.asc;

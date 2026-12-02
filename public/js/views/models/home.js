@@ -73,12 +73,13 @@ export function createCollectionEntryModels(entries, selectors) {
     const volume = bottle?.volumeMl != null ? `${String(bottle.volumeMl)} ml` : '';
     const physicalBottles = bottle ? [bottle] : bottles(bottling.id);
     const origin = bottlingOriginLabel(bottling, distilleryNames);
+    const table = createCollectionTableModel({bottling, bottle}, physicalBottles, origin);
     return {
       bottling, bottle, physicalBottles, origin,
-      table: createCollectionTableModel({bottling, bottle}, physicalBottles, origin),
+      table,
       age, abv,
       facts: [volume, age, abv].filter(Boolean).join(' · '),
-      characteristics: confirmedCharacteristics(bottling),
+      characteristics: table.characteristics,
       inventoryLabel, bottleAccessibleName,
       photo: displayPhotoPath((bottle?.photos || [])[0]) || coverPhoto(bottling.id),
     };
@@ -171,6 +172,7 @@ export function createCollectionTableModel(entry, displayedBottles, origin) {
   return {
     bottling, bottle, displayedBottles, origin, score: score != null && Number.isFinite(Number(score)) ? Number(score) : null,
     price: purchasePrice(entry), updated: latestUpdate(entry), tasted: latestTasting(bottling)?.tastedOn,
+    characteristics: confirmedCharacteristics(bottling),
   };
 }
 

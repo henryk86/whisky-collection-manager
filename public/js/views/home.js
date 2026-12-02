@@ -161,7 +161,7 @@ export function createHomeView({
     if (button.dataset.act === 'collection-sort-column') {
       const mode = state.overviewMode === 'bottles' ? 'bottles' : 'bottlings';
       const column = TABLE_COLUMNS[mode].find(item => item.id === button.dataset.column);
-      if (!column) return;
+      if (!column?.asc || !column?.desc) return;
       state.sort = sortForColumn(column, state.sort);
       // A previous checkbox change leaves the picker open in its view
       // state. Sorting a header must close it instead of reopening it.
@@ -444,6 +444,7 @@ export function createHomeView({
       });
     }));
     const tableHead = composeMarkup(selectedColumns.map(column => {
+      if (!column.asc || !column.desc) return renderTemplate('thStatic', {id: column.id, title: t(column.label)});
       const active = state.sort === column.asc || state.sort === column.desc;
       const descending = state.sort === column.desc;
       const title = t(column.label);
@@ -518,6 +519,9 @@ export function createHomeView({
         const tagCount = state.tagsMissing ? 1 : (state.tags || []).length;
         const filterCount = generalCount + flavorCount + tagCount;
         return renderTemplate('toolbar', {
+          disabledAttributes: list.length ? {} : {"disabled": true},
+          flightPlanIcon: flightPlanIcon,
+          planFlight: t('collection.results.planFlight'),
           filterButtonLabel: t('home.filters.filters'),
           filterButtonCount: filterCount ? ` (${filterCount})` : '',
           activePanel: activeFilterPanel,
@@ -584,9 +588,6 @@ export function createHomeView({
         });
       })(),
       count: t('collection.results.count', {count: list.length, label}),
-      disabledAttributes: list.length ? {} : {"disabled": true},
-      flightPlanIcon: flightPlanIcon,
-      planFlight: t('collection.results.planFlight'),
       view: state.view === 'table' && list.length ? columnPicker : '',
       displayControls: renderTemplate('collectionDisplayControls', {
         options: composeMarkup([

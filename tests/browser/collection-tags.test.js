@@ -247,7 +247,7 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
     const tagToggle = page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="tags"]');
     const more = page.locator('[data-act="toggle-collection-filters"]');
     assert.equal(await page.locator('#collection-general-filter').isVisible(), false);
-    assert.equal(await page.locator('.collection-filter-primary input, .collection-filter-primary button').count(), 2);
+    assert.equal(await page.locator('.collection-filter-primary input, .collection-filter-primary button').count(), 3);
     await more.click();
     assert.equal(await page.locator('#collection-general-filter').isVisible(), true);
     assert.equal(await cards.count(), 3);
@@ -262,7 +262,7 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
       for (const width of [320, 390, 768, 1024, 1440, 1920]) {
         await page.setViewportSize({width, height: 900});
         const headingHeights = await page.locator('.collection-mode-toggle,.collection-saved-menu > summary').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().height));
-        assert.equal(new Set(headingHeights).size, 1, 'header controls have equal heights');
+        assert.deepEqual(headingHeights, [44, 44], 'header controls use the 44px outer height');
         const generalLayout = await page.locator('#collection-general-filter').evaluate(element => {
           const gap = parseFloat(getComputedStyle(element).columnGap);
           const fields = [...element.querySelectorAll('select')].map(field => field.getBoundingClientRect());
@@ -298,7 +298,7 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
           const available = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
           return {width: bounds.width, height: bounds.height, right: bounds.right, textWidth, available, iconRight: icon.right, arrowLeft: arrow.left, textLeft: bounds.left + parseFloat(style.paddingLeft), textRight: bounds.right - parseFloat(style.paddingRight)};
         });
-        assert.equal(sortLayout.height, 42);
+        assert.equal(sortLayout.height, 44);
         assert.equal((await page.locator('.collection-display-switch').boundingBox()).height, sortLayout.height);
         assert.ok(sortLayout.right <= width + 1, 'sort control fits viewport');
         assert.ok(sortLayout.textWidth <= sortLayout.available + 1, 'sort label fits without clipping');

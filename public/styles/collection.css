@@ -74,6 +74,21 @@
   gap: 6px;
 }
 
+/* The four positions match the established characteristic order on cards.
+   Missing or opposite values leave their slot empty, without a placeholder. */
+.table-characteristics {
+  display: inline-grid;
+  grid-template-columns: repeat(4,14px);
+  gap: var(--ds-space-1);
+  vertical-align: middle;
+}
+
+.table-characteristic-slot {
+  display: flex;
+  align-items: center;
+  height: 14px;
+}
+
 /* Keep the thumbnail column narrow and reserve its space before lazy loading.
    Other cells can grow for long titles without changing the image dimensions. */
 .collection-table-wrap tbody td {

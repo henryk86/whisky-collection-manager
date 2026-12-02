@@ -218,3 +218,105 @@ test('browser: card characteristics follow metadata with a conditional separator
     }
   });
 });
+
+
+test('browser: characteristic column aligns confirmed icons and results controls use the 44px token', async () => {
+  await session(async ({page, open, base}) => {
+    const keys = ['coloured', 'chillFiltered', 'caskStrength', 'singleCask'];
+    const cases = [
+      {name: 'A all', fields: {coloured: false, chillFiltered: false, caskStrength: true, singleCask: true}, present: keys},
+      {name: 'B sparse', fields: {coloured: true, chillFiltered: false, caskStrength: null, singleCask: true}, present: ['chillFiltered', 'singleCask']},
+      {name: 'C opposite', fields: {coloured: true, chillFiltered: true, caskStrength: false, singleCask: false}, present: []},
+      {name: 'D missing', fields: {}, present: []},
+    ];
+    for (const [index, entry] of cases.entries()) {
+      const created = await requestJson(base, '/api/bottlings', 'POST', {
+        name: entry.name, ...entry.fields, abv: 50, ageYears: 5,
+        firstBottle: {inventoryNumber: `TABLE-PROPERTIES-${index}`},
+      });
+      assert.equal(created.status, 201);
+      entry.id = created.data.bottling.id;
+    }
+    await open({query: '?lang=de'});
+    await page.locator('[data-display-view="table"]').click();
+    const header = page.locator('thead th[data-column="characteristics"]');
+    const picker = page.locator('.collection-table-columns > summary');
+    const choice = page.locator('[data-collection-column="characteristics"]');
+    const controlSelectors = '.collection-mode-toggle, .collection-saved-menu > summary, .collection-filter-primary > *, .collection-table-columns > summary, #filter-sort, .collection-display-switch';
+    const flight = page.locator('.collection-filter-primary > [data-act="toggle-collection-filters"] + [data-act="collection-flight-plan"]');
+    assert.equal(await flight.count(), 1);
+    assert.equal(await header.textContent(), 'Merkmale');
+    assert.equal(await header.locator('button').count(), 0);
+    for (const mode of ['bottlings', 'bottles']) {
+      if (mode === 'bottles') await page.locator('[data-collection-mode="bottles"]').click();
+      await header.waitFor();
+      for (const entry of cases) {
+        const slots = page.locator(`tbody tr[data-id="${entry.id}"] .table-characteristic-slot`);
+        assert.equal(await slots.count(), 4);
+        assert.deepEqual(await slots.evaluateAll(nodes => nodes.map(node => node.querySelector('[data-bottling-characteristic]')?.dataset.bottlingCharacteristic || null)), keys.map(key => entry.present.includes(key) ? key : null));
+        for (const icon of await slots.locator('[data-bottling-characteristic]').all()) {
+          assert.ok(await icon.getAttribute('aria-label'));
+          assert.equal(await icon.getAttribute('title'), await icon.getAttribute('aria-label'));
+          assert.equal(await icon.locator('svg[aria-hidden="true"]').count(), 1);
+        }
+      }
+      for (const width of [320, 390, 768, 1440]) {
+        await page.setViewportSize({width, height: 900});
+        for (const theme of ['light', 'dark']) {
+          await page.evaluate(value => {document.documentElement.dataset.theme = value;}, theme);
+          const geometry = await page.locator('.table-characteristics').evaluateAll(groups => groups.map(group => {
+            const bounds = group.getBoundingClientRect();
+            const color = getComputedStyle(group).color;
+            const slots = Array.from(group.children, slot => {
+              const rect = slot.getBoundingClientRect();
+              const svg = slot.querySelector('svg');
+              return {
+                x: rect.left - bounds.left, width: rect.width, height: rect.height,
+                icon: svg ? {width: svg.getBoundingClientRect().width, height: svg.getBoundingClientRect().height, color: getComputedStyle(svg).color} : null,
+              };
+            });
+            return {slots, color, width: bounds.width};
+          }));
+          assert.equal(geometry.length, cases.length);
+          for (const group of geometry) {
+            assert.equal(group.width, geometry[0].width);
+            assert.deepEqual(group.slots.map(({x, width, height}) => ({x, width, height})), geometry[0].slots.map(({x, width, height}) => ({x, width, height})));
+            for (const slot of group.slots) {
+              assert.equal(slot.width, 14);
+              assert.equal(slot.height, 14);
+              if (slot.icon) assert.deepEqual(slot.icon, {width: 14, height: 14, color: group.color});
+            }
+          }
+          const controls = await page.locator(controlSelectors).evaluateAll(elements => ({
+            token: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ds-control-height')),
+            heights: elements.map(element => element.getBoundingClientRect().height),
+            pageFits: document.documentElement.scrollWidth <= innerWidth + 1,
+          }));
+          assert.equal(controls.token, 44);
+          assert.deepEqual(controls.heights, [44, 44, 44, 44, 44, 44, 44, 44], JSON.stringify({mode, width, theme, controls}));
+          const placement = await flight.evaluate(button => {
+            const previous = button.previousElementSibling.getBoundingClientRect();
+            const rect = button.getBoundingClientRect();
+            const parent = button.parentElement.getBoundingClientRect();
+            return {aligned: Math.abs(rect.top - previous.top) < 1, follows: rect.left >= previous.right, fits: rect.right <= parent.right + 1};
+          });
+          assert.ok(placement.aligned && placement.follows && placement.fits, JSON.stringify({mode, width, theme, placement}));
+          assert.ok(controls.pageFits, 'the table scrolls within its own container');
+        }
+      }
+      await picker.click();
+      await choice.uncheck();
+      assert.equal(await header.count(), 0);
+      assert.equal(await page.locator('.table-characteristics').count(), 0);
+      await choice.check();
+      assert.equal(await header.count(), 1);
+      await picker.click();
+    }
+    await open({query: '?lang=en'});
+    if (!await header.count()) await page.locator('[data-display-view="table"]').click();
+    assert.equal(await header.textContent(), 'Characteristics');
+    const all = page.locator(`tbody tr[data-id="${cases[0].id}"] .table-characteristics`);
+    assert.deepEqual(await all.locator('[data-bottling-characteristic]').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label'))),
+      ['Natural Colour', 'Non-chill-filtered', 'Cask Strength', 'Single Cask Whisky']);
+  });
+});

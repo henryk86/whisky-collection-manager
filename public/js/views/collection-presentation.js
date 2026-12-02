@@ -1,8 +1,9 @@
 import {tagList} from '../ui/tags.js';
 import {entryTags} from '../../../shared/collection-tags.js';
+import {BOTTLING_PROPERTIES} from '../../../shared/bottling-properties.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {t, currentLanguage} from '../i18n/index.js';
-import {chevronLeftIcon, chevronRightIcon, chevronsLeftIcon, chevronsRightIcon} from '../ui/action-icons.js';
+import {chevronLeftIcon, chevronRightIcon, chevronsLeftIcon, chevronsRightIcon, bottlingCharacteristicIcons} from '../ui/action-icons.js';
 import {inventoryCountGroups} from '../domain/inventory-counts.js';
 import {hasBottlingDetail} from '../domain/bottling-details.js';
 import {visiblePages, PAGE_SIZE_OPTIONS} from '../domain/pagination.js';
@@ -96,6 +97,17 @@ export function collectionTableCell(columnId, model) {
     case 'distillery': value = String(origin ?? ''); break;
     case 'age': value = overviewField(bottling.ageYears); break;
     case 'abv': value = overviewField(bottling.abv, ' %'); break;
+    case 'characteristics': {
+      const confirmed = new Map(model.characteristics.map(({key, label}) => [key, label]));
+      value = renderTemplate('tableCharacteristics', {
+        slots: composeMarkup(BOTTLING_PROPERTIES.map(key => renderTemplate('tableCharacteristicSlot', {
+          icon: confirmed.has(key) ? renderTemplate('cardCharacteristic', {
+            key, label: confirmed.get(key), icon: bottlingCharacteristicIcons[key],
+          }) : '',
+        }))),
+      });
+      break;
+    }
     case 'year': value = overviewField(bottling.releaseYear); break;
     case 'stock': value = renderTemplate('inventoryBadges', {inventoryBadges: inventoryBadges(displayedBottles), }); break;
     case 'editing': value = bottling.completionStatus === 'complete' ? t('detail.status.complete') : t('detail.status.incomplete'); break;

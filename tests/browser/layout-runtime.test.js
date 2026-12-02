@@ -167,8 +167,8 @@ test(
         }));
         assert.equal(home.card, '0px');
         assert.equal(home.gold, '3px');
-        assert.ok(home.toolbar.length === 2, `${width}: visible filter controls exist`);
-        assert.ok(home.toolbar.every(item => item.height >= 40),
+        assert.deepEqual(home.toolbar.map(item => item.name), ['search', 'toggle-collection-filters', 'collection-flight-plan']);
+        assert.ok(home.toolbar.every(item => item.height === 44),
           `${width}: accessible filter height (${JSON.stringify(home.toolbar)})`);
         assert.equal(home.hiddenExtras, true, `${width}: advanced filters start collapsed`);
         assert.equal(home.overflow, false, `${width}: no horizontal overflow`);

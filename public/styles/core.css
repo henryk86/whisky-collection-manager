@@ -1615,9 +1615,9 @@ tr.clickable:hover {
 .collection-filters select,
 .collection-filters button.btn {
   box-sizing: border-box;
-  height: 44px;
-  min-height: 44px;
-  max-height: 44px;
+  height: var(--ds-control-height);
+  min-height: var(--ds-control-height);
+  max-height: var(--ds-control-height);
   line-height: normal;
   margin: 0;
   min-width: 0;
@@ -1636,6 +1636,17 @@ tr.clickable:hover {
   align-items: center;
   gap: 8px;
   flex: 0 0 auto;
+}
+
+.collection-filter-primary .collection-flight-plan {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.collection-flight-plan > .ui-symbol {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
 }
 
 .collection-filter-count {
@@ -1741,13 +1752,16 @@ tr.clickable:hover {
 }
 
 @media (max-width: 767px) {
-  .collection-filter-primary {
-    flex-wrap: nowrap;
+  .collection-filter-primary #search {
+    flex: 1 0 100%;
+    width: 100%;
   }
 
-  .collection-filter-primary #search {
-    flex: 1 1 0;
-    width: 0;
+  .collection-filter-primary .collection-filter-toggle,
+  .collection-filter-primary .collection-flight-plan {
+    flex: 1 0 auto;
+    justify-content: center;
+    padding-inline: var(--ds-space-2);
   }
 }
 
@@ -1776,7 +1790,8 @@ tr.clickable:hover {
   align-items: center;
   justify-content: center;
   gap: 9px;
-  height: 38px;
+  height: var(--ds-control-height);
+  min-height: var(--ds-control-height);
   padding: 0 13px;
   border: 1px solid var(--line);
   background: var(--paper);
@@ -2025,8 +2040,8 @@ tr.clickable:hover {
   list-style: none;
   padding: 7px 10px;
   box-sizing: border-box;
-  height: 42px;
-  min-height: 42px;
+  height: var(--ds-control-height);
+  min-height: var(--ds-control-height);
   border: 1px solid var(--line);
   border-radius: 2px;
   background: var(--paper);
@@ -2310,7 +2325,7 @@ tr.clickable:hover {
   flex-wrap: wrap;
   gap: 10px;
   margin: 0 0 12px;
-  min-height: 38px;
+  min-height: var(--ds-control-height);
 }
 
 .collection-results-count {
@@ -2326,8 +2341,8 @@ tr.clickable:hover {
 }
 
 .collection-results-actions .btn {
-  min-height: 42px;
-  height: 42px;
+  min-height: var(--ds-control-height);
+  height: var(--ds-control-height);
   margin: 0;
   font-size: 13px;
   white-space: nowrap;
@@ -2379,7 +2394,7 @@ tr.clickable:hover {
 
   .collection-results-heading {
     display: grid;
-    grid-template-columns: minmax(0,1fr) auto;
+    grid-template-columns: minmax(0,1fr);
     align-items: center;
     gap: 8px;
   }
@@ -2518,13 +2533,20 @@ tr.clickable:hover {
   width: auto;
   max-width: 100%;
   min-width: 0;
-  height: 42px;
-  min-height: 42px;
+  height: var(--ds-control-height);
+  min-height: var(--ds-control-height);
   padding: 0 32px 0 36px;
   line-height: normal;
   font-size: 13px;
   margin: 0;
   cursor: pointer;
+}
+
+.collection-mode-toggle,
+.collection-display-switch {
+  height: var(--ds-control-height);
+  min-height: var(--ds-control-height);
+  align-items: center;
 }
 
 .collection-sort-icon,
