@@ -17,6 +17,7 @@ import {movePhoto} from './features/photo-order.js';
 import {bindFlightSorting} from './features/flight-order.js';
 import {preserveManualComposition, suggestSingleDistilleryComposition} from './features/forms/composition.js';
 import {routeUrl} from './navigation/routes.js';
+import {saveWarehouseRenderPreference} from './domain/warehouse-render-preferences.js';
 import {readAnalyticsDate} from './domain/analytics-period.js';
 import {saveCollectionViewPreference}
   from './domain/collection-view-preference.js';
@@ -822,6 +823,12 @@ export function bindEvents(
       '[data-flight-plan-age-max]', '[name="flight-plan-strict"]',
     ].join(', '))) {
       tastingsView.invalidateFlightPlan(); return;
+    }
+    if (['warehouse-texture-limit', 'warehouse-texture-side'].includes(target.id) || target.name === 'warehouse-texture-dynamic') {
+      const key = (target.name === 'warehouse-texture-dynamic' ? target.name : target.id).replace('warehouse-texture-', '');
+      const value = key === 'dynamic' ? /** @type {HTMLInputElement} */ (target).checked : Number(target.value);
+      if (!saveWarehouseRenderPreference(key, value)) toast(t('settings.warehouseRendering.saveFailed'), true);
+      return;
     }
     if (target.id === 'ui-language') {
       chooseLanguage(target.value); return;

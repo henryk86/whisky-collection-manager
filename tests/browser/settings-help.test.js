@@ -462,3 +462,28 @@ test(
     });
   }
 );
+
+test('browser: 3D rendering preferences are configurable and survive reloading this browser', async () => {
+  await session(async ({page, open}) => {
+    await open();
+    await openSettingsFromMenu(page);
+    await openSettingsSection(page, 'general');
+    const limit = page.locator('#warehouse-texture-limit');
+    const side = page.locator('#warehouse-texture-side');
+    const dynamic = page.locator('[name="warehouse-texture-dynamic"]');
+    assert.equal(await limit.inputValue(), '96');
+    assert.equal(await side.inputValue(), '256');
+    assert.equal(await dynamic.isChecked(), true);
+    await limit.selectOption('192');
+    await side.selectOption('512');
+    await dynamic.uncheck();
+    await page.reload();
+    await page.locator('.settings-page').waitFor();
+    await openSettingsSection(page, 'general');
+    assert.equal(await limit.inputValue(), '192');
+    assert.equal(await side.inputValue(), '512');
+    assert.equal(await dynamic.isChecked(), false);
+    await page.setViewportSize({width: 390, height: 844});
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  });
+});

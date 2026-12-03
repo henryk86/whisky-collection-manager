@@ -52,6 +52,7 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
           corner,
           zoom: state.warehousePlanZoom || 100,
           hiddenIds: [...initialHidden],
+          focusedId: state.warehouseFurnitureId,
           onSelect: selectFurniture,
           onOpenShelf: openOccupiedShelfDetails,
         }

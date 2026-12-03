@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {projectedWarehouseBottles} from '../../shared/warehouse-bottle-projection.js';
 import {warehouse3DGeometry, furnitureFront, furnitureFootprint} from '../../public/js/domain/warehouse-3d-model.js';
-import {createWarehouseBottleImages, warehouseBottleGeometry} from '../../public/js/ui/warehouse-bottle-images.js';
+import {createWarehouseBottleImages, warehouseBottleGeometry, warehouseBottlePriority, warehouseTextureSide} from '../../public/js/ui/warehouse-bottle-images.js';
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
@@ -64,7 +64,7 @@ test('assigned bottles occupy several bounded rows in rotated open and glass com
     const room = {width: 4, height: 4, furniture: [furniture]};
     const parts = () => warehouse3DGeometry(room, warehouse).objects[0].parts.filter(p => p.role === 'bottle');
     const open = parts();
-    assert.equal(open.length, 24);
+    assert.equal(open.length, 27);
     assert.equal(new Set(open.map(p => p.bottleId)).size, open.length);
     assert.equal(open[0].cutoutPhotoPath, bottles[0].cutoutPhotoPath);
     assert.ok(open[0].size[1] < open[1].size[1]);
@@ -79,7 +79,7 @@ test('assigned bottles occupy several bounded rows in rotated open and glass com
       assert.ok(p.center[1] + p.size[1] / 2 <= furniture.elevation + furniture.itemHeight);
     }
     furniture.shelves[0].front = 'glass';
-    assert.equal(parts().length, 24);
+    assert.equal(parts().length, 27);
     furniture.shelves[0].front = 'door';
     assert.equal(parts().length, 0);
     furniture.shelves[0].front = 'open';
@@ -131,7 +131,7 @@ test('cutouts load progressively, reuse textures, preserve aspect and base, and 
   requests[0].resolve(image);
   requests[1].reject(new Error('missing'));
   await tick();
-  assert.equal(firstGeo.disposed, 1);
+  assert.equal(firstGeo.disposed, 0, 'fallback geometry must remain available for eviction');
   assert.equal(first.material, second.material);
   assert.equal(first.material.args[0].map, image);
   assert.ok(first.material.args[0].alphaTest > 0);
@@ -148,11 +148,13 @@ test('cutouts load progressively, reuse textures, preserve aspect and base, and 
   model.loadVisible(() => redraws++);
   assert.equal(requests.length, 3);
   const late = texture();
+  const picturedMaterial = first.material;
   model.dispose();
   requests[2].resolve(late);
   await tick();
   assert.equal(image.disposed, 1);
-  assert.equal(first.material.disposed, 1);
+  assert.equal(picturedMaterial.disposed, 1);
+  assert.equal(first.geometry, firstGeo);
   assert.equal(late.disposed, 1);
   assert.equal(redraws, 1);
   assert.equal(model.hasImage(hidden), false);
@@ -160,7 +162,7 @@ test('cutouts load progressively, reuse textures, preserve aspect and base, and 
 
 test('texture queue bounds the number of unique requests and pending loads', async () => {
   const {THREE, requests, mesh, texture} = fixture();
-  const model = createWarehouseBottleImages(THREE);
+  const model = createWarehouseBottleImages(THREE, {limit: 48, dynamic: false});
   for (let i = 0; i < 55; i++) model.register(mesh(), part(`images/${i}/cutout.png`));
   model.loadVisible(() => {});
   assert.equal(requests.length, 2);
@@ -240,5 +242,139 @@ test('all twelve available images load rather than stopping after the first two 
   }
   assert.equal(requests.length, 12);
   assert.ok(meshes.every(bottle => model.hasImage(bottle)));
+  model.dispose();
+});
+
+test('camera changes evict no-longer-relevant textures and reload the new view without changing bottle positions', async () => {
+  const {THREE, requests, mesh, texture} = fixture();
+  const model = createWarehouseBottleImages(THREE, {limit: 24, side: 256});
+  const bottles = Array.from({length: 48}, (_, i) => ({...mesh(), index: i}));
+  const fallback = bottles.map(bottle => bottle.geometry);
+  for (const [i, bottle] of bottles.entries()) model.register(bottle, part(`images/${i}/cutout.png`));
+  let start = 0;
+  const rank = ({mesh: bottle}) => bottle.index >= start && bottle.index < start + 24 ? {score: 100 - bottle.index, pixels: 200} : null;
+  model.loadVisible(() => {}, rank);
+  const images = [];
+  for (let i = 0; i < 24; i++) {
+    const image = texture();
+    images.push(image);
+    requests[i].resolve(image);
+    await tick();
+  }
+  assert.ok(bottles.slice(0, 24).every(bottle => model.hasImage(bottle)));
+  assert.ok(bottles.slice(24).every(bottle => !model.hasImage(bottle)));
+  start = 24;
+  model.loadVisible(() => {}, rank);
+  assert.equal(requests.length, 26);
+  for (let i = 24; i < 48; i++) {
+    requests[i].resolve(texture());
+    await tick();
+  }
+  assert.ok(bottles.slice(0, 24).every((bottle, i) => !model.hasImage(bottle) && bottle.geometry === fallback[i] && bottle.position.y === 0.3));
+  assert.ok(bottles.slice(24).every(bottle => model.hasImage(bottle)));
+  assert.ok(images.every(image => image.disposed === 1));
+  assert.ok(fallback.every(geometry => geometry.disposed === 0));
+  model.dispose();
+});
+
+test('camera movement suspends obsolete queue work; late requests do not display outside the new view', async () => {
+  const {THREE, requests, mesh, texture} = fixture();
+  const model = createWarehouseBottleImages(THREE, {limit: 24});
+  const bottles = Array.from({length: 6}, (_, i) => ({...mesh(), index: i}));
+  bottles.forEach((bottle, i) => model.register(bottle, part(`images/${i}/cutout.png`)));
+  model.loadVisible(() => {}, ({mesh: bottle}) => bottle.index < 3 ? {score: 1, pixels: 200} : null);
+  assert.equal(requests.length, 2);
+  model.pause();
+  requests[0].resolve(texture());
+  requests[1].resolve(texture());
+  await tick();
+  assert.equal(requests.length, 2);
+  assert.ok(bottles.every(bottle => !model.hasImage(bottle)));
+  model.loadVisible(() => {}, ({mesh: bottle}) => bottle.index >= 3 ? {score: 1, pixels: 200} : null);
+  assert.deepEqual(requests.slice(2).map(request => request.url), ['/images/3/cutout.png?variant=thumb', '/images/4/cutout.png?variant=thumb']);
+  for (let i = 2; i < 5; i++) {requests[i].resolve(texture()); await tick();}
+  assert.ok(bottles.slice(3).every(bottle => model.hasImage(bottle)));
+  assert.ok(bottles.slice(0, 3).every(bottle => !model.hasImage(bottle)));
+  model.dispose();
+});
+
+test('failed image candidates do not reduce the available texture count', async () => {
+  const {THREE, requests, mesh, texture} = fixture();
+  const model = createWarehouseBottleImages(THREE, {limit: 24, dynamic: false});
+  const bottles = Array.from({length: 30}, () => mesh());
+  bottles.forEach((bottle, i) => model.register(bottle, part(`images/${i}/cutout.png`)));
+  model.loadVisible(() => {});
+  for (let i = 0; i < 30; i++) {
+    if (i < 6) requests[i].reject(new Error('missing')); else requests[i].resolve(texture());
+    await tick();
+  }
+  assert.equal(bottles.filter(bottle => model.hasImage(bottle)).length, 24);
+  model.dispose();
+});
+
+test('LOD follows projected size, keeps resolution across small movements, and respects the selected maximum', async () => {
+  const {THREE, requests, mesh, texture} = fixture();
+  const model = createWarehouseBottleImages(THREE, {limit: 24, side: 1024});
+  const bottle = mesh();
+  model.register(bottle, part('images/a/cutout.png'));
+  const originalDocument = globalThis.document;
+  globalThis.document = {createElement: () => ({width: 0, height: 0, getContext: () => ({drawImage() {}})})};
+  try {
+    model.loadVisible(() => {}, () => ({score: 1, pixels: 60}));
+    const small = texture(120, 240);
+    requests[0].resolve(small);
+    await tick();
+    assert.equal(small.image.height, 128);
+    model.loadVisible(() => {}, () => ({score: 1, pixels: 110}));
+    assert.equal(requests.length, 1, 'small movement must not replace the texture');
+    model.loadVisible(() => {}, () => ({score: 1, pixels: 400}));
+    assert.equal(requests[1].url, '/images/a/cutout.png?variant=display');
+    const high = texture(800, 1600);
+    requests[1].resolve(high);
+    await tick();
+    assert.equal(high.image.height, 1024);
+    assert.equal(bottle.material.args[0].map, high);
+    assert.equal(warehouseTextureSide(900, 256), 256);
+    model.loadVisible(() => {}, () => ({score: 1, pixels: 60}));
+    assert.equal(bottle.material.args[0].map, small, 'cached texture is reused on zoom out');
+    assert.equal(requests.length, 2);
+  } finally {
+    model.dispose();
+    if (originalDocument === undefined) delete globalThis.document;
+    else globalThis.document = originalDocument;
+  }
+});
+
+test('orthographic camera ranking distinguishes front, outside and occluded bottles', () => {
+  class Vector3 {
+    constructor(x, y, z) {Object.assign(this, {x, y, z});}
+
+    project(camera) {return {x: this.x, y: this.y, z: this.z * camera.direction / 100};}
+  }
+  const THREE = {Vector3};
+  const camera = {zoom: 1, top: 2, bottom: -2, near: 0.1, far: 100, direction: 1};
+  const front = {...part(), center: [0, 0, -1]}, back = {...part(), center: [0, 0, 1]};
+  const score = candidate => warehouseBottlePriority(THREE, candidate, camera, 800, false, false)?.score;
+  assert.ok(score(front) > score(back));
+  camera.direction = -1;
+  assert.ok(score(back) > score(front));
+  assert.equal(score({...part(), center: [2, 0, 0]}), undefined);
+  const occlusion = {direction: [0, 0, 1], boxes: [{min: [-1, -1, 0.5], max: [1, 1, 0.6]}]};
+  assert.equal(warehouseBottlePriority(THREE, {...part(), center: [0, 0, 0]}, camera, 800, false, false, occlusion), null);
+  occlusion.direction = [0, 0, -1];
+  assert.ok(warehouseBottlePriority(THREE, {...part(), center: [0, 0, 0]}, camera, 800, false, false, occlusion));
+});
+
+test('no count limit still reserves bounded GPU memory for large textures', async () => {
+  const {THREE, requests, mesh, texture} = fixture();
+  const model = createWarehouseBottleImages(THREE, {limit: 0, side: 1024, dynamic: false});
+  const bottles = Array.from({length: 30}, () => mesh());
+  bottles.forEach((bottle, i) => model.register(bottle, part(`images/${i}/cutout.png`)));
+  model.loadVisible(() => {});
+  // Each 1024px RGBA texture reserves its worst-case size including mipmaps.
+  // Rounding up each reservation means only 23 fit in the conservative budget.
+  for (let i = 0; i < 23; i++) {requests[i].resolve(texture()); await tick();}
+  assert.equal(requests.length, 23);
+  assert.equal(bottles.filter(bottle => model.hasImage(bottle)).length, 23);
   model.dispose();
 });

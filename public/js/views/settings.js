@@ -1,4 +1,5 @@
 import {DEFAULT_PHOTO_DISPLAY_MAX_SIDE, MIN_PHOTO_DISPLAY_MAX_SIDE, MAX_PHOTO_DISPLAY_MAX_SIDE} from '../../../shared/photo-images.js';
+import {getWarehouseRenderPreferences, WAREHOUSE_TEXTURE_LIMITS, WAREHOUSE_TEXTURE_SIDES} from '../domain/warehouse-render-preferences.js';
 import {createSettingsViewModel} from './models/settings.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {actionButton} from '../ui/buttons.js';
@@ -53,6 +54,7 @@ export function createSettingsView(state, auth = {
         content: content,
       });
     const preferences = (state.settingsResource || state.collection).settings;
+    const warehouseRender = getWarehouseRenderPreferences();
     const general = renderTemplate('panel', {
       headingTitle: headingTitle({title: t('settings.language.label'), }),
       entries: composeMarkup(languages.map(({code, name, selected}) =>
@@ -69,6 +71,15 @@ export function createSettingsView(state, auth = {
       photoDisplayMin: MIN_PHOTO_DISPLAY_MAX_SIDE,
       photoDisplayMax: MAX_PHOTO_DISPLAY_MAX_SIDE,
       photoCutout: checkboxInput(t('settings.photoAutomation.cutout'), 'cutout', preferences?.photoAutomation?.cutout === true),
+      warehouseRenderHeading: headingTitle({title: t('settings.warehouseRendering.title')}),
+      textureLimits: composeMarkup(WAREHOUSE_TEXTURE_LIMITS.map(limit => renderTemplate('generalOption', {
+        code: String(limit), selectedAttributes: limit === warehouseRender.limit ? {selected: true} : {},
+        name: limit === 0 ? t('settings.warehouseRendering.unlimited') : String(limit),
+      }))),
+      textureSides: composeMarkup(WAREHOUSE_TEXTURE_SIDES.map(side => renderTemplate('generalOption', {
+        code: String(side), selectedAttributes: side === warehouseRender.side ? {selected: true} : {}, name: `${side} px`,
+      }))),
+      warehouseDynamic: checkboxInput(t('settings.warehouseRendering.dynamic'), 'warehouse-texture-dynamic', warehouseRender.dynamic),
       photoAdjustments: checkboxInput(t('settings.photoAutomation.adjustments'), 'adjustments', preferences?.photoAutomation?.adjustments === true),
     });
     const transfer = renderTemplate('panel2', {

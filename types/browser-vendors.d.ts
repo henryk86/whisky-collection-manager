@@ -78,6 +78,7 @@ declare module '*/vendor/three.module.js' {
     lookAt(target: Vector3): void;
     updateMatrixWorld(force?: boolean): void;
     updateProjectionMatrix(): void;
+    getWorldDirection(target: Vector3): Vector3;
   }
   export class BufferGeometry { dispose(): void }
   export class BoxGeometry extends BufferGeometry {
@@ -114,6 +115,7 @@ declare module '*/vendor/three.module.js' {
     constructor(size: number, divisions: number, colorCenterLine: number, colorGrid: number);
   }
   export class Raycaster {
+    readonly layers: {enable(layer: number): void};
     setFromCamera(pointer: Vector2, camera: OrthographicCamera): void;
     intersectObjects<T extends Object3D>(objects: T[], recursive?: boolean): Array<{object: T; point: Vector3}>;
   }

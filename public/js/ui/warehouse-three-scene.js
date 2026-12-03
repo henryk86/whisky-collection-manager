@@ -2,7 +2,8 @@ import {t} from '../i18n/index.js';
 import {warehouse3DGeometry, cameraDirection, shelfIdAtHeight}
   from '../domain/warehouse-3d-model.js';
 import {createFurnitureActivation} from './warehouse-furniture-activation.js';
-import {createWarehouseBottleImages, warehouseBottleGeometry} from './warehouse-bottle-images.js';
+import {createWarehouseBottleImages, warehouseBottleGeometry, warehouseBottlePriority} from './warehouse-bottle-images.js';
+import {getWarehouseRenderPreferences} from '../domain/warehouse-render-preferences.js';
 
 const PALETTE = {
   light: {
@@ -35,8 +36,10 @@ export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
   scene.add(all);
   const {objects, roomWidth, roomDepth, maxHeight} = warehouse3DGeometry(room, warehouse, options.isolatedId);
   const selectables = [];
-  const bottleImages = createWarehouseBottleImages(THREE);
+  const bottleImages = createWarehouseBottleImages(THREE, options.renderPreferences);
   const materials = new Map();
+  const bottleGeometries = new Map();
+  const bottleBatches = new Map();
   /**
    * Creates or reuses the material matching a scene part's color and appearance.
    *
@@ -96,14 +99,16 @@ export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
     function apply(owner, active) {
       for (const mesh of byFurniture.get(owner) || []) {
         const style = mesh.userData.style;
-        if (bottleImages.hasImage(mesh)) continue;
-        mesh.material = active ? highlightedMaterial(style) : material(style);
+        const nextMaterial = active ? highlightedMaterial(style) : material(style);
+        if (mesh.userData.role === 'bottle') bottleImages.setFallbackMaterial(mesh, nextMaterial);
+        else mesh.material = nextMaterial;
         if (mesh.children[0]) mesh.children[0].material = active ? highlightEdgeMaterial : edgeMaterial;
       }
     }
     if (highlightedId) apply(highlightedId, false);
     highlightedId = next;
     if (highlightedId) apply(highlightedId, true);
+    refreshBottleBatches();
     return highlightedId;
   }
 
@@ -115,7 +120,9 @@ export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
    */
   function piece(part, owner) {
     const bottle = part.role === 'bottle';
-    const geo = bottle ? warehouseBottleGeometry(THREE, part.size) : new THREE.BoxGeometry(...part.size);
+    const geometryKey = bottle ? part.size.join(':') : null;
+    if (bottle && !bottleGeometries.has(geometryKey)) bottleGeometries.set(geometryKey, warehouseBottleGeometry(THREE, part.size));
+    const geo = bottle ? bottleGeometries.get(geometryKey) : new THREE.BoxGeometry(...part.size);
     const mesh = new THREE.Mesh(geo, material(part.style));
     mesh.position.set(...part.center);
     mesh.userData.furnitureId = owner;
@@ -125,6 +132,11 @@ export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
     if (bottle) {
       mesh.userData.bottleId = part.bottleId;
       bottleImages.register(mesh, part);
+      // Keep individual meshes for existing picking and optional image planes.
+      // Only their shared, untextured representation is submitted to WebGL.
+      const batchKey = JSON.stringify([owner, geometryKey]);
+      if (!bottleBatches.has(batchKey)) bottleBatches.set(batchKey, {owner, geo, meshes: [], batch: null});
+      bottleBatches.get(batchKey).meshes.push(mesh);
     } else {
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMaterial);
       mesh.add(edges);
@@ -135,6 +147,34 @@ export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
     byFurniture.get(owner).push(mesh);
   }
   for (const item of objects) for (const part of item.parts) piece(part, item.id);
+  for (const group of bottleBatches.values()) {
+    group.batch = new THREE.InstancedMesh(group.geo, material('bottle'), group.meshes.length);
+    all.add(group.batch);
+  }
+
+  /**
+   * Updates instanced fallback geometry after texture or furniture changes.
+   * Layer 1 keeps individual fallback picking meshes out of the camera render;
+   * the raycaster enables both layers, so existing compartment picking remains intact.
+   */
+  function refreshBottleBatches() {
+    for (const {owner, meshes, batch} of bottleBatches.values()) {
+      let count = 0;
+      for (const mesh of meshes) {
+        const pictured = bottleImages.hasImage(mesh);
+        mesh.layers.set(pictured ? 0 : 1);
+        if (!mesh.visible || pictured) continue;
+        mesh.updateMatrix();
+        batch.setMatrixAt(count++, mesh.matrix);
+      }
+      batch.count = count;
+      batch.visible = count > 0;
+      batch.material = highlightedId === owner ? highlightedMaterial('bottle') : material('bottle');
+      batch.instanceMatrix.needsUpdate = true;
+      if (count) batch.computeBoundingSphere();
+    }
+  }
+  refreshBottleBatches();
   /**
    * Changes a furniture item's visibility and clears its highlight when hidden.
    *
@@ -147,6 +187,7 @@ export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
     if (!visible && highlightedId === id) setHighlightedFurniture(null);
     if (visible) hiddenFurniture.delete(id); else hiddenFurniture.add(id);
     for (const mesh of byFurniture.get(id)) mesh.visible = visible;
+    refreshBottleBatches();
     return true;
   }
   const floor = new THREE.Mesh(new THREE.BoxGeometry(roomWidth, 0.035, roomDepth), new THREE.MeshBasicMaterial({color: c.floor}));
@@ -163,6 +204,19 @@ export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
   // GridHelper lines extend outside rectangular rooms; the actual floor remains
   // bounded.
   all.add(grid);
+  /**
+   * Returns world-space opaque furniture bounds for the current visibility state.
+   * Glass doors and bottle geometry must not hide otherwise visible cutouts.
+   * @return {{min: number[], max: number[]}[]} Opaque box bounds.
+   */
+  function opaqueBoxes() {
+    return objects.filter(item => !hiddenFurniture.has(item.id)).flatMap(item =>
+      item.parts.filter(part => part.role !== 'bottle' && part.style !== 'glass').map(part => ({
+        min: part.center.map((coordinate, axis) => coordinate - part.size[axis] / 2),
+        max: part.center.map((coordinate, axis) => coordinate + part.size[axis] / 2),
+      })));
+  }
+
   /**
    * Updates the scene background, furniture materials, floor and grid for the selected color scheme.
    *
@@ -185,7 +239,10 @@ export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
    */
   const dispose = () => {
     bottleImages.dispose();
-    all.traverse(obj => {if (obj.geometry) obj.geometry.dispose();});
+    const geometries = new Set();
+    all.traverse(obj => {if (obj.geometry) geometries.add(obj.geometry);});
+    for (const geometry of geometries) geometry.dispose();
+    for (const {batch} of bottleBatches.values()) batch.dispose();
     for (const mat of materials.values()) mat.dispose();
     edgeMaterial.dispose(); highlightEdgeMaterial.dispose();
     for (const mat of highlightMaterials.values()) mat.dispose();
@@ -196,6 +253,8 @@ export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
     objects,
     selectables,
     bottleImages,
+    refreshBottleBatches,
+    opaqueBoxes,
     roomWidth,
     roomDepth,
     maxHeight,
@@ -288,6 +347,7 @@ export async function mountWarehouseThree(
     corner = 'nw',
     zoom = 100,
     hiddenIds = [],
+    focusedId = null,
     onSelect,
     onOpenShelf = () => {}
   }
@@ -357,6 +417,7 @@ export async function mountWarehouseThree(
   const model = buildWarehouseThreeScene(THREE, room, warehouse, {
     hiddenIds,
     theme,
+    renderPreferences: getWarehouseRenderPreferences(),
   });
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
   const controls = new OrbitControls(camera, canvas);
@@ -366,6 +427,7 @@ export async function mountWarehouseThree(
   controls.enableRotate = true;
   controls.minPolarAngle = 0.15; controls.maxPolarAngle = Math.PI * 0.48;
   let cameraZoom = Number(zoom) || 100;
+  let textureTimer;
   /**
    * Renders the current room scene and records its camera zoom percentage.
    */
@@ -393,14 +455,45 @@ export async function mountWarehouseThree(
     );
     controls.target.copy(target);
     controls.update(); render();
+    refreshTextures();
   }
-  controls.addEventListener('change', render);
+
+  /** Synchronizes the instanced fallback geometry before displaying newly loaded images. */
+  function redrawTextures() {
+    model.refreshBottleBatches();
+    render();
+  }
+
+  /** Reprioritizes pictures using the current camera after movement settles. */
+  function refreshTextures() {
+    clearTimeout(textureTimer);
+    camera.updateMatrixWorld();
+    const direction = camera.getWorldDirection(new THREE.Vector3());
+    const occlusion = {direction: [-direction.x, -direction.y, -direction.z], boxes: model.opaqueBoxes()};
+    const priorities = new Map();
+    model.bottleImages.loadVisible(redrawTextures, (entry, retained) => {
+      // Ranking/occlusion is calculated once per camera update, not for each
+      // asynchronous texture completion.
+      if (!priorities.has(entry.mesh)) priorities.set(entry.mesh, warehouseBottlePriority(
+        THREE, entry.part, camera, canvas.height, retained, entry.mesh.userData.furnitureId === focusedId, occlusion));
+      return priorities.get(entry.mesh);
+    });
+  }
+
+  /** Renders camera movement immediately while coalescing expensive texture ranking. */
+  function cameraChanged() {
+    render();
+    model.bottleImages.pause();
+    clearTimeout(textureTimer);
+    textureTimer = setTimeout(refreshTextures, 100);
+  }
+  controls.addEventListener('change', cameraChanged);
   const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
   observer?.observe(viewport);
   if (!observer) window.addEventListener('resize', resize);
   resize();
-  model.bottleImages.loadVisible(render);
   const ray = new THREE.Raycaster();
+  ray.layers.enable(1);
   let down = null;
   const activation = createFurnitureActivation(
     onSelect,
@@ -459,7 +552,8 @@ export async function mountWarehouseThree(
       if (disposed) return; disposed = true; activation.cancel(); removalObserver?.disconnect();
       themeObserver?.disconnect(); observer?.disconnect();
       if (!observer) window.removeEventListener('resize', resize);
-      controls.removeEventListener('change', render); controls.dispose();
+      clearTimeout(textureTimer);
+      controls.removeEventListener('change', cameraChanged); controls.dispose();
       canvas.removeEventListener('pointerdown', pointerDown);
       canvas.removeEventListener('pointerup', pointerUp);
       model.dispose(); renderer.dispose(); renderer.forceContextLoss();
@@ -478,7 +572,7 @@ export async function mountWarehouseThree(
         !model.selectables.some(mesh => mesh.userData.furnitureId === item.id && mesh.visible)).map(item => item.id).join(',');
       if (!visible && canvas.dataset.highlightedFurniture === id) canvas.dataset.highlightedFurniture = '';
       render();
-      if (visible) model.bottleImages.loadVisible(render);
+      refreshTextures();
       return true;
     },
     /**
@@ -502,7 +596,7 @@ export async function mountWarehouseThree(
       const next = Number(value); if (![100, 150, 200].includes(next)) return false;
       // Camera frustum stays fixed; zoom changes scene scale without stretching
       // the canvas.
-      camera.zoom = next / 100; cameraZoom = next; camera.updateProjectionMatrix(); controls.update(); render();
+      camera.zoom = next / 100; cameraZoom = next; camera.updateProjectionMatrix(); controls.update(); cameraChanged();
       return true;
     },
   };

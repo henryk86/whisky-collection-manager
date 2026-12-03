@@ -223,9 +223,9 @@ export function warehouse3DGeometry(room, warehouse, isolatedId = null) {
       const innerDepth = Number(item.depth) - 2 * Math.max(t, upright);
       const clearance = span - 2 * t;
       if (!entries.length || Math.min(innerWidth, innerDepth, clearance) < 0.035) return;
-      const columns = Math.min(24, Math.max(1, Math.floor(innerWidth / 0.15)));
-      const rows = Math.min(3, Math.max(1, Math.floor(innerDepth / 0.15)));
-      const amount = Math.min(entries.length, columns * rows, 24);
+      const columns = Math.max(1, Math.floor(innerWidth / 0.15));
+      const rows = Math.max(1, Math.floor(innerDepth / 0.15));
+      const amount = Math.min(entries.length, columns * rows);
       const pitch = Math.min(0.15, innerWidth / columns, innerDepth / rows);
       for (let j = 0; j < amount; j++) {
         const bottle = entries[j];

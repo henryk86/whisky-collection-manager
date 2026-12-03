@@ -303,7 +303,7 @@ test(
        * Initializes the instance and its state.
        */
       constructor() {
-        this.children = []; this.position =
+        this.children = []; this.layers = {set: layer => {this.layer = layer;}}; this.position =
         {
           /**
            * Updates the set state for its caller.
@@ -387,6 +387,8 @@ test(
       dispose() {}
     }
     class Mesh extends Node {
+      updateMatrix() {}
+
       /**
        * Initializes the instance and its state.
        *
@@ -396,6 +398,17 @@ test(
       constructor(geo, material) {
         super(); this.geometry = geo; this.material = material;
       }
+    }
+    class InstancedMesh extends Mesh {
+      constructor(geo, material, count) {
+        super(geo, material); this.count = count; this.instanceMatrix = {};
+      }
+
+      setMatrixAt() {}
+
+      computeBoundingSphere() {}
+
+      dispose() {}
     }
     class Grid extends Node {
       /**
@@ -423,11 +436,12 @@ test(
       MeshBasicMaterial: Material,
       LineBasicMaterial: Material,
       Mesh,
+      InstancedMesh,
       LineSegments: Mesh,
       GridHelper: Grid,
       DoubleSide: 2,
     };
-    const scene = buildWarehouseThreeScene(THREE, room, warehouse, {hiddenIds: ['cabinet', 'rack']});
+    const scene = buildWarehouseThreeScene(THREE, room, {...warehouse, bottles: [{id: 'b1'}, {id: 'b2'}], assignments: {b1: 's2', b2: 's2'}}, {hiddenIds: ['cabinet', 'rack']});
     /**
      * Filters records according to the meshes selection rules.
      *
@@ -458,6 +472,16 @@ test(
     assert.ok(meshes('cabinet').every(mesh => !mesh.visible));
     scene.setFurnitureVisible('rack', true);
     assert.ok(meshes('rack').every(mesh => mesh.visible));
+    const instances = scene.scene.children[0].children.filter(node => node instanceof InstancedMesh);
+    assert.equal(instances.length, 1, 'same-size fallback bottles share an instanced draw');
+    assert.equal(instances[0].count, 2);
+    const bottles = meshes('rack').filter(mesh => mesh.userData.role === 'bottle');
+    assert.ok(bottles.every(mesh => mesh.layer === 1 && mesh.geometry === instances[0].geometry));
+    scene.setFurnitureVisible('rack', false);
+    assert.equal(instances[0].count, 0);
+    assert.equal(instances[0].visible, false);
+    scene.setFurnitureVisible('rack', true);
+    assert.equal(instances[0].count, 2);
     assert.equal(scene.setFurnitureVisible('invalid-id', true), false);
     scene.dispose();
   }
