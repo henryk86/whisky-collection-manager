@@ -2139,17 +2139,8 @@
   margin: 0;
 }
 
-.tasting-edit-meta-panel > .tasting-editor-section-head,
 .tasting-edit-meta-panel > .tasting-flight-context {
   grid-column: 1 / -1;
-}
-
-.tasting-edit-meta-panel > .tasting-editor-section-head {
-  margin: 0;
-}
-
-.tasting-edit-meta-panel > .tasting-editor-section-head h3 {
-  margin: 0;
 }
 
 .tasting-edit-meta-panel .tasting-editor-actions {

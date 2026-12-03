@@ -32,19 +32,21 @@ Alle Daten werden lokal in versionierten JSON-Dateien gespeichert. WCM eignet si
 
 | Bereich | Highlights |
 | --- | --- |
-| Sammlung und Flaschen | Abfüllungen, Standard- und Sample-Flaschen, Inventarnummern, Kauf- und Lagerdaten, Suche, Filter, frei definierbare Abfüllungs- und Flaschentags, Scanner |
+| Sammlung und Flaschen | Kachel- und Tabellenansicht für Abfüllungen, Standard- und Sample-Flaschen, Inventarnummern, Kauf- und Lagerdaten, Suche, Filter, frei definierbare Abfüllungs- und Flaschentags, Inventarscanner |
+| Abfüllungseigenschaften | Farbstoff, Kühlfiltrierung, Fassstärke und Einzelfassabfüllung erfassen und filtern, auch mit unbekanntem Zustand; bestätigte Merkmale in Sammlungs- und Detailansichten |
 | Verkostungen | Unabhängig oder einer Abfüllung zugeordnet; Bewertungen mit Kommentar, Geschmacksprofil sowie Notizen zu Nase, Geschmack und Abgang |
 | Tasting-Flights | Mehrere Planungsstrategien, gemeinsame Flight-Notiz, Verfügbarkeitsfilter und optimierte Verkostungsreihenfolge |
 | Lager | Räume, Möbel und Fächer, Umlagerungen, Flaschensuche und Raumpläne in 2D und 3D |
 | Fotos und Nachweise | Flaschenfotos bearbeiten und sortieren, optionale lokale KI-Freistellung; Dokumente je physischer Flasche mit Vorschau und Download |
 | Versicherungsdokumentation | Nachweisvollständigkeit pro physischer Flasche, Kaufnachweis-Markierungen, PDF-Berichte und ZIP-Paket mit Originalen |
 | Analysen und Karte | Sammlungs- und Wertauswertungen sowie eine Destilleriekarte mit OpenStreetMap |
+| Datenaustausch | JSON-Import/-Export, CSV-Export, generischer externer Import mit bearbeitbarer Vorschau |
 | Datensicherung | Verschlüsselte Backups mit geplanten Sicherungen, verschiedenen Speicherzielen und Wiederherstellung |
 | Oberfläche und Zugriff | Responsive, Deutsch/Englisch, Hell-/Dunkelmodus und optionale Anmeldung mit Nutzerverwaltung |
 
 ## Oberfläche
 
-Die Abbildungen zeigen Beispieldaten ohne private Sammlungsdaten. Für die Lageransichten wurde das Raumlayout eines Whiskyzimmers mit einer auf insgesamt **50 Flaschenplätze** reduzierten Demo-Kapazität verwendet.
+Die Abbildungen zeigen Beispieldaten ohne private Sammlungsdaten. Die Lageransichten zeigen beispielhafte Raumlayouts mit jeweils **50 Flaschenplätzen**. Die 3D- und Kartenvisualisierungen verwenden separate Beispielansichten.
 
 | Sammlung – hell | Sammlung – dunkel |
 | --- | --- |
@@ -54,6 +56,15 @@ Die Abbildungen zeigen Beispieldaten ohne private Sammlungsdaten. Für die Lager
 <summary>Mobile Sammlungsansicht</summary>
 
 ![Sammlungsübersicht auf einem Smartphone im Dunkelmodus](docs/images/collection-mobile-dark.png)
+
+</details>
+
+<details>
+<summary>Tabellenansicht und Abfüllungsdetails</summary>
+
+![Sammlungstabelle mit Merkmalsspalte](docs/images/collection-table.png)
+
+![Abfüllungsdetails mit bestätigten Merkmalen als System-Tags](docs/images/bottling-detail.png)
 
 </details>
 
@@ -96,6 +107,8 @@ Die Abbildungen zeigen Beispieldaten ohne private Sammlungsdaten. Für die Lager
 **Destillerie-Karte**
 
 ![OpenStreetMap-Kartenausschnitt der Destilleriestandorte](docs/images/map-distilleries.png)
+
+Kartendaten © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright).
 
 ## Installation und Betrieb
 
@@ -158,7 +171,7 @@ npx playwright-core install --with-deps chromium
 npm run test:browser   # Browser-Tests mit Playwright/Chromium
 ```
 
-Die CI führt die relevanten Prüfungen aus. Nur tatsächlich betroffene aktuelle Dokumentation wird im gesamten PR angepasst; einzelne Commits benötigen keine eigene Dokumentation oder Begründung. Die PR-Beschreibung darf leer bleiben und wird nicht von CI geprüft.
+Informationen zum Entwicklungs- und CI-Ablauf stehen unter [Entwicklung](docs/ENTWICKLUNG.md) und [Teststrategie](docs/TESTSTRATEGIE.md).
 
 Der Release-Prozess und die Versionssynchronisierung sind in [Release-Workflow](docs/RELEASE_WORKFLOW.md) dokumentiert; Testergebnisse stehen in [Teststatus](docs/TESTSTATUS.md), Änderungen im [Changelog](CHANGELOG.md).
 
@@ -169,5 +182,3 @@ Der Release-Prozess und die Versionssynchronisierung sind in [Release-Workflow](
 - **Repository-Präsentation:** [GitHub repository profile](docs/GITHUB_REPOSITORY_PROFILE.md).
 
 Lizenz: [MIT](LICENSE). Für mitgelieferte Fremdbibliotheken und Medien können weitere Lizenzbedingungen gelten.
-
-Abfüllungen unterstützen vier unabhängige optionale Eigenschaften: Farbstoff, Kühlfiltrierung, Fassstärke und Einzelfassabfüllung. Bestätigte Merkmale erscheinen als gold umrandete, automatisch abgeleitete System-Tags vor den individuellen Tags der Abfüllung; unbekannte oder nicht zutreffende Merkmale werden nicht angezeigt. Die generische Importvorschau und die Sammlungsfilter unterstützen alle vier. Im JSON-Schema 10 stehen `coloured`, `chillFiltered`, `caskStrength` und `singleCask` jeweils für `true` (zutreffend), `false` (nicht zutreffend) oder `null` bzw. fehlend (unbekannt). Fehlende Importwerte überschreiben keine bekannten Angaben. CSV exportiert diese Eigenschaften als `true`, `false` oder leere Zelle. JSON und ZIP-Sicherungen erhalten sie ohne Schemawechsel.

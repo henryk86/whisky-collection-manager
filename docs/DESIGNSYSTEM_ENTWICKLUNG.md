@@ -29,9 +29,27 @@ Optionale Zusatzbezeichnungen stehen innerhalb derselben Überschrift. Detailsei
 
 Nur übersetzte Texte, **keine** Pfeilzeichen, an die Back-Navigation geben. Eine gemeinsame Komponente nicht ausschließlich für eine einzige Fachausnahme ausweiten; Fachgeometrie lokal belassen. Optionen nur ergänzen, wenn ein realer, testbarer Wiederverwendungsfall existiert.
 
+## Verbindlicher Entwurfs- und Abnahmeprozess
+
+**Der bestehende Anwendungsstand ist die Referenz.** Eine Vorschau wird aus den tatsächlichen Templates, Styles, Fonts, Übersetzungen und SVGs mit geeigneten Demo-Daten im Browser erzeugt. Bereitgestellte Originalfotos verwenden, nicht durch erfundene Flaschen oder KI-generierte UI-Bilder ersetzen. Entwürfe dürfen ausschließlich das zur Diskussion stehende Detail verändern; keine neue Kartengeometrie, Farbpalette oder zusätzliche Überschrift erfinden. Temporäre DOM-/CSS-Änderungen für Varianten sind zulässig, wenn sie nicht als implementierter Produktivcode ausgegeben werden. Ein Konzeptauftrag ist keine Freigabe zur dauerhaften Änderung.
+
+Vor der Umsetzung die konkrete Zielkomponente und ihre Geschwister, Zustände und Layoutabhängigkeiten im DOM und in den berechneten Styles untersuchen. Nicht allein aus einem CSS-Selektor oder einem Screenshot auf die Ursache schließen. Nach der Umsetzung die wirklich gerenderte Oberfläche gegen die freigegebene Vorschau und den Ausgangsstand prüfen.
+
+| Vertrag | Konkret zu prüfen |
+|---|---|
+| Gemeinsame Bedienelemente | Standardhöhe `--ds-control-height` (44 px) einschließlich Rahmen, Padding und Box-Sizing. Bei segmentierten Schaltern zählt der äußere Rahmen; dokumentierte kompakte/fachliche Varianten nicht global auf 44 px vergrößern. Zusammengehörige Bedienelemente auf derselben Achse messen, nicht nur ihre CSS-Werte vergleichen. |
+| Abstände und Separatoren | Vorhandene Trennlinien, Tags und Reihenfolge erhalten. Bei symmetrischer Trennung den tatsächlichen Abstand zwischen sichtbarem Inhalt und Linie beidseitig messen; Margin, Padding, Container-Gap und Zeilenboxen gemeinsam berücksichtigen. Keine leeren Container oder Restabstände bei fehlendem Inhalt. |
+| Farben und Text | Tatsächliche semantische Tokens, geerbte Textfarbe und beide Themes verwenden. Keine lokalen Ersatzfarben oder unbeauftragten Akzente. Keine neue Überschrift ohne zusätzlichen Informationswert. |
+| Symbole | Dieselbe fachliche SVG-Quelle in allen Ansichten verwenden; Form, Proportionen und Bedeutung erhalten. Zeichenfläche, Pfadgrenzen einschließlich Strichstärke, Abschneiden und vertikale Ausrichtung im tatsächlichen 14-/16-px-Kontext prüfen. Vergrößerte Inspektion ergänzt die Ansicht in Originalgröße; keine neuen Symbole oder stilistischen Umgestaltungen als vermeintliche Geometriekorrektur. |
+| Gemeinsame Fachinformationen | Detailansicht, Kachel- und Tabellenansichten für Abfüllungen/Flaschen sowie Import-/Bearbeitungszustände gemeinsam prüfen, soweit betroffen. Die Darstellung darf je nach Informationsdichte variieren, ihre Semantik und Icon-Sprache nicht. |
+| Interaktionen | Kein unbeabsichtigter neuer Klickbereich oder Fokusverlust. Bildzoom, Links, Auswahl, Navigation, Tags und Tastaturbedienung bleiben funktionsfähig. Native Bedienelemente und Spezialgeometrie nicht durch globale Overrides beschädigen. |
+| Responsive Layout | Mindestens 390/768/1024/1440 px für betroffene Layouts; bei engen Bedienelementen zusätzlich 320 px und relevante Breakpoints. Beide Themes und Sprachen, lange Texte, fehlende Bilder, leere und maximale Inhalte prüfen. Keine ungewollten Überlagerungen, horizontales Seiten-Scrolling oder erzwungene zusätzliche Zeilen. |
+
+Die aktuellen Anzeigeverträge für Abfüllungsmerkmale, Tags, Glencairns und Sammlungskopf stehen im [Designsystem](DESIGNSYSTEM.md). Bei einer Änderung ausschließlich der SVG-Geometrie bleiben Farben, Tag-Stile und Layout unverändert. Bei einem Layout-Fix nicht gleichzeitig fachliche Symbolformen umgestalten.
+
 ## Vor einem UI-Commit
 
-`npm run check`, `npm test`, `npm run test:browser` und bei Layout `npm run test:visual` prüfen. Optische Änderungen anhand des dynamischen PR-Berichts freigeben; keine Referenzbilder für die CI aktualisieren. Dokumentationswirkung prüfen: [Entwicklung](ENTWICKLUNG.md).
+`npm run check`, `npm test`, `npm run test:browser` und bei Layout `npm run test:visual` prüfen. Reale Browseraufnahmen des betroffenen Bereichs im endgültigen Stand ansehen, bei langen Seiten zusätzlich die vollständige Seite und bei Bedarf einen lesbaren Ausschnitt. Die Assertions müssen die beobachtete Abweichung messen; ein geometrisch gültiger Pfad kann dennoch visuell unverständlich sein. Optische Änderungen anhand des dynamischen PR-Berichts freigeben; keine Referenzbilder für die CI aktualisieren. Nicht gerenderte oder nicht geprüfte Ansichten ausdrücklich als offen benennen. Dokumentationswirkung prüfen: [Entwicklung](ENTWICKLUNG.md).
 
 ## Farb- und Theme-Regeln
 

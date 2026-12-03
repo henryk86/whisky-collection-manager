@@ -44,7 +44,7 @@ export function createAnalyticsActions({navigate, state, render}) {
         const {buildInsuranceExport, insuranceSnapshot, prepareInsuranceZip} = await import('../features/insurance/export.js');
         const snapshot = await insuranceSnapshot(Boolean(state.insuranceIncludeSamples));
         const format = button.dataset.format;
-        const report = await buildInsuranceExport(snapshot, format === 'zip' ? 'detail' : format, (current, total) =>
+        const report = await buildInsuranceExport(snapshot, format, (current, total) =>
           status.update(t('insurance.exportProgress', {current, total}), 'preparing'));
         let url, name;
         if (format === 'zip') {

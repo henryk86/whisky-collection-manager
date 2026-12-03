@@ -10,6 +10,7 @@ const MIME = {
   '.json': 'application/json; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
+  '.svg': 'image/svg+xml',
   '.wasm': 'application/wasm',
   '.onnx': 'application/octet-stream',
 };
@@ -201,6 +202,8 @@ export function createBuildAssets(web, shared, sharedFiles, vendorFiles, allowed
   }
   for (const name of ['js', 'styles', 'templates', 'locales']) walk(path.join(web, name), `public/${name}`);
   for (const name of ['app.js', 'style.css', 'index.html', 'ai/vendor/ort.wasm.min.mjs', 'ai/vendor/ort-wasm-simd-threaded.mjs', 'ai/vendor/ort-wasm-simd-threaded.wasm', 'ai/models/u2netp.onnx']) add(`public/${name}`, path.join(web, name));
+  // The PDF generator resolves the original logo through the immutable build URL.
+  add('public/assets/logo.svg', path.join(web, 'assets/logo.svg'));
   for (const name of sharedFiles) add(`shared/${name}`, path.join(shared, name));
   for (const [name, file] of Object.entries(vendorFiles)) add(name.slice(1), file);
   const digest = crypto.createHash('sha256');
