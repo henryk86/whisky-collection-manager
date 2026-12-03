@@ -1,1 +1,1 @@
-export {insuranceInventory, evidenceKeys} from '../../../shared/insurance-inventory.js';
+export {insuranceInventory, evidenceKeys, insuranceEvidencePaths} from '../../../shared/insurance-inventory.js';

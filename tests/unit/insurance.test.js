@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {insuranceInventory} from '../../public/js/domain/insurance.js';
+import {insuranceInventory, insuranceEvidencePaths} from '../../public/js/domain/insurance.js';
 import {crc32} from 'node:zlib';
 import {planEvidenceZip, streamEvidenceZip} from '../../server/exports/insurance-zip.js';
 import {TextPdf, wrapReportText} from '../../public/js/features/insurance/pdf.js';
@@ -119,7 +119,95 @@ test('insurance PDF contains each page and byte-accurate cross-reference offsets
 });
 
 
+test('insurance PDF uses native serif text, print colors and a shared logo image across pages', async () => {
+  const pdf = new TextPdf();
+  const logo = pdf.registerImage(new Blob([new Uint8Array([255, 216, 255, 217])]), 1, 1);
+  const measure = text => text.length * 12;
+
+  const glyph = () => ({width: 8, height: 1, left: 0, bottom: 0, advance: 12, units: 26, mask: new Uint8Array([255])});
+  for (let page = 0; page < 2; page++) {
+    pdf.placeImage(logo, 84, 36, 112, 112);
+    pdf.rect(84, 150, 1072, 3, '#bd9862');
+    pdf.rect(84, 192, 520, 160, '', '#e4e1da');
+    pdf.text('Sammlungsinventar', 84, 220, 54, false, measure, glyph, true, '#102c4b');
+    pdf.addPage();
+  }
+  const text = Buffer.from(await pdf.finish().arrayBuffer()).toString('latin1');
+  assert.match(text, /\/BaseFont \/Times-Roman/);
+  assert.match(text, /0\.7412 0\.5961 0\.3843 rg/);
+  assert.match(text, /0\.8941 0\.8824 0\.8549 RG/);
+  assert.match(text, /0\.0627 0\.1725 0\.2941 rg BT \/F5/);
+  assert.equal((text.match(/\/Subtype \/Image/g) || []).length, 1);
+  assert.equal((text.match(new RegExp(`/Im${logo} Do`, 'g')) || []).length, 2);
+  assert.match(text, /\/Count 2 /);
+});
+
 test('insurance report wraps at words and retains long unbroken identifiers', () => {
   assert.deepEqual(wrapReportText('Word one word two', 8, value => value.length), ['Word one', 'word two']);
   assert.deepEqual(wrapReportText('A 123456789012345 B', 8, value => value.length), ['A', '12345678', '9012345', 'B']);
+});
+
+
+test('insurance PDF inserts completed index pages without renumbering object references', async () => {
+  const pdf = new TextPdf();
+  for (let i = 0; i < 6; i++) pdf.addPage();
+  const [summary, detail1, detail2, detail3, index1, index2] = pdf.pages;
+  pdf.moveTrailingPages(1, 2);
+  assert.deepEqual(pdf.pages, [summary, index1, index2, detail1, detail2, detail3]);
+  assert.throws(() => pdf.moveTrailingPages(7, 2));
+  const text = await pdf.finish().text();
+  assert.ok(text.includes(`/Count 6 /Kids [${pdf.pages.map(id => `${id} 0 R`).join(' ')}]`));
+});
+
+
+test('insurance evidence paths preserve inventory numbers, original extensions and readable document names', () => {
+  const rows = [
+    {name: 'Ardbeg 10 Years', bottle: {id: 'uid-a', inventoryNumber: '000001'}, photos: [{path: 'images/uid-a/a.jpg'}, {path: 'images/uid-a/b.PNG'}], files: [{name: 'Rechnung.pdf'}, {name: 'rechnung.PDF'}]},
+    {name: 'Lagavulin 16 Years', bottle: {id: 'uid-b'}, photos: [{path: 'images/uid-b/c.png'}], files: []},
+    {name: 'Lagavulin 16 Years', bottle: {id: 'uid-c', inventoryNumber: '  '}, photos: [{path: 'images/uid-c/d.webp'}], files: []},
+    {name: 'Empty evidence', bottle: {id: 'uid-d'}, photos: [], files: []},
+  ];
+  const {reportName, paths} = insuranceEvidencePaths(rows, 'de');
+  assert.equal(reportName, 'Versicherungsdokumentation.pdf');
+  assert.deepEqual(paths.get('uid-a'), {
+    directory: '000001 - Ardbeg 10 Years',
+    photos: ['000001 - Ardbeg 10 Years/Fotos/000001 - Ardbeg 10 Years - 01.jpg', '000001 - Ardbeg 10 Years/Fotos/000001 - Ardbeg 10 Years - 02.PNG'],
+    documents: ['000001 - Ardbeg 10 Years/Dokumente/Rechnung.pdf', '000001 - Ardbeg 10 Years/Dokumente/rechnung (2).PDF'],
+  });
+  assert.equal(paths.get('uid-b').directory, 'Lagavulin 16 Years');
+  assert.equal(paths.get('uid-c').directory, 'Lagavulin 16 Years (2)');
+  assert.deepEqual(paths.get('uid-c').photos, ['Lagavulin 16 Years (2)/Fotos/Lagavulin 16 Years (2) - 01.webp']);
+  assert.equal(paths.has('uid-d'), false);
+  assert.deepEqual(insuranceEvidencePaths([...rows].reverse(), 'de').paths, paths);
+  const english = insuranceEvidencePaths(rows, 'en');
+  assert.equal(english.reportName, 'Insurance-documentation.pdf');
+  assert.equal(english.paths.get('uid-a').photos[0], '000001 - Ardbeg 10 Years/Photos/000001 - Ardbeg 10 Years - 01.jpg');
+  assert.equal(english.paths.get('uid-a').documents[0], '000001 - Ardbeg 10 Years/Documents/Rechnung.pdf');
+});
+
+test('insurance evidence paths handle portable names, truncation and normalized collisions', () => {
+  const rows = ['manifest.json', 'Versicherungsdokumentation.pdf', 'CON', 'con', '../A\\B:*?<>|', 'Größe', 'Gro\u0308ße', '山崎'.repeat(100), '山崎'.repeat(100) + 'B'].map((name, i) => ({
+    name, bottle: {id: String(i)}, photos: [{path: 'images/x/one.png'}], files: [{name: 'NUL.pdf'}, {name: '../Rechnung.pdf'}, {name: '山崎'.repeat(100) + '.pdf'}],
+  }));
+  const {paths} = insuranceEvidencePaths(rows, 'de');
+  const values = [...paths.values()];
+  assert.equal(values[0].directory, 'manifest.json (2)');
+  assert.equal(values[1].directory, 'Versicherungsdokumentation.pdf (2)');
+  assert.equal(values[2].directory, '_CON');
+  assert.equal(values[3].directory, '_con (2)');
+  assert.equal(values[6].directory, 'Größe (2)');
+  assert.equal(new Set(values.map(value => value.directory.normalize('NFKC').toUpperCase())).size, rows.length);
+  for (const value of values) {
+    assert.ok(Buffer.byteLength(value.directory) <= 88);
+    for (const name of [...value.photos, ...value.documents]) {
+      assert.equal(name.split('/').length, 3);
+      assert.ok(Buffer.byteLength(name) <= 210);
+      for (const component of name.split('/')) {
+        assert.doesNotMatch(component, /[<>:"\\|?*]|[. ]$/u);
+        assert.notEqual(component, '..');
+      }
+    }
+    assert.ok(value.documents[0].endsWith('/_NUL.pdf'));
+    assert.ok(value.documents[2].endsWith('.pdf'));
+  }
 });

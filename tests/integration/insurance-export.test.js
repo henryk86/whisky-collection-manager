@@ -40,6 +40,7 @@ async function headers(base) {
     'X-WCM-Collection-ETag': collection.headers.get('etag'),
     'X-WCM-Warehouse-ETag': warehouse.headers.get('x-wcm-store-etag'),
     'X-WCM-Insurance-Timestamp': '2026-11-29T20:00:00.000Z',
+    'X-WCM-Insurance-Language': 'de',
   };
 }
 
@@ -80,7 +81,11 @@ test('insurance export streams original photos, receipts, manifest and PDF; excl
     assert.equal(manifest.bottles[0].documents[0].purchaseEvidence, true);
     assert.deepEqual(entries.get(manifest.bottles[0].photos[0]), image);
     assert.deepEqual(entries.get(manifest.bottles[0].documents[0].name), receipt);
-    assert.deepEqual(entries.get('report.pdf'), report);
+    assert.equal(manifest.report, 'Versicherungsdokumentation.pdf');
+    assert.equal(manifest.bottles[0].directory, '000321 - Archive Whisky · Edition');
+    assert.equal(manifest.bottles[0].photos[0], '000321 - Archive Whisky · Edition/Fotos/000321 - Archive Whisky · Edition - 01.png');
+    assert.equal(manifest.bottles[0].documents[0].name, '000321 - Archive Whisky · Edition/Dokumente/Rechnung.pdf');
+    assert.deepEqual(entries.get(manifest.report), report);
     assert.equal(entries.size, 4);
     assert.equal((await fetch(`${ctx.base}/api/insurance/export/${token}`)).status, 404);
     assert.equal(fs.readdirSync(path.join(ctx.dir, 'backups')).filter(name => name.startsWith('.insurance-report-')).length, 0);
@@ -89,6 +94,7 @@ test('insurance export streams original photos, receipts, manifest and PDF; excl
     const allResponse = await fetch(`${ctx.base}/api/insurance/export/${(await all.json()).id}`);
     const allManifest = JSON.parse(zipEntries(Buffer.from(await allResponse.arrayBuffer())).get('manifest.json').toString());
     assert.equal(allManifest.bottles.length, 2);
+    assert.equal(allManifest.bottles.find(bottle => bottle.inventoryNumber === '000322').directory, null);
   } finally {await ctx.stop();}
 });
 
@@ -116,5 +122,41 @@ test('insurance export rejects stale snapshots, missing media and non-PDF bodies
     const missing = await prepare(ctx.base, 'standard', await headers(ctx.base));
     assert.equal(missing.status, 404);
     assert.equal(fs.readdirSync(path.join(ctx.dir, 'backups')).filter(name => name.startsWith('.insurance-report-')).length, 0);
+  } finally {await ctx.stop();}
+});
+
+test('insurance ZIP allocates separate readable folders for unnumbered copies in both languages', async () => {
+  const ctx = await startTestServer();
+  try {
+    const created = await requestJson(ctx.base, '/api/bottlings', 'POST', {name: 'Unnumbered Whisky', firstBottle: {inventoryNumber: ''}});
+    assert.equal(created.status, 201);
+    const second = await requestJson(ctx.base, '/api/bottles', 'POST', {bottlingId: created.data.bottling.id, inventoryNumber: ''});
+    assert.equal(second.status, 201);
+    for (const id of [created.data.bottle.id, second.data.id]) {
+      assert.equal((await requestJson(ctx.base, `/api/bottles/${id}/photos`, 'POST', {image: `data:image/png;base64,${image.toString('base64')}`})).status, 201);
+      assert.equal((await requestJson(ctx.base, `/api/bottles/${id}/files`, 'POST', {filename: 'Rechnung.pdf', data: `data:application/pdf;base64,${receipt.toString('base64')}`})).status, 201);
+    }
+    for (const language of ['de', 'en']) {
+      const snapshot = await headers(ctx.base);
+      snapshot['X-WCM-Insurance-Language'] = language;
+      const staged = await prepare(ctx.base, 'standard', snapshot);
+      assert.equal(staged.status, 201, await staged.clone().text());
+      const response = await fetch(`${ctx.base}/api/insurance/export/${(await staged.json()).id}`);
+      assert.equal(response.status, 200);
+      const entries = zipEntries(Buffer.from(await response.arrayBuffer()));
+      const manifest = JSON.parse(entries.get('manifest.json').toString());
+      assert.equal(manifest.report, language === 'de' ? 'Versicherungsdokumentation.pdf' : 'Insurance-documentation.pdf');
+      assert.deepEqual(manifest.bottles.map(bottle => bottle.directory).sort(), ['Unnumbered Whisky', 'Unnumbered Whisky (2)']);
+      for (const bottle of manifest.bottles) {
+        assert.ok(!bottle.inventoryNumber);
+        assert.equal(bottle.photos[0], `${bottle.directory}/${language === 'de' ? 'Fotos' : 'Photos'}/${bottle.directory} - 01.png`);
+        assert.equal(bottle.documents[0].name, `${bottle.directory}/${language === 'de' ? 'Dokumente' : 'Documents'}/Rechnung.pdf`);
+        assert.deepEqual(entries.get(bottle.photos[0]), image);
+        assert.deepEqual(entries.get(bottle.documents[0].name), receipt);
+        assert.ok(!bottle.photos[0].includes(bottle.bottleId));
+      }
+      assert.deepEqual(entries.get(manifest.report), report);
+      assert.equal(entries.size, 6);
+    }
   } finally {await ctx.stop();}
 });

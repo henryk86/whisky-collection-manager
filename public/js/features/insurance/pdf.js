@@ -56,17 +56,27 @@ function hex(values, digits = 2) {
 function pdfHex(value) {return '<' + value + '>';}
 
 /** @typedef {{width: number, height: number, left: number, bottom: number, advance: number, units: number, mask: Uint8Array}} Glyph */
+/**
+ * Converts a trusted hexadecimal palette entry into PDF RGB operands.
+ * @param {string} color Six-digit hexadecimal color.
+ * @return {string} Three normalized RGB components.
+ */
+function rgb(color) {
+  if (!/^#[a-f\d]{6}$/i.test(color)) throw Error('Invalid PDF color');
+  return [1, 3, 5].map(index => (parseInt(color.slice(index, index + 2), 16) / 255).toFixed(4)).join(' ');
+}
+
 const WIDTH = 1240;
 const HEIGHT = 1754;
 const SCALE = 595.28 / WIDTH;
 
 /** Assembles A4 pages with native PDF text, JPEG photographs and Unicode fallback glyphs. */
 export class TextPdf {
-  /** Reserves the catalogue, page tree and two standard font objects. */
+  /** Reserves the catalogue, page tree and four standard font objects. */
   constructor() {
     /** @type {BlobPart[]} */
     this.parts = [];
-    this.offsets = [0, 0, 0, 0, 0];
+    this.offsets = [0, 0, 0, 0, 0, 0, 0];
     this.pages = [];
     this.length = 0;
     this.commands = [];
@@ -113,10 +123,12 @@ export class TextPdf {
    * @param {string} character Unicode grapheme, potentially outside WinAnsi.
    * @param {boolean} bold Font weight.
    * @param {(text: string, bold: boolean) => Glyph} render Local glyph renderer, with its em size in pixels.
+   * @param {boolean=} serif Distinguish serif fallback glyphs.
+   * @param {boolean=} italic Distinguish italic fallback glyphs.
    * @return {number} PDF font object number.
    */
-  fallback(character, bold, render) {
-    const key = `${bold}:${character}`;
+  fallback(character, bold, render, serif = false, italic = false) {
+    const key = `${serif}:${italic}:${bold}:${character}`;
     if (this.glyphFonts.has(key)) return this.glyphFonts.get(key);
     const {width, height, left, bottom, advance, units, mask} = render(character, bold);
     const right = left + width, top = bottom + height;
@@ -139,24 +151,27 @@ export class TextPdf {
    * @param {boolean} bold Font weight.
    * @param {(text: string) => number} measure Browser measurement for the selected font.
    * @param {(text: string, bold: boolean) => Glyph} render Unicode glyph fallback.
+   * @param {boolean=} serif Use the standard serif font.
+   * @param {string=} color Trusted six-digit print color.
+   * @param {boolean=} italic Use the italic serif brand face.
    */
-  text(text, x, y, size, bold, measure, render) {
-    const font = bold ? 4 : 3;
+  text(text, x, y, size, bold, measure, render, serif = false, color = '#1e3245', italic = false) {
+    const font = italic ? 6 : serif ? 5 : bold ? 4 : 3;
     let prefix = '', run = '', bytes = [];
     const segmenter = new Intl.Segmenter(undefined, {granularity: 'grapheme'});
     for (const {segment} of segmenter.segment(text)) {
       const byte = ansi(segment);
       if (byte !== null) {run += segment; bytes.push(byte); continue;}
       if (bytes.length) {
-        this.textRun(font, bytes, x + measure(prefix), y, size);
+        this.textRun(font, bytes, x + measure(prefix), y, size, color);
         prefix += run;
         run = ''; bytes = [];
       }
-      const glyph = this.fallback(segment, bold, render);
-      this.textRun(glyph, [1], x + measure(prefix), y, size);
+      const glyph = this.fallback(segment, bold, render, serif, italic);
+      this.textRun(glyph, [1], x + measure(prefix), y, size, color);
       prefix += segment;
     }
-    if (bytes.length) this.textRun(font, bytes, x + measure(prefix), y, size);
+    if (bytes.length) this.textRun(font, bytes, x + measure(prefix), y, size, color);
   }
 
   /**
@@ -166,11 +181,12 @@ export class TextPdf {
    * @param {number} x Horizontal position.
    * @param {number} y Top-origin baseline.
    * @param {number} size Logical pixel font size.
+   * @param {string} color Trusted six-digit print color.
    */
-  textRun(font, bytes, x, y, size) {
+  textRun(font, bytes, x, y, size, color) {
     const name = `F${font}`;
     this.pageFonts.set(name, font);
-    this.commands.push(`BT /${name} ${size} Tf 1 0 0 1 ${x.toFixed(3)} ${(HEIGHT - y).toFixed(3)} Tm ${pdfHex(hex(bytes))} Tj ET`);
+    this.commands.push(`q ${rgb(color)} rg BT /${name} ${size} Tf 1 0 0 1 ${x.toFixed(3)} ${(HEIGHT - y).toFixed(3)} Tm ${pdfHex(hex(bytes))} Tj ET Q`);
   }
 
   /**
@@ -184,14 +200,52 @@ export class TextPdf {
    * @param {number} h Display height.
    */
   image(jpeg, width, height, x, y, w, h) {
+    const id = this.registerImage(jpeg, width, height);
+    this.placeImage(id, x, y, w, h);
+  }
+
+  /**
+   * Registers JPEG bytes once for reuse on multiple pages.
+   * @param {Blob} jpeg Encoded RGB image.
+   * @param {number} width Pixel width.
+   * @param {number} height Pixel height.
+   * @return {number} PDF image object number.
+   */
+  registerImage(jpeg, width, height) {
     const id = this.offsets.length;
     this.start(id);
     this.write(`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.size} >>\nstream\n`);
     this.write(jpeg);
     this.write('\nendstream\nendobj\n');
+    return id;
+  }
+
+  /**
+   * Places a registered image on the current page.
+   * @param {number} id PDF image object number.
+   * @param {number} x Horizontal position.
+   * @param {number} y Top-origin position.
+   * @param {number} w Display width.
+   * @param {number} h Display height.
+   */
+  placeImage(id, x, y, w, h) {
     const name = `Im${id}`;
     this.images.push(`/${name} ${id} 0 R`);
     this.commands.push(`q ${w} 0 0 ${h} ${x} ${HEIGHT - y - h} cm /${name} Do Q`);
+  }
+
+  /**
+   * Draws a square-cornered rectangle in top-origin coordinates.
+   * @param {number} x Left edge.
+   * @param {number} y Top edge.
+   * @param {number} w Width.
+   * @param {number} h Height.
+   * @param {string=} fill Trusted fill color, or empty for none.
+   * @param {string=} stroke Trusted border color, or empty for none.
+   */
+  rect(x, y, w, h, fill = '', stroke = '') {
+    if (!fill && !stroke) return;
+    this.commands.push(`q ${fill ? `${rgb(fill)} rg` : ''} ${stroke ? `${rgb(stroke)} RG 1.5 w` : ''} ${x} ${HEIGHT - y - h} ${w} ${h} re ${fill && stroke ? 'B' : fill ? 'f' : 'S'} Q`);
   }
 
   /** Publishes the current page and resets its per-page resources. */
@@ -207,11 +261,22 @@ export class TextPdf {
   }
 
   /**
+   * Moves already rendered trailing pages into the final reading order without re-rendering.
+   * @param {number} position Number of pages to keep before the inserted pages.
+   * @param {number} count Number of trailing pages to insert.
+   */
+  moveTrailingPages(position, count) {
+    const start = this.pages.length - count;
+    if (!Number.isInteger(position) || !Number.isInteger(count) || count < 0 || position < 0 || position > start) throw Error('Invalid PDF page order');
+    this.pages = [...this.pages.slice(0, position), ...this.pages.slice(start), ...this.pages.slice(position, start)];
+  }
+
+  /**
    * Writes standard fonts, page tree and cross-reference table.
    * @return {Blob} PDF containing all added pages.
    */
   finish() {
-    for (const [id, name] of [[3, 'Helvetica'], [4, 'Helvetica-Bold']]) {
+    for (const [id, name] of [[3, 'Helvetica'], [4, 'Helvetica-Bold'], [5, 'Times-Roman'], [6, 'Times-Italic']]) {
       this.start(Number(id));
       this.write(`<< /Type /Font /Subtype /Type1 /BaseFont /${name} /Encoding /WinAnsiEncoding >>\nendobj\n`);
     }

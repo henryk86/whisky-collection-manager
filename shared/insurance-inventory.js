@@ -56,3 +56,88 @@ export function insuranceInventory(collection, warehouse, includeSamples = false
     totals: [...totals].sort(([a], [b]) => a.localeCompare(b)),
   };
 }
+
+/**
+ * Bounds a path component by UTF-8 bytes without splitting Unicode characters.
+ * @param {string} text Sanitized name.
+ * @param {number} limit Maximum encoded bytes.
+ * @return {string} Truncated name without trailing Windows-invalid characters.
+ */
+function boundedName(text, limit) {
+  const encoder = new TextEncoder();
+  let result = '', length = 0;
+  for (const character of text) {
+    length += encoder.encode(character).length;
+    if (length > limit) break;
+    result += character;
+  }
+  return result.replace(/[. ]+$/u, '');
+}
+
+/**
+ * Converts user-provided names into portable, single ZIP path components.
+ * @param {string} text Recorded display name.
+ * @param {string} fallback Nonempty fallback for unusable names.
+ * @return {string} Safe component, including Windows device-name protection.
+ */
+function portableName(text, fallback) {
+  const cleaned = String(text || '').normalize('NFC').replace(/[<>:"/\\|?*\p{Cc}]/gu, '-').trim().replace(/^[. ]+|[. ]+$/gu, '') || fallback;
+  return /^(?:con|prn|aux|nul|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3]|conin\$|conout\$)(?:\s*\.|$)/iu.test(cleaned) ? `_${cleaned}` : cleaned;
+}
+
+/**
+ * Allocates a portable name unique on case-insensitive filesystems, preserving extensions.
+ * @param {Set<string>} used Already allocated normalized names in this directory.
+ * @param {string} stem Sanitized base name.
+ * @param {string} extension Safe extension including its leading dot, or empty.
+ * @param {number} limit Maximum UTF-8 bytes for the component.
+ * @return {string} Unique name with a collision suffix if needed.
+ */
+function uniqueName(used, stem, extension, limit) {
+  const encoder = new TextEncoder();
+  for (let index = 1; ; index++) {
+    const suffix = index === 1 ? '' : ` (${index})`;
+    const base = portableName(boundedName(stem, limit - encoder.encode(suffix + extension).length - 1), 'Item');
+    const name = `${base}${suffix}${extension}`;
+    const key = name.normalize('NFKC').toUpperCase();
+    if (used.has(key)) continue;
+    used.add(key);
+    return name;
+  }
+}
+
+/**
+ * Plans human-readable evidence paths identically in browser and server. Allocation
+ * uses stable bottle IDs only as a private tie-breaker, independent of locale sorting.
+ * @param {{name: string, bottle: {id: string, inventoryNumber?: string}, photos: {path: string}[], files: {name: string}[]}[]} rows Current physical inventory rows.
+ * @param {string} language Export language (German or English).
+ * @return {{reportName: string, paths: Map<string, {directory: string, photos: string[], documents: string[]}>}} Archive paths keyed by internal bottle ID.
+ */
+export function insuranceEvidencePaths(rows, language) {
+  const german = language === 'de';
+  const reportName = german ? 'Versicherungsdokumentation.pdf' : 'Insurance-documentation.pdf';
+  const used = new Set([reportName.toUpperCase(), 'MANIFEST.JSON']);
+  /** @type {Map<string, {directory: string, photos: string[], documents: string[]}>} */
+  const paths = new Map();
+  const ordered = [...rows].sort((a, b) => a.bottle.id < b.bottle.id ? -1 : a.bottle.id > b.bottle.id ? 1 : 0);
+  for (const row of ordered) {
+    if (!row.photos.length && !row.files.length) continue;
+    const number = row.bottle.inventoryNumber?.trim();
+    const stem = portableName(`${number ? `${number} - ` : ''}${row.name}`, german ? 'Abfüllung' : 'Bottling');
+    const directory = uniqueName(used, stem, '', 88);
+    const photos = row.photos.map((photo, index) => {
+      const extension = photo.path.match(/\.(?:jpg|jpeg|png|webp|gif)$/i)?.[0] || '';
+      return `${directory}/${german ? 'Fotos' : 'Photos'}/${directory} - ${String(index + 1).padStart(2, '0')}${extension}`;
+    });
+    const documentNames = new Set();
+    const documents = row.files.map(file => {
+      const name = portableName(file.name, german ? 'Dokument' : 'Document');
+      const dot = name.lastIndexOf('.');
+      const extension = dot > 0 ? boundedName(name.slice(dot), 24) : '';
+      const base = extension ? name.slice(0, dot) : name;
+      return `${directory}/${german ? 'Dokumente' : 'Documents'}/${uniqueName(documentNames, base, extension, 100)}`;
+    });
+    paths.set(row.bottle.id, {directory, photos, documents});
+  }
+  return {reportName, paths};
+}

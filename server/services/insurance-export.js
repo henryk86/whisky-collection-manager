@@ -9,7 +9,7 @@ import {warehouseETag, readWarehouse} from '../storage/warehouse-store.js';
 import {getCollection} from './collection.js';
 import {authorizeRequest} from './auth.js';
 import {fail} from '../domain/errors.js';
-import {insuranceInventory} from '../../shared/insurance-inventory.js';
+import {insuranceInventory, insuranceEvidencePaths} from '../../shared/insurance-inventory.js';
 import {planEvidenceZip, streamEvidenceZip} from '../exports/insurance-zip.js';
 
 const MAX_REPORT_BYTES = 128 * 1024 * 1024;
@@ -106,17 +106,20 @@ export async function prepareInsuranceExport(req, includeSamples) {
     const {rows} = insuranceInventory(getCollection(), readWarehouse(), includeSamples);
     /** @type {import('../exports/insurance-zip.js').EvidenceEntry[]} */
     const entries = [];
+    const language = req.headers['x-wcm-insurance-language'] === 'de' ? 'de' : 'en';
+    const {reportName, paths} = insuranceEvidencePaths(rows, language);
     const bottles = [];
     for (const row of rows) {
       const bottle = row.bottle;
-      const item = {bottleId: bottle.id, inventoryNumber: bottle.inventoryNumber, name: row.name, photos: [], documents: []};
-      for (const photo of row.photos) {
-        const name = `photos/${bottle.id}/${path.basename(photo.path)}`;
+      const archive = paths.get(bottle.id);
+      const item = {directory: archive?.directory || null, bottleId: bottle.id, inventoryNumber: bottle.inventoryNumber, name: row.name, photos: [], documents: []};
+      for (const [index, photo] of row.photos.entries()) {
+        const name = archive.photos[index];
         entries.push({name, ...media(photo.path, IMAGE_DIR)});
         item.photos.push(name);
       }
-      for (const file of row.files) {
-        const name = `documents/${bottle.id}/${path.basename(file.path)}`;
+      for (const [index, file] of row.files.entries()) {
+        const name = archive.documents[index];
         const location = media(file.path, DOCUMENT_DIR);
         if (location.size !== file.size) throw fail('Invalid evidence size', 409, 'api.errors.invalidFileChecksum');
         entries.push({name, ...location, sha256: file.sha256});
@@ -124,8 +127,8 @@ export async function prepareInsuranceExport(req, includeSamples) {
       }
       bottles.push(item);
     }
-    const manifest = Buffer.from(JSON.stringify({timestamp, includeSamples, bottles}, null, 2));
-    entries.push({name: 'report.pdf', file: report, size: reportSize}, {name: 'manifest.json', bytes: manifest, size: manifest.length});
+    const manifest = Buffer.from(JSON.stringify({timestamp, includeSamples, report: reportName, bottles}, null, 2));
+    entries.push({name: reportName, file: report, size: reportSize}, {name: 'manifest.json', bytes: manifest, size: manifest.length});
     const plan = planEvidenceZip(entries);
     prepared = {id, report, timestamp, collection, warehouse, plan};
     prepared.timer = setTimeout(() => {
