@@ -53,8 +53,8 @@ test('development backup configuration enables the real dashboard and password s
   const result = spawnSync(process.execPath, ['--input-type=module', '-e', `
     import assert from 'node:assert/strict';
     import fs from 'node:fs';
-    import {DATA_ROOT} from './server/config.js';
-    import {prepareDevelopmentBackup} from './scripts/dev-backup.js';
+    const {DATA_ROOT} = await import('./server/config.js');
+    const {prepareDevelopmentBackup} = await import('./scripts/dev-backup.js');
     const file = prepareDevelopmentBackup(DATA_ROOT);
     const {initialize} = await import('./server/storage/collection-store.js');
     const {initializeAuth} = await import('./server/services/auth.js');
