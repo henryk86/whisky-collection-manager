@@ -5,7 +5,7 @@ import {createWarehousePhotoController} from './warehouse-photo-controller.js';
 import {createWarehouseDeleteController} from './warehouse-delete-controller.js';
 import {createWarehouseFormController} from './warehouse-form-controller.js';
 import {createWarehouseWorkspaceModel} from './models/warehouse.js';
-import {renderWarehouseWorkspace} from './warehouse-workspace.js';
+import {renderWarehouseWorkspace, renderWarehousePlanFocus} from './warehouse-workspace.js';
 import {createWarehouseFurnitureSelection} from './warehouse-furniture-selection-controller.js';
 import {createWarehouseBottleSelection} from './warehouse-bottle-selection-controller.js';
 import {attachWarehousePlanDrag} from './warehouse-plan-drag.js';
@@ -239,6 +239,7 @@ export function createWarehouseView({state, shell, navigate, modal, refresh, mou
   function selectFurniture(id) {
     const found = findFurniture(w(), id);
     if (!found) return;
+    const sameRoom = currentRoom()?.id === found.room.id;
     state.warehouseRoomId = found.room.id;
     state.warehouseFurnitureId = id;
     // Selecting furniture is not a page change: the router otherwise scrolls to
@@ -249,6 +250,22 @@ export function createWarehouseView({state, shell, navigate, modal, refresh, mou
         '',
         routeUrl('warehouse', state.selected, {roomId: found.room.id, furnitureId: id})
       );
+    }
+    // The canvas and its controls own live camera and GPU state. Updating the
+    // room selection must not dispose them or re-create the fullscreen host.
+    if (sameRoom && state.selected === 'rooms' && state.warehousePlanMode !== '2d' && typeof document !== 'undefined') {
+      const viewport = document.querySelector('.warehouse-three-viewport');
+      const boundary = document.querySelector('.warehouse-section-boundary');
+      if (viewport?.isConnected && boundary && scene.updateFocusedFurniture(id, viewport)) {
+        for (const button of /** @type {Iterable<HTMLElement>} */ (document.querySelectorAll('.warehouse-bulk-open'))) {
+          const current = button.dataset.id === id;
+          if (current) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current');
+          button.closest('.warehouse-bulk-item')?.classList.toggle('is-current', current);
+        }
+        boundary.classList.add('warehouse-plan-focus');
+        mountContent(boundary, renderWarehousePlanFocus(found.furniture));
+        return;
+      }
     }
     render();
   }

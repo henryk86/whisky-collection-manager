@@ -13,6 +13,7 @@ import {mountWarehouseRoomPreviews} from '../ui/warehouse-room-previews.js';
  */
 export function createWarehouseSceneController({state, currentRoom, selectFurniture, openOccupiedShelfDetails}) {
   let threeHandle = null;
+  let mountedViewport = null;
   let roomPreviews = null;
   let threeTicket = 0;
   let poseKey = null;
@@ -25,6 +26,7 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
     if (threeHandle) freePose = threeHandle.getCameraState?.() || null;
     threeHandle?.dispose();
     threeHandle = null;
+    mountedViewport = null;
     roomPreviews?.dispose();
     roomPreviews = null;
   }
@@ -50,6 +52,7 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
     if (!threeViewport || section !== 'rooms') fullscreen?.bind(null);
     if (threeViewport && section === 'rooms') {
       const room = currentRoom();
+      mountedViewport = threeViewport;
       fullscreen?.bind(/** @type {HTMLElement} */(threeViewport), room.id);
       const corner = WAREHOUSE_CAMERAS.some(([id]) => id === state.warehousePlanCorner) ? state.warehousePlanCorner : 'nw';
       const nextKey = `${room.id}:${corner}`;
@@ -74,6 +77,7 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
         .then(handle => {
           if (threeTicket === currentTicket && threeViewport.isConnected) {
             threeHandle = handle;
+            handle?.setFocusedFurniture?.(state.warehouseFurnitureId);
             if (!threeViewport.querySelector('.warehouse-three-canvas')) fullscreen?.bind(null);
             else fullscreen?.focusCanvas();
             if (!restoredPose) handle?.setZoom?.(state.warehousePlanZoom || 100);
@@ -142,5 +146,17 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
    */
   function update3DZoom(value) {return threeHandle?.setZoom(value) ?? false;}
 
-  return {dispose, mount, attachFurnitureHover, setSceneVisibility, update3DZoom};
+  /**
+   * Changes the texture priority without restarting the current or pending scene.
+   * @param {string} id Selected furniture identifier.
+   * @param {!Element} viewport Viewport belonging to the current room.
+   * @return {boolean} Whether the selection can be applied without remounting.
+   */
+  function updateFocusedFurniture(id, viewport) {
+    if (mountedViewport !== viewport || !viewport.isConnected) return false;
+    threeHandle?.setFocusedFurniture?.(id);
+    return true;
+  }
+
+  return {dispose, mount, attachFurnitureHover, setSceneVisibility, update3DZoom, updateFocusedFurniture};
 }

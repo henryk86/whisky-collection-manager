@@ -461,6 +461,7 @@ export async function mountWarehouseThree(
   let cameraZoom = Number(zoom) || 100;
   let textureTimer;
   let free = false;
+  let selectedFurnitureId = focusedId;
   let freePose = cameraState;
   const navigation = createWarehouseFreeCamera(THREE, perspective, canvas, movement, cameraChanged);
   const cameraListeners = new AbortController();
@@ -520,7 +521,7 @@ export async function mountWarehouseThree(
       // Ranking/occlusion is calculated once per camera update, not for each
       // asynchronous texture completion.
       if (!priorities.has(entry.mesh)) priorities.set(entry.mesh, warehouseBottlePriority(
-        THREE, entry.part, camera, canvas.height, retained, entry.mesh.userData.furnitureId === focusedId, occlusion));
+        THREE, entry.part, camera, canvas.height, retained, entry.mesh.userData.furnitureId === selectedFurnitureId, occlusion));
       return priorities.get(entry.mesh);
     });
   }
@@ -678,6 +679,15 @@ export async function mountWarehouseThree(
       const highlighted = model.setHighlightedFurniture(id);
       canvas.dataset.highlightedFurniture = highlighted || '';
       render();
+    },
+    /**
+     * Reprioritizes the selected furniture's textures in the live scene.
+     * @param {?string} id Selected furniture identifier, or null to clear it.
+     */
+    setFocusedFurniture(id) {
+      if (disposed || selectedFurnitureId === id) return;
+      selectedFurnitureId = id;
+      refreshTextures();
     },
     /**
      * Captures a free-camera pose for a same-room rerender.

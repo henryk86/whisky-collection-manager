@@ -12,6 +12,24 @@ import {loadTemplates} from '../ui/templates.js';
 const renderTemplate = await loadTemplates('warehouse/warehouse.html');
 
 /**
+ * Renders the focused furniture information and actions independently of the room canvas.
+ * @param {?Object=} furniture Selected furniture, if any.
+ * @return {!import('../ui/render-plan.js').RenderPlan} Contents of the room plan boundary.
+ */
+export function renderWarehousePlanFocus(furniture) {
+  return renderTemplate('warehouseSectionBoundaryContent', {
+    warehousePlanFocusInfo: furniture ? renderTemplate('warehousePlanFocusInfo', {
+      name: String(furniture.name ?? ''),
+      furnitureType: String(typeName(furniture.type) ?? ''),
+      num: num(furniture.x),
+      positionY: num(furniture.y),
+      bottomElevation: num(furniture.elevation ?? 0),
+    }) : '',
+    warehouseFurnitureManage: furniture ? renderTemplate('warehouseFurnitureManage', {id: String(furniture.id ?? '')}) : '',
+  });
+}
+
+/**
  * Renders the warehouse workspace using prepared room, selection and finder data.
  * @param {!Object} model Current warehouse workspace model.
  * @return {!import('../ui/render-plan.js').RenderPlan} Warehouse page.
@@ -140,16 +158,7 @@ export function renderWarehouseWorkspace(model) {
             'warehouseSectionBoundary',
             {
               furniture: furniture ? ' warehouse-plan-focus' : '',
-              warehousePlanFocusInfo: furniture
-                ? renderTemplate('warehousePlanFocusInfo', {
-                  name: String(furniture.name ?? ''),
-                  furnitureType: String(typeName(furniture.type) ?? ''),
-                  num: num(furniture.x),
-                  positionY: num(furniture.y),
-                  bottomElevation: num(furniture.elevation ?? 0),
-                })
-                : '',
-              warehouseFurnitureManage: furniture ? renderTemplate('warehouseFurnitureManage', {id: String(furniture.id ?? ''), }) : '',
+              focusContent: renderWarehousePlanFocus(furniture),
             }
           )
         );

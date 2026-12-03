@@ -259,10 +259,13 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseSectionBoundary -->
-<div class="warehouse-section-boundary{{attr:furniture}}">{{content:warehousePlanFocusInfo}}
-  <div class="actions">{{content:warehouseFurnitureManage}}
-    <button type="button" class="btn primary" data-act="warehouse-open-shelves">{{t:warehouse.navigation.shelves}}</button>
-  </div>
+<div class="warehouse-section-boundary{{attr:furniture}}">{{content:focusContent}}</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:warehouseSectionBoundaryContent -->
+{{content:warehousePlanFocusInfo}}
+<div class="actions">{{content:warehouseFurnitureManage}}
+  <button type="button" class="btn primary" data-act="warehouse-open-shelves">{{t:warehouse.navigation.shelves}}</button>
 </div>
 <!-- /wcm-template -->
 

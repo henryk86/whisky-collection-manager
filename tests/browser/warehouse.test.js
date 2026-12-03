@@ -1154,7 +1154,24 @@ test(
         assert.ok(size.width > 10 && size.height > 10, 'live WebGL canvas has real dimensions');
         const free = viewport.locator('[data-camera-mode="free"]');
         const orbit = viewport.locator('[data-camera-mode="orbit"]');
+        const originalCanvas = await canvas.elementHandle();
+        const originalViewport = await viewport.elementHandle();
+        const cabinetButton = page.locator(`.warehouse-bulk-open[data-id="${baseFurniture.data.id}"]`);
+        const upperButton = page.locator(`.warehouse-bulk-open[data-id="${upper.data.id}"]`);
+        await cabinetButton.click();
+        assert.equal(await cabinetButton.getAttribute('aria-current'), 'true');
+        assert.equal(await page.locator('.warehouse-plan-focus-info strong').innerText(), 'Unterschrank');
+        assert.equal(await canvas.evaluate((el, original) => el === original, originalCanvas), true, 'selecting furniture must preserve WebGL context');
         await free.click();
+        await upperButton.click();
+        assert.equal(await upperButton.getAttribute('aria-current'), 'true');
+        assert.equal(await cabinetButton.getAttribute('aria-current'), null);
+        assert.equal(await page.locator('.warehouse-plan-focus-info strong').innerText(), 'Hängeregal');
+        assert.equal(await canvas.evaluate((el, original) => el === original, originalCanvas), true);
+        assert.equal(await viewport.evaluate((el, original) => el === original, originalViewport), true);
+        assert.equal(await canvas.getAttribute('data-camera-mode'), 'free');
+        await originalCanvas.dispose();
+        await originalViewport.dispose();
         const fullscreen = viewport.locator('[data-camera-fullscreen]');
         const ordinary = await canvas.boundingBox();
         // Force the fallback, as on mobile browsers without element fullscreen.
