@@ -1155,6 +1155,27 @@ test(
         const free = viewport.locator('[data-camera-mode="free"]');
         const orbit = viewport.locator('[data-camera-mode="orbit"]');
         await free.click();
+        const fullscreen = viewport.locator('[data-camera-fullscreen]');
+        const ordinary = await canvas.boundingBox();
+        // Force the fallback, as on mobile browsers without element fullscreen.
+        await page.evaluate(() => Object.defineProperty(document, 'fullscreenEnabled', {configurable: true, value: false}));
+        await fullscreen.click();
+        assert.equal(await fullscreen.getAttribute('aria-pressed'), 'true');
+        await page.waitForFunction(() => {
+          const box = document.querySelector('.warehouse-three-canvas').getBoundingClientRect();
+          return box.width >= window.innerWidth - 1 && box.height >= window.innerHeight - 1;
+        });
+        assert.ok((await canvas.boundingBox()).height > ordinary.height);
+        assert.equal(await canvas.getAttribute('data-camera-mode'), 'free');
+        assert.equal(await viewport.locator('.warehouse-free-movement').isVisible(), true);
+        await page.keyboard.press('Escape');
+        assert.equal(await fullscreen.getAttribute('aria-pressed'), 'false');
+        assert.equal(await canvas.getAttribute('data-camera-mode'), 'free');
+        await fullscreen.click();
+        await fullscreen.click();
+        assert.equal(await fullscreen.getAttribute('aria-pressed'), 'false');
+        await page.evaluate(() => {delete document.fullscreenEnabled;});
+        await canvas.focus();
         assert.equal(await canvas.getAttribute('data-camera-mode'), 'free');
         assert.equal(await free.getAttribute('aria-pressed'), 'true');
         assert.equal(await viewport.locator('.warehouse-free-movement').isVisible(), true);

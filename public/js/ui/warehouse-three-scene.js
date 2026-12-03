@@ -475,14 +475,17 @@ export async function mountWarehouseThree(
   }
 
   /**
-   * Resizes the renderer, reframes the orthographic camera and updates the controls.
+   * Resizes the renderer and adjusts projection without losing the current view.
+   * @param {boolean=} reset Whether to restore the initial orbit position.
    */
-  function resize() {
+  function resize(reset = false) {
     const width = Math.max(1, viewport.clientWidth), height = Math.max(1, viewport.clientHeight);
     renderer.setSize(width, height, false);
     perspective.aspect = width / height;
     perspective.updateProjectionMatrix();
     if (free) {cameraChanged(); return;}
+    const previousPosition = new THREE.Vector3().copy(orbitCamera.position);
+    const previousTarget = new THREE.Vector3().copy(controls.target);
     const target = frameWarehouseCamera(
       THREE,
       orbitCamera,
@@ -493,7 +496,8 @@ export async function mountWarehouseThree(
       width / height,
       cameraZoom
     );
-    controls.target.copy(target);
+    if (!reset) orbitCamera.position.copy(previousPosition);
+    controls.target.copy(reset ? target : previousTarget);
     controls.update(); render();
     refreshTextures();
   }
@@ -555,7 +559,7 @@ export async function mountWarehouseThree(
 
   /** Restores the original room overview and discards the free-camera pose. */
   function resetCamera() {
-    setFree(false); freePose = null; cameraZoom = Number(zoom) || 100; resize();
+    setFree(false); freePose = null; cameraZoom = Number(zoom) || 100; resize(true);
   }
   canvas.dataset.cameraMode = 'orbit';
   if (overlay) {
@@ -566,10 +570,12 @@ export async function mountWarehouseThree(
     overlay.querySelector('[data-camera-reset]')?.addEventListener('click', resetCamera, {signal: cameraListeners.signal});
   }
   controls.addEventListener('change', cameraChanged);
-  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
+  /** Recalculates the projection after layout or fullscreen changes. */
+  function onResize() {resize();}
+  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(onResize);
   observer?.observe(viewport);
-  if (!observer) window.addEventListener('resize', resize);
-  resize();
+  if (!observer) window.addEventListener('resize', onResize);
+  resize(true);
   if (cameraState) setFree(true);
   const ray = new THREE.Raycaster();
   ray.layers.enable(1);
@@ -637,7 +643,7 @@ export async function mountWarehouseThree(
     dispose() {
       if (disposed) return; disposed = true; activation.cancel(); removalObserver?.disconnect();
       themeObserver?.disconnect(); observer?.disconnect();
-      if (!observer) window.removeEventListener('resize', resize);
+      if (!observer) window.removeEventListener('resize', onResize);
       clearTimeout(textureTimer);
       navigation.dispose(); cameraListeners.abort();
       controls.removeEventListener('change', cameraChanged); controls.dispose();

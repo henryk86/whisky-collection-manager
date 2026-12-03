@@ -3037,3 +3037,51 @@
 .warehouse-free-movement[hidden] {
   display: none;
 }
+
+.warehouse-camera-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.warehouse-camera-actions [data-camera-fullscreen] {
+  display: grid;
+  place-items: center;
+  width: var(--ds-control-height);
+  padding: 0;
+}
+
+[data-camera-fullscreen][aria-pressed="false"] .warehouse-fullscreen-exit,
+[data-camera-fullscreen][aria-pressed="true"] .warehouse-fullscreen-enter {
+  display: none;
+}
+
+html.warehouse-fullscreen-active {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.warehouse-three-viewport.warehouse-three-expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  min-height: 0;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.warehouse-three-expanded .warehouse-camera-overlay {
+  top: max(8px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  right: max(8px, env(safe-area-inset-right));
+}
+
+.warehouse-three-expanded .warehouse-free-movement {
+  bottom: max(8px, env(safe-area-inset-bottom));
+  left: max(8px, env(safe-area-inset-left));
+  right: max(8px, env(safe-area-inset-right));
+}
