@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.23.0 - 2026-12-03
+
+- fix(test): correct subprocess imports in development backup tests
+- fix(backup): add password visibility toggles using shared controls
+- fix(backup): provision persistent backup credentials for local development
+- refactor(backup): simplify backup management and centralize authentication and encryption settings
+- fix(warehouse): guard fullscreen binding and disambiguate camera test selectors
+- fix(backup): prepare encrypted archives asynchronously and provide download feedback
+- refactor(warehouse): update parameter types for redraw and priority callbacks
+- fix(warehouse): preserve 3D scene and texture cache on furniture selection
+- feat(warehouse): add fullscreen mode for interactive 3D room views
+- feat(warehouse): add free perspective camera with keyboard and touch navigation
+- fix(warehouse): allow upward camera rotation in 3D room view
+- fix(warehouse): exclude bottles from room overview previews
+- feat(warehouse): add configurable view-dependent texture management and instanced bottle rendering
+- fix: enhance warehouse bottle image handling with cutout photo candidates and alpha requirements
+- feat(warehouse): enhance 3D bottle rendering with cutout textures
+
 ## 1.22.0 - 2026-12-03
 
 - fix: include WCM logo in immutable build assets for insurance exports
