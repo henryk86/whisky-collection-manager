@@ -80,6 +80,15 @@ declare module '*/vendor/three.module.js' {
     updateProjectionMatrix(): void;
     getWorldDirection(target: Vector3): Vector3;
   }
+  export class PerspectiveCamera extends Object3D {
+    constructor(fov: number, aspect: number, near: number, far: number);
+    readonly isPerspectiveCamera: true;
+    fov: number; aspect: number; near: number; far: number; zoom: number;
+    lookAt(target: Vector3): void;
+    updateMatrixWorld(force?: boolean): void;
+    updateProjectionMatrix(): void;
+    getWorldDirection(target: Vector3): Vector3;
+  }
   export class BufferGeometry { dispose(): void }
   export class BoxGeometry extends BufferGeometry {
     constructor(width?: number, height?: number, depth?: number);
@@ -116,7 +125,7 @@ declare module '*/vendor/three.module.js' {
   }
   export class Raycaster {
     readonly layers: {enable(layer: number): void};
-    setFromCamera(pointer: Vector2, camera: OrthographicCamera): void;
+    setFromCamera(pointer: Vector2, camera: OrthographicCamera|PerspectiveCamera): void;
     intersectObjects<T extends Object3D>(objects: T[], recursive?: boolean): Array<{object: T; point: Vector3}>;
   }
   export class WebGLRenderer {
@@ -124,7 +133,7 @@ declare module '*/vendor/three.module.js' {
       preserveDrawingBuffer?: boolean; powerPreference?: WebGLPowerPreference});
     setPixelRatio(ratio: number): void;
     setSize(width: number, height: number, updateStyle?: boolean): void;
-    render(scene: Scene, camera: OrthographicCamera): void;
+    render(scene: Scene, camera: OrthographicCamera|PerspectiveCamera): void;
     dispose(): void;
     forceContextLoss(): void;
   }
@@ -135,6 +144,7 @@ declare module '*/vendor/three/addons/controls/OrbitControls.js' {
   type Vector3 = import('/vendor/three.module.js').Vector3;
   export class OrbitControls {
     constructor(camera: OrthographicCamera, element: HTMLElement);
+    enabled: boolean;
     enableDamping: boolean; enableZoom: boolean; enablePan: boolean; enableRotate: boolean;
     minPolarAngle: number; maxPolarAngle: number;
     readonly target: Vector3;

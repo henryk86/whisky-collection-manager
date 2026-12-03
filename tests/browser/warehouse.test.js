@@ -1152,6 +1152,20 @@ test(
       if (await canvas.count()) {
         const size = await canvas.evaluate(el => ({width: el.width, height: el.height}));
         assert.ok(size.width > 10 && size.height > 10, 'live WebGL canvas has real dimensions');
+        const free = viewport.locator('[data-camera-mode="free"]');
+        const orbit = viewport.locator('[data-camera-mode="orbit"]');
+        await free.click();
+        assert.equal(await canvas.getAttribute('data-camera-mode'), 'free');
+        assert.equal(await free.getAttribute('aria-pressed'), 'true');
+        assert.equal(await viewport.locator('.warehouse-free-movement').isVisible(), true);
+        await page.keyboard.down('w');
+        await page.keyboard.up('w');
+        await orbit.click();
+        assert.equal(await canvas.getAttribute('data-camera-mode'), 'orbit');
+        assert.equal(await viewport.locator('.warehouse-free-movement').isVisible(), false);
+        await free.click();
+        await viewport.locator('[data-camera-reset]').click();
+        assert.equal(await canvas.getAttribute('data-camera-mode'), 'orbit');
       } else {
         assert.match(await viewport.textContent(), /nicht verfügbar/);
       }

@@ -3,6 +3,7 @@ import {warehouse3DGeometry, cameraDirection, shelfIdAtHeight}
   from '../domain/warehouse-3d-model.js';
 import {createFurnitureActivation} from './warehouse-furniture-activation.js';
 import {createWarehouseBottleImages, warehouseBottleGeometry, warehouseBottlePriority} from './warehouse-bottle-images.js';
+import {createWarehouseFreeCamera} from './warehouse-free-camera.js';
 import {getWarehouseRenderPreferences} from '../domain/warehouse-render-preferences.js';
 
 const PALETTE = {
@@ -377,6 +378,7 @@ export async function mountWarehouseThree(
     zoom = 100,
     hiddenIds = [],
     focusedId = null,
+    cameraState = null,
     onSelect,
     onOpenShelf = () => {}
   }
@@ -416,7 +418,10 @@ export async function mountWarehouseThree(
   canvas.className = 'warehouse-three-canvas';
   canvas.setAttribute('aria-label', 'Dreidimensionaler Raumplan');
   canvas.dataset.hiddenFurniture = hiddenIds.join(',');
-  viewport.replaceChildren(canvas);
+  canvas.tabIndex = 0;
+  const overlay = /** @type {HTMLElement} */(viewport.querySelector('.warehouse-camera-overlay'));
+  const movement = /** @type {HTMLElement} */(viewport.querySelector('.warehouse-free-movement'));
+  viewport.replaceChildren(canvas, ...[overlay, movement].filter(Boolean));
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({
@@ -448,17 +453,23 @@ export async function mountWarehouseThree(
     theme,
     renderPreferences: getWarehouseRenderPreferences(),
   });
-  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
-  const controls = new OrbitControls(camera, canvas);
+  const orbitCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
+  const perspective = new THREE.PerspectiveCamera(65, 1, 0.025, 1000);
+  let camera = /** @type {import('/vendor/three.module.js').OrthographicCamera|import('/vendor/three.module.js').PerspectiveCamera} */(orbitCamera);
+  const controls = new OrbitControls(orbitCamera, canvas);
   configureWarehouseOrbit(controls);
   let cameraZoom = Number(zoom) || 100;
   let textureTimer;
+  let free = false;
+  let freePose = cameraState;
+  const navigation = createWarehouseFreeCamera(THREE, perspective, canvas, movement, cameraChanged);
+  const cameraListeners = new AbortController();
   /**
    * Renders the current room scene and records its camera zoom percentage.
    */
   function render() {
-    cameraZoom = camera.zoom * 100;
-    model.setFloorVisible(camera.position.y >= controls.target.y);
+    if (!free) cameraZoom = orbitCamera.zoom * 100;
+    model.setFloorVisible(free ? perspective.position.y >= 0 : orbitCamera.position.y >= controls.target.y);
     model.bottleImages.faceCamera(camera);
     renderer.render(model.scene, camera);
   }
@@ -469,9 +480,12 @@ export async function mountWarehouseThree(
   function resize() {
     const width = Math.max(1, viewport.clientWidth), height = Math.max(1, viewport.clientHeight);
     renderer.setSize(width, height, false);
+    perspective.aspect = width / height;
+    perspective.updateProjectionMatrix();
+    if (free) {cameraChanged(); return;}
     const target = frameWarehouseCamera(
       THREE,
-      camera,
+      orbitCamera,
       model.roomWidth,
       model.roomDepth,
       model.maxHeight,
@@ -495,7 +509,8 @@ export async function mountWarehouseThree(
     clearTimeout(textureTimer);
     camera.updateMatrixWorld();
     const direction = camera.getWorldDirection(new THREE.Vector3());
-    const occlusion = {direction: [-direction.x, -direction.y, -direction.z], boxes: model.opaqueBoxes()};
+    const occlusion = {direction: [-direction.x, -direction.y, -direction.z], boxes: model.opaqueBoxes(),
+      position: free ? [camera.position.x, camera.position.y, camera.position.z] : undefined};
     const priorities = new Map();
     model.bottleImages.loadVisible(redrawTextures, (entry, retained) => {
       // Ranking/occlusion is calculated once per camera update, not for each
@@ -513,11 +528,49 @@ export async function mountWarehouseThree(
     clearTimeout(textureTimer);
     textureTimer = setTimeout(refreshTextures, 100);
   }
+
+  /**
+   * Switches projections without rebuilding the scene or texture cache.
+   * @param {boolean} enabled Whether free navigation is requested.
+   */
+  function setFree(enabled) {
+    if (free === enabled) return;
+    if (free) {freePose = navigation.pose(); navigation.deactivate();}
+    free = enabled;
+    controls.enabled = !free;
+    camera = free ? perspective : orbitCamera;
+    canvas.dataset.cameraMode = free ? 'free' : 'orbit';
+    if (movement) movement.hidden = !free;
+    for (const button of overlay?.querySelectorAll('[data-camera-mode]') || []) {
+      button.setAttribute('aria-pressed', String(button.getAttribute('data-camera-mode') === canvas.dataset.cameraMode));
+    }
+    if (free) {
+      const [sx, sz] = cameraDirection(corner);
+      navigation.activate(freePose || {
+        position: [model.roomWidth * (0.5 + sx * 0.35), 1.5, model.roomDepth * (0.5 + sz * 0.35)],
+        yaw: Math.atan2(-sx * model.roomWidth, sz * model.roomDepth), pitch: 0, zoom: 1,
+      });
+    } else cameraChanged();
+  }
+
+  /** Restores the original room overview and discards the free-camera pose. */
+  function resetCamera() {
+    setFree(false); freePose = null; cameraZoom = Number(zoom) || 100; resize();
+  }
+  canvas.dataset.cameraMode = 'orbit';
+  if (overlay) {
+    overlay.hidden = false;
+    for (const button of overlay.querySelectorAll('[data-camera-mode]')) {
+      button.addEventListener('click', () => {setFree(button.getAttribute('data-camera-mode') === 'free'); canvas.focus({preventScroll: true});}, {signal: cameraListeners.signal});
+    }
+    overlay.querySelector('[data-camera-reset]')?.addEventListener('click', resetCamera, {signal: cameraListeners.signal});
+  }
   controls.addEventListener('change', cameraChanged);
   const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
   observer?.observe(viewport);
   if (!observer) window.addEventListener('resize', resize);
   resize();
+  if (cameraState) setFree(true);
   const ray = new THREE.Raycaster();
   ray.layers.enable(1);
   let down = null;
@@ -533,7 +586,10 @@ export async function mountWarehouseThree(
    *
    * @param {*} e Pointer-down event used to record the initial picking position.
    */
-  function pointerDown(e) {down = {x: e.clientX, y: e.clientY};}
+  function pointerDown(e) {
+    if (down || e.button !== 0 || !e.isPrimary) {down = null; return;}
+    down = {x: e.clientX, y: e.clientY, id: e.pointerId};
+  }
 
   /**
    * Raycasts a stationary pointer release into selectable furniture meshes and dispatches activation.
@@ -541,7 +597,7 @@ export async function mountWarehouseThree(
    * @param {*} e Pointer-up event used to distinguish a click from camera movement.
    */
   function pointerUp(e) {
-    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 7) {down = null; return;}
+    if (!down || down.id !== e.pointerId || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 7) {down = null; return;}
     down = null;
     const rect = canvas.getBoundingClientRect();
     const mouse = new THREE.Vector2(
@@ -559,7 +615,11 @@ export async function mountWarehouseThree(
     }
   }
   canvas.addEventListener('pointerdown', pointerDown);
+  canvas.addEventListener('pointermove', event => {
+    if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > 7) down = null;
+  }, {signal: cameraListeners.signal});
   canvas.addEventListener('pointerup', pointerUp);
+  canvas.addEventListener('pointercancel', () => {down = null;}, {signal: cameraListeners.signal});
   let disposed = false;
   const removalObserver = typeof MutationObserver === 'undefined' ? null :
     new MutationObserver(() => {if (!viewport.isConnected) handle.dispose();});
@@ -579,6 +639,7 @@ export async function mountWarehouseThree(
       themeObserver?.disconnect(); observer?.disconnect();
       if (!observer) window.removeEventListener('resize', resize);
       clearTimeout(textureTimer);
+      navigation.dispose(); cameraListeners.abort();
       controls.removeEventListener('change', cameraChanged); controls.dispose();
       canvas.removeEventListener('pointerdown', pointerDown);
       canvas.removeEventListener('pointerup', pointerUp);
@@ -613,16 +674,22 @@ export async function mountWarehouseThree(
       render();
     },
     /**
-     * Applies a supported zoom percentage without changing the canvas dimensions.
-     *
-     * @param {*} value Value to process.
-     * @return {boolean} True for a supported zoom percentage.
+     * Captures a free-camera pose for a same-room rerender.
+     * @return {?Object} Current free pose, or null in orbit mode.
+     */
+    getCameraState() {return free ? navigation.pose() : null;},
+    /**
+     * Applies the shared zoom selector to the active projection.
+     * @param {*} value Requested zoom percentage.
+     * @return {boolean} Whether the zoom was accepted.
      */
     setZoom(value) {
       const next = Number(value); if (![100, 150, 200].includes(next)) return false;
       // Camera frustum stays fixed; zoom changes scene scale without stretching
       // the canvas.
-      camera.zoom = next / 100; cameraZoom = next; camera.updateProjectionMatrix(); controls.update(); cameraChanged();
+      camera.zoom = next / 100; camera.updateProjectionMatrix();
+      if (!free) {cameraZoom = next; controls.update();}
+      cameraChanged();
       return true;
     },
   };

@@ -178,7 +178,57 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseThreeViewport -->
-<div class="warehouse-three-viewport" role="region" aria-label="{{t:warehouse.view.interactive3d}}">{{t:warehouse.view.loading3d}}</div>
+<div class="warehouse-three-viewport" role="region" aria-label="{{t:warehouse.view.interactive3d}}">
+  <span>{{t:warehouse.view.loading3d}}</span>
+  <div class="warehouse-camera-overlay" hidden>
+    <div class="warehouse-camera-mode ds-segmented-control" role="group" aria-label="{{t:warehouse.view.cameraMode}}">
+      <button type="button" data-camera-mode="orbit" aria-pressed="true">{{t:warehouse.view.cameraOrbit}}</button>
+      <button type="button" data-camera-mode="free" aria-pressed="false">{{t:warehouse.view.cameraFree}}</button>
+    </div>
+    <button type="button" class="btn" data-camera-reset>{{t:warehouse.view.cameraReset}}</button>
+  </div>
+  <div
+    class="warehouse-free-movement"
+    hidden
+    role="group"
+    aria-label="{{t:warehouse.view.cameraMovement}}">
+    <div class="warehouse-free-direction">
+      <button
+        type="button"
+        class="btn"
+        data-camera-move="forward"
+        aria-label="{{t:warehouse.view.cameraForward}}">↑</button>
+      <button
+        type="button"
+        class="btn"
+        data-camera-move="left"
+        aria-label="{{t:warehouse.view.cameraLeft}}">←</button>
+      <button
+        type="button"
+        class="btn"
+        data-camera-move="back"
+        aria-label="{{t:warehouse.view.cameraBack}}">↓</button>
+      <button
+        type="button"
+        class="btn"
+        data-camera-move="right"
+        aria-label="{{t:warehouse.view.cameraRight}}">→</button>
+    </div>
+    <div class="warehouse-free-height">
+      <button
+        type="button"
+        class="btn"
+        data-camera-move="up"
+        aria-label="{{t:warehouse.view.cameraUp}}">{{t:warehouse.view.cameraUp}}</button>
+      <button
+        type="button"
+        class="btn"
+        data-camera-move="down"
+        aria-label="{{t:warehouse.view.cameraDown}}">{{t:warehouse.view.cameraDown}}</button>
+    </div>
+    <span class="warehouse-free-hint">{{t:warehouse.view.cameraFreeHint}}</span>
+  </div>
+</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehousePlanWorkspace -->

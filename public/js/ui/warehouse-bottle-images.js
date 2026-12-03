@@ -59,12 +59,14 @@ function prepareTexture(texture, requireAlpha, side) {
 /**
  * Tests a ray starting at a bottle sample against an opaque axis-aligned box.
  * @param {number[]} point Sample position in metres.
- * @param {number[]} towardsCamera Unit direction toward the orthographic camera.
+ * @param {number[]} towardsCamera Unit direction toward the camera.
  * @param {{min: number[], max: number[]}} bounds World-space box bounds.
+ * @param {number=} distance Maximum ray length in metres, infinite for orthographic projection.
  * @return {boolean} Whether the box lies between the sample and camera.
  */
-function blocksSample(point, towardsCamera, bounds) {
-  let near = 0.002, far = Infinity;
+function blocksSample(point, towardsCamera, bounds, distance = Infinity) {
+  let near = 0.002, far = distance;
+  if (far < near) return false;
   for (let axis = 0; axis < 3; axis++) {
     const direction = towardsCamera[axis];
     if (Math.abs(direction) < 1e-8) {
@@ -86,9 +88,10 @@ function blocksSample(point, towardsCamera, bounds) {
  * @param {*} part Physical slot descriptor.
  * @param {number[]} towardsCamera Unit direction toward the camera.
  * @param {{min: number[], max: number[]}[]} occluders Visible opaque furniture boxes.
+ * @param {number[]=} position Perspective camera position, when applicable.
  * @return {boolean} Whether every sampled point is blocked.
  */
-export function warehouseBottleOccluded(part, towardsCamera, occluders) {
+export function warehouseBottleOccluded(part, towardsCamera, occluders, position) {
   const [x, y, z] = part.center;
   const [width, height] = part.size;
   const horizontal = Math.hypot(towardsCamera[0], towardsCamera[2]) || 1;
@@ -96,31 +99,41 @@ export function warehouseBottleOccluded(part, towardsCamera, occluders) {
   const dz = -towardsCamera[0] / horizontal * width * 0.25;
   const samples = [[x, y, z], [x, y + height * 0.35, z], [x, y - height * 0.35, z],
     [x + dx, y, z + dz], [x - dx, y, z - dz]];
-  return samples.every(point => occluders.some(bounds => blocksSample(point, towardsCamera, bounds)));
+  return samples.every(point => {
+    if (!position) return occluders.some(bounds => blocksSample(point, towardsCamera, bounds));
+    const delta = position.map((value, i) => value - point[i]);
+    const distance = Math.hypot(...delta);
+    if (distance < 0.002) return false;
+    return occluders.some(bounds => blocksSample(point, delta.map(value => value / distance), bounds, distance));
+  });
 }
 
 /**
- * Estimates the screen footprint of a bottle in the orthographic view. A margin
+ * Estimates the screen footprint of a bottle in either camera projection. A margin
  * prefetches adjacent bottles; an existing picture gets a wider retention margin.
  * @param {*} THREE Local Three.js module.
  * @param {*} part Physical slot descriptor.
- * @param {*} camera Current orthographic camera.
+ * @param {*} camera Active orthographic or perspective camera.
  * @param {number} height Viewport height in physical pixels.
  * @param {boolean} retained Whether a texture is already displayed.
  * @param {boolean} focused Whether the owning furniture is selected.
- * @param {{direction: number[], boxes: {min: number[], max: number[]}[]}=} occlusion Optional furniture occlusion inputs.
+ * @param {{direction: number[], boxes: {min: number[], max: number[]}[], position?: number[]}=} occlusion Optional furniture occlusion inputs.
  * @return {?{score: number, pixels: number}} Priority and projected height, or null outside the view.
  */
 export function warehouseBottlePriority(THREE, part, camera, height, retained, focused, occlusion) {
   const point = new THREE.Vector3(...part.center).project(camera);
-  const pixels = part.size[1] * camera.zoom * height / Math.max(0.001, camera.top - camera.bottom);
+  const perspective = camera.isPerspectiveCamera === true;
+  const depth = perspective
+    ? (2 * camera.near * camera.far) / (camera.far + camera.near - point.z * (camera.far - camera.near))
+    : point.z * (camera.far - camera.near) / 2;
+  const extent = perspective ? 2 * depth * Math.tan(camera.fov * Math.PI / 360) : camera.top - camera.bottom;
+  const pixels = part.size[1] * camera.zoom * height / Math.max(0.001, extent);
   const margin = (retained ? 0.3 : 0.12) + pixels / Math.max(1, height);
   if (Math.abs(point.x) > 1 + margin || Math.abs(point.y) > 1 + margin || Math.abs(point.z) > 1) return null;
-  if (occlusion && warehouseBottleOccluded(part, occlusion.direction, occlusion.boxes)) return null;
+  if (occlusion && warehouseBottleOccluded(part, occlusion.direction, occlusion.boxes, occlusion.position)) return null;
   // Prioritize on-screen bottles, then selected furniture and frontmost bottles.
   // NDC depth is normalized by the far plane; convert it back to metres so
   // rotating an orthographic camera changes the priority of front rows.
-  const depth = point.z * (camera.far - camera.near) / 2;
   const onscreen = Math.abs(point.x) <= 1 && Math.abs(point.y) <= 1;
   return {score: (onscreen ? 10000 : 0) + (focused ? 1000 : 0) + pixels +
     (retained ? 2 : 0) - depth * 12 - Math.hypot(point.x, point.y) * 8, pixels};
@@ -344,14 +357,17 @@ export function createWarehouseBottleImages(THREE, preferences) {
      */
     hasImage(mesh) {return pictured.has(mesh);},
     /**
-     * Turns image planes horizontally toward the orthographic camera.
+     * Turns image planes horizontally toward the active camera.
      * @param {*} camera Room camera.
      */
     faceCamera(camera) {
       if (!pictured.size) return;
       const direction = camera.getWorldDirection(new THREE.Vector3());
       const yaw = Math.atan2(-direction.x, -direction.z);
-      for (const mesh of pictured.keys()) mesh.rotation.y = yaw;
+      for (const mesh of pictured.keys()) {
+        mesh.rotation.y = camera.isPerspectiveCamera
+          ? Math.atan2(camera.position.x - mesh.position.x, camera.position.z - mesh.position.z) : yaw;
+      }
     },
     /** Restores fallback geometry and releases every completed texture and material. */
     dispose() {

@@ -14,10 +14,13 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
   let threeHandle = null;
   let roomPreviews = null;
   let threeTicket = 0;
+  let poseKey = null;
+  let freePose = null;
 
   /** Disposes the previous scene and invalidates pending asynchronous mounts. */
   function dispose() {
     threeTicket++;
+    if (threeHandle) freePose = threeHandle.getCameraState?.() || null;
     threeHandle?.dispose();
     threeHandle = null;
     roomPreviews?.dispose();
@@ -38,11 +41,17 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
    */
   function mount(section, data) {
     const currentTicket = threeTicket;
+    if (section !== 'rooms') {poseKey = null; freePose = null;}
     if (section === 'overview') roomPreviews = mountWarehouseRoomPreviews({rooms: data.rooms, warehouse: data});
     const threeViewport = typeof document === 'undefined' ? null : document.querySelector('.warehouse-three-viewport');
+    if (!threeViewport) {poseKey = null; freePose = null;}
     if (threeViewport && section === 'rooms') {
       const room = currentRoom();
       const corner = WAREHOUSE_CAMERAS.some(([id]) => id === state.warehousePlanCorner) ? state.warehousePlanCorner : 'nw';
+      const nextKey = `${room.id}:${corner}`;
+      if (poseKey !== nextKey) freePose = null;
+      poseKey = nextKey;
+      const restoredPose = freePose;
       const initialHidden = new Set(state.warehouseHiddenFurnitureIds || []);
       mountWarehouseThree(
         threeViewport,
@@ -53,13 +62,15 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
           zoom: state.warehousePlanZoom || 100,
           hiddenIds: [...initialHidden],
           focusedId: state.warehouseFurnitureId,
+          cameraState: restoredPose,
           onSelect: selectFurniture,
           onOpenShelf: openOccupiedShelfDetails,
         }
       )
         .then(handle => {
           if (threeTicket === currentTicket && threeViewport.isConnected) {
-            threeHandle = handle; handle?.setZoom?.(state.warehousePlanZoom || 100);
+            threeHandle = handle;
+            if (!restoredPose) handle?.setZoom?.(state.warehousePlanZoom || 100);
             for (const furniture of room.furniture) {
               const nowHidden = (state.warehouseHiddenFurnitureIds || []).includes(furniture.id);
               if (initialHidden.has(furniture.id) !== nowHidden) handle?.setFurnitureVisible?.(furniture.id, !nowHidden);

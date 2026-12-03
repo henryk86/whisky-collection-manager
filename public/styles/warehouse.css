@@ -2963,3 +2963,77 @@
 .warehouse-bottle-preview-photo {
   border-radius: var(--ds-surface-radius);
 }
+
+.warehouse-camera-overlay {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.warehouse-camera-overlay > *,
+.warehouse-free-movement button {
+  pointer-events: auto;
+}
+
+.warehouse-camera-mode {
+  background: var(--paper);
+}
+
+.warehouse-camera-overlay button,
+.warehouse-free-movement button {
+  min-width: var(--ds-control-height);
+  min-height: var(--ds-control-height);
+  height: var(--ds-control-height);
+  touch-action: none;
+}
+
+.warehouse-free-movement {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.warehouse-free-direction {
+  display: grid;
+  grid-template-columns: repeat(3, var(--ds-control-height));
+  gap: 4px;
+}
+
+.warehouse-free-direction button:first-child {
+  grid-column: 2;
+}
+
+.warehouse-free-direction button:nth-child(2) {
+  grid-column: 1;
+}
+
+.warehouse-free-height {
+  display: grid;
+  gap: 4px;
+}
+
+.warehouse-free-hint {
+  flex-basis: 100%;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 3px 6px;
+  font-size: 11px;
+}
+
+.warehouse-camera-overlay[hidden],
+.warehouse-free-movement[hidden] {
+  display: none;
+}
