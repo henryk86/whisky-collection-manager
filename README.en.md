@@ -32,19 +32,21 @@ All data is stored locally in versioned JSON files. WCM is especially useful for
 
 | Area | Highlights |
 | --- | --- |
-| Collection and bottles | Bottlings, standard and sample bottles, inventory numbers, purchase and storage data, search, filters, custom bottling and bottle tags, scanner |
+| Collection and bottles | Card and table views for bottlings, standard and sample bottles, inventory numbers, purchase and storage data, search, filters, custom bottling and bottle tags, inventory scanner |
+| Bottling characteristics | Edit and filter colouring, chill filtration, cask strength and single cask status, including unknown values; confirmed characteristics shown in collection and detail views |
 | Tastings | Independent or bottling-linked; ratings with comments, flavour profile plus nose/palate/finish notes |
 | Tasting flights | Multiple planning strategies, shared flight notes, availability filters and optimised tasting order |
 | Storage | Rooms, furniture and shelves, bottle moves, bottle finder and 2D/3D room plans |
 | Photos and evidence | Bottle photo editing and ordering, optional local AI cutouts; documents per physical bottle with preview and download |
 | Insurance documentation | Evidence completeness per physical bottle, purchase evidence markers, PDF reports and ZIP package with originals |
 | Analytics and map | Collection and value analytics plus an OpenStreetMap distillery map |
+| Data transfer | JSON import/export, CSV export, generic external import with editable preview |
 | Backup | Encrypted backups with scheduled profiles, different targets and restore support |
 | UI and access | Responsive, German/English, light/dark mode and optional authentication with user management |
 
 ## Screenshots
 
-The screenshots show example data only and use the English interface. The storage views illustrate demo layouts with a capacity of **50 bottle slots**. The 3D model and map are cropped from existing demo captures to show the visualisations without language-specific controls.
+The screenshots show example data only and use the English interface. The storage views illustrate demo layouts with a capacity of **50 bottle slots**. The 3D and map visualisations use separate example views.
 
 | Collection – light | Collection – dark |
 | --- | --- |
@@ -54,6 +56,15 @@ The screenshots show example data only and use the English interface. The storag
 <summary>Mobile collection view</summary>
 
 ![Collection overview on a smartphone in dark mode](docs/images/collection-mobile-dark-en.png)
+
+</details>
+
+<details>
+<summary>Table view and bottling details</summary>
+
+![Collection table with the characteristics column](docs/images/collection-table-en.png)
+
+![Bottling details with confirmed characteristics as system tags](docs/images/bottling-detail-en.png)
 
 </details>
 
@@ -160,7 +171,7 @@ npx playwright-core install --with-deps chromium
 npm run test:browser   # Browser tests with Playwright/Chromium
 ```
 
-CI runs the relevant checks. Only documentation that is actually affected by a PR needs to be updated; individual commits do not require their own documentation or justification. The PR description may stay empty and is not enforced by CI.
+See [development](docs/ENTWICKLUNG.md) and [test strategy](docs/TESTSTRATEGIE.md) for the development and CI workflow.
 
 The release process and version synchronisation are documented in the [release workflow](docs/RELEASE_WORKFLOW.md); test results are summarised in [test status](docs/TESTSTATUS.md), changes in the [changelog](CHANGELOG.md).
 
@@ -171,5 +182,3 @@ The release process and version synchronisation are documented in the [release w
 - **Repository presentation:** [GitHub repository profile](docs/GITHUB_REPOSITORY_PROFILE.md).
 
 License: [MIT](LICENSE). Additional licence terms may apply to bundled third-party libraries or media.
-
-Releases support four independent optional attributes: colouring, chill filtration, cask strength and single cask. Confirmed natural colour, non-chill filtration, cask strength and single cask characteristics appear as gold-outlined, derived system tags before user-defined bottling tags; unknown or opposite states are hidden. Each is editable, filterable and supported by generic external import. JSON keys `coloured`, `chillFiltered`, `caskStrength` and `singleCask` accept `true`, `false` or `null` (unknown; missing is also unknown). CSV uses true, false or an empty cell. JSON and ZIP backups retain the attributes.
