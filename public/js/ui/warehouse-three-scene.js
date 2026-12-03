@@ -2,6 +2,7 @@ import {t} from '../i18n/index.js';
 import {warehouse3DGeometry, cameraDirection, shelfIdAtHeight}
   from '../domain/warehouse-3d-model.js';
 import {createFurnitureActivation} from './warehouse-furniture-activation.js';
+import {createWarehouseBottleImages, warehouseBottleGeometry} from './warehouse-bottle-images.js';
 
 const PALETTE = {
   light: {
@@ -34,6 +35,7 @@ export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
   scene.add(all);
   const {objects, roomWidth, roomDepth, maxHeight} = warehouse3DGeometry(room, warehouse, options.isolatedId);
   const selectables = [];
+  const bottleImages = createWarehouseBottleImages(THREE);
   const materials = new Map();
   /**
    * Creates or reuses the material matching a scene part's color and appearance.
@@ -94,8 +96,9 @@ export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
     function apply(owner, active) {
       for (const mesh of byFurniture.get(owner) || []) {
         const style = mesh.userData.style;
+        if (bottleImages.hasImage(mesh)) continue;
         mesh.material = active ? highlightedMaterial(style) : material(style);
-        mesh.children[0].material = active ? highlightEdgeMaterial : edgeMaterial;
+        if (mesh.children[0]) mesh.children[0].material = active ? highlightEdgeMaterial : edgeMaterial;
       }
     }
     if (highlightedId) apply(highlightedId, false);
@@ -105,21 +108,27 @@ export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
   }
 
   /**
-   * Adds a box mesh and edge geometry, recording its furniture owner and scene role.
+   * Adds a furniture box or a bottle silhouette, recording its owner and role.
    *
    * @param {*} part Geometry descriptor for a single room or furniture part.
    * @param {*} owner Identifier of the furniture owning the mesh.
    */
   function piece(part, owner) {
-    const geo = new THREE.BoxGeometry(...part.size);
+    const bottle = part.role === 'bottle';
+    const geo = bottle ? warehouseBottleGeometry(THREE, part.size) : new THREE.BoxGeometry(...part.size);
     const mesh = new THREE.Mesh(geo, material(part.style));
     mesh.position.set(...part.center);
     mesh.userData.furnitureId = owner;
     mesh.visible = !hiddenFurniture.has(owner);
     mesh.userData.role = part.role;
     mesh.userData.style = part.style;
-    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMaterial);
-    mesh.add(edges);
+    if (bottle) {
+      mesh.userData.bottleId = part.bottleId;
+      bottleImages.register(mesh, part);
+    } else {
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMaterial);
+      mesh.add(edges);
+    }
     all.add(mesh);
     selectables.push(mesh);
     if (!byFurniture.has(owner)) byFurniture.set(owner, []);
@@ -175,6 +184,7 @@ export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
    * Releases the geometries and materials allocated by the room scene.
    */
   const dispose = () => {
+    bottleImages.dispose();
     all.traverse(obj => {if (obj.geometry) obj.geometry.dispose();});
     for (const mat of materials.values()) mat.dispose();
     edgeMaterial.dispose(); highlightEdgeMaterial.dispose();
@@ -185,6 +195,7 @@ export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
     scene,
     objects,
     selectables,
+    bottleImages,
     roomWidth,
     roomDepth,
     maxHeight,
@@ -359,7 +370,9 @@ export async function mountWarehouseThree(
    * Renders the current room scene and records its camera zoom percentage.
    */
   function render() {
-    cameraZoom = camera.zoom * 100; renderer.render(model.scene, camera);
+    cameraZoom = camera.zoom * 100;
+    model.bottleImages.faceCamera(camera);
+    renderer.render(model.scene, camera);
   }
 
   /**
@@ -386,6 +399,7 @@ export async function mountWarehouseThree(
   observer?.observe(viewport);
   if (!observer) window.addEventListener('resize', resize);
   resize();
+  model.bottleImages.loadVisible(render);
   const ray = new THREE.Raycaster();
   let down = null;
   const activation = createFurnitureActivation(
@@ -464,6 +478,7 @@ export async function mountWarehouseThree(
         !model.selectables.some(mesh => mesh.userData.furnitureId === item.id && mesh.visible)).map(item => item.id).join(',');
       if (!visible && canvas.dataset.highlightedFurniture === id) canvas.dataset.highlightedFurniture = '';
       render();
+      if (visible) model.bottleImages.loadVisible(render);
       return true;
     },
     /**

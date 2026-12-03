@@ -417,6 +417,8 @@ test(
       Group: Node,
       Color,
       BoxGeometry: Geometry,
+      LatheGeometry: Geometry,
+      Vector2: class {},
       EdgesGeometry: Geometry,
       MeshBasicMaterial: Material,
       LineBasicMaterial: Material,

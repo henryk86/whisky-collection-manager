@@ -34,6 +34,7 @@ export function projectedWarehouseBottles(collection) {
       comment: bottle.comment ?? null,
       volumeMl: bottle.volumeMl ?? bottling.volumeMl ?? null,
       photoPath: displayPhotoPath(bottle.photos?.find(entry => typeof entry?.path === 'string' && entry.path)) || null,
+      cutoutPhotoPath: displayPhotoPath(bottle.photos?.find(entry => entry?.cutout?.selected && entry.cutout.path)) || null,
     }));
   });
 }
