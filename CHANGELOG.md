@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.22.0 - 2026-12-03
+
+- fix: include WCM logo in immutable build assets for insurance exports
+- feat: redesign insurance PDF and improve evidence ZIP exports
+- docs: strengthen project guidance and review criteria
+- docs: refresh README screenshots and feature overview
+- fix: remove redundant tasting editor heading
+
 ## 1.21.0 - 2026-12-03
 
 - fix: add table characteristics and align collection controls
