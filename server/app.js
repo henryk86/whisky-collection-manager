@@ -14,6 +14,7 @@ import {authorizeAdmin} from './services/backups.js';
 import {RestoreGate} from './storage/restore-gate.js';
 import {hasInterruptedRestore, recoverInterruptedRestore} from './storage/restore-transaction.js';
 import {cleanInsuranceExports} from './services/insurance-export.js';
+import {cleanManualBackups} from './services/manual-backup.js';
 import {ROOT} from './storage/paths.js';
 /**
  * Initializes persisted stores and returns the secured HTTP request dispatcher.
@@ -29,6 +30,7 @@ export function createRequestHandler({prewarmPhotos = false, prepareAssets = tru
   const restoreGate = new RestoreGate();
   initialize();
   cleanInsuranceExports();
+  cleanManualBackups();
   initWarehouse();
   initializeAuth();
   if (liveAssets) {

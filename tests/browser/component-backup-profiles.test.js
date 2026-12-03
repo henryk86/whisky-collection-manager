@@ -69,6 +69,14 @@ test(
       assert.equal((new RegExp("Wiederherstellen|Backup einspielen").test(await domText(html))), true);
     }
     assert.ok((await domElements(unlocked, '[data-act="backup-manual-download"]')).length > 0);
+    assert.match(await domText(locked), /2\. Automatische Backups & 3\. Wiederherstellen/);
+    const busy = renderBackupSection({
+      backupUnlocked: true, backupManualPhase: 'preparing', backupDashboard: {
+        profiles: [], jobs: [], worker: {online: true}, snapshots: {}, targets: [], remotes: [], passwordConfigured: true,
+      },
+    });
+    await assertDom(busy, '[data-act="backup-manual-download"][disabled][aria-busy="true"]', {text: 'Backup wird erstellt und geprüft …'});
+
     assert.ok((await domElements(unlocked, '[id="backup-password-form"]')).length > 0);
     assert.ok((await domElements(unlocked, '[id="backup-import-zip-form"]')).length > 0);
     assert.ok((await domElements(unlocked, '[data-act="backup-new"]')).length > 0);

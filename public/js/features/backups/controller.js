@@ -23,6 +23,8 @@ export function createBackupController({state, render, showModal, closeModal}) {
   let token = '';
   let restorePassword = '';
   let pollTimer = null;
+  /** @type {AbortController|null} */
+  let manualController = null;
   /**
    * Sends a backup API request with the current administrator token.
    *
@@ -92,6 +94,9 @@ export function createBackupController({state, render, showModal, closeModal}) {
   function lock(redrawView = true) {
     token = '';
     restorePassword = '';
+    manualController?.abort();
+    manualController = null;
+    state.backupManualPhase = '';
     state.backupUnlocked = false;
     state.backupDashboard = null;
     if (pollTimer) clearInterval(pollTimer);
@@ -206,15 +211,33 @@ export function createBackupController({state, render, showModal, closeModal}) {
   }
 
   /**
-   * Loads manual for controller.
+   * Prepares and downloads a verified manual archive without a long-running preparation request.
    *
    * @return {!Promise<void>} Completion of requesting the manual backup archive and initiating its download.
    */
   async function downloadManual() {
     if (!token) return toast(t("backups.security.openManagementFirst"), true);
+    if (manualController) return;
+    const controller = new AbortController();
+    const {signal} = controller;
+    manualController = controller;
+    state.backupManualPhase = 'preparing';
+    redraw();
     try {
-      const response = await fetch('/api/export/zip', {
-        headers: {'X-Backup-Admin-Token': token}, cache: 'no-store',
+      const job = await get('/api/export/zip/jobs', {method: 'POST', signal});
+      const endpoint = `/api/export/zip/jobs/${encodeURIComponent(job.id)}`;
+      let status = job;
+      while (status.state === 'preparing') {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        if (signal.aborted) return;
+        status = await get(endpoint, {signal, cache: 'no-store'});
+      }
+      if (signal.aborted) return;
+      if (status.state !== 'ready') throw new Error(t('api.errors.manualBackupFailed'));
+      state.backupManualPhase = 'downloading';
+      redraw();
+      const response = await fetch(`${endpoint}/download`, {
+        headers: {'X-Backup-Admin-Token': token}, cache: 'no-store', signal,
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
@@ -223,12 +246,20 @@ export function createBackupController({state, render, showModal, closeModal}) {
       const disposition = response.headers.get('content-disposition') || '';
       const name = disposition.match(/filename="?([^";]+)"?/i)?.[1] || 'whisky-backup.zip';
       const blob = await response.blob();
+      if (signal.aborted) return;
       const url = URL.createObjectURL(blob);
       try {
         const link = document.createElement('a');
         link.href = url; link.download = name; document.body.append(link); link.click(); link.remove();
       } finally {setTimeout(() => URL.revokeObjectURL(url), 60000);}
-    } catch (error) {toast(error.message, true);}
+    } catch (error) {if (!signal.aborted) toast(error.message, true);}
+    finally {
+      if (manualController === controller) {
+        manualController = null;
+        state.backupManualPhase = '';
+        redraw();
+      }
+    }
   }
 
   /**

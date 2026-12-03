@@ -1,6 +1,7 @@
 import {createBackupDashboardViewModel} from './models/backups.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {headingTitle} from '../ui/headers.js';
+import {actionButton} from '../ui/buttons.js';
 import {t, currentLanguage} from '../i18n/index.js';
 /**
  * One place for manual, scheduled and restorative backups. All archives are
@@ -56,11 +57,15 @@ const scheduleText = p => {
  * Prepares manual backup and restore controls.
  *
  * @param {boolean} unlocked Whether the administrator may access the manual backup download.
+ * @param {string=} phase Current manual backup phase.
  * @return {!import('../ui/render-plan.js').RenderPlan} Manual backup and restore controls.
  */
-const manual = unlocked =>
+const manual = (unlocked, phase = '') =>
   renderTemplate('backupStep', {
-    backupManualDownload: unlocked ? renderTemplate('backupManualDownload') : renderTemplate('hint'),
+    backupManualDownload: unlocked ? actionButton({
+      action: 'backup-manual-download', variant: 'primary', loading: Boolean(phase),
+      label: phase === 'preparing' ? t('backups.export.preparing') : phase === 'downloading' ? t('backups.export.downloading') : t('backups.export.downloadProtected'),
+    }) : renderTemplate('hint'),
   });
 
 /**
@@ -85,7 +90,7 @@ export function renderBackupSection(state) {
     headingTitle: headingTitle({title: t('backups.page.title'), }),
     zipAndTimezone: t("backups.page.zipAndTimezone", {zone: String((dash.timeZone || 'Europe/Berlin') ?? '')}),
     worker: worker,
-    manual: manual(Boolean(dash.passwordConfigured)),
+    manual: manual(Boolean(dash.passwordConfigured), state.backupManualPhase),
     passwordConfigured: dash.passwordConfigured ? 'muted' : 'warning',
     encryptionStatus: dash.passwordConfigured ? t("backups.password.encryptionEnabled") : t("backups.password.requiredBeforeBackup"),
     formField: dash.passwordConfigured ? renderTemplate('formField') : '',
