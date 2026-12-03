@@ -268,7 +268,8 @@ test(
     assert.match(await domText(header), /Verkostung erfassen/);
     assert.equal((await domMatches(header, ".tasting-title-icon") || new RegExp("Name der Abf\u00fcllung").test(await domText(header))), false);
     assert.ok(await domIndex(html, '.analytics-panel.tasting-bottling-info') <
-      await domIndex(html, '.tasting-editor-section-head > h3', {text: 'Eindrücke'}));
+      await domIndex(html, '.tasting-edit-meta-panel'));
+    assert.equal((await domElements(html, '.tasting-edit-meta-panel h3')).length, 0);
     await assertDom(html, ".analytics-panel.tasting-bottling-info [data-external-field=\"name\"]");
     await assertDom(html, "h3", {"text": new RegExp("^Abfüllungsangaben$")}, true);
     assert.equal((await domElements(html, '[data-act="tasting-external-edit"]')).length, 0);

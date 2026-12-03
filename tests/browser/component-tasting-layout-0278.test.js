@@ -51,7 +51,7 @@ test('add action in the owned tasting list is inside its framed panel', async ()
 });
 
 test(
-  'editor actions belong to the first form card and the section heading has no duplicate margin',
+  'editor metadata has no redundant heading and actions remain in the first form card',
   async () => {
     const html = render('tasting', 'new');
     const panel = domScope(html, '.tasting-record-fields.analytics-panel.tasting-edit-meta-panel');
@@ -65,7 +65,7 @@ test(
       await domIndex(panel, '[data-tasting-title]') < await domIndex(panel, '.actions.tasting-editor-actions'),
       'actions should follow date and title'
     );
-    await assertDom(html, '.tasting-editor-section-head [data-act="flavor-detail-undo"]', {}, true);
+    assert.equal((await domElements(panel, 'h3, .tasting-editor-section-head')).length, 0);
   }
 );
 
