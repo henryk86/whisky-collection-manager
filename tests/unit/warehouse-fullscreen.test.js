@@ -78,3 +78,13 @@ test('unavailable or rejected native fullscreen falls back without exiting unrel
   assert.ok(f.doc.fullscreenElement);
   assert.deepEqual(f.counts(), [0, 0]);
 });
+
+test('binding an unavailable or detached viewport does not mount fullscreen controls', () => {
+  const f = fixture(false), first = f.room();
+  f.controller.bind(first.viewport, 'room');
+  first.button.dispatchEvent(new Event('click'));
+  f.controller.bind({isConnected: true}, 'room');
+  f.controller.bind({isConnected: false}, 'room');
+  f.controller.bind(null);
+  assert.deepEqual(f.counts(), [0, 0]);
+});

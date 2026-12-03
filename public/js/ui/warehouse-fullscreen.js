@@ -84,6 +84,7 @@ export function createWarehouseFullscreen(doc) {
    * @param {?string=} nextRoomId Room identifier for same-room continuity.
    */
   function bind(next, nextRoomId = null) {
+    if (!next?.isConnected || typeof next.querySelector !== 'function') next = null;
     if (!next || nextRoomId !== roomId) close();
     unbind(); roomId = nextRoomId;
     if (!next) return;

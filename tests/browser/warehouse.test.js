@@ -1152,8 +1152,8 @@ test(
       if (await canvas.count()) {
         const size = await canvas.evaluate(el => ({width: el.width, height: el.height}));
         assert.ok(size.width > 10 && size.height > 10, 'live WebGL canvas has real dimensions');
-        const free = viewport.locator('[data-camera-mode="free"]');
-        const orbit = viewport.locator('[data-camera-mode="orbit"]');
+        const free = viewport.locator('button[data-camera-mode="free"]');
+        const orbit = viewport.locator('button[data-camera-mode="orbit"]');
         const originalCanvas = await canvas.elementHandle();
         const originalViewport = await viewport.elementHandle();
         const cabinetButton = page.locator(`.warehouse-bulk-open[data-id="${baseFurniture.data.id}"]`);
