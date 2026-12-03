@@ -300,6 +300,39 @@
   margin-top: 3px;
 }
 
+.backup-management h3 {
+  margin: 0;
+}
+
+.backup-management-toolbar {
+  justify-content: flex-end;
+}
+
+.backup-management .btn,
+.backup-management .backup-encryption summary {
+  min-height: var(--ds-control-height);
+}
+
+.backup-encryption summary {
+  cursor: pointer;
+  padding: 10px 0;
+  width: fit-content;
+  max-width: 100%;
+  font-weight: 600;
+}
+
+.backup-encryption .backup-form {
+  margin-top: 12px;
+}
+
+.backup-encryption .backup-form-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+
+.backup-management .backup-step > .actions {
+  justify-content: flex-start;
+}
+
 /* Editable, backup-aware collection founding year. */
 .collection-settings {
   display: flex;

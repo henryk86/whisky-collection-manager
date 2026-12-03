@@ -1,6 +1,5 @@
 import {createBackupDashboardViewModel} from './models/backups.js';
 import {composeMarkup} from '../ui/render-plan.js';
-import {headingTitle} from '../ui/headers.js';
 import {actionButton} from '../ui/buttons.js';
 import {t, currentLanguage} from '../i18n/index.js';
 /**
@@ -56,16 +55,16 @@ const scheduleText = p => {
 /**
  * Prepares manual backup and restore controls.
  *
- * @param {boolean} unlocked Whether the administrator may access the manual backup download.
+ * @param {boolean} configured Whether a backup encryption password is configured.
  * @param {string=} phase Current manual backup phase.
  * @return {!import('../ui/render-plan.js').RenderPlan} Manual backup and restore controls.
  */
-const manual = (unlocked, phase = '') =>
+const manual = (configured, phase = '') =>
   renderTemplate('backupStep', {
-    backupManualDownload: unlocked ? actionButton({
-      action: 'backup-manual-download', variant: 'primary', loading: Boolean(phase),
+    backupManualDownload: actionButton({
+      action: 'backup-manual-download', variant: 'primary', loading: Boolean(phase), disabled: !configured,
       label: phase === 'preparing' ? t('backups.export.preparing') : phase === 'downloading' ? t('backups.export.downloading') : t('backups.export.downloadProtected'),
-    }) : renderTemplate('hint'),
+    }),
   });
 
 /**
@@ -78,20 +77,20 @@ export function renderBackupSection(state) {
   const dash = state.backupDashboard;
   if (!state.backupUnlocked || !dash) {
     return renderTemplate('backupManagement', {
-      headingTitle: headingTitle({title: t('backups.page.title'), }),
-      manual: manual(false),
-      content: 'deploy/secrets/backup-admin-token',
       warning: state.backupError ? renderTemplate('warning', {backupError: state.backupError, }) : '',
     });
   }
   const {profiles, targets, jobRows, profileRows} = createBackupDashboardViewModel(dash);
   const worker = dash.worker?.online ? renderTemplate('backupStatus') : renderTemplate('backupStatus2');
   return renderTemplate('backupManagement2', {
-    headingTitle: headingTitle({title: t('backups.page.title'), }),
-    zipAndTimezone: t("backups.page.zipAndTimezone", {zone: String((dash.timeZone || 'Europe/Berlin') ?? '')}),
     worker: worker,
     manual: manual(Boolean(dash.passwordConfigured), state.backupManualPhase),
     passwordConfigured: dash.passwordConfigured ? 'muted' : 'warning',
+    passwordDisclosureAttributes: dash.passwordConfigured ? {} : {open: true},
+    passwordDisclosureLabel: dash.passwordConfigured ? t('backups.password.change') : t('backups.password.configure'),
+    newProfileAttributes: dash.passwordConfigured ? {} : {disabled: true},
+    restorePasswordHint: dash.passwordConfigured ? '' : renderTemplate('restorePasswordHint'),
+    scheduleTimezone: t('backups.page.scheduleTimezone', {zone: String(dash.timeZone || 'Europe/Berlin')}),
     encryptionStatus: dash.passwordConfigured ? t("backups.password.encryptionEnabled") : t("backups.password.requiredBeforeBackup"),
     formField: dash.passwordConfigured ? renderTemplate('formField') : '',
     passwordFieldLabel: dash.passwordConfigured ? t("backups.password.new") : t("backups.password.label"),
@@ -131,7 +130,7 @@ export function renderBackupSection(state) {
               summary: last ? `${labelTime(last.startedAt)} (${last.state})` : t("backups.jobs.none"),
             }
           ),
-          runAction: legacy ? '' : renderTemplate('backupRun', {id: p.id, }),
+          runAction: legacy ? '' : renderTemplate('backupRun', {id: p.id, disabledAttributes: dash.passwordConfigured ? {} : {disabled: true}}),
           id: p.id,
           backupRestore: legacy ? renderTemplate('backupRestore', {id: p.id, }) : renderTemplate('backupRestore2', {id: p.id, }),
           restoreProfileId: p.id,
