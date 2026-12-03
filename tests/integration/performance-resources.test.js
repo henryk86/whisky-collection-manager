@@ -47,6 +47,12 @@ test('build assets are immutable, entry point and unversioned files revalidate',
     assert.equal((await fetch(ctx.base + '/.wcm-build-cache/' + blobs[0])).status, 404);
     assert.equal((await fetch(ctx.base + prefix + 'shared/photo-images.js')).status, 200);
     assert.equal((await fetch(ctx.base + prefix + 'public/templates/app.html')).status, 200);
+    const logo = await fetch(ctx.base + prefix + 'public/assets/logo.svg');
+    assert.equal(logo.status, 200);
+    assert.equal(logo.headers.get('content-type'), 'image/svg+xml');
+    assert.match(logo.headers.get('cache-control'), /immutable/);
+    assert.deepEqual(Buffer.from(await logo.arrayBuffer()), fs.readFileSync('public/assets/logo.svg'));
+    assert.equal((await fetch(ctx.base + prefix + 'public/assets/app-icon.svg')).status, 404);
     assert.equal((await fetch(ctx.base + prefix + 'public/images/private.png')).status, 404);
     assert.equal((await fetch(ctx.base + '/build/' + '0'.repeat(64) + '/public/app.js')).status, 404);
     assert.equal((await fetch(ctx.base + '/app.js')).headers.get('cache-control'), 'no-cache');
