@@ -11,6 +11,17 @@
   Bei unklarer PR-Lage laeuft auch die Push-Suite.
 - Auf `develop` wird **keine** Versionsnummer angehoben. `fix` bewirkt Patch,
   `feat` Minor, `!`/`BREAKING CHANGE` Major, wartungsreine Releases Patch.
+  Kleine Korrekturen und bestehende Funktionalität betreffende Fehlerbehebungen
+  verwenden `fix`; eigenständige funktionale Erweiterungen, beispielsweise neue
+  Fachseiten, verwenden `feat`. Reine Dokumentationsänderungen verwenden `docs`.
+- `CHANGELOG.md` wird ausschließlich im Releaseprozess aus den Commits erzeugt.
+  Keine manuell ergänzten `Unreleased`-Abschnitte oder Einträge im Entwicklungs-Patch.
+  Auch die Versionsfelder in Paketdateien, die Versionsüberschriften der READMEs,
+  der release-generierte Teststatus und das unveränderliche Release-Quellmanifest
+  werden bei normaler Entwicklungsarbeit nicht verändert. Eine ausdrücklich
+  beauftragte Reparatur fehlerhafter Metadaten stellt den nachweislich korrekten
+  Zustand wieder her, statt ein neues Release vorzubereiten. Dokumentationsinhalte
+  außerhalb der release-generierten Felder bleiben regulär bearbeitbar.
 - Ein Release beginnt **nur** nach einem manuell freigegebenen GitHub-PR
   `develop -> main` mit **Create a merge commit**. Dependabot-PRs werden
   niemals automatisch von diesem Workflow gemergt.

@@ -56,11 +56,23 @@ Die PR-CI vergleicht frische Aufnahmen des tatsächlichen Zielbranch-Commits und
 
 ## Ablauf für Änderungen
 
-1. Auswirkung auf Daten, GUI, API, Deployment und Dokumentation bewerten.
-2. Tests für das zu ändernde Verhalten ergänzen; Fehler gegen den unveränderten Ausgangsstand nachvollziehen.
-3. `npm run check` und `npm test`; bei UI zusätzlich Browser- und visuelle Regression.
-4. Im gesamten PR nur tatsächlich betroffene Dokumentation aktualisieren; eine Begründung bei Nichtbetroffenheit ist nicht erforderlich.
-5. Fehlende Prüfungen und Risiken bei Bedarf im Review oder in den Testunterlagen festhalten. Die PR-Beschreibung darf leer bleiben; CI-Ergebnisse nicht mit manueller Hardwarefreigabe verwechseln.
+1. Betroffene Daten-, GUI-, API-, Deployment- und Dokumentationsverträge ermitteln. Bei Fehlern den unveränderten Ausgangsstand als Vergleich verwenden und den erwarteten Vertrag festhalten.
+2. Gezielt einen Verhaltenstest ergänzen oder einen vorhandenen Test nutzen, der den Fehler tatsächlich erkennt. Soweit reproduzierbar denselben Test vor und nach dem Fix ausführen. Fehler nicht durch eine bloße Prüfung des neuen Implementierungsdetails oder durch künstliche Sollwerte kaschieren.
+3. Die zutreffenden Formatter ausführen, anschließend `npm run check` und `npm test`; bei UI zusätzlich Browser- und bei Layout visuelle Regression. Reine Dokumentationsänderungen benötigen die statische Prüfung und betroffene Dokumentations-/Release-Tests, nicht lokal die erneute Abnahme einer unveränderten UI. Die CI-Pflichtprüfungen bleiben davon unberührt.
+4. Im gesamten PR nur tatsächlich betroffene aktuelle Dokumentation aktualisieren; keine manuellen Release-Einträge. Den endgültigen Diff und die tatsächlich ausgelieferten Dateien gegen die Basis prüfen. Wurde nach einem Test noch Code oder ein Test geändert, die davon betroffenen Prüfungen am finalen Stand wiederholen.
+5. Ergebnisse in der Abgabe eindeutig ausweisen: Basis und Kandidat, Werkzeug-/Browser-Versionen, Befehle, bestanden/fehlgeschlagen/übersprungen/nicht ausgeführt, Anzahl der Tests und relevante Fehlermeldungen, soweit verfügbar. Teilläufe, Ersatzwerkzeuge und DOM-only-Modus ausdrücklich kennzeichnen; nicht als vollständige CI ausgeben. Die PR-Beschreibung darf leer bleiben; CI-Ergebnisse nicht mit manueller Hardwarefreigabe verwechseln. Keine release-generierten Teststatus-Angaben für lokale Teilläufe überschreiben.
+
+### Fehlgeschlagene Prüfungen richtig behandeln
+
+| Art der Abweichung | Vorgehen |
+|---|---|
+| Fachlicher Fehler oder UI-Regression | Tatsächliches Verhalten mit dem bestehenden Vertrag vergleichen; Ursache im zuständigen Modul korrigieren und die beobachtbare Wirkung testen. |
+| Falscher Test | Beabsichtigten Vertrag und fehlerhafte Annahme der Assertion nachweisen; Test korrigieren, ohne die fachliche Absicherung zu verlieren. |
+| Startup-Budget oder Cache-Vertrag | Tatsächlich geladene Ressourcen und Importgraph analysieren; unnötige Abhängigkeiten bedarfsgerecht laden. Budget/Allowlist nicht allein zur Herstellung eines grünen Laufs erhöhen. Eine fachlich unvermeidbare Budgetänderung gesondert begründen und freigeben lassen. |
+| Browserstart, Runner oder Betriebssystem | Konkrete Fehlermeldung, gepinnte Versionen, Rechte und Laufzeitumgebung prüfen. Die Umgebung gezielt korrigieren; nicht als Ausweg Browser-Jobs, Testfälle, Pflichtchecks oder Sicherheitsmechanismen deaktivieren. |
+| Fehlende Abhängigkeit/Hardware, Zeitlimit oder übersprungener Test | Nicht als bestanden melden. Ursache und betroffenen Umfang benennen; verfügbare Teilprüfungen ausführen, ihre Aussagegrenze offenlegen. Kein pauschales Ignorieren von Fehlern. |
+
+Neue Tests sollen vorhandene Abdeckung sinnvoll erweitern statt große redundante Matrizen anzulegen. Messungen an tatsächlichen DOM-Boxen, Bildpositionen und Ressourcen sind gegenüber bloßen Text-, Klassen- oder CSS-Quellprüfungen vorzuziehen. Tests belegen konkrete Verträge, keine allgemeine Fehlerfreiheit; für eine Projektbewertung gelten die Evidenzregeln im [Bewertungsmaßstab](BEWERTUNGSMASSSTAB.md).
 
 Für Laufzeitmessungen auf dem Raspberry Pi getrennte Testdaten und wiederholte GET-/ETag-Anfragen benutzen; Schreibtests niemals unbeabsichtigt gegen erhaltenswerte Daten ausführen.
 

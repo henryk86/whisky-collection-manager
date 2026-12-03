@@ -89,6 +89,14 @@ Die Browser- und Aufnahmetests sind unabhängig von der visuellen Freigabe.
 Aufnahmefehler, horizontaler Überlauf und Interaktionsfehler lassen sich nicht
 mit einer visuellen Freigabe umgehen.
 
+## Sichtprüfung und Nachweis bei UI-Änderungen
+
+Bei einer optischen Änderung zunächst dieselbe reale Ansicht im Ausgangsstand und im Kandidaten mit vergleichbaren Testdaten, Viewport, Sprache und Theme aufnehmen. Konzepte aus der echten Anwendung rendern; generierte UI-Bilder oder nachträglich retuschierte Screenshots sind kein Abnahmebeleg. Bei langen Seiten die bestehende Full-Page-Erfassung nutzen und den betroffenen Bereich auch in lesbarer Originalgröße prüfen. Lazy-Loading- und Interaktionszustände nicht durch frei erfundene Ersatzinhalte ausblenden.
+
+Zusätzlich zur Pixelprüfung die relevanten Größen messen: tatsächliche Außenhöhen und vertikale Ausrichtung zusammengehöriger Steuerelemente, Abstände und Trennlinien, Überlauf sowie SVG-Geometrie einschließlich Strichstärke, soweit betroffen. Für Symbole die tatsächliche Einbettung in Text/Tags und ihre erkennbare Form im vorgesehenen Maßstab ansehen. Ein bestandener Screenshot- oder Bounding-Box-Test allein bedeutet nicht, dass die Darstellung dem freigegebenen Entwurf entspricht.
+
+Geprüfte Zustände, Screenshots und offene Prüfungen müssen zum endgültigen Kandidaten gehören. Einen lokalen fokussierten Lauf als solchen ausweisen; er ersetzt den vollständigen dynamischen PR-Vergleich nicht. Die konkrete Abnahmematrix ergibt sich aus dem [Designsystem-Entwicklungsleitfaden](DESIGNSYSTEM_ENTWICKLUNG.md). Unbeabsichtigte Änderungen außerhalb des Auftrags beheben statt über eine pauschale visuelle Freigabe zu akzeptieren.
+
 ## Dynamischer PR-Vergleich
 
 `Visual Comparison` läuft bei PRs nach `develop` und `main`. Der Workflow
