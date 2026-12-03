@@ -205,6 +205,18 @@ export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
   // GridHelper lines extend outside rectangular rooms; the actual floor remains
   // bounded.
   all.add(grid);
+
+  /**
+   * Shows the floor and grid for downward or horizontal views only. An upward
+   * orthographic view would otherwise be blocked by the underside of the floor.
+   *
+   * @param {boolean} visible Whether the floor and grid should be rendered.
+   */
+  function setFloorVisible(visible) {
+    floor.visible = visible;
+    grid.visible = visible;
+  }
+
   /**
    * Returns world-space opaque furniture bounds for the current visibility state.
    * Glass doors and bottle geometry must not hide otherwise visible cutouts.
@@ -260,6 +272,7 @@ export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
     roomDepth,
     maxHeight,
     setTheme,
+    setFloorVisible,
     setHighlightedFurniture,
     setFurnitureVisible,
     dispose,
@@ -330,6 +343,21 @@ export function frameWarehouseCamera(
   camera.zoom = Math.max(0.5, Math.min(3, Number(zoom) / 100));
   camera.updateProjectionMatrix();
   return centre;
+}
+
+/**
+ * Configures the interactive orbit, including upward views up to 30 degrees
+ * above the horizontal. The default room framing remains unchanged.
+ *
+ * @param {!import('/vendor/three/addons/controls/OrbitControls.js').OrbitControls} controls Camera controls for the room.
+ */
+export function configureWarehouseOrbit(controls) {
+  controls.enableDamping = false;
+  controls.enableZoom = true;
+  controls.enablePan = true;
+  controls.enableRotate = true;
+  controls.minPolarAngle = 0.15;
+  controls.maxPolarAngle = Math.PI * 2 / 3;
 }
 
 /**
@@ -422,11 +450,7 @@ export async function mountWarehouseThree(
   });
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
   const controls = new OrbitControls(camera, canvas);
-  controls.enableDamping = false;
-  controls.enableZoom = true;
-  controls.enablePan = true;
-  controls.enableRotate = true;
-  controls.minPolarAngle = 0.15; controls.maxPolarAngle = Math.PI * 0.48;
+  configureWarehouseOrbit(controls);
   let cameraZoom = Number(zoom) || 100;
   let textureTimer;
   /**
@@ -434,6 +458,7 @@ export async function mountWarehouseThree(
    */
   function render() {
     cameraZoom = camera.zoom * 100;
+    model.setFloorVisible(camera.position.y >= controls.target.y);
     model.bottleImages.faceCamera(camera);
     renderer.render(model.scene, camera);
   }

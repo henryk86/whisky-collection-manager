@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {WAREHOUSE_CAMERAS, furnitureFootprint, cameraDirection, cameraForFurniture, warehouse3DGeometry, shelfIdAtHeight} from '../../public/js/domain/warehouse-3d-model.js';
 import {createWarehouseView} from '../../public/js/views/warehouse.js';
-import {warehouseCameraHalfHeight} from '../../public/js/ui/warehouse-three-scene.js';
+import {configureWarehouseOrbit, warehouseCameraHalfHeight} from '../../public/js/ui/warehouse-three-scene.js';
 
 const room = {
   id: 'room', name: 'Zimmer', width: 5, height: 4, furniture: [
@@ -492,6 +492,14 @@ test(
     assert.ok(preview.scene.children[0].children.every(node => !(node instanceof InstancedMesh)));
     assert.equal(model().objects.find(item => item.id === 'rack').parts.filter(part => part.role === 'bottle').length, 1);
     preview.dispose();
+    const [floor, grid] = scene.scene.children[0].children.slice(-2);
+    scene.setFloorVisible(false);
+    assert.equal(floor.visible, false, 'upward views are not blocked by the floor');
+    assert.equal(grid.visible, false);
+    assert.ok(meshes('rack').every(mesh => mesh.visible), 'furniture remains visible');
+    scene.setFloorVisible(true);
+    assert.equal(floor.visible, true);
+    assert.equal(grid.visible, true);
     scene.dispose();
   }
 );
@@ -546,3 +554,16 @@ test(
     assert.equal(shelfIdAtHeight(blocked, 2.8), 'usable');
   }
 );
+
+
+test('interactive room orbit supports horizontal and upward views without changing zoom or pan', () => {
+  const controls = {};
+  configureWarehouseOrbit(controls);
+  assert.equal(controls.enableZoom, true);
+  assert.equal(controls.enablePan, true);
+  assert.equal(controls.enableRotate, true);
+  assert.equal(controls.enableDamping, false);
+  assert.equal(controls.minPolarAngle, 0.15);
+  assert.ok(controls.maxPolarAngle > Math.PI / 2);
+  assert.equal(controls.maxPolarAngle, Math.PI * 2 / 3);
+});
