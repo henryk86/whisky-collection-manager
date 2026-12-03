@@ -24,7 +24,7 @@ const PALETTE = {
  * @param {*} THREE Loaded Three.js module providing scene, mesh and material constructors.
  * @param {*} room Room model containing dimensions and furniture.
  * @param {!Object} warehouse Warehouse model being processed.
- * @param {!Object=} options Optional configuration for the operation.
+ * @param {!Object=} options Optional configuration; includeBottles=false builds furniture-only previews.
  * @return {!Object} Scene, furniture meshes, room bounds and material, visibility and cleanup operations.
  */
 export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
@@ -34,7 +34,8 @@ export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
   scene.background = new THREE.Color(c.background);
   const all = new THREE.Group();
   scene.add(all);
-  const {objects, roomWidth, roomDepth, maxHeight} = warehouse3DGeometry(room, warehouse, options.isolatedId);
+  const geometryWarehouse = options.includeBottles === false ? {} : warehouse;
+  const {objects, roomWidth, roomDepth, maxHeight} = warehouse3DGeometry(room, geometryWarehouse, options.isolatedId);
   const selectables = [];
   const bottleImages = createWarehouseBottleImages(THREE, options.renderPreferences);
   const materials = new Map();

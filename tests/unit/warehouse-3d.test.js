@@ -483,6 +483,15 @@ test(
     scene.setFurnitureVisible('rack', true);
     assert.equal(instances[0].count, 2);
     assert.equal(scene.setFurnitureVisible('invalid-id', true), false);
+    const preview = buildWarehouseThreeScene(THREE, room, warehouse, {includeBottles: false});
+    const occupied = model();
+    assert.deepEqual(preview.objects, occupied.objects.map(item => ({
+      ...item, parts: item.parts.filter(part => part.role !== 'bottle'),
+    })), 'overview previews preserve furniture geometry but omit all bottles');
+    assert.ok(preview.selectables.every(mesh => mesh.userData.role !== 'bottle'));
+    assert.ok(preview.scene.children[0].children.every(node => !(node instanceof InstancedMesh)));
+    assert.equal(model().objects.find(item => item.id === 'rack').parts.filter(part => part.role === 'bottle').length, 1);
+    preview.dispose();
     scene.dispose();
   }
 );

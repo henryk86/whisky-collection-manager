@@ -9,7 +9,7 @@ const PREVIEW_HEIGHT = 210;
 const snapshots = new WeakMap();
 
 /**
- * Create small, static images of the real 3D scene for visible overview cards.
+ * Create small, static furniture-only images of the 3D scene for visible overview cards.
  * A single temporary WebGL context renders the queued cards one at a time. No
  * OrbitControls, pointer handlers or permanent WebGL canvases are created.
  *
@@ -124,7 +124,7 @@ export function mountWarehouseRoomPreviews({rooms, warehouse}) {
         }
         let model;
         try {
-          model = buildWarehouseThreeScene(THREE, room, warehouse, {theme: activeTheme});
+          model = buildWarehouseThreeScene(THREE, room, warehouse, {theme: activeTheme, includeBottles: false});
           const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
           frameWarehouseCamera(THREE, camera, model.roomWidth, model.roomDepth,
             model.maxHeight, 'nw', PREVIEW_WIDTH / PREVIEW_HEIGHT);
