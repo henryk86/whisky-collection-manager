@@ -30,7 +30,7 @@ function fixture() {
   return {THREE, requests, mesh, texture};
 }
 
-test('warehouse projection retains the existing cover and selects only a selected cutout with its active adjustment', () => {
+test('warehouse projection retains the existing cover and prioritizes selected and retained cutouts over transparent image candidates', () => {
   const original = {path: 'images/a/original.jpg'};
   const cutout = {path: 'images/a/second.jpg', cutout: {selected: true, path: 'images/a/cutout.png',
     adjustment: {sourcePath: 'images/a/cutout.png', path: 'images/a/adjusted.png'}}};
@@ -38,11 +38,20 @@ test('warehouse projection retains the existing cover and selects only a selecte
     {id: 'a', photos: [original, cutout]},
     {id: 'b', photos: [{...cutout, cutout: {...cutout.cutout, selected: false}}]},
     {id: 'c', photos: []},
+    {id: 'd', photos: [{path: 'images/d/opaque.jpg'}, {path: 'images/d/image.png'}, {path: 'images/d/image.webp'}]},
   ]}]});
   assert.equal(bottles[0].photoPath, original.path);
-  assert.equal(bottles[0].cutoutPhotoPath, cutout.cutout.adjustment.path);
-  assert.equal(bottles[1].cutoutPhotoPath, null);
-  assert.equal(bottles[2].cutoutPhotoPath, null);
+  assert.deepEqual(bottles[0].cutoutPhotoCandidates, [
+    {path: cutout.cutout.adjustment.path, requireAlpha: false},
+    {path: cutout.cutout.path, requireAlpha: false},
+  ]);
+  assert.deepEqual(bottles[1].cutoutPhotoCandidates, bottles[0].cutoutPhotoCandidates);
+  assert.equal(bottles[1].photoPath, cutout.path);
+  assert.deepEqual(bottles[2].cutoutPhotoCandidates, []);
+  assert.deepEqual(bottles[3].cutoutPhotoCandidates, [
+    {path: 'images/d/image.png', requireAlpha: true},
+    {path: 'images/d/image.webp', requireAlpha: true},
+  ]);
 });
 
 test('assigned bottles occupy several bounded rows in rotated open and glass compartments, never behind opaque fronts', () => {
@@ -166,4 +175,70 @@ test('texture queue bounds the number of unique requests and pending loads', asy
   assert.equal(requests.length, 48);
   model.dispose();
   assert.ok(images.every(image => image.disposed === 1));
+});
+
+
+test('missing cutouts fall through to transparent images but opaque photos stay as geometry', async () => {
+  const {THREE, requests, mesh, texture} = fixture();
+  const model = createWarehouseBottleImages(THREE);
+  const originalDocument = globalThis.document;
+  globalThis.document = {
+    createElement() {
+      let image;
+      return {width: 0, height: 0, getContext() {
+        return {
+          drawImage(source) {image = source;},
+          getImageData(_x, _y, width, height) {
+            const data = new Uint8ClampedArray(width * height * 4).fill(255);
+            if (image.transparent) for (let i = 3; i < data.length / 2; i += 4) data[i] = 0;
+            return {data};
+          },
+        };
+      }};
+    },
+  };
+  try {
+    const first = mesh(), second = mesh();
+    const missing = {path: 'images/a/missing.png', requireAlpha: false};
+    const opaque = {path: 'images/a/opaque.png', requireAlpha: true};
+    const transparent = {path: 'images/a/transparent.png', requireAlpha: true};
+    model.register(first, {...part(), cutoutPhotoCandidates: [missing, opaque, transparent]});
+    model.register(second, {...part(), cutoutPhotoCandidates: [opaque]});
+    model.loadVisible(() => {});
+    assert.equal(requests.length, 2);
+    requests[0].reject(new Error('missing'));
+    const opaqueTexture = texture();
+    requests[1].resolve(opaqueTexture);
+    await tick();
+    assert.equal(opaqueTexture.disposed, 1);
+    assert.equal(requests.length, 3);
+    assert.equal(requests[2].url, '/images/a/transparent.png?variant=thumb');
+    const cutout = texture();
+    cutout.image.transparent = true;
+    requests[2].resolve(cutout);
+    await tick();
+    assert.equal(model.hasImage(first), true);
+    assert.equal(model.hasImage(second), false);
+  } finally {
+    model.dispose();
+    if (originalDocument === undefined) delete globalThis.document;
+    else globalThis.document = originalDocument;
+  }
+});
+
+test('all twelve available images load rather than stopping after the first two requests', async () => {
+  const {THREE, requests, mesh, texture} = fixture();
+  const model = createWarehouseBottleImages(THREE);
+  const meshes = Array.from({length: 12}, () => mesh());
+  for (const [i, bottle] of meshes.entries()) model.register(bottle, {
+    ...part(), cutoutPhotoCandidates: [{path: `images/${i}/cutout.png`, requireAlpha: false}],
+  });
+  model.loadVisible(() => {});
+  for (let i = 0; i < 12; i++) {
+    requests[i].resolve(texture());
+    await tick();
+  }
+  assert.equal(requests.length, 12);
+  assert.ok(meshes.every(bottle => model.hasImage(bottle)));
+  model.dispose();
 });

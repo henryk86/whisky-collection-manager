@@ -25,21 +25,29 @@ export function warehouseBottleGeometry(THREE, size) {
 /**
  * Shrinks the decoded thumbnail before upload, preserving alpha and aspect ratio.
  * @param {*} texture Texture returned by the local image loader.
+ * @param {boolean} requireAlpha Whether the image must prove that it has a transparent background.
  * @return {?number} Image aspect ratio, or null if the image cannot be used.
  */
-function prepareTexture(texture) {
+function prepareTexture(texture, requireAlpha) {
   const image = texture.image;
   const width = Number(image?.naturalWidth || image?.width);
   const height = Number(image?.naturalHeight || image?.height);
   if (!(width > 0 && height > 0)) return null;
   const scale = Math.min(1, MAX_TEXTURE_SIDE / Math.max(width, height));
-  if (scale < 1) {
+  if (scale < 1 || requireAlpha) {
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(width * scale));
     canvas.height = Math.max(1, Math.round(height * scale));
     const context = canvas.getContext('2d');
     if (!context) return null;
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    if (requireAlpha) {
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      // Reject opaque rectangular photos and insignificant isolated alpha pixels.
+      let transparent = 0;
+      for (let i = 3; i < pixels.length; i += 4) if (pixels[i] < 128) transparent++;
+      if (transparent < canvas.width * canvas.height * 0.01) return null;
+    }
     texture.image = canvas;
     texture.needsUpdate = true;
   }
@@ -53,8 +61,8 @@ function prepareTexture(texture) {
  * @return {!Object} Registration, loading, orientation and cleanup operations.
  */
 export function createWarehouseBottleImages(THREE) {
-  const entries = new Map();
-  const attempted = new Set();
+  const entries = [];
+  const attempts = new Map();
   const resources = [];
   const pictured = new Set();
   let pending = 0;
@@ -62,15 +70,15 @@ export function createWarehouseBottleImages(THREE) {
   let onChange = null;
 
   /**
-   * Registers a bottle whose explicitly selected cutout is a local photo.
+   * Registers ordered local photo candidates for a bottle.
    * @param {*} mesh Bottle mesh owned by the room scene.
    * @param {*} part Physical slot descriptor with cutout metadata.
    */
   function register(mesh, part) {
-    const path = part.cutoutPhotoPath;
-    if (typeof path !== 'string' || !path.startsWith('images/')) return;
-    if (!entries.has(path)) entries.set(path, []);
-    entries.get(path).push({mesh, part});
+    const candidates = (part.cutoutPhotoCandidates?.length ? part.cutoutPhotoCandidates :
+      [{path: part.cutoutPhotoPath, requireAlpha: false}]).filter(candidate =>
+      typeof candidate.path === 'string' && candidate.path.startsWith('images/'));
+    if (candidates.length) entries.push({mesh, part, candidates});
   }
 
   /**
@@ -92,16 +100,17 @@ export function createWarehouseBottleImages(THREE) {
   }
 
   /**
-   * Loads and shares one image among all matching bottles in the current scene.
-   * @param {string} path Stored relative cutout path.
+   * Loads one candidate into the room cache; failed candidates permit later alternatives.
+   * @param {{path: string, requireAlpha: boolean}} candidate Local image and transparency requirement.
+   * @param {string} key Cache identity including the transparency requirement.
    * @return {!Promise<void>} Completion of the optional texture request.
    */
-  async function load(path) {
+  async function load(candidate, key) {
     let texture;
     try {
-      texture = await new THREE.TextureLoader().loadAsync(displayImageUrl(path, 'thumb'));
+      texture = await new THREE.TextureLoader().loadAsync(displayImageUrl(candidate.path, 'thumb'));
       if (disposed) return;
-      const aspect = prepareTexture(texture);
+      const aspect = prepareTexture(texture, candidate.requireAlpha);
       if (!aspect) return;
       texture.colorSpace = THREE.SRGBColorSpace;
       const material = new THREE.MeshBasicMaterial({
@@ -109,27 +118,42 @@ export function createWarehouseBottleImages(THREE) {
       });
       resources.push({texture, material});
       texture = null; // Ownership transferred to the scene cache.
-      for (const {mesh, part} of entries.get(path)) apply(mesh, part, material, aspect);
-      onChange?.();
+      attempts.set(key, {material, aspect});
     } catch {
       // A missing thumbnail or failed decoder must not prevent room navigation.
     } finally {
       texture?.dispose();
+      if (!disposed && attempts.get(key) === 'pending') attempts.set(key, null);
       pending--;
       pump();
     }
   }
 
-  /** Starts a bounded number of requests for currently visible furniture. */
+  /** Resolves visible bottles in candidate order and limits requests and cached textures. */
   function pump() {
     if (disposed || !onChange) return;
-    for (const [path, candidates] of entries) {
-      if (pending >= MAX_PENDING || attempted.size >= MAX_TEXTURES) break;
-      if (attempted.has(path) || !candidates.some(({mesh}) => mesh.visible)) continue;
-      attempted.add(path);
-      pending++;
-      void load(path);
+    let changed = false;
+    for (const {mesh, part, candidates} of entries) {
+      if (!mesh.visible || pictured.has(mesh)) continue;
+      for (const candidate of candidates) {
+        const key = `${candidate.requireAlpha ? 'alpha' : 'cutout'}:${candidate.path}`;
+        if (attempts.has(key)) {
+          const result = attempts.get(key);
+          if (result === null) continue;
+          if (result !== 'pending') {
+            apply(mesh, part, result.material, result.aspect);
+            changed = true;
+          }
+          break;
+        }
+        if (pending >= MAX_PENDING || attempts.size >= MAX_TEXTURES) break;
+        attempts.set(key, 'pending');
+        pending++;
+        void load(candidate, key);
+        break;
+      }
     }
+    if (changed) onChange?.();
   }
 
   return {
@@ -168,9 +192,9 @@ export function createWarehouseBottleImages(THREE) {
         texture.dispose();
       }
       resources.length = 0;
-      entries.clear();
+      entries.length = 0;
       pictured.clear();
-      attempted.clear();
+      attempts.clear();
     },
   };
 }

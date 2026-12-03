@@ -241,6 +241,7 @@ export function warehouse3DGeometry(room, warehouse, isolatedId = null) {
             z + sideZ * along + frontZ * forward],
           size: [bottleWidth, bottleHeight, bottleWidth],
           style: 'bottle', role: 'bottle', bottleId: bottle.id,
+          cutoutPhotoCandidates: bottle.cutoutPhotoCandidates || [],
           cutoutPhotoPath: bottle.cutoutPhotoPath || null,
         });
       }

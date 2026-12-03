@@ -4,6 +4,32 @@
 import {displayPhotoPath} from './photo-images.js';
 import {displayedTastingRating} from './tasting-records.js';
 /**
+ * Lists stored cutouts first, including retained inactive derivatives, then
+ * local images which may already have a transparent background. No photo is edited.
+ * @param {import('./types.js').Photo[]|undefined} photos Photos of this physical bottle.
+ * @return {{path: string, requireAlpha: boolean}[]} Ordered, deduplicated texture candidates.
+ */
+function warehousePhotoCandidates(photos) {
+  const candidates = new Map();
+  for (const selected of [true, false]) for (const photo of photos || []) {
+    if (!photo.cutout?.path || photo.cutout.selected !== selected) continue;
+    const path = displayPhotoPath({...photo, cutout: {...photo.cutout, selected: true}});
+    for (const source of [path, photo.cutout.path]) {
+      if (source.startsWith('images/')) candidates.set(source, {path: source, requireAlpha: false});
+    }
+  }
+  for (const photo of photos || []) {
+    const original = {...photo, cutout: photo.cutout && {...photo.cutout, selected: false}};
+    for (const path of [displayPhotoPath(original), photo.path]) {
+      if (path?.startsWith('images/') && /\.(png|webp)$/i.test(path) && !candidates.has(path)) {
+        candidates.set(path, {path, requireAlpha: true});
+      }
+    }
+  }
+  return [...candidates.values()];
+}
+
+/**
  * Computes warehouse bottle entries from the current collection state.
  * projection.
  *
@@ -34,7 +60,7 @@ export function projectedWarehouseBottles(collection) {
       comment: bottle.comment ?? null,
       volumeMl: bottle.volumeMl ?? bottling.volumeMl ?? null,
       photoPath: displayPhotoPath(bottle.photos?.find(entry => typeof entry?.path === 'string' && entry.path)) || null,
-      cutoutPhotoPath: displayPhotoPath(bottle.photos?.find(entry => entry?.cutout?.selected && entry.cutout.path)) || null,
+      cutoutPhotoCandidates: warehousePhotoCandidates(bottle.photos),
     }));
   });
 }
