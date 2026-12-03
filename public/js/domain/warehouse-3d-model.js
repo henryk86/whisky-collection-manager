@@ -110,10 +110,12 @@ export function shelfIdAtHeight(furniture, height) {
 export function warehouse3DGeometry(room, warehouse, isolatedId = null) {
   const objects = [];
   const assignments = warehouse.assignments || {};
-  const bottles = new Set((warehouse.bottles || []).map(b => b.id));
-  const count = new Map();
-  for (const [bottleId, shelfId] of Object.entries(assignments)) if (bottles.has(bottleId)) {
-    count.set(shelfId, (count.get(shelfId) || 0) + 1);
+  const byShelf = new Map();
+  for (const bottle of warehouse.bottles || []) {
+    const shelfId = assignments[bottle.id];
+    if (!shelfId) continue;
+    if (!byShelf.has(shelfId)) byShelf.set(shelfId, []);
+    byShelf.get(shelfId).push(bottle);
   }
   for (const item of room.furniture || []) {
     if (isolatedId && isolatedId !== item.id) continue;
@@ -206,6 +208,45 @@ export function warehouse3DGeometry(room, warehouse, isolatedId = null) {
         role
       );
     };
+
+    /**
+     * Places actual assigned bottles in bounded rows inside an accessible bay.
+     * Dimensions are illustrative because physical bottle measurements are not stored.
+     * @param {*} shelf Stored compartment.
+     * @param {number} bottom Compartment bottom in metres.
+     * @param {number} span Compartment height in metres.
+     */
+    function addBottles(shelf, bottom, span) {
+      if (shelf.capacity === 0) return;
+      const entries = byShelf.get(shelf.id) || [];
+      const innerWidth = Number(item.width) - 2 * Math.max(t, upright);
+      const innerDepth = Number(item.depth) - 2 * Math.max(t, upright);
+      const clearance = span - 2 * t;
+      if (!entries.length || Math.min(innerWidth, innerDepth, clearance) < 0.035) return;
+      const columns = Math.max(1, Math.floor(innerWidth / 0.15));
+      const rows = Math.max(1, Math.floor(innerDepth / 0.15));
+      const amount = Math.min(entries.length, columns * rows);
+      const pitch = Math.min(0.15, innerWidth / columns, innerDepth / rows);
+      for (let j = 0; j < amount; j++) {
+        const bottle = entries[j];
+        const row = Math.floor(j / columns);
+        const rowCount = Math.min(columns, amount - row * columns);
+        const along = (j % columns - (rowCount - 1) / 2) * pitch;
+        const forward = innerDepth / 2 - (row + 0.5) * pitch;
+        const small = bottle.volumeType === 'sample' || (bottle.volumeMl > 0 && bottle.volumeMl <= 100);
+        const bottleHeight = Math.min(clearance, small ? 0.115 : 0.26);
+        const bottleWidth = Math.min(pitch * 0.92, bottleHeight * 0.67);
+        result.parts.push({
+          center: [x + sideX * along + frontX * forward, bottom + t + bottleHeight / 2,
+            z + sideZ * along + frontZ * forward],
+          size: [bottleWidth, bottleHeight, bottleWidth],
+          style: 'bottle', role: 'bottle', bottleId: bottle.id,
+          cutoutPhotoCandidates: bottle.cutoutPhotoCandidates || [],
+          cutoutPhotoPath: bottle.cutoutPhotoPath || null,
+        });
+      }
+    }
+
     // A mixed unit uses one physical compartment per stored shelf.
     // They are ordered BOTTOM to TOP, and may independently have open,
     // wooden-door, glass-door or drawer fronts. Never paint a solid cabinet
@@ -268,23 +309,7 @@ export function warehouse3DGeometry(room, warehouse, isolatedId = null) {
         const front = range?.front || level.front;
         const span = level.height;
         if (!range) makeFront(front, level.bottom, level.top, level.shelf.doorLeaves, level.shelf.glassFrame);
-        const amount = Math.min(4, count.get(level.shelf.id) || 0);
-        if (front === 'open' || front === 'glass') {
-          const bottleHeight = limit(span * 0.55, 0.035, 0.22);
-          for (let j = 0; j < amount; j++) {
-            const along = ((j + 1) / (amount + 1) - 0.5) * Number(item.width) * 0.72;
-            box(
-              x + sideX * along,
-              level.bottom + t + bottleHeight / 2,
-              z + sideZ * along,
-              Math.min(0.09, width / 10),
-              bottleHeight,
-              Math.min(0.08, depth / 5),
-              'bottle',
-              'bottle'
-            );
-          }
-        }
+        if (front === 'open' || front === 'glass') addBottles(level.shelf, level.bottom, span);
       }
       // A wall-mounted mixed unit has physical boards without floor legs.
       if (item.type === 'haengeregal') for (const side of [-1, 1]) {
@@ -360,16 +385,8 @@ export function warehouse3DGeometry(room, warehouse, isolatedId = null) {
     // Legacy shelves retain their original equal-height bottle placement.
     if (!individual && ['regal', 'vitrine', 'haengeregal'].includes(item.type)) {
       shelves.forEach((shelf, i) => {
-        const amount = Math.min(4, count.get(shelf.id) || 0);
         const bayHeight = height / bayCount;
-        const bottleHeight = limit(bayHeight * 0.65, 0.055, 0.22);
-        for (let j = 0; j < amount; j++) {
-          const along = ((j + 1) / (amount + 1) - 0.5) * Number(item.width) * 0.8;
-          const px = x + sideX * along;
-          const py = base + bayHeight * i + t + bottleHeight / 2;
-          const pz = z + sideZ * along;
-          box(px, py, pz, Math.min(0.09, width / 10), bottleHeight, Math.min(0.08, depth / 5), 'bottle', 'bottle');
-        }
+        addBottles(shelf, base + bayHeight * i, bayHeight);
       });
     }
     objects.push(result);

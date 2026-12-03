@@ -1152,6 +1152,58 @@ test(
       if (await canvas.count()) {
         const size = await canvas.evaluate(el => ({width: el.width, height: el.height}));
         assert.ok(size.width > 10 && size.height > 10, 'live WebGL canvas has real dimensions');
+        const free = viewport.locator('button[data-camera-mode="free"]');
+        const orbit = viewport.locator('button[data-camera-mode="orbit"]');
+        const originalCanvas = await canvas.elementHandle();
+        const originalViewport = await viewport.elementHandle();
+        const cabinetButton = page.locator(`.warehouse-bulk-open[data-id="${baseFurniture.data.id}"]`);
+        const upperButton = page.locator(`.warehouse-bulk-open[data-id="${upper.data.id}"]`);
+        await cabinetButton.click();
+        assert.equal(await cabinetButton.getAttribute('aria-current'), 'true');
+        assert.equal(await page.locator('.warehouse-plan-focus-info strong').innerText(), 'Unterschrank');
+        assert.equal(await canvas.evaluate((el, original) => el === original, originalCanvas), true, 'selecting furniture must preserve WebGL context');
+        await free.click();
+        await upperButton.click();
+        assert.equal(await upperButton.getAttribute('aria-current'), 'true');
+        assert.equal(await cabinetButton.getAttribute('aria-current'), null);
+        assert.equal(await page.locator('.warehouse-plan-focus-info strong').innerText(), 'Hängeregal');
+        assert.equal(await canvas.evaluate((el, original) => el === original, originalCanvas), true);
+        assert.equal(await viewport.evaluate((el, original) => el === original, originalViewport), true);
+        assert.equal(await canvas.getAttribute('data-camera-mode'), 'free');
+        await originalCanvas.dispose();
+        await originalViewport.dispose();
+        const fullscreen = viewport.locator('[data-camera-fullscreen]');
+        const ordinary = await canvas.boundingBox();
+        // Force the fallback, as on mobile browsers without element fullscreen.
+        await page.evaluate(() => Object.defineProperty(document, 'fullscreenEnabled', {configurable: true, value: false}));
+        await fullscreen.click();
+        assert.equal(await fullscreen.getAttribute('aria-pressed'), 'true');
+        await page.waitForFunction(() => {
+          const box = document.querySelector('.warehouse-three-canvas').getBoundingClientRect();
+          return box.width >= window.innerWidth - 1 && box.height >= window.innerHeight - 1;
+        });
+        assert.ok((await canvas.boundingBox()).height > ordinary.height);
+        assert.equal(await canvas.getAttribute('data-camera-mode'), 'free');
+        assert.equal(await viewport.locator('.warehouse-free-movement').isVisible(), true);
+        await page.keyboard.press('Escape');
+        assert.equal(await fullscreen.getAttribute('aria-pressed'), 'false');
+        assert.equal(await canvas.getAttribute('data-camera-mode'), 'free');
+        await fullscreen.click();
+        await fullscreen.click();
+        assert.equal(await fullscreen.getAttribute('aria-pressed'), 'false');
+        await page.evaluate(() => {delete document.fullscreenEnabled;});
+        await canvas.focus();
+        assert.equal(await canvas.getAttribute('data-camera-mode'), 'free');
+        assert.equal(await free.getAttribute('aria-pressed'), 'true');
+        assert.equal(await viewport.locator('.warehouse-free-movement').isVisible(), true);
+        await page.keyboard.down('w');
+        await page.keyboard.up('w');
+        await orbit.click();
+        assert.equal(await canvas.getAttribute('data-camera-mode'), 'orbit');
+        assert.equal(await viewport.locator('.warehouse-free-movement').isVisible(), false);
+        await free.click();
+        await viewport.locator('[data-camera-reset]').click();
+        assert.equal(await canvas.getAttribute('data-camera-mode'), 'orbit');
       } else {
         assert.match(await viewport.textContent(), /nicht verfügbar/);
       }

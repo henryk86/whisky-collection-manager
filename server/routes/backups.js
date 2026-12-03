@@ -1,5 +1,6 @@
 import * as backups from '../services/backups.js';
 import * as exports from '../services/exports.js';
+import {startManualBackup, manualBackupStatus, downloadManualBackup} from '../services/manual-backup.js';
 
 /**
  * Backup profiles, job scheduling, archive downloads and the separately authenticated worker endpoint.
@@ -113,6 +114,46 @@ export const backupsRoutes = [
      * @return {ReturnType<typeof backups.createSourceSnapshot>} Snapshot descriptor.
      */
     run: ([id], _body, req) => backups.createSourceSnapshot(req, id),
+  },
+  {
+    method: 'POST',
+    path: /^\/api\/export\/zip\/jobs$/,
+    status: 202,
+    skipBody: true,
+    /**
+     * Starts manual backup preparation.
+     * @param {string[]} _args Unused captures.
+     * @param {*} _body Unused body.
+     * @param {import('node:http').IncomingMessage} req Administrator request.
+     * @return {ReturnType<typeof startManualBackup>} Job status.
+     */
+    run: (_args, _body, req) => startManualBackup(req),
+  },
+  {
+    method: 'GET',
+    path: /^\/api\/export\/zip\/jobs\/([\w-]+)$/,
+    /**
+     * Polls manual backup preparation.
+     * @param {string[]} args Job identifier capture.
+     * @param {*} _body Unused body.
+     * @param {import('node:http').IncomingMessage} req Administrator request.
+     * @return {ReturnType<typeof manualBackupStatus>} Job status.
+     */
+    run: ([id], _body, req) => manualBackupStatus(req, id),
+  },
+  {
+    method: 'GET',
+    path: /^\/api\/export\/zip\/jobs\/([\w-]+)\/download$/,
+    streamDownload: true,
+    /**
+     * Downloads a verified manual backup once.
+     * @param {string[]} args Job identifier capture.
+     * @param {*} _body Unused body.
+     * @param {import('node:http').IncomingMessage} req Administrator request.
+     * @param {import('node:http').ServerResponse} response Download response.
+     * @return {Promise<void>} Completed transfer.
+     */
+    run: ([id], _body, req, response) => downloadManualBackup(req, id, response),
   },
   {
     method: 'GET',

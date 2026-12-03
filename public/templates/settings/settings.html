@@ -59,6 +59,17 @@
   <p id="photo-display-max-side-hint" class="hint">{{t:settings.photoAutomation.displayMaxSideHint}}</p>
   <button type="submit" class="btn primary">{{t:common.actions.save}}</button>
 </form>
+<div class="panel section collection-settings">
+  {{content:warehouseRenderHeading}}
+  <p class="hint">{{t:settings.warehouseRendering.hint}}</p>
+  <label class="form-field" for="warehouse-texture-limit">{{t:settings.warehouseRendering.limit}}
+    <select id="warehouse-texture-limit">{{content:textureLimits}}</select>
+  </label>
+  <label class="form-field" for="warehouse-texture-side">{{t:settings.warehouseRendering.side}}
+    <select id="warehouse-texture-side">{{content:textureSides}}</select>
+  </label>
+  {{content:warehouseDynamic}}
+</div>
 
 <!-- /wcm-template -->
 

@@ -178,7 +178,66 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseThreeViewport -->
-<div class="warehouse-three-viewport" role="region" aria-label="{{t:warehouse.view.interactive3d}}">{{t:warehouse.view.loading3d}}</div>
+<div class="warehouse-three-viewport" role="region" aria-label="{{t:warehouse.view.interactive3d}}">
+  <span>{{t:warehouse.view.loading3d}}</span>
+  <div class="warehouse-camera-overlay" hidden>
+    <div class="warehouse-camera-mode ds-segmented-control" role="group" aria-label="{{t:warehouse.view.cameraMode}}">
+      <button type="button" data-camera-mode="orbit" aria-pressed="true">{{t:warehouse.view.cameraOrbit}}</button>
+      <button type="button" data-camera-mode="free" aria-pressed="false">{{t:warehouse.view.cameraFree}}</button>
+    </div>
+    <div class="warehouse-camera-actions">
+      <button type="button" class="btn" data-camera-reset>{{t:warehouse.view.cameraReset}}</button>
+      <button
+        type="button"
+        class="btn"
+        data-camera-fullscreen
+        aria-pressed="false"
+        aria-label="{{t:warehouse.view.fullscreen}}"
+        title="{{t:warehouse.view.fullscreen}}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="warehouse-fullscreen-enter" d="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path class="warehouse-fullscreen-exit" d="M3 8h5V3M21 8h-5V3M16 21v-5h5M8 21v-5H3"/></svg></button>
+    </div>
+  </div>
+  <div
+    class="warehouse-free-movement"
+    hidden
+    role="group"
+    aria-label="{{t:warehouse.view.cameraMovement}}">
+    <div class="warehouse-free-direction">
+      <button
+        type="button"
+        class="btn"
+        data-camera-move="forward"
+        aria-label="{{t:warehouse.view.cameraForward}}">↑</button>
+      <button
+        type="button"
+        class="btn"
+        data-camera-move="left"
+        aria-label="{{t:warehouse.view.cameraLeft}}">←</button>
+      <button
+        type="button"
+        class="btn"
+        data-camera-move="back"
+        aria-label="{{t:warehouse.view.cameraBack}}">↓</button>
+      <button
+        type="button"
+        class="btn"
+        data-camera-move="right"
+        aria-label="{{t:warehouse.view.cameraRight}}">→</button>
+    </div>
+    <div class="warehouse-free-height">
+      <button
+        type="button"
+        class="btn"
+        data-camera-move="up"
+        aria-label="{{t:warehouse.view.cameraUp}}">{{t:warehouse.view.cameraUp}}</button>
+      <button
+        type="button"
+        class="btn"
+        data-camera-move="down"
+        aria-label="{{t:warehouse.view.cameraDown}}">{{t:warehouse.view.cameraDown}}</button>
+    </div>
+    <span class="warehouse-free-hint">{{t:warehouse.view.cameraFreeHint}}</span>
+  </div>
+</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehousePlanWorkspace -->
@@ -200,10 +259,13 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseSectionBoundary -->
-<div class="warehouse-section-boundary{{attr:furniture}}">{{content:warehousePlanFocusInfo}}
-  <div class="actions">{{content:warehouseFurnitureManage}}
-    <button type="button" class="btn primary" data-act="warehouse-open-shelves">{{t:warehouse.navigation.shelves}}</button>
-  </div>
+<div class="warehouse-section-boundary{{attr:furniture}}">{{content:focusContent}}</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:warehouseSectionBoundaryContent -->
+{{content:warehousePlanFocusInfo}}
+<div class="actions">{{content:warehouseFurnitureManage}}
+  <button type="button" class="btn primary" data-act="warehouse-open-shelves">{{t:warehouse.navigation.shelves}}</button>
 </div>
 <!-- /wcm-template -->
 

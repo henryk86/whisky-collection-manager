@@ -127,6 +127,43 @@ test(
   }
 );
 
+test('manual download job returns promptly, requires the backup key, and streams a verified archive once', async () => {
+  const ctx = await fixture();
+  try {
+    const endpoint = '/api/export/zip/jobs';
+    assert.equal((await request(ctx.base, endpoint, 'POST', null, 'wrong')).status, 401);
+    const job = await request(ctx.base, endpoint, 'POST');
+    assert.equal(job.status, 202);
+    assert.equal(job.data.state, 'preparing');
+    const statusPath = `${endpoint}/${job.data.id}`;
+    assert.equal((await request(ctx.base, statusPath, 'GET', null, 'wrong')).status, 401);
+    assert.equal((await request(ctx.base, endpoint, 'POST')).status, 409);
+    let status;
+    const deadline = Date.now() + 15000;
+    do {
+      status = await request(ctx.base, statusPath);
+      assert.equal(status.status, 200);
+      if (status.data.state === 'ready') break;
+      await new Promise(resolve => setTimeout(resolve, 50));
+    } while (Date.now() < deadline);
+    assert.equal(status.data.state, 'ready');
+    assert.equal((await fetch(ctx.base + statusPath + '/download')).status, 401);
+    const result = await fetch(ctx.base + statusPath + '/download', {headers: {'X-Backup-Admin-Token': token}});
+    assert.equal(result.status, 200);
+    const archive = path.join(ctx.control, 'manual-download.zip');
+    fs.writeFileSync(archive, Buffer.from(await result.arrayBuffer()));
+    const {inspectReadableZip} = await import('../../shared/backup-zip.js');
+    assert.equal(inspectReadableZip(archive, null, zipPass).encrypted, true);
+    const cleanupDeadline = Date.now() + 2000;
+    do {
+      status = await request(ctx.base, statusPath);
+      if (status.status === 404) break;
+      await new Promise(resolve => setTimeout(resolve, 10));
+    } while (Date.now() < cleanupDeadline);
+    assert.equal(status.status, 404);
+  } finally {await ctx.stop();}
+});
+
 test(
   'backup admin API requires separate key and manages 1-n schedules without touching collection.json',
   async () => {

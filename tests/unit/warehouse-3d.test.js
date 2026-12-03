@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {WAREHOUSE_CAMERAS, furnitureFootprint, cameraDirection, cameraForFurniture, warehouse3DGeometry, shelfIdAtHeight} from '../../public/js/domain/warehouse-3d-model.js';
 import {createWarehouseView} from '../../public/js/views/warehouse.js';
-import {warehouseCameraHalfHeight} from '../../public/js/ui/warehouse-three-scene.js';
+import {configureWarehouseOrbit, warehouseCameraHalfHeight} from '../../public/js/ui/warehouse-three-scene.js';
 
 const room = {
   id: 'room', name: 'Zimmer', width: 5, height: 4, furniture: [
@@ -303,7 +303,7 @@ test(
        * Initializes the instance and its state.
        */
       constructor() {
-        this.children = []; this.position =
+        this.children = []; this.layers = {set: layer => {this.layer = layer;}}; this.position =
         {
           /**
            * Updates the set state for its caller.
@@ -387,6 +387,8 @@ test(
       dispose() {}
     }
     class Mesh extends Node {
+      updateMatrix() {}
+
       /**
        * Initializes the instance and its state.
        *
@@ -396,6 +398,17 @@ test(
       constructor(geo, material) {
         super(); this.geometry = geo; this.material = material;
       }
+    }
+    class InstancedMesh extends Mesh {
+      constructor(geo, material, count) {
+        super(geo, material); this.count = count; this.instanceMatrix = {};
+      }
+
+      setMatrixAt() {}
+
+      computeBoundingSphere() {}
+
+      dispose() {}
     }
     class Grid extends Node {
       /**
@@ -417,15 +430,18 @@ test(
       Group: Node,
       Color,
       BoxGeometry: Geometry,
+      LatheGeometry: Geometry,
+      Vector2: class {},
       EdgesGeometry: Geometry,
       MeshBasicMaterial: Material,
       LineBasicMaterial: Material,
       Mesh,
+      InstancedMesh,
       LineSegments: Mesh,
       GridHelper: Grid,
       DoubleSide: 2,
     };
-    const scene = buildWarehouseThreeScene(THREE, room, warehouse, {hiddenIds: ['cabinet', 'rack']});
+    const scene = buildWarehouseThreeScene(THREE, room, {...warehouse, bottles: [{id: 'b1'}, {id: 'b2'}], assignments: {b1: 's2', b2: 's2'}}, {hiddenIds: ['cabinet', 'rack']});
     /**
      * Filters records according to the meshes selection rules.
      *
@@ -456,7 +472,34 @@ test(
     assert.ok(meshes('cabinet').every(mesh => !mesh.visible));
     scene.setFurnitureVisible('rack', true);
     assert.ok(meshes('rack').every(mesh => mesh.visible));
+    const instances = scene.scene.children[0].children.filter(node => node instanceof InstancedMesh);
+    assert.equal(instances.length, 1, 'same-size fallback bottles share an instanced draw');
+    assert.equal(instances[0].count, 2);
+    const bottles = meshes('rack').filter(mesh => mesh.userData.role === 'bottle');
+    assert.ok(bottles.every(mesh => mesh.layer === 1 && mesh.geometry === instances[0].geometry));
+    scene.setFurnitureVisible('rack', false);
+    assert.equal(instances[0].count, 0);
+    assert.equal(instances[0].visible, false);
+    scene.setFurnitureVisible('rack', true);
+    assert.equal(instances[0].count, 2);
     assert.equal(scene.setFurnitureVisible('invalid-id', true), false);
+    const preview = buildWarehouseThreeScene(THREE, room, warehouse, {includeBottles: false});
+    const occupied = model();
+    assert.deepEqual(preview.objects, occupied.objects.map(item => ({
+      ...item, parts: item.parts.filter(part => part.role !== 'bottle'),
+    })), 'overview previews preserve furniture geometry but omit all bottles');
+    assert.ok(preview.selectables.every(mesh => mesh.userData.role !== 'bottle'));
+    assert.ok(preview.scene.children[0].children.every(node => !(node instanceof InstancedMesh)));
+    assert.equal(model().objects.find(item => item.id === 'rack').parts.filter(part => part.role === 'bottle').length, 1);
+    preview.dispose();
+    const [floor, grid] = scene.scene.children[0].children.slice(-2);
+    scene.setFloorVisible(false);
+    assert.equal(floor.visible, false, 'upward views are not blocked by the floor');
+    assert.equal(grid.visible, false);
+    assert.ok(meshes('rack').every(mesh => mesh.visible), 'furniture remains visible');
+    scene.setFloorVisible(true);
+    assert.equal(floor.visible, true);
+    assert.equal(grid.visible, true);
     scene.dispose();
   }
 );
@@ -511,3 +554,16 @@ test(
     assert.equal(shelfIdAtHeight(blocked, 2.8), 'usable');
   }
 );
+
+
+test('interactive room orbit supports horizontal and upward views without changing zoom or pan', () => {
+  const controls = {};
+  configureWarehouseOrbit(controls);
+  assert.equal(controls.enableZoom, true);
+  assert.equal(controls.enablePan, true);
+  assert.equal(controls.enableRotate, true);
+  assert.equal(controls.enableDamping, false);
+  assert.equal(controls.minPolarAngle, 0.15);
+  assert.ok(controls.maxPolarAngle > Math.PI / 2);
+  assert.equal(controls.maxPolarAngle, Math.PI * 2 / 3);
+});

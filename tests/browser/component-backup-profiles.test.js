@@ -21,6 +21,7 @@ test('backup UI escapes names and errors; never renders credentials', async () =
   const state = {
     backupUnlocked: true,
     backupDashboard: {
+      passwordConfigured: true,
       profiles: [malicious],
       jobs: [{
         state: 'failed',
@@ -64,11 +65,24 @@ test(
     });
     for (const html of [locked, unlocked]) {
       assert.equal((await domElements(html, '[href="/api/export/zip"]')).length, 0);
-      assert.match(await domText(html), /Backup direkt herunterladen/);
-      assert.match(await domText(html), /Automatische Backups/);
-      assert.equal((new RegExp("Wiederherstellen|Backup einspielen").test(await domText(html))), true);
     }
     assert.ok((await domElements(unlocked, '[data-act="backup-manual-download"]')).length > 0);
+    await assertDom(locked, '#backup-unlock-form');
+    await assertDom(locked, '.backup-step, #backup-password-form, [data-act="backup-manual-download"], [data-act="backup-new"], #backup-import-zip-form', {}, true);
+    assert.match(await domText(locked), /Backup-Verwaltung freischalten/);
+    assert.doesNotMatch(await domText(locked), /deploy\/secrets/);
+    for (const title of ['Backup-Verschlüsselung', 'Manuelles Backup', 'Automatische Backups', 'Wiederherstellen']) {
+      await assertDom(unlocked, 'h3', {text: title});
+    }
+    await assertDom(unlocked, '#backup-unlock-form, .backup-encryption details[open]', {}, true);
+    await assertDom(unlocked, '.backup-management-toolbar [data-act="backup-lock"]');
+    const busy = renderBackupSection({
+      backupUnlocked: true, backupManualPhase: 'preparing', backupDashboard: {
+        profiles: [], jobs: [], worker: {online: true}, snapshots: {}, targets: [], remotes: [], passwordConfigured: true,
+      },
+    });
+    await assertDom(busy, '[data-act="backup-manual-download"][disabled][aria-busy="true"]', {text: 'Backup wird erstellt und geprüft …'});
+
     assert.ok((await domElements(unlocked, '[id="backup-password-form"]')).length > 0);
     assert.ok((await domElements(unlocked, '[id="backup-import-zip-form"]')).length > 0);
     assert.ok((await domElements(unlocked, '[data-act="backup-new"]')).length > 0);
@@ -89,7 +103,11 @@ test(
         passwordConfigured: false,
       },
     });
-    assert.equal((await domElements(unlockedNoPassword, '[data-act="backup-manual-download"]')).length, 0);
+    await assertDom(unlockedNoPassword, '[data-act="backup-manual-download"][disabled]');
+    await assertDom(unlockedNoPassword, '[data-act="backup-new"][disabled]');
+    await assertDom(unlockedNoPassword, '.backup-encryption details[open] #backup-password-form');
+    await assertDom(unlockedNoPassword, '#backup-import-zip-form button[type="submit"]:not([disabled])');
+    assert.match(await domText(unlockedNoPassword), /Sicherheits-Backup/);
     assert.match(await domText(unlockedNoPassword), /Backup-Passwort festlegen/);
   }
 );

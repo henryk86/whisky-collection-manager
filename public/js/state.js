@@ -70,6 +70,7 @@ export function createState(route) {
     distillerySearch: '',
     modal: null,
     backupUnlocked: false,
+    backupManualPhase: '',
     backupDashboard: null,
     backupError: '',
     scanner: null,

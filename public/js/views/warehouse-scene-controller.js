@@ -3,6 +3,7 @@ import {reportLoadFailure} from '../ui/notifications.js';
 import {t} from '../i18n/index.js';
 import {WAREHOUSE_CAMERAS} from '../domain/warehouse-3d-model.js';
 import {mountWarehouseThree} from '../ui/warehouse-three-scene.js';
+import {createWarehouseFullscreen} from '../ui/warehouse-fullscreen.js';
 import {mountWarehouseRoomPreviews} from '../ui/warehouse-room-previews.js';
 
 /**
@@ -12,14 +13,20 @@ import {mountWarehouseRoomPreviews} from '../ui/warehouse-room-previews.js';
  */
 export function createWarehouseSceneController({state, currentRoom, selectFurniture, openOccupiedShelfDetails}) {
   let threeHandle = null;
+  let mountedViewport = null;
   let roomPreviews = null;
   let threeTicket = 0;
+  let poseKey = null;
+  let freePose = null;
+  const fullscreen = typeof document !== 'undefined' && document.documentElement ? createWarehouseFullscreen(document) : null;
 
   /** Disposes the previous scene and invalidates pending asynchronous mounts. */
   function dispose() {
     threeTicket++;
+    if (threeHandle) freePose = threeHandle.getCameraState?.() || null;
     threeHandle?.dispose();
     threeHandle = null;
+    mountedViewport = null;
     roomPreviews?.dispose();
     roomPreviews = null;
   }
@@ -38,11 +45,20 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
    */
   function mount(section, data) {
     const currentTicket = threeTicket;
+    if (section !== 'rooms') {poseKey = null; freePose = null;}
     if (section === 'overview') roomPreviews = mountWarehouseRoomPreviews({rooms: data.rooms, warehouse: data});
     const threeViewport = typeof document === 'undefined' ? null : document.querySelector('.warehouse-three-viewport');
+    if (!threeViewport) {poseKey = null; freePose = null;}
+    if (!threeViewport || section !== 'rooms') fullscreen?.bind(null);
     if (threeViewport && section === 'rooms') {
       const room = currentRoom();
+      mountedViewport = threeViewport;
+      fullscreen?.bind(/** @type {HTMLElement} */(threeViewport), room.id);
       const corner = WAREHOUSE_CAMERAS.some(([id]) => id === state.warehousePlanCorner) ? state.warehousePlanCorner : 'nw';
+      const nextKey = `${room.id}:${corner}`;
+      if (poseKey !== nextKey) freePose = null;
+      poseKey = nextKey;
+      const restoredPose = freePose;
       const initialHidden = new Set(state.warehouseHiddenFurnitureIds || []);
       mountWarehouseThree(
         threeViewport,
@@ -52,13 +68,19 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
           corner,
           zoom: state.warehousePlanZoom || 100,
           hiddenIds: [...initialHidden],
+          focusedId: state.warehouseFurnitureId,
+          cameraState: restoredPose,
           onSelect: selectFurniture,
           onOpenShelf: openOccupiedShelfDetails,
         }
       )
         .then(handle => {
           if (threeTicket === currentTicket && threeViewport.isConnected) {
-            threeHandle = handle; handle?.setZoom?.(state.warehousePlanZoom || 100);
+            threeHandle = handle;
+            handle?.setFocusedFurniture?.(state.warehouseFurnitureId);
+            if (!threeViewport.querySelector('.warehouse-three-canvas')) fullscreen?.bind(null);
+            else fullscreen?.focusCanvas();
+            if (!restoredPose) handle?.setZoom?.(state.warehousePlanZoom || 100);
             for (const furniture of room.furniture) {
               const nowHidden = (state.warehouseHiddenFurnitureIds || []).includes(furniture.id);
               if (initialHidden.has(furniture.id) !== nowHidden) handle?.setFurnitureVisible?.(furniture.id, !nowHidden);
@@ -72,6 +94,7 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
           console.error('Three.js-Lageransicht konnte nicht gestartet werden:', error);
           const outdated = await isOutdatedBuild();
           if (threeTicket !== currentTicket || !threeViewport.isConnected) return;
+          fullscreen?.bind(null);
           threeViewport.textContent = t(outdated ? 'ui.errors.applicationUpdated' : 'warehouse.view.threeUnavailable');
           if (outdated) await reportLoadFailure(Object.assign(error, {code: 'WCM_BUILD_EXPIRED'}));
         });
@@ -123,5 +146,17 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
    */
   function update3DZoom(value) {return threeHandle?.setZoom(value) ?? false;}
 
-  return {dispose, mount, attachFurnitureHover, setSceneVisibility, update3DZoom};
+  /**
+   * Changes the texture priority without restarting the current or pending scene.
+   * @param {string} id Selected furniture identifier.
+   * @param {!Element} viewport Viewport belonging to the current room.
+   * @return {boolean} Whether the selection can be applied without remounting.
+   */
+  function updateFocusedFurniture(id, viewport) {
+    if (mountedViewport !== viewport || !viewport.isConnected) return false;
+    threeHandle?.setFocusedFurniture?.(id);
+    return true;
+  }
+
+  return {dispose, mount, attachFurnitureHover, setSceneVisibility, update3DZoom, updateFocusedFurniture};
 }
