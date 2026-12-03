@@ -4,7 +4,7 @@ import {actionButton} from '../../ui/buttons.js';
 import {request} from '../../api.js';
 import {t} from '../../i18n/index.js';
 import {toast} from '../../ui/notifications.js';
-import {eyeIcon, eyeOffIcon} from '../../ui/action-icons.js';
+import {passwordVisibilityToggle, togglePasswordVisibility} from '../../ui/password-visibility.js';
 import {loadTemplates} from '../../ui/templates.js';
 
 const renderTemplate = await loadTemplates('auth/controller.html');
@@ -32,23 +32,6 @@ export function createAuthController({root, state, render, refresh, applyTheme,
   const tr = key => t(`auth.${key}`);
 
   /**
-   * Prepares password visibility toggle associated with the target input.
-   *
-   * @param {*} id Identifier of the affected record.
-   * @param {boolean=} hidden Whether the password is currently concealed.
-   * @return {!import('../../ui/render-plan.js').RenderPlan} Password visibility toggle associated with the target input.
-   */
-  const passwordToggle = (id, hidden = true) =>
-    renderTemplate('authTogglePassword', {
-      id: id,
-      ariaControls: id,
-      tr: tr(hidden ? 'showPassword' : 'hidePassword'),
-      title: tr(hidden ? 'showPassword' : 'hidePassword'),
-      hidden: hidden ? 'false' : 'true',
-      visibilityIcon: hidden ? eyeIcon : eyeOffIcon,
-    });
-
-  /**
    * Prepares labeled authentication input, including a visibility toggle for passwords.
    *
    * @param {*} id Identifier of the affected record.
@@ -73,7 +56,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
           autocomplete: autocomplete,
           minlengthAttributes: minLength ? {"minlength": minLength} : {},
           valueAttributes: value ? {"value": value} : {},
-          passwordToggle: passwordToggle(id),
+          passwordToggle: passwordVisibilityToggle(id),
         })
         : renderTemplate('fieldInput', {
           id: id,
@@ -351,14 +334,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
     else if (act === 'auth-cancel') await resume();
     else if (act === 'auth-toggle-required') changeSetting(!state.auth.required);
     else if (act === 'auth-toggle-password') {
-      const input = /** @type {HTMLInputElement|null} */ (button.closest('.auth-password-input')?.querySelector('input'));
-      if (!input || input.id !== button.dataset.target) return;
-      const hidden = input.type === 'password';
-      input.type = hidden ? 'text' : 'password';
-      replaceContent(button, hidden ? eyeOffIcon : eyeIcon);
-      button.setAttribute('aria-label', tr(hidden ? 'hidePassword' : 'showPassword'));
-      button.setAttribute('title', tr(hidden ? 'hidePassword' : 'showPassword'));
-      button.setAttribute('aria-pressed', hidden ? 'true' : 'false');
+      togglePasswordVisibility(button);
     } else if (act === 'auth-confirm-required') {
       if (typeof pendingRequired !== 'boolean') return;
       const value = pendingRequired; pendingRequired = null;

@@ -39,11 +39,14 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:formField -->
-<label class="form-field">{{t:backups.password.previous}}<input
-    type="password"
-    name="previous"
-    autocomplete="off"
-    required></label>
+<label class="form-field" for="backup-password-previous">{{t:backups.password.previous}}
+  <div class="auth-password-input"><input
+      id="backup-password-previous"
+      type="password"
+      name="previous"
+      autocomplete="off"
+      required>{{content:passwordToggle}}</div>
+</label>
 <!-- /wcm-template -->
 
 <!-- wcm-template:warning2 -->
@@ -168,20 +171,26 @@
       <form id="backup-password-form" class="backup-form">
         {{content:formField}}
         <div class="backup-form-grid">
-          <label class="form-field">{{content:passwordFieldLabel}}<input
-              type="password"
-              name="password"
-              autocomplete="new-password"
-              minlength="14"
-              maxlength="256"
-              required></label>
-          <label class="form-field">{{t:backups.password.repeat}}<input
-              type="password"
-              name="confirm"
-              autocomplete="new-password"
-              minlength="14"
-              maxlength="256"
-              required></label>
+          <label class="form-field" for="backup-password-new">{{content:passwordFieldLabel}}
+            <div class="auth-password-input"><input
+                id="backup-password-new"
+                type="password"
+                name="password"
+                autocomplete="new-password"
+                minlength="14"
+                maxlength="256"
+                required>{{content:passwordToggle}}</div>
+          </label>
+          <label class="form-field" for="backup-password-confirm">{{t:backups.password.repeat}}
+            <div class="auth-password-input"><input
+                id="backup-password-confirm"
+                type="password"
+                name="confirm"
+                autocomplete="new-password"
+                minlength="14"
+                maxlength="256"
+                required>{{content:confirmToggle}}</div>
+          </label>
         </div>
         {{content:warning}}
         <p class="hint">{{t:backups.password.safeStorageAdvice}}</p>

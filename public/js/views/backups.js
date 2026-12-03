@@ -10,6 +10,7 @@ import {addActionLabel, successIcon, warningIcon, moreIcon}
   from '../ui/action-icons.js';
 import {jobErrorText} from '../i18n/job-errors.js';
 import {loadTemplates} from '../ui/templates.js';
+import {passwordVisibilityToggle} from '../ui/password-visibility.js';
 import {createProfileViewModel, providerOptions}
   from '../features/backups/profile-model.js';
 
@@ -68,6 +69,20 @@ const manual = (configured, phase = '') =>
   });
 
 /**
+ * Creates a password visibility button with labels identifying the specific backup field.
+ *
+ * @param {string} id Unique input identifier.
+ * @param {string} field Localized field label.
+ * @return {!import('../ui/render-plan.js').RenderPlan} Password visibility control.
+ */
+function backupPasswordToggle(id, field) {
+  return passwordVisibilityToggle(id, {
+    show: t('backups.password.showField', {field}),
+    hide: t('backups.password.hideField', {field}),
+  });
+}
+
+/**
  * Prepares backup dashboard section with profiles, jobs and storage information.
  *
  * @param {!Object} state Current application state.
@@ -82,6 +97,7 @@ export function renderBackupSection(state) {
   }
   const {profiles, targets, jobRows, profileRows} = createBackupDashboardViewModel(dash);
   const worker = dash.worker?.online ? renderTemplate('backupStatus') : renderTemplate('backupStatus2');
+  const passwordFieldLabel = t(dash.passwordConfigured ? 'backups.password.new' : 'backups.password.label');
   return renderTemplate('backupManagement2', {
     worker: worker,
     manual: manual(Boolean(dash.passwordConfigured), state.backupManualPhase),
@@ -92,8 +108,12 @@ export function renderBackupSection(state) {
     restorePasswordHint: dash.passwordConfigured ? '' : renderTemplate('restorePasswordHint'),
     scheduleTimezone: t('backups.page.scheduleTimezone', {zone: String(dash.timeZone || 'Europe/Berlin')}),
     encryptionStatus: dash.passwordConfigured ? t("backups.password.encryptionEnabled") : t("backups.password.requiredBeforeBackup"),
-    formField: dash.passwordConfigured ? renderTemplate('formField') : '',
-    passwordFieldLabel: dash.passwordConfigured ? t("backups.password.new") : t("backups.password.label"),
+    formField: dash.passwordConfigured ? renderTemplate('formField', {
+      passwordToggle: backupPasswordToggle('backup-password-previous', t('backups.password.previous')),
+    }) : '',
+    passwordFieldLabel,
+    passwordToggle: backupPasswordToggle('backup-password-new', passwordFieldLabel),
+    confirmToggle: backupPasswordToggle('backup-password-confirm', t('backups.password.repeat')),
     warning: dash.passwordConfigured ? renderTemplate('warning2') : '',
     passwordActionLabel: dash.passwordConfigured ? t("backups.password.change") : t("backups.password.configure"),
     length: targets.length ? t("backups.targets.preparedLocalTargets", {targets: targets.map(item => item.label).join(', ')}) : renderTemplate('renderBackupSection'),

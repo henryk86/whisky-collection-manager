@@ -69,3 +69,27 @@ test('development backup configuration enables the real dashboard and password s
   `], {env, encoding: 'utf8'});
   assert.equal(result.status, 0, result.stderr);
 });
+
+test('local token command reads the persistent key from the configured data directory', t => {
+  const root = fixture(t);
+  const data = path.join(root, 'custom-data');
+  const env = {...process.env, NODE_ENV: 'development'};
+  for (const key of Object.keys(env)) if (key.startsWith('BACKUP_') || key === 'WHISKY_DATA_DIR') delete env[key];
+  fs.writeFileSync(path.join(root, '.env'), 'WHISKY_DATA_DIR=custom-data\n');
+  const command = path.resolve('scripts/dev-backup-token.js');
+  const run = overrides => spawnSync(process.execPath, [command], {cwd: root, env: {...env, ...overrides}, encoding: 'utf8'});
+  const first = run({});
+  assert.equal(first.status, 0, first.stderr);
+  assert.match(first.stdout, /^[a-f0-9]{64}\r?\n$/);
+  const file = path.join(data, 'backups', 'control', 'backup-admin-token');
+  assert.equal(first.stdout.trim(), fs.readFileSync(file, 'utf8').trim());
+  assert.equal(run({}).stdout, first.stdout);
+  const explicit = 'e'.repeat(32);
+  assert.equal(run({BACKUP_ADMIN_TOKEN: explicit}).stdout.trim(), explicit);
+  const explicitFile = path.join(root, 'explicit-token');
+  fs.writeFileSync(explicitFile, 'f'.repeat(32));
+  assert.equal(run({BACKUP_ADMIN_TOKEN: explicit, BACKUP_ADMIN_TOKEN_FILE: explicitFile}).stdout.trim(), 'f'.repeat(32));
+  const production = run({NODE_ENV: 'production'});
+  assert.equal(production.status, 1);
+  assert.equal(production.stdout, '');
+});
