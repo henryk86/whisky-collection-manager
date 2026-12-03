@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.21.0 - 2026-12-03
+
+- fix: add table characteristics and align collection controls
+- fix: display inline bottling icons and correct Firefox CI home
+- fix: restore startup budget and refine bottling tag presentation
+- fix: redraw bottling characteristic icons without clipped strokes
+- fix: integrate bottling system tags and stabilize photo zoom and pan
+- fix: display confirmed bottling characteristics inside the cover photo frame
+- feat: add tri-state bottling properties for colouring, chill filtration, cask strength and single cask
+- fix: audit docker image sizes and track changed layer download volume
+- fix: add internal padding to table thumbnails
+- fix: add lazy-loaded bottle thumbnails to collection tables
+- feat: add local development debug toolbar
+- fix: handle new role management dialog in visual base comparison
+- docs: prioritize collection management and tasting features in readme
+- fix: coordinate navigation and modal interaction locks
+- test: expand visual coverage and eliminate redundant capture combinations
+- fix: stabilize account menu alignment and browser assertions
+- fix: restore circular account icon
+- feat: serve live frontend assets in development mode
+- fix: integrate account actions into navigation drawer
+- fix: improve drawer account profile and align action buttons
+- fix: reload user management data after reauthentication
+- feat: allow administrators to manage user roles
+- fix: enhance tasting metadata assertions in tests
+- fix: isolate password visibility toggle in reset dialog
+- fix: integrate tasting metadata and flight membership
+- fix: distinguish collection entry from contextual back navigation
+- refactor: unify segmented controls across collection and warehouse
+- fix: remove unnecessary blank line in core.css
+- fix: style server connection fallback as themed status card
+- build(deps-dev): bump @types/node from 26.6.7 to 26.6.11
+- build(deps): bump sharp from 0.35.5 to 0.35.6
+
 ## 1.20.2 - 2026-12-01
 
 - fix: update various documentation images for improved clarity and consistency
