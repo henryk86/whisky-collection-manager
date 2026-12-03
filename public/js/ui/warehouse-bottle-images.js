@@ -329,8 +329,8 @@ export function createWarehouseBottleImages(THREE, preferences) {
     register,
     /**
      * Loads pictures with the latest camera ranking; without ranking, uses stable room order.
-     * @param {function(): void} redraw Redraw callback for the mounted canvas.
-     * @param {function(*, boolean): ?{score: number, pixels: number}=} priority Current camera scoring function.
+     * @param {() => void} redraw Redraw callback for the mounted canvas.
+     * @param {((candidate: *, visible: boolean) => ({score: number, pixels: number}|null))=} priority Current camera scoring function.
      */
     loadVisible(redraw, priority) {
       onChange = redraw;

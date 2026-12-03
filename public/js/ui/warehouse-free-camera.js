@@ -32,7 +32,7 @@ export function moveFreeCamera(position, yaw, keys, distance) {
  * @param {*} camera Perspective camera to move.
  * @param {HTMLCanvasElement} canvas Interactive surface.
  * @param {HTMLElement} panel Movement button container.
- * @param {function(): void} changed Redraw and reprioritize the active scene.
+ * @param {() => void} changed Redraw and reprioritize the active scene.
  * @return {!Object} Navigation lifecycle and pose operations.
  */
 export function createWarehouseFreeCamera(THREE, camera, canvas, panel, changed) {
