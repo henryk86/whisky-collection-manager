@@ -827,9 +827,8 @@ export function bindEvents(
     ].join(', '))) {
       tastingsView.invalidateFlightPlan(); return;
     }
-    if (['warehouse-texture-limit', 'warehouse-texture-side', 'warehouse-bottle-footprint'].includes(target.id) || target.name === 'warehouse-texture-dynamic') {
-      const key = target.id === 'warehouse-bottle-footprint' ? 'footprintCm' :
-        (target.name === 'warehouse-texture-dynamic' ? target.name : target.id).replace('warehouse-texture-', '');
+    if (['warehouse-texture-limit', 'warehouse-texture-side'].includes(target.id) || target.name === 'warehouse-texture-dynamic') {
+      const key = (target.name === 'warehouse-texture-dynamic' ? target.name : target.id).replace('warehouse-texture-', '');
       const value = key === 'dynamic' ? /** @type {HTMLInputElement} */ (target).checked : Number(target.value);
       // The settings controller is loaded before its controls are mounted.
       // Persist immediately: a subsequent reload must not overtake an import.

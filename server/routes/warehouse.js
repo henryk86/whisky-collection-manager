@@ -17,6 +17,19 @@ export const warehouseRoutes = [
     run: () => warehouse.getWarehouse(),
   },
   {
+    method: 'GET',
+    path: /^\/api\/warehouse\/rooms\/([\w-]+)\/contours$/,
+    /**
+     * Loads compact derived bottle silhouettes for one room.
+     * @param {string[]} items Captured room identifier.
+     * @param {*} _body Unused GET body.
+     * @param {import('node:http').IncomingMessage} _req Incoming request.
+     * @param {import('node:http').ServerResponse} res Response lifecycle.
+     * @return {ReturnType<typeof warehouse.getRoomContours>} Derived measurements.
+     */
+    run: ([id], _body, _req, res) => warehouse.getRoomContours(id, () => res.destroyed),
+  },
+  {
     method: 'POST',
     path: /^\/api\/warehouse\/rooms\/export$/,
     /**

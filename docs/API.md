@@ -330,6 +330,7 @@ Die Lagerdaten werden unabhängig von der Sammlung gespeichert. Alle Ressourcen 
 | Methode | Pfad | Funktion |
 |---|---|---|
 | GET | `/api/warehouse` | Räume, Möbel, Fächer, gültige Zuordnungen und lesbare Flaschenliste (mit `photoPath`, Alkoholgehalt, aktueller Verkostungsbewertung und den in der Flaschenvorschau benötigten Kauf-, Status- und Kommentarfeldern; keine vollständigen Abfüllungs-, Foto-, Dokument- oder Verkostungsdatensätze) |
+| GET | `/api/warehouse/rooms/:id/contours` | Abgeleitete, zwischengespeicherte Silhouettenstatistiken je zugeordneter Flaschen-ID; ohne geeignetes Bild fehlt der Eintrag |
 | POST / PATCH / DELETE | `/api/warehouse/rooms` bzw. `/api/warehouse/rooms/:id` | Raum anlegen, bearbeiten, entfernen |
 | POST | `/api/warehouse/rooms/:id/furniture` | Lagermöbel im Raum erstellen |
 | PATCH / DELETE | `/api/warehouse/furniture/:id` | Lagermöbel bearbeiten/entfernen |

@@ -1,5 +1,5 @@
 import {DEFAULT_PHOTO_DISPLAY_MAX_SIDE, MIN_PHOTO_DISPLAY_MAX_SIDE, MAX_PHOTO_DISPLAY_MAX_SIDE} from '../../../shared/photo-images.js';
-import {getWarehouseRenderPreferences, WAREHOUSE_TEXTURE_LIMITS, WAREHOUSE_TEXTURE_SIDES, WAREHOUSE_BOTTLE_FOOTPRINTS} from '../domain/warehouse-render-preferences.js';
+import {getWarehouseRenderPreferences, WAREHOUSE_TEXTURE_LIMITS, WAREHOUSE_TEXTURE_SIDES} from '../domain/warehouse-render-preferences.js';
 import {createSettingsViewModel} from './models/settings.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {actionButton} from '../ui/buttons.js';
@@ -79,10 +79,6 @@ export function createSettingsView(state, auth = {
       }))),
       textureSides: composeMarkup(WAREHOUSE_TEXTURE_SIDES.map(side => renderTemplate('generalOption', {
         code: String(side), selectedAttributes: side === warehouseRender.side ? {selected: true} : {}, name: `${side} px`,
-      }))),
-      bottleFootprints: composeMarkup(WAREHOUSE_BOTTLE_FOOTPRINTS.map(size => renderTemplate('generalOption', {
-        code: String(size), selectedAttributes: size === warehouseRender.footprintCm ? {selected: true} : {},
-        name: `${size} × ${size} cm`,
       }))),
       warehouseDynamic: checkboxInput(t('settings.warehouseRendering.dynamic'), 'warehouse-texture-dynamic', warehouseRender.dynamic),
       photoAdjustments: checkboxInput(t('settings.photoAutomation.adjustments'), 'adjustments', preferences?.photoAutomation?.adjustments === true),

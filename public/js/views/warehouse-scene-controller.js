@@ -16,6 +16,7 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
   let mountedViewport = null;
   let roomPreviews = null;
   let threeTicket = 0;
+  let pendingMount = null;
   let poseKey = null;
   let freePose = null;
   const fullscreen = typeof document !== 'undefined' && document.documentElement ? createWarehouseFullscreen(document) : null;
@@ -23,6 +24,8 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
   /** Disposes the previous scene and invalidates pending asynchronous mounts. */
   function dispose() {
     threeTicket++;
+    pendingMount?.abort();
+    pendingMount = null;
     if (threeHandle) freePose = threeHandle.getCameraState?.() || null;
     threeHandle?.dispose();
     threeHandle = null;
@@ -60,6 +63,7 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
       poseKey = nextKey;
       const restoredPose = freePose;
       const initialHidden = new Set(state.warehouseHiddenFurnitureIds || []);
+      pendingMount = new AbortController();
       mountWarehouseThree(
         threeViewport,
         {
@@ -70,6 +74,7 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
           hiddenIds: [...initialHidden],
           focusedId: state.warehouseFurnitureId,
           cameraState: restoredPose,
+          signal: pendingMount.signal,
           onSelect: selectFurniture,
           onOpenShelf: openOccupiedShelfDetails,
         }
