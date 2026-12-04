@@ -189,6 +189,7 @@
 .operation-status-message {
   min-height: 3em;
   margin: 0;
+  white-space: pre-line;
   overflow-wrap: anywhere;
   line-height: 1.5;
 }

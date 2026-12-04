@@ -79,9 +79,12 @@ test('browser: backup uses the common export progress modal and releases it on f
       await page.keyboard.press('Escape');
       assert.equal(await overlay.isVisible(), true);
       releaseStart();
-      await status.filter({hasText: 'Backup wird verschlüsselt: 25 % (1 / 4 MiB)'}).waitFor();
+      await status.filter({hasText: 'Backup wird verschlüsselt 25 % (1 / 4 MiB)'}).waitFor();
+      assert.equal(await status.textContent(), 'Backup wird verschlüsselt\n25\u00a0% (1 / 4\u00a0MiB)');
+      assert.equal(await status.evaluate(element => getComputedStyle(element).whiteSpace), 'pre-line');
       releaseVerify();
-      await status.filter({hasText: 'Backup wird geprüft: 50 % (2 / 4 MiB)'}).waitFor();
+      await status.filter({hasText: 'Backup wird geprüft 50 % (2 / 4 MiB)'}).waitFor();
+      assert.equal(await status.textContent(), 'Backup wird geprüft\n50\u00a0% (2 / 4\u00a0MiB)');
       releaseFailure();
       await page.locator('dialog.operation-statuses').waitFor({state: 'detached'});
       await page.locator('.toast.error').waitFor();
