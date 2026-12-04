@@ -14,11 +14,11 @@ import {validatePreview, fileDigest} from '../storage/restore-validation.js';
 import {RESTORE_FOLDERS, restoreDirectories, installRestore, hasInterruptedRestore} from '../storage/restore-transaction.js';
 import {ensureDurableDirectory, syncDirectory, writeDurableFile} from '../../shared/durable-files.js';
 import {ROOT, BACKUP_DIR} from '../storage/paths.js';
-import {writeReadableZip, inspectReadableZip} from '../../shared/backup-zip.js';
+import {writeReadableZip, inspectReadableZip, MAX_BACKUP_ARCHIVE_BYTES, requireBackupSpace} from '../../shared/backup-zip.js';
 import {readBackupPassword} from '../../shared/backup-password.js';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f-]{20,50}$/i;
-const LIMIT = 2 * 1024 * 1024 * 1024; // streamed to disk, not buffered in memory
+const LIMIT = MAX_BACKUP_ARCHIVE_BYTES; // streamed to disk, not buffered in memory
 const CONTROL = process.env.BACKUP_CONTROL_DIR ? path.resolve(process.env.BACKUP_CONTROL_DIR) : null;
 /**
  * Decodes the ZIP-password header and rejects malformed URI encoding.
@@ -120,6 +120,12 @@ export async function receiveZip(req) {
   const dir = pathFor(id);
   ensureDurableDirectory(dir);
   const archive = path.join(dir, 'uploaded.zip');
+  try {requireBackupSpace(dir, Number(req.headers['content-length'] || 0));}
+  catch (error) {
+    fs.rmSync(dir, {recursive: true, force: true});
+    if (error.code === 'ENOSPC') throw fail('Insufficient backup storage', 507, 'api.errors.manualBackupSpace');
+    throw error;
+  }
   const fd = fs.openSync(archive, 'wx', 0o600);
   let bytes = 0;
   try {

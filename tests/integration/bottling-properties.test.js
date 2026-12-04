@@ -6,7 +6,7 @@ const properties = {coloured: false, chillFiltered: true, caskStrength: null, si
 const keys = Object.keys(properties);
 const pick = record => Object.fromEntries(keys.map(key => [key, record[key]]));
 
-test('bottling properties persist through API changes, JSON import, CSV export and ZIP restore', async () => {
+test('bottling properties persist through API changes, fixture replacement, CSV export and ZIP restore', async () => {
   const server = await startTestServer();
   const api = (url, method, data) => requestJson(server.base, url, method, data);
   const token = process.env.BACKUP_ADMIN_TOKEN || 'a'.repeat(64);
@@ -19,7 +19,7 @@ test('bottling properties persist through API changes, JSON import, CSV export a
     for (const key of keys) assert.equal((await api(endpoint, 'PATCH', {[key]: 'false'})).status, 400);
     await server.restart();
     assert.deepEqual(pick((await api(endpoint)).data.bottling), properties);
-    const snapshot = (await api('/api/export/json')).data;
+    const snapshot = (await api('/api/test-fixtures/collection')).data;
     const csv = await (await fetch(server.base + '/api/export/csv')).text();
     for (const label of ['Farbstoff', 'Kühlfiltrierung', 'Fassstärke', 'Einzelfassabfüllung']) assert.ok(csv.includes(label));
     assert.ok(csv.split('\r\n')[1].endsWith(';"false";"true";"";"false"'));
@@ -27,7 +27,7 @@ test('bottling properties persist through API changes, JSON import, CSV export a
     assert.equal(archive.status, 200);
     const zip = Buffer.from(await archive.arrayBuffer());
     assert.equal((await api(endpoint, 'PATCH', {coloured: true, chillFiltered: null, caskStrength: false, singleCask: true})).status, 200);
-    assert.equal((await api('/api/import/json', 'POST', snapshot)).status, 200);
+    assert.equal((await api('/api/test-fixtures/collection', 'POST', snapshot)).status, 200);
     assert.deepEqual(pick((await api(endpoint)).data.bottling), properties);
     assert.equal((await api(endpoint, 'PATCH', {coloured: true})).status, 200);
     const uploaded = await fetch(server.base + '/api/backups/import-zip', {method: 'POST', headers: {'Content-Type': 'application/zip', 'X-Backup-Admin-Token': token, 'X-Backup-Zip-Password': encodeURIComponent(password)}, body: zip});

@@ -6,7 +6,7 @@ import * as exports from '../services/exports.js';
 import {updateTags} from '../services/tags.js';
 
 /**
- * Collection, bottling, bottle, document and JSON/CSV transfer routes.
+ * Collection, bottling, bottle, document and list export routes.
  * @type {import('./contract.js').ApiRoute[]}
  */
 export const collectionRoutes = [
@@ -322,28 +322,6 @@ export const collectionRoutes = [
     run: ([id, fileId], _body, req) => bottles.removeFile(id, fileId, req.headers['if-match']),
   },
   {
-    method: 'POST',
-    path: /^\/api\/import\/json$/,
-    /**
-     * Imports and validates collection data through the collection service.
-     *
-     * @param {string[]} _ Unused route captures.
-     * @param {*} body Untrusted JSON: Collection import document.
-     * @return {ReturnType<typeof collection.importCollection>} Collection import result.
-     */
-    run: (_, body) => collection.importCollection(body),
-  },
-  {
-    method: 'GET',
-    path: /^\/api\/export\/json$/,
-    download: true,
-    /**
-     * Returns the stored collection JSON as an attachment.
-     * @return {ReturnType<typeof exports.exportJson>} JSON download descriptor.
-     */
-    run: () => exports.exportJson(),
-  },
-  {
     method: 'GET',
     path: /^\/api\/export\/csv$/,
     download: true,
@@ -352,5 +330,15 @@ export const collectionRoutes = [
      * @return {ReturnType<typeof exports.exportCsv>} CSV download descriptor.
      */
     run: () => exports.exportCsv(),
+  },
+  {
+    method: 'GET',
+    path: /^\/api\/export\/xlsx$/,
+    download: true,
+    /**
+     * Exports the common collection list as a native Excel workbook.
+     * @return {ReturnType<typeof exports.exportXlsx>} Excel download descriptor.
+     */
+    run: () => exports.exportXlsx(),
   },
 ];

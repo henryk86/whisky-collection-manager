@@ -18,7 +18,8 @@ Projektbewertungen verwenden ausschließlich den festen [Bewertungsmaßstab](doc
 
 - Fachlogik, Datenformat, API und UI-Gestaltung nur ändern, wenn die Aufgabe es erfordert. Bei UI-Refactorings bestehendes Verhalten und beide Sprachen erhalten.
 - Nur zentral dokumentierte Designsystem-Komponenten wiederverwenden; Spezialdarstellungen (Lager 2D/3D, Glencairn, Radar, Karte, Charts, Bildeditor) bleiben fachlich eigenständig. Siehe [Designsystem](docs/DESIGNSYSTEM.md).
-- Bestätigungen ausschließlich als Anwendungsmodal, niemals per `window.alert/confirm/prompt`. Bei verschachtelten Modals Formularzustand, Fokus und Hintergrundscroll erhalten.
+- **Gleiche Aufgabe, gleiche Bedienung:** Vor jeder UI-Änderung vergleichbare bestehende Abläufe prüfen und deren gemeinsame Komponenten, Interaktionsmuster, Lade-, Fehler- und Abschlusszustände, Beschriftungen, Icons und Abstände wiederverwenden. Keine fachbereichsspezifischen Parallelimplementierungen für gleichartige Standardaktionen. Notwendige Abweichungen fachlich begründen, im Designsystem dokumentieren und testen. Dies gilt auch für Desktop, Mobilansicht, beide Sprachen und Themes.
+- Bestätigungen ausschließlich als Anwendungsmodal, niemals per `window.alert/confirm/prompt`. Bei verschachtelten Modals Formularzustand, Fokus und Hintergrundscroll erhalten. Lokale Bearbeitungsentwürfe an den gemeinsamen Bearbeitungsschutz anbinden; keine eigenen konkurrierenden Abbruchdialoge. Speichern muss den tatsächlichen Persistenzerfolg zurückmelden; bei Fehlern bleiben Entwurf und Navigation erhalten. Für Neuladen und Tab-Schließen ist die native `beforeunload`-Warnung die browserseitig begrenzte Ausnahme.
 
 ## JavaScript-Stil und JSDoc (verpflichtend)
 

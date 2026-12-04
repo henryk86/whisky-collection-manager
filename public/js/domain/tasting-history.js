@@ -8,6 +8,8 @@ import {normalizeTastingNotes} from '../../../shared/tasting.js';
  */
 export function cloneTasting(value) {
   return {
+    tastedOn: value.tastedOn ?? '',
+    title: value.title ?? '',
     flavorProfile: cloneFlavor(value.flavorProfile),
     tastingNotes: normalizeTastingNotes(value.tastingNotes),
     rating: value.rating ?? null,
@@ -31,6 +33,11 @@ export function createTastingHistory(value) {
      * @return {*} Independent copy of the selected tasting snapshot.
      */
     get value() {return cloneTasting(entries[index]);},
+    /**
+     * Compares the selected snapshot with the initial editing snapshot.
+     * @return {boolean} Whether any unsaved change remains.
+     */
+    get isDirty() {return JSON.stringify(entries[index]) !== JSON.stringify(entries[0]);},
     /**
      * Checks whether undo applies.
      * @return {boolean} True when an earlier tasting snapshot exists.

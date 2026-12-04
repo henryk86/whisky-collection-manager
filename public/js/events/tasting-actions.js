@@ -327,6 +327,12 @@ export function createTastingActions({tastingsView, warehouseView, state, naviga
     'tasting-edit-done': () => tastingsView.finishEditing(),
 
     /**
+     * Asks for a leave decision before abandoning the tasting draft.
+     * @return {*} Delegated cancellation result.
+     */
+    'tasting-edit-cancel': () => tastingsView.cancelEditing(),
+
+    /**
      * Opens collection details for the current tasting's bottling.
      * @return {void} Navigation is synchronous; no result is consumed.
      */
@@ -367,10 +373,12 @@ export function createTastingActions({tastingsView, warehouseView, state, naviga
      * Handles the tasting delete interaction.
      *
      * @param {*} button Button control involved in the interaction.
-     * @return {*} No return value; opens a tasting-deletion confirmation.
+     * @return {Promise<void>} Completion of opening the deletion confirmation.
      */
-    'tasting-delete': button => {
+    'tasting-delete': async button => {
       const id = button.dataset.tastingId;
+      const editor = tastingsView.activeEditor?.();
+      if ((editor?.pending?.() || editor?.isDirty()) && !await tastingsView.cancelEditing()) return;
       const external = state.page === 'external-tasting';
       const bottlingId = state.selected;
       const record = external ? state.collection?.externalTastings?.find(item => item.id === id) : state.collection?.bottlings.find(item => item.id === bottlingId)?.tastings?.find(item => item.id === id);

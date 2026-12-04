@@ -30,7 +30,7 @@ test(
       // Older pre-settings backups remain valid in the same schema version.
       const legacy = {...current.data, schemaVersion: 7};
       delete legacy.settings;
-      const imported = await requestJson(server.base, '/api/import/json', 'POST', legacy);
+      const imported = await requestJson(server.base, '/api/test-fixtures/collection', 'POST', legacy);
       assert.equal(imported.status, 200);
       const updated = await requestJson(server.base, '/api/settings', 'PATCH', {establishedYear: 1988});
       assert.equal(updated.status, 200);
@@ -61,8 +61,8 @@ test('photo automation preferences are optional, strictly validated and independ
     const stored = JSON.parse(fs.readFileSync(path.join(server.dir, 'data/settings.json'), 'utf8'));
     assert.deepEqual(stored.settings.photoAutomation, current.settings.photoAutomation);
     const invalid = {...current, settings: {...current.settings, photoAutomation: {cutout: true}}};
-    assert.equal((await requestJson(server.base, '/api/import/json', 'POST', invalid)).status, 400);
-    assert.equal((await requestJson(server.base, '/api/import/json', 'POST', current)).status, 200);
+    assert.equal((await requestJson(server.base, '/api/test-fixtures/collection', 'POST', invalid)).status, 400);
+    assert.equal((await requestJson(server.base, '/api/test-fixtures/collection', 'POST', current)).status, 200);
     await requestJson(server.base, '/api/settings', 'PATCH', {establishedYear: 2001});
     assert.deepEqual((await requestJson(server.base, '/api/collection')).data.settings.photoAutomation, current.settings.photoAutomation);
   } finally {await server.stop();}
@@ -86,7 +86,7 @@ test('maximum uploaded photo edge is optional, persisted and validated atomicall
     const current = (await requestJson(server.base, '/api/collection')).data;
     assert.equal(current.settings.photoMaxSide, 1600);
     assert.deepEqual(current.settings.photoAutomation, photoAutomation);
-    assert.equal((await requestJson(server.base, '/api/import/json', 'POST', {...current, settings: {...current.settings, photoMaxSide: 0}})).status, 400);
+    assert.equal((await requestJson(server.base, '/api/test-fixtures/collection', 'POST', {...current, settings: {...current.settings, photoMaxSide: 0}})).status, 400);
     assert.equal((await requestJson(server.base, '/api/settings', 'PATCH', {photoMaxSide: null})).status, 200);
     const cleared = (await requestJson(server.base, '/api/collection')).data.settings;
     assert.equal(cleared.photoMaxSide, null);
@@ -112,8 +112,8 @@ test('display derivative edge persists independently of the original and rejects
     const current = (await requestJson(server.base, '/api/collection')).data;
     assert.equal(current.settings.photoMaxSide, 3000);
     assert.equal(current.settings.photoDisplayMaxSide, 2400);
-    assert.equal((await requestJson(server.base, '/api/import/json', 'POST', {...current, settings: {...current.settings, photoDisplayMaxSide: 4097}})).status, 400);
-    assert.equal((await requestJson(server.base, '/api/import/json', 'POST', current)).status, 200);
+    assert.equal((await requestJson(server.base, '/api/test-fixtures/collection', 'POST', {...current, settings: {...current.settings, photoDisplayMaxSide: 4097}})).status, 400);
+    assert.equal((await requestJson(server.base, '/api/test-fixtures/collection', 'POST', current)).status, 200);
     assert.equal((await requestJson(server.base, '/api/settings', 'PATCH', {photoDisplayMaxSide: 800})).status, 200);
     const updated = (await requestJson(server.base, '/api/collection')).data.settings;
     assert.equal(updated.photoDisplayMaxSide, 800);

@@ -1,3 +1,4 @@
+import {controlSnapshot} from '../../ui/edit-guard.js';
 import {BOTTLING_PROPERTIES} from '../../../../shared/bottling-properties.js';
 import {composeMarkup} from '../../ui/render-plan.js';
 import {appendContent, replaceContent} from '../../ui/dom-renderer.js';
@@ -23,7 +24,7 @@ const renderTemplate = await loadTemplates('import/controller.html');
  * @return {!Object} External-import, preview and image-attachment operations.
  */
 export function createExternalImport({
-  state, navigate, showModal, closeModal, action, createBottling, editBottling,
+  state, navigate, showModal, closeModal, action, createBottling, editBottling, prepareLeave, needsLeave, registerEditor, currentEditor,
   mountContent = replaceContent, mountAppend = appendContent,
 }) {
   const IMPORT_FIELD_LABELS = {
@@ -134,6 +135,17 @@ export function createExternalImport({
       distilleryChoice: distilleryChoice,
       fieldChoices: composeMarkup(fieldChoices, propertyChoices),
     }));
+    const participant = currentEditor?.();
+    if (participant) {
+      const baseline = controlSnapshot(panel);
+      registerEditor?.({...participant,
+        /**
+         * Retains the form's initial values and the user's preview choices.
+         * @return {boolean} Whether the import or form has been edited.
+         */
+        isDirty: () => participant.isDirty() || controlSnapshot(panel) !== baseline,
+      });
+    }
   }
 
   /**
@@ -145,8 +157,8 @@ export function createExternalImport({
       return;
     }
     const raw = location.hash.slice(prefix.length);
-    history.replaceState(null, '', location.pathname + location.search);
-    if (state.modal) {
+    history.replaceState(history.state, '', location.pathname + location.search);
+    if (state.modal || needsLeave?.()) {
       // Do not silently destroy an open editor and its unsaved input.
       pendingExtensionImport = raw;
       showModal(
@@ -168,9 +180,19 @@ export function createExternalImport({
   function confirmPendingImport() {
     if (pendingExtensionImport == null) return;
     const raw = pendingExtensionImport;
-    pendingExtensionImport = null;
-    closeModal(true);
-    processExtensionImport(raw);
+    if (!prepareLeave) {
+      pendingExtensionImport = null;
+      closeModal(true);
+      processExtensionImport(raw);
+      return;
+    }
+    closeModal();
+    const permission = prepareLeave();
+    Promise.resolve(permission).then(allowed => {
+      if (!allowed) return;
+      pendingExtensionImport = null;
+      processExtensionImport(raw);
+    });
   }
 
   /**

@@ -117,7 +117,6 @@
 :root[data-theme="dark"] .whisky-card,
 :root[data-theme="dark"] .table-wrap,
 :root[data-theme="dark"] .bottle,
-:root[data-theme="dark"] .dialog,
 :root[data-theme="dark"] .empty-state {
   background: var(--paper);
   border-color: var(--line);
@@ -223,7 +222,7 @@
 
 :root[data-theme="dark"] button:focus-visible,
 :root[data-theme="dark"] a:focus-visible,
-:root[data-theme="dark"] input:focus-visible,
+:root[data-theme="dark"] input:where(:not([type="checkbox"], [type="radio"])):focus-visible,
 :root[data-theme="dark"] select:focus-visible,
 :root[data-theme="dark"] textarea:focus-visible {
   outline-color: var(--gold);

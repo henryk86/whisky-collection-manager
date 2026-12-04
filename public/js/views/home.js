@@ -21,6 +21,7 @@ import {bottleStatusLabels} from '../domain/labels.js';
 
 import {paginate, homePageUrl} from '../domain/pagination.js';
 import {savePageSizePreference} from '../domain/page-size-preference.js';
+import {saveCollectionModePreference} from '../domain/collection-view-preference.js';
 
 import {
   TABLE_COLUMNS, loadTableColumns, saveTableColumns, sortForColumn,
@@ -43,7 +44,8 @@ export function createHomeView({
   refresh,
   showModal,
   closeModal,
-  confirm: confirmModal
+  confirm: confirmModal,
+  updateHistory, registerEditor
 }) {
   const {bottles, coverPhoto} = selectors;
   let activeList = [];
@@ -52,8 +54,9 @@ export function createHomeView({
   let activeFilterPanel = 'general';
   let tagSearch = '';
   let columnPickerOpen = false;
-  const columnSelection = loadTableColumns();
-  const {openSaveView, saveCurrentView, updateCurrentView, renameCurrentView, confirmRenameView, deleteCurrentView, applySavedView, savedViewsMenuHtml} = createSavedViewsController({state, columnSelection, refresh, home, showModal, closeModal, confirmModal, updatePageUrl});
+  const personalColumns = loadTableColumns();
+  const columnSelection = {bottlings: [...personalColumns.bottlings], bottles: [...personalColumns.bottles]};
+  const {openSaveView, saveCurrentView, updateCurrentView, renameCurrentView, confirmRenameView, deleteCurrentView, applySavedView, savedViewsMenuHtml} = createSavedViewsController({state, columnSelection, personalColumns, refresh, home, showModal, closeModal, confirmModal, updatePageUrl, registerEditor});
   const {flavorEditorHtml, addFlavorCriterion, removeFlavorCriterion, changeFlavorCriterion, changeFlavorStatus} = createCollectionFlavorController({state, applyFilters});
 
   /**
@@ -64,7 +67,8 @@ export function createHomeView({
   function updatePageUrl(replace = false) {
     const url = homePageUrl(state.pageNumber, state.overviewMode);
     if (location.pathname + location.search !== url) {
-      history[replace ? 'replaceState' : 'pushState']({whiskyRoute: true}, '', url);
+      if (updateHistory) updateHistory(url, replace);
+      else history[replace ? 'replaceState' : 'pushState']({whiskyRoute: true}, '', url);
     }
   }
 
@@ -175,7 +179,10 @@ export function createHomeView({
       const mode = state.overviewMode === 'bottles' ? 'bottles' : 'bottlings';
       columnSelection[mode] = [...DEFAULT_TABLE_COLUMNS[mode]];
       columnPickerOpen = true;
-      saveTableColumns(columnSelection);
+      if (!state.activeSavedViewId) {
+        personalColumns[mode] = [...columnSelection[mode]];
+        saveTableColumns(personalColumns);
+      }
       home();
       return;
     }
@@ -214,6 +221,10 @@ export function createHomeView({
     if (button.dataset.collectionMode) {
       if (state.overviewMode === button.dataset.collectionMode) return;
       state.overviewMode = button.dataset.collectionMode;
+      if (!state.activeSavedViewId) {
+        state.personalCollectionMode = state.overviewMode;
+        saveCollectionModePreference(state.overviewMode);
+      }
       state.pageNumber = 1;
       updatePageUrl();
       home();
@@ -237,7 +248,10 @@ export function createHomeView({
       else {input.checked = true; return;} // Keep at least one visible column.
       columnSelection[mode] = normalizeTableColumns(mode, [...selected]);
       columnPickerOpen = true;
-      saveTableColumns(columnSelection);
+      if (!state.activeSavedViewId) {
+        personalColumns[mode] = [...columnSelection[mode]];
+        saveTableColumns(personalColumns);
+      }
       home();
       return;
     }
@@ -395,7 +409,7 @@ export function createHomeView({
     state.distillery = distillery;
     if (state.pageNumber !== pageData.page) {
       state.pageNumber = pageData.page;
-      history.replaceState({whiskyRoute: true}, '', homePageUrl(pageData.page, mode));
+      history.replaceState({...history.state, whiskyRoute: true}, '', homePageUrl(pageData.page, mode));
     }
     const visibleList = createCollectionEntryModels(pageData.items, selectors);
     activeList = list;
@@ -588,7 +602,7 @@ export function createHomeView({
         });
       })(),
       count: t('collection.results.count', {count: list.length, label}),
-      view: state.view === 'table' && list.length ? columnPicker : '',
+      view: state.view === 'table' ? columnPicker : '',
       displayControls: renderTemplate('collectionDisplayControls', {
         options: composeMarkup([
             ['name', 'home.sort.nameAscending'],

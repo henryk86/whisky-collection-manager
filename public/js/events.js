@@ -13,11 +13,8 @@ import {request, sessionRevision, editCondition} from './api.js';
 import {toast, reportLoadFailure} from './ui/notifications.js';
 import {bindSplitButtons} from './ui/buttons.js';
 import {bindDualRanges} from './ui/dual-range.js';
-import {movePhoto} from './features/photo-order.js';
-import {bindFlightSorting} from './features/flight-order.js';
 import {preserveManualComposition, suggestSingleDistilleryComposition} from './features/forms/composition.js';
 import {routeUrl} from './navigation/routes.js';
-import {saveWarehouseRenderPreference} from './domain/warehouse-render-preferences.js';
 import {readAnalyticsDate} from './domain/analytics-period.js';
 import {saveCollectionViewPreference}
   from './domain/collection-view-preference.js';
@@ -217,7 +214,7 @@ export function bindEvents(
      * @return {boolean} Whether backup controls are available.
      */
     when: current => current.backupUnlocked});
-  actionLoader?.require(['find-distillery-location', 'apply-distillery-location', 'add-distillery', 'rename-distillery', 'import', 'confirm-import'], {features: ['settings']});
+  actionLoader?.require(['find-distillery-location', 'apply-distillery-location', 'add-distillery', 'rename-distillery'], {features: ['settings']});
   actionLoader?.require(['scan', 'scan-into-bottle', 'submit-code'], {features: ['scanner']});
   actionLoader?.require(['edit-tags'], {resources: ['collection']});
   actionLoader?.require(['preview-file'], {features: ['filePreview']});
@@ -382,7 +379,10 @@ export function bindEvents(
       const view = button.dataset.displayView;
       if (!['cards', 'table'].includes(view) || state.view === view) return;
       state.view = view;
-      saveCollectionViewPreference(state.view);
+      if (!state.activeSavedViewId) {
+        state.personalCollectionView = view;
+        saveCollectionViewPreference(view);
+      }
       render();
     },
     /**
@@ -411,7 +411,7 @@ export function bindEvents(
      * Closes the active modal.
      * @return {*} Delegated completion or result; the event dispatcher does not consume the value.
      */
-    'close-modal': () => modal.closeModal(),
+    'close-modal': () => modal.requestDismiss ? modal.requestDismiss() : modal.closeModal(),
     /**
      * Accepts the currently pending confirmation.
      * @return {*} Delegated completion or result; the event dispatcher does not consume the value.
@@ -469,11 +469,6 @@ export function bindEvents(
         confirmationBusy = false;
       }
     },
-    /**
-     * Confirms the pending collection import.
-     * @return {*} Delegated completion or result; the event dispatcher does not consume the value.
-     */
-    'confirm-import': () => settings.confirmImport(),
     /**
      * Handles the delete file interaction.
      *
@@ -548,7 +543,7 @@ export function bindEvents(
      * @param {*} button Button control involved in the interaction.
      * @return {!Promise<*>} Completion of the requested photo reordering operation.
      */
-    'move-photo': button => movePhoto(button.dataset.id, button.dataset.photoId, Number(button.dataset.dir), action),
+    'move-photo': button => import('./features/photo-order.js').then(({movePhoto}) => movePhoto(button.dataset.id, button.dataset.photoId, Number(button.dataset.dir), action)),
     /**
      * Handles the delete photo interaction.
      *
@@ -608,15 +603,9 @@ export function bindEvents(
         }
       );
     },
-    /**
-     * Starts the JSON import flow.
-     * @return {*} Delegated completion or result; the event dispatcher does not consume the value.
-     */
-    import: () => settings.importJSON(),
   };
   bindSplitButtons(root);
   bindDualRanges(root);
-  bindFlightSorting(root, (from, to, after) => tastingsView.reorderFlightMember(from, to, after));
   const preparing = new WeakSet();
   root.addEventListener('click', async (/** @type {MouseEvent} */ event) => {
     const target = /** @type {Element} */ (event.target);
@@ -752,9 +741,34 @@ export function bindEvents(
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key) && /** @type {Element} */ (event.target).matches?.('[data-whisky-picker-area]'))
       tastingsView.commitCustomPreview();
   });
+  /**
+   * Dispatches the supported persistent forms and returns their real save outcome.
+   * @param {HTMLFormElement} form Mounted form.
+   * @param {boolean=} leave Guard-triggered save must not override its destination.
+   * @return {Promise<boolean>} True only after successful persistence.
+   */
+  async function saveEditorForm(form, leave = false) {
+    const event = {target: form, /** Programmatic saves have no browser default action. */
+      preventDefault() {}};
+    let saved;
+    if (form.id === 'warehouse-form') saved = await warehouseView.submit(event);
+    else if (form.id === 'backup-profile-form') saved = await backup.save(event);
+    else if (form.id === 'photo-automation-form') saved = await settings.savePhotoAutomation(event);
+    else if (form.id === 'collection-settings-form') saved = await settings.saveCollectionSettings(event);
+    else if (form.id === 'distillery-form') saved = await settings.saveDistillery(event);
+    else saved = await editors.handleForm(event, leave);
+    return saved === true;
+  }
+  modal.setFormSaver?.(saveEditorForm);
   root.addEventListener('submit', event => {
     const target = /** @type {HTMLFormElement} */ (event.target);
     if (auth.handleSubmit(event)) return;
+    if (target.matches('#bottling-form, #bottle-form, #warehouse-form, #backup-profile-form, #photo-automation-form, #collection-settings-form, #distillery-form')) {
+      event.preventDefault();
+      const pending = modal.runFormSave ? modal.runFormSave(target) : saveEditorForm(target);
+      pending.catch(error => toast(error.message, true));
+      return;
+    }
     if (target.id === 'new-bottle-choice-form') {
       event.preventDefault();
       try {
@@ -763,10 +777,7 @@ export function bindEvents(
       catch (error) {toast(error.message, true);}
       return;
     }
-    if (target.id === 'warehouse-form') {
-      warehouseView.submit(event);
-      return;
-    } else if (target.id === 'backup-password-form') {
+    if (target.id === 'backup-password-form') {
       backup.setPassword(event).catch(error => toast(error.message, true));
     } else if (target.id === 'backup-unlock-zip-form') {
       backup.unlockPrepared(event).catch(error => toast(error.message, true));
@@ -776,16 +787,8 @@ export function bindEvents(
       backup.applyZip(event).catch(error => toast(error.message, true));
     } else if (target.id === 'backup-unlock-form') {
       backup.unlock(event).catch(error => toast(error.message, true));
-    } else if (target.id === 'backup-profile-form') {
-      backup.save(event).catch(error => toast(error.message, true));
     } else if (target.id === 'backup-restore-form') {
       backup.submitRestore(event).catch(error => toast(error.message, true));
-    } else if (target.id === 'photo-automation-form') {
-      settings.savePhotoAutomation(event).catch(error => toast(error.message, true));
-    } else if (target.id === 'collection-settings-form') {
-      settings.saveCollectionSettings(event).catch(error => toast(error.message, true));
-    } else if (target.id === 'distillery-form') {
-      settings.saveDistillery(event).catch(error => toast(error.message, true));
     } else {
       editors.handleForm(event).catch(error => toast(error.message, true));
     }
@@ -827,7 +830,9 @@ export function bindEvents(
     if (['warehouse-texture-limit', 'warehouse-texture-side'].includes(target.id) || target.name === 'warehouse-texture-dynamic') {
       const key = (target.name === 'warehouse-texture-dynamic' ? target.name : target.id).replace('warehouse-texture-', '');
       const value = key === 'dynamic' ? /** @type {HTMLInputElement} */ (target).checked : Number(target.value);
-      if (!saveWarehouseRenderPreference(key, value)) toast(t('settings.warehouseRendering.saveFailed'), true);
+      // The settings controller is loaded before its controls are mounted.
+      // Persist immediately: a subsequent reload must not overtake an import.
+      if (!settings.saveWarehouseRenderPreference(key, value)) toast(t('settings.warehouseRendering.saveFailed'), true);
       return;
     }
     if (target.id === 'ui-language') {
@@ -888,7 +893,7 @@ export function bindEvents(
     const filter = target.dataset.analyticsFilter;
     if (filter && ['distillery', 'country', 'volumeType', 'status'].includes(filter)) {
       state.analyticsFilters[filter] = target.value;
-      history.replaceState({whiskyRoute: true}, '', routeUrl('analytics', state.selected, state.analyticsFilters));
+      history.replaceState({...history.state, whiskyRoute: true}, '', routeUrl('analytics', state.selected, state.analyticsFilters));
       render();
       return;
     }
@@ -938,7 +943,7 @@ export function bindEvents(
         if (match) count++;
       }
       const counter = query('#distillery-count');
-      if (counter) counter.textContent = `${count} von ${rows.length}`;
+      if (counter) counter.textContent = t('settings.distilleries.resultCount', {count, total: rows.length});
       const empty = /** @type {HTMLElement} */ (query('.distillery-no-results', list));
       if (empty) empty.hidden = count > 0;
       list.scrollTop = 0;
@@ -979,7 +984,8 @@ export function bindEvents(
       if (home.closeFilterPanel()) {event.preventDefault(); return;}
     }
     if (event.key === 'Escape' && state.modal) {
-      modal.closeModal();
+      if (modal.requestDismiss) void modal.requestDismiss();
+      else modal.closeModal();
     } else if (event.key === 'Escape' && document.getElementById('site-drawer')?.hidden === false) {
       setMenu(false);
     }

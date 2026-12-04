@@ -1,5 +1,6 @@
 import {t} from '../i18n/index.js';
 import {toast, startOperationStatus, reportLoadFailure} from '../ui/notifications.js';
+import {replaceContent} from '../ui/dom-renderer.js';
 import {routeUrl} from '../navigation/routes.js';
 
 /**
@@ -17,11 +18,23 @@ export function createAnalyticsActions({navigate, state, render}) {
      */
     'analytics-section': button => navigate('analytics', button.dataset.section),
 
-    /** Toggles the optional sample scope and clears the selected checklist filter. */
-    'insurance-samples': () => {
+    /**
+     * Toggles report scope without replacing unrelated settings forms.
+     * @param {!HTMLElement} button Scope switch in analytics or settings.
+     * @return {!Promise<void>} Completion of the scope update.
+     */
+    'insurance-samples': async button => {
+      const controls = button?.closest?.('[data-insurance-export-controls]');
+      // Settings already loads the shared renderer. Do not fetch it on unrelated routes.
+      const renderer = controls ? await import('../views/insurance-export-controls.js') : null;
+      if (controls && !button.isConnected) return;
       state.insuranceIncludeSamples = !state.insuranceIncludeSamples;
       state.insuranceMissing = 'all';
-      render();
+      if (controls) {
+        replaceContent(controls, renderer.settingsInsuranceControls(state));
+        const scopeButton = controls.querySelector('[data-act="insurance-samples"]');
+        if (scopeButton instanceof HTMLElement) scopeButton.focus();
+      } else render();
     },
     /** Filters the actionable list by one missing type of evidence. @param {!HTMLElement} button Checklist control. */
     'insurance-missing': button => {
@@ -80,7 +93,7 @@ export function createAnalyticsActions({navigate, state, render}) {
     'analytics-reset': () => {
       state.analyticsFilters = {distillery: 'all', country: 'all', volumeType: 'all', status: 'all'};
       state.analyticsPeriod = 'month'; state.analyticsStartDate = ''; state.analyticsEndDate = '';
-      history.replaceState({whiskyRoute: true}, '', routeUrl('analytics', state.selected));
+      history.replaceState({...history.state, whiskyRoute: true}, '', routeUrl('analytics', state.selected));
       render();
     },
 
@@ -101,7 +114,7 @@ export function createAnalyticsActions({navigate, state, render}) {
     'analytics-drill-filter': button => {
       if (button.dataset.kind === 'country') {
         state.analyticsFilters.country = button.dataset.value;
-        history.replaceState({whiskyRoute: true}, '', routeUrl('analytics', state.selected, state.analyticsFilters));
+        history.replaceState({...history.state, whiskyRoute: true}, '', routeUrl('analytics', state.selected, state.analyticsFilters));
         render(); return;
       }
       if (button.dataset.kind === 'status' && ['closed', 'open', 'empty'].includes(button.dataset.value)) state.status = button.dataset.value;

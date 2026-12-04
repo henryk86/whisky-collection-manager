@@ -44,7 +44,7 @@ a:hover {
 
 button:focus-visible,
 a:focus-visible,
-input:focus-visible,
+input:where(:not([type="checkbox"], [type="radio"])):focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 .whisky-card:focus-visible {
@@ -898,11 +898,6 @@ tr.clickable:hover {
 .import-choice:has(input:disabled) {
   opacity: .65;
   cursor: not-allowed;
-}
-
-.import-choice:focus-within {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
 }
 
 .import-choice input[type="checkbox"] {
@@ -2241,7 +2236,7 @@ tr.clickable:hover {
 
 .collection-filter-choice:focus-visible,
 .collection-filter-choice-radio input:focus-visible + .collection-filter-choice {
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--ds-color-choice-focus);
   outline-offset: 2px;
 }
 

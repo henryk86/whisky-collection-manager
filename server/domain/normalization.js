@@ -156,14 +156,20 @@ export function normalizeBottling(input, old = {}, collection) {
     'releaseYear',
     'distillationYear',
     'bottlingYear',
-    'distillationDate',
-    'bottlingDate',
     'abv',
     'volumeMl',
     'limitedEditionCount',
   ]) {
     if (value[k] === '') {
       value[k] = null;
+    }
+    // Validate new writes rather than making an existing collection containing
+    // previously accepted negative numbers unreadable or impossible to repair.
+    if (!Object.hasOwn(input, k) || value[k] == null) continue;
+    const number = value[k];
+    const positive = k === 'volumeMl' || k.endsWith('Year');
+    if (typeof number !== 'number' || !Number.isFinite(number) || number < 0 || (positive && number === 0)) {
+      throw fail(`Ungültige Zahl: ${k}`, 400, 'api.errors.invalidNumberField', {field: k});
     }
   }
   for (const [dateField, yearField] of [

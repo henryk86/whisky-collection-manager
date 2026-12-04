@@ -140,8 +140,8 @@ test('release fullName is derived in API results and state deltas, never stored 
     assert.equal((await json(ctx.base, '/api/warehouse')).body.bottles[0].name, 'Genesis · Fermenting – Stage 5');
     snapshot.bottlings[0].fullName = 'wrong';
     snapshot.externalTastings[0].bottling.fullName = 'wrong';
-    assert.equal((await json(ctx.base, '/api/import/json', 'POST', snapshot)).response.status, 200);
-    const exported = (await json(ctx.base, '/api/export/json')).body;
+    assert.equal((await json(ctx.base, '/api/test-fixtures/collection', 'POST', snapshot)).response.status, 200);
+    const exported = (await json(ctx.base, '/api/test-fixtures/collection')).body;
     assert.equal(Object.hasOwn(exported.bottlings[0], 'fullName'), false);
     assert.equal(Object.hasOwn(exported.externalTastings[0].bottling, 'fullName'), false);
     const response = (await json(ctx.base, '/api/collection')).body;

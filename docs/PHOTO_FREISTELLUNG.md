@@ -1,6 +1,6 @@
 # Fotos freistellen und bearbeiten
 
-Die Flaschengalerie hält Originalfotos, optionale transparente PNG-Freistellungen und nicht-destruktive WebP-Bildkorrekturen getrennt. Sortieren und Auswahl einer Variante verändern nicht das Original. Ein vollständiges Backup enthält Originale und Ableitungen unter `images/`; der reine JSON-Export enthält nur Metadaten und Dateipfade.
+Die Flaschengalerie hält Originalfotos, optionale transparente PNG-Freistellungen und nicht-destruktive WebP-Bildkorrekturen getrennt. Sortieren und Auswahl einer Variante verändern nicht das Original. Ein vollständiges Backup enthält Originale und Ableitungen unter `images/`; Listenexporte enthalten keine Bilddateien.
 
 ## Lokale KI-Freistellung
 

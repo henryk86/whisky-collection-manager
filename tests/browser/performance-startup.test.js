@@ -32,6 +32,7 @@ test('browser: direct detail renders before storage and without full collection 
       assert.ok(!requests.some(path => /\/js\/views\/(warehouse|analytics|map|settings)\.js$/.test(path)));
       assert.ok(!requests.some(path => path.endsWith('/features/photo-editor/controller.js')));
       assert.ok(!requests.some(path => /\/js\/(?:ui\/photo-(?:viewer|zoom)|features\/file-preview)\.js$/.test(path)), 'preview controllers must not load before an open action');
+      assertNoInsuranceResources(requests);
       assertBudget(requests, 85, 22, message => t.diagnostic(message));
       await page.getByText('Lagerdaten werden geladen.').waitFor();
       release();
@@ -51,6 +52,10 @@ function observeRequests(page) {
   const requests = [];
   page.on('request', request => requests.push(resourcePath(request.url())));
   return requests;
+}
+
+function assertNoInsuranceResources(requests) {
+  assert.ok(!requests.some(path => ['/js/views/insurance-export-controls.js', '/shared/insurance-inventory.js', '/templates/analytics/insurance.html'].includes(path)), 'Insurance report resources must not load on unrelated routes');
 }
 
 function assertBudget(requests, maxModules, maxTemplates, report = () => {}) {
@@ -91,6 +96,7 @@ for (const entry of routes) {
       await page.locator(entry.selector).waitFor();
       const data = requests.filter(path => path.startsWith('/api/') && !['/api/auth/session', '/api/version'].includes(path));
       assert.deepEqual(data.sort(), [...entry.expected].sort());
+      if (!['?view=settings', '?view=analysis'].includes(entry.query)) assertNoInsuranceResources(requests);
       assertBudget(requests, entry.modules, entry.templates, message => t.diagnostic(message));
       await assertPayloadBudget(payloads, entry.bytes, cpu, t);
       if (!domOnly) {
@@ -155,7 +161,7 @@ for (const size of [10, 100, 600, 3000]) {
         bottles: [{id: `perf-bottle-${index + 1}`, inventoryNumber: String(index + 1), status: 'closed', volumeType: 'standard'}],
         createdAt: '2026-11-06T08:00:00.000Z',
       }));
-      assert.equal((await requestJson(base, '/api/import/json', 'POST', collection)).status, 200);
+      assert.equal((await requestJson(base, '/api/test-fixtures/collection', 'POST', collection)).status, 200);
       assert.equal((await requestJson(base, '/api/collection')).data.bottlings.length, size);
       await page.setViewportSize({width: 390, height: 844});
       const requests = observeRequests(page);
@@ -166,6 +172,7 @@ for (const size of [10, 100, 600, 3000]) {
       await page.getByText('Nicht zugeordnet', {exact: true}).waitFor();
       assert.equal(await page.locator('.bottle-entry').count(), 1);
       assert.deepEqual(requests.filter(path => path.startsWith('/api/') && !['/api/auth/session', '/api/version'].includes(path)).sort(), ['/api/bottlings/perf-1', '/api/bottlings/perf-1/storage']);
+      assertNoInsuranceResources(requests);
       assertBudget(requests, 85, 22, message => t.diagnostic(message));
       const totals = await assertPayloadBudget(payloads, detailBytes, cpu, t);
       assert.ok(totals.api <= 4000, `Detail API bytes with ${size} bottles: ${totals.api}`);

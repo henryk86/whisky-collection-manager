@@ -28,7 +28,8 @@ export function createEditors({
   navigate,
   action,
   getPendingImageToken = () => null,
-  markImageAttached = () => {}
+  markImageAttached = () => {},
+  editGuard
 }) {
   const {findBottle} = selectors;
   const editBaselines = new WeakMap();
@@ -138,9 +139,10 @@ export function createEditors({
    * Dispatches editor form submission while preventing overlapping saves.
    *
    * @param {*} ev Submit event whose target is the bottling or physical-bottle form.
-   * @return {!Promise<void>} Completion of the guarded editor operation.
+   * @param {boolean=} leave Whether a guard owns the subsequent navigation.
+   * @return {Promise<boolean|void>} Confirmed save or failed validation.
    */
-  async function handleForm(ev) {
+  async function handleForm(ev, leave = false) {
     const form = ev.target;
     if (form.id !== 'bottling-form' && form.id !== 'bottle-form') return;
     ev.preventDefault();
@@ -156,7 +158,7 @@ export function createEditors({
     const photoCount = photoInput?.files?.length || 0;
     const progress = photoCount ? startPhotoUploadStatus(photoCount) : null;
     try {
-      return await submitForm(ev, progress?.report);
+      return await submitForm(ev, progress?.report, leave);
     } finally {
       progress?.close();
       delete form.dataset.saving;
@@ -250,9 +252,10 @@ export function createEditors({
    *
    * @param {*} ev Submit event from the validated editor form.
    * @param {(stage: string, index: number) => void=} report Photo processing stage feedback, if files were selected.
-   * @return {!Promise<*>} Completion of the applicable save operation.
+   * @param {boolean=} leave Whether a guard owns the subsequent navigation.
+   * @return {Promise<boolean|void>} Confirmed save or failed validation.
    */
-  async function submitForm(ev, report) {
+  async function submitForm(ev, report, leave = false) {
     if (ev.target.id === 'bottling-form') {
       ev.preventDefault();
       const form = ev.target;
@@ -317,12 +320,14 @@ export function createEditors({
       });
       if (!result.ok) {await showEditConflict(form, result.error); return;}
       const {id, importPhotoError, photoAutomationFailures} = result.value;
-      navigate('detail', id);
+      closeModal();
+      if (!leave && !editGuard?.isLeaving()) navigate('detail', id);
       toast(
         importPhotoError ? t("imports.errors.bottlingSavedImageFailed", {error: importPhotoError}) :
           photoAutomationFailures ? t('settings.photoAutomation.failed', {count: photoAutomationFailures}) : t("features.bottlings.saved"),
         Boolean(importPhotoError || photoAutomationFailures)
       );
+      return true;
     }
     else if (ev.target.id === 'bottle-form') {
       ev.preventDefault();
@@ -389,9 +394,10 @@ export function createEditors({
           photoAutomationFailures ? t('settings.photoAutomation.failed', {count: photoAutomationFailures}) : t("features.notifications.bottleSaved"),
         Boolean(importPhotoError || photoAutomationFailures)
       );
-      if (!form.dataset.id && form.dataset.fromOverview === '1') {
+      if (!leave && !editGuard?.isLeaving() && !form.dataset.id && form.dataset.fromOverview === '1') {
         navigate('detail', form.dataset.bottlingId, {highlightBottleId: bottleId});
       }
+      return true;
     }
   }
   return {

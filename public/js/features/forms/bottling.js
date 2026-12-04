@@ -94,23 +94,23 @@ export function createBottlingForm({state, selectors}) {
         action: 'add-distillery',
       }),
       bottlerField: textInput(t("forms.bottling.bottler"), 'bottler', bottling.bottler),
-      ageYearsField: textInput(t("forms.bottling.ageYears"), 'ageYears', bottling.ageYears, {type: 'number', }),
+      ageYearsField: textInput(t("forms.bottling.ageYears"), 'ageYears', bottling.ageYears, {type: 'number', min: 0}),
       abvField: textInput(t("forms.bottling.abv"), 'abv', bottling.abv, {
-        type: 'number', step: '0.01',
+        type: 'number', min: 0, step: '0.01',
       }),
-      volumeMlField: textInput(t("forms.bottling.nominalVolume"), 'volumeMl', bottling.volumeMl, {type: 'number', }),
-      releaseYearField: textInput(t("forms.bottling.releaseYear"), 'releaseYear', bottling.releaseYear, {type: 'number', }),
+      volumeMlField: textInput(t("forms.bottling.nominalVolume"), 'volumeMl', bottling.volumeMl, {type: 'number', min: 1}),
+      releaseYearField: textInput(t("forms.bottling.releaseYear"), 'releaseYear', bottling.releaseYear, {type: 'number', min: 1}),
       distillationDateField: textInput(t("forms.bottling.distillationDate"), 'distillationDate', bottling.distillationDate, {type: 'date', }),
       distillationYearField: textInput(
         t("forms.bottling.distillationYear"),
         'distillationYear',
         bottling.distillationYear,
         {
-          type: 'number',
+          type: 'number', min: 1,
         }
       ),
       bottlingDateField: textInput(t("forms.bottling.bottlingDate"), 'bottlingDate', bottling.bottlingDate, {type: 'date', }),
-      bottlingYearField: textInput(t("forms.bottling.bottlingYear"), 'bottlingYear', bottling.bottlingYear, {type: 'number', }),
+      bottlingYearField: textInput(t("forms.bottling.bottlingYear"), 'bottlingYear', bottling.bottlingYear, {type: 'number', min: 1}),
       propertyFields: composeMarkup(BOTTLING_PROPERTIES.map(key => selectInput(propertyLabel(key), key, propertyOptions(key), String(bottling[key] ?? '')))),
       caskTypeField: textInput(t("forms.bottling.caskType"), 'caskType', bottling.caskType),
       caskNumberField: textInput(t("forms.bottling.caskNumber"), 'caskNumber', bottling.caskNumber),
@@ -119,7 +119,7 @@ export function createBottlingForm({state, selectors}) {
         'limitedEditionCount',
         bottling.limitedEditionCount,
         {
-          type: 'number',
+          type: 'number', min: 0,
         }
       ),
       whiskybaseUrlField: textInput(
@@ -163,7 +163,7 @@ export function createBottlingForm({state, selectors}) {
           ],
           'standard'
         ),
-        firstVolumeMlField: textInput(t("forms.bottle.initialSize"), 'firstVolumeMl', '', {type: 'number'}),
+        firstVolumeMlField: textInput(t("forms.bottle.initialSize"), 'firstVolumeMl', '', {type: 'number', min: 1, max: 100000}),
         firstStatusField: selectInput(
           t("forms.bottle.status"),
           'firstStatus',

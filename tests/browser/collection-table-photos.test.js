@@ -146,7 +146,7 @@ test('browser: a large collection keeps thumbnails lazy and confined to the sele
       id: `table-photo-${i}`, name: `Malt ${String(i).padStart(4, '0')}`,
       distilleryIds: [], bottles: [], tastings: [], createdAt: '2026-11-06T08:00:00.000Z',
     })));
-    assert.equal((await requestJson(base, '/api/import/json', 'POST', collection)).status, 200);
+    assert.equal((await requestJson(base, '/api/test-fixtures/collection', 'POST', collection)).status, 200);
     const requested = new Set();
     const apiRequests = [];
     page.on('request', request => {

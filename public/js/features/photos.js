@@ -2,7 +2,6 @@ import {t} from '../i18n/index.js';
 import {request} from '../api.js';
 import {startOperationStatus} from '../ui/notifications.js';
 import {imageUrl} from '../ui/format.js';
-import {canvasFromImage} from './photo-editor/image-io.js';
 const MAX_UPLOAD_BYTES = 10_000_000;
 
 /**
@@ -24,6 +23,7 @@ function encodeOriginal(canvas, type, quality) {
  * @return {!Promise<Blob>} Encoded image within the byte limit.
  */
 async function fitOriginal(image, sourceType, maxSide) {
+  const {canvasFromImage} = await import('./photo-editor/image-io.js');
   const type = sourceType === 'image/jpeg' ? 'image/jpeg' : 'image/webp';
   let side = Math.min(maxSide, Math.max(image.naturalWidth, image.naturalHeight));
   while (side >= 1) {
@@ -90,7 +90,7 @@ export async function imageData(file, maxSide = null, fitOversized = false) {
  * @return {!Promise<void>} Completion of saving the requested derivatives.
  */
 async function automatePhoto(bottleId, photo, preferences, report) {
-  const [{cutoutImage}, {autoPhotoAdjustments, EMPTY_PHOTO_ADJUSTMENTS, validatePhotoAdjustments}, {encodePhotoExport}, {imageDataFromCanvas, loadSourceImage, MAX_PREVIEW_SIDE}] = await Promise.all([
+  const [{cutoutImage}, {autoPhotoAdjustments, EMPTY_PHOTO_ADJUSTMENTS, validatePhotoAdjustments}, {encodePhotoExport}, {canvasFromImage, imageDataFromCanvas, loadSourceImage, MAX_PREVIEW_SIDE}] = await Promise.all([
     import('./cutout/image.js'), import('./photo-editor/adjustments.js'),
     import('./photo-editor/export-image.js'), import('./photo-editor/image-io.js'),
   ]);

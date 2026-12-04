@@ -214,10 +214,11 @@ test(
 test(
   'browser: settings and warehouse share section navigation with mobile selector and preserve unsaved settings',
   async () => {
-    await session(async ({page, open}) => {
+    await session(async ({page, open, base}) => {
       await open();
       await openSettingsFromMenu(page);
       assert.equal(await page.locator('.settings-page .section-nav-item').count(), 5);
+      const originalYear = (await requestJson(base, '/api/collection/settings')).data.settings.establishedYear;
       await page.locator('#established-year').fill('1998');
       await openSettingsSection(page, 'transfer');
       assert.equal(await page.locator('[data-settings-panel="general"]').isVisible(), false);
@@ -232,7 +233,14 @@ test(
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
       await page.locator('header [data-act="toggle-menu"]').click();
       await page.locator('#site-drawer [data-act="goto-warehouse"]').click();
+      await page.locator('[data-choice="cancel"]').click();
+      await openSettingsSection(page, 'general');
+      assert.equal(await page.locator('#established-year').inputValue(), '1998', 'cancelled navigation preserves the draft');
+      await page.locator('header [data-act="toggle-menu"]').click();
+      await page.locator('#site-drawer [data-act="goto-warehouse"]').click();
+      await page.locator('[data-choice="discard"]').click();
       await page.locator('.warehouse-page').waitFor();
+      assert.equal((await requestJson(base, '/api/collection/settings')).data.settings.establishedYear, originalYear, 'discarding the settings draft does not write');
       assert.equal(await page.locator('.warehouse-tabs .section-nav-item').count(), 4);
       assert.equal(await page.locator('.warehouse-tabs').isVisible(), false);
       await page.locator('[data-section-switch="warehouse"]').selectOption('find');
@@ -485,5 +493,51 @@ test('browser: 3D rendering preferences are configurable and survive reloading t
     assert.equal(await dynamic.isChecked(), false);
     await page.setViewportSize({width: 390, height: 844});
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  });
+});
+
+
+test('browser: device-local 3D rendering preferences are persisted in the change event before navigation', async () => {
+  await session(async ({page, open}) => {
+    await open();
+    if (domOnly) await page.evaluate(() => {
+      // The DOM-only harness has an opaque document origin. Supply a storage
+      // adapter only there; normal CI uses the real browser storage.
+      const values = new Map();
+      Object.defineProperty(window, 'localStorage', {configurable: true, value: {
+        getItem: key => values.get(key) ?? null,
+        setItem: (key, value) => values.set(key, String(value)),
+      }});
+    });
+    await openSettingsFromMenu(page);
+    await openSettingsSection(page, 'general');
+    const stored = await page.evaluate(() => {
+      const key = 'wcm-warehouse-render';
+      const limit = document.querySelector('#warehouse-texture-limit');
+      const side = document.querySelector('#warehouse-texture-side');
+      const dynamic = document.querySelector('[name="warehouse-texture-dynamic"]');
+      const results = [];
+      for (const [control, value] of [[limit, '192'], [side, '512'], [dynamic, false]]) {
+        if (typeof value === 'boolean') control.checked = value;
+        else control.value = value;
+        control.dispatchEvent(new Event('change', {bubbles: true}));
+        results.push(JSON.parse(localStorage.getItem(key) || 'null'));
+      }
+      return results;
+    });
+    assert.deepEqual(stored, [
+      {limit: 192, side: 256, dynamic: true},
+      {limit: 192, side: 512, dynamic: true},
+      {limit: 192, side: 512, dynamic: false},
+    ]);
+    await page.locator('header [data-act="toggle-menu"]').click();
+    await page.locator('#site-drawer [data-act="goto-home"]').click();
+    await page.locator('.collection-heading').waitFor();
+    assert.equal(await page.locator('[data-choice="discard"]').count(), 0, 'immediate preferences are not unsaved form drafts');
+    await openSettingsFromMenu(page);
+    await openSettingsSection(page, 'general');
+    assert.equal(await page.locator('#warehouse-texture-limit').inputValue(), '192');
+    assert.equal(await page.locator('#warehouse-texture-side').inputValue(), '512');
+    assert.equal(await page.locator('[name="warehouse-texture-dynamic"]').isChecked(), false);
   });
 });

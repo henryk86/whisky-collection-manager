@@ -157,7 +157,7 @@ test(
 );
 
 test(
-  'schema 3 JSON import upgrades samples and preserves physical bottle details',
+  'schema 3 fixture migration upgrades samples and preserves physical bottle details',
   async () => {
     const ctx = await startTestServer();
     try {
@@ -174,7 +174,7 @@ test(
       // A former bottling-wide sample marker must migrate to a bottle marker.
       old.bottlings[0].volumeType = 'sample';
       delete old.bottlings[0].bottles[0].volumeType;
-      const result = await requestJson(ctx.base, '/api/import/json', 'POST', old);
+      const result = await requestJson(ctx.base, '/api/test-fixtures/collection', 'POST', old);
       assert.equal(result.status, 200);
       const after = (await requestJson(ctx.base, '/api/collection')).data;
       assert.equal(after.schemaVersion, 10);
@@ -188,7 +188,7 @@ test(
   }
 );
 
-test('schema 6 startup and JSON import preserve original attachments and explicit purchase evidence', async () => {
+test('schema 6 startup and fixture migration preserve original attachments and explicit purchase evidence', async () => {
   const ctx = await startTestServer();
   try {
     const created = await requestJson(ctx.base, '/api/bottlings', 'POST', {name: 'Legacy evidence'});
@@ -199,7 +199,7 @@ test('schema 6 startup and JSON import preserve original attachments and explici
       assert.equal(result.status, 201);
       attachments.push(result.data);
     }
-    const legacy = (await requestJson(ctx.base, '/api/export/json')).data;
+    const legacy = (await requestJson(ctx.base, '/api/test-fixtures/collection')).data;
     legacy.schemaVersion = 6;
     const files = legacy.bottlings[0].bottles[0].files;
     files[0].purchaseEvidence = true;
@@ -226,14 +226,14 @@ test('schema 6 startup and JSON import preserve original attachments and explici
     const second = spawnSync(process.execPath, args, options);
     assert.equal(second.status, 0, second.stderr);
     assert.deepEqual(fs.readdirSync(backupDir).filter(name => name.startsWith('pre-schema10-')), backups);
-    assert.equal((await requestJson(ctx.base, '/api/import/json', 'POST', legacy)).status, 200);
-    assert.deepEqual((await requestJson(ctx.base, '/api/export/json')).data, expected);
+    assert.equal((await requestJson(ctx.base, '/api/test-fixtures/collection', 'POST', legacy)).status, 200);
+    assert.deepEqual((await requestJson(ctx.base, '/api/test-fixtures/collection')).data, expected);
     for (const attachment of attachments) assert.deepEqual(fs.readFileSync(path.join(ctx.dir, attachment.path)), pdf);
     assert.deepEqual(fs.readFileSync(warehouse), warehouseBytes);
     const invalid = structuredClone(legacy);
     invalid.bottlings[0].bottles[0].files[0].purchaseEvidence = 'true';
-    assert.equal((await requestJson(ctx.base, '/api/import/json', 'POST', invalid)).status, 400);
-    assert.equal((await requestJson(ctx.base, '/api/import/json', 'POST', {...expected, schemaVersion: 11})).status, 400);
-    assert.deepEqual((await requestJson(ctx.base, '/api/export/json')).data, expected);
+    assert.equal((await requestJson(ctx.base, '/api/test-fixtures/collection', 'POST', invalid)).status, 400);
+    assert.equal((await requestJson(ctx.base, '/api/test-fixtures/collection', 'POST', {...expected, schemaVersion: 11})).status, 400);
+    assert.deepEqual((await requestJson(ctx.base, '/api/test-fixtures/collection')).data, expected);
   } finally {await ctx.stop();}
 });

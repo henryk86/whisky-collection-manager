@@ -556,11 +556,6 @@ tr.clickable:focus-visible {
   background: color-mix(in srgb,var(--ds-color-accent) 14%,var(--ds-color-surface));
 }
 
-.flight-plan-cask-choices .ds-checkbox-field:has(input:focus-visible) {
-  outline: 2px solid var(--ds-color-accent);
-  outline-offset: 2px;
-}
-
 .flight-plan-cask-choices .ds-checkbox-field > span {
   overflow-wrap: anywhere;
 }

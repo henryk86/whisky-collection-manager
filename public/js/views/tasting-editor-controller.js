@@ -9,7 +9,7 @@ import {request, editCondition} from '../api.js';
 import {toast} from '../ui/notifications.js';
 import {flavorChart, readFlavorProfile, displayFlavorProfile}
   from '../ui/flavor-profile.js';
-import {createTastingHistory} from '../domain/tasting-history.js';
+import {cloneTasting, createTastingHistory} from '../domain/tasting-history.js';
 import {glencairnRating, syncGlencairnRating} from '../ui/glencairn-rating.js';
 import {whiskyColorSelector, whiskyCustomColorName} from '../ui/whisky-color-selector.js';
 import {
@@ -28,7 +28,7 @@ const renderTemplate = await loadTemplates('tastings/tastings.html');
  * @param {!Object} options Collection state and editor dependencies.
  * @return {!Object} Editor lifecycle and input actions.
  */
-export function createTastingEditorController({state, shell, navigate, refresh, showModal, closeModal, presentation, closeAddChooser}) {
+export function createTastingEditorController({state, shell, navigate, refresh, showModal, closeModal, presentation, closeAddChooser, editGuard}) {
   const {backLink, pageTitle, bottlingInfo, flightHint, tastingReadOnly} = presentation;
   let flavorSession = null;
 
@@ -58,7 +58,9 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
    */
   const editPage = (external = isExternal()) => external ? 'external-tasting' : 'tasting';
 
-  let flavorSaveQueue = Promise.resolve();
+  let externalSavePending = null;
+
+  let externalEdit = null;
 
   let draftSavePending = null;
 
@@ -77,6 +79,8 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
   function readTastingEditor() {
     const node = flavorNode();
     return {
+      tastedOn: node.querySelector('[data-tasting-date]')?.value || '',
+      title: node.querySelector('[data-tasting-title]')?.value || '',
       flavorProfile: readFlavorProfile(node),
       tastingNotes: Object.fromEntries(['nose', 'palate', 'finish'].map(key => [key, node.querySelector(`[data-tasting-note="${key}"]`)?.value || '',])),
       rating: parseTastingScore(node.querySelector('[data-tasting-score]')?.value),
@@ -113,6 +117,10 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
     if (!node || !flavorSession) return;
     const value = flavorSession.history.value;
     displayFlavorProfile(node, value.flavorProfile);
+    const date = node.querySelector('[data-tasting-date]');
+    const title = node.querySelector('[data-tasting-title]');
+    if (date) date.value = value.tastedOn;
+    if (title) title.value = value.title;
     for (const key of ['nose', 'palate', 'finish']) {
       const input = node.querySelector(`[data-tasting-note="${key}"]`);
       if (input) input.value = value.tastingNotes[key];
@@ -127,40 +135,7 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
   }
 
   /**
-   * Updates tasting for tastings.
-   *
-   * @return {!Promise<void>} Completion of the queued tasting persistence operation.
-   */
-  function persistTasting() {
-    const session = flavorSession;
-    if (!session?.editing) return Promise.resolve();
-    const value = session.history.value;
-    flavorSaveQueue = flavorSaveQueue.then(async () => {
-      if (session.draft) return;
-      const updated = await request(
-        session.external ?
-          `/api/external-tastings/${encodeURIComponent(session.id)}` :
-          `/api/bottlings/${encodeURIComponent(session.bottlingId)}/tastings/${encodeURIComponent(session.id)}`,
-        {
-          method: 'PATCH', body: JSON.stringify(value), headers: editCondition(session.revision),
-        }
-      );
-      session.revision = updated.editRevision;
-      session.failed = false;
-      if (session.external) {
-        const item = state.collection?.externalTastings?.find(t => t.id === session.id);
-        if (item) Object.assign(item, updated);
-      } else {
-        const entry = state.collection?.bottlings?.find(b => b.id === session.bottlingId);
-        const tasting = entry?.tastings?.find(t => t.id === session.id);
-        if (tasting) Object.assign(tasting, updated);
-      }
-    }).catch(error => {session.failed = true; toast(error.message, true);});
-    return flavorSaveQueue;
-  }
-
-  /**
-   * Validates and commits the current tasting editor values to its history and persistence queue.
+   * Validates and records the mounted editor values in the local history.
    * @return {boolean} Whether the edit could be committed; false on invalid input.
    */
   function commitTasting() {
@@ -190,7 +165,6 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
       // This also prevents the browser from losing a pending glass-button
       // click.
       updateTastingButtons();
-      void persistTasting();
     }
     return true;
   }
@@ -386,7 +360,6 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
       ...flavorSession.history.value, flavorProfile: null,
     })) {
       redrawTasting();
-      void persistTasting();
       flavorNode()?.querySelector('[data-act="tasting-flavor-clear"]')?.focus?.();
     }
   }
@@ -399,13 +372,15 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
   function stepFlavor(direction) {
     if (!flavorSession?.editing) return;
     const changed = direction < 0 ? flavorSession.history.undo() : flavorSession.history.redo();
-    if (changed) {redrawTasting(); void persistTasting();}
+    if (changed) redrawTasting();
   }
 
   /**
-   * Resolves the active tasting or draft, then mounts its editor with the appropriate back navigation.
+   * Resolves the active tasting or draft, retaining a mounted local editor during background refresh.
+   * @param {boolean=} force Explicit editor transition rather than a background refresh.
    */
-  function editor() {
+  function editor(force = false) {
+    if (!force && sessionActive() && flavorNode() && (flavorSession.editing || externalEdit)) return;
     // Returning from a tasting should show the compact flight list, not the
     // expanded add form.
     if (state.flightId) closeAddChooser();
@@ -423,16 +398,16 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
         external,
         editing: draft,
         history: createTastingHistory(value),
+        original: cloneTasting(value),
         revision: existing?.editRevision,
-        failed: false,
       };
-      flavorSaveQueue = Promise.resolve();
+      externalEdit = null;
     }
     if (!draft && !flavorSession.editing) {
       if (flavorSession.revision !== existing?.editRevision) {
         flavorSession.revision = existing?.editRevision;
         flavorSession.history = createTastingHistory(value);
-        flavorSession.failed = false;
+        flavorSession.original = cloneTasting(value);
       }
       shell(renderTemplate('analyticsPage5', {
         backLink: backLink(backAction, backLabel),
@@ -453,9 +428,9 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
       bottlingInfo: bottlingInfo(bottling, external, draft),
       existing: existing ? flightHint(existing) : (flightBack ? renderTemplate('tastingFlightContext', {newInFlight: t('tastingFlights.newInFlight'), }) : ''),
       date: t('tastings.date'),
-      tastedOn: value.tastedOn,
+      tastedOn: flavorSession.history.value.tastedOn,
       nameOptional: t('tastings.nameOptional'),
-      value: value.title || '',
+      value: flavorSession.history.value.title,
       titlePlaceholder: t('tastings.titlePlaceholder'),
       undo: t('flavor.undo'),
       ariaLabel: t('flavor.undo'),
@@ -465,7 +440,8 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
       canRedo: flavorSession.history.canRedo ? {} : {"disabled": true},
       draft: draft ? '' :
         renderTemplate('tastingEditDone', {
-          done: t('tastings.done'),
+          saveButton: actionButton({label: t('common.actions.save'), action: 'tasting-edit-done', variant: 'primary'}),
+          cancelButton: actionButton({label: t('common.actions.cancel'), action: 'tasting-edit-cancel'}),
           id: value.id,
           delete: t('common.actions.delete'),
         }),
@@ -513,6 +489,7 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
       ratingComment: t('tasting.ratingComment'),
       ratingCommentValue: flavorSession.history.value.ratingComment,
       actions: draft ? renderTemplate('actions2', {
+        cancelButton: actionButton({label: t('common.actions.cancel'), action: 'tasting-edit-cancel'}),
         tastingCreateButton: actionButton({
           label: t('tastings.save'),
           action: 'tasting-create',
@@ -523,141 +500,212 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
   }
 
   /**
-   * Updates draft for tastings.
-   *
-   * @return {!Promise<*>} Completion of saving the active tasting draft.
+   * Returns the route of the active editor for identity checks and guarded exits.
+   * @return {boolean} True if the current session still owns the mounted route.
    */
-  async function saveDraft() {
-    // A save can outlive the click that started it. While the POST and its
-    // collection refresh are pending, another Back click would render the
-    // old list and a late save completion could navigate away unexpectedly.
+  function sessionActive() {
+    const session = flavorSession;
+    return Boolean(session && state.page === editPage(session.external) &&
+      (session.external ? state.selected === session.id : state.selected === session.bottlingId && state.tastingId === session.id));
+  }
+
+  /**
+   * Reads current inputs as well as history so focused, invalid and uncommitted
+   * text is not lost when navigation is attempted.
+   * @return {boolean} Whether the active tasting differs from its original snapshot.
+   */
+  function tastingDirty() {
+    if (!sessionActive() || !flavorSession.editing || flavorSession.committed) return false;
+    const node = flavorNode();
+    if (!node) return flavorSession.history.isDirty;
+    try {
+      const current = readTastingEditor();
+      if (JSON.stringify(cloneTasting(current)) !== JSON.stringify(flavorSession.original)) return true;
+      if (flavorSession.draft && flavorSession.external) return externalDirty(node.querySelector('[data-external-edit]'));
+      return false;
+    } catch {return true;}
+  }
+
+  /**
+   * Checks whether external metadata inputs differ from their rendered baseline.
+   * @param {?Element} fields Mounted external metadata editor.
+   * @return {boolean} Whether any external field has changed.
+   */
+  function externalDirty(fields) {
+    return Boolean(fields && [...fields.querySelectorAll('[data-external-field]')].some(control => {
+      const input = /** @type {HTMLInputElement} */ (control);
+      return input.value !== input.defaultValue;
+    }));
+  }
+
+  /**
+   * Updates the cached record only after the server has confirmed the write.
+   * @param {!Object} session Active editing session.
+   * @param {!Object} updated Confirmed tasting record.
+   */
+  function publishTasting(session, updated) {
+    session.revision = updated.editRevision;
+    const item = session.external ? state.collection?.externalTastings?.find(t => t.id === session.id) :
+      state.collection?.bottlings?.find(b => b.id === session.bottlingId)?.tastings?.find(t => t.id === session.id);
+    if (item) Object.assign(item, updated);
+  }
+
+  /**
+   * Commits a new tasting once, retaining the existing atomic flight creation
+   * endpoint. The original navigation target wins when a guarded exit is pending.
+   * @param {boolean=} leave True when called by the leave guard.
+   * @return {Promise<boolean>} True after confirmed creation (even if refresh fails).
+   */
+  async function saveDraft(leave = false) {
     if (draftSavePending) return draftSavePending;
     const session = flavorSession;
-    if (!session?.draft) return;
-    if (!commitTasting()) return;
-    const node = flavorNode();
-    const tastedOn = node?.querySelector('[data-tasting-date]')?.value;
-    const title = node?.querySelector('[data-tasting-title]')?.value || '';
-    if (!node?.querySelector('[data-tasting-date]')?.checkValidity()) {
-      node?.querySelector('[data-tasting-date]')?.reportValidity(); return;
-    }
-    let externalBottling;
-    try {
-      externalBottling = session.external ? readExternalFields(node) : null;
-    } catch (error) {toast(error.message, true); return;}
-    if (session.external && !externalBottling) return;
-    // Disable the draft's Back and Save controls (plus editable controls)
-    // until both the request and data refresh have finished. The button
-    // state is restored on errors, so the draft remains editable.
-    const draftPage = node.closest('.tasting-child-page');
-    const controls = [...(draftPage?.querySelectorAll('button, input, textarea, select') || [])];
-    const enabled = controls.filter(control => !control.disabled);
-    for (const control of enabled) control.disabled = true;
-    draftPage?.setAttribute('aria-busy', 'true');
-    const route = {
-      page: state.page,
-      selected: state.selected,
-      tastingId: state.tastingId,
-      flightId: state.flightId,
-    };
-    const save = (async () => {
-      try {
-        const flightId = state.flightId;
-        const data = {
-          ...session.history.value,
-          tastedOn,
-          title,
-          ...(session.external ? {bottling: externalBottling} : flightId ? {bottlingId: session.bottlingId} : {}),
-        };
-        const response = await request(
-          flightId ? `/api/tasting-flights/${encodeURIComponent(flightId)}/tastings` :
-            (session.external ? '/api/external-tastings' : `/api/bottlings/${encodeURIComponent(session.bottlingId)}/tastings`),
-          {
-            method: 'POST', body: JSON.stringify(data),
-          }
-        );
-        const created = flightId ? response.record : response;
-        await refresh('collection');
-        // If a header navigation occurred meanwhile, never override it.
-        if (state.page === route.page && state.selected === route.selected && state.tastingId === route.tastingId && state.flightId === route.flightId) {
-          navigate(
-            editPage(session.external),
-            session.external ? created.id : session.bottlingId,
-            {
-              tastingId: session.external ? null : created.id,
-              flightId,
-              replace: true,
-            }
-          );
-        }
-      } catch (error) {toast(error.message, true);}
-      finally {
-        draftPage?.removeAttribute('aria-busy');
-        for (const control of enabled) if (control.isConnected) control.disabled = false;
-      }
-    })();
-    draftSavePending = save;
-    try {return await save;}
-    finally {if (draftSavePending === save) draftSavePending = null;}
-  }
-
-  /**
-   * Updates meta for tastings.
-   */
-  async function persistMeta() {
-    const session = flavorSession;
-    if (!session?.editing || session.draft) return;
+    if (!session?.draft || session.committed || !commitTasting()) return false;
     const node = flavorNode();
     const date = node?.querySelector('[data-tasting-date]');
-    if (!date?.checkValidity()) {date?.reportValidity(); return;}
-    const patch = {
-      tastedOn: date.value,
-      title: node.querySelector('[data-tasting-title]').value,
-    };
-    flavorSaveQueue = flavorSaveQueue.then(async () => {
-      const updated = await request(
-        session.external ?
-          `/api/external-tastings/${encodeURIComponent(session.id)}` :
-          `/api/bottlings/${encodeURIComponent(session.bottlingId)}/tastings/${encodeURIComponent(session.id)}`,
-        {method: 'PATCH', body: JSON.stringify(patch), headers: editCondition(session.revision)}
-      );
-      session.revision = updated.editRevision;
-      session.failed = false;
-      if (session.external) {
-        const item = state.collection?.externalTastings?.find(t => t.id === session.id);
-        if (item) Object.assign(item, updated);
-      } else {
-        const b = state.collection?.bottlings?.find(b => b.id === session.bottlingId);
-        const item = b?.tastings?.find(t => t.id === session.id);
-        if (item) Object.assign(item, updated);
-      }
-    }).catch(error => {session.failed = true; toast(error.message, true);});
-    await flavorSaveQueue;
+    if (!date?.reportValidity()) return false;
+    let externalBottling;
+    try {externalBottling = session.external ? readExternalFields(node) : null;}
+    catch (error) {toast(error.message, true); return false;}
+    if (session.external && !externalBottling) return false;
+    const flightId = state.flightId;
+    const auth = state.auth;
+    const save = withDisabledEditor(node, async () => {
+      const data = {...session.history.value,
+        ...(session.external ? {bottling: externalBottling} : flightId ? {bottlingId: session.bottlingId} : {})};
+      let response;
+      try {
+        response = await request(flightId ? `/api/tasting-flights/${encodeURIComponent(flightId)}/tastings` :
+          (session.external ? '/api/external-tastings' : `/api/bottlings/${encodeURIComponent(session.bottlingId)}/tastings`),
+          {method: 'POST', body: JSON.stringify(data)});
+      } catch (error) {toast(error.message, true); return false;}
+      session.committed = true;
+      session.created = flightId ? response.record : response;
+      try {await refresh('collection');}
+      catch {toast(t('ui.errors.savedButRefreshFailed'), true);}
+      return true;
+    });
+    draftSavePending = save;
+    let saved;
+    try {saved = await save;}
+    finally {if (draftSavePending === save) draftSavePending = null;}
+    if (saved && state.auth === auth && session === flavorSession && sessionActive() && !leave && !editGuard?.isLeaving()) {
+      navigate(editPage(session.external), session.external ? session.created.id : session.bottlingId,
+        {tastingId: session.external ? null : session.created.id, flightId, replace: true});
+    }
+    return saved;
   }
 
   /**
-   * Enables editing for a saved tasting and focuses the date field.
+   * Disables editor controls during a single asynchronous save, restoring only
+   * previously enabled controls on completion.
+   * @param {!Element} node Mounted tasting detail.
+   * @param {() => Promise<boolean>} task Mutation and publication callback.
+   * @return {Promise<boolean>} Result of the mutation.
    */
-  function startEditing() {
+  async function withDisabledEditor(node, task) {
+    const page = node.closest('.tasting-child-page');
+    const controls = [.../** @type {NodeListOf<HTMLButtonElement|HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement>} */ (page.querySelectorAll('button, input, textarea, select'))];
+    const enabled = controls.filter(control => !control.disabled);
+    enabled.forEach(control => {control.disabled = true;});
+    page.setAttribute('aria-busy', 'true');
+    try {return await task();}
+    finally {
+      page.removeAttribute('aria-busy');
+      enabled.forEach(control => {if (control.isConnected) control.disabled = false;});
+      updateTastingButtons();
+    }
+  }
+
+  /** Records date/title changes in the same local history as sensory values. */
+  function persistMeta() {commitTasting();}
+
+  /** Opens a fresh edit session with the revision of the displayed record. */
+  async function startEditing() {
     if (!flavorSession || flavorSession.draft) return;
+    if (externalEdit && !(await cancelExternalEdit())) return;
+    const {value, existing} = createTastingEditorViewModel(state);
+    flavorSession.history = createTastingHistory(value);
+    flavorSession.original = cloneTasting(value);
+    flavorSession.revision = existing?.editRevision;
     flavorSession.editing = true;
-    editor();
+    editor(true);
     flavorNode()?.querySelector('[data-tasting-date]')?.focus?.();
   }
 
   /**
-   * Commits the editor, waits for queued saves and exits editing only if the session is still active.
-   * @return {!Promise<*>} Completion of committing queued edits and closing the active editor mode.
+   * Saves the complete local history snapshot with the original revision.
+   * @return {Promise<boolean>} True only on a confirmed save or unchanged exit.
    */
   async function finishEditing() {
-    if (!flavorSession?.editing || flavorSession.draft) return;
-    if (!commitTasting()) return;
+    if (draftSavePending) return draftSavePending;
     const session = flavorSession;
-    await flavorSaveQueue;
-    if (session !== flavorSession || session.failed) return;
-    session.editing = false;
-    editor();
-    flavorNode()?.querySelector('[data-act="tasting-edit-start"]')?.focus?.();
+    if (!session?.editing || session.draft || !commitTasting()) return false;
+    const node = flavorNode();
+    if (!node.querySelector('[data-tasting-date]')?.reportValidity()) return false;
+    if (!tastingDirty()) {discardTasting(); return true;}
+    const auth = state.auth;
+    const task = withDisabledEditor(node, async () => {
+      let updated;
+      try {
+        updated = await request(session.external ? `/api/external-tastings/${encodeURIComponent(session.id)}` :
+          `/api/bottlings/${encodeURIComponent(session.bottlingId)}/tastings/${encodeURIComponent(session.id)}`,
+        {method: 'PATCH', body: JSON.stringify(session.history.value), headers: editCondition(session.revision)});
+      } catch (error) {toast(error.message, true); return false;}
+      if (state.auth !== auth || session !== flavorSession || !sessionActive()) return true;
+      publishTasting(session, updated);
+      session.original = cloneTasting(updated);
+      session.history = createTastingHistory(updated);
+      session.editing = false;
+      try {editor(true); flavorNode()?.querySelector('[data-act="tasting-edit-start"]')?.focus?.();}
+      catch {toast(t('ui.errors.savedButRefreshFailed'), true);}
+      return true;
+    });
+    draftSavePending = task;
+    try {return await task;}
+    finally {if (draftSavePending === task) draftSavePending = null;}
+  }
+
+  /** Restores the original saved tasting; no server write is made. */
+  function discardTasting() {
+    if (!flavorSession) return;
+    if (flavorSession.draft) {flavorSession = null; return;}
+    flavorSession.editing = false;
+    flavorSession.history = createTastingHistory(flavorSession.original);
+    editor(true);
+  }
+
+  /**
+   * Provides the active tasting or external metadata editor to the navigation guard.
+   * @return {import('../ui/edit-guard.js').EditParticipant|null} Current editor, if any.
+   */
+  function activeEditor() {
+    if (!sessionActive()) return null;
+    if (externalEdit) return externalParticipant();
+    if (!draftSavePending && (!flavorSession.editing || flavorSession.committed)) return null;
+    return {isDirty: tastingDirty,
+      /**
+       * Exposes the current POST or PATCH so navigation does not race it.
+       * @return {Promise<boolean>|null} In-flight save.
+       */
+      pending: () => draftSavePending,
+      save: flavorSession.draft ? () => saveDraft(true) : finishEditing, discard: discardTasting};
+  }
+
+  /**
+   * Requests cancellation with the common save/discard/continue dialog.
+   * @return {Promise<boolean>} True if the editor was left.
+   */
+  async function cancelEditing() {
+    const session = flavorSession;
+    if (!session?.editing) return true;
+    const participant = activeEditor();
+    if (editGuard && !(await editGuard.authorize(participant))) return false;
+    if (session.draft) {
+      const {flightBack, external, bottling} = createTastingEditorViewModel(state);
+      flavorSession = null;
+      navigate(flightBack ? 'tasting-flight' : external ? 'tastings-home' : 'tastings', flightBack ? state.flightId : external ? null : bottling.id);
+    } else if (session.editing) discardTasting();
+    return true;
   }
 
   /**
@@ -665,21 +713,27 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
    *
    * @param {boolean} editing Whether the external tasting fields should be editable.
    */
-  function showExternalEdit(editing) {
+  async function showExternalEdit(editing) {
     if (!flavorSession?.external || flavorSession.draft) return;
+    if (editing && flavorSession.editing) {
+      if (editGuard && !(await editGuard.authorize(activeEditor()))) return;
+      if (flavorSession.editing) discardTasting();
+    }
     const panel = flavorNode()?.querySelector('.tasting-bottling-info');
     const read = panel?.querySelector('[data-external-read]');
     const form = panel?.querySelector('[data-external-edit]');
     if (!read || !form) return;
     read.hidden = editing;
     form.hidden = !editing;
+    if (editing) externalEdit = {revision: flavorSession.revision};
+    else externalEdit = null;
     if (editing) form.querySelector('[data-external-field="name"]')?.focus?.();
   }
 
   /**
    * Restores saved external-bottling fields and exits their edit mode.
    */
-  function cancelExternalEdit() {
+  function discardExternalEdit() {
     const record = standalone().find(item => item.id === flavorSession?.id);
     const panel = flavorNode()?.querySelector('.tasting-bottling-info');
     if (record && panel) {
@@ -689,40 +743,86 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
         if (input) input.value = String(record.bottling?.[key] ?? '');
       }
     }
-    showExternalEdit(false);
+    void showExternalEdit(false);
   }
 
   /**
-   * Updates external details for tastings.
+   * Provides the independently edited external metadata to the shared guard.
+   * @return {import('../ui/edit-guard.js').EditParticipant} External metadata participant.
+   */
+  function externalParticipant() {
+    return {
+      /**
+       * Compares external fields with their original controls.
+       * @return {boolean} Whether any standalone metadata changed.
+       */
+      isDirty: () => externalDirty(flavorNode()?.querySelector('[data-external-edit]')),
+      /**
+       * Exposes an existing external metadata save to prevent duplicate writes.
+       * @return {Promise<boolean>|null} In-flight external metadata save.
+       */
+      pending: () => externalSavePending,
+      save: persistExternalDetails,
+      discard: discardExternalEdit,
+    };
+  }
+
+  /**
+   * Cancels standalone metadata editing only after its leave decision.
+   * @return {Promise<boolean>} Whether the editor was closed.
+   */
+  async function cancelExternalEdit() {
+    if (!externalEdit) return true;
+    if (editGuard && !(await editGuard.authorize(externalParticipant()))) return false;
+    if (externalEdit) discardExternalEdit();
+    return true;
+  }
+
+  /**
+   * Saves standalone metadata with its own captured revision and leaves the
+   * sensory draft untouched.
+   * @return {Promise<boolean>} True on a confirmed save or unchanged exit.
    */
   async function persistExternalDetails() {
+    if (externalSavePending) return externalSavePending;
     const session = flavorSession;
-    if (!session?.external || session.draft) return;
+    if (!session?.external || session.draft || !externalEdit) return false;
     const node = flavorNode();
-    const fields = readExternalFields(node);
-    if (!fields) return;
-    const panel = node?.querySelector('.tasting-bottling-info');
-    try {
-      await flavorSaveQueue;
-      const updated = await request(
-        `/api/external-tastings/${encodeURIComponent(session.id)}`,
-        {method: 'PATCH', body: JSON.stringify({bottling: fields}), headers: editCondition(session.revision)}
-      );
-      session.revision = updated.editRevision;
-      const item = state.collection?.externalTastings?.find(t => t.id === session.id);
-      if (item) Object.assign(item, updated);
-      if (panel?.isConnected) {
-        replaceElement(panel, bottlingInfo(updated.bottling, true, false));
-      }
-    } catch (error) {toast(error.message, true);}
+    let fields;
+    try {fields = readExternalFields(node);}
+    catch (error) {toast(error.message, true); return false;}
+    if (!fields) return false;
+    if (!externalDirty(node.querySelector('[data-external-edit]'))) {discardExternalEdit(); return true;}
+    const revision = externalEdit.revision;
+    const auth = state.auth;
+    const task = withDisabledEditor(node, async () => {
+      let updated;
+      try {
+        updated = await request(`/api/external-tastings/${encodeURIComponent(session.id)}`,
+          {method: 'PATCH', body: JSON.stringify({bottling: fields}), headers: editCondition(revision)});
+      } catch (error) {toast(error.message, true); return false;}
+      if (state.auth !== auth || session !== flavorSession || !sessionActive()) return true;
+      publishTasting(session, updated);
+      externalEdit = null;
+      try {editor(true);}
+      catch {toast(t('ui.errors.savedButRefreshFailed'), true);}
+      return true;
+    });
+    externalSavePending = task;
+    try {return await task;}
+    finally {if (externalSavePending === task) externalSavePending = null;}
   }
 
   /**
    * Renders assign dialog for tastings.
    */
-  function showAssignDialog() {
+  async function showAssignDialog() {
     const session = flavorSession;
     if (!session?.external || session.draft) return;
+    const participant = activeEditor();
+    if (participant && editGuard && !(await editGuard.authorize(participant))) return;
+    if (externalEdit) discardExternalEdit();
+    if (session.editing) discardTasting();
     const owned = [...(state.collection?.bottlings || [])].sort((a, b) => (a.fullName ?? a.name).localeCompare(b.fullName ?? b.name));
     if (!owned.length) {
       toast(t('tastings.assignNoBottlings'), true);
@@ -764,10 +864,7 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
     if (!select?.checkValidity()) {select?.reportValidity(); return;}
     const bottlingId = select.value;
     if (!(state.collection?.bottlings || []).some(b => b.id === bottlingId)) return;
-    // A pending notes/rating autosave must finish before the record moves.
-    if (!commitTasting()) return;
-    await flavorSaveQueue;
-    if (session !== flavorSession || session.failed) return;
+    if (session !== flavorSession || session.editing || externalEdit) return;
     const confirmButton = /** @type {HTMLButtonElement} */ (document.querySelector('[data-act="tasting-external-assign-confirm"]'));
     if (confirmButton) confirmButton.disabled = true;
     try {
@@ -790,6 +887,6 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
   }
 
   /** Discards the local edit session when navigating to an index or flight. */
-  function resetEditor() {flavorSession = null;}
-  return {editor, saveDraft, persistMeta, commitTasting, chooseRating, previewRating, chooseColor, chooseCustomHex, commitCustomPreview, previewCustomColor, previewCustomFromPointer, nudgeCustomColor, resetCustomPreview, clearFlavor, showAssignDialog, assignExternalToBottling, startEditing, finishEditing, showExternalEdit, cancelExternalEdit, persistExternalDetails, stepFlavor, subject, resetEditor};
+  function resetEditor() {flavorSession = null; externalEdit = null;}
+  return {editor, saveDraft, persistMeta, commitTasting, chooseRating, previewRating, chooseColor, chooseCustomHex, commitCustomPreview, previewCustomColor, previewCustomFromPointer, nudgeCustomColor, resetCustomPreview, clearFlavor, showAssignDialog, assignExternalToBottling, startEditing, finishEditing, cancelEditing, activeEditor, showExternalEdit, cancelExternalEdit, persistExternalDetails, stepFlavor, subject, resetEditor};
 }

@@ -99,6 +99,7 @@ test(
       assert.equal(await parent.locator('[data-flight-plan-style]').inputValue(), 'similar');
       assert.equal(await page.evaluate(() => document.activeElement?.dataset.act), 'flight-plan-help');
       await page.keyboard.press('Escape');
+      await page.locator('[data-choice="discard"]').click();
       assert.equal(await page.locator('#modal-root .dialog').count(), 0);
     });
   }
@@ -194,6 +195,11 @@ test('browser: dragging text outside a modal does not dismiss it', async () => {
     assert.equal(await dialog.count(), 1, 'selection must not close modal');
     assert.equal(await field.inputValue(), 'Unsaved flight name');
     await page.mouse.click(2, 2);
-    assert.equal(await dialog.count(), 0, 'direct backdrop click closes modal');
+    await dialog.locator('[data-choice="cancel"]').waitFor();
+    await dialog.locator('[data-choice="cancel"]').click();
+    assert.equal(await field.inputValue(), 'Unsaved flight name');
+    await page.mouse.click(2, 2);
+    await dialog.locator('[data-choice="discard"]').click();
+    assert.equal(await dialog.count(), 0, 'confirmed discard closes the dirty modal');
   });
 });

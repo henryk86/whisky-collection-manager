@@ -94,7 +94,7 @@ test(
       assert.equal((await call('/api/auth/config', 'PATCH', {required: true}, adminCookie)).status, 200);
       assert.equal((await call('/api/collection')).status, 401);
       assert.equal((await call('/api/warehouse')).status, 401);
-      assert.equal((await call('/api/export/json')).status, 401);
+      assert.equal((await call('/api/export/csv')).status, 401);
       assert.equal((await call('/api/tasting-flights')).status, 401);
       assert.equal((await call('/api/external-tastings')).status, 401);
       assert.equal((await call('/api/settings/saved-views', 'PUT', {savedViews: []})).status, 401);

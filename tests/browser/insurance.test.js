@@ -156,3 +156,38 @@ test('browser: insurance index uses actual pages across index and detail continu
     assert.ok(second > first + 1, 'First bottle spans multiple detail pages');
   });
 });
+
+test('browser: settings exports reuse insurance sample scope and report download', async () => {
+  await session(async ({page, base, open}) => {
+    const created = await requestJson(base, '/api/bottlings', 'POST', {name: 'Settings report', firstBottle: {inventoryNumber: '000333', volumeType: 'sample', volumeMl: 30}});
+    assert.equal(created.status, 201);
+    await open({query: '?view=settings'});
+    await page.locator('[data-settings-section="transfer"]').first().click();
+    const panel = page.locator('[data-settings-panel="transfer"]');
+    await panel.waitFor({state: 'visible'});
+    assert.equal(await panel.locator('[data-act="insurance-export"]').count(), 3);
+    const detail = panel.locator('[data-act="insurance-export"][data-format="detail"]');
+    assert.equal(await detail.isDisabled(), true);
+    await panel.locator('[data-act="insurance-samples"]').click();
+    // The feature-specific renderer may finish asynchronously after the click.
+    await panel.locator('[data-act="insurance-samples"][aria-pressed="true"]').waitFor();
+    assert.equal(await detail.isEnabled(), true);
+    assert.equal(await panel.locator('[data-act="insurance-samples"]').evaluate(button => document.activeElement === button), true);
+    await panel.locator('[data-act="insurance-samples"]').click();
+    await panel.locator('[data-act="insurance-samples"][aria-pressed="false"]').waitFor();
+    assert.equal(await detail.isDisabled(), true);
+    await panel.locator('[data-act="insurance-samples"]').click();
+    await panel.locator('[data-act="insurance-samples"][aria-pressed="true"]').waitFor();
+    assert.equal(await detail.isEnabled(), true);
+    if (!domOnly) {
+      const [download] = await Promise.all([page.waitForEvent('download'), detail.click()]);
+      const pdf = fs.readFileSync(await download.path()).toString('latin1');
+      assert.ok(pdf.includes(Buffer.from('Inventarnummer 000333').toString('hex')));
+      assert.equal(await page.locator('dialog.operation-statuses').count(), 0);
+      for (const format of ['csv', 'xlsx']) {
+        const [list] = await Promise.all([page.waitForEvent('download'), panel.locator(`[href="/api/export/${format}"]`).click()]);
+        assert.ok(list.suggestedFilename().endsWith(`.${format}`));
+      }
+    }
+  });
+});

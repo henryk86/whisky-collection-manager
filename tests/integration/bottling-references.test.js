@@ -38,14 +38,14 @@ test('API rejects dangerous new Whiskybase references while preserving legacy re
     const cleared = await api(endpoint, 'PATCH', {whiskybaseUrl: null});
     assert.equal(cleared.status, 200);
     assert.equal(cleared.data.whiskybaseUrl, null);
-    const validImport = await api('/api/import/json', 'POST', exported.data);
+    const validImport = await api('/api/test-fixtures/collection', 'POST', exported.data);
     assert.equal(validImport.status, 200);
     assert.equal((await api(endpoint)).data.bottling.whiskybaseUrl, url);
   } finally {await server.stop();}
 });
 
 
-test('JSON export roundtrips historical Whiskybase references on existing and new installations, like ZIP restore', async () => {
+test('historical Whiskybase references survive fixture replacement and ZIP restore', async () => {
   const source = await startTestServer();
   let target;
   const url = 'https://whiskybase.com/whiskies/whisky/12345/example';
@@ -70,7 +70,7 @@ test('JSON export roundtrips historical Whiskybase references on existing and ne
       for (let i = 0; i < ids.length; i++) Object.assign(saved.bottlings.find(item => item.id === ids[i]), references[i]);
       fs.writeFileSync(file, JSON.stringify(saved));
     });
-    const exported = await fetch(source.base + '/api/export/json');
+    const exported = await fetch(source.base + '/api/test-fixtures/collection');
     assert.equal(exported.status, 200);
     const json = await exported.text();
     const snapshot = JSON.parse(json);
@@ -81,23 +81,23 @@ test('JSON export roundtrips historical Whiskybase references on existing and ne
     }
     target = await startTestServer();
     for (const installation of [source, target]) {
-      const imported = await fetch(installation.base + '/api/import/json', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: json});
+      const imported = await fetch(installation.base + '/api/test-fixtures/collection', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: json});
       assert.equal(imported.status, 200, await imported.text());
-      assert.deepEqual((await requestJson(installation.base, '/api/export/json')).data, snapshot);
+      assert.deepEqual((await requestJson(installation.base, '/api/test-fixtures/collection')).data, snapshot);
       const csv = await (await fetch(installation.base + '/api/export/csv')).text();
       assert.ok(!csv.includes(references[0].whiskybaseUrl));
       assert.ok(csv.includes(url), 'valid historical and current links still appear in CSV');
       const invalid = await requestJson(installation.base, `/api/bottlings/${ids[0]}`, 'PATCH', {whiskybaseUrl: 'data:text/html,test'});
       assert.equal(invalid.status, 400);
       assert.equal(invalid.data.errorCode, 'api.errors.invalidWhiskybaseReference');
-      assert.deepEqual((await requestJson(installation.base, '/api/export/json')).data, snapshot);
+      assert.deepEqual((await requestJson(installation.base, '/api/test-fixtures/collection')).data, snapshot);
     }
     const archive = await fetch(source.base + '/api/export/zip', {headers: {'X-Backup-Admin-Token': token}});
     assert.equal(archive.status, 200);
     const zip = Buffer.from(await archive.arrayBuffer());
-    const edited = await requestJson(target.base, `/api/bottlings/${ids[0]}`, 'PATCH', {name: 'After JSON import', whiskybaseUrl: null});
+    const edited = await requestJson(target.base, `/api/bottlings/${ids[0]}`, 'PATCH', {name: 'Before ZIP restore', whiskybaseUrl: null});
     assert.equal(edited.status, 200);
-    assert.notDeepEqual((await requestJson(target.base, '/api/export/json')).data, snapshot);
+    assert.notDeepEqual((await requestJson(target.base, '/api/test-fixtures/collection')).data, snapshot);
     const uploaded = await fetch(target.base + '/api/backups/import-zip', {
       method: 'POST', headers: {'Content-Type': 'application/zip', 'X-Backup-Admin-Token': token, 'X-Backup-Zip-Password': encodeURIComponent(password)}, body: zip,
     });
@@ -107,7 +107,7 @@ test('JSON export roundtrips historical Whiskybase references on existing and ne
       method: 'POST', headers: {'Content-Type': 'application/json', 'X-Backup-Admin-Token': token}, body: JSON.stringify({acknowledge: true, password}),
     });
     assert.equal(applied.status, 200, await applied.text());
-    assert.deepEqual((await requestJson(target.base, '/api/export/json')).data, snapshot);
+    assert.deepEqual((await requestJson(target.base, '/api/test-fixtures/collection')).data, snapshot);
   } finally {
     try {await target?.stop();}
     finally {await source.stop();}

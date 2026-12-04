@@ -26,7 +26,8 @@ const settingsTab = id => `[data-settings-section="${id}"]`;
  * A visual scenario opens a real application route and operates its controls.
  * Actions are CSS selectors or explicit input, keyboard, file or hash steps. The ready selector
  * must be visible, not merely present in a hidden panel. `side` can explicitly
- * restrict a transitional scenario to base or head. `baseFeature` permits an
+ * restrict a transitional scenario to base or head. `guardedDismissal` marks
+ * scenarios that deliberately retain an unsaved draft. `baseFeature` permits an
  * explicitly verified absent feature on the base only, never on the candidate.
  * @param {string} name Stable screenshot prefix.
  * @param {string} route Route with optional fixture substitutions.
@@ -98,7 +99,7 @@ export const scenarios = [
   view('modal-external-assign', '/?externalTasting={externalId}', '[data-act="tasting-external-assign-confirm"]', {actions: ['[data-act="tasting-external-assign"]'], matrix: 'secondary'}),
   view('modal-new', '/', '#new-bottle-choice-form', {actions: ['header [data-act="new"]'], matrix: 'secondary'}),
   view('modal-new-bottling', '/', '#bottling-form', {actions: ['header [data-act="new"]', '[data-act="new-bottling-direct"]']}),
-  view('modal-extension-preview', '/', '#import-panel [data-act="import-apply"]', {actions: [{hash: {version: 2, source: 'external', fields: {name: 'Imported reference', abv: 46}, distilleryName: 'Visual Islay Distillery'}}], matrix: 'secondary'}),
+  view('modal-extension-preview', '/', '#import-panel [data-act="import-apply"]', {guardedDismissal: true, actions: [{hash: {version: 2, source: 'external', fields: {name: 'Imported reference', abv: 46}, distilleryName: 'Visual Islay Distillery'}}], matrix: 'secondary'}),
   view('modal-extension-existing', detail, '[data-act="import-existing-edit"]', {actions: [{hash: {version: 2, source: 'external', fields: {name: 'Designsystem Test Bottle', whiskybaseId: '12345'}}}], matrix: 'secondary'}),
   view('modal-edit', detail, '#bottling-form', {actions: ['[data-act="edit-bottling"]'], matrix: 'secondary'}),
   view('modal-bottle-new', detail, '#bottle-form', {actions: ['[data-act="add-bottle"]']}),
@@ -116,8 +117,8 @@ export const scenarios = [
   view('modal-distillery', settings, '#distillery-form', {actions: [settingsTab('distilleries'), '[data-act="add-distillery"]'], matrix: 'secondary'}),
   view('modal-map-preview', map, '#modal-root .warehouse-bottle-preview', {actions: ['.map-bottling-link'], matrix: 'secondary'}),
   view('modal-flight', tastingHome, '#modal-root .flight-plan-form', {actions: ['.tasting-flight-home [data-act="flight-plan-new"]'], matrix: 'secondary'}),
-  view('modal-flight-expanded', tastingHome, '#modal-root .flight-plan-form', {actions: ['.tasting-flight-home [data-act="flight-plan-new"]'], matrix: 'primary'}),
-  view('modal-flight-help', tastingHome, '#modal-root .flight-plan-help', {actions: ['.tasting-flight-home [data-act="flight-plan-new"]', '#modal-root [data-act="flight-plan-help"]'], matrix: 'secondary'}),
+  view('modal-flight-expanded', tastingHome, '#modal-root .flight-plan-form', {guardedDismissal: true, actions: ['.tasting-flight-home [data-act="flight-plan-new"]'], matrix: 'primary'}),
+  view('modal-flight-help', tastingHome, '#modal-root .flight-plan-help', {guardedDismissal: true, actions: ['.tasting-flight-home [data-act="flight-plan-new"]', '#modal-root [data-act="flight-plan-help"]'], matrix: 'secondary'}),
   view('modal-flight-new', tastingHome, '#modal-root [data-flight-name]', {actions: ['[data-act="tasting-flight-new"]'], matrix: 'secondary'}),
   view('tasting-flight-edit', flight, '.tasting-flight-page [data-flight-name]', {actions: ['[data-act="tasting-flight-edit"]'], matrix: 'secondary'}),
   view('modal-room', '/?view=warehouse', '#warehouse-form', {actions: ['[data-act="warehouse-room-new"]'], matrix: 'secondary'}),
@@ -132,8 +133,6 @@ export const scenarios = [
   view('modal-warehouse-assign', finder, '#warehouse-form', {actions: ['.warehouse-finder-card [data-act="warehouse-assign"]']}),
   view('modal-warehouse-transfer', rooms, '#modal-root .dialog', {actions: [plan, '[data-act="warehouse-rooms-transfer"]'], matrix: 'secondary'}),
   view('modal-backup-profile', settings, '#backup-profile-form', {actions: [settingsTab('backups'), {fill: '#backup-admin-key', value: 'a'.repeat(64)}, '#backup-unlock-form button[type="submit"]', '[data-act="backup-new"]'], matrix: 'secondary'}),
-  view('menu-settings-transfer', settings, '.settings-legacy-import[open] #import-file', {actions: [settingsTab('transfer'), '.settings-legacy-import > summary'], matrix: 'secondary'}),
-  view('modal-json-import', settings, '[data-act="confirm-import"]', {actions: [settingsTab('transfer'), '.settings-legacy-import > summary', {file: '#import-file', name: 'collection.json', content: '{}'}, '[data-act="import"]'], matrix: 'secondary'}),
   view('modal-backup-restore', settings, '#backup-restore-form', {actions: [settingsTab('backups'), {fill: '#backup-admin-key', value: 'a'.repeat(64)}, '#backup-unlock-form button[type="submit"]', '[data-act="backup-restore"]'], matrix: 'secondary'}),
   view('modal-backup-delete', settings, '[data-act="backup-confirm-delete"]', {actions: [settingsTab('backups'), {fill: '#backup-admin-key', value: 'a'.repeat(64)}, '#backup-unlock-form button[type="submit"]', '[data-act="backup-delete"]'], matrix: 'secondary'}),
   view('connection-failed', '/', '#retry-connection', {matrix: 'secondary'}),
@@ -189,4 +188,17 @@ export function scenariosForSide(comparisonBase = false, unavailableBaseFeatures
 export function captureIds(comparisonBase = false, unavailableBaseFeatures = []) {
   return scenariosForSide(comparisonBase, unavailableBaseFeatures)
     .flatMap(scenario => captureMatrix(scenario).map(([width, theme]) => `${scenario.name}__${width}__${theme}`));
+}
+
+/**
+ * A declared dirty scenario must exercise the leave dialog on the candidate.
+ * Only a comparison base that predates the shared edit guard uses its old
+ * direct Escape contract; a missing guard on the candidate is a regression.
+ * @param {{guardedDismissal?: boolean}} scenario Visual scenario definition.
+ * @param {boolean} comparisonBase Whether the target is the comparison base.
+ * @param {boolean} guardAvailable Whether the target checkout contains the shared edit guard.
+ * @return {boolean} Whether Escape must request confirmation before discarding the draft.
+ */
+export function expectsGuardedDismissal(scenario, comparisonBase, guardAvailable) {
+  return Boolean(scenario.guardedDismissal && (!comparisonBase || guardAvailable));
 }

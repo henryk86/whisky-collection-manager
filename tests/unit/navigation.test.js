@@ -169,3 +169,48 @@ test('deliberate collection entry resets only pagination and avoids duplicate hi
   assert.equal(context.state.pageNumber, 1);
   for (const [key, value] of Object.entries(preferences)) assert.deepEqual(context.state[key], value, key);
 });
+
+test('guarded history restores and replays traversal without pushing synthetic entries', async () => {
+  const state = {page: 'home', selected: null};
+  const entries = [{url: '/', state: null}];
+  let current = 0;
+  let pop;
+  let dirty = false;
+  let decision;
+  let pushes = 0;
+  const browser = {
+    location: new URL('http://localhost/'),
+    history: {
+      get state() {return entries[current].state;},
+      replaceState(data, _title, url) {entries[current] = {state: data, url}; browser.location = new URL(url, 'http://localhost');},
+      pushState(data, _title, url) {pushes++; entries.splice(++current, Infinity, {state: data, url}); browser.location = new URL(url, 'http://localhost');},
+      go(delta) {current += delta; browser.location = new URL(entries[current].url, 'http://localhost'); queueMicrotask(() => pop({state: entries[current].state}));},
+    },
+    addEventListener(_type, callback) {pop = callback;},
+    scrollTo() {},
+  };
+  const navigation = createNavigation({state, browser, render() {}, closeModal() {}, needsLeave: () => dirty,
+    prepareLeave: () => dirty ? new Promise(resolve => {decision = resolve;}) : true});
+  navigation.listen();
+  navigation.navigate('settings');
+  dirty = true;
+  browser.history.go(-1);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(current, 1);
+  assert.equal(state.page, 'settings');
+  decision(false);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(current, 1);
+  browser.history.go(-1);
+  await new Promise(resolve => setImmediate(resolve));
+  dirty = false;
+  decision(true);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(current, 0);
+  assert.equal(state.page, 'home');
+  assert.equal(pushes, 1);
+  browser.history.go(1);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(state.page, 'settings');
+  assert.equal(pushes, 1);
+});

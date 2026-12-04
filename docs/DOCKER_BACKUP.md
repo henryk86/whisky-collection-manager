@@ -143,9 +143,9 @@ Container-Logs hängt von der Docker-Logaufbewahrung ab.
 
 1. Anwendung öffnen → **Einstellungen & Datensicherung → Datensicherung** und mit dem Backup-Admin-Schlüssel entsperren (Schlüssel liegt unter `${WCM_DATA_DIR}/secrets/backup-admin-token`).
 2. **Einmalig ein Backup-Passwort (mindestens 14 Zeichen) festlegen**, zweimal bestätigen und offline sichern. Es wird unter `${WCM_DATA_DIR}/backup-control/backup-zip-password` gespeichert und gilt für manuelle und geplante Sicherungen.
-3. **Geschütztes Backup herunterladen** anklicken, die ZIP auf dem Rechner speichern und testweise mit **7-Zip und diesem Passwort** öffnen.
+3. **Backup herunterladen** anklicken. Ein Fortschrittsmodal zeigt die Erstellung und Prüfung des Archivs an. Sobald die Vorbereitung abgeschlossen ist, schließt das Modal und der Browser übernimmt den Download; die Backup-Aktion bleibt bis zum Abschluss der Übertragung gesperrt. Die ZIP auf dem Rechner speichern und testweise mit **7-Zip und diesem Passwort** öffnen.
 
-Kein USB-Stick, kein Backup-Profil und kein Restic-Passwort nötig. Bei fehlendem Backup-Passwort wird die Erstellung verweigert, statt unverschlüsselt zu sichern. Das ZIP wird vom gleichen Archivgenerator erstellt wie die automatischen Backups. Der Download enthält Sammlung, Lagerdatei, Fotos und Anhänge. ZIP32 hat eine technische Maximalgröße von knapp 4 GiB; bei größeren Beständen ist eine Archiv-Erweiterung erforderlich.
+Kein USB-Stick, kein Backup-Profil und kein Restic-Passwort nötig. Bei fehlendem Backup-Passwort wird die Erstellung verweigert, statt unverschlüsselt zu sichern. Das ZIP wird vom gleichen Archivgenerator erstellt wie die automatischen Backups. Der Download enthält Sammlung, Lagerdatei, Fotos und Anhänge. Bei Bedarf verwendet der Archivgenerator ZIP64; die Nutzdatenmenge ist auf 64 GiB begrenzt. Der manuelle Download unterstützt die Wiederaufnahme per HTTP-Range-Request durch kompatible Browser.
 
 ## 2. Zeitgesteuerte Backups: USB/NAS/Cloud
 

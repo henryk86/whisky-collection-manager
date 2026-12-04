@@ -142,7 +142,7 @@ test('settings, map and warehouse projections omit unrelated collection records 
     assert.equal(created.status, 201);
     const {bottling, bottle} = created.data;
     const settings = (await requestJson(base, '/api/collection/settings')).data;
-    assert.deepEqual(Object.keys(settings).sort(), ['distilleries', 'settings', 'tags']);
+    assert.deepEqual(Object.keys(settings).sort(), ['distilleries', 'insuranceCounts', 'settings', 'tags']);
     assert.equal(settings.distilleries.length, initial.distilleries.length);
     assert.ok(!JSON.stringify(settings).includes(bottle.id));
     const map = (await requestJson(base, '/api/collection/map')).data;

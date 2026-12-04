@@ -135,7 +135,7 @@
 <!-- wcm-template:tastingDelete -->
 <div class="tasting-entry-actions"><button
     type="button"
-    class="btn small danger"
+    class="btn danger"
     data-act="tasting-delete"
     data-tasting-id="{{text:id}}">{{text:delete}}</button>
 </div>
@@ -713,9 +713,9 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:tastingEditDone -->
-<button type="button" class="btn small" data-act="tasting-edit-done">{{text:done}}</button><button
+{{content:cancelButton}}{{content:saveButton}}<button
   type="button"
-  class="btn small danger"
+  class="btn danger"
   data-act="tasting-delete"
   data-tasting-id="{{text:id}}">{{text:delete}}</button>
 <!-- /wcm-template -->
@@ -749,7 +749,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:actions2 -->
-<div class="actions tasting-create-actions">{{content:tastingCreateButton}}</div>
+<div class="actions tasting-create-actions">{{content:cancelButton}}{{content:tastingCreateButton}}</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:analyticsPage6 -->

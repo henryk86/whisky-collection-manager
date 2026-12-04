@@ -4,6 +4,7 @@ import {replaceContent} from '../ui/dom-renderer.js';
 import {actionButton} from '../ui/buttons.js';
 import {t} from '../i18n/index.js';
 import {locationFor} from '../domain/distillery-map.js';
+import {saveWarehouseRenderPreference} from '../domain/warehouse-render-preferences.js';
 import {query} from '../ui/dom.js';
 import {request, editCondition} from '../api.js';
 import {toast} from '../ui/notifications.js';
@@ -17,9 +18,9 @@ const renderTemplate = await loadTemplates('settings/settings-controller.html');
  * prompt/confirm.
  *
  * @param {!Object} options Optional configuration for the operation.
- * @return {!Object} Collection settings, distillery editing and import workflows.
+ * @return {!Object} Collection settings and distillery editing workflows.
  */
-export function createSettingsController({state, action, navigate, closeModal,
+export function createSettingsController({state, action, closeModal,
   showModal, onDistilleryLocationChanged}) {
   /**
    * Opens the create or edit distillery dialog, preserving an underlying bottling form if present.
@@ -79,7 +80,7 @@ export function createSettingsController({state, action, navigate, closeModal,
    * Updates distillery for settings controller.
    *
    * @param {!KeyboardEvent} event Event that triggered the handler.
-   * @return {!Promise<void>} Completion of the distillery form save and view update.
+   * @return {Promise<boolean|void>} Confirmed mutation or failed validation.
    */
   async function saveDistillery(event) {
     event.preventDefault();
@@ -135,6 +136,7 @@ export function createSettingsController({state, action, navigate, closeModal,
       }
     }
     toast(id ? t("features.notifications.distillerySaved") : t("features.notifications.distilleryCreated"));
+    return true;
   }
 
   /**
@@ -189,62 +191,10 @@ export function createSettingsController({state, action, navigate, closeModal,
   }
 
   /**
-   * Parses import json data from JSON input.
-   * @return {!Promise<*>} Completion of reading and validating the selected JSON import file.
-   */
-  async function importJSON() {
-    const file = /** @type {HTMLInputElement} */ (query('#import-file'))?.files?.[0];
-    if (!file) return toast(t("features.validation.selectJsonFile"), true);
-    try {
-      JSON.parse(await file.text());
-    } catch {
-      return toast(t("features.validation.invalidJson"), true);
-    }
-    showModal(
-      t("features.import.replaceWithJson"),
-      renderTemplate('importJSONP', {
-        closeModalButton: actionButton({
-          label: t("common.actions.cancel"),
-          action: 'close-modal',
-        }),
-        confirmImportButton: actionButton({
-          label: t("features.import.replaceCollection"),
-          action: 'confirm-import',
-          variant: 'destructive',
-        }),
-      })
-    );
-  }
-
-  /**
-   * Parses confirm import data from JSON input.
-   * @return {!Promise<*>} Completion of the confirmed collection import.
-   */
-  async function confirmImport() {
-    const file = /** @type {HTMLInputElement} */ (query('#import-file'))?.files?.[0];
-    if (!file) return toast(t("features.validation.selectJsonFile"), true);
-    const button = /** @type {HTMLButtonElement} */ (query('[data-act="confirm-import"]'));
-    if (button.disabled) return;
-    button.disabled = true;
-    const data = JSON.parse(await file.text());
-    const result = await action(async () => request('/api/import/json', {
-      method: 'POST', body: JSON.stringify(data),
-    }));
-    if (!result.ok) {button.disabled = false; return;}
-    closeModal(true);
-    navigate('home', null, {replace: true});
-    if (result.value?.inventoryConflicts?.length) {
-      toast(t("features.import.inventoryConflicts", {count: result.value.inventoryConflicts.length}), true);
-    } else {
-      toast(t("features.notifications.jsonImported"));
-    }
-  }
-
-  /**
    * Updates collection settings for settings controller.
    *
    * @param {!Event} event Event that triggered the handler.
-   * @return {!Promise<void>} Completion of persisting collection settings.
+   * @return {Promise<boolean|void>} Confirmed mutation or failed validation.
    */
   async function saveCollectionSettings(event) {
     event.preventDefault();
@@ -267,12 +217,13 @@ export function createSettingsController({state, action, navigate, closeModal,
     }, {scope: 'collection'});
     if (!saved.ok) {button.disabled = false; return;}
     toast(year === null ? t("features.notifications.foundingYearRemoved") : t("features.notifications.foundingYearSaved"));
+    return true;
   }
 
   /**
    * Persists ordered photo automation preferences without changing other settings.
    * @param {!Event} event Submitted photo automation form.
-   * @return {!Promise<void>} Completion of the settings mutation.
+   * @return {Promise<boolean|void>} Confirmed mutation or failed validation.
    */
   async function savePhotoAutomation(event) {
     event.preventDefault();
@@ -305,18 +256,18 @@ export function createSettingsController({state, action, navigate, closeModal,
         return updated;
       }, {scope: 'collection'});
       if (saved.ok) toast(t('settings.photoAutomation.saved'));
+      return saved.ok;
     } finally {
       button.disabled = false;
     }
   }
   return {
+    saveWarehouseRenderPreference,
     savePhotoAutomation,
     promptDistillery,
     saveDistillery,
     findDistilleryLocation,
     applyDistilleryLocation,
-    importJSON,
-    confirmImport,
     saveCollectionSettings,
   };
 }

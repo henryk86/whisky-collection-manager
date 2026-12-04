@@ -8,6 +8,7 @@
 | Standardbuttons, Fokus-, Lade- und Disabled-Zustände | `public/js/ui/buttons.js` + `public/styles/controls.css` |
 | Eingaben, Labels, Validierungstext | `public/js/ui/fields.js` + `public/styles/controls.css` |
 | Modalinhalt, Größen, Footer, Fokus/Scroll | `public/js/ui/modal-layout.js`, `modal.js`, `public/styles/modals.css` |
+| Fortschrittsmodal für langlaufende Aktionen und Exportvorbereitung | `public/js/ui/notifications.js` (`startOperationStatus`), `public/templates/components/notifications.html` |
 | Panel, Detailwerte, Empty State, Loading State, Trennlinie, Aktionen, Dateien | `public/js/ui/content.js` + `public/styles/content.css` |
 | Farben, Größen, allgemeines Seitenlayout | `public/styles/tokens.css`, `layout.css` |
 | Lager 2D/3D, Radar, Glencairn, Flight, Karte, Bildeditor | zugehörige Fachmodule und Fachstyles |
@@ -42,12 +43,22 @@ Vor der Umsetzung die konkrete Zielkomponente und ihre Geschwister, Zustände un
 | Farben und Text | Tatsächliche semantische Tokens, geerbte Textfarbe und beide Themes verwenden. Keine lokalen Ersatzfarben oder unbeauftragten Akzente. Keine neue Überschrift ohne zusätzlichen Informationswert. |
 | Symbole | Dieselbe fachliche SVG-Quelle in allen Ansichten verwenden; Form, Proportionen und Bedeutung erhalten. Zeichenfläche, Pfadgrenzen einschließlich Strichstärke, Abschneiden und vertikale Ausrichtung im tatsächlichen 14-/16-px-Kontext prüfen. Vergrößerte Inspektion ergänzt die Ansicht in Originalgröße; keine neuen Symbole oder stilistischen Umgestaltungen als vermeintliche Geometriekorrektur. |
 | Gemeinsame Fachinformationen | Detailansicht, Kachel- und Tabellenansichten für Abfüllungen/Flaschen sowie Import-/Bearbeitungszustände gemeinsam prüfen, soweit betroffen. Die Darstellung darf je nach Informationsdichte variieren, ihre Semantik und Icon-Sprache nicht. |
-| Interaktionen | Kein unbeabsichtigter neuer Klickbereich oder Fokusverlust. Bildzoom, Links, Auswahl, Navigation, Tags und Tastaturbedienung bleiben funktionsfähig. Native Bedienelemente und Spezialgeometrie nicht durch globale Overrides beschädigen. |
+| Interaktionen | Native Checkboxen/Radios nach Maus- und Tastaturinteraktion prüfen: 18-px-Glyph, kein Maus-Fokusrahmen, genau ein kompakter `:focus-visible`-Ring am sichtbaren Control. Normale und Fortschrittsmodals müssen in beiden Themes dieselbe obere Akzentlinie besitzen. Kein unbeabsichtigter neuer Klickbereich oder Fokusverlust. Bildzoom, Links, Auswahl, Navigation, Tags und Tastaturbedienung bleiben funktionsfähig. Native Bedienelemente und Spezialgeometrie nicht durch globale Overrides beschädigen. |
 | Responsive Layout | Mindestens 390/768/1024/1440 px für betroffene Layouts; bei engen Bedienelementen zusätzlich 320 px und relevante Breakpoints. Beide Themes und Sprachen, lange Texte, fehlende Bilder, leere und maximale Inhalte prüfen. Keine ungewollten Überlagerungen, horizontales Seiten-Scrolling oder erzwungene zusätzliche Zeilen. |
 
 Die aktuellen Anzeigeverträge für Abfüllungsmerkmale, Tags, Glencairns und Sammlungskopf stehen im [Designsystem](DESIGNSYSTEM.md). Bei einer Änderung ausschließlich der SVG-Geometrie bleiben Farben, Tag-Stile und Layout unverändert. Bei einem Layout-Fix nicht gleichzeitig fachliche Symbolformen umgestalten.
 
+## Numerische Eingabefelder
+
+Zahlenfelder verwenden fachlich passende native `min`-/`max`- und `step`-Attribute, bei gemeinsamen Eingaben über `textInput()`. Negative Werte sind nur zulässig, wenn die Fachsemantik sie erlaubt (z. B. geografische Koordinaten oder Bildkorrekturen). Ungültige Eingaben bleiben zur Korrektur im Editor; weder Vorzeichen entfernen noch Werte stillschweigend auf die Grenze setzen. Direkte Formularspeicherung und Speichern über den Bearbeitungsschutz müssen dieselben nativen Einschränkungen prüfen. Die API validiert unabhängig vom Browser; bestehende Altbestände bleiben zugänglich.
+
+## Bearbeitungsschutz
+
+Neue Editoren mit lokalem Entwurf verwenden den gemeinsamen Bearbeitungsschutz. Standardformulare registrieren den ursprünglichen Formularzustand und den echten asynchronen Speicherhandler. Eigenständige Widgets registrieren einen Teilnehmer mit `isDirty()`, optional `pending()`, `save()` und `canSave()` sowie `discard()`. Eine Speicheraktion liefert `true` ausschließlich nach bestätigter Persistenz. Direkte und vom Dialog ausgelöste Speicherungen verwenden denselben Single-Flight-Vertrag. Modalentwürfe werden der konkreten Dialoginstanz über `registerEditor()` zugeordnet; programmatische Erfolgsschließungen bleiben von Benutzer-Dismissal getrennt. Prüfe insbesondere den vollständigen Entwurfserhalt bei Fehlern und bei verschachtelten Modals.
+
 ## Vor einem UI-Commit
+
+Vor der Umsetzung vergleichbare Funktionen in anderen Fachbereichen suchen und die vorhandene gemeinsame Komponente verwenden. Nicht allein Farben und Maße abgleichen, sondern den vollständigen Ablauf (Auslösung, Sperre, Fortschritt, Fehler, Abschluss, Fokus und mobile Bedienung). Bei Versicherungsreport und manuellem Backup dieselbe Fortschrittskomponente verwenden; die fachlichen Fortschrittswerte stammen aus dem jeweiligen Controller. Neue Varianten nur für nachweislich unterschiedliche Anforderungen einführen und als gemeinsame Variante dokumentieren. Regressionstests prüfen die Wiederverwendung und die Zustandsübergänge.
 
 `npm run check`, `npm test`, `npm run test:browser` und bei Layout `npm run test:visual` prüfen. Reale Browseraufnahmen des betroffenen Bereichs im endgültigen Stand ansehen, bei langen Seiten zusätzlich die vollständige Seite und bei Bedarf einen lesbaren Ausschnitt. Die Assertions müssen die beobachtete Abweichung messen; ein geometrisch gültiger Pfad kann dennoch visuell unverständlich sein. Optische Änderungen anhand des dynamischen PR-Berichts freigeben; keine Referenzbilder für die CI aktualisieren. Nicht gerenderte oder nicht geprüfte Ansichten ausdrücklich als offen benennen. Dokumentationswirkung prüfen: [Entwicklung](ENTWICKLUNG.md).
 

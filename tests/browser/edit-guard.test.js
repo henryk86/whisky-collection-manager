@@ -1,0 +1,80 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {session, domOnly} from './support.js';
+import {requestJson} from '../helpers/server.js';
+
+test('browser: dirty form cancellation preserves inputs, reverted and discarded drafts close without a write', async () => {
+  await session(async ({page, base, open}) => {
+    await open();
+    await page.locator('[data-act="new"]').first().click();
+    const form = page.locator('#bottling-form');
+    const name = form.locator('[name="name"]');
+    await name.fill('Uncommitted bottling');
+    await page.keyboard.press('Escape');
+    await page.locator('[data-choice="cancel"]').click();
+    assert.equal(await name.inputValue(), 'Uncommitted bottling');
+    await name.fill('');
+    await page.keyboard.press('Escape');
+    await form.waitFor({state: 'detached'});
+    await page.locator('[data-act="new"]').first().click();
+    await name.fill('Discard me');
+    await page.keyboard.press('Escape');
+    await page.locator('[data-choice="discard"]').click();
+    await form.waitFor({state: 'detached'});
+    assert.equal((await requestJson(base, '/api/collection')).data.bottlings.length, 0);
+    await page.locator('[data-act="new"]').first().click();
+    await name.fill('Save before closing');
+    await page.keyboard.press('Escape');
+    await page.locator('[data-choice="save"]').click();
+    await form.waitFor({state: 'detached'});
+    assert.equal((await requestJson(base, '/api/collection')).data.bottlings[0].name, 'Save before closing');
+  });
+});
+
+test('browser: tasting date/title undo, failed save and guarded navigation preserve the complete draft', async () => {
+  await session(async ({page, base, open}) => {
+    const bottling = (await requestJson(base, '/api/bottlings', 'POST', {name: 'Guarded tasting'})).data.bottling;
+    const tasting = (await requestJson(base, `/api/bottlings/${bottling.id}/tastings`, 'POST', {title: 'Original', tastedOn: '2026-11-15', rating: 80})).data;
+    await open({query: `?bottling=${bottling.id}&view=tasting&tasting=${tasting.id}`});
+    await page.locator('[data-act="tasting-edit-start"]').click();
+    const title = page.locator('[data-tasting-title]');
+    const date = page.locator('[data-tasting-date]');
+    await title.fill('New title');
+    await title.press('Tab');
+    await date.fill('2026-12-02');
+    await date.press('Tab');
+    await page.locator('[data-act="flavor-detail-undo"]').click();
+    assert.equal(await date.inputValue(), '2026-11-15');
+    await page.locator('[data-act="flavor-detail-undo"]').click();
+    assert.equal(await title.inputValue(), 'Original');
+    await page.locator('[data-act="flavor-detail-redo"]').click();
+    await page.locator('[data-act="flavor-detail-redo"]').click();
+    assert.equal(await date.inputValue(), '2026-12-02');
+    assert.equal(await title.inputValue(), 'New title');
+    assert.equal((await requestJson(base, '/api/collection')).data.bottlings[0].tastings[0].title, 'Original');
+    let reject = true;
+    let writes = 0;
+    await page.route(`**/api/bottlings/${bottling.id}/tastings/${tasting.id}`, async route => {
+      if (route.request().method() !== 'PATCH') return route.fallback();
+      writes++;
+      if (reject) return route.fulfill({status: 500, contentType: 'application/json', body: JSON.stringify({error: 'Test failure'})});
+      return route.fallback();
+    });
+    await page.locator('[data-act="tastings-back-list"]').click();
+    await page.locator('[data-choice="cancel"]').click();
+    assert.equal(await title.inputValue(), 'New title');
+    await page.locator('[data-act="tasting-edit-cancel"]').click();
+    await page.locator('[data-choice="save"]').click();
+    await page.locator('.toast.error').waitFor();
+    assert.equal(await title.inputValue(), 'New title');
+    assert.equal(writes, 1);
+    reject = false;
+    await page.locator('[data-act="tastings-back-list"]').click();
+    await page.locator('[data-choice="save"]').click();
+    await page.locator('.tasting-list-row').waitFor();
+    const saved = (await requestJson(base, '/api/collection')).data.bottlings[0].tastings[0];
+    assert.equal(saved.title, 'New title');
+    assert.equal(saved.tastedOn, '2026-12-02');
+    assert.equal(writes, 2);
+  });
+});

@@ -9,15 +9,15 @@ npm run test:visual:strict  # optionaler Vergleich mit historischen Baselines
 npm run visual:update       # nur lokal, für den optionalen historischen Vergleich
 ```
 
-Der gemeinsame Katalog `scripts/visual-scenarios.js` definiert 111 unterschiedliche
-UI-Zustände und 308 gezielt gewählte Aufnahmen je Vergleichsseite. Früher wurden
+Der gemeinsame Katalog `scripts/visual-scenarios.js` definiert 109 unterschiedliche
+UI-Zustände und 304 gezielt gewählte Aufnahmen je Vergleichsseite. Früher wurden
 23 Zustände in 194 weitgehend kartesisch kombinierten Aufnahmen abgedeckt.
 Die neue Matrix vermeidet eine pauschale Wiederholung desselben Zustands:
 
 | Matrix | Zustände | Aufnahmen pro Zustand |
 | --- | ---: | ---: |
 | Primär: 390 und 1440 px, beide Themes | 35 | 4 |
-| Sekundär: 390 px dunkel, 1440 px hell | 74 | 2 |
+| Sekundär: 390 px dunkel, 1440 px hell | 72 | 2 |
 | Responsive Filter: 320/390/768/1024/1440 px, beide Themes | 2 | 10 |
 
 Der Katalog trennt funktional unterschiedliche Zustände von bloßen Varianten
@@ -33,7 +33,7 @@ von Datenwerten. Er umfasst folgende Gruppen:
 | Verkostung | Gesamt- und Abfüllungsliste, Anzeige und Bearbeitung interner/externer Verkostungen, Flight geplant/erfasst sowie Metadatenbearbeitung |
 | Lokale Debug Toolbar | Kompakte Leiste, alle fünf Detailpanels, minimierter Zustand; separater lokaler Opt-in-Server und feste synthetische Messwerte |
 | Authentifizierung und Hilfe | Login, erzwungener und freiwilliger Passwortwechsel, Verbindungsfehler, Hilfe; zusätzliche englische Stichproben |
-| Dialoge | Abfüllung/Flasche anlegen und bearbeiten, Bestätigung, Tag-Verwaltung, Ansichten speichern/umbenennen, Scanner ohne Kamera, Foto-/Dokumentvorschau, Fotoeditor, Destillerie, Flight-Planer inklusive erweiterten Optionen und verschachtelter Hilfe, Flight anlegen, Raum/Möbel/Fächer, Lagerzuordnung/-transfer/-vorschau und Möbelfoto, externe Verkostung zuordnen, JSON-Importbestätigung, externer Import einschließlich Vorschau und Duplikatdialog, Backup-Profil und Wiederherstellungsauswahl, Passwort-Reset, Rollenwechsel und Benutzerlöschung/Anmeldepflicht |
+| Dialoge | Abfüllung/Flasche anlegen und bearbeiten, Bestätigung, Tag-Verwaltung, Ansichten speichern/umbenennen, Scanner ohne Kamera, Foto-/Dokumentvorschau, Fotoeditor, Destillerie, Flight-Planer inklusive erweiterten Optionen und verschachtelter Hilfe, Flight anlegen, Raum/Möbel/Fächer, Lagerzuordnung/-transfer/-vorschau und Möbelfoto, externe Verkostung zuordnen, externer Import einschließlich Vorschau und Duplikatdialog, Backup-Profil und Wiederherstellungsauswahl, Passwort-Reset, Rollenwechsel und Benutzerlöschung/Anmeldepflicht |
 
 Spezialisierte Dateiauswahl, Kamera-/Betriebssystemdialoge, der native PDF-Viewer,
 externe Dienste und jede einzelne Variante von Bestätigungs- oder Fehlermeldungen
@@ -85,6 +85,24 @@ zwei Browser-Frames. Beim erweiterten Dialog werden zusätzlich die Pixel
 außerhalb des Dialograhmens gegen die maximal mögliche Helligkeit des
 Modal-Hintergrunds geprüft. Abgeschnittene Inhalte, horizontaler Dialogüberlauf
 und nicht vollständig abgedunkelte Hintergründe sind Aufnahmefehler.
+Jedes Aufnahmeszenario verwendet einen eigenen Browser-Tab mit eigener
+CDP-Verbindung. Nach einem Fehler wird der betroffene Test-Tab entsorgt; eine
+native Warnung vor ungespeicherten Änderungen darf nicht die folgenden
+Szenarien blockieren. Unerwartete native Dialoge während einer Interaktion
+bleiben blockierende Fehler. Der Bearbeitungsschutz wird nicht deaktiviert.
+Bei unveränderten Dialogen muss Escape direkt schließen. Die absichtlich
+geänderten Import- und Flight-Entwürfe prüfen stattdessen den Bestätigungsdialog:
+Escape bewahrt den ursprünglichen Editor einschließlich Eingaben und Fokus,
+„Verwerfen“ schließt ihn und gibt die Hintergrundsperre frei. Der verschachtelte
+Flight-Hilfedialog prüft zusätzlich die Wiederherstellung seines Elternformulars.
+Nur ein Basisstand ohne das gemeinsame Bearbeitungsschutzmodul verwendet in
+diesen Szenarien den früheren direkten Escape-Vertrag. Der Kandidat muss stets
+den neuen Vertrag erfüllen; die Aufnahmematrix bleibt unverändert.
+Beim Backup-Profil prüfen Kandidat und Basis mit Bearbeitungsschutz zusätzlich
+eine bewusst geänderte Provider-Auswahl. Der Kandidat muss außerdem ein
+unverändertes und ein auf die ursprüngliche Provider-Auswahl zurückgesetztes
+Formular direkt schließen; die historischen Basisaufnahmen bleiben auch vor
+der Korrektur des initialen Formularzustands vergleichbar.
 Die Browser- und Aufnahmetests sind unabhängig von der visuellen Freigabe.
 Aufnahmefehler, horizontaler Überlauf und Interaktionsfehler lassen sich nicht
 mit einer visuellen Freigabe umgehen.

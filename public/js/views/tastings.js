@@ -1,3 +1,4 @@
+import {bindFlightSorting} from '../features/flight-order.js';
 import {createTastingEditorController} from './tasting-editor-controller.js';
 import {createTastingFlightController} from './tasting-flight-controller.js';
 import {createTastingPresentation} from './tasting-presentation.js';
@@ -25,29 +26,31 @@ const renderTemplate = await loadTemplates('tastings/tastings.html');
  */
 export function createTastingsView({
   state,
+  root,
   selectors,
   shell,
   navigate,
   refresh,
   showModal,
   closeModal,
-  confirm: confirmModal, mountContent, mountAppend
+  confirm: confirmModal, mountContent, mountAppend, editGuard, registerEditor
 }) {
   let createChoiceOpen = false;
 
   const presentation = createTastingPresentation({state, selectors});
   const {backLink, pageTitle, bottlingInfo, tastingRow} = presentation;
   const editorController = createTastingEditorController({
-    state, shell, navigate, refresh, showModal, closeModal, presentation,
+    state, shell, navigate, refresh, showModal, closeModal, presentation, editGuard,
     /** Closes the flight member chooser before editing a tasting. */
     closeAddChooser: () => {flightController.closeAddChooser();},
   });
   const flightController = createTastingFlightController({
     state, selectors, shell, navigate, refresh, showModal, closeModal, confirmModal, presentation,
-    resetEditor: editorController.resetEditor, mountContent, mountAppend,
+    resetEditor: editorController.resetEditor, mountContent, mountAppend, editGuard, registerEditor,
   });
-  const {editor, saveDraft, persistMeta, commitTasting, chooseRating, previewRating, chooseColor, chooseCustomHex, commitCustomPreview, previewCustomColor, previewCustomFromPointer, nudgeCustomColor, resetCustomPreview, clearFlavor, showAssignDialog, assignExternalToBottling, startEditing, finishEditing, showExternalEdit, cancelExternalEdit, persistExternalDetails, stepFlavor, subject, resetEditor} = editorController;
+  const {editor, saveDraft, persistMeta, commitTasting, chooseRating, previewRating, chooseColor, chooseCustomHex, commitCustomPreview, previewCustomColor, previewCustomFromPointer, nudgeCustomColor, resetCustomPreview, clearFlavor, showAssignDialog, assignExternalToBottling, startEditing, finishEditing, cancelEditing, activeEditor, showExternalEdit, cancelExternalEdit, persistExternalDetails, stepFlavor, subject, resetEditor} = editorController;
   const {homeFlights, flight, startFlight, openPlannedFlight, showFlightPlanningHelp, generateFlightPlan, invalidateFlightPlan, resetFlightCaskSelection, createPlannedFlight, changePlannedMember, transitionPlannedFlight, createFlight, saveFlight, deleteFlight, moveFlightMember, reorderFlightMember, attachFlightMember, detachFlightMember, toggleFlightEdit, toggleFlightAdd} = flightController;
+  if (root) bindFlightSorting(root, (from, to, after) => reorderFlightMember(from, to, after));
 
   /**
    * Orders the home records using the configured comparison.
@@ -173,6 +176,14 @@ export function createTastingsView({
     assignExternalToBottling,
     startEditing,
     finishEditing,
+    cancelEditing,
+    /**
+     * Returns the active sensory, external metadata or flight editor.
+     * @return {import('../ui/edit-guard.js').EditParticipant|null} Current page participant.
+     */
+    activeEditor: () => activeEditor() || flightController.activeEditor(),
+    /** Releases both page editor types on authorized navigation. */
+    resetEditor: () => {resetEditor(); flightController.resetFlightEditor();},
     /**
      * Enables editing of the external bottling associated with the active tasting.
      * @return {*} No return value; enables editing of the external bottling fields.

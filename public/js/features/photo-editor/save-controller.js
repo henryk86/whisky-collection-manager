@@ -7,14 +7,15 @@ import {encodePhotoExport} from './export-image.js';
 /**
  * Persists the current photo draft, preserving source-specific adjustment settings.
  * @param {!Object} options Session, API action and modal callbacks.
- * @return {() => Promise<void>} Save operation.
+ * @return {() => Promise<boolean>} Confirmed save operation.
  */
 export function createPhotoSave({session, root, findPhoto, endpoint, syncSliders, action, closeModal, displayMaxSide}) {
   /**
-   * Updates the controller state.
+   * Validates and persists the current photo draft.
+   * @return {Promise<boolean>} Confirmed save outcome.
    */
   async function save() {
-    if (session.busy || !session.sourceData || !session.image || !session.selection || !root()) return;
+    if (session.busy || !session.sourceData || !session.image || !session.selection || !root()) return false;
     session.busy = true;
     const thisGeneration = session.generation;
     syncSliders();
@@ -55,16 +56,18 @@ export function createPhotoSave({session, root, findPhoto, endpoint, syncSliders
        * Handles save completion only for the still-active editor, displaying an error or closing it on success.
        *
        * @param {*} result Result from the preceding operation.
+       * @return {boolean} Confirmed persistence outcome.
        */
       const finishSave = result => {
-        if (session.generation !== thisGeneration || !root()) return;
+        if (session.generation !== thisGeneration || !root()) return Boolean(result.ok);
         if (!result.ok) {
           message.textContent = result.error.message;
-          return;
+          return false;
         }
         session.generation++;
         closeModal(true);
         toast(t('photoEditor.saved'));
+        return true;
       };
       const savingCutout = Boolean(session.pendingCutout || (session.previewCutout && session.maskStrokes.length));
       // Merely showing a different variant is a preview-only operation.
@@ -72,16 +75,14 @@ export function createPhotoSave({session, root, findPhoto, endpoint, syncSliders
       // regeneration or deletion of an existing edited derivative.
       if (!savingCutout && !settingsChanged) {
         const result = selectedChanged ? await commit() : {ok: true};
-        finishSave(result);
-        return;
+        return finishSave(result);
       }
       if (!savingCutout && Object.values(storedSettings).every(value => value === 0)) {
         const result = await commit(() => request(endpoint(), {method: 'DELETE'}));
-        finishSave(result);
-        return;
+        return finishSave(result);
       }
       const {hasEdits, cutoutDataUrl, imageDataUrl} = await encodePhotoExport(session, storedSettings, displayMaxSide());
-      if (session.generation !== thisGeneration || !root()) return;
+      if (session.generation !== thisGeneration || !root()) return false;
       const payload = savingCutout
         ? {
           image: cutoutDataUrl,
@@ -92,12 +93,13 @@ export function createPhotoSave({session, root, findPhoto, endpoint, syncSliders
       const result = await commit(() => request(target, {
         method: 'PUT', body: JSON.stringify(payload),
       }));
-      finishSave(result);
+      return finishSave(result);
     } catch (error) {
       if (session.generation === thisGeneration && root()) {
         toast(error.message, true);
         message.textContent = error.message;
       }
+      return false;
     } finally {
       if (session.generation === thisGeneration) {
         session.busy = false;

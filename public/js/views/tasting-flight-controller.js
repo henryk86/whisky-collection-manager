@@ -1,3 +1,4 @@
+import {controlSnapshot, singleEditorSave} from '../ui/edit-guard.js';
 import {createPlannedFlightViewModel} from './models/tastings.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {replaceContent, appendContent} from '../ui/dom-renderer.js';
@@ -31,7 +32,7 @@ const renderTemplate = await loadTemplates('tastings/tastings.html');
  * @param {!Object} options Collection state, navigation, presentation, and dialog dependencies.
  * @return {!Object} Flight actions and overview presentation.
  */
-export function createTastingFlightController({state, selectors, shell, navigate, refresh, showModal, closeModal, confirmModal, presentation, resetEditor, mountContent = replaceContent, mountAppend = appendContent}) {
+export function createTastingFlightController({state, selectors, shell, navigate, refresh, showModal, closeModal, confirmModal, presentation, resetEditor, editGuard, registerEditor, mountContent = replaceContent, mountAppend = appendContent}) {
   const {backLink, pageTitle, tastingListGlasses, tastingRating} = presentation;
   let flightEditing = false;
   let flightEditRevision;
@@ -39,6 +40,38 @@ export function createTastingFlightController({state, selectors, shell, navigate
   let flightAdding = false;
 
   let flightCreating = false;
+  let flightBaseline = null;
+  const plannedMutation = singleEditorSave(createPlannedFlight);
+  const createMutation = singleEditorSave(createFlight);
+  const editMutation = singleEditorSave(saveFlight);
+  const metadataControls = '[data-flight-name], [data-flight-date], [data-flight-notes]';
+
+  /**
+   * Registers the flight modal with its live input and generated plan state.
+   * @param {boolean} planned Whether the modal generates a plan.
+   */
+  function protectFlightModal(planned) {
+    if (!registerEditor) return;
+    const root = document.querySelector('#modal-root .dialog');
+    if (!root) return;
+    const controls = planned ? 'input, select, textarea' : metadataControls;
+    const baseline = controlSnapshot(root, controls);
+    registerEditor({
+      /**
+       * Compares criteria, metadata and generated plan with the initial draft.
+       * @return {boolean} Whether the modal contains work that would be lost.
+       */
+      isDirty: () => controlSnapshot(root, controls) !== baseline || (planned && Boolean(flightPlanDraft?.items?.length)),
+      ...(planned ? plannedMutation : createMutation),
+      /**
+       * A plan must exist before its persistence action is meaningful.
+       * @return {boolean} Whether the user can save the current draft.
+       */
+      canSave: () => !planned || Boolean(flightPlanDraft?.items?.length),
+      /** Drops the planner draft without mutating the collection. */
+      discard: () => {if (planned) {flightPlanDraft = null; flightPlanSourceIds = null;}},
+    });
+  }
 
   let flightPlanDraft = null;
 
@@ -204,6 +237,7 @@ export function createTastingFlightController({state, selectors, shell, navigate
     );
     state.flightCandidateIds = null;
     syncFlightPlanOptions();
+    protectFlightModal(true);
   }
 
   /**
@@ -323,12 +357,13 @@ export function createTastingFlightController({state, selectors, shell, navigate
 
   /**
    * Validates the plan and metadata, then creates a planned tasting flight once.
+   * @return {Promise<boolean>} Confirmed creation outcome.
    */
   async function createPlannedFlight() {
     const box = document.querySelector('#modal-root');
     const name = /** @type {HTMLInputElement} */ (box?.querySelector('[data-flight-name]'));
     const date = /** @type {HTMLInputElement} */ (box?.querySelector('[data-flight-date]'));
-    if (!name?.reportValidity() || !date?.reportValidity() || !flightPlanDraft?.items.length || flightCreating) return;
+    if (!name?.reportValidity() || !date?.reportValidity() || !flightPlanDraft?.items.length || flightCreating) return false;
     flightCreating = true;
     try {
       const result = await request('/api/tasting-flights', {
@@ -342,9 +377,12 @@ export function createTastingFlightController({state, selectors, shell, navigate
       });
       flightPlanDraft = null; flightPlanSourceIds = null;
       closeModal();
-      await refresh('collection');
-      navigate('tasting-flight', result.id);
-    } catch (error) {toast(error.message, true);}
+      try {
+        await refresh('collection');
+        if (!editGuard?.isLeaving()) navigate('tasting-flight', result.id);
+      } catch {toast(t('ui.errors.savedButRefreshFailed'), true);}
+      return true;
+    } catch (error) {toast(error.message, true); return false;}
     finally {flightCreating = false;}
   }
 
@@ -499,16 +537,18 @@ export function createTastingFlightController({state, selectors, shell, navigate
         variant: 'primary',
       }),
     }), false);
+    protectFlightModal(false);
   }
 
   /**
    * Validates the dialog and creates a new tasting flight once.
+   * @return {Promise<boolean>} Confirmed creation outcome.
    */
   async function createFlight() {
     const box = document.querySelector('#modal-root');
     const name = /** @type {HTMLInputElement} */ (box?.querySelector('[data-flight-name]'));
     const date = /** @type {HTMLInputElement} */ (box?.querySelector('[data-flight-date]'));
-    if (!name?.reportValidity() || !date?.reportValidity() || flightCreating) return;
+    if (!name?.reportValidity() || !date?.reportValidity() || flightCreating) return false;
     flightCreating = true;
     try {
       const flight = await request(
@@ -523,10 +563,12 @@ export function createTastingFlightController({state, selectors, shell, navigate
         }
       );
       closeModal();
-      state.page = 'tastings-home';
-      await refresh('collection');
-      navigate('tasting-flight', flight.id);
-    } catch (error) {toast(error.message, true);}
+      try {
+        await refresh('collection');
+        if (!editGuard?.isLeaving()) navigate('tasting-flight', flight.id);
+      } catch {toast(t('ui.errors.savedButRefreshFailed'), true);}
+      return true;
+    } catch (error) {toast(error.message, true); return false;}
     finally {flightCreating = false;}
   }
 
@@ -542,6 +584,7 @@ export function createTastingFlightController({state, selectors, shell, navigate
    * Selects and transforms the flight records.
    */
   function flight() {
+    if (flightEditing && lastFlightId === state.selected && document.querySelector('.tasting-flight-page [data-flight-name]')) return;
     resetEditor();
     if (lastFlightId !== state.selected) {
       flightEditing = false; flightAdding = false; lastFlightId = state.selected;
@@ -690,11 +733,36 @@ export function createTastingFlightController({state, selectors, shell, navigate
    *
    * @param {boolean} editing Whether to enter or leave flight-edit mode.
    */
-  function toggleFlightEdit(editing) {
+  async function toggleFlightEdit(editing) {
+    if (!editing && editGuard && !(await editGuard.authorize(activeEditor()))) return;
     if (editing) flightEditRevision = state.collection?.tastingFlights?.find(f => f.id === state.selected)?.editRevision;
     flightEditing = editing;
     flight();
+    const root = document.querySelector('.tasting-flight-page');
+    flightBaseline = editing && root ? controlSnapshot(root, metadataControls) : null;
   }
+
+  /**
+   * Exposes the flight metadata draft to the common leave contract.
+   * @return {import('../ui/edit-guard.js').EditParticipant|null} Current flight editor.
+   */
+  function activeEditor() {
+    const root = document.querySelector('.tasting-flight-page');
+    if (state.page !== 'tasting-flight' || !flightEditing || !root) return null;
+    return {
+      /**
+       * Compares the edited metadata with the original snapshot.
+       * @return {boolean} Whether flight metadata is unsaved.
+       */
+      isDirty: () => controlSnapshot(root, metadataControls) !== flightBaseline,
+      ...editMutation,
+      /** Ends the local flight edit without changing persisted metadata. */
+      discard: () => {flightEditing = false; flightBaseline = null; flight();},
+    };
+  }
+
+  /** Releases a flight editor after an authorized route change. */
+  function resetFlightEditor() {flightEditing = false; flightBaseline = null; lastFlightId = null;}
 
   /**
    * Toggles the flight member chooser and redraws the flight.
@@ -708,7 +776,7 @@ export function createTastingFlightController({state, selectors, shell, navigate
   async function saveFlight() {
     const name = /** @type {HTMLInputElement} */ (document.querySelector('.tasting-flight-page [data-flight-name]'));
     const date = /** @type {HTMLInputElement} */ (document.querySelector('.tasting-flight-page [data-flight-date]'));
-    if (!name?.reportValidity() || !date?.reportValidity()) return;
+    if (!name?.reportValidity() || !date?.reportValidity()) return false;
     const notes = /** @type {HTMLTextAreaElement} */ (document.querySelector('.tasting-flight-page [data-flight-notes]'))?.value || '';
     try {
       await request(
@@ -718,9 +786,11 @@ export function createTastingFlightController({state, selectors, shell, navigate
           body: JSON.stringify({name: name.value, date: date.value, notes}),
         }
       );
-      flightEditing = false;
-      await refresh('collection');
-    } catch (error) {toast(error.message, true);}
+      flightEditing = false; flightBaseline = null;
+      try {await refresh('collection');}
+      catch {toast(t('ui.errors.savedButRefreshFailed'), true);}
+      return true;
+    } catch (error) {toast(error.message, true); return false;}
   }
 
   /**
@@ -809,5 +879,5 @@ export function createTastingFlightController({state, selectors, shell, navigate
 
   /** Closes the add-member chooser when returning from a tasting. */
   function closeAddChooser() {flightAdding = false;}
-  return {homeFlights, flight, startFlight, openPlannedFlight, showFlightPlanningHelp, generateFlightPlan, invalidateFlightPlan, resetFlightCaskSelection, createPlannedFlight, changePlannedMember, transitionPlannedFlight, createFlight, saveFlight, deleteFlight, moveFlightMember, reorderFlightMember, attachFlightMember, detachFlightMember, toggleFlightEdit, toggleFlightAdd, closeAddChooser};
+  return {homeFlights, flight, startFlight, openPlannedFlight, showFlightPlanningHelp, generateFlightPlan, invalidateFlightPlan, resetFlightCaskSelection, createPlannedFlight: plannedMutation.save, changePlannedMember, transitionPlannedFlight, createFlight: createMutation.save, saveFlight: editMutation.save, activeEditor, resetFlightEditor, deleteFlight, moveFlightMember, reorderFlightMember, attachFlightMember, detachFlightMember, toggleFlightEdit, toggleFlightAdd, closeAddChooser};
 }

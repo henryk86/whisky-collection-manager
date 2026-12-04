@@ -84,7 +84,20 @@ test(
     };
     const result = autoPhotoAdjustments(source);
     assert.deepEqual(validatePhotoAdjustments(result), result);
-    assert.ok(result.exposure > 0);
+    assert.deepEqual(
+      {
+        exposure: result.exposure,
+        contrast: result.contrast,
+        highlights: result.highlights,
+        shadows: result.shadows,
+      },
+      {
+        exposure: .7,
+        contrast: 16,
+        highlights: -6,
+        shadows: 28,
+      }
+    );
     assert.deepEqual(autoPhotoAdjustments({data: new Uint8ClampedArray(0)}), EMPTY_PHOTO_ADJUSTMENTS);
   }
 );

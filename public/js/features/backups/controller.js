@@ -1,13 +1,12 @@
 import {composeMarkup} from '../../ui/render-plan.js';
 import {actionButton} from '../../ui/buttons.js';
-import {t} from '../../i18n/index.js';
+import {t, formatNumber} from '../../i18n/index.js';
 /**
  * Backup admin key is intentionally held in memory only, never in localStorage.
  */
-import {query} from '../../ui/dom.js';
 import {request, httpResponseError} from '../../api.js';
 import {jobErrorText} from '../../i18n/job-errors.js';
-import {toast} from '../../ui/notifications.js';
+import {toast, startOperationStatus} from '../../ui/notifications.js';
 import {profileForm} from '../../views/backups.js';
 import {loadTemplates} from '../../ui/templates.js';
 
@@ -19,10 +18,13 @@ const renderTemplate = await loadTemplates('backups/controller.html');
  * @param {!Object} options Optional configuration for the operation.
  * @return {!Object} Backup settings, job, password and restore operations.
  */
-export function createBackupController({state, render, showModal, closeModal}) {
+export function createBackupController({state, render, showModal, closeModal, registerForm}) {
   let token = '';
   let restorePassword = '';
+  let restoreRequestActive = false;
   let pollTimer = null;
+  /** @type {ReturnType<typeof startOperationStatus>|null} */
+  let watchedOperation = null;
   /** @type {AbortController|null} */
   let manualController = null;
   /**
@@ -37,9 +39,9 @@ export function createBackupController({state, render, showModal, closeModal}) {
   });
 
   /**
-   * Rerenders the settings page only when no modal is open.
+   * Rerenders settings only when no form or restore progress modal needs its current inputs.
    */
-  function redraw() {if (state.page === 'settings' && !state.modal) render();}
+  function redraw() {if (state.page === 'settings' && !state.modal && !restoreRequestActive) render();}
 
   /**
    * Reloads the backup dashboard and locks management if the server rejects the token.
@@ -99,8 +101,7 @@ export function createBackupController({state, render, showModal, closeModal}) {
     state.backupManualPhase = '';
     state.backupUnlocked = false;
     state.backupDashboard = null;
-    if (pollTimer) clearInterval(pollTimer);
-    pollTimer = null;
+    stopWatchingJob();
     if (redrawView) redraw();
   }
 
@@ -118,7 +119,11 @@ export function createBackupController({state, render, showModal, closeModal}) {
       profileForm(profile, state.backupDashboard?.remotes || [], state.backupDashboard?.targets || []),
       true
     );
-    toggleFields(document.querySelector('#backup-profile-form'));
+    const form = /** @type {HTMLFormElement|null} */ (document.querySelector('#backup-profile-form'));
+    toggleFields(form);
+    // Provider-specific controls are part of initialization, not a user edit.
+    // Capture the baseline only after their disabled states are correct.
+    if (form) registerForm?.(form);
   }
 
   /**
@@ -137,9 +142,9 @@ export function createBackupController({state, render, showModal, closeModal}) {
   }
 
   /**
-   * Updates the controller state.
-   *
-   * @param {!KeyboardEvent} event Event that triggered the handler.
+   * Validates and persists the current backup profile.
+   * @param {!Event} event Submitted profile form.
+   * @return {Promise<boolean|void>} Confirmed save or failed validation.
    */
   async function save(event) {
     event.preventDefault();
@@ -180,8 +185,10 @@ export function createBackupController({state, render, showModal, closeModal}) {
         }
       );
       closeModal();
-      await refresh(true);
+      try {await refresh(true);}
+      catch {toast(t('ui.errors.savedButRefreshFailed'), true); return true;}
       toast(id ? t("backups.profiles.updated") : t("backups.profiles.created"));
+      return true;
     } catch (err) {toast(err.message, true); button.disabled = false;}
   }
 
@@ -223,7 +230,9 @@ export function createBackupController({state, render, showModal, closeModal}) {
     manualController = controller;
     state.backupManualPhase = 'preparing';
     redraw();
+    let operation;
     try {
+      operation = startOperationStatus(t('backups.sections.downloadDirectly'), t('backups.export.preparing'), 'preparing');
       const job = await get('/api/export/zip/jobs', {method: 'POST', signal});
       const endpoint = `/api/export/zip/jobs/${encodeURIComponent(job.id)}`;
       let status = job;
@@ -231,29 +240,50 @@ export function createBackupController({state, render, showModal, closeModal}) {
         await new Promise(resolve => setTimeout(resolve, 1000));
         if (signal.aborted) return;
         status = await get(endpoint, {signal, cache: 'no-store'});
+        if (signal.aborted) return;
+        const progress = status.progress;
+        if (progress && progress.total > 0) {
+          const percent = Math.floor(100 * progress.processed / progress.total);
+          /**
+           * Formats byte counts as localized MiB.
+           * @param {number} value Bytes.
+           * @return {string} Formatted MiB.
+           */
+          const mib = value => formatNumber(value / 1024 ** 2, {maximumFractionDigits: 1});
+          operation.update(t(progress.phase === 'verifying' ? 'backups.export.verifyingProgress' : 'backups.export.encryptingProgress', {
+            percent, processed: mib(progress.processed), total: mib(progress.total),
+          }), 'preparing');
+        }
       }
       if (signal.aborted) return;
       if (status.state !== 'ready') throw new Error(t('api.errors.manualBackupFailed'));
       state.backupManualPhase = 'downloading';
-      redraw();
-      const response = await fetch(`${endpoint}/download`, {
-        headers: {'X-Backup-Admin-Token': token}, cache: 'no-store', signal,
-      });
-      if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        throw httpResponseError(response.status, body);
-      }
-      const disposition = response.headers.get('content-disposition') || '';
-      const name = disposition.match(/filename="?([^";]+)"?/i)?.[1] || 'whisky-backup.zip';
-      const blob = await response.blob();
+      operation.update(t('backups.export.downloading'), 'saving');
+      const {ticket, name} = await get(`${endpoint}/ticket`, {method: 'POST', signal});
       if (signal.aborted) return;
-      const url = URL.createObjectURL(blob);
-      try {
-        const link = document.createElement('a');
-        link.href = url; link.download = name; document.body.append(link); link.click(); link.remove();
-      } finally {setTimeout(() => URL.revokeObjectURL(url), 60000);}
+      if (typeof ticket !== 'string' || !/^[a-f0-9]{64}$/.test(ticket) || typeof name !== 'string') throw Error(t('backups.export.transferInterrupted'));
+      const link = document.createElement('a');
+      link.href = `${endpoint}/download/${ticket}`;
+      link.download = name;
+      link.referrerPolicy = 'no-referrer';
+      // Like the insurance export, hand over to the native browser download
+      // without keeping the application blocked for the duration of the transfer.
+      operation.close();
+      operation = null;
+      redraw();
+      document.body.append(link); link.click(); link.remove();
+      // The browser streams directly to disk. Poll only the small status response.
+      const startDeadline = Date.now() + 60000;
+      do {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        if (signal.aborted) return;
+        status = await get(endpoint, {signal, cache: 'no-store'});
+        if (status.interrupted || (status.state === 'ready' && Date.now() >= startDeadline)) throw Error(t('backups.export.transferInterrupted'));
+      } while (status.state === 'ready' || status.state === 'downloading');
+      if (status.state !== 'complete') throw Error(t('backups.export.transferInterrupted'));
     } catch (error) {if (!signal.aborted) toast(error.message, true);}
     finally {
+      operation?.close();
       if (manualController === controller) {
         manualController = null;
         state.backupManualPhase = '';
@@ -271,36 +301,55 @@ export function createBackupController({state, render, showModal, closeModal}) {
    * @return {!Promise<*>} Completion of queueing the backup job and starting its status polling.
    */
   async function job(id, type, body = {}) {
+    let operation = null;
     try {
+      if (type === 'prepare') operation = startOperationStatus(t('backups.actions.restoreBackup'), t('backups.restore.preparingArchive'), 'preparing');
       const queued = await get(
         `/api/backups/${encodeURIComponent(id)}/${type}`,
         {
           method: 'POST', body: JSON.stringify(body),
         }
       );
-      toast(t("backups.jobs.started"));
+      if (!operation) toast(t("backups.jobs.started"));
       await refresh(true);
-      watchJob(queued.id);
-    } catch (err) {toast(err.message, true);}
+      if (!token) return;
+      watchJob(queued.id, operation);
+      operation = null;
+    } catch (err) {
+      operation?.close();
+      operation = null;
+      toast(err.message, true);
+    } finally {operation?.close();}
+  }
+
+  /** Stops job polling and releases the progress overlay owned by the watched job. */
+  function stopWatchingJob() {
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = null;
+    watchedOperation?.close();
+    watchedOperation = null;
   }
 
   /**
    * Polls a backup job until completion and opens prepared-archive handling when required.
    *
    * @param {*} id Identifier of the affected record.
+   * @param {ReturnType<typeof startOperationStatus>|null} operation Progress overlay for restore preparation, if any.
    */
-  function watchJob(id) {
-    if (pollTimer) clearInterval(pollTimer);
+  function watchJob(id, operation) {
+    stopWatchingJob();
+    watchedOperation = operation;
     let attempts = 0, pending = false;
-    pollTimer = setInterval(async () => {
+    const timer = setInterval(async () => {
       if (pending || !token) return;
       pending = true;
       attempts++;
       try {
         await refresh(true);
+        if (pollTimer !== timer || !token) return;
         const found = state.backupDashboard?.jobs?.find(j => j.id === id);
         if (found && ['success', 'failed'].includes(found.state)) {
-          clearInterval(pollTimer); pollTimer = null;
+          stopWatchingJob();
           if (found.state === 'success' && found.importId) {
             try {promptPreparedZip(found.importId, found.filename);}
             catch (error) {toast(error.message, true);}
@@ -311,11 +360,12 @@ export function createBackupController({state, render, showModal, closeModal}) {
             );
           }
         } else if (attempts >= 180) {
-          clearInterval(pollTimer); pollTimer = null;
+          stopWatchingJob();
           toast(t("backups.jobs.runningLonger"));
         }
       } finally {pending = false;}
     }, 2000);
+    pollTimer = timer;
   }
 
   /**
@@ -395,6 +445,25 @@ export function createBackupController({state, render, showModal, closeModal}) {
   }
 
   /**
+   * Runs a restore request inside the shared operation modal without replacing its form.
+   * Close the overlay before showing a preview, a confirmation or an error.
+   * @template T
+   * @param {string} message Localized description of the current restore operation.
+   * @param {string} stage Existing operation icon stage.
+   * @param {() => Promise<T>} run Request to execute while background controls are inert.
+   * @return {Promise<T>} Result of the request.
+   */
+  async function withRestoreStatus(message, stage, run) {
+    const operation = startOperationStatus(t('backups.actions.restoreBackup'), message, stage);
+    restoreRequestActive = true;
+    try {return await run();}
+    finally {
+      restoreRequestActive = false;
+      operation.close();
+    }
+  }
+
+  /**
    * Submits the archive password and displays the verified import preview.
    *
    * @param {!Event} event Event that triggered this operation.
@@ -405,17 +474,19 @@ export function createBackupController({state, render, showModal, closeModal}) {
     const form = /** @type {HTMLFormElement & {elements: {password: HTMLInputElement}}} */ (event.target);
     const password = form.elements.password.value;
     const button = /** @type {HTMLButtonElement} */ (form.querySelector('[type="submit"]'));
+    if (button.disabled) return;
     button.disabled = true;
     try {
-      const result = await get(
+      const result = await withRestoreStatus(t('backups.restore.verifyingArchive'), 'preparing', () => get(
         `/api/backups/import-zip/${encodeURIComponent(form.dataset.id)}/unlock`,
         {
           method: 'POST', body: JSON.stringify({password}),
         }
-      );
+      ));
       restorePassword = password;
       showZipPreview(result, form.dataset.filename);
-    } catch (error) {toast(error.message, true); button.disabled = false;}
+    } catch (error) {toast(error.message, true);}
+    finally {button.disabled = false;}
   }
 
   /**
@@ -453,20 +524,25 @@ export function createBackupController({state, render, showModal, closeModal}) {
     const file = form.elements.archive.files?.[0];
     if (!file) return;
     const button = /** @type {HTMLButtonElement} */ (form.querySelector('[type="submit"]'));
+    if (button.disabled) return;
     button.disabled = true;
+    const password = form.elements.password.value;
     try {
-      const response = await fetch('/api/backups/import-zip', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/zip',
-          'X-Backup-Admin-Token': token,
-          'X-Backup-Zip-Password': encodeURIComponent(form.elements.password.value),
-        },
-        body: file,
+      const result = await withRestoreStatus(t('backups.restore.uploadingAndVerifying'), 'uploading', async () => {
+        const response = await fetch('/api/backups/import-zip', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/zip',
+            'X-Backup-Admin-Token': token,
+            'X-Backup-Zip-Password': encodeURIComponent(password),
+          },
+          body: file,
+        });
+        const result = await response.json();
+        if (!response.ok) throw httpResponseError(response.status, result);
+        return result;
       });
-      const result = await response.json();
-      if (!response.ok) throw httpResponseError(response.status, result);
-      restorePassword = form.elements.password.value;
+      restorePassword = password;
       showZipPreview(result, file.name);
     } catch (error) {toast(error.message, true);}
     finally {button.disabled = false;}
@@ -483,15 +559,16 @@ export function createBackupController({state, render, showModal, closeModal}) {
     const form = /** @type {HTMLFormElement & {elements: {acknowledge: HTMLInputElement}}} */ (event.target);
     if (!form.elements.acknowledge.checked) return;
     const button = /** @type {HTMLButtonElement} */ (form.querySelector('[type="submit"]'));
+    if (button.disabled) return;
     button.disabled = true;
     try {
-      const result = await get(
+      const result = await withRestoreStatus(t('backups.restore.applyingArchive'), 'saving', () => get(
         `/api/backups/import-zip/${encodeURIComponent(form.dataset.id)}/apply`,
         {
           method: 'POST',
           body: JSON.stringify({acknowledge: true, password: restorePassword}),
         }
-      );
+      ));
       restorePassword = ''; closeModal(true);
       if (['pending', 'syncUnconfirmed'].includes(result.cleanupStatus)) {
         showModal(t('backups.restore.committedTitle'), renderTemplate('backupCommittedCleanupPending', {

@@ -7,16 +7,16 @@ import http from 'node:http';
 import {startTestServer} from '../helpers/server.js';
 
 test(
-  'security: plain-text JSON import cannot overwrite collection',
+  'security: plain-text JSON mutation cannot alter collection',
   async () => {
     const context = await startTestServer();
     try {
       const file = path.join(context.dir, 'data', 'collection.json');
       const before = fs.readFileSync(file, 'utf8');
-      const response = await fetch(context.base + '/api/import/json', {
+      const response = await fetch(context.base + '/api/bottlings', {
         method: 'POST',
         headers: {'Content-Type': 'text/plain'},
-        body: JSON.stringify({schemaVersion: 10, bottlings: []}),
+        body: JSON.stringify({name: 'Blocked mutation'}),
       });
       assert.equal(response.status, 415);
       assert.equal(fs.readFileSync(file, 'utf8'), before);
@@ -43,10 +43,10 @@ test(
         {Origin: 'null'},
         {Origin: 'http://evil.example', 'Sec-Fetch-Site': 'same-origin'},
       ]) {
-        const response = await fetch(context.base + '/api/import/json', {
+        const response = await fetch(context.base + '/api/bottlings', {
           method: 'POST',
           headers: {'Content-Type': 'application/json', ...extraHeaders},
-          body: JSON.stringify({schemaVersion: 10, bottlings: []}),
+          body: JSON.stringify({name: 'Blocked mutation'}),
         });
         assert.equal(response.status, 403, JSON.stringify(extraHeaders));
         assert.equal(fs.readFileSync(file, 'utf8'), original);
@@ -287,7 +287,7 @@ test(
       const file = path.join(context.dir, 'data', 'collection.json');
       const before = fs.readFileSync(file, 'utf8');
       await new Promise((resolve, reject) => {
-        const request = http.request(context.base + '/api/import/json', {
+        const request = http.request(context.base + '/api/bottlings', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -300,7 +300,7 @@ test(
         request.once('close', resolve);
         // Send an incomplete body, then drop the socket while readJson is
         // waiting.
-        request.write('{"schemaVersion":7,"bottlings":[');
+        request.write('{"name":"unfinished');
         setTimeout(() => request.destroy(), 70);
       });
       await new Promise(resolve => setTimeout(resolve, 110));
@@ -308,7 +308,7 @@ test(
         stderr.join(''),
         new RegExp('Interner Serverfehler|Error: aborted|ECONN' + 'RESET|ERR_STREAM_PREMATURE_CLOSE|EPIPE')
       );
-      assert.equal(fs.readFileSync(file, 'utf8'), before, 'aborted import must not write partial data');
+      assert.equal(fs.readFileSync(file, 'utf8'), before, 'aborted mutation must not write partial data');
       assert.equal((await fetch(context.base + '/api/version')).status, 200);
     } finally {await context.stop();}
   }

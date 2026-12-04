@@ -7,13 +7,16 @@ import {BACKUP_DIR, DATA_DIR, IMAGE_DIR, DOCUMENT_DIR} from '../storage/paths.js
 import {read} from '../storage/collection-store.js';
 import {loadCollectionFiles} from '../storage/collection-files.js';
 import {authorizeAdmin} from './backups.js';
+import {authorizeBackupAdministrator} from './auth.js';
 import {readBackupPassword} from '../../shared/backup-password.js';
 import {fail} from '../domain/errors.js';
-import {fileAttachment} from '../http/response.js';
+import {fileAttachment, resolveByteRange} from '../http/response.js';
+import {requireBackupSpace} from '../../shared/backup-zip.js';
 
 const EXPIRY_MS = 15 * 60 * 1000;
-const WORKER_TIMEOUT_MS = 2 * 60 * 60 * 1000;
-/** @typedef {{id: string, directory: string, filename: string, destination: string, state: 'preparing'|'ready'|'failed'|'downloading', timer?: ReturnType<typeof setTimeout>}} ManualJob */
+const TICKET_EXPIRY_MS = 60 * 1000;
+const WORKER_STALL_MS = 10 * 60 * 1000;
+/** @typedef {{id: string, directory: string, filename: string, destination: string, state: 'preparing'|'ready'|'failed'|'downloading'|'complete', size?: number, progress?: {phase: string, processed: number, total: number}, failure?: string, redeemed?: boolean, ticket?: string, ticketExpires?: number, interrupted?: boolean, timer?: ReturnType<typeof setTimeout>}} ManualJob */
 /** @type {ManualJob|null} */
 let current = null;
 
@@ -40,6 +43,7 @@ function discard(job) {
  * @param {ManualJob} job Completed job.
  */
 function expire(job) {
+  clearTimeout(job.timer);
   job.timer = setTimeout(() => discard(job), EXPIRY_MS);
   job.timer.unref();
 }
@@ -63,6 +67,7 @@ function freezeMedia(from, to) {
       try {fs.linkSync(source, destination);}
       catch (error) {
         if (!['EXDEV', 'EPERM', 'EOPNOTSUPP', 'ENOSYS', 'EMLINK', 'ENOTSUP'].includes(error.code)) throw error;
+        requireBackupSpace(to, fs.statSync(source).size);
         fs.copyFileSync(source, destination, fs.constants.COPYFILE_FICLONE);
       }
     } else throw Error('Unsupported media entry in backup snapshot');
@@ -91,7 +96,9 @@ function freeze(source) {
  */
 export function startManualBackup(req) {
   authorizeAdmin(req);
-  if (current?.state === 'failed') discard(current);
+  if (current?.state === 'failed' || current?.state === 'complete') discard(current);
+  // Retry the same verified snapshot after an interrupted or unclaimed native transfer.
+  if (current?.state === 'ready' && (current.interrupted || current.ticket)) return {id: current.id, state: current.state};
   if (current) throw fail('Manual backup already active', 409, 'api.errors.manualBackupBusy');
   let password;
   try {password = readBackupPassword();}
@@ -108,13 +115,27 @@ export function startManualBackup(req) {
     freeze(source);
     const worker = new Worker(new URL('../exports/manual-backup-worker.js', import.meta.url), {workerData: {source, destination: job.destination, password}});
     worker.on('error', error => console.error('Manual backup worker failed', error));
-    const timeout = setTimeout(() => {void worker.terminate();}, WORKER_TIMEOUT_MS);
+    const timeout = setTimeout(() => {void worker.terminate();}, WORKER_STALL_MS);
     timeout.unref();
+    worker.on('message', message => {
+      if (message.error === 'space') job.failure = 'space';
+      else if (['encrypting', 'verifying'].includes(message.phase) && Number.isSafeInteger(message.processed) &&
+          Number.isSafeInteger(message.total) && message.processed >= 0 && message.processed <= message.total) {
+        job.progress = {phase: message.phase, processed: message.processed, total: message.total};
+        timeout.refresh();
+      }
+    });
     worker.once('exit', code => {
       clearTimeout(timeout);
       try {fs.rmSync(source, {recursive: true, force: true});}
       catch (error) {console.error('Manual backup snapshot cleanup failed', error);}
-      job.state = code === 0 && fs.existsSync(job.destination) ? 'ready' : 'failed';
+      job.state = 'failed';
+      if (code === 0) {
+        try {
+          const stat = fs.statSync(job.destination);
+          if (stat.isFile() && stat.size > 0) {job.size = stat.size; job.state = 'ready';}
+        } catch (error) {console.error('Verified manual backup unavailable', error);}
+      }
       if (job.state === 'failed') {
         try {fs.rmSync(job.destination, {force: true});}
         catch (error) {console.error('Manual backup archive cleanup failed', error);}
@@ -124,6 +145,7 @@ export function startManualBackup(req) {
     return {id, state: job.state};
   } catch (error) {
     discard(job);
+    if (error.code === 'ENOSPC') throw fail('Insufficient backup storage', 507, 'api.errors.manualBackupSpace');
     throw error;
   }
 }
@@ -144,26 +166,120 @@ function find(req, id) {
  * Returns the preparation state without exposing filesystem paths or secrets.
  * @param {import('node:http').IncomingMessage} req Administrator request.
  * @param {string} id Job identifier.
- * @return {{id: string, state: string}} Job state.
+ * @return {{id: string, state: string, interrupted?: boolean, progress?: {phase: string, processed: number, total: number}}} Job state and transfer interruption, if any.
  */
 export function manualBackupStatus(req, id) {
   const job = find(req, id);
-  if (job.state === 'failed') throw fail('Manual backup preparation failed', 500, 'api.errors.manualBackupFailed');
-  return {id, state: job.state};
+  if (job.state === 'failed') {
+    if (job.failure === 'space') throw fail('Insufficient backup storage', 507, 'api.errors.manualBackupSpace');
+    throw fail('Manual backup preparation failed', 500, 'api.errors.manualBackupFailed');
+  }
+  return {id, state: job.state, ...(job.interrupted ? {interrupted: true} : {}),
+    ...(job.state === 'preparing' && job.progress ? {progress: job.progress} : {})};
 }
 
 /**
- * Streams a verified encrypted archive once and removes its staging data.
+ * Issues a short-lived capability for one initial native download and range resumes.
+ * The independent administrator credential is checked here, never put in the URL.
+ * @param {import('node:http').IncomingMessage} req Administrator request.
+ * @param {string} id Job identifier.
+ * @return {{ticket: string, name: string}} Scoped download credential and filename.
+ */
+export function issueManualBackupTicket(req, id) {
+  const job = find(req, id);
+  if (job.state !== 'ready') throw fail('Manual backup not ready', 409, 'api.errors.manualBackupBusy');
+  job.ticket = crypto.randomBytes(32).toString('hex');
+  job.ticketExpires = Date.now() + TICKET_EXPIRY_MS;
+  job.redeemed = false;
+  expire(job);
+  job.interrupted = false;
+  return {ticket: job.ticket, name: job.filename};
+}
+
+/**
+ * Streams a verified encrypted archive. Native range retries can use the same
+ * capability after initial redemption; its idle lifetime is the archive's.
+ * @param {ManualJob} job Authorized archive job.
+ * @param {import('node:http').IncomingMessage} req Request carrying optional range headers.
+ * @param {import('node:http').ServerResponse} response Native HTTP response.
+ * @param {boolean} native Whether the browser can resume using its download URL.
+ * @return {Promise<void>} Transfer completion and cleanup.
+ */
+async function transfer(job, req, response, native) {
+  if (job.state !== 'ready' && !(native && job.state === 'complete')) throw fail('Manual backup not ready', 409, 'api.errors.manualBackupBusy');
+  const etag = `"${job.id}"`;
+  const range = resolveByteRange(req.headers.range, job.size);
+  if (range === false || (req.headers.range && req.headers['if-range'] && req.headers['if-range'] !== etag)) {
+    response.writeHead(416, {'Content-Range': `bytes */${job.size}`, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store'});
+    response.end();
+    return;
+  }
+  clearTimeout(job.timer);
+  if (native) job.redeemed = true;
+  else {job.ticket = undefined; job.ticketExpires = undefined; job.redeemed = false;}
+  job.interrupted = false;
+  job.state = 'downloading';
+  try {
+    await fileAttachment(response, {filename: job.filename, type: 'application/zip', path: job.destination, expectedSize: job.size, range: range || undefined, etag});
+  } catch (error) {
+    console.warn('Manual backup transfer interrupted:', error.code || error.name);
+    if (['ENOENT', 'ERR_FILE_LENGTH_MISMATCH'].includes(error.code)) discard(job);
+    else {
+      job.state = 'ready';
+      job.interrupted = true;
+      expire(job);
+    }
+    throw error;
+  }
+  if (range && range.end < job.size - 1) {
+    job.state = 'ready';
+    job.interrupted = true;
+    expire(job);
+    return;
+  }
+  if (!native) {
+    discard(job);
+    return;
+  }
+  // Retain the verified archive briefly even after the server finished sending:
+  // the browser or a proxy may have lost the final bytes after the server ended.
+  job.state = 'complete';
+  expire(job);
+}
+
+/**
+ * Streams a verified archive to an explicitly authorized HTTP client.
  * @param {import('node:http').IncomingMessage} req Administrator request.
  * @param {string} id Job identifier.
  * @param {import('node:http').ServerResponse} response Native HTTP response.
  * @return {Promise<void>} Transfer completion and cleanup.
  */
 export async function downloadManualBackup(req, id, response) {
-  const job = find(req, id);
-  if (job.state !== 'ready') throw fail('Manual backup not ready', 409, 'api.errors.manualBackupBusy');
-  clearTimeout(job.timer);
-  job.state = 'downloading';
-  try {await fileAttachment(response, {filename: job.filename, type: 'application/zip', path: job.destination});}
-  finally {discard(job);}
+  await transfer(find(req, id), req, response, false);
+}
+
+/**
+ * Redeems the short-lived capability once for a full download. Subsequent
+ * requests can only resume a byte range of the same archive; application login and
+ * administrator role checks still apply to native browser requests.
+ * @param {import('node:http').IncomingMessage} req Native download request.
+ * @param {string} id Job identifier.
+ * @param {string} ticket Scoped download credential.
+ * @param {import('node:http').ServerResponse} response Native HTTP response.
+ * @return {Promise<void>} Transfer completion and cleanup.
+ */
+export async function downloadNativeManualBackup(req, id, ticket, response) {
+  authorizeBackupAdministrator(req);
+  const job = current;
+  if (!job || job.id !== id || !['ready', 'complete'].includes(job.state) || !job.ticket ||
+      (!job.redeemed && Date.now() >= job.ticketExpires) ||
+      !/^[a-f0-9]{64}$/.test(ticket) || !crypto.timingSafeEqual(Buffer.from(ticket, 'hex'), Buffer.from(job.ticket, 'hex'))) {
+    throw fail('Manual backup download ticket expired', 404, 'api.errors.preparedBackupNotFound');
+  }
+  // A redeemed capability never starts another full transfer. A browser resume
+  // must request a positive offset. A fresh full transfer requires admin approval.
+  if (job.redeemed && !/^bytes=[1-9]\d*-\d*$/.test(req.headers.range || '')) {
+    throw fail('Manual backup download ticket consumed', 404, 'api.errors.preparedBackupNotFound');
+  }
+  await transfer(job, req, response, true);
 }

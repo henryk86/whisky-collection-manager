@@ -1,8 +1,7 @@
 import {editableRecord} from '../domain/edit-revision.js';
 import {fail} from '../domain/errors.js';
-import {bottlingMetadata, editableBottlingMetadata, collectionMetadata, canonicalCollectionInput} from '../domain/bottling-metadata.js';
-import {read, change, readBottlingProjection, readSettingsProjection, readMapProjection, readInventoryLookup} from '../storage/collection-store.js';
-import {migrateCollectionToCurrent} from '../storage/migrations.js';
+import {bottlingMetadata, editableBottlingMetadata, collectionMetadata} from '../domain/bottling-metadata.js';
+import {read, readBottlingProjection, readSettingsProjection, readMapProjection, readInventoryLookup} from '../storage/collection-store.js';
 import {suggestNumber} from '../domain/inventory.js';
 /**
  * Retrieves collection for collection.
@@ -31,29 +30,6 @@ export function getBottlingDetail(id) {
  */
 export function getNextInventoryNumber() {
   return {number: suggestNumber(read()), };
-}
-
-/**
- * Explicit full replacement. Reserved inventory numbers survive imports and
- * deletions.
- *
- * @param {*} input Input to process.
- * @return {!Promise<!Object>} Import confirmation and resulting collection statistics.
- */
-export async function importCollection(input) {
-  const migrated = migrateCollectionToCurrent(canonicalCollectionInput(input)).collection;
-  // Like ZIP restore, a complete snapshot may contain historical references.
-  // Preserve them as data; new record edits and link rendering enforce the URL policy.
-  await change(collection => {
-    migrated.reservedInventoryNumbers = [...new Set([...migrated.reservedInventoryNumbers, ...collection.reservedInventoryNumbers,])];
-    for (const key of Object.keys(collection)) {
-      delete collection[key];
-    }
-    Object.assign(collection, migrated);
-  });
-  return {
-    ok: true, inventoryConflicts: [],
-  };
 }
 
 /**

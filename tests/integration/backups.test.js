@@ -164,6 +164,68 @@ test('manual download job returns promptly, requires the backup key, and streams
   } finally {await ctx.stop();}
 });
 
+test('native manual backup download requires a scoped ticket and reports completed transfer', async () => {
+  const ctx = await fixture();
+  try {
+    const endpoint = '/api/export/zip/jobs';
+    const job = await request(ctx.base, endpoint, 'POST');
+    assert.equal(job.status, 202);
+    const statusPath = `${endpoint}/${job.data.id}`;
+    const deadline = Date.now() + 15000;
+    let status;
+    do {
+      status = await request(ctx.base, statusPath);
+      assert.equal(status.status, 200);
+      if (status.data.state === 'ready') break;
+      await new Promise(resolve => setTimeout(resolve, 50));
+    } while (Date.now() < deadline);
+    assert.equal(status.data.state, 'ready');
+    assert.equal((await request(ctx.base, `${statusPath}/ticket`, 'POST', null, 'wrong')).status, 401);
+    const issued = await request(ctx.base, `${statusPath}/ticket`, 'POST');
+    assert.equal(issued.status, 200);
+    assert.match(issued.data.ticket, /^[a-f0-9]{64}$/);
+    assert.equal((await fetch(`${ctx.base}${statusPath}/download/${'0'.repeat(64)}`)).status, 404);
+    const downloadUrl = `${ctx.base}${statusPath}/download/${issued.data.ticket}`;
+    const response = await fetch(downloadUrl);
+    assert.equal(response.status, 200);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    assert.equal(bytes.length, Number(response.headers.get('content-length')));
+    assert.equal(response.headers.get('x-accel-buffering'), 'no');
+    const archive = path.join(ctx.control, 'native-manual-download.zip');
+    fs.writeFileSync(archive, bytes);
+    const {inspectReadableZip} = await import('../../shared/backup-zip.js');
+    assert.equal(inspectReadableZip(archive, null, zipPass).encrypted, true);
+    const completionDeadline = Date.now() + 2000;
+    do {
+      status = await request(ctx.base, statusPath);
+      if (status.data.state === 'complete') break;
+      await new Promise(resolve => setTimeout(resolve, 10));
+    } while (Date.now() < completionDeadline);
+    assert.equal(status.data.state, 'complete');
+    assert.equal((await fetch(downloadUrl)).status, 404);
+    assert.equal((await request(ctx.base, statusPath, 'GET', null, 'wrong')).status, 401);
+    const staging = path.join(ctx.dir, 'backups', `.manual-backup-${job.data.id}`);
+    assert.equal(fs.existsSync(staging), true);
+    const offset = Math.floor(bytes.length / 2);
+    const suffix = await fetch(downloadUrl, {headers: {range: `bytes=${offset}-`, 'if-range': response.headers.get('etag')}});
+    assert.equal(suffix.status, 206);
+    assert.equal(suffix.headers.get('content-range'), `bytes ${offset}-${bytes.length - 1}/${bytes.length}`);
+    assert.deepEqual(Buffer.from(await suffix.arrayBuffer()), bytes.subarray(offset));
+    const resumeDeadline = Date.now() + 2000;
+    do {
+      status = await request(ctx.base, statusPath);
+      if (status.data.state === 'complete') break;
+      await new Promise(resolve => setTimeout(resolve, 10));
+    } while (Date.now() < resumeDeadline);
+    assert.equal(status.data.state, 'complete');
+    const next = await request(ctx.base, endpoint, 'POST');
+    assert.equal(next.status, 202);
+    assert.notEqual(next.data.id, job.data.id);
+    assert.equal(fs.existsSync(staging), false);
+    assert.equal((await fetch(downloadUrl, {headers: {range: `bytes=${offset}-`}})).status, 404);
+  } finally {await ctx.stop();}
+});
+
 test(
   'backup admin API requires separate key and manages 1-n schedules without touching collection.json',
   async () => {
@@ -735,7 +797,7 @@ test('schema 6 ZIP restore upgrades to 10 without modifying evidence files or wa
       const result = await request(ctx.base, `/api/bottles/${id}/files`, 'POST', {filename, data: `data:application/pdf;base64,${pdf.toString('base64')}`});
       assert.equal(result.status, 201);
     }
-    const collection = (await request(ctx.base, '/api/export/json')).data;
+    const collection = (await request(ctx.base, '/api/test-fixtures/collection')).data;
     const files = collection.bottlings[0].bottles[0].files;
     files[0].purchaseEvidence = true;
     assert.equal(files[1].purchaseEvidence, undefined);
@@ -750,7 +812,7 @@ test('schema 6 ZIP restore upgrades to 10 without modifying evidence files or wa
     const preview = await uploaded.json();
     const apply = await request(ctx.base, `/api/backups/import-zip/${preview.id}/apply`, 'POST', {acknowledge: true, password: zipPass});
     assert.equal(apply.status, 200, JSON.stringify(apply.data));
-    assert.deepEqual((await request(ctx.base, '/api/export/json')).data, collection);
+    assert.deepEqual((await request(ctx.base, '/api/test-fixtures/collection')).data, collection);
     for (const file of files) assert.deepEqual(fs.readFileSync(path.join(ctx.dir, file.path)), pdf);
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(ctx.dir, 'data/warehouse.json'))), JSON.parse(warehouse));
   } finally {

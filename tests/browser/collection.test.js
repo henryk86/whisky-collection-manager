@@ -919,11 +919,8 @@ test('browser: real back/forward navigation and direct reload', {
     await page.goForward();
     await page.waitForURL('**/?view=settings');
     await page.getByRole('heading', {name: 'Einstellungen & Datensicherung'}).waitFor();
-    // Import/export is a separate settings panel; the legacy JSON import
-    // inside it remains in a closed <details> until the user opens it.
     await openSettingsSection(page, 'transfer');
-    await page.locator('details:has(#import-file) > summary').click();
-    await page.locator('#import-file').waitFor({state: 'visible'});
+    await page.locator('[href="/api/export/xlsx"]').waitFor({state: 'visible'});
     await page.goto(`${base}/?bottling=${data.bottling.id}`);
     await page.reload();
     await page.waitForSelector('[data-act="edit-bottling"]');
@@ -1218,7 +1215,7 @@ test('browser: six bottlings still use four columns on desktop', async () => {
       distilleryIds: [], bottles: [], tastings: [],
       createdAt: '2026-11-06T08:00:00.000Z',
     }));
-    assert.equal((await requestJson(base, '/api/import/json', 'POST', collection)).status, 200);
+    assert.equal((await requestJson(base, '/api/test-fixtures/collection', 'POST', collection)).status, 200);
     await open();
     assert.equal(await page.locator('.whisky-card').count(), 6);
     const layout = await page.locator('.grid').evaluate(el => {
@@ -1267,7 +1264,7 @@ test(
         }],
         createdAt: '2026-11-06T08:00:00.000Z',
       }));
-      assert.equal((await requestJson(base, '/api/import/json', 'POST', collection)).status, 200);
+      assert.equal((await requestJson(base, '/api/test-fixtures/collection', 'POST', collection)).status, 200);
       await open();
       await page.locator('#pagination-size').selectOption('48');
       assert.equal(await page.locator('.whisky-card').count(), 48);
@@ -1305,7 +1302,7 @@ test(
         bottles: [], tastings: [],
         createdAt: '2026-11-06T08:00:00.000Z',
       }));
-      const result = await requestJson(base, '/api/import/json', 'POST', collection);
+      const result = await requestJson(base, '/api/test-fixtures/collection', 'POST', collection);
       assert.equal(result.status, 200);
       await open();
       await page.waitForSelector('.collection-pagination');
@@ -1379,6 +1376,33 @@ test(
 );
 
 
+
+for (const [language, separator] of [['de', 'von'], ['en', 'of']]) {
+  test(`browser: distillery search result count is localized in ${language}`, async () => {
+    await session(async ({page, open}) => {
+      await open({query: `?lang=${language}`});
+      await page.locator('header [data-act="toggle-menu"]').click();
+      await page.locator('#site-drawer [data-act="goto-settings-menu"]').click();
+      await page.locator('.settings-page').waitFor();
+      await openSettingsSection(page, 'distilleries');
+      const search = page.locator('#distillery-search');
+      const counter = page.locator('#distillery-count');
+      const rows = page.locator('.distillery-row');
+      const total = await rows.count();
+      assert.ok(total > 1);
+      assert.equal(await counter.innerText(), `${total} ${separator} ${total}`);
+      await search.fill('Ardbeg');
+      assert.equal(await page.locator('.distillery-row:visible').count(), 1);
+      assert.equal(await counter.innerText(), `1 ${separator} ${total}`);
+      await search.fill('wcm-no-distillery-match');
+      assert.equal(await page.locator('.distillery-row:visible').count(), 0);
+      assert.equal(await counter.innerText(), `0 ${separator} ${total}`);
+      await search.fill('');
+      assert.equal(await page.locator('.distillery-row:visible').count(), total);
+      assert.equal(await counter.innerText(), `${total} ${separator} ${total}`);
+    });
+  });
+}
 
 test(
   'browser: distillery management uses normal page scrolling and app dialogs for create and rename',
@@ -1906,6 +1930,7 @@ test(
         columnMenuMetrics.checkboxWidth <= 18 && columnMenuMetrics.checkboxHeight <= 18,
         'checkboxes are not enlarged by global input styles'
       );
+      await page.keyboard.press('Tab');
       await page.locator('[data-collection-column="editing"]').focus();
       assert.equal(
         await page.locator('[data-collection-column="editing"]').evaluate(input => getComputedStyle(input).outlineStyle),

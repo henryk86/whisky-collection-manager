@@ -77,7 +77,7 @@ test(
       const extract = path.join(ctx.dir, 'extracted');
       inspectReadableZip(zipPath, extract, pass);
       assert.deepEqual(JSON.parse(fs.readFileSync(path.join(extract, 'data/warehouse.json'))), saved);
-      const exported = await fetch(ctx.base + '/api/export/json');
+      const exported = await fetch(ctx.base + '/api/test-fixtures/collection');
       const json = await exported.json();
       assert.equal(json.rooms, undefined);
       assert.equal(json.assignments, undefined);

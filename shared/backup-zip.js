@@ -1,4 +1,4 @@
-/** Standard WinZip AES-256 (AE-2) ZIP32 backups, with streamed processing.
+/** Standard WinZip AES-256 (AE-2) ZIP32/ZIP64 backups, with streamed processing.
  * One writer for manual, scheduled, legacy-conversion and safety backups.
  * Legacy unencrypted ZIPs remain readable for migration but cannot be created.
  * File names remain visible (ZIP AES encrypts contents, not archive metadata).
@@ -9,6 +9,80 @@ import crypto from 'node:crypto';
 
 const BLOCK = 128 * 1024;
 const MAX32 = 0xffffffff;
+const MAX_ENTRIES = 20000;
+export const MAX_BACKUP_CONTENT_BYTES = 64 * 1024 ** 3;
+export const MAX_BACKUP_ARCHIVE_BYTES = MAX_BACKUP_CONTENT_BYTES + 256 * 1024 ** 2;
+const DISK_RESERVE = 32 * 1024 ** 2;
+
+/** @typedef {(processed: number, total: number) => void} BackupProgress */
+
+/**
+ * Rejects insufficient available disk space before starting a large write.
+ * @param {string} directory Existing directory on the destination filesystem.
+ * @param {number} bytes Additional bytes required.
+ */
+export function requireBackupSpace(directory, bytes) {
+  const stat = fs.statfsSync(directory, {bigint: true});
+  if (stat.bavail * stat.bsize < BigInt(Math.ceil(bytes + DISK_RESERVE))) {
+    throw Object.assign(Error('Not enough free disk space for backup'), {code: 'ENOSPC'});
+  }
+}
+
+/**
+ * Encodes ordered ZIP64 extra-field values.
+ * @param {number[]} values Values corresponding to saturated legacy header fields.
+ * @return {Buffer} Extra field, or an empty buffer if ZIP64 is unnecessary.
+ */
+function zip64Extra(values) {
+  if (!values.length) return Buffer.alloc(0);
+  const extra = Buffer.alloc(4 + values.length * 8);
+  extra.writeUInt16LE(1, 0);
+  extra.writeUInt16LE(values.length * 8, 2);
+  values.forEach((value, i) => extra.writeBigUInt64LE(BigInt(value), 4 + i * 8));
+  return extra;
+}
+
+/**
+ * Reads a ZIP64 integer without allowing unsafe JavaScript offsets.
+ * @param {Buffer} buffer Metadata buffer.
+ * @param {number} offset Byte position.
+ * @return {number} Safe non-negative integer.
+ */
+function uint64(buffer, offset) {
+  const value = buffer.readBigUInt64LE(offset);
+  if (value > BigInt(Number.MAX_SAFE_INTEGER)) throw Error('ZIP64-Wert zu groß');
+  return Number(value);
+}
+
+/**
+ * Resolves saturated header fields using the ZIP64 extra field in specification order.
+ * @param {Buffer} extra Entry extra fields.
+ * @param {number[]} legacy Legacy values, in ZIP64 field order.
+ * @return {number[]} Resolved values.
+ */
+function zip64Values(extra, legacy) {
+  let field = null;
+  let offset = 0;
+  while (offset + 4 <= extra.length) {
+    const key = extra.readUInt16LE(offset), size = extra.readUInt16LE(offset + 2);
+    if (offset + 4 + size > extra.length) throw Error('Ungültiges ZIP-Zusatzfeld');
+    if (key === 1) {
+      if (field) throw Error('Doppeltes ZIP64-Feld');
+      field = extra.subarray(offset + 4, offset + 4 + size);
+    }
+    offset += 4 + size;
+  }
+  if (offset !== extra.length) throw Error('Ungültiges ZIP-Zusatzfeld');
+  const needed = legacy.filter(value => value === MAX32).length * 8;
+  if (needed !== (field?.length || 0)) throw Error('Ungültiges ZIP64-Feld');
+  let position = 0;
+  return legacy.map(value => {
+    if (value !== MAX32) return value;
+    const result = uint64(field, position);
+    position += 8;
+    return result;
+  });
+}
 const OVERHEAD = 16 + 2 + 10; // salt + verifier + HMAC-SHA1/10
 const AES_EXTRA = Buffer.from([0x01, 0x99, 0x07, 0x00, 0x02, 0x00, 0x41, 0x45,
   0x03, 0x00, 0x00]);
@@ -190,10 +264,11 @@ function aesExtra(extra) {
  * @param {string} destination Path of the new encrypted ZIP; must not already exist.
  * @param {*} password Secret supplied for authentication or encryption.
  * @param {string=} timestamp ISO timestamp written to the archive README.
+ * @param {BackupProgress=} progress Reports processed plaintext bytes and total bytes.
  * @return {!Object} Written archive statistics and encryption information.
  */
 export function writeReadableZip(sourceRoot, destination, password, timestamp =
-  new Date().toISOString()) {
+  new Date().toISOString(), progress = () => {}) {
   requiredPassword(password);
   const files = walk(sourceRoot, ['data', 'images', 'documents']);
   files.unshift({
@@ -205,45 +280,68 @@ export function writeReadableZip(sourceRoot, destination, password, timestamp =
       'utf8'
     ),
   });
+  // Plan the stored archive before opening the destination.
+  if (files.length > MAX_ENTRIES) throw Error('Zu viele ZIP-Einträge');
+  let offset = 0, directorySize = 0, total = 0;
+  const planned = files.map(entry => {
+    const name = Buffer.from(entry.name, 'utf8');
+    if (name.length > 65535) throw Error('Dateiname zu lang');
+    const stat = entry.source ? fs.lstatSync(entry.source) : {size: entry.contents.length};
+    if ('isFile' in stat && !stat.isFile()) throw Error('Backup-Quelle hat sich verändert');
+    const size = stat.size, encryptedSize = size + OVERHEAD;
+    total += size;
+    if (total > MAX_BACKUP_CONTENT_BYTES) throw Error('ZIP zu groß für die Prüfung');
+    const large = encryptedSize >= MAX32;
+    const localExtra = Buffer.concat([zip64Extra(large ? [size, encryptedSize] : []), AES_EXTRA]);
+    const centralExtra = Buffer.concat([zip64Extra([
+      ...(large ? [size, encryptedSize] : []), ...(offset >= MAX32 ? [offset] : []),
+    ]), AES_EXTRA]);
+    const result = {entry, name, size, encryptedSize, large, localExtra, centralExtra, offset};
+    offset += 30 + name.length + localExtra.length + encryptedSize;
+    directorySize += 46 + name.length + centralExtra.length;
+    return result;
+  });
+  const zip64 = offset >= MAX32 || directorySize >= MAX32 || offset + directorySize + 22 >= MAX32;
+  const archiveSize = offset + directorySize + (zip64 ? 98 : 22);
+  if (archiveSize > MAX_BACKUP_ARCHIVE_BYTES) throw Error('ZIP-Archiv zu groß');
+  requireBackupSpace(path.dirname(destination), archiveSize);
   const fd = fs.openSync(destination, 'wx', 0o600);
-  let offset = 0;
   const central = [];
+  let processed = 0, completed = false;
   try {
-    for (const entry of files) {
-      const name = Buffer.from(entry.name, 'utf8');
-      if (name.length > 65535) throw Error('Dateiname zu lang');
-      const stat = entry.source ? fs.lstatSync(entry.source) : {size: entry.contents.length};
-      if ('isFile' in stat && !stat.isFile()) throw Error('Backup-Quelle hat sich verändert');
-      const size = stat.size, encryptedSize = size + OVERHEAD;
-      const localSize = 30 + name.length + AES_EXTRA.length;
-      if (encryptedSize > MAX32 || offset + encryptedSize + localSize > MAX32) {
-        throw Error('ZIP-Backup größer als 4 GiB. Das aktuelle ZIP32-Format unterstützt diese Größe nicht.');
-      }
+    progress(0, total);
+    for (const {entry, name, size, encryptedSize, large, localExtra, centralExtra, offset: entryOffset} of planned) {
       const header = Buffer.alloc(30);
       header.writeUInt32LE(0x04034b50, 0);
       header.writeUInt16LE(51, 4); // ZIP AES version needed to extract
       header.writeUInt16LE(0x0801, 6); // UTF-8 and encrypted
       header.writeUInt16LE(99, 8); // WinZip AES marker
       header.writeUInt32LE(0, 14); // AE-2 CRC must be zero
-      header.writeUInt32LE(encryptedSize, 18);
-      header.writeUInt32LE(size, 22);
+      header.writeUInt32LE(large ? MAX32 : encryptedSize, 18);
+      header.writeUInt32LE(large ? MAX32 : size, 22);
       header.writeUInt16LE(name.length, 26);
-      header.writeUInt16LE(AES_EXTRA.length, 28);
-      write(fd, header); write(fd, name); write(fd, AES_EXTRA);
+      header.writeUInt16LE(localExtra.length, 28);
+      write(fd, header); write(fd, name); write(fd, localExtra);
       const salt = crypto.randomBytes(16), context = aes(password, salt);
       write(fd, salt); write(fd, context.verifier);
+      let entryBytes = 0;
       /**
        * Encrypts archive data, updates its authentication code and writes ciphertext.
        *
        * @param {*} data Input data to process.
        */
       const encrypt = data => {
+        entryBytes += data.length;
+        if (entryBytes > size) throw Error('Backup-Quelle hat sich verändert');
         const ciphertext = context.xor(data);
         context.mac.update(ciphertext);
         write(fd, ciphertext);
+        processed += data.length;
+        progress(processed, total);
       };
       if (entry.source) fileContent(entry.source, encrypt);
       else encrypt(entry.contents);
+      if (entryBytes !== size) throw Error('Backup-Quelle hat sich verändert');
       write(fd, context.mac.digest().subarray(0, 10));
       const center = Buffer.alloc(46);
       center.writeUInt32LE(0x02014b50, 0);
@@ -252,34 +350,45 @@ export function writeReadableZip(sourceRoot, destination, password, timestamp =
       center.writeUInt16LE(0x0801, 8);
       center.writeUInt16LE(99, 10);
       center.writeUInt32LE(0, 16);
-      center.writeUInt32LE(encryptedSize, 20);
-      center.writeUInt32LE(size, 24);
+      center.writeUInt32LE(large ? MAX32 : encryptedSize, 20);
+      center.writeUInt32LE(large ? MAX32 : size, 24);
       center.writeUInt16LE(name.length, 28);
-      center.writeUInt16LE(AES_EXTRA.length, 30);
-      center.writeUInt32LE(offset, 42);
-      central.push(center, name, AES_EXTRA);
-      offset += localSize + encryptedSize;
+      center.writeUInt16LE(centralExtra.length, 30);
+      center.writeUInt32LE(entryOffset >= MAX32 ? MAX32 : entryOffset, 42);
+      central.push(center, name, centralExtra);
     }
-    const directorySize = central.reduce((sum, item) => sum + item.length, 0);
-    if (files.length > 65535 || offset + directorySize + 22 > MAX32) throw Error('ZIP-Archiv zu groß');
     for (const chunk of central) write(fd, chunk);
+    if (zip64) {
+      const end64 = Buffer.alloc(56);
+      end64.writeUInt32LE(0x06064b50, 0);
+      end64.writeBigUInt64LE(44n, 4);
+      end64.writeUInt16LE(51, 12);
+      end64.writeUInt16LE(51, 14);
+      end64.writeBigUInt64LE(BigInt(files.length), 24);
+      end64.writeBigUInt64LE(BigInt(files.length), 32);
+      end64.writeBigUInt64LE(BigInt(directorySize), 40);
+      end64.writeBigUInt64LE(BigInt(offset), 48);
+      write(fd, end64);
+      const locator = Buffer.alloc(20);
+      locator.writeUInt32LE(0x07064b50, 0);
+      locator.writeBigUInt64LE(BigInt(offset + directorySize), 8);
+      locator.writeUInt32LE(1, 16);
+      write(fd, locator);
+    }
     const end = Buffer.alloc(22);
     end.writeUInt32LE(0x06054b50, 0);
-    end.writeUInt16LE(files.length, 8);
-    end.writeUInt16LE(files.length, 10);
-    end.writeUInt32LE(directorySize, 12);
-    end.writeUInt32LE(offset, 16);
+    end.writeUInt16LE(zip64 ? 0xffff : files.length, 8);
+    end.writeUInt16LE(zip64 ? 0xffff : files.length, 10);
+    end.writeUInt32LE(zip64 ? MAX32 : directorySize, 12);
+    end.writeUInt32LE(zip64 ? MAX32 : offset, 16);
     write(fd, end);
     fs.fsyncSync(fd);
-    return {
-      files: files.length,
-      bytes: offset + directorySize + 22,
-      encrypted: true,
-    };
-  } catch (error) {
-    fs.rmSync(destination, {force: true});
-    throw error;
-  } finally {fs.closeSync(fd);}
+    completed = true;
+    return {files: files.length, bytes: archiveSize, encrypted: true};
+  } finally {
+    fs.closeSync(fd);
+    if (!completed) fs.rmSync(destination, {force: true});
+  }
 }
 
 /**
@@ -291,7 +400,12 @@ export function writeReadableZip(sourceRoot, destination, password, timestamp =
  */
 function readAt(fd, length, offset) {
   const buffer = Buffer.alloc(length);
-  if (fs.readSync(fd, buffer, 0, length, offset) !== length) throw Error('Unvollständiges ZIP-Archiv');
+  let read = 0;
+  while (read < length) {
+    const count = fs.readSync(fd, buffer, read, length - read, offset + read);
+    if (!count) throw Error('Unvollständiges ZIP-Archiv');
+    read += count;
+  }
   return buffer;
 }
 
@@ -302,9 +416,10 @@ function readAt(fd, length, offset) {
  * @param {string} archive Path of the ZIP file to verify.
  * @param {?string=} extractTo Destination directory for extraction, or null for verification only.
  * @param {string=} password Secret supplied for authentication or encryption.
+ * @param {BackupProgress=} progress Reports verified plaintext bytes and total bytes.
  * @return {!Object} Verified archive entry count, byte count and encryption flag.
  */
-export function inspectReadableZip(archive, extractTo = null, password = '') {
+export function inspectReadableZip(archive, extractTo = null, password = '', progress = () => {}) {
   const fd = fs.openSync(archive, 'r');
   const entries = [], seen = new Set();
   let extracted = false, encrypted = false;
@@ -313,43 +428,65 @@ export function inspectReadableZip(archive, extractTo = null, password = '') {
     if (fileSize < 22) throw Error('Unvollständiges ZIP');
     const end = readAt(fd, 22, fileSize - 22);
     if (end.readUInt32LE(0) !== 0x06054b50 || end.readUInt16LE(20) !== 0) throw Error('ZIP-Ende fehlt');
-    const count = end.readUInt16LE(10);
-    const centralSize = end.readUInt32LE(12), centralOffset = end.readUInt32LE(16);
-    if (count > 20000 || centralOffset + centralSize !== fileSize - 22) throw Error('ZIP-Verzeichnis ungültig');
+    if (fileSize > MAX_BACKUP_ARCHIVE_BYTES || end.readUInt16LE(4) || end.readUInt16LE(6)) throw Error('ZIP-Verzeichnis ungültig');
+    let count = end.readUInt16LE(10), centralSize = end.readUInt32LE(12), centralOffset = end.readUInt32LE(16);
+    let directoryEnd = fileSize - 22;
+    if (count === 0xffff || centralSize === MAX32 || centralOffset === MAX32 || end.readUInt16LE(8) === 0xffff) {
+      if (fileSize < 98) throw Error('ZIP64-Ende fehlt');
+      const locator = readAt(fd, 20, fileSize - 42);
+      const position = uint64(locator, 8);
+      if (locator.readUInt32LE(0) !== 0x07064b50 || locator.readUInt32LE(4) !== 0 || locator.readUInt32LE(16) !== 1 || position !== fileSize - 98) throw Error('ZIP64-Locator ungültig');
+      const end64 = readAt(fd, 56, position);
+      if (end64.readUInt32LE(0) !== 0x06064b50 || uint64(end64, 4) !== 44 || end64.readUInt32LE(16) || end64.readUInt32LE(20)) throw Error('ZIP64-Ende ungültig');
+      const count64 = uint64(end64, 32), size64 = uint64(end64, 40), offset64 = uint64(end64, 48);
+      if (uint64(end64, 24) !== count64 || (count !== 0xffff && count !== count64) ||
+          (end.readUInt16LE(8) !== 0xffff && end.readUInt16LE(8) !== count64) ||
+          (centralSize !== MAX32 && centralSize !== size64) || (centralOffset !== MAX32 && centralOffset !== offset64)) throw Error('ZIP64-Verzeichnis widersprüchlich');
+      count = count64; centralSize = size64; centralOffset = offset64; directoryEnd = position;
+    } else if (end.readUInt16LE(8) !== count) throw Error('ZIP-Verzeichnis ungültig');
+    if (count > MAX_ENTRIES || centralOffset + centralSize !== directoryEnd) throw Error('ZIP-Verzeichnis ungültig');
     let offset = centralOffset, totalSize = 0;
     for (let i = 0; i < count; i++) {
+      if (offset + 46 > directoryEnd) throw Error('ZIP-Verzeichnis ungültig');
       const head = readAt(fd, 46, offset);
       if (head.readUInt32LE(0) !== 0x02014b50) throw Error('ZIP-Eintrag ungültig');
       const flags = head.readUInt16LE(8), method = head.readUInt16LE(10);
       const isAes = flags === 0x0801 && method === 99;
       if (!isAes && (![0, 0x0800].includes(flags) || method !== 0)) throw Error('Nicht unterstützte ZIP-Verschlüsselung oder Kompression');
       const length = head.readUInt16LE(28), extraLen = head.readUInt16LE(30), comment = head.readUInt16LE(32);
+      if (offset + 46 + length + extraLen + comment > directoryEnd || head.readUInt16LE(34) !== 0) throw Error('ZIP-Verzeichnis ungültig');
       const name = readAt(fd, length, offset + 46).toString('utf8');
       const extra = readAt(fd, extraLen, offset + 46 + length);
       if (isAes !== aesExtra(extra)) throw Error('ZIP-AES-Feld fehlt oder ist ungültig');
-      const size = head.readUInt32LE(24), compressed = head.readUInt32LE(20), crc = head.readUInt32LE(16);
+      const [size, compressed, localOffset] = zip64Values(extra, [head.readUInt32LE(24), head.readUInt32LE(20), head.readUInt32LE(42)]);
+      const crc = head.readUInt32LE(16);
       if (!safeName(name) || seen.has(name)) throw Error('Unsicherer oder doppelter ZIP-Dateiname');
       if (isAes && (compressed !== size + OVERHEAD || crc !== 0)) throw Error('ZIP-AES-Größe ungültig');
       if (!isAes && compressed !== size) throw Error('ZIP-Größe ungültig');
       seen.add(name);
       totalSize += size;
-      if (totalSize > 16 * 1024 * 1024 * 1024) throw Error('ZIP zu groß für die Prüfung');
-      const localOffset = head.readUInt32LE(42);
-      if (localOffset + 30 + length + extraLen + compressed > centralOffset) throw Error('ZIP-Datenbereich ungültig');
+      if (totalSize > MAX_BACKUP_CONTENT_BYTES) throw Error('ZIP zu groß für die Prüfung');
+      if (localOffset + 30 > centralOffset) throw Error('ZIP-Datenbereich ungültig');
       const local = readAt(fd, 30, localOffset);
+      const localExtraLen = local.readUInt16LE(28);
       if (local.readUInt32LE(0) !== 0x04034b50 || local.readUInt16LE(6) !== flags || local.readUInt16LE(8) !== method || local.readUInt16LE(26) !== length ||
-        local.readUInt32LE(14) !== crc || local.readUInt32LE(18) !== compressed ||
-        local.readUInt32LE(22) !== size || local.readUInt16LE(28) !== extraLen) throw Error('ZIP-Kopf stimmt nicht überein');
+          local.readUInt32LE(14) !== crc || localOffset + 30 + length + localExtraLen + compressed > centralOffset) throw Error('ZIP-Kopf stimmt nicht überein');
       const localName = readAt(fd, length, localOffset + 30).toString('utf8');
-      const localExtra = readAt(fd, extraLen, localOffset + 30 + length);
-      if (localName !== name || isAes !== aesExtra(localExtra)) throw Error('ZIP-Dateiname oder AES-Feld ungültig');
-      const start = localOffset + 30 + length + extraLen;
+      const localExtra = readAt(fd, localExtraLen, localOffset + 30 + length);
+      const [localSize, localCompressed] = zip64Values(localExtra, [local.readUInt32LE(22), local.readUInt32LE(18)]);
+      if (localSize !== size || localCompressed !== compressed || localName !== name || isAes !== aesExtra(localExtra)) throw Error('ZIP-Dateiname oder AES-Feld ungültig');
+      const start = localOffset + 30 + length + localExtraLen;
       entries.push({name, size, crc, start, isAes});
       encrypted ||= isAes;
       offset += 46 + length + extraLen + comment;
     }
     if (offset !== centralOffset + centralSize || !seen.has('data/collection.json')) throw Error('ZIP-Verzeichnis unvollständig');
-    if (extractTo) fs.mkdirSync(extractTo, {recursive: true, mode: 0o700});
+    if (extractTo) {
+      fs.mkdirSync(extractTo, {recursive: true, mode: 0o700});
+      requireBackupSpace(extractTo, totalSize);
+    }
+    let processed = 0;
+    progress(0, totalSize);
     for (const entry of entries) {
       let current = 0xffffffff, remaining = entry.size, position = entry.start, context;
       if (entry.isAes) {
@@ -374,6 +511,8 @@ export function inspectReadableZip(archive, extractTo = null, password = '') {
           if (!entry.isAes) current = crc32(plain, current);
           if (out !== undefined) write(out, plain);
           position += bytes; remaining -= bytes;
+          processed += bytes;
+          progress(processed, totalSize);
         }
       } finally {if (out !== undefined) fs.closeSync(out);}
       if (entry.isAes) {
