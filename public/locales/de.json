@@ -472,6 +472,7 @@
   "api.errors.collectionCommitUnconfirmed": "Die Änderung ist möglicherweise bereits wirksam; die dauerhafte Speicherung konnte nicht bestätigt werden. Nicht wiederholen. Speichermedium prüfen und Sammlung neu laden.",
   "api.errors.invalidRestoreMedia": "ZIP enthält fehlende oder inkonsistente referenzierte Bilder oder Dokumente.",
   "api.errors.restorePreviewChanged": "Die ZIP-Sicherung muss erneut geprüft und bestätigt werden.",
+  "api.errors.restoreDirectoryLocked": "Die Wiederherstellung wurde zurückgerollt. Ein Datenverzeichnis konnte nicht umbenannt werden. Schließe Programme, die darauf zugreifen, und versuche es erneut. Die bisherige Sammlung und das Sicherheitsbackup bleiben erhalten.",
   "api.errors.restoreInProgress": "Eine Wiederherstellung läuft. Bitte danach erneut versuchen.",
   "api.errors.restoreRecoveryRequired": "Eine unterbrochene Wiederherstellung muss zuerst abgeschlossen werden. Server neu starten und gegebenenfalls die Wiederherstellung manuell prüfen.",
   "api.errors.zipVerificationFailed": "ZIP-Prüfung fehlgeschlagen",

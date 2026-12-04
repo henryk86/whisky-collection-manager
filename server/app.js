@@ -1,7 +1,7 @@
 import http from 'node:http';
 import {handleApi} from './routes/index.js';
 import {serveStatic, prepareBrowserBuild} from './http/static-files.js';
-import {schedulePhotoPrewarm} from './http/photo-variants.js';
+import {schedulePhotoPrewarm, pausePhotoPrewarm, resumePhotoPrewarm} from './http/photo-variants.js';
 import {send} from './http/response.js';
 import {fail} from './domain/errors.js';
 import {publicErrorResponse} from './domain/public-error-response.js';
@@ -82,14 +82,25 @@ export function createRequestHandler({prewarmPhotos = false, prepareAssets = tru
         if (exclusiveRestore) authorizeAdmin(request);
         return await restoreGate.run(exclusiveRestore, async () => {
           authorizeRequest(request, url);
+          if (exclusiveRestore) {
+            // HTTP reads have drained, but the independent image prewarmer may
+            // still hold a source file open (notably on Windows).
+            try {
+              await pausePhotoPrewarm();
+              await handleApi(request, response, url);
+            } finally {
+              resumePhotoPrewarm();
+              if (prewarmPhotos && !hasInterruptedRestore(ROOT)) schedulePhotoPrewarm();
+            }
+            return;
+          }
           if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/internal/backup/')) {
             const previousSize = prewarmPhotos && url.pathname === '/api/settings' && request.method === 'PATCH' ? readPhotoDisplayMaxSide() : null;
             await handleApi(request, response, url);
             if (prewarmPhotos && response.statusCode >= 200 && response.statusCode < 300) {
               const photoOwner = url.pathname.match(/^\/api\/(?:bottles|warehouse\/furniture)\/([\w-]+)\/photos(?:\/[\w-]+\/(?:cutout|adjustments))?$/)?.[1];
               if (photoOwner && ['POST', 'PUT'].includes(request.method)) schedulePhotoPrewarm(photoOwner);
-              else if (exclusiveRestore ||
-                  (previousSize !== null && previousSize !== readPhotoDisplayMaxSide())) schedulePhotoPrewarm();
+              else if (previousSize !== null && previousSize !== readPhotoDisplayMaxSide()) schedulePhotoPrewarm();
             }
             return;
           }
