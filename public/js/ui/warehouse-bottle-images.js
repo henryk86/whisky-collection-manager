@@ -15,7 +15,7 @@ const MAX_TEXTURE_BYTES = 128 * 1024 * 1024;
  */
 export function warehouseBottleGeometry(THREE, size) {
   const [width, height] = size;
-  const radius = Math.min(width * 0.39, height * 0.21);
+  const radius = Math.min(width / 2, height * 0.21);
   return new THREE.LatheGeometry([
     [0, -0.5], [0.85, -0.5], [1, -0.46], [1, 0.14],
     [0.92, 0.20], [0.38, 0.32], [0.32, 0.36], [0.32, 0.43],
