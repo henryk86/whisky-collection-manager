@@ -214,10 +214,13 @@ export function createWarehouseBottleImages(THREE, preferences) {
     const {mesh, part} = entry;
     if (pictured.get(mesh)?.key === key) return;
     if (pictured.has(mesh)) restore(entry);
-    const height = Math.min(part.size[1], part.size[0] / resource.aspect);
-    mesh.geometry = new THREE.PlaneGeometry(height * resource.aspect, height);
+    // Keep the full illustrative height. Only images wider than their slot
+    // are compressed horizontally, rather than reducing the height or capacity.
+    const height = part.size[1];
+    const width = Math.min(part.size[0], height * resource.aspect);
+    mesh.geometry = new THREE.PlaneGeometry(width, height);
     mesh.material = resource.material;
-    mesh.position.y = part.center[1] - (part.size[1] - height) / 2;
+    mesh.position.y = part.center[1];
     pictured.set(mesh, {key, side: resource.side});
   }
 

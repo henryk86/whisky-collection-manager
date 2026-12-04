@@ -106,7 +106,7 @@ export function shelfIdAtHeight(furniture, height) {
  * @param {*} room Room model containing dimensions and furniture.
  * @param {!Object} warehouse Warehouse model being processed.
  * @param {?string=} isolatedId Identifier of furniture to isolate, or null to show the whole room.
- * @param {number=} footprintCm Minimum bottle slot side in centimetres (defaults to 10).
+ * @param {number=} footprintCm Nominal square bottle slot side in centimetres (defaults to 10).
  * @return {!Object} Room bounds and furniture part descriptors for the 3D scene.
  */
 export function warehouse3DGeometry(room, warehouse, isolatedId = null, footprintCm = undefined) {
@@ -226,48 +226,29 @@ export function warehouse3DGeometry(room, warehouse, isolatedId = null, footprin
       const innerDepth = Number(item.depth) - 2 * Math.max(t, upright);
       const clearance = span - 2 * t;
       if (!entries.length || Math.min(innerWidth, innerDepth, clearance) < 0.035) return;
-      // Preserve the original illustration size independently of the selected
-      // minimum pitch. Reserve the full image envelope for potentially pictured
-      // bottles, so progressive texture loading cannot move or overlap slots.
-      let index = 0;
-      let occupiedDepth = 0;
-      const tolerance = 1e-9;
-      while (index < entries.length) {
-        const row = [];
-        let rowWidth = 0;
-        let rowDepth = 0;
-        while (index < entries.length) {
-          const bottle = entries[index];
-          const small = bottle.volumeType === 'sample' || (bottle.volumeMl > 0 && bottle.volumeMl <= 100);
-          const bottleHeight = Math.min(clearance, small ? 0.115 : 0.26);
-          const imageWidth = Math.min(0.138, bottleHeight * 0.67, innerWidth, innerDepth);
-          const pictured = bottle.cutoutPhotoCandidates?.length || bottle.cutoutPhotoPath;
-          const bottleWidth = pictured ? imageWidth : Math.min(imageWidth * 0.78, bottleHeight * 0.42);
-          const slotWidth = Math.min(innerWidth, Math.max(spacing, bottleWidth));
-          const slotDepth = Math.min(innerDepth, Math.max(spacing, bottleWidth));
-          if (rowWidth + slotWidth > innerWidth + tolerance ||
-            occupiedDepth + Math.max(rowDepth, slotDepth) > innerDepth + tolerance) break;
-          row.push({bottle, bottleHeight, bottleWidth, slotWidth});
-          rowWidth += slotWidth;
-          rowDepth = Math.max(rowDepth, slotDepth);
-          index++;
-        }
-        if (!row.length) break;
-        let offset = -rowWidth / 2;
-        const forward = innerDepth / 2 - occupiedDepth - rowDepth / 2;
-        for (const {bottle, bottleHeight, bottleWidth, slotWidth} of row) {
-          const along = offset + slotWidth / 2;
-          result.parts.push({
-            center: [x + sideX * along + frontX * forward, bottom + t + bottleHeight / 2,
-              z + sideZ * along + frontZ * forward],
-            size: [bottleWidth, bottleHeight, bottleWidth],
-            style: 'bottle', role: 'bottle', bottleId: bottle.id,
-            cutoutPhotoCandidates: bottle.cutoutPhotoCandidates || [],
-            cutoutPhotoPath: bottle.cutoutPhotoPath || null,
-          });
-          offset += slotWidth;
-        }
-        occupiedDepth += rowDepth;
+      // The selected grid determines capacity; photo envelopes must never enlarge it.
+      const columns = Math.max(1, Math.floor(innerWidth / spacing));
+      const rows = Math.max(1, Math.floor(innerDepth / spacing));
+      const amount = Math.min(entries.length, columns * rows);
+      const pitch = Math.min(spacing, innerWidth / columns, innerDepth / rows);
+      for (let j = 0; j < amount; j++) {
+        const bottle = entries[j];
+        const row = Math.floor(j / columns);
+        const rowCount = Math.min(columns, amount - row * columns);
+        const along = (j % columns - (rowCount - 1) / 2) * pitch;
+        const forward = innerDepth / 2 - (row + 0.5) * pitch;
+        const small = bottle.volumeType === 'sample' || (bottle.volumeMl > 0 && bottle.volumeMl <= 100);
+        const bottleHeight = Math.min(clearance, small ? 0.115 : 0.26);
+        // Fill the slot up to direct contact without reducing the bottle height.
+        const bottleWidth = Math.min(pitch, 0.138, bottleHeight * 0.67);
+        result.parts.push({
+          center: [x + sideX * along + frontX * forward, bottom + t + bottleHeight / 2,
+            z + sideZ * along + frontZ * forward],
+          size: [bottleWidth, bottleHeight, bottleWidth],
+          style: 'bottle', role: 'bottle', bottleId: bottle.id,
+          cutoutPhotoCandidates: bottle.cutoutPhotoCandidates || [],
+          cutoutPhotoPath: bottle.cutoutPhotoPath || null,
+        });
       }
     }
 

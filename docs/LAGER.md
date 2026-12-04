@@ -6,7 +6,7 @@ Das Lager ist ein **eigenes Datenmodell** (`warehouse.json`, Schema 1); es refer
 
 - Räume werden mit Breite und Tiefe verwaltet. Übersichtskarten zeigen bei verfügbarem WebGL eine statische 3D-Vorschau. Ohne WebGL bleibt die Navigation nutzbar.
 - 3D ist die voreingestellte interaktive Raumansicht; der 2D-Plan ermöglicht Positionieren und Auswählen. Das Raster zeigt 10 cm mit Markierungen für 50 cm/1 m; Verschieben rastet nicht zwangsweise ein.
-- Unter Einstellungen → Allgemein → 3D-Lagerdarstellung ist die quadratische Mindeststellfläche pro Browser wählbar (8, 10, 12 oder 15 cm Seitenlänge; Standard 10 cm). Kleinere Werte verringern den Abstand; die illustrative Modellgröße bleibt unabhängig von der Einstellung erhalten. Breitere Modelle benötigen entsprechend größere Stellplätze. Die Fachkapazität und Lagerzuordnungen bleiben unverändert.
+- Unter Einstellungen → Allgemein → 3D-Lagerdarstellung ist das quadratische Flaschenraster pro Browser wählbar (8, 10, 12 oder 15 cm Seitenlänge; Standard 10 cm). Das Raster bestimmt die Stellplätze; die illustrative Modellhöhe bleibt erhalten. Zu breite Flaschenbilder werden ausschließlich horizontal an den Stellplatz angepasst. Flaschenmodelle dürfen sich berühren. Die Fachkapazität und Lagerzuordnungen bleiben unverändert.
 - Möbel haben X/Y-Position, Breite, Tiefe, Drehung, Unterkante und Höhe. Kollisionen werden sowohl für gedrehte Grundflächen als auch für **überlappende Höhenintervalle** geprüft. Kantenkontakt ist zulässig, Überschreiten der Raumgrenzen nicht.
 - Mehrfachauswahl und Ausblenden sind gesonderte Funktionen. Höhen-/Planebenen erleichtern die Auswahl übereinander platzierter Möbel.
 
