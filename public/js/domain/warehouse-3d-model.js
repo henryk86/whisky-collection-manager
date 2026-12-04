@@ -1,4 +1,5 @@
 import {shelfLevels} from '../../../shared/warehouse-compartments.js';
+import {normalizeWarehouseRenderPreferences} from './warehouse-render-preferences.js';
 
 /** Physical furniture geometry for the Three.js scene; measurements are metres.
  * X runs west-east, Y is height above floor, Z runs north-south.
@@ -105,9 +106,11 @@ export function shelfIdAtHeight(furniture, height) {
  * @param {*} room Room model containing dimensions and furniture.
  * @param {!Object} warehouse Warehouse model being processed.
  * @param {?string=} isolatedId Identifier of furniture to isolate, or null to show the whole room.
+ * @param {number=} footprintCm Nominal square bottle footprint side in centimetres (defaults to 10).
  * @return {!Object} Room bounds and furniture part descriptors for the 3D scene.
  */
-export function warehouse3DGeometry(room, warehouse, isolatedId = null) {
+export function warehouse3DGeometry(room, warehouse, isolatedId = null, footprintCm = undefined) {
+  const spacing = normalizeWarehouseRenderPreferences({footprintCm}).footprintCm / 100;
   const objects = [];
   const assignments = warehouse.assignments || {};
   const byShelf = new Map();
@@ -223,10 +226,10 @@ export function warehouse3DGeometry(room, warehouse, isolatedId = null) {
       const innerDepth = Number(item.depth) - 2 * Math.max(t, upright);
       const clearance = span - 2 * t;
       if (!entries.length || Math.min(innerWidth, innerDepth, clearance) < 0.035) return;
-      const columns = Math.max(1, Math.floor(innerWidth / 0.15));
-      const rows = Math.max(1, Math.floor(innerDepth / 0.15));
+      const columns = Math.max(1, Math.floor(innerWidth / spacing));
+      const rows = Math.max(1, Math.floor(innerDepth / spacing));
       const amount = Math.min(entries.length, columns * rows);
-      const pitch = Math.min(0.15, innerWidth / columns, innerDepth / rows);
+      const pitch = Math.min(spacing, innerWidth / columns, innerDepth / rows);
       for (let j = 0; j < amount; j++) {
         const bottle = entries[j];
         const row = Math.floor(j / columns);

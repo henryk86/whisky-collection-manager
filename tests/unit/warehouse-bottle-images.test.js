@@ -62,9 +62,13 @@ test('assigned bottles occupy several bounded rows in rotated open and glass com
       rotation, elevation: 0.2, shelves: [{id: 's', capacity: 35}]};
     const footprint = furnitureFootprint(furniture);
     const room = {width: 4, height: 4, furniture: [furniture]};
-    const parts = () => warehouse3DGeometry(room, warehouse).objects[0].parts.filter(p => p.role === 'bottle');
+    const parts = footprintCm => warehouse3DGeometry(room, warehouse, null, footprintCm).objects[0].parts.filter(p => p.role === 'bottle');
     const open = parts();
-    assert.equal(open.length, 27);
+    assert.equal(open.length, 35);
+    assert.equal(parts(15).length, 27);
+    assert.equal(parts(12).length, 35);
+    assert.equal(parts(8).length, 35);
+    assert.deepEqual(parts(0), open);
     assert.equal(new Set(open.map(p => p.bottleId)).size, open.length);
     assert.equal(open[0].cutoutPhotoPath, bottles[0].cutoutPhotoPath);
     assert.ok(open[0].size[1] < open[1].size[1]);
@@ -79,13 +83,37 @@ test('assigned bottles occupy several bounded rows in rotated open and glass com
       assert.ok(p.center[1] + p.size[1] / 2 <= furniture.elevation + furniture.itemHeight);
     }
     furniture.shelves[0].front = 'glass';
-    assert.equal(parts().length, 27);
+    assert.equal(parts().length, 35);
     furniture.shelves[0].front = 'door';
     assert.equal(parts().length, 0);
     furniture.shelves[0].front = 'open';
     furniture.shelves[0].capacity = 0;
     assert.equal(parts().length, 0);
   }
+});
+
+test('all configured bottle footprints control density without overlapping or changing assignments', () => {
+  const bottles = Array.from({length: 120}, (_, i) => ({id: `b${i}`}));
+  const warehouse = {bottles, assignments: Object.fromEntries(bottles.map(b => [b.id, 's']))};
+  const original = structuredClone(warehouse);
+  for (const rotation of [0, 90, 180, 270]) {
+    const furniture = {id: 'f', type: 'regal', x: 1, y: 1, width: 1.5, depth: 0.6, itemHeight: 0.5,
+      rotation, shelves: [{id: 's', capacity: 120}]};
+    const room = {width: 4, height: 4, furniture: [furniture]};
+    for (const [size, expected] of [[8, 102], [10, 70], [12, 44], [15, 27]]) {
+      const parts = warehouse3DGeometry(room, warehouse, null, size).objects[0].parts.filter(p => p.role === 'bottle');
+      assert.equal(parts.length, expected);
+      assert.equal(new Set(parts.map(p => p.bottleId)).size, expected);
+      for (const [i, a] of parts.entries()) {
+        assert.ok(a.size[0] <= size / 100);
+        for (const b of parts.slice(i + 1)) {
+          assert.ok(Math.abs(a.center[0] - b.center[0]) >= (a.size[0] + b.size[0]) / 2 ||
+            Math.abs(a.center[2] - b.center[2]) >= (a.size[2] + b.size[2]) / 2);
+        }
+      }
+    }
+  }
+  assert.deepEqual(warehouse, original);
 });
 
 test('small shelves display only fitting slots and never invent bottles', () => {
@@ -95,7 +123,7 @@ test('small shelves display only fitting slots and never invent bottles', () => 
   const bottles = Array.from({length: 10}, (_, i) => ({id: `b${i}`}));
   const warehouse = {bottles, assignments: Object.fromEntries(bottles.map(b => [b.id, 's']))};
   const parts = () => warehouse3DGeometry(room, warehouse).objects[0].parts.filter(p => p.role === 'bottle');
-  assert.equal(parts().length, 1);
+  assert.equal(parts().length, 2);
   assert.ok(parts()[0].size[1] < furniture.itemHeight);
   warehouse.assignments = {unknown: 's'};
   assert.equal(parts().length, 0);

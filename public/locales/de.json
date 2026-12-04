@@ -1728,6 +1728,8 @@
   "settings.collection.saveFoundingYear": "Gründungsjahr speichern",
   "settings.collection.title": "Sammlungseinstellungen",
   "settings.warehouseRendering.dynamic": "Flaschenbilder sichtfeldabhängig verwalten",
+  "settings.warehouseRendering.footprint": "Stellfläche pro Flasche",
+  "settings.warehouseRendering.footprintHint": "Bestimmt das Raster der Flaschen im 3D-Modell. Die tatsächliche Fachkapazität und die Lagerzuordnungen bleiben unverändert.",
   "settings.warehouseRendering.hint": "Diese Einstellungen gelten nur in diesem Browser und werden sofort gespeichert. Ein geschätztes Texturspeicherbudget von 128 MiB bleibt auch ohne Anzahlgrenze aktiv.",
   "settings.warehouseRendering.limit": "Maximale Anzahl geladener Flaschentexturen",
   "settings.warehouseRendering.saveFailed": "Die 3D-Einstellungen konnten nicht gespeichert werden.",

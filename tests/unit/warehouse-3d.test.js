@@ -483,6 +483,10 @@ test(
     scene.setFurnitureVisible('rack', true);
     assert.equal(instances[0].count, 2);
     assert.equal(scene.setFurnitureVisible('invalid-id', true), false);
+    const largerFootprint = buildWarehouseThreeScene(THREE, room, warehouse, {renderPreferences: {footprintCm: 15}});
+    assert.deepEqual(largerFootprint.objects, warehouse3DGeometry(room, warehouse, null, 15).objects);
+    assert.notDeepEqual(largerFootprint.objects, model().objects, 'the selected footprint reaches the scene geometry');
+    largerFootprint.dispose();
     const preview = buildWarehouseThreeScene(THREE, room, warehouse, {includeBottles: false});
     const occupied = model();
     assert.deepEqual(preview.objects, occupied.objects.map(item => ({

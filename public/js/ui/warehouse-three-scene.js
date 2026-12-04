@@ -36,7 +36,9 @@ export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
   const all = new THREE.Group();
   scene.add(all);
   const geometryWarehouse = options.includeBottles === false ? {} : warehouse;
-  const {objects, roomWidth, roomDepth, maxHeight} = warehouse3DGeometry(room, geometryWarehouse, options.isolatedId);
+  const {objects, roomWidth, roomDepth, maxHeight} = warehouse3DGeometry(
+    room, geometryWarehouse, options.isolatedId, options.renderPreferences?.footprintCm
+  );
   const selectables = [];
   const bottleImages = createWarehouseBottleImages(THREE, options.renderPreferences);
   const materials = new Map();
