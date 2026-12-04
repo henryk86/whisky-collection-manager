@@ -237,6 +237,8 @@
   display: flex;
   gap: 8px;
   align-items: center;
+  min-height: var(--ds-control-height);
+  cursor: pointer;
 }
 
 .backup-form small {

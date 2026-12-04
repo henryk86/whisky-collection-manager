@@ -45,6 +45,7 @@
   --ds-color-control-border: #d8d8d2;
   --ds-color-control-text: var(--ink);
   --ds-color-control-focus: #c7ab7b;
+  --ds-color-choice-focus: var(--ds-color-card-kicker-text);
   --ds-color-header-action-border: #52677b;
   --ds-color-header-action-text: #f2eadd;
   --ds-color-header-action-hover: #254563;
@@ -242,6 +243,7 @@
   --ds-color-control-bg: #111e2b;
   --ds-color-control-border: #485867;
   --ds-color-control-text: #e6edf4;
+  --ds-color-choice-focus: var(--ds-color-accent);
   --ds-color-form-label: #e0e9f1;
   --ds-color-form-error: #f2afa4;
   --ds-color-form-help: #acbac7;

@@ -174,11 +174,6 @@
   background: var(--ds-map-all-toggle-input-checked-before-background);
 }
 
-.map-all-toggle input:focus-visible {
-  outline: 3px solid var(--gold);
-  outline-offset: 2px;
-}
-
 .map-layout {
   display: grid;
   grid-template-columns: minmax(0,1fr) minmax(265px,325px);

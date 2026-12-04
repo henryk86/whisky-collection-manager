@@ -311,6 +311,32 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   border-color: var(--ds-color-form-error);
 }
 
+/* Native selection glyphs are not 44px text fields. Keep their visible
+   geometry separate from the surrounding label's activation area. */
+input:is([type="checkbox"], [type="radio"]) {
+  width: var(--ds-checkbox-size);
+  height: var(--ds-checkbox-size);
+  min-width: var(--ds-checkbox-size);
+  min-height: var(--ds-checkbox-size);
+  padding: 0;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--ds-color-accent);
+}
+
+input[type="radio"] {
+  border-radius: 50%;
+}
+
+input:is([type="checkbox"], [type="radio"]):focus {
+  outline: none;
+}
+
+input:is([type="checkbox"], [type="radio"]):focus-visible {
+  outline: 2px solid var(--ds-color-choice-focus);
+  outline-offset: 2px;
+}
+
 .ds-checkbox-field {
   display: inline-flex;
   flex-direction: row;
@@ -320,14 +346,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 .ds-checkbox-field > input[type="checkbox"] {
   appearance: auto;
-  width: var(--ds-checkbox-size);
-  height: var(--ds-checkbox-size);
-  min-width: var(--ds-checkbox-size);
-  min-height: var(--ds-checkbox-size);
-  margin: 0;
-  padding: 0;
   flex: 0 0 var(--ds-checkbox-size);
-  accent-color: var(--ds-color-accent);
 }
 
 .ds-checkbox-field > span {

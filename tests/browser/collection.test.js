@@ -1906,6 +1906,7 @@ test(
         columnMenuMetrics.checkboxWidth <= 18 && columnMenuMetrics.checkboxHeight <= 18,
         'checkboxes are not enlarged by global input styles'
       );
+      await page.keyboard.press('Tab');
       await page.locator('[data-collection-column="editing"]').focus();
       assert.equal(
         await page.locator('[data-collection-column="editing"]').evaluate(input => getComputedStyle(input).outlineStyle),

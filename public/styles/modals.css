@@ -22,7 +22,8 @@
   background: var(--paper);
   padding: var(--ds-dialog-padding);
   box-shadow: 0 25px 80px var(--ds-color-dialog-box-shadow);
-  border-top: 5px solid var(--gold);
+  color: var(--ds-color-text);
+  border-top: 5px solid var(--ds-color-accent);
 }
 
 .dialog.wide {
@@ -117,7 +118,7 @@
   max-height: 90dvh;
   padding: var(--ds-dialog-padding);
   border: 0;
-  border-top: 5px solid var(--gold);
+  border-top: 5px solid var(--ds-color-accent);
   /* The non-interactive native dialog receives focus; use only the modal
      frame. */
   outline: none;

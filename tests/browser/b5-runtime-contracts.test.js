@@ -343,6 +343,69 @@ test(
   }
 );
 
+test('browser B-5: native selection focus and modal accents are consistent across themes', async () => {
+  await session(async ({page, open}) => {
+    await open();
+    const root = await fixture(page, new RenderPlan(`<section class="dialog ds-modal">
+      <button type="button" class="btn" id="focus-origin">Start</button>
+      <label class="backup-checkbox"><input type="checkbox" id="native-choice">Confirm</label>
+      <label class="import-choice"><input type="checkbox" id="import-choice">Import</label>
+      <label class="form-field ds-checkbox-field"><input type="checkbox" id="shared-choice"><span>Shared</span></label>
+      <label class="warehouse-copy-option"><input type="radio" name="choice" id="radio-choice">Select</label>
+      <label class="collection-filter-choice-radio"><input type="radio" name="chip" id="chip-choice"><span class="collection-filter-choice">Chip</span></label>
+      <dialog class="operation-statuses">Progress</dialog>
+    </section>`));
+    for (const width of [320, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({width, height: 900});
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate(theme => {document.documentElement.dataset.theme = theme;}, theme);
+        for (const id of ['native-choice', 'import-choice', 'shared-choice', 'radio-choice']) {
+          const input = root.locator(`#${id}`);
+          const metrics = () => input.evaluate(node => {
+            const style = getComputedStyle(node);
+            const label = getComputedStyle(node.parentElement);
+            const rect = node.getBoundingClientRect();
+            return {width: rect.width, height: rect.height, outline: style.outlineStyle,
+              outlineWidth: style.outlineWidth, outlineOffset: style.outlineOffset,
+              labelOutline: label.outlineStyle};
+          });
+          await input.click();
+          const mouse = await metrics();
+          assert.equal(mouse.width, 18);
+          assert.equal(mouse.height, 18);
+          assert.equal(mouse.outline, 'none');
+          assert.equal(mouse.labelOutline, 'none');
+          await page.keyboard.press('Tab');
+          await input.focus();
+          const keyboard = await metrics();
+          assert.equal(keyboard.outline, 'solid');
+          assert.equal(keyboard.outlineWidth, '2px');
+          assert.equal(keyboard.outlineOffset, '2px');
+          assert.equal(keyboard.labelOutline, 'none');
+        }
+        const chip = root.locator('#chip-choice');
+        await chip.focus();
+        assert.equal(await chip.evaluate(node => getComputedStyle(node.nextElementSibling).outlineWidth), '2px');
+        const accents = await root.evaluate(node => {
+          const standard = getComputedStyle(node.querySelector('.dialog'));
+          const progress = getComputedStyle(node.querySelector('.operation-statuses'));
+          const probe = document.createElement('span');
+          probe.style.color = 'var(--ds-color-accent)';
+          node.append(probe);
+          const expected = getComputedStyle(probe).color;
+          probe.remove();
+          return {standard: standard.borderTopColor, progress: progress.borderTopColor,
+            expected, standardWidth: standard.borderTopWidth, progressWidth: progress.borderTopWidth};
+        });
+        assert.equal(accents.standard, accents.expected);
+        assert.equal(accents.progress, accents.expected);
+        assert.equal(accents.standardWidth, '5px');
+        assert.equal(accents.progressWidth, '5px');
+      }
+    }
+  });
+});
+
 test(
   'browser B-5: room-transfer hidden tab remains hidden by rendered styles',
   async () => {
