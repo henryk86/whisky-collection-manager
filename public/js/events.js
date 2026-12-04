@@ -382,7 +382,10 @@ export function bindEvents(
       const view = button.dataset.displayView;
       if (!['cards', 'table'].includes(view) || state.view === view) return;
       state.view = view;
-      saveCollectionViewPreference(state.view);
+      if (!state.activeSavedViewId) {
+        state.personalCollectionView = view;
+        saveCollectionViewPreference(view);
+      }
       render();
     },
     /**

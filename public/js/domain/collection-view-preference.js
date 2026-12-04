@@ -36,3 +36,28 @@ export function saveCollectionViewPreference(view, storage) {
     return false;
   }
 }
+
+/** Personal collection unit; independent of the currently applied saved view. */
+export const COLLECTION_MODE_STORAGE_KEY = 'whisky-collection-mode';
+
+/**
+ * Loads the browser's preferred collection unit independently of preset selection.
+ * @param {Storage=} storage Storage adapter, defaulting to browser storage.
+ * @return {'bottlings'|'bottles'} The personal collection unit.
+ */
+export function getCollectionModePreference(storage = getBrowserStorage()) {
+  try {return storage?.getItem(COLLECTION_MODE_STORAGE_KEY) === 'bottles' ? 'bottles' : 'bottlings';}
+  catch {return 'bottlings';}
+}
+
+/**
+ * Saves the collection unit selected in the personal standard view.
+ * @param {string} mode Selected collection unit.
+ * @param {Storage=} storage Storage adapter, defaulting to browser storage.
+ * @return {boolean} Whether the preference could be persisted.
+ */
+export function saveCollectionModePreference(mode, storage = getBrowserStorage()) {
+  if (!['bottles', 'bottlings'].includes(mode) || !storage) return false;
+  try {storage.setItem(COLLECTION_MODE_STORAGE_KEY, mode); return true;}
+  catch {return false;}
+}

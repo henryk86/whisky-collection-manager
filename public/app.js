@@ -25,7 +25,12 @@ const root = document.querySelector('#app');
 installPhotoLoading(root);
 const state = createState(parseRoute(location.search));
 state.pageNumber = pageFromSearch(location.search);
-state.overviewMode = overviewModeFromSearch(location.search);
+// An explicit collection URL retains its shareable mode; a bare entry uses
+// the personal preference. Canonicalize it before the first collection render.
+if (state.page === 'home') {
+  if (location.search) state.overviewMode = overviewModeFromSearch(location.search);
+  else if (state.overviewMode === 'bottles') history.replaceState({whiskyRoute: true}, '', `/?mode=bottles${location.hash}`);
+}
 const selectors = createSelectors(state);
 const theme = createThemeController();
 const modal = createModal({

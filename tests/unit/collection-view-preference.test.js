@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createState} from '../../public/js/state.js';
 import {
   COLLECTION_VIEW_STORAGE_KEY, getCollectionViewPreference,
-  saveCollectionViewPreference,
+  saveCollectionViewPreference, COLLECTION_MODE_STORAGE_KEY, getCollectionModePreference, saveCollectionModePreference,
 } from '../../public/js/domain/collection-view-preference.js';
 
 /**
@@ -92,3 +92,15 @@ test(
     }
   }
 );
+test('personal collection mode is stored separately from presentation and rejects invalid values', () => {
+  const storage = fakeStorage();
+  assert.equal(getCollectionModePreference(storage), 'bottlings');
+  assert.equal(saveCollectionModePreference('bottles', storage), true);
+  assert.equal(storage.getItem(COLLECTION_MODE_STORAGE_KEY), 'bottles');
+  assert.equal(saveCollectionViewPreference('table', storage), true);
+  assert.equal(getCollectionModePreference(storage), 'bottles');
+  assert.equal(saveCollectionModePreference('invalid', storage), false);
+  assert.equal(getCollectionModePreference(storage), 'bottles');
+  assert.equal(saveCollectionModePreference('bottlings', storage), true);
+  assert.equal(getCollectionViewPreference(storage), 'table');
+});

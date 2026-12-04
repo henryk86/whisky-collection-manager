@@ -1,5 +1,5 @@
 import {getPageSizePreference} from './domain/page-size-preference.js';
-import {getCollectionViewPreference}
+import {getCollectionViewPreference, getCollectionModePreference}
   from './domain/collection-view-preference.js';
 
 /**
@@ -10,6 +10,8 @@ import {getCollectionViewPreference}
  * @return {!Object} Initial application UI state for the supplied route.
  */
 export function createState(route) {
+  const personalCollectionView = getCollectionViewPreference();
+  const personalCollectionMode = getCollectionModePreference();
   return {
     collection: null,
     mapResource: null,
@@ -56,8 +58,10 @@ export function createState(route) {
     activeSavedViewId: null,
     flightCandidateIds: null,
     completion: 'all',
-    view: getCollectionViewPreference(),
-    overviewMode: 'bottlings',
+    view: personalCollectionView,
+    overviewMode: personalCollectionMode,
+    personalCollectionView,
+    personalCollectionMode,
     sort: 'name',
     pageNumber: 1,
     pageSize: getPageSizePreference(),

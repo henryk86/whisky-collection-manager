@@ -618,3 +618,32 @@ test('browser: bottling tags finish the facts panel and Whiskybase stays in its 
     }
   });
 });
+
+test('browser: empty result tables retain column controls and saved views preserve personal display preferences', async () => {
+  await session(async ({page, open, base}) => {
+    await seed(base);
+    const preset = {id: 'different-layout', name: 'Different layout', filters: {search: 'no-such-bottling', status: 'all', completion: 'all', distillery: 'all', rating: 'all', volumeType: 'all', flavorCriteria: [], profileMissing: false}, display: {sort: 'nameDesc', view: 'table', mode: 'bottles', columns: {bottlings: ['name'], bottles: ['name']}}};
+    assert.equal((await requestJson(base, '/api/settings/saved-views', 'PUT', {views: [preset]})).status, 200);
+    await open();
+    await page.locator('[data-display-view="table"]').click();
+    await page.locator('.collection-table-columns > summary').click();
+    await page.locator('[data-collection-column="editing"]').check();
+    await page.locator('.collection-table-columns > summary').click();
+    const saved = page.locator('#collection-saved-views');
+    await saved.locator('summary').click();
+    await saved.locator('[data-act="collection-view-apply"]', {hasText: 'Different layout'}).click();
+    assert.equal(await page.locator('tbody tr').count(), 0);
+    await page.locator('.collection-table-columns > summary').click();
+    await page.locator('[data-collection-column="abv"]').check();
+    await page.locator('.collection-table-columns > summary').click();
+    await page.locator('[data-display-view="cards"]').click();
+    assert.equal(await page.locator('.collection-table-columns').count(), 0);
+    await saved.locator('summary').click();
+    await saved.locator('[data-act="collection-view-apply"]').first().click();
+    assert.equal(await page.locator('[data-display-view="table"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('[data-collection-mode="bottlings"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('thead [data-column="editing"]').count(), 1);
+    assert.equal(await page.locator('tbody tr').count(), 1);
+    assert.equal(await page.locator('#filter-sort').inputValue(), 'name');
+  });
+});

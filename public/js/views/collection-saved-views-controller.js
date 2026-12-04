@@ -7,13 +7,13 @@ import {actionButton} from '../ui/buttons.js';
 import {request, editCondition} from '../api.js';
 import {toast} from '../ui/notifications.js';
 
-import {normalizeFlavorCriteria}
+import {normalizeFlavorCriteria, normalizeSavedViews}
   from '../../../shared/collection-saved-views.js';
 import {t} from '../i18n/index.js';
 import {loadTemplates} from '../ui/templates.js';
 import {chevronDownIcon} from '../ui/action-icons.js';
 
-import {saveTableColumns, normalizeTableColumns} from '../domain/collection-table-columns.js';
+import {normalizeTableColumns} from '../domain/collection-table-columns.js';
 
 const renderTemplate = await loadTemplates('collection/home.html');
 
@@ -22,7 +22,10 @@ const renderTemplate = await loadTemplates('collection/home.html');
  * @param {!Object} options Controller dependencies.
  * @return {!Object} Public controller actions and presentation.
  */
-export function createSavedViewsController({state, columnSelection, refresh, home, showModal, closeModal, confirmModal, updatePageUrl}) {
+export function createSavedViewsController({state, columnSelection, personalColumns, refresh, home, showModal, closeModal, confirmModal, updatePageUrl, send = request, notify = toast}) {
+  let pending = false;
+  let dialogEdit = null;
+
   /**
    * Reads the currently stored collection views from settings.
    * @return {import('../../../shared/collection-saved-views.js').SavedView[]} Current presets, or an empty list before collection data is loaded.
@@ -59,17 +62,64 @@ export function createSavedViewsController({state, columnSelection, refresh, hom
   }
 
   /**
-   * Persists views to its backing store.
-   *
-   * @param {import('../../../shared/collection-saved-views.js').SavedView[]} views Updated saved-view records to persist in collection settings.
-   * @return {!Promise<*>} Completion of persisting the saved-view list and refreshing its controls.
+   * Persists the candidate list using its original edit revision. A response
+   * lost after commit is reconciled by reading the current settings, never by
+   * blindly resending the write. The selection changes only after confirmation.
+   * @param {import('../../../shared/collection-saved-views.js').SavedView[]} views Candidate presets.
+   * @param {string|undefined} revision Validator captured with the original list.
+   * @param {() => void} committed Applies the confirmed local selection and closes the originating dialog.
+   * @return {Promise<boolean>} True only for a confirmed write.
    */
-  async function storeViews(views) {
+  async function storeViews(views, revision, committed) {
+    if (pending) return false;
+    pending = true;
+    const modal = state.modal;
+    const auth = state.auth;
+    const controls = Array.from(/** @type {NodeListOf<HTMLInputElement|HTMLButtonElement>} */ (document.querySelectorAll('#modal-root input, #modal-root button')));
+    const enabled = controls.filter(control => !control.disabled);
+    enabled.forEach(control => {control.disabled = true;});
+    let settings;
     try {
-      await request('/api/settings/saved-views', {method: 'PUT', headers: editCondition(state.collection?.settings?.editRevision), body: JSON.stringify({views})});
-      await refresh('collection');
-      home();
-    } catch (error) {toast(error.message, true);}
+      const normalized = normalizeSavedViews(views);
+      try {
+        settings = await send('/api/settings/saved-views', {method: 'PUT', headers: editCondition(revision), body: JSON.stringify({views: normalized})});
+      } catch (error) {
+        // A transport failure (or a 412 on retry after a lost response) is
+        // ambiguous. Verify the complete intended list before treating it as
+        // committed. A different list must not be overwritten automatically.
+        if (state.auth !== auth) return false;
+        try {
+          const latest = (await send('/api/collection/settings')).settings;
+          if (JSON.stringify(normalizeSavedViews(latest.savedViews || [])) === JSON.stringify(normalized)) settings = latest;
+        } catch { /* Preserve the original mutation error. */ }
+        if (!settings) throw error;
+      }
+      // From this point the write is confirmed, even if publishing or
+      // refreshing the new view fails. Never report it as an uncommitted write.
+      if (state.auth !== auth) return true;
+      try {
+        if (state.collection) state.collection.settings = settings;
+        if (state.page === 'home' && state.modal === modal) committed();
+        await refresh('collection');
+        if (state.auth === auth && state.page === 'home') home();
+      } catch {notify(t('ui.errors.savedButRefreshFailed'), true);}
+      return true;
+    } catch (error) {
+      if (state.auth === auth) notify(error.message, true);
+      return false;
+    } finally {
+      pending = false;
+      enabled.forEach(control => {if (control.isConnected) control.disabled = false;});
+    }
+  }
+
+  /**
+   * Captures a fixed baseline for one naming dialog, including its creation ID.
+   * Retrying a failed creation cannot generate a second ID for the same draft.
+   * @param {string} id New or existing view identifier.
+   */
+  function captureDialogEdit(id) {
+    dialogEdit = {id, modal: state.modal, revision: state.collection?.settings?.editRevision, views: structuredClone(savedViews())};
   }
 
   /**
@@ -92,6 +142,7 @@ export function createSavedViewsController({state, columnSelection, refresh, hom
       }),
       false
     );
+    captureDialogEdit(globalThis.crypto?.randomUUID?.() || `view-${Date.now()}`);
   }
 
   /**
@@ -101,14 +152,17 @@ export function createSavedViewsController({state, columnSelection, refresh, hom
   async function saveCurrentView() {
     const field = /** @type {HTMLInputElement|null} */ (document.querySelector('[data-view-name]'));
     if (!field?.reportValidity() || !field.value.trim()) return;
-    const id = globalThis.crypto?.randomUUID?.() || `view-${Date.now()}`;
-    const views = [...savedViews(), {
+    if (pending || !dialogEdit || dialogEdit.modal !== state.modal) return;
+    const {id, views: baseline, revision} = dialogEdit;
+    const views = [...baseline, {
       id, name: field.value.trim(), ...captureView(),
     }];
-    if (views.length > 40) return toast(t('collection.saved.limit'), true);
-    closeModal();
-    state.activeSavedViewId = id;
-    await storeViews(views);
+    if (views.length > 40) return notify(t('collection.saved.limit'), true);
+    return storeViews(views, revision, () => {
+      state.activeSavedViewId = id;
+      dialogEdit = null;
+      closeModal();
+    });
   }
 
   /**
@@ -118,7 +172,7 @@ export function createSavedViewsController({state, columnSelection, refresh, hom
   async function updateCurrentView() {
     const id = state.activeSavedViewId;
     if (!savedViews().some(view => view.id === id)) return;
-    await storeViews(savedViews().map(view => view.id === id ? {...view, ...captureView()} : view));
+    return storeViews(savedViews().map(view => view.id === id ? {...view, ...captureView()} : view), state.collection?.settings?.editRevision, () => {});
   }
 
   /**
@@ -143,6 +197,7 @@ export function createSavedViewsController({state, columnSelection, refresh, hom
       }),
       false
     );
+    captureDialogEdit(item.id);
   }
 
   /**
@@ -152,10 +207,13 @@ export function createSavedViewsController({state, columnSelection, refresh, hom
   async function confirmRenameView() {
     const name = /** @type {HTMLInputElement|null} */ (document.querySelector('[data-view-name]'));
     if (!name?.reportValidity() || !name.value.trim()) return;
-    const id = state.activeSavedViewId;
-    if (!savedViews().some(view => view.id === id)) return;
-    closeModal();
-    await storeViews(savedViews().map(view => view.id === id ? {...view, name: name.value.trim()} : view));
+    if (pending || !dialogEdit || dialogEdit.modal !== state.modal) return;
+    const {id, views, revision} = dialogEdit;
+    if (!views.some(view => view.id === id)) return;
+    return storeViews(views.map(view => view.id === id ? {...view, name: name.value.trim()} : view), revision, () => {
+      dialogEdit = null;
+      closeModal();
+    });
   }
 
   /**
@@ -164,14 +222,17 @@ export function createSavedViewsController({state, columnSelection, refresh, hom
    */
   async function deleteCurrentView() {
     const id = state.activeSavedViewId;
-    const item = savedViews().find(view => view.id === id);
-    if (!item || !(await confirmModal(
+    const baseline = savedViews();
+    const revision = state.collection?.settings?.editRevision;
+    const item = baseline.find(view => view.id === id);
+    if (pending || !item || !(await confirmModal(
       t('collection.saved.delete'),
       t('collection.saved.deleteConfirm', {name: item.name}),
       t('common.actions.delete')
     ))) return;
-    state.activeSavedViewId = null;
-    await storeViews(savedViews().filter(view => view.id !== id));
+    return storeViews(baseline.filter(view => view.id !== id), revision, () => {
+      if (state.activeSavedViewId === id) resetStandardView();
+    });
   }
 
   /**
@@ -182,7 +243,7 @@ export function createSavedViewsController({state, columnSelection, refresh, hom
   function applySavedView(id) {
     if (!id) {resetStandardView(); return;}
     const item = savedViews().find(view => view.id === id);
-    if (!item) {state.activeSavedViewId = null; home(); return;}
+    if (!item) {resetStandardView(); return;}
     for (const field of ['search', 'status', 'completion', 'distillery',
       'rating', 'volumeType']) state[field] = item.filters[field];
     state.properties = {...item.filters.properties};
@@ -194,7 +255,6 @@ export function createSavedViewsController({state, columnSelection, refresh, hom
     state.view = item.display.view;
     state.overviewMode = item.display.mode;
     for (const mode of ['bottlings', 'bottles']) columnSelection[mode] = normalizeTableColumns(mode, item.display.columns[mode]);
-    saveTableColumns(columnSelection);
     state.activeSavedViewId = id;
     state.pageNumber = 1;
     updatePageUrl(true);
@@ -212,6 +272,10 @@ export function createSavedViewsController({state, columnSelection, refresh, hom
     state.profileMissing = false; state.profilePresent = false;
     state.tags = []; state.tagMatch = 'all'; state.tagScope = 'both'; state.tagsMissing = false;
     state.activeSavedViewId = null; state.pageNumber = 1;
+    state.view = state.personalCollectionView || 'cards';
+    state.overviewMode = state.personalCollectionMode || 'bottlings';
+    for (const mode of ['bottlings', 'bottles']) columnSelection[mode] = [...personalColumns[mode]];
+    updatePageUrl(true);
     home();
   }
 

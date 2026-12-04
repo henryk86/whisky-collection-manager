@@ -1327,7 +1327,7 @@
   "help.backups.4": "Offline release packages archive dependencies and AI files for rebuilding; archived Docker images can run without package servers. Test recovery ahead of time.",
   "help.backups.title": "Backups and recovery",
   "help.basics.1": "Create a bottling first, then add its individual physical bottles or samples.",
-  "help.basics.2": "Search and filter bottlings or individual bottles in the collection, and switch between cards and table. Sorting and switching between cards and table are located above the results. Open Filters to find General, Flavor and Tags. Select tag chips, add flavor axes by choosing them and adjust the ranges with both slider handles. Changes apply immediately; closing the filter panel keeps the criteria active.",
+  "help.basics.2": "Search and filter bottlings or individual bottles in the collection, and switch between cards and table. Sorting and switching between cards and table are located above the results. Open Filters to find General, Flavor and Tags. Select tag chips, add flavor axes by choosing them and adjust the ranges with both slider handles. Changes apply immediately; closing the filter panel keeps the criteria active. Column selection remains available even without results. “Standard” resets filters and sorting and restores your personal display preferences. Saved views do not overwrite these preferences.",
   "help.basics.3": "A bottling describes the product. Each physical bottle may have its own inventory number, condition and photos.",
   "help.basics.4": "The menu links to Collection, Tasting notes, Analytics, Storage, Map, Settings and this Help page.",
   "help.basics.title": "Getting started",

@@ -1,4 +1,4 @@
-import {requireEditRevision} from '../domain/edit-revision.js';
+import {requireEditRevision, editableRecord} from '../domain/edit-revision.js';
 import {validPhotoDisplayMaxSide} from '../../shared/photo-images.js';
 /**
  * Collection-wide preferences are stored in settings.json and its full backups.
@@ -79,6 +79,6 @@ export async function updateSavedViews(input, expected) {
   return change(collection => {
     requireEditRevision(collection.settings || {}, expected);
     collection.settings = {...collection.settings, savedViews: views};
-    return collection.settings;
+    return editableRecord(collection.settings);
   });
 }
