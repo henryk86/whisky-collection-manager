@@ -4,10 +4,9 @@ import {t, formatNumber} from '../../i18n/index.js';
 /**
  * Backup admin key is intentionally held in memory only, never in localStorage.
  */
-import {query} from '../../ui/dom.js';
 import {request, httpResponseError} from '../../api.js';
 import {jobErrorText} from '../../i18n/job-errors.js';
-import {toast} from '../../ui/notifications.js';
+import {toast, startOperationStatus} from '../../ui/notifications.js';
 import {profileForm} from '../../views/backups.js';
 import {loadTemplates} from '../../ui/templates.js';
 
@@ -97,7 +96,6 @@ export function createBackupController({state, render, showModal, closeModal}) {
     manualController?.abort();
     manualController = null;
     state.backupManualPhase = '';
-    state.backupManualProgress = '';
     state.backupUnlocked = false;
     state.backupDashboard = null;
     if (pollTimer) clearInterval(pollTimer);
@@ -223,9 +221,10 @@ export function createBackupController({state, render, showModal, closeModal}) {
     const {signal} = controller;
     manualController = controller;
     state.backupManualPhase = 'preparing';
-    state.backupManualProgress = '';
     redraw();
+    let operation;
     try {
+      operation = startOperationStatus(t('backups.sections.downloadDirectly'), t('backups.export.preparing'), 'preparing');
       const job = await get('/api/export/zip/jobs', {method: 'POST', signal});
       const endpoint = `/api/export/zip/jobs/${encodeURIComponent(job.id)}`;
       let status = job;
@@ -243,18 +242,15 @@ export function createBackupController({state, render, showModal, closeModal}) {
            * @return {string} Formatted MiB.
            */
           const mib = value => formatNumber(value / 1024 ** 2, {maximumFractionDigits: 1});
-          state.backupManualProgress = t(progress.phase === 'verifying' ? 'backups.export.verifyingProgress' : 'backups.export.encryptingProgress', {
+          operation.update(t(progress.phase === 'verifying' ? 'backups.export.verifyingProgress' : 'backups.export.encryptingProgress', {
             percent, processed: mib(progress.processed), total: mib(progress.total),
-          });
-          const indicator = query('#backup-manual-progress');
-          if (indicator && indicator.textContent !== state.backupManualProgress) indicator.textContent = state.backupManualProgress;
+          }), 'preparing');
         }
       }
       if (signal.aborted) return;
       if (status.state !== 'ready') throw new Error(t('api.errors.manualBackupFailed'));
       state.backupManualPhase = 'downloading';
-      state.backupManualProgress = '';
-      redraw();
+      operation.update(t('backups.export.downloading'), 'saving');
       const {ticket, name} = await get(`${endpoint}/ticket`, {method: 'POST', signal});
       if (signal.aborted) return;
       if (typeof ticket !== 'string' || !/^[a-f0-9]{64}$/.test(ticket) || typeof name !== 'string') throw Error(t('backups.export.transferInterrupted'));
@@ -262,6 +258,11 @@ export function createBackupController({state, render, showModal, closeModal}) {
       link.href = `${endpoint}/download/${ticket}`;
       link.download = name;
       link.referrerPolicy = 'no-referrer';
+      // Like the insurance export, hand over to the native browser download
+      // without keeping the application blocked for the duration of the transfer.
+      operation.close();
+      operation = null;
+      redraw();
       document.body.append(link); link.click(); link.remove();
       // The browser streams directly to disk. Poll only the small status response.
       const startDeadline = Date.now() + 60000;
@@ -274,10 +275,10 @@ export function createBackupController({state, render, showModal, closeModal}) {
       if (status.state !== 'complete') throw Error(t('backups.export.transferInterrupted'));
     } catch (error) {if (!signal.aborted) toast(error.message, true);}
     finally {
+      operation?.close();
       if (manualController === controller) {
         manualController = null;
         state.backupManualPhase = '';
-        state.backupManualProgress = '';
         redraw();
       }
     }

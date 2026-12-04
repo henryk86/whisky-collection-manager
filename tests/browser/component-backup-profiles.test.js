@@ -82,6 +82,7 @@ test(
       },
     });
     await assertDom(busy, '[data-act="backup-manual-download"][disabled][aria-busy="true"]', {text: 'Backup wird erstellt und geprüft …'});
+    await assertDom(busy, '#backup-manual-progress', {}, true);
 
     assert.ok((await domElements(unlocked, '[id="backup-password-form"]')).length > 0);
     assert.ok((await domElements(unlocked, '[id="backup-import-zip-form"]')).length > 0);

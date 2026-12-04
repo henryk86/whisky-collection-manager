@@ -58,12 +58,10 @@ const scheduleText = p => {
  *
  * @param {boolean} configured Whether a backup encryption password is configured.
  * @param {string=} phase Current manual backup phase.
- * @param {string=} progress Localized preparation progress.
  * @return {!import('../ui/render-plan.js').RenderPlan} Manual backup and restore controls.
  */
-const manual = (configured, phase = '', progress = '') =>
+const manual = (configured, phase = '') =>
   renderTemplate('backupStep', {
-    progress,
     backupManualDownload: actionButton({
       action: 'backup-manual-download', variant: 'primary', loading: Boolean(phase), disabled: !configured,
       label: phase === 'preparing' ? t('backups.export.preparing') : phase === 'downloading' ? t('backups.export.downloading') : t('backups.export.downloadProtected'),
@@ -102,7 +100,7 @@ export function renderBackupSection(state) {
   const passwordFieldLabel = t(dash.passwordConfigured ? 'backups.password.new' : 'backups.password.label');
   return renderTemplate('backupManagement2', {
     worker: worker,
-    manual: manual(Boolean(dash.passwordConfigured), state.backupManualPhase, state.backupManualProgress),
+    manual: manual(Boolean(dash.passwordConfigured), state.backupManualPhase),
     passwordConfigured: dash.passwordConfigured ? 'muted' : 'warning',
     passwordDisclosureAttributes: dash.passwordConfigured ? {} : {open: true},
     passwordDisclosureLabel: dash.passwordConfigured ? t('backups.password.change') : t('backups.password.configure'),

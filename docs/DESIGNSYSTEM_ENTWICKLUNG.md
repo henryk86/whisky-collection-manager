@@ -8,6 +8,7 @@
 | Standardbuttons, Fokus-, Lade- und Disabled-Zustände | `public/js/ui/buttons.js` + `public/styles/controls.css` |
 | Eingaben, Labels, Validierungstext | `public/js/ui/fields.js` + `public/styles/controls.css` |
 | Modalinhalt, Größen, Footer, Fokus/Scroll | `public/js/ui/modal-layout.js`, `modal.js`, `public/styles/modals.css` |
+| Fortschrittsmodal für langlaufende Aktionen und Exportvorbereitung | `public/js/ui/notifications.js` (`startOperationStatus`), `public/templates/components/notifications.html` |
 | Panel, Detailwerte, Empty State, Loading State, Trennlinie, Aktionen, Dateien | `public/js/ui/content.js` + `public/styles/content.css` |
 | Farben, Größen, allgemeines Seitenlayout | `public/styles/tokens.css`, `layout.css` |
 | Lager 2D/3D, Radar, Glencairn, Flight, Karte, Bildeditor | zugehörige Fachmodule und Fachstyles |
@@ -48,6 +49,8 @@ Vor der Umsetzung die konkrete Zielkomponente und ihre Geschwister, Zustände un
 Die aktuellen Anzeigeverträge für Abfüllungsmerkmale, Tags, Glencairns und Sammlungskopf stehen im [Designsystem](DESIGNSYSTEM.md). Bei einer Änderung ausschließlich der SVG-Geometrie bleiben Farben, Tag-Stile und Layout unverändert. Bei einem Layout-Fix nicht gleichzeitig fachliche Symbolformen umgestalten.
 
 ## Vor einem UI-Commit
+
+Vor der Umsetzung vergleichbare Funktionen in anderen Fachbereichen suchen und die vorhandene gemeinsame Komponente verwenden. Nicht allein Farben und Maße abgleichen, sondern den vollständigen Ablauf (Auslösung, Sperre, Fortschritt, Fehler, Abschluss, Fokus und mobile Bedienung). Bei Versicherungsreport und manuellem Backup dieselbe Fortschrittskomponente verwenden; die fachlichen Fortschrittswerte stammen aus dem jeweiligen Controller. Neue Varianten nur für nachweislich unterschiedliche Anforderungen einführen und als gemeinsame Variante dokumentieren. Regressionstests prüfen die Wiederverwendung und die Zustandsübergänge.
 
 `npm run check`, `npm test`, `npm run test:browser` und bei Layout `npm run test:visual` prüfen. Reale Browseraufnahmen des betroffenen Bereichs im endgültigen Stand ansehen, bei langen Seiten zusätzlich die vollständige Seite und bei Bedarf einen lesbaren Ausschnitt. Die Assertions müssen die beobachtete Abweichung messen; ein geometrisch gültiger Pfad kann dennoch visuell unverständlich sein. Optische Änderungen anhand des dynamischen PR-Berichts freigeben; keine Referenzbilder für die CI aktualisieren. Nicht gerenderte oder nicht geprüfte Ansichten ausdrücklich als offen benennen. Dokumentationswirkung prüfen: [Entwicklung](ENTWICKLUNG.md).
 
