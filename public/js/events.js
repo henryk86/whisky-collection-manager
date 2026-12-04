@@ -830,9 +830,9 @@ export function bindEvents(
     if (['warehouse-texture-limit', 'warehouse-texture-side'].includes(target.id) || target.name === 'warehouse-texture-dynamic') {
       const key = (target.name === 'warehouse-texture-dynamic' ? target.name : target.id).replace('warehouse-texture-', '');
       const value = key === 'dynamic' ? /** @type {HTMLInputElement} */ (target).checked : Number(target.value);
-      void import('./domain/warehouse-render-preferences.js').then(({saveWarehouseRenderPreference}) => {
-        if (!saveWarehouseRenderPreference(key, value)) toast(t('settings.warehouseRendering.saveFailed'), true);
-      });
+      // The settings controller is loaded before its controls are mounted.
+      // Persist immediately: a subsequent reload must not overtake an import.
+      if (!settings.saveWarehouseRenderPreference(key, value)) toast(t('settings.warehouseRendering.saveFailed'), true);
       return;
     }
     if (target.id === 'ui-language') {

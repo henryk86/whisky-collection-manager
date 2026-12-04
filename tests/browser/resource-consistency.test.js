@@ -26,6 +26,12 @@ test('browser: stale release and bottle editors preserve drafts and reopen with 
     assert.equal(await release.locator('[name="name"]').inputValue(), 'Local draft name');
     assert.equal((await requestJson(base, `/api/bottlings/${bottling.id}`)).data.bottling.name, 'Remote release name');
     await release.locator('[data-act="close-modal"]').click();
+    await page.locator('[data-choice="cancel"]').click();
+    assert.equal(await release.locator('[name="name"]').inputValue(), 'Local draft name');
+    await release.locator('[data-act="close-modal"]').click();
+    await page.locator('[data-choice="discard"]').click();
+    await release.waitFor({state: 'detached'});
+    assert.equal((await requestJson(base, `/api/bottlings/${bottling.id}`)).data.bottling.name, 'Remote release name');
     await page.locator('[data-act="edit-bottling"]').click();
     await release.waitFor();
     assert.equal(await release.locator('[name="name"]').inputValue(), 'Remote release name');
@@ -41,6 +47,12 @@ test('browser: stale release and bottle editors preserve drafts and reopen with 
     assert.equal(await physical.locator('[name="comment"]').inputValue(), 'Local bottle draft');
     assert.equal((await requestJson(base, `/api/bottlings/${bottling.id}`)).data.bottling.bottles[0].comment, 'Remote bottle comment');
     await physical.locator('[data-act="close-modal"]').click();
+    await page.locator('[data-choice="cancel"]').click();
+    assert.equal(await physical.locator('[name="comment"]').inputValue(), 'Local bottle draft');
+    await physical.locator('[data-act="close-modal"]').click();
+    await page.locator('[data-choice="discard"]').click();
+    await physical.waitFor({state: 'detached'});
+    assert.equal((await requestJson(base, `/api/bottlings/${bottling.id}`)).data.bottling.bottles[0].comment, 'Remote bottle comment');
     await page.locator(`#bottle-${bottle.id} [data-act="edit-bottle"]`).click();
     await physical.waitFor();
     assert.equal(await physical.locator('[name="comment"]').inputValue(), 'Remote bottle comment');

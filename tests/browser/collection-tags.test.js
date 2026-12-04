@@ -52,6 +52,11 @@ test('browser: tags are deliberately assigned, reused, displayed, filtered and m
     await search.fill('Rarität');
     await modal.locator('[data-tag-add="Rarität"]').click();
     await modal.locator('[data-act="close-modal"]').click();
+    await page.locator('[data-choice="cancel"]').click();
+    await modal.locator('[data-tag-remove="Rarität"]').waitFor();
+    await modal.locator('[data-act="close-modal"]').click();
+    await page.locator('[data-choice="discard"]').click();
+    await modal.waitFor({state: 'detached'});
     assert.equal((await requestJson(base, '/api/collection')).data.bottlings.find(item => item.id === bottling.id).tags, undefined);
     await detail.locator('[data-split-toggle]').click();
     await detail.locator('[data-act="edit-tags"]').click();
