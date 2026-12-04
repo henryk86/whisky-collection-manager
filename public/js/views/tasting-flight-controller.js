@@ -51,11 +51,12 @@ export function createTastingFlightController({state, selectors, shell, navigate
    * @param {boolean} planned Whether the modal generates a plan.
    */
   function protectFlightModal(planned) {
+    if (!registerEditor) return;
     const root = document.querySelector('#modal-root .dialog');
     if (!root) return;
     const controls = planned ? 'input, select, textarea' : metadataControls;
     const baseline = controlSnapshot(root, controls);
-    registerEditor?.({
+    registerEditor({
       /**
        * Compares criteria, metadata and generated plan with the initial draft.
        * @return {boolean} Whether the modal contains work that would be lost.

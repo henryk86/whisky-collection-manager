@@ -34,9 +34,10 @@ export function createSavedViewsController({state, columnSelection, personalColu
    * @param {{save: () => Promise<boolean>, pending: () => Promise<boolean>|null}} mutation Naming operation.
    */
   function protectName(mutation) {
+    if (!registerEditor) return;
     const input = /** @type {HTMLInputElement} */ (document.querySelector('[data-view-name]'));
     if (!input) return;
-    registerEditor?.({
+    registerEditor({
       /**
        * Compares the entered name with its initial value.
        * @return {boolean} Whether the name has changed.

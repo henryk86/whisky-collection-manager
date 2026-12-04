@@ -63,7 +63,15 @@ test('browser: two independent devices protect pending delete and relocation con
     assert.equal((await call('/api/warehouse')).data.assignments[bottle.id], shelves[1].id);
     // Reopen from the server and verify both devices observe the committed state.
     for (const device of [page, other.page]) {
-      if (device === page) await formA.locator('[data-act="close-modal"]').click();
+      if (device === page) {
+        await formA.locator('[data-act="close-modal"]').click();
+        await page.locator('[data-choice="cancel"]').click();
+        assert.equal(await formA.locator('[data-assignment-shelf]').inputValue(), shelves[0].id, 'continuing must preserve the conflicting draft');
+        await formA.locator('[data-act="close-modal"]').click();
+        await page.locator('[data-choice="discard"]').click();
+        await formA.waitFor({state: 'detached'});
+        assert.equal((await call('/api/warehouse')).data.assignments[bottle.id], shelves[1].id, 'discard must preserve the other device assignment');
+      }
       await device.locator('header [data-act="toggle-menu"]').click();
       await device.locator('#site-drawer [data-act="goto-home"]').click();
       await device.locator(`.whisky-card[data-id="${bottling.id}"]`).click();
