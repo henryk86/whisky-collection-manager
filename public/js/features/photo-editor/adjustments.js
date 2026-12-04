@@ -261,10 +261,10 @@ export function autoPhotoAdjustments(source) {
   const temp = bTotal ? Math.round(clip(-rTotal / bTotal * 140, -30, 30)) : 0;
   return {
     ...EMPTY_PHOTO_ADJUSTMENTS,
-    exposure: Math.round(clip(Math.log2(.43 / Math.max(.12, mean)), -.5, .65) * 20) / 20,
-    contrast: max - min < .55 ? 12 : 4,
-    highlights: max > .89 ? -22 : -8,
-    shadows: min < .18 ? 22 : 8,
+    exposure: Math.round(clip(Math.log2(.46 / Math.max(.12, mean)), -.5, .7) * 20) / 20,
+    contrast: max - min < .55 ? 16 : 6,
+    highlights: max > .89 ? -18 : -6,
+    shadows: min < .18 ? 28 : 10,
     temperature: temp,
     clarity: 9,
     sharpen: 12,
