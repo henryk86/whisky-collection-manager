@@ -11,7 +11,7 @@ WhiskyCollectionManager ist eine lokale, responsive Whisky-Sammlungsverwaltung m
 | Analysen | Sieben Themenbereiche mit Kennzahlen und Diagrammen; Versicherungsdokumentation mit Nachweisprüfung, Kaufnachweis-Kennzeichnung und PDF-/ZIP-Export; unbekannte Werte und Währungen bleiben getrennt |
 | Karte | OpenStreetMap mit Destilleriestandorten, Bestandsbezug und Detailnavigation |
 | Fotos | Reihenfolge, Original und optionale Freistellung, nicht-destruktiver Bildeditor; Dokumente pro physischer Flasche |
-| Daten | Collection-JSON/CSV, vollständiges verschlüsseltes ZIP, Backup-Zeitpläne und Restore; kein eigener XLSX-Export |
+| Daten | Sammlungslisten als CSV und XLSX, Versicherungsreport (PDF/ZIP), vollständiges verschlüsseltes ZIP, Backup-Zeitpläne und Restore; kein allgemeiner JSON-Sammlungstransfer |
 | Anmeldung | Optionales Login; Administrator verwaltet Nutzer, andere Nutzer verwalten ihre Sammlung |
 
 ## Grundregeln
@@ -28,4 +28,4 @@ WhiskyCollectionManager ist eine lokale, responsive Whisky-Sammlungsverwaltung m
 
 Details: [Lager](LAGER.md), [Geschmacksprofil](GESCHMACKSPROFIL.md), [Flight-Planung](FLIGHT_PLANUNG.md), [Analysen](ANALYSE.md), [Karte](KARTE.md), [API](API.md).
 
-Abfüllungen unterstützen vier unabhängige optionale Eigenschaften: Farbstoff, Kühlfiltrierung, Fassstärke und Einzelfassabfüllung. Die generische Importvorschau und die Sammlungsfilter unterstützen alle vier. Im JSON-Schema 10 stehen `coloured`, `chillFiltered`, `caskStrength` und `singleCask` jeweils für `true` (zutreffend), `false` (nicht zutreffend) oder `null` bzw. fehlend (unbekannt). Fehlende Importwerte überschreiben keine bekannten Angaben. CSV exportiert diese Eigenschaften als `true`, `false` oder leere Zelle. JSON und ZIP-Sicherungen erhalten sie ohne Schemawechsel.
+Abfüllungen unterstützen vier unabhängige optionale Eigenschaften: Farbstoff, Kühlfiltrierung, Fassstärke und Einzelfassabfüllung. Die generische Importvorschau und die Sammlungsfilter unterstützen alle vier. Im JSON-Schema 10 stehen `coloured`, `chillFiltered`, `caskStrength` und `singleCask` jeweils für `true` (zutreffend), `false` (nicht zutreffend) oder `null` bzw. fehlend (unbekannt). Fehlende Importwerte überschreiben keine bekannten Angaben. CSV exportiert diese Eigenschaften als `true`, `false` oder leere Zelle; XLSX verwendet boolesche Werte oder leere Zellen. Die interne JSON-Speicherung und ZIP-Sicherungen erhalten sie ohne Schemawechsel.
