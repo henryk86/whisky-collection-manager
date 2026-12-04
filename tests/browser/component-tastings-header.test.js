@@ -392,7 +392,7 @@ test(
     assert.ok((await domElements(html, '[class="warehouse-bottle-row tasting-entry-row tasting-list-row"]')).length > 0);
     assert.ok((await domElements(html, '[data-act="tastings-open"]')).length > 0);
     await assertDom(html, "button[type=\"button\"][class=\"tasting-entry-open\"][data-act=\"tastings-open\"]");
-    await assertDom(html, ".tasting-entry-actions > button.btn.small.danger[data-act=\"tasting-delete\"]");
+    await assertDom(html, ".tasting-entry-actions > button.btn.danger:not(.small)[data-act=\"tasting-delete\"]");
     assert.ok((await domElements(html, '[data-act="tasting-delete"]')).length > 0);
   }
 );
@@ -659,7 +659,7 @@ test(
     assert.ok((await domElements(html, '[data-tasting-note="nose"]')).length > 0);
     assert.ok((await domElements(html, '[data-act="tasting-edit-done"]')).length > 0);
     assert.ok((await domElements(html, '[data-tasting-score]')).length > 0);
-    assert.ok((await domElements(html, '[data-act="tasting-delete"]')).length > 0);
+    await assertDom(html, '.tasting-editor-actions > button.btn.danger:not(.small)[data-act="tasting-delete"]');
     state.tastingId = 'new';
     view.editor();
     assert.ok((await domElements(html, '[data-act="tasting-create"]')).length > 0);

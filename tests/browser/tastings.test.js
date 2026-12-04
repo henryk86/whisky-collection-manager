@@ -746,6 +746,43 @@ test(
 
 
 test(
+  'browser: tasting delete uses the standard 44px control height in list and editor',
+  async () => {
+    await session(async ({page, base, open}) => {
+      const {bottling} = await seed(base, 'TASTING-HEIGHT');
+      const created = await requestJson(base, `/api/bottlings/${bottling.id}/tastings`, 'POST', {
+        tastedOn: '2026-11-20', title: 'Control height',
+      });
+      assert.equal(created.status, 201);
+      await open();
+      await page.locator(`[data-act="open"][data-id="${bottling.id}"]`).first().click();
+      await page.locator('[data-act="tastings-open"]').first().click();
+      await page.locator('[data-act="tasting-edit-start"]').click();
+      for (const selector of ['.tasting-editor-actions', '.tasting-entry-actions']) {
+        const button = page.locator(`${selector} [data-act="tasting-delete"]`).first();
+        await button.waitFor({state: 'visible'});
+        for (const width of [320, 390, 768, 1024, 1440]) {
+          await page.setViewportSize({width, height: 900});
+          for (const theme of ['light', 'dark']) {
+            await page.evaluate(value => {document.documentElement.dataset.theme = value;}, theme);
+            const size = await button.evaluate(el => ({
+              height: el.getBoundingClientRect().height,
+              token: getComputedStyle(el).getPropertyValue('--ds-control-height').trim(),
+              overflow: document.documentElement.scrollWidth - innerWidth,
+            }));
+            assert.equal(size.token, '44px');
+            assert.equal(size.height, 44, `${selector} at ${width}px in ${theme}`);
+            assert.ok(size.overflow <= 1, `${selector} overflows at ${width}px in ${theme}`);
+          }
+        }
+        if (selector === '.tasting-editor-actions') await page.locator('[data-act="tastings-back-list"]').click();
+      }
+    });
+  }
+);
+
+
+test(
   'browser: v0.26.0 multiple dated tastings, latest summary, individual editing and modal delete',
   async () => {
     await session(async ({page, base, open}) => {
