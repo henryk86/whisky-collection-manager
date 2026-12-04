@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.25.0 - 2026-12-04
+
+- docs: align export and backup documentation with current functionality
+- fix(test): replace malformed PNG fixture in warehouse contour integration test
+- fix(i18n): restore missing restoreDirectoryLocked translations
+- fix(warehouse): increase bottle spacing to 1cm between adjacent bottles
+- feat(warehouse): estimate bottle dimensions from silhouettes and pack shelves dynamically
+- fix(warehouse): crop transparent bottle margins and preserve image proportions
+- fix(warehouse): enforce bottle grid density without reducing model height
+- fix(warehouse): preserve bottle dimensions and reduce spacing between bottles
+- fix(backup): drain photo prewarming and handle directory locks during restore
+- feat(warehouse): add configurable bottle footprint for 3D shelf rendering
+
 ## 1.24.0 - 2026-12-04
 
 - fix: use standard control height for tasting delete buttons
