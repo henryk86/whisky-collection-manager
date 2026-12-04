@@ -309,7 +309,7 @@ test(
            * Updates the set state for its caller.
            */
           set() {},
-        }; this.userData = {}; this.visible = true;
+        }; this.userData = {}; this.visible = true; this.scale = {set() {}, clone() {return this;}, copy() {}};
       }
 
       /**
@@ -483,6 +483,11 @@ test(
     scene.setFurnitureVisible('rack', true);
     assert.equal(instances[0].count, 2);
     assert.equal(scene.setFurnitureVisible('invalid-id', true), false);
+    const contours = new Map(warehouse.bottles.map(bottle => [bottle.id, {width: 80, height: 240, volume: 800000}]));
+    const measured = buildWarehouseThreeScene(THREE, room, warehouse, {contours});
+    assert.deepEqual(measured.objects, warehouse3DGeometry(room, warehouse, null, contours).objects);
+    assert.notDeepEqual(measured.objects, model().objects, 'measured silhouettes reach the scene geometry');
+    measured.dispose();
     const preview = buildWarehouseThreeScene(THREE, room, warehouse, {includeBottles: false});
     const occupied = model();
     assert.deepEqual(preview.objects, occupied.objects.map(item => ({

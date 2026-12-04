@@ -1,4 +1,5 @@
 import {shelfLevels} from '../../../shared/warehouse-compartments.js';
+import {estimateWarehouseBottleSize, packWarehouseBottles} from './warehouse-bottle-shape.js';
 
 /** Physical furniture geometry for the Three.js scene; measurements are metres.
  * X runs west-east, Y is height above floor, Z runs north-south.
@@ -105,9 +106,10 @@ export function shelfIdAtHeight(furniture, height) {
  * @param {*} room Room model containing dimensions and furniture.
  * @param {!Object} warehouse Warehouse model being processed.
  * @param {?string=} isolatedId Identifier of furniture to isolate, or null to show the whole room.
+ * @param {Map<string, import('./warehouse-bottle-shape.js').BottleSilhouette>=} contours Measured cutouts by bottle ID.
  * @return {!Object} Room bounds and furniture part descriptors for the 3D scene.
  */
-export function warehouse3DGeometry(room, warehouse, isolatedId = null) {
+export function warehouse3DGeometry(room, warehouse, isolatedId = null, contours = new Map()) {
   const objects = [];
   const assignments = warehouse.assignments || {};
   const byShelf = new Map();
@@ -223,23 +225,14 @@ export function warehouse3DGeometry(room, warehouse, isolatedId = null) {
       const innerDepth = Number(item.depth) - 2 * Math.max(t, upright);
       const clearance = span - 2 * t;
       if (!entries.length || Math.min(innerWidth, innerDepth, clearance) < 0.035) return;
-      const columns = Math.max(1, Math.floor(innerWidth / 0.15));
-      const rows = Math.max(1, Math.floor(innerDepth / 0.15));
-      const amount = Math.min(entries.length, columns * rows);
-      const pitch = Math.min(0.15, innerWidth / columns, innerDepth / rows);
-      for (let j = 0; j < amount; j++) {
-        const bottle = entries[j];
-        const row = Math.floor(j / columns);
-        const rowCount = Math.min(columns, amount - row * columns);
-        const along = (j % columns - (rowCount - 1) / 2) * pitch;
-        const forward = innerDepth / 2 - (row + 0.5) * pitch;
-        const small = bottle.volumeType === 'sample' || (bottle.volumeMl > 0 && bottle.volumeMl <= 100);
-        const bottleHeight = Math.min(clearance, small ? 0.115 : 0.26);
-        const bottleWidth = Math.min(pitch * 0.92, bottleHeight * 0.67);
+      const packed = packWarehouseBottles(entries.map(bottle => ({
+        bottle, size: estimateWarehouseBottleSize(bottle, contours.get(bottle.id)),
+      })), innerWidth, innerDepth, clearance);
+      for (const {bottle, width, height, depth, along, forward} of packed) {
         result.parts.push({
-          center: [x + sideX * along + frontX * forward, bottom + t + bottleHeight / 2,
+          center: [x + sideX * along + frontX * forward, bottom + t + height / 2,
             z + sideZ * along + frontZ * forward],
-          size: [bottleWidth, bottleHeight, bottleWidth],
+          size: [width, height, depth],
           style: 'bottle', role: 'bottle', bottleId: bottle.id,
           cutoutPhotoCandidates: bottle.cutoutPhotoCandidates || [],
           cutoutPhotoPath: bottle.cutoutPhotoPath || null,

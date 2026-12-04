@@ -30,7 +30,7 @@ WhiskyCollectionManager besteht aus einem Node.js-Server und nativen Browser-ES-
 |---|---|
 | `system.js` | Version und Healthcheck |
 | `auth.js` | Sitzungen, Passwörter, Benutzerverwaltung |
-| `collection.js` | Sammlung, Abfüllungen, Flaschen, Fotos, Dokumente und JSON-/CSV-Transfer |
+| `collection.js` | Sammlung, Abfüllungen, Flaschen, Fotos, Dokumente und CSV-/XLSX-Listenexport |
 | `tastings.js` | Verkostungen, externe Verkostungen und Flights |
 | `warehouse.js` | Räume, Möbel, Fächer, Raumtransfer und Flaschenzuweisungen |
 | `distilleries.js` | Destillerieverzeichnis und Geokodierung |

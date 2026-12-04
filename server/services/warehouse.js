@@ -1,3 +1,4 @@
+import {warehouseContours} from '../http/warehouse-contours.js';
 import {requireEditRevision, editableWarehouse, requireDeleteRevision, warehouseDeletionContext} from '../domain/edit-revision.js';
 import {PublishedWriteError} from '../../shared/durable-files.js';
 /**
@@ -105,6 +106,19 @@ export function getWarehouse() {
     // cleaned.
     staleAssignments: Object.keys(data.assignments).filter(id => !known.has(id)).length,
   };
+}
+
+/**
+ * Returns derived silhouette statistics only for bottles assigned to a room.
+ * @param {string} id Room identifier.
+ * @param {() => boolean=} cancelled Whether the request was disconnected.
+ * @return {ReturnType<typeof warehouseContours>} Compact, disposable image measurements.
+ */
+export function getRoomContours(id, cancelled) {
+  const data = getWarehouse();
+  const room = roomById(data, id);
+  const shelves = new Set(room.furniture.flatMap(item => item.shelves.map(shelf => shelf.id)));
+  return warehouseContours(data.bottles.filter(bottle => shelves.has(data.assignments[bottle.id])), cancelled);
 }
 
 /**

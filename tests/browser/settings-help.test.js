@@ -481,6 +481,7 @@ test('browser: 3D rendering preferences are configurable and survive reloading t
     const dynamic = page.locator('[name="warehouse-texture-dynamic"]');
     assert.equal(await limit.inputValue(), '96');
     assert.equal(await side.inputValue(), '256');
+    assert.equal(await page.locator('#warehouse-bottle-footprint').count(), 0);
     assert.equal(await dynamic.isChecked(), true);
     await limit.selectOption('192');
     await side.selectOption('512');

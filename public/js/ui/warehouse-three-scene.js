@@ -1,3 +1,4 @@
+import {request} from '../api.js';
 import {t} from '../i18n/index.js';
 import {warehouse3DGeometry, cameraDirection, shelfIdAtHeight}
   from '../domain/warehouse-3d-model.js';
@@ -36,11 +37,13 @@ export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
   const all = new THREE.Group();
   scene.add(all);
   const geometryWarehouse = options.includeBottles === false ? {} : warehouse;
-  const {objects, roomWidth, roomDepth, maxHeight} = warehouse3DGeometry(room, geometryWarehouse, options.isolatedId);
+  const {objects, roomWidth, roomDepth, maxHeight} = warehouse3DGeometry(
+    room, geometryWarehouse, options.isolatedId, options.contours
+  );
   const selectables = [];
   const bottleImages = createWarehouseBottleImages(THREE, options.renderPreferences);
   const materials = new Map();
-  const bottleGeometries = new Map();
+  let bottleGeometry;
   const bottleBatches = new Map();
   /**
    * Creates or reuses the material matching a scene part's color and appearance.
@@ -122,9 +125,8 @@ export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
    */
   function piece(part, owner) {
     const bottle = part.role === 'bottle';
-    const geometryKey = bottle ? part.size.join(':') : null;
-    if (bottle && !bottleGeometries.has(geometryKey)) bottleGeometries.set(geometryKey, warehouseBottleGeometry(THREE, part.size));
-    const geo = bottle ? bottleGeometries.get(geometryKey) : new THREE.BoxGeometry(...part.size);
+    if (bottle && !bottleGeometry) bottleGeometry = warehouseBottleGeometry(THREE, [1, 1, 1]);
+    const geo = bottle ? bottleGeometry : new THREE.BoxGeometry(...part.size);
     const mesh = new THREE.Mesh(geo, material(part.style));
     mesh.position.set(...part.center);
     mesh.userData.furnitureId = owner;
@@ -133,10 +135,14 @@ export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
     mesh.userData.style = part.style;
     if (bottle) {
       mesh.userData.bottleId = part.bottleId;
+      // All fallback bottles share a unit silhouette. Scale the instance matrix
+      // rather than creating a separate draw call for every measured dimension.
+      const radiusScale = Math.min(part.size[0] / 2, part.size[1] * 0.21) / 0.21;
+      mesh.scale.set(radiusScale, part.size[1], radiusScale);
       bottleImages.register(mesh, part);
       // Keep individual meshes for existing picking and optional image planes.
       // Only their shared, untextured representation is submitted to WebGL.
-      const batchKey = JSON.stringify([owner, geometryKey]);
+      const batchKey = owner;
       if (!bottleBatches.has(batchKey)) bottleBatches.set(batchKey, {owner, geo, meshes: [], batch: null});
       bottleBatches.get(batchKey).meshes.push(mesh);
     } else {
@@ -379,11 +385,12 @@ export async function mountWarehouseThree(
     hiddenIds = [],
     focusedId = null,
     cameraState = null,
+    signal,
     onSelect,
     onOpenShelf = () => {}
   }
 ) {
-  if (!viewport || !viewport.isConnected) return {
+  if (!viewport || !viewport.isConnected || signal?.aborted) return {
     /**
      * No scene resources require disposal when the viewport is not connected.
      */
@@ -398,8 +405,12 @@ export async function mountWarehouseThree(
      */
     setHighlightedFurniture() {},
   };
-  const [THREE, {OrbitControls}] = await Promise.all([import('/vendor/three.module.js'), import('/vendor/three/addons/controls/OrbitControls.js'),]);
-  if (!viewport.isConnected) return {
+  const [THREE, {OrbitControls}, measured] = await Promise.all([
+    import('/vendor/three.module.js'), import('/vendor/three/addons/controls/OrbitControls.js'),
+    request(`/api/warehouse/rooms/${encodeURIComponent(room.id)}/contours`, {signal}).catch(() => ({})),
+  ]);
+  const contours = new Map(Object.entries(measured || {}));
+  if (!viewport.isConnected || signal?.aborted) return {
     /**
      * No scene resources require disposal when WebGL is unavailable.
      */
@@ -452,6 +463,7 @@ export async function mountWarehouseThree(
     hiddenIds,
     theme,
     renderPreferences: getWarehouseRenderPreferences(),
+    contours,
   });
   const orbitCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
   const perspective = new THREE.PerspectiveCamera(65, 1, 0.025, 1000);

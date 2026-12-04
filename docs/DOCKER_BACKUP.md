@@ -249,7 +249,7 @@ Der Release-Workflow validiert die Paketdatei im veröffentlichten AMD64-/ARM64-
 
 `$WCM_DATA_DIR/storage/data/warehouse.json` liegt auf dem Host neben `collection.json` **außerhalb des Git-Checkouts** (im Container unter `/srv/whisky/data/warehouse.json`). Der bestehende Docker-Bind-Mount auf das persistente Datenverzeichnis ist ausreichend; **kein zusätzlicher Container-Mount** ist erforderlich. Beim ersten Start erzeugt die Anwendung die leere Lagerdatei.
 
-Ein vollständiges verschlüsseltes ZIP sichert den gesamten `data/`-Ordner einschließlich `warehouse.json`. JSON-Einzelexporte enthalten dagegen ausschließlich die Sammlung. Wird eine ältere vollständige Sicherung ohne Lagerdatei zurückgespielt, wird bei der Wiederherstellung ein leeres Lager angelegt. Fehlt die Benutzerdatei, bleibt dagegen die bestehende Konten- und Login-Konfiguration erhalten. Ein aktuelles Vollbackup vor Restore ist deshalb erforderlich. Siehe [LAGER.md](LAGER.md).
+Ein vollständiges verschlüsseltes ZIP sichert den gesamten `data/`-Ordner einschließlich `warehouse.json`. CSV- und XLSX-Sammlungslisten dienen der Auswertung und sind keine wiederherstellbaren Datensicherungen. Wird eine ältere vollständige Sicherung ohne Lagerdatei zurückgespielt, wird bei der Wiederherstellung ein leeres Lager angelegt. Fehlt die Benutzerdatei, bleibt dagegen die bestehende Konten- und Login-Konfiguration erhalten. Ein aktuelles Vollbackup vor Restore ist deshalb erforderlich. Siehe [LAGER.md](LAGER.md).
 
 ## KI-Freistellung (lokale Modell-Dateien)
 

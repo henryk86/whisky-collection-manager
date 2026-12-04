@@ -5,6 +5,8 @@ import {syncDirectory, syncTree, writeDurableFile} from '../../shared/durable-fi
 
 export const RESTORE_FOLDERS = Object.freeze(['data', 'images', 'documents']);
 const JOURNAL = '.restore-transaction.json';
+const RENAME_RETRIES = 5;
+const renameRetryWait = new Int32Array(new SharedArrayBuffer(4));
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -86,7 +88,18 @@ function writeJournal(root, journal) {
  * @param {string} destination New directory path on the same filesystem.
  */
 function moveDirectory(source, destination) {
-  fs.renameSync(source, destination);
+  // Windows can temporarily deny a directory rename while external software
+  // releases a file handle. Retry only the rename, not a published move or
+  // its durability flush. Persistent errors still enter the journal rollback.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      fs.renameSync(source, destination);
+      break;
+    } catch (error) {
+      if (attempt >= RENAME_RETRIES || !['EPERM', 'EBUSY', 'EACCES'].includes(error.code)) throw error;
+      Atomics.wait(renameRetryWait, 0, 0, 100 * (attempt + 1));
+    }
+  }
   syncDirectory(path.dirname(destination));
   syncDirectory(path.dirname(source));
 }

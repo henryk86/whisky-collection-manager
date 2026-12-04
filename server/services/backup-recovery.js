@@ -199,7 +199,14 @@ export async function applyZip(req, id, input) {
         fs.renameSync(safetyTemporary, safetyPath);
         syncDirectory(BACKUP_DIR);
       } finally {fs.rmSync(safetyTemporary, {force: true});}
-      const {cleanupStatus} = installRestore(ROOT, transactionId);
+      let cleanupStatus;
+      try {({cleanupStatus} = installRestore(ROOT, transactionId));}
+      catch (error) {
+        if (error.syscall !== 'rename' || !['EPERM', 'EBUSY', 'EACCES'].includes(error.code)) throw error;
+        console.warn('Restore directory rename failed.', error);
+        if (hasInterruptedRestore(ROOT)) throw fail('Wiederherstellung muss vor weiteren Zugriffen abgeschlossen werden', 503, 'api.errors.restoreRecoveryRequired');
+        throw fail('Datenverzeichnis konnte nicht umbenannt werden; Wiederherstellung zurückgerollt', 409, 'api.errors.restoreDirectoryLocked');
+      }
       committed = true;
       invalidateCollectionCache();
       invalidateWarehouseCache();

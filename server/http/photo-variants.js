@@ -230,7 +230,9 @@ export async function getPhotoVariant(file, kind, warm = false) {
 }
 
 let warmTimer;
-let warming = false;
+/** @type {Promise<void>|null} */
+let warmPass = null;
+let warmPaused = false;
 let warmAll = false;
 const warmOwners = new Set();
 
@@ -265,8 +267,9 @@ async function warmReferences(owners, kind) {
   const initial = referencedPhotoPaths(read(), readWarehouse(), owners);
   let current = new Set(initial);
   for (const relative of initial) {
-    if (!await disk.hasWarmCapacity()) break;
-    while (queue.size) await delay(250, undefined, {ref: false});
+    if (warmPaused || !await disk.hasWarmCapacity()) break;
+    while (!warmPaused && queue.size) await delay(250, undefined, {ref: false});
+    if (warmPaused) break;
     const file = path.join(IMAGE_DIR, ...relative.split('/').slice(1));
     // Do not process a photo removed or superseded since the pass began.
     const next = `${collectionETag()}:${warehouseETag()}`;
@@ -275,6 +278,7 @@ async function warmReferences(owners, kind) {
       current = new Set(referencedPhotoPaths(read(), readWarehouse(), owners));
     }
     if (!current.has(relative) || !(await fs.lstat(path.dirname(file)).catch(() => null))?.isDirectory()) continue;
+    if (warmPaused) break;
     await getPhotoVariant(file, kind, true).catch(() => null);
     await delay(50, undefined, {ref: false});
   }
@@ -286,23 +290,49 @@ async function warmReferences(owners, kind) {
  * @param {string=} owner Physical bottle or furniture identifier, or all images when omitted.
  */
 export function schedulePhotoPrewarm(owner) {
+  if (warmPaused) return;
   if (!owner) {warmAll = true; warmOwners.clear();}
   else if (!warmAll && /^[\w-]+$/.test(owner) && owner !== '.' && owner !== '..') warmOwners.add(owner);
-  if (warming || warmTimer || (!warmAll && !warmOwners.size)) return;
-  warmTimer = setTimeout(async () => {
+  if (warmPass || warmTimer || (!warmAll && !warmOwners.size)) return;
+  warmTimer = setTimeout(() => {
     warmTimer = null;
-    warming = true;
     const owners = warmAll ? null : new Set(warmOwners);
     warmAll = false;
     warmOwners.clear();
-    try {
-      if (await photoConverter()) for (const kind of /** @type {const} */ (['thumb', 'display'])) {
-        await warmReferences(owners, kind).catch(() => {});
+    warmPass = (async () => {
+      try {
+        if (await photoConverter()) for (const kind of /** @type {const} */ (['thumb', 'display'])) {
+          if (warmPaused) break;
+          await warmReferences(owners, kind).catch(() => {});
+        }
+      } finally {
+        warmPass = null;
+        if (!warmPaused && (warmAll || warmOwners.size)) schedulePhotoPrewarm(warmAll ? undefined : warmOwners.values().next().value);
       }
-    } finally {
-      warming = false;
-      if (warmAll || warmOwners.size) schedulePhotoPrewarm(warmAll ? undefined : warmOwners.values().next().value);
-    }
+    })();
   }, 2000);
   warmTimer.unref();
+}
+
+/**
+ * Stops new background photo work and waits for the current pass to release
+ * its source files before the restore renames the live storage directories.
+ * The caller holds the exclusive restore gate so foreground reads are drained.
+ * @return {Promise<void>} Completion of outstanding background reads and conversions.
+ */
+export async function pausePhotoPrewarm() {
+  warmPaused = true;
+  clearTimeout(warmTimer);
+  warmTimer = null;
+  warmAll = false;
+  warmOwners.clear();
+  await warmPass;
+}
+
+/**
+ * Allows new background preparation after exclusive storage access ends.
+ * The caller schedules a fresh pass only if the storage is safe to read.
+ */
+export function resumePhotoPrewarm() {
+  warmPaused = false;
 }

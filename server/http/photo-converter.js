@@ -1,6 +1,7 @@
 // Run only as a short-lived Node child. Native decoder failures cannot take
 // down the application, and the parent enforces a hard process deadline.
 import sharp from 'sharp';
+import {warehouseBottleSilhouette} from '../../shared/warehouse-bottle-contour.js';
 
 sharp.cache(false);
 sharp.concurrency(1);
@@ -32,9 +33,10 @@ async function readSource() {
  * transparency, do not upscale, and decode only the first frame.
  * @param {string} format Expected validated source format.
  * @param {number} side Maximum output edge in pixels.
- * @return {Promise<Buffer>} Encoded display image.
+ * @param {boolean=} contour Return JSON silhouette statistics instead of an image.
+ * @return {Promise<Buffer>} Encoded display image or JSON statistics.
  */
-async function convert(format, side) {
+async function convert(format, side, contour = false) {
   if (!['jpeg', 'png', 'webp'].includes(format) || !Number.isInteger(side) || side < 1 || side > 4096) {
     throw Error('Invalid image conversion parameters');
   }
@@ -43,13 +45,18 @@ async function convert(format, side) {
   if (metadata.format !== format || !metadata.width || !metadata.height || metadata.width > MAX_EDGE || metadata.height > MAX_EDGE || metadata.width * metadata.height > MAX_PIXELS) {
     throw Error('Unsupported or oversized raster');
   }
-  return input.autoOrient().resize(side, side, {fit: 'inside', withoutEnlargement: true}).webp({quality: 82}).timeout({seconds: 12}).toBuffer();
+  const resized = input.autoOrient().resize(side, side, {fit: 'inside', withoutEnlargement: true}).timeout({seconds: 12});
+  if (contour) {
+    const {data, info} = await resized.toColourspace('srgb').ensureAlpha().raw().toBuffer({resolveWithObject: true});
+    return Buffer.from(JSON.stringify({...warehouseBottleSilhouette(data, info.width, info.height), pixels: info.width * info.height}));
+  }
+  return resized.webp({quality: 82}).toBuffer();
 }
 
 try {
   const output = process.argv[2] === '--probe' ?
     await sharp({create: {width: 1, height: 1, channels: 3, background: 'white'}}).webp().toBuffer() :
-    await convert(process.argv[2], Number(process.argv[3]));
+    await convert(process.argv[2], Number(process.argv[3]), process.argv[4] === '--contour');
   process.stdout.write(output);
 } catch (error) {
   console.error(error.message);

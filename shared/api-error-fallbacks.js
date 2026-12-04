@@ -283,6 +283,7 @@ export const apiErrorFallbacks = Object.freeze({
   "api.errors.collectionCommitUnconfirmed": "The change may already be effective; durable storage could not be confirmed. Do not repeat it. Check storage and reload the collection.",
   "api.errors.invalidRestoreMedia": "ZIP contains missing or inconsistent referenced images or documents.",
   "api.errors.restorePreviewChanged": "The ZIP backup must be previewed and confirmed again.",
+  "api.errors.restoreDirectoryLocked": "The restore was rolled back. A data directory could not be renamed. Close programs accessing the data directory and try again. The existing collection and safety backup are retained.",
   "api.errors.restoreInProgress": "A restore is in progress. Try again after it finishes.",
   "api.errors.restoreRecoveryRequired": "An interrupted restore must be recovered first. Restart the server and check recovery manually if necessary.",
   "api.errors.zipVerificationFailed": "ZIP verification failed.",

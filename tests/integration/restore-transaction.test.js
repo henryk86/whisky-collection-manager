@@ -369,3 +369,42 @@ test('a durable commit is acknowledged even if inspecting the cleanup journal re
     fs.rmSync(root, {recursive: true, force: true});
   }
 });
+
+test('restore retries a temporarily locked live images directory without discarding the originals', t => {
+  const {root, id} = fixture();
+  const rename = fs.renameSync;
+  let attempts = 0;
+  t.mock.method(fs, 'renameSync', (source, destination) => {
+    if (source === path.join(root, 'images') && ++attempts < 3) throw filesystemError('EPERM');
+    return rename(source, destination);
+  });
+  try {
+    assert.deepEqual(installRestore(root, id), {cleanupStatus: 'complete'});
+    assert.equal(attempts, 3);
+    verifyVersion(root, 'new');
+  } finally {
+    t.mock.restoreAll();
+    fs.rmSync(root, {recursive: true, force: true});
+  }
+});
+
+test('a persistent lock on live images rolls back the complete transaction', t => {
+  const {root, id} = fixture();
+  const rename = fs.renameSync;
+  let attempts = 0;
+  t.mock.method(fs, 'renameSync', (source, destination) => {
+    if (source === path.join(root, 'images')) {
+      attempts++;
+      throw filesystemError('EPERM');
+    }
+    return rename(source, destination);
+  });
+  try {
+    assert.throws(() => installRestore(root, id), {code: 'EPERM'});
+    assert.equal(attempts, 6);
+    verifyVersion(root, 'old');
+  } finally {
+    t.mock.restoreAll();
+    fs.rmSync(root, {recursive: true, force: true});
+  }
+});
