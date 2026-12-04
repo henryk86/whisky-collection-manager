@@ -943,7 +943,7 @@ export function bindEvents(
         if (match) count++;
       }
       const counter = query('#distillery-count');
-      if (counter) counter.textContent = `${count} von ${rows.length}`;
+      if (counter) counter.textContent = t('settings.distilleries.resultCount', {count, total: rows.length});
       const empty = /** @type {HTMLElement} */ (query('.distillery-no-results', list));
       if (empty) empty.hidden = count > 0;
       list.scrollTop = 0;

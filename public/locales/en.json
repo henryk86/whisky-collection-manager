@@ -1749,6 +1749,7 @@
   "settings.photoAutomation.failed": "{count} photo(s) saved, but automatic editing could not be completed. The originals are preserved.",
   "settings.distilleries.add": "+ Add distillery",
   "settings.distilleries.noMatches": "No matching distilleries found.",
+  "settings.distilleries.resultCount": "{count} of {total}",
   "settings.distilleries.search": "Browse distilleries",
   "settings.distilleries.searchPlaceholder": "Browse distilleries …",
   "settings.exports.collectionLists": "Collection lists",

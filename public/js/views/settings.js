@@ -90,8 +90,7 @@ export function createSettingsView(state, auth = {
     });
     const distilleryPanel = renderTemplate('distillerySearch', {
       distillerySearch,
-      length: matchCount,
-      distilleryCount: distilleries.length,
+      resultCount: t('settings.distilleries.resultCount', {count: matchCount, total: distilleries.length}),
       addDistilleryButton: actionButton({
         trustedContent: addActionLabel(t("settings.distilleries.add")),
         action: 'add-distillery',

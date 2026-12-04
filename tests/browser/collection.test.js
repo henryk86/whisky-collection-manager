@@ -1377,6 +1377,33 @@ test(
 
 
 
+for (const [language, separator] of [['de', 'von'], ['en', 'of']]) {
+  test(`browser: distillery search result count is localized in ${language}`, async () => {
+    await session(async ({page, open}) => {
+      await open({query: `?lang=${language}`});
+      await page.locator('header [data-act="toggle-menu"]').click();
+      await page.locator('#site-drawer [data-act="goto-settings-menu"]').click();
+      await page.locator('.settings-page').waitFor();
+      await openSettingsSection(page, 'distilleries');
+      const search = page.locator('#distillery-search');
+      const counter = page.locator('#distillery-count');
+      const rows = page.locator('.distillery-row');
+      const total = await rows.count();
+      assert.ok(total > 1);
+      assert.equal(await counter.innerText(), `${total} ${separator} ${total}`);
+      await search.fill('Ardbeg');
+      assert.equal(await page.locator('.distillery-row:visible').count(), 1);
+      assert.equal(await counter.innerText(), `1 ${separator} ${total}`);
+      await search.fill('wcm-no-distillery-match');
+      assert.equal(await page.locator('.distillery-row:visible').count(), 0);
+      assert.equal(await counter.innerText(), `0 ${separator} ${total}`);
+      await search.fill('');
+      assert.equal(await page.locator('.distillery-row:visible').count(), total);
+      assert.equal(await counter.innerText(), `${total} ${separator} ${total}`);
+    });
+  });
+}
+
 test(
   'browser: distillery management uses normal page scrolling and app dialogs for create and rename',
   async () => {
