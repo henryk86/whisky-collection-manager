@@ -7,6 +7,7 @@ import {actionButton} from './buttons.js';
 import {modalFrame, modalFooter} from './modal-layout.js';
 import {loadTemplates} from './templates.js';
 import {acquireInert} from './inert-lock.js';
+import {formParticipant, formSnapshot} from './edit-guard.js';
 
 const renderTemplate = await loadTemplates('dialogs/modal.html');
 
@@ -19,10 +20,117 @@ const renderTemplate = await loadTemplates('dialogs/modal.html');
  * @return {!Object} Methods for opening, updating, closing and confirming
  *     dialogs.
  */
-export function createModal({state, onClose, mountContent = replaceContent}) {
+export function createModal({state, onClose, mountContent = replaceContent, editGuard}) {
   const suspended = [];
   /** @type {WeakMap<Object, {read: () => {title: string, content: import('./render-plan.js').RenderContent}, afterRender?: () => void}>} */
   const liveDialogs = new WeakMap();
+  /** @type {WeakMap<Object, import('./edit-guard.js').EditParticipant>} */
+  const editorParticipants = new WeakMap();
+  /** @type {WeakMap<HTMLFormElement, Promise<boolean>>} */
+  const formSaves = new WeakMap();
+  /** @type {(form: HTMLFormElement, leave: boolean) => Promise<boolean>} */
+  let formSaver = null;
+
+  /**
+   * Installs the actual delegated submit handler for registered form editors.
+   * @param {(form: HTMLFormElement, leave: boolean) => Promise<boolean>} saver Validated persistence dispatcher.
+   */
+  function setFormSaver(saver) {formSaver = saver;}
+
+  /**
+   * Tracks direct and guard-triggered saves using the same single-flight promise.
+   * @param {HTMLFormElement} form Active form.
+   * @param {boolean=} leave Whether this save is part of a requested exit.
+   * @return {Promise<boolean>} Confirmed persistence outcome.
+   */
+  function runFormSave(form, leave = false) {
+    const existing = formSaves.get(form);
+    if (existing) return existing;
+    if (!formSaver) return Promise.resolve(false);
+    const task = Promise.resolve().then(() => formSaver(form, leave)).finally(() => formSaves.delete(form));
+    formSaves.set(form, task);
+    return task;
+  }
+
+  /**
+   * Reads the shared in-flight promise for a form without starting another save.
+   * @param {HTMLFormElement} form Current form.
+   * @return {Promise<boolean>|null} Active persistence operation.
+   */
+  function pendingFormSave(form) {return formSaves.get(form) || null;}
+
+  /**
+   * Registers a participant against the active modal object. Suspended parent
+   * dialogs keep their original participants and DOM until restored.
+   * @param {import('./edit-guard.js').EditParticipant} participant Editor lifecycle.
+   */
+  function registerEditor(participant) {
+    if (editGuard && state.modal) editorParticipants.set(state.modal, participant);
+  }
+
+  /**
+   * Registers the standard form after rendering its initial controls.
+   * @param {HTMLFormElement} form Mounted form with a supported save handler.
+   */
+  function registerForm(form) {
+    if (!form || !editGuard) return;
+    registerEditor(formParticipant(form, formSnapshot(form), f => runFormSave(f, true), () => formSaves.get(form) || null));
+  }
+
+  /**
+   * Reads the current editor (not a suspended parent) for a guarded dismissal.
+   * @return {import('./edit-guard.js').EditParticipant|undefined} Active editor participant.
+   */
+  function currentEditor() {return state.modal && editorParticipants.get(state.modal);}
+
+  /**
+   * Examines all retained modal editors, including detached parents.
+   * @return {boolean} Whether a modal has unsaved data or an in-flight save.
+   */
+  function hasUnsavedEdits() {
+    return [state.modal, ...suspended.map(parent => parent.modal)].some(entry => {
+      const participant = entry && editorParticipants.get(entry);
+      return Boolean(participant && (participant.pending?.() || participant.isDirty()));
+    });
+  }
+
+  /**
+   * Handles user dismissal separately from trusted successful-save and security
+   * closures. Closing a choice restores its parent without another prompt.
+   * @return {boolean|Promise<boolean>} True when the requested layer was left.
+   */
+  function requestDismiss() {
+    if (!state.modal) return true;
+    if (pendingChoice || pendingConfirmation || !editGuard) {closeModal(); return true;}
+    const origin = state.modal;
+    const permission = editGuard.authorize(currentEditor());
+    /**
+     * Closes the originating layer only; a successful save may already have
+     * restored its parent.
+     * @param {boolean} allowed Guard result.
+     * @return {boolean} Whether the editor was left.
+     */
+    function finish(allowed) {
+      if (allowed && state.modal === origin) closeModal();
+      return allowed;
+    }
+    return typeof permission === 'boolean' ? finish(permission) : permission.then(finish);
+  }
+
+  /**
+   * Walks suspended layers in display order so a parent save can still access
+   * its original, mounted controls. No second choice is opened while busy.
+   * @return {boolean|Promise<boolean>} Permission to navigate away.
+   */
+  function dismissForNavigation() {
+    if (editGuard?.isLeaving()) return false;
+    if (!state.modal) return true;
+    if (!hasUnsavedEdits()) {closeModal(true); return true;}
+    const result = requestDismiss();
+    if (typeof result === 'boolean') return result && dismissForNavigation();
+    return result.then(allowed => allowed ? dismissForNavigation() : false);
+  }
+
   let pendingConfirmation = null;
   let pendingChoice = null;
   let scrollLock = null;
@@ -119,7 +227,7 @@ export function createModal({state, onClose, mountContent = replaceContent}) {
    */
   function trapKeys(event) {
     if (event.key === 'Escape') {
-      event.preventDefault(); event.stopPropagation(); closeModal(); return;
+      event.preventDefault(); event.stopPropagation(); void requestDismiss(); return;
     }
     if (event.key !== 'Tab') return;
     const dialog = /** @type {Element} */ (event.currentTarget).querySelector?.('.dialog');
@@ -216,7 +324,7 @@ export function createModal({state, onClose, mountContent = replaceContent}) {
     overlay.addEventListener('click', event => {
       const dismiss = backdropPressed && event.target === overlay;
       backdropPressed = false;
-      if (dismiss) closeModal();
+      if (dismiss) void requestDismiss();
     });
     overlay.addEventListener('keydown', trapKeys);
     overlay.addEventListener('touchmove', event => {
@@ -224,6 +332,8 @@ export function createModal({state, onClose, mountContent = replaceContent}) {
     }, {passive: false});
     liveDialogs.get(state.modal)?.afterRender?.();
     focusFirst(host.querySelector('.dialog'));
+    const form = /** @type {HTMLFormElement|null} */ (editGuard ? overlay.querySelector('#bottling-form, #bottle-form, #distillery-form, #warehouse-form, #backup-profile-form') : null);
+    if (form) registerForm(form);
   }
 
   /**
@@ -403,6 +513,15 @@ export function createModal({state, onClose, mountContent = replaceContent}) {
     showModal,
     renderModal,
     closeModal,
+    requestDismiss,
+    dismissForNavigation,
+    hasUnsavedEdits,
+    currentEditor,
+    registerEditor,
+    registerForm,
+    setFormSaver,
+    runFormSave,
+    pendingFormSave,
     confirm,
     acceptConfirmation,
     choose,

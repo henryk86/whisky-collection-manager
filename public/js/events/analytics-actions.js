@@ -90,7 +90,7 @@ export function createAnalyticsActions({navigate, state, render}) {
     'analytics-reset': () => {
       state.analyticsFilters = {distillery: 'all', country: 'all', volumeType: 'all', status: 'all'};
       state.analyticsPeriod = 'month'; state.analyticsStartDate = ''; state.analyticsEndDate = '';
-      history.replaceState({whiskyRoute: true}, '', routeUrl('analytics', state.selected));
+      history.replaceState({...history.state, whiskyRoute: true}, '', routeUrl('analytics', state.selected));
       render();
     },
 
@@ -111,7 +111,7 @@ export function createAnalyticsActions({navigate, state, render}) {
     'analytics-drill-filter': button => {
       if (button.dataset.kind === 'country') {
         state.analyticsFilters.country = button.dataset.value;
-        history.replaceState({whiskyRoute: true}, '', routeUrl('analytics', state.selected, state.analyticsFilters));
+        history.replaceState({...history.state, whiskyRoute: true}, '', routeUrl('analytics', state.selected, state.analyticsFilters));
         render(); return;
       }
       if (button.dataset.kind === 'status' && ['closed', 'open', 'empty'].includes(button.dataset.value)) state.status = button.dataset.value;

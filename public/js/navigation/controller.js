@@ -10,8 +10,22 @@ import {homePageUrl, pageFromSearch, overviewModeFromSearch}
  * @return {!Object} Route navigation and history restoration operations.
  */
 export function createNavigation({state, render, closeModal,
-  browser = window}) {
+  browser = window, prepareLeave, needsLeave}) {
   let navigationSequence = 0;
+  let historyIndex = 0;
+  let traversal = null;
+
+  /**
+   * Continues a route transition only when the current editor authorized it.
+   * @param {() => void|Promise<void>} next Deferred navigation.
+   * @return {void|Promise<void>} Completion of authorized navigation.
+   */
+  function guarded(next) {
+    const permission = prepareLeave?.();
+    if (permission && typeof permission.then === 'function') return permission.then(ok => {if (ok) return next();});
+    if (permission !== false) return next();
+  }
+
   /**
    * Controls the controller state.
    *
@@ -31,6 +45,18 @@ export function createNavigation({state, render, closeModal,
       flightId = null
     } = {}
   ) {
+    if (traversal) return;
+    return guarded(() => commitRoute(page, selected, {replace, resetPagination, highlightBottleId, tastingId, flightId}));
+  }
+
+  /**
+   * Applies an authorized route change and advances its same-document history index.
+   * @param {string} page Target route.
+   * @param {?string} selected Selected record.
+   * @param {{replace: boolean, resetPagination: boolean, highlightBottleId: ?string, tastingId: ?string, flightId: ?string}} options Navigation options.
+   * @return {void|Promise<void>} Completion of the route render.
+   */
+  function commitRoute(page, selected, {replace, resetPagination, highlightBottleId, tastingId, flightId}) {
     // A deliberate entry to the collection starts on page one. Contextual
     // return navigation keeps the current pagination and collection settings.
     if (page === 'home' && resetPagination) state.pageNumber = 1;
@@ -43,9 +69,7 @@ export function createNavigation({state, render, closeModal,
           furnitureId: state.warehouseFurnitureId,
         } : ['tasting', 'external-tasting'].includes(page) ? {tastingId, flightId} : state.analyticsFilters
     );
-    if (browser.location.pathname + browser.location.search !== url) {
-      browser.history[replace ? 'replaceState' : 'pushState']({whiskyRoute: true, }, '', url);
-    }
+    updateHistory(url, replace);
     if (state.modal) {
       closeModal(true);
     }
@@ -60,6 +84,17 @@ export function createNavigation({state, render, closeModal,
       if (navigationSequence === sequence) browser.scrollTo({top: 0, left: 0, behavior: 'instant'});
     });
     browser.scrollTo({top: 0, left: 0, behavior: 'instant'});
+  }
+
+  /**
+   * Writes collection pagination or route changes using the same history index.
+   * @param {string} url Destination URL within the application.
+   * @param {boolean=} replace Whether to replace rather than push the entry.
+   */
+  function updateHistory(url, replace = false) {
+    if (browser.location.pathname + browser.location.search === url) return;
+    if (!replace) historyIndex++;
+    browser.history[replace ? 'replaceState' : 'pushState']({whiskyRoute: true, ...(prepareLeave ? {whiskyHistoryIndex: historyIndex} : {})}, '', url);
   }
 
   /**
@@ -88,12 +123,51 @@ export function createNavigation({state, render, closeModal,
   }
 
   /**
-   * Installs event listeners for listen interactions.
+   * Restores the original history entry before asking about dirty editors, then
+   * replays the requested traversal only after authorization. No synthetic
+   * history entries are pushed when a traversal is rejected.
+   * @param {PopStateEvent} event Browser history event.
    */
+  function onPopState(event) {
+    const target = event?.state?.whiskyHistoryIndex;
+    if (traversal) {
+      if (traversal.phase === 'restore' && target === historyIndex) {
+        traversal.phase = 'decide';
+        const requested = traversal;
+        Promise.resolve(prepareLeave()).then(ok => {
+          if (traversal !== requested) return;
+          if (!ok) {traversal = null; return;}
+          traversal.phase = 'replay';
+          browser.history.go(requested.target - historyIndex);
+        });
+      } else if (traversal.phase === 'replay' && target === traversal.target) {
+        historyIndex = target;
+        traversal = null;
+        restoreRoute();
+      } else if (traversal.phase === 'decide' && Number.isInteger(target) && target !== historyIndex) {
+        browser.history.go(historyIndex - target);
+      }
+      return;
+    }
+    if (prepareLeave && !Number.isInteger(target) && needsLeave?.()) return;
+    if (needsLeave?.() && Number.isInteger(target) && target !== historyIndex) {
+      traversal = {phase: 'restore', target};
+      browser.history.go(historyIndex - target);
+      return;
+    }
+    if (Number.isInteger(target)) historyIndex = target;
+    restoreRoute();
+  }
+
+  /** Installs history handling and marks the existing entry for guarded traversal. */
   function listen() {
-    browser.addEventListener('popstate', restoreRoute);
+    if (prepareLeave) {
+      historyIndex = browser.history.state?.whiskyHistoryIndex ?? 0;
+      browser.history.replaceState({...browser.history.state, whiskyRoute: true, whiskyHistoryIndex: historyIndex}, '', browser.location.href);
+    }
+    browser.addEventListener('popstate', onPopState);
   }
   return {
-    navigate, restoreRoute, listen,
+    navigate, restoreRoute, listen, updateHistory,
   };
 }

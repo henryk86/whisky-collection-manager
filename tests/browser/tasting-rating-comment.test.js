@@ -33,12 +33,13 @@ test(
       assert.equal(await input.inputValue(), 'Sehr rund und komplex.');
       await input.fill('Noch einmal probieren.');
       await input.press('Tab');
+      assert.equal((await requestJson(base, '/api/collection')).data.bottlings[0].tastings[0].ratingComment, 'Sehr rund und komplex.');
+      await editor.locator('[data-act="tasting-edit-done"]').click();
       await page.waitForFunction(async () => {
         const response = await fetch('/api/collection');
         const collection = await response.json();
         return collection.bottlings?.[0]?.tastings?.[0]?.ratingComment === 'Noch einmal probieren.';
       });
-      await editor.locator('[data-act="tasting-edit-done"]').click();
       assert.equal(await comment.textContent(), 'Noch einmal probieren.');
       await page.locator('[data-act="tastings-back-list"]').click();
       await page.locator('[data-act="tastings-back-home"]').click();

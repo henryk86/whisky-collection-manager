@@ -45,3 +45,7 @@ Die Anwendung verwendet bestehende Farben und Typografie; das Designsystem verei
 - Dynamische Fachwerte (z. B. 3D-Koordinaten, Radargeometrie, Bildtransformationen) dürfen individuelle Maße/Inline-Styles benutzen.
 
 Konkrete Beispiele und Schnittstellen: [Entwicklungsleitfaden](DESIGNSYSTEM_ENTWICKLUNG.md). Regression: [Visuelle Tests](DESIGNSYSTEM_VISUELLE_TESTS.md).
+
+### Bearbeitungs- und Speichervertrag
+
+Explizit gespeicherte Entwürfe bleiben bei fehlgeschlagener Validierung oder Persistenz geöffnet. Beim Verlassen eines geänderten Entwurfs, auch über Abbrechen, wird der gemeinsame Auswahldialog mit „Weiter bearbeiten“, „Verwerfen“ und – soweit fachlich verfügbar – „Speichern“ verwendet. Escape im Auswahldialog bedeutet Weiterbearbeiten. Unveränderte oder vollständig zurückgesetzte Eingaben benötigen keine Bestätigung. Erfolgreiches Speichern darf nicht erneut nach dem Verwerfen derselben Änderungen fragen. Unmittelbar persistierte Einzelaktionen sowie Such-, Filter- und Anzeigepräferenzen sind keine lokalen Bearbeitungsentwürfe.

@@ -51,7 +51,7 @@ function attachBottlePhotos() {
  * @param {!Object} options Optional configuration for the operation.
  * @return {!Object} Warehouse rendering and interaction operations.
  */
-export function createWarehouseView({state, shell, navigate, modal, refresh, mountContent = replaceContent}) {
+export function createWarehouseView({state, shell, navigate, modal, refresh, editGuard, mountContent = replaceContent}) {
   let unmountBottleDrag = null;
   // The page is rebuilt after each successful relocation; remember the
   // *horizontal* wall viewport independently from the document scroll.
@@ -183,6 +183,11 @@ export function createWarehouseView({state, shell, navigate, modal, refresh, mou
     if (!id) return;
     const form = /** @type {HTMLFormElement} */ (document.querySelector('#warehouse-form[data-endpoint^="/api/warehouse/shelves/"]'));
     if (!form) return;
+    if (editGuard && modal.currentEditor?.()) {
+      if (!await editGuard.authorize(modal.currentEditor())) return;
+      openForm('shelf', id, {replaceCurrent: form.isConnected});
+      return;
+    }
     const modified = JSON.stringify([...new FormData(form).entries()]) !== form.dataset.initialValues;
     if (modified) {
       const answer = await modal.choose(t('warehouse.shelves.unsavedTitle'),
@@ -246,7 +251,7 @@ export function createWarehouseView({state, shell, navigate, modal, refresh, mou
     // the top.
     if (typeof window !== 'undefined' && window.history?.replaceState && ['rooms', 'shelves'].includes(state.selected)) {
       window.history.replaceState(
-        {whiskyRoute: true},
+        {...window.history.state, whiskyRoute: true},
         '',
         routeUrl('warehouse', state.selected, {roomId: found.room.id, furnitureId: id})
       );

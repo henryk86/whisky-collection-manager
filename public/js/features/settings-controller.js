@@ -79,7 +79,7 @@ export function createSettingsController({state, action, closeModal,
    * Updates distillery for settings controller.
    *
    * @param {!KeyboardEvent} event Event that triggered the handler.
-   * @return {!Promise<void>} Completion of the distillery form save and view update.
+   * @return {Promise<boolean|void>} Confirmed mutation or failed validation.
    */
   async function saveDistillery(event) {
     event.preventDefault();
@@ -135,6 +135,7 @@ export function createSettingsController({state, action, closeModal,
       }
     }
     toast(id ? t("features.notifications.distillerySaved") : t("features.notifications.distilleryCreated"));
+    return true;
   }
 
   /**
@@ -192,7 +193,7 @@ export function createSettingsController({state, action, closeModal,
    * Updates collection settings for settings controller.
    *
    * @param {!Event} event Event that triggered the handler.
-   * @return {!Promise<void>} Completion of persisting collection settings.
+   * @return {Promise<boolean|void>} Confirmed mutation or failed validation.
    */
   async function saveCollectionSettings(event) {
     event.preventDefault();
@@ -215,12 +216,13 @@ export function createSettingsController({state, action, closeModal,
     }, {scope: 'collection'});
     if (!saved.ok) {button.disabled = false; return;}
     toast(year === null ? t("features.notifications.foundingYearRemoved") : t("features.notifications.foundingYearSaved"));
+    return true;
   }
 
   /**
    * Persists ordered photo automation preferences without changing other settings.
    * @param {!Event} event Submitted photo automation form.
-   * @return {!Promise<void>} Completion of the settings mutation.
+   * @return {Promise<boolean|void>} Confirmed mutation or failed validation.
    */
   async function savePhotoAutomation(event) {
     event.preventDefault();
@@ -253,6 +255,7 @@ export function createSettingsController({state, action, closeModal,
         return updated;
       }, {scope: 'collection'});
       if (saved.ok) toast(t('settings.photoAutomation.saved'));
+      return saved.ok;
     } finally {
       button.disabled = false;
     }

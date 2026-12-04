@@ -1,3 +1,4 @@
+import {singleEditorSave} from '../../ui/edit-guard.js';
 import {renderPhotoEditor, syncPhotoEditorControls} from './presentation.js';
 import {createPhotoEditorSession, createPhotoDraft, createPhotoControlsModel} from './view-model.js';
 import {createPhotoTools} from './tools-controller.js';
@@ -32,7 +33,7 @@ const root = () => document.querySelector('[data-photo-editor]');
  * @param {!Object} options Optional configuration for the operation.
  * @return {!Object} Photo-editor lifecycle, preview, adjustment, brush and save operations.
  */
-export function createPhotoEditor({state, showModal, closeModal, action}) {
+export function createPhotoEditor({state, showModal, closeModal, action, registerEditor}) {
   const session = createPhotoEditorSession();
   const {zoom, attachViewport, resetViewport} = createPhotoViewport({
     root,
@@ -84,7 +85,8 @@ export function createPhotoEditor({state, showModal, closeModal, action}) {
   const {schedulePreview, showPreviewNow} = createPhotoPreview({session, root});
   const {stopPicking, stopBrush, toggleWhitePicker, toggleBrush, undoBrush, attachWhitePicker, attachMaskBrush} = createPhotoTools({session, root, setValues, syncSliders, schedulePreview});
   const {cutout, toggleCutout, removeCutout} = createPhotoSources({session, root, findPhoto, syncSliders, stopPicking, stopBrush, resetViewport, showPreviewNow, schedulePreview, action, closeModal, displayMaxSide});
-  const save = createPhotoSave({session, root, findPhoto, endpoint, syncSliders, action, closeModal, displayMaxSide});
+  const mutation = singleEditorSave(createPhotoSave({session, root, findPhoto, endpoint, syncSliders, action, closeModal, displayMaxSide}));
+  const save = mutation.save;
 
 
   /**
@@ -137,6 +139,23 @@ export function createPhotoEditor({state, showModal, closeModal, action}) {
       'editor'
     );
     const host = root();
+    const originalSelection = session.previewCutout;
+    registerEditor?.({
+      /**
+       * Includes source selection, manual mask strokes and new cutout pixels.
+       * @return {boolean} Whether there is an uncommitted photo draft.
+       */
+      isDirty: () => session.busy || session.previewCutout !== originalSelection || Boolean(session.pendingCutout) || Boolean(session.maskStrokes.length || session.cutoutMaskStrokes.length) ||
+        Object.keys(session.sourceValues).some(source => Object.keys(session.sourceValues[source]).some(key => session.sourceValues[source][key] !== session.savedSourceValues[source][key])),
+      ...mutation,
+      /**
+       * Saving is unavailable until preview generation has completed.
+       * @return {boolean} Whether the current preview can be persisted.
+       */
+      canSave: () => !session.busy && Boolean(session.sourceData),
+      /** Invalidates asynchronous preview results on discard. */
+      discard: () => {session.generation++;},
+    });
     host.addEventListener('input', event => {
       if (event.target.matches('[data-photo-brush-size]')) {
         session.brushSize = Number(event.target.value);

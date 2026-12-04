@@ -357,6 +357,7 @@ export function createWarehouseFormController({w, currentRoom, selectedFurniture
       data,
       kind === 'assign-bulk' ? selectedBottleIds() : id
     );
+    modal.registerForm?.(formElement);
     const editor = document.querySelector('.warehouse-door-ranges');
     if (editor) editor.addEventListener('click', event => {
       if (/** @type {Element} */ (event.target).closest('.warehouse-door-range-remove')) /** @type {Element} */ (event.target).closest('.warehouse-door-range')?.remove();

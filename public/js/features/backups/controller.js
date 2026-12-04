@@ -138,9 +138,9 @@ export function createBackupController({state, render, showModal, closeModal}) {
   }
 
   /**
-   * Updates the controller state.
-   *
-   * @param {!KeyboardEvent} event Event that triggered the handler.
+   * Validates and persists the current backup profile.
+   * @param {!Event} event Submitted profile form.
+   * @return {Promise<boolean|void>} Confirmed save or failed validation.
    */
   async function save(event) {
     event.preventDefault();
@@ -181,8 +181,10 @@ export function createBackupController({state, render, showModal, closeModal}) {
         }
       );
       closeModal();
-      await refresh(true);
+      try {await refresh(true);}
+      catch {toast(t('ui.errors.savedButRefreshFailed'), true); return true;}
       toast(id ? t("backups.profiles.updated") : t("backups.profiles.created"));
+      return true;
     } catch (err) {toast(err.message, true); button.disabled = false;}
   }
 

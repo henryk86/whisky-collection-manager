@@ -2,7 +2,7 @@
 
 ## Zuordnung und Navigation
 
-Eine Sammlungsabfüllung hat 0–n eigenständige, datierte Verkostungen in `bottlings[].tastings[]` (Collection-Schema 10). Die Verkostung gehört zur **Abfüllung**, nicht zu einer physischen Flasche. Eine externe, nicht besessene Whisky-Verkostung ist ein eigener Eintrag ohne verwaltete Abfüllung. Einzelverkostung und Liste unterstützen direkte URLs und Browser-History. Bestehende Einträge öffnen lesend und werden über die Bearbeiten-Aktion editierbar; neue Einträge werden explizit gespeichert.
+Eine Sammlungsabfüllung hat 0–n eigenständige, datierte Verkostungen in `bottlings[].tastings[]` (Collection-Schema 10). Die Verkostung gehört zur **Abfüllung**, nicht zu einer physischen Flasche. Eine externe, nicht besessene Whisky-Verkostung ist ein eigener Eintrag ohne verwaltete Abfüllung. Einzelverkostung und Liste unterstützen direkte URLs und Browser-History. Bestehende Einträge öffnen lesend und werden über die Bearbeiten-Aktion editierbar. Neue und bestehende Verkostungen werden explizit gespeichert. Datum, Titel, Farbe, Profil, Notizen, Bewertung und Bewertungskommentar bilden einen lokalen Entwurf. Speichern übernimmt diese Werte gemeinsam mit der ursprünglichen Datensatzrevision; bei Fehlern bleibt der Entwurf erhalten. Abbrechen oder Navigation mit Änderungen öffnen den gemeinsamen Bearbeitungsschutz. Die Abfüllungsdaten einer externen Verkostung werden separat bearbeitet und gespeichert.
 
 Für die **letzte Bewertung** ist das neueste Verkostungsdatum entscheidend, bei Gleichstand Erstellungszeit und ID. Ist dieser Eintrag unbewertet, bleibt die Abfüllung unbewertet, auch wenn frühere Bewertungen vorliegen. Analysen zählen nicht mehrfach pro Abfüllung.
 
@@ -18,7 +18,7 @@ Für die **letzte Bewertung** ist das neueste Verkostungsdatum entscheidend, bei
 | Farbe | zwölf feste Whiskyfarben oder geprüfter `custom:#rrggbb`-Farbwert; kein Grün/Blau |
 | Profil | zehn 0–10-Achsen oder `null`; fehlende Achsen bleiben unbekannt (`null`), nicht Nullbewertung |
 
-Die zehn Profilachsen: `woody`, `smoky`, `cereal`, `peaty`, `fruity`, `floral`, `medicinal`, `winey`, `feinty`, `sulphury`. Radarprofil und Regler sind vom eigenen Farbblock getrennt. Farbwähler und Glencairn zeigen die ausgewählte Whiskyfarbe; unbekannte Werte werden im Radar nicht erfunden. Rückgängig/Wiederholen gilt je geöffnetem Verkostungseintrag.
+Die zehn Profilachsen: `woody`, `smoky`, `cereal`, `peaty`, `fruity`, `floral`, `medicinal`, `winey`, `feinty`, `sulphury`. Radarprofil und Regler sind vom eigenen Farbblock getrennt. Farbwähler und Glencairn zeigen die ausgewählte Whiskyfarbe; unbekannte Werte werden im Radar nicht erfunden. Rückgängig/Wiederholen gilt innerhalb der aktuellen Bearbeitung und umfasst auch Datum und Titel. Es verändert nur den lokalen Entwurf; nach Speichern oder Verwerfen endet die Historie.
 
 ## Flights
 

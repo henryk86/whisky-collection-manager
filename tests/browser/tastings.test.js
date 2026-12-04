@@ -203,6 +203,12 @@ test(
       await note.fill('Sherry and vanilla');
       await note.press('Tab');
       assert.equal(await section.locator('[data-flavor-value="8"]').textContent(), '8');
+      assert.equal((await requestJson(base, '/api/collection')).data.bottlings[0].tastings.at(-1).rating, null, 'editing is local');
+      await section.locator('[data-act="flavor-detail-undo"]').click();
+      assert.equal(await section.locator('[data-tasting-note="nose"]').inputValue(), '');
+      await section.locator('[data-act="flavor-detail-redo"]').click();
+      assert.equal(await section.locator('[data-tasting-note="nose"]').inputValue(), 'Sherry and vanilla');
+      await section.locator('[data-act="tasting-edit-done"]').click();
       await page.waitForFunction(async () => {
         const response = await fetch('/api/collection');
         const data = await response.json();
@@ -214,10 +220,6 @@ test(
       const saved = (await requestJson(base, '/api/collection')).data.bottlings[0];
       assert.equal(saved.bottles[0].rating, undefined);
       assert.equal(saved.bottles[0].tastingNotes, undefined);
-      await section.locator('[data-act="flavor-detail-undo"]').click();
-      assert.equal(await section.locator('[data-tasting-note="nose"]').inputValue(), '');
-      await section.locator('[data-act="flavor-detail-redo"]').click();
-      assert.equal(await section.locator('[data-tasting-note="nose"]').inputValue(), 'Sherry and vanilla');
       await page.locator('[data-act="tastings-back-list"]').click();
       await page.locator('[data-act="tastings-back-home"]').click();
       await page.locator('.tasting-home-page').waitFor();
@@ -266,20 +268,12 @@ test(
         await picker.click({position: {x: box.width * x, y: box.height * y}});
       };
       await clickPicker(0.12, 0.25);
-      await page.waitForFunction(async () => {
-        const collection = await (await fetch('/api/collection')).json();
-        return collection.bottlings?.[0]?.tastings?.at(-1)?.whiskyColor?.startsWith('custom:#');
-      });
-      const chosen = (await requestJson(base, '/api/collection')).data.bottlings[0].tastings.at(-1).whiskyColor;
+      const chosen = `custom:${await panel.locator('input[type="hidden"][data-whisky-custom-hex]').inputValue()}`;
       const hiddenDraft = panel.locator('input[type="hidden"][data-whisky-custom-hex]');
       const name = panel.locator('[data-whisky-custom-name]');
       assert.ok((await name.textContent()).trim().length > 0, 'selected custom colour has a name');
       assert.equal((await hiddenDraft.inputValue()).toLowerCase(), chosen.slice('custom:'.length).toLowerCase());
       await panel.locator('[data-color-key="honey"]').click();
-      await page.waitForFunction(async () => {
-        const collection = await (await fetch('/api/collection')).json();
-        return collection.bottlings?.[0]?.tastings?.at(-1)?.whiskyColor === 'honey';
-      });
       assert.equal(await hiddenDraft.inputValue(), '');
       assert.equal(await name.textContent(), '', 'a standard colour must clear the old custom name');
       assert.equal(await panel.locator('.whisky-custom-row').getAttribute('class'), 'whisky-custom-row');
@@ -291,26 +285,18 @@ test(
       // The next interaction picks a new shade; no previous custom colour is
       // reused.
       await clickPicker(0.80, 0.40);
-      await page.waitForFunction(async () => {
-        const collection = await (await fetch('/api/collection')).json();
-        return collection.bottlings?.[0]?.tastings?.at(-1)?.whiskyColor?.startsWith('custom:#');
-      });
       assert.notEqual((await hiddenDraft.inputValue()).toLowerCase(), chosen.slice('custom:'.length));
       assert.ok((await name.textContent()).trim().length > 0, 'newly selected shade is named');
       await panel.locator('[data-act="tasting-color-clear"]').click();
-      await page.waitForFunction(async () => {
-        const collection = await (await fetch('/api/collection')).json();
-        return collection.bottlings?.[0]?.tastings?.at(-1)?.whiskyColor === null;
-      });
       assert.equal(await hiddenDraft.inputValue(), '');
       assert.equal(await name.textContent(), '', 'clearing the colour also clears the name');
       // Saved custom colour appears with its curated name, never a HEX label.
       await clickPicker(0.32, 0.26);
-      await page.waitForFunction(async () => {
-        const collection = await (await fetch('/api/collection')).json();
-        return collection.bottlings?.[0]?.tastings?.at(-1)?.whiskyColor?.startsWith('custom:#');
-      });
+      const finalColour = `custom:${await hiddenDraft.inputValue()}`;
+      assert.equal((await requestJson(base, '/api/collection')).data.bottlings[0].tastings.at(-1).whiskyColor, null);
       await page.locator('[data-act="tasting-edit-done"]').click();
+      await page.locator('[data-act="tasting-edit-start"]').waitFor();
+      assert.equal((await requestJson(base, '/api/collection')).data.bottlings[0].tastings.at(-1).whiskyColor, finalColour);
       const readonlyName = await page.locator('.tasting-readonly-color strong').textContent();
       assert.ok(readonlyName?.length > 0 && readonlyName !== 'Eigene Farbe');
       assert.doesNotMatch(readonlyName, /#/);
@@ -505,13 +491,7 @@ test(
         '87.5',
         'the preview and persisted score must agree'
       );
-      await page.waitForFunction(async () => {
-        const data = await (await fetch('/api/collection')).json();
-        const b = data.bottlings?.[0];
-        const last = b?.tastings?.at(-1);
-        return last?.whiskyColor === 'amber' && last?.rating === 87.5;
-      });
-      assert.equal((await requestJson(base, '/api/collection')).data.bottlings[0].tastings.at(-1).rating, 87.5);
+      assert.equal((await requestJson(base, '/api/collection')).data.bottlings[0].tastings.at(-1).rating, null);
       await section.locator('[data-act="flavor-detail-undo"]').click();
       assert.equal(await section.locator('[data-tasting-score]').inputValue(), '');
       await section.locator('[data-act="flavor-detail-redo"]').click();
@@ -526,6 +506,14 @@ test(
         true,
         'color selectors and rating controls must not overflow on mobile'
       );
+      await section.locator('[data-act="tasting-edit-done"]').click();
+      await page.waitForFunction(async () => {
+        const data = await (await fetch('/api/collection')).json();
+        const b = data.bottlings?.[0];
+        const last = b?.tastings?.at(-1);
+        return last?.whiskyColor === 'amber' && last?.rating === 87.5;
+      });
+      assert.equal((await requestJson(base, '/api/collection')).data.bottlings[0].tastings.at(-1).rating, 87.5);
     });
   }
 );
@@ -819,6 +807,7 @@ test(
       await page.locator('[data-act="tasting-edit-start"]').click();
       await page.locator('[data-tasting-score]').fill('87,5');
       await page.locator('[data-tasting-score]').press('Tab');
+      await page.locator('[data-act="tasting-edit-done"]').click();
       await page.waitForFunction(async id => {
         const data = await (await fetch('/api/collection')).json();
         return data.bottlings.find(b => b.id === id)?.tastings?.some(t => t.rating === 87.5);

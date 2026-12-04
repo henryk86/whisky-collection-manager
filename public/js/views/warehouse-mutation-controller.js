@@ -64,8 +64,10 @@ export function createWarehouseMutationController({w, modal, selectedFurniture, 
       try {
         const result = await request('/api/warehouse/furniture/bulk', {method: 'PATCH', body: JSON.stringify({ids, changes, editRevisions: JSON.parse(form.dataset.editRevisions || '{}')})});
         modal.closeModal();
-        await refresh();
+        try {await refresh();}
+        catch {toast(t('ui.errors.savedButRefreshFailed'), true); return true;}
         toast(t("warehouse.bulk.editedSuccess", {count: result.count}));
+        return true;
       } catch (err) {toast(err.message, true);}
       return;
     }
@@ -146,7 +148,8 @@ export function createWarehouseMutationController({w, modal, selectedFurniture, 
       }
       modal.closeModal();
       if (form.dataset.bottleBulk === 'true') state.warehouseSelectedBottleIds = [];
-      await refresh();
+      try {await refresh();}
+      catch {toast(t('ui.errors.savedButRefreshFailed'), true); return true;}
       toast(form.dataset.endpoint.endsWith('/copy') ?
         t("warehouse.furniture.copiedWithoutAssignments") :
         t("warehouse.storage.saved"));

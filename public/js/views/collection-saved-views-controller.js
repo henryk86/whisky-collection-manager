@@ -6,6 +6,7 @@ import {actionButton} from '../ui/buttons.js';
 
 import {request, editCondition} from '../api.js';
 import {toast} from '../ui/notifications.js';
+import {singleEditorSave} from '../ui/edit-guard.js';
 
 import {normalizeFlavorCriteria, normalizeSavedViews}
   from '../../../shared/collection-saved-views.js';
@@ -22,9 +23,30 @@ const renderTemplate = await loadTemplates('collection/home.html');
  * @param {!Object} options Controller dependencies.
  * @return {!Object} Public controller actions and presentation.
  */
-export function createSavedViewsController({state, columnSelection, personalColumns, refresh, home, showModal, closeModal, confirmModal, updatePageUrl, send = request, notify = toast}) {
+export function createSavedViewsController({state, columnSelection, personalColumns, refresh, home, showModal, closeModal, confirmModal, updatePageUrl, registerEditor, send = request, notify = toast}) {
   let pending = false;
   let dialogEdit = null;
+  const createMutation = singleEditorSave(async () => await saveCurrentView() === true);
+  const renameMutation = singleEditorSave(async () => await confirmRenameView() === true);
+
+  /**
+   * Registers the actual name field and shared persistence operation.
+   * @param {{save: () => Promise<boolean>, pending: () => Promise<boolean>|null}} mutation Naming operation.
+   */
+  function protectName(mutation) {
+    const input = /** @type {HTMLInputElement} */ (document.querySelector('[data-view-name]'));
+    if (!input) return;
+    registerEditor?.({
+      /**
+       * Compares the entered name with its initial value.
+       * @return {boolean} Whether the name has changed.
+       */
+      isDirty: () => input.value !== input.defaultValue,
+      ...mutation,
+      /** Closing the naming dialog drops its transient candidate. */
+      discard: () => {dialogEdit = null;},
+    });
+  }
 
   /**
    * Reads the currently stored collection views from settings.
@@ -143,6 +165,7 @@ export function createSavedViewsController({state, columnSelection, personalColu
       false
     );
     captureDialogEdit(globalThis.crypto?.randomUUID?.() || `view-${Date.now()}`);
+    protectName(createMutation);
   }
 
   /**
@@ -198,6 +221,7 @@ export function createSavedViewsController({state, columnSelection, personalColu
       false
     );
     captureDialogEdit(item.id);
+    protectName(renameMutation);
   }
 
   /**
@@ -334,5 +358,5 @@ export function createSavedViewsController({state, columnSelection, personalColu
     });
   }
 
-  return {openSaveView, saveCurrentView, updateCurrentView, renameCurrentView, confirmRenameView, deleteCurrentView, applySavedView, savedViewsMenuHtml};
+  return {openSaveView, saveCurrentView: createMutation.save, updateCurrentView, renameCurrentView, confirmRenameView: renameMutation.save, deleteCurrentView, applySavedView, savedViewsMenuHtml};
 }

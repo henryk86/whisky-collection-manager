@@ -48,6 +48,10 @@ Vor der Umsetzung die konkrete Zielkomponente und ihre Geschwister, Zustände un
 
 Die aktuellen Anzeigeverträge für Abfüllungsmerkmale, Tags, Glencairns und Sammlungskopf stehen im [Designsystem](DESIGNSYSTEM.md). Bei einer Änderung ausschließlich der SVG-Geometrie bleiben Farben, Tag-Stile und Layout unverändert. Bei einem Layout-Fix nicht gleichzeitig fachliche Symbolformen umgestalten.
 
+## Bearbeitungsschutz
+
+Neue Editoren mit lokalem Entwurf verwenden den gemeinsamen Bearbeitungsschutz. Standardformulare registrieren den ursprünglichen Formularzustand und den echten asynchronen Speicherhandler. Eigenständige Widgets registrieren einen Teilnehmer mit `isDirty()`, optional `pending()`, `save()` und `canSave()` sowie `discard()`. Eine Speicheraktion liefert `true` ausschließlich nach bestätigter Persistenz. Direkte und vom Dialog ausgelöste Speicherungen verwenden denselben Single-Flight-Vertrag. Modalentwürfe werden der konkreten Dialoginstanz über `registerEditor()` zugeordnet; programmatische Erfolgsschließungen bleiben von Benutzer-Dismissal getrennt. Prüfe insbesondere den vollständigen Entwurfserhalt bei Fehlern und bei verschachtelten Modals.
+
 ## Vor einem UI-Commit
 
 Vor der Umsetzung vergleichbare Funktionen in anderen Fachbereichen suchen und die vorhandene gemeinsame Komponente verwenden. Nicht allein Farben und Maße abgleichen, sondern den vollständigen Ablauf (Auslösung, Sperre, Fortschritt, Fehler, Abschluss, Fokus und mobile Bedienung). Bei Versicherungsreport und manuellem Backup dieselbe Fortschrittskomponente verwenden; die fachlichen Fortschrittswerte stammen aus dem jeweiligen Controller. Neue Varianten nur für nachweislich unterschiedliche Anforderungen einführen und als gemeinsame Variante dokumentieren. Regressionstests prüfen die Wiederverwendung und die Zustandsübergänge.

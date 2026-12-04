@@ -1,4 +1,5 @@
 import {t} from '../i18n/index.js';
+import {singleEditorSave} from './edit-guard.js';
 import {composeMarkup} from './render-plan.js';
 import {loadTemplates} from './templates.js';
 import {actionButton} from './buttons.js';
@@ -149,18 +150,32 @@ export function openTagPicker({modal, state, names, context, onSave}) {
     }
     if (Object.hasOwn(target.dataset, 'tagAdd')) {add(target.dataset.tagAdd); return;}
     if (!Object.hasOwn(target.dataset, 'tagSave')) return;
+    await mutation.save();
+  });
+  const mutation = singleEditorSave(async () => {
     if (input.value.trim()) {
       message.textContent = t('tags.chooseBeforeSave');
-      return;
+      return false;
     }
     busy = true; save.disabled = true; renderDraft();
     try {
       const result = await onSave({tags: [...selected]});
       if (result && state.modal === modalIdentity) modal.closeModal();
+      return Boolean(result);
     } finally {
       busy = false; save.disabled = false;
       if (root.isConnected) renderDraft();
     }
+  });
+  modal.registerEditor?.({
+    /**
+     * Compares assigned labels and uncommitted tag input with the original picker.
+     * @return {boolean} Whether leaving would lose input.
+     */
+    isDirty: () => JSON.stringify([...selected].sort()) !== JSON.stringify([...names].sort()) || Boolean(input.value.trim()),
+    ...mutation,
+    /** The owning modal destroys the local tag draft. */
+    discard: () => {},
   });
   renderDraft();
 }
@@ -179,14 +194,27 @@ export function openTagRename({modal, state, tag, onSave}) {
   const root = document.querySelector('[data-tag-rename]');
   const input = /** @type {HTMLInputElement} */ (root.querySelector('input'));
   const button = /** @type {HTMLButtonElement} */ (root.querySelector('[data-tag-save]'));
-  button.addEventListener('click', async () => {
+  const mutation = singleEditorSave(async () => {
     let name;
     try {name = normalizeTagName(input.value);}
-    catch {root.querySelector('[data-tag-message]').textContent = t('tags.limit'); return;}
+    catch {root.querySelector('[data-tag-message]').textContent = t('tags.limit'); return false;}
     button.disabled = true; input.disabled = true;
     try {
-      if (await onSave(name) && state.modal === modalIdentity) modal.closeModal();
+      const saved = await onSave(name);
+      if (saved && state.modal === modalIdentity) modal.closeModal();
+      return Boolean(saved);
     } finally {button.disabled = false; input.disabled = false;}
   });
+  modal.registerEditor?.({
+    /**
+     * Detects a changed name without treating focus as an edit.
+     * @return {boolean} Whether the rename draft differs.
+     */
+    isDirty: () => input.value !== input.defaultValue,
+    ...mutation,
+    /** The owning modal discards the name field. */
+    discard: () => {},
+  });
+  button.addEventListener('click', mutation.save);
   input.addEventListener('keydown', event => {if (event.key === 'Enter') {event.preventDefault(); button.click();}});
 }

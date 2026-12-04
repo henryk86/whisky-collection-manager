@@ -10,6 +10,7 @@ import {parseRoute} from './js/navigation/routes.js';
 import {createNavigation} from './js/navigation/controller.js';
 import {createThemeController} from './js/theme/controller.js';
 import {createModal} from './js/ui/modal.js';
+import {createEditGuard, formParticipant, formSnapshot} from './js/ui/edit-guard.js';
 import {createShell} from './js/ui/shell.js';
 import {toast, reportLoadFailure} from './js/ui/notifications.js';
 import {runAction} from './js/ui/action-result.js';
@@ -29,21 +30,31 @@ state.pageNumber = pageFromSearch(location.search);
 // the personal preference. Canonicalize it before the first collection render.
 if (state.page === 'home') {
   if (location.search) state.overviewMode = overviewModeFromSearch(location.search);
-  else if (state.overviewMode === 'bottles') history.replaceState({whiskyRoute: true}, '', `/?mode=bottles${location.hash}`);
+  else if (state.overviewMode === 'bottles') history.replaceState({...history.state, whiskyRoute: true}, '', `/?mode=bottles${location.hash}`);
 }
 const selectors = createSelectors(state);
 const theme = createThemeController();
+const editGuard = createEditGuard({
+  /**
+   * Opens the shared application choice dialog after modal initialization.
+   * @param {string} title Dialog heading.
+   * @param {string} message Explanation.
+   * @param {Array<{id: string, label: string, primary?: boolean}>} options Available decisions.
+   * @return {Promise<string>} Selected decision.
+   */
+  choose: (title, message, options) => modal.choose(title, message, options),
+});
 const modal = createModal({
-  state,
+  state, editGuard,
   /** Stops the active scanner and closes any file preview. */
   onClose: () => {scanner.current()?.stopScan(); filePreview.current()?.close();},
 });
 const filePreview = lazyController(async () => (await import('./js/features/file-preview.js')).createFilePreview({modal, state}));
 const photoViewer = lazyController(async () => (await import('./js/ui/photo-viewer.js')).createPhotoViewer({state, showModal: modal.showModal}));
-const navigation = createNavigation({state, render, closeModal: modal.closeModal});
+const navigation = createNavigation({state, render, closeModal: modal.closeModal, prepareLeave, needsLeave});
 const {navigate} = navigation;
 const shell = createShell({root, state, applyTheme: theme.applyTheme, renderModal: modal.renderModal});
-const viewOptions = {state, selectors, shell, navigate, refresh, ...modal};
+const viewOptions = {state, selectors, shell, navigate, refresh, editGuard, updateHistory: navigation.updateHistory, ...modal};
 const auth = createAuthController({root, state, render, refresh,
   /** Clears every private resource across the authentication boundary. */
   resetResources: resetSession,
@@ -55,7 +66,7 @@ const auth = createAuthController({root, state, render, refresh,
 
 const home = lazyController(async () => (await import('./js/views/home.js')).createHomeView(viewOptions));
 const detail = lazyController(async () => (await import('./js/views/detail.js')).createDetailView({...viewOptions, action}));
-const tastings = lazyController(async () => (await import('./js/views/tastings.js')).createTastingsView(viewOptions));
+const tastings = lazyController(async () => (await import('./js/views/tastings.js')).createTastingsView({...viewOptions, root}));
 const settingsView = lazyController(async () => {
   const [{createSettingsView}] = await Promise.all([import('./js/views/settings.js'), settings.load(), backup.load()]);
   const view = createSettingsView(state, auth);
@@ -94,7 +105,7 @@ const editors = lazyController(async () => {
     import('./js/features/editor-controller.js'), import('./js/features/forms/bottling.js'), import('./js/features/forms/bottle.js'),
   ]);
   return createEditors({
-    state, selectors, ...modal, navigate, action,
+    state, selectors, ...modal, navigate, action, editGuard,
     bottlingForm: createBottlingForm({state, selectors}),
     bottleForm: createBottleForm({state, selectors}),
     /**
@@ -108,7 +119,7 @@ const editors = lazyController(async () => {
 });
 const externalImport = lazyController(async () => {
   const [{createExternalImport}, controller] = await Promise.all([import('./js/features/import/controller.js'), editors.load()]);
-  return createExternalImport({state, navigate, ...modal, action, ...controller});
+  return createExternalImport({state, navigate, ...modal, action, ...controller, prepareLeave, needsLeave});
 });
 
 const resources = createResourceManager({state, navigate,
@@ -149,11 +160,69 @@ function showFailure(error) {
 
 /** Closes suspended private dialogs and drops all resource snapshots on session transitions. */
 function resetSession() {
+  tastings.current()?.resetEditor();
   routes.cancelPending();
   if (state.modal) modal.closeModal(true);
   backup.current()?.lock(false);
   resources.reset();
   document.querySelector('.toast')?.remove();
+}
+
+/**
+ * Settings forms retain their original revision until they are explicitly
+ * saved or discarded. Read the default controls, not transient input events.
+ * @return {import('./js/ui/edit-guard.js').EditParticipant[]} Current page editors.
+ */
+function pageEditors() {
+  const tasting = tastings.current()?.activeEditor();
+  if (tasting) return [tasting];
+  if (state.page !== 'settings') return [];
+  return [...document.querySelectorAll('#collection-settings-form, #photo-automation-form')].map(element => {
+    const form = /** @type {HTMLFormElement} */ (element);
+    const original = /** @type {HTMLFormElement} */ (form.cloneNode(true));
+    original.reset();
+    const participant = formParticipant(form, formSnapshot(original), f => modal.runFormSave(f, true), () => modal.pendingFormSave(form));
+    return {...participant,
+      /**
+       * Uses the settings editor's retained baseline only during local editing.
+       * @return {boolean} Whether the settings form differs from that baseline.
+       */
+      isDirty: () => form.dataset.editDirty === 'true' && participant.isDirty(),
+      /** Resets local controls and releases the retained edit revision. */
+      discard: () => {form.reset(); delete form.dataset.editDirty;}};
+  });
+}
+
+/**
+ * Detects unsaved or still-persisting editors before route traversal.
+ * @return {boolean} Whether navigation requires authorization.
+ */
+function needsLeave() {
+  return editGuard.isLeaving() || modal.hasUnsavedEdits() || pageEditors().some(editor => editor.pending?.() || editor.isDirty());
+}
+
+/**
+ * Resolves every current edit before committing the route. Modal parents are
+ * restored before their save handlers run; page drafts are checked afterward.
+ * @return {boolean|Promise<boolean>} True if navigation may proceed.
+ */
+function prepareLeave() {
+  if (editGuard.isLeaving()) return false;
+  /**
+   * Checks page editors in order, preserving synchronous clean navigation.
+   * @param {import('./js/ui/edit-guard.js').EditParticipant[]} editors Active participants.
+   * @return {boolean|Promise<boolean>} Permission to leave all editors.
+   */
+  function leavePages(editors) {
+    if (!editors.length) {tastings.current()?.resetEditor(); return true;}
+    const [editor, ...rest] = editors;
+    const permission = editGuard.authorize(editor);
+    if (typeof permission === 'boolean') return permission && leavePages(rest);
+    return permission.then(ok => ok ? leavePages(rest) : false);
+  }
+  const permission = modal.dismissForNavigation();
+  if (typeof permission === 'boolean') return permission && leavePages(pageEditors());
+  return permission.then(ok => ok ? leavePages(pageEditors()) : false);
 }
 
 /**
@@ -193,6 +262,11 @@ async function consumeExtensionImport() {
 }
 
 navigation.listen();
+window.addEventListener('beforeunload', event => {
+  if (!needsLeave()) return;
+  event.preventDefault();
+  event.returnValue = '';
+});
 bindEvents(root, {
   state, render, action, navigate, actionLoader,
   editors: editors.methods, settings: settings.methods, backup: backup.methods,

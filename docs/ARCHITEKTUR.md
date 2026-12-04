@@ -62,6 +62,10 @@ Benutzeraktion → delegierte Events/UI-Zustand → `public/js/api.js` → HTTP-
 
 Die zentrale Modal-Verwaltung kontrolliert verschachtelte Dialoge, Fokus, Escape und die Hintergrund-Scrollposition. Fachansichten erhalten ihre jeweiligen Daten und Dialogaktionen, nicht eine zweite globale Modalverwaltung. Datenabhängige Lageransichten (Möbel- und Mehrfachverwaltung, Fachinhalt, Flaschenvorschau) registrieren eine aktuelle Renderprojektion anhand ihrer ursprünglichen IDs. Beim Ressourcen-Refresh und beim Wiederherstellen eines übergeordneten Dialogs wird diese Projektion per DOM-Abgleich aktualisiert. Eingabeformulare bleiben dagegen unverändert im Modal-Stack erhalten.
 
+### Lokale Bearbeitungsentwürfe
+
+Der gemeinsame Bearbeitungsschutz (`public/js/ui/edit-guard.js`) koordiniert das Verlassen lokaler Entwürfe. Der jeweilige Controller besitzt die fachliche Validierung, den Originalzustand und die Persistenz. Er meldet Änderung, laufende Speicherung, eine mögliche Speicheraktion und Verwerfen an den Schutzmechanismus. Modalteilnehmer sind an die konkrete Dialoginstanz gebunden; verschachtelte Dialoge behalten ihre ursprünglichen DOM-Knoten einschließlich Dateieingaben. Die Navigation führt einen gewünschten Routenwechsel erst nach Freigabe aus. Interne History-Einträge besitzen einen Index, damit ein abgelehnter Browser-Zurück-/Vorwärts-Wechsel ohne zusätzlichen History-Eintrag zurückgenommen werden kann. `beforeunload` verwendet die native Browserwarnung, wenn ein Entwurf geändert oder eine Speicherung aktiv ist; sie garantiert insbesondere auf Mobilgeräten keine Wiederherstellung nach Prozessabbruch.
+
 ## Externe UI-Templates
 
 HTML und SVG werden ausschließlich unter `public/templates/` gepflegt,
