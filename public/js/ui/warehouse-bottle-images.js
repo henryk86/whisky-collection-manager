@@ -4,6 +4,8 @@ import {normalizeWarehouseRenderPreferences} from '../domain/warehouse-render-pr
 // Bound requests and GPU memory independently of collection size. Room-card
 // previews never request textures; the interactive scene loads them progressively.
 const MAX_PENDING = 2;
+// Match the alpha cutoff used by the billboard material.
+const BOTTLE_ALPHA_TEST = 0.45;
 // Conservative upper bound for RGBA textures including mipmaps, even in unlimited mode.
 const MAX_TEXTURE_BYTES = 128 * 1024 * 1024;
 
@@ -24,11 +26,11 @@ export function warehouseBottleGeometry(THREE, size) {
 }
 
 /**
- * Shrinks the decoded thumbnail before upload, preserving alpha and aspect ratio.
+ * Removes transparent margins from a bounded texture without changing the source photo.
  * @param {*} texture Texture returned by the local image loader.
  * @param {boolean} requireAlpha Whether the image must prove that it has a transparent background.
  * @param {number} side Maximum texture edge in pixels.
- * @return {?number} Image aspect ratio, or null if the image cannot be used.
+ * @return {?number} Visible image aspect ratio, or null if the image cannot be used.
  */
 function prepareTexture(texture, requireAlpha, side) {
   const image = texture.image;
@@ -36,24 +38,41 @@ function prepareTexture(texture, requireAlpha, side) {
   const height = Number(image?.naturalHeight || image?.height);
   if (!(width > 0 && height > 0)) return null;
   const scale = Math.min(1, side / Math.max(width, height));
-  if (scale < 1 || requireAlpha) {
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(width * scale));
-    canvas.height = Math.max(1, Math.round(height * scale));
-    const context = canvas.getContext('2d');
-    if (!context) return null;
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    if (requireAlpha) {
-      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-      // Reject opaque rectangular photos and insignificant isolated alpha pixels.
-      let transparent = 0;
-      for (let i = 3; i < pixels.length; i += 4) if (pixels[i] < 128) transparent++;
-      if (transparent < canvas.width * canvas.height * 0.01) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+  let left = canvas.width, top = canvas.height, right = -1, bottom = -1, transparent = 0;
+  for (let y = 0; y < canvas.height; y++) {
+    for (let x = 0; x < canvas.width; x++) {
+      const alpha = pixels[(y * canvas.width + x) * 4 + 3];
+      if (alpha < 128) transparent++;
+      if (alpha < BOTTLE_ALPHA_TEST * 255) continue;
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = Math.max(bottom, y);
     }
-    texture.image = canvas;
-    texture.needsUpdate = true;
   }
-  return width / height;
+  if (right < left || bottom < top || (requireAlpha && transparent < canvas.width * canvas.height * 0.01)) return null;
+  const cropWidth = right - left + 1;
+  const cropHeight = bottom - top + 1;
+  if (cropWidth !== canvas.width || cropHeight !== canvas.height) {
+    const cropped = document.createElement('canvas');
+    cropped.width = cropWidth;
+    cropped.height = cropHeight;
+    const cropContext = cropped.getContext('2d');
+    if (!cropContext) return null;
+    cropContext.drawImage(canvas, left, top, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
+    texture.image = cropped;
+  } else {
+    texture.image = canvas;
+  }
+  texture.needsUpdate = true;
+  return cropWidth / cropHeight;
 }
 
 /**
@@ -214,13 +233,13 @@ export function createWarehouseBottleImages(THREE, preferences) {
     const {mesh, part} = entry;
     if (pictured.get(mesh)?.key === key) return;
     if (pictured.has(mesh)) restore(entry);
-    // Keep the full illustrative height. Only images wider than their slot
-    // are compressed horizontally, rather than reducing the height or capacity.
-    const height = part.size[1];
-    const width = Math.min(part.size[0], height * resource.aspect);
+    // Fit the visible silhouette uniformly into the slot. Neither axis may
+    // stretch independently, and transparent margins do not consume space.
+    const height = Math.min(part.size[1], part.size[0] / resource.aspect);
+    const width = height * resource.aspect;
     mesh.geometry = new THREE.PlaneGeometry(width, height);
     mesh.material = resource.material;
-    mesh.position.y = part.center[1];
+    mesh.position.y = part.center[1] - (part.size[1] - height) / 2;
     pictured.set(mesh, {key, side: resource.side});
   }
 
@@ -256,7 +275,7 @@ export function createWarehouseBottleImages(THREE, preferences) {
       const aspect = prepareTexture(texture, candidate.requireAlpha, resource.side);
       if (!aspect) return;
       texture.colorSpace = THREE.SRGBColorSpace;
-      resource.material = new THREE.MeshBasicMaterial({map: texture, alphaTest: 0.45, side: THREE.DoubleSide, depthWrite: true});
+      resource.material = new THREE.MeshBasicMaterial({map: texture, alphaTest: BOTTLE_ALPHA_TEST, side: THREE.DoubleSide, depthWrite: true});
       resource.texture = texture;
       resource.aspect = aspect;
       texture = null;

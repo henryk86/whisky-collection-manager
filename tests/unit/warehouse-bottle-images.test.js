@@ -8,6 +8,35 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 
 const part = (path = null) => ({center: [1, 0.3, 1], size: [0.12, 0.26, 0.12], cutoutPhotoPath: path});
 
+// Minimal canvas double with real alpha coordinates and crop/resize mapping.
+const originalDocument = globalThis.document;
+test.beforeEach(() => {
+  globalThis.document = {
+    createElement() {
+      const canvas = {width: 0, height: 0, alphaAt: () => 0};
+      canvas.getContext = () => ({
+        drawImage(source, ...args) {
+          const [sx, sy, sw, sh, dx, dy, dw, dh] = args.length === 4 ? [0, 0, source.width, source.height, ...args] : args;
+          canvas.alphaAt = (x, y) => x < dx || y < dy || x >= dx + dw || y >= dy + dh ? 0 :
+            (source.alphaAt?.(Math.floor(sx + (x - dx + 0.5) * sw / dw), Math.floor(sy + (y - dy + 0.5) * sh / dh)) ?? 255);
+        },
+        getImageData(x, y, width, height) {
+          const data = new Uint8ClampedArray(width * height * 4);
+          for (let row = 0; row < height; row++) for (let col = 0; col < width; col++) {
+            data[(row * width + col) * 4 + 3] = canvas.alphaAt(x + col, y + row);
+          }
+          return {data};
+        },
+      });
+      return canvas;
+    },
+  };
+});
+test.afterEach(() => {
+  if (originalDocument === undefined) delete globalThis.document;
+  else globalThis.document = originalDocument;
+});
+
 function fixture() {
   const requests = [];
   class Geometry {
@@ -26,7 +55,7 @@ function fixture() {
   };
   const mesh = (visible = true) => ({geometry: new Geometry(), material: {}, position: {y: 0.3}, rotation: {}, visible});
 
-  const texture = (width = 120, height = 240) => ({image: {width, height}, disposed: 0, dispose() {this.disposed++;}});
+  const texture = (width = 120, height = 240, alphaAt = () => 255) => ({image: {width, height, alphaAt}, disposed: 0, dispose() {this.disposed++;}});
   return {THREE, requests, mesh, texture};
 }
 
@@ -142,7 +171,8 @@ test('a dense photo-filled shelf keeps all twelve bottles at full height with to
     assert.ok(Math.abs(Math.hypot(parts[0].center[0] - parts[1].center[0], parts[0].center[2] - parts[1].center[2]) - 0.1) < 1e-9);
     model.loadVisible(() => {});
     assert.equal(requests.length, 1);
-    requests[0].resolve(texture(120, 240));
+    // A square source with a tall, narrow silhouette and generous margins.
+    requests[0].resolve(texture(240, 240, (x, y) => x >= 70 && x < 150 && y >= 12 && y < 220 ? 255 : 0));
     await tick();
     for (const [i, picture] of pictures.entries()) {
       assert.deepEqual(picture.geometry.args, [0.1, 0.26]);
@@ -162,6 +192,80 @@ test('narrow cutouts retain their aspect ratio at full height', async () => {
   await tick();
   assert.deepEqual(picture.geometry.args, [0.065, 0.26]);
   assert.equal(picture.position.y, 0.3);
+  model.dispose();
+});
+
+test('transparent margins are cropped without changing the visible aspect, base or source', async () => {
+  const {THREE, requests, mesh, texture} = fixture();
+  const model = createWarehouseBottleImages(THREE);
+  const padded = mesh(), tight = mesh();
+  model.register(padded, part('images/a/padded.png'));
+  model.register(tight, part('images/a/tight.png'));
+  model.loadVisible(() => {});
+  const image = texture(240, 240, (x, y) => x >= 48 && x < 108 && y >= 24 && y < 224 ? 255 : 10);
+  const source = image.image;
+  requests[0].resolve(image);
+  requests[1].resolve(texture(60, 200));
+  await tick();
+  assert.deepEqual([image.image.width, image.image.height], [60, 200]);
+  assert.notEqual(image.image, source);
+  assert.deepEqual([source.width, source.height], [240, 240]);
+  assert.deepEqual(padded.geometry.args, tight.geometry.args);
+  assert.deepEqual(padded.geometry.args, [0.078, 0.26]);
+  assert.equal(padded.position.y, 0.3);
+  model.dispose();
+});
+
+test('wide silhouettes scale proportionally and remain grounded, empty textures fall back', async () => {
+  const {THREE, requests, mesh, texture} = fixture();
+  const model = createWarehouseBottleImages(THREE);
+  const wide = mesh(), empty = mesh();
+  model.register(wide, part('images/a/wide.png'));
+  model.register(empty, part('images/a/empty.png'));
+  model.loadVisible(() => {});
+  requests[0].resolve(texture(240, 240, (x, y) => x >= 24 && x < 144 && y >= 20 && y < 220 ? 255 : 0));
+  const blank = texture(240, 240, () => 0);
+  requests[1].resolve(blank);
+  await tick();
+  const [width, height] = wide.geometry.args;
+  assert.ok(Math.abs(width - 0.12) < 1e-9);
+  assert.ok(Math.abs(height - 0.2) < 1e-9);
+  assert.ok(Math.abs(width / height - 0.6) < 1e-9);
+  assert.ok(Math.abs(wide.position.y - height / 2 - (0.3 - 0.13)) < 1e-9);
+  assert.equal(model.hasImage(empty), false);
+  assert.equal(blank.disposed, 1);
+  model.dispose();
+});
+
+test('short shelf scales a padded bottle proportionally and keeps its base on the board', async () => {
+  const warehouse = {bottles: [{id: 'b', cutoutPhotoPath: 'images/a/cutout.png'}], assignments: {b: 's'}};
+  const {THREE, requests, mesh, texture} = fixture();
+  const model = createWarehouseBottleImages(THREE);
+  const slots = [0.5, 0.18].map(itemHeight => {
+    const furniture = {id: 'f', type: 'regal', x: 1, y: 1, width: 0.65, depth: 0.33, itemHeight,
+      shelves: [{id: 's', capacity: 1}]};
+    const room = {width: 4, height: 4, furniture: [furniture]};
+    return warehouse3DGeometry(room, warehouse, null, 10).objects[0].parts.find(p => p.role === 'bottle');
+  });
+  const pictures = slots.map(slot => {
+    const picture = mesh();
+    model.register(picture, slot);
+    return picture;
+  });
+  model.loadVisible(() => {});
+  requests[0].resolve(texture(240, 240, (x, y) => x >= 60 && x < 120 && y >= 20 && y < 220 ? 255 : 0));
+  await tick();
+  const [normal, short] = pictures.map(picture => picture.geometry.args);
+  assert.equal(normal[1], 0.26);
+  assert.ok(short[1] < normal[1]);
+  assert.equal(short[1], slots[1].size[1]);
+  assert.ok(Math.abs(short[0] / short[1] - normal[0] / normal[1]) < 1e-9);
+  for (const [i, picture] of pictures.entries()) {
+    const slot = slots[i];
+    const bottom = slot.center[1] - slot.size[1] / 2;
+    assert.ok(Math.abs(picture.position.y - picture.geometry.args[1] / 2 - bottom) < 1e-9);
+    assert.ok(picture.position.y + picture.geometry.args[1] / 2 <= bottom + slot.size[1] + 1e-9);
+  }
   model.dispose();
 });
 
@@ -213,8 +317,8 @@ test('cutouts load progressively, reuse textures, preserve height and base, and 
   assert.equal(first.material.args[0].map, image);
   assert.ok(first.material.args[0].alphaTest > 0);
   assert.equal(image.colorSpace, 'srgb');
-  assert.deepEqual(first.geometry.args, [0.12, 0.26]);
-  assert.ok(Math.abs(first.position.y - 0.3) < 1e-8);
+  assert.deepEqual(first.geometry.args, [0.12, 0.24]);
+  assert.ok(Math.abs(first.position.y - 0.29) < 1e-8);
   assert.equal(missing.geometry, missingGeo);
   assert.equal(model.hasImage(missing), false);
   assert.equal(model.hasImage(first), true);
@@ -260,22 +364,6 @@ test('texture queue bounds the number of unique requests and pending loads', asy
 test('missing cutouts fall through to transparent images but opaque photos stay as geometry', async () => {
   const {THREE, requests, mesh, texture} = fixture();
   const model = createWarehouseBottleImages(THREE);
-  const originalDocument = globalThis.document;
-  globalThis.document = {
-    createElement() {
-      let image;
-      return {width: 0, height: 0, getContext() {
-        return {
-          drawImage(source) {image = source;},
-          getImageData(_x, _y, width, height) {
-            const data = new Uint8ClampedArray(width * height * 4).fill(255);
-            if (image.transparent) for (let i = 3; i < data.length / 2; i += 4) data[i] = 0;
-            return {data};
-          },
-        };
-      }};
-    },
-  };
   try {
     const first = mesh(), second = mesh();
     const missing = {path: 'images/a/missing.png', requireAlpha: false};
@@ -292,16 +380,13 @@ test('missing cutouts fall through to transparent images but opaque photos stay 
     assert.equal(opaqueTexture.disposed, 1);
     assert.equal(requests.length, 3);
     assert.equal(requests[2].url, '/images/a/transparent.png?variant=thumb');
-    const cutout = texture();
-    cutout.image.transparent = true;
+    const cutout = texture(120, 240, (x, y) => y < 120 ? 0 : 255);
     requests[2].resolve(cutout);
     await tick();
     assert.equal(model.hasImage(first), true);
     assert.equal(model.hasImage(second), false);
   } finally {
     model.dispose();
-    if (originalDocument === undefined) delete globalThis.document;
-    else globalThis.document = originalDocument;
   }
 });
 
@@ -394,8 +479,6 @@ test('LOD follows projected size, keeps resolution across small movements, and r
   const model = createWarehouseBottleImages(THREE, {limit: 24, side: 1024});
   const bottle = mesh();
   model.register(bottle, part('images/a/cutout.png'));
-  const originalDocument = globalThis.document;
-  globalThis.document = {createElement: () => ({width: 0, height: 0, getContext: () => ({drawImage() {}})})};
   try {
     model.loadVisible(() => {}, () => ({score: 1, pixels: 60}));
     const small = texture(120, 240);
@@ -417,8 +500,6 @@ test('LOD follows projected size, keeps resolution across small movements, and r
     assert.equal(requests.length, 2);
   } finally {
     model.dispose();
-    if (originalDocument === undefined) delete globalThis.document;
-    else globalThis.document = originalDocument;
   }
 });
 
