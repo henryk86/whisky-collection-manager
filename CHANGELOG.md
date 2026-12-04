@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.24.0 - 2026-12-04
+
+- fix: use standard control height for tasting delete buttons
+- fix: isolate visual scenarios and validate guarded modal dismissal
+- fix: tune automatic photo correction for brighter and more contrast-rich images
+- fix: localize distillery search result count
+- fix: guard flight modal initialization and verify conflict cancellation
+- fix: persist rendering preferences immediately and test guarded cancellation
+- fix: reject negative values in numeric collection fields
+- fix: correct export assertions and defer insurance resources
+- feat: protect unsaved edits and explicitly save tastings
+- feat: separate personal collection preferences from saved views
+- feat(exports): replace legacy JSON transfer with CSV, XLSX and insurance exports
+- fix(ui): unify checkbox focus indicators and modal accent styling
+- fix(backup): reuse shared operation progress modal during backup restoration
+- fix(backup): add linebreak
+- fix(backup): reuse shared export progress modal and enforce consistent UX guidelines
+- feat(backup): support ZIP64 archives, resumable downloads and byte-based progress tracking
+- fix(backup): stream native downloads and recover from interrupted transfers
+
 ## 1.23.0 - 2026-12-03
 
 - fix(test): correct subprocess imports in development backup tests
