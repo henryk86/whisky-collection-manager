@@ -18,7 +18,7 @@ const renderTemplate = await loadTemplates('backups/controller.html');
  * @param {!Object} options Optional configuration for the operation.
  * @return {!Object} Backup settings, job, password and restore operations.
  */
-export function createBackupController({state, render, showModal, closeModal}) {
+export function createBackupController({state, render, showModal, closeModal, registerForm}) {
   let token = '';
   let restorePassword = '';
   let restoreRequestActive = false;
@@ -119,7 +119,11 @@ export function createBackupController({state, render, showModal, closeModal}) {
       profileForm(profile, state.backupDashboard?.remotes || [], state.backupDashboard?.targets || []),
       true
     );
-    toggleFields(document.querySelector('#backup-profile-form'));
+    const form = /** @type {HTMLFormElement|null} */ (document.querySelector('#backup-profile-form'));
+    toggleFields(form);
+    // Provider-specific controls are part of initialization, not a user edit.
+    // Capture the baseline only after their disabled states are correct.
+    if (form) registerForm?.(form);
   }
 
   /**

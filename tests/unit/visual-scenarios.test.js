@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {scenarios, captureMatrix, captureIds} from '../../scripts/visual-scenarios.js';
+import {scenarios, captureMatrix, captureIds, expectsGuardedDismissal} from '../../scripts/visual-scenarios.js';
 
 test('visual catalog has unique screenshot IDs and bounded capture matrices', () => {
   assert.equal(new Set(scenarios.map(scenario => scenario.name)).size, scenarios.length);
@@ -58,4 +58,17 @@ test('all debug panels have both themes and only an independently absent base fe
   assert.equal(expected.length, 18);
   assert.deepEqual(captureIds(true).filter(id => !captureIds(true, ['debug-toolbar']).includes(id)), expected);
   assert.deepEqual(captureIds(false, ['debug-toolbar']), captureIds(false));
+});
+
+
+test('dirty visual scenarios require explicit discard on the candidate and guarded base', () => {
+  const dirty = scenarios.filter(scenario => scenario.guardedDismissal).map(scenario => scenario.name);
+  assert.deepEqual(dirty, ['modal-extension-preview', 'modal-flight-expanded', 'modal-flight-help']);
+  for (const scenario of scenarios) {
+    const expected = dirty.includes(scenario.name);
+    assert.equal(expectsGuardedDismissal(scenario, false, true), expected, scenario.name);
+    assert.equal(expectsGuardedDismissal(scenario, false, false), expected, scenario.name);
+    assert.equal(expectsGuardedDismissal(scenario, true, true), expected, scenario.name);
+    assert.equal(expectsGuardedDismissal(scenario, true, false), false, scenario.name);
+  }
 });

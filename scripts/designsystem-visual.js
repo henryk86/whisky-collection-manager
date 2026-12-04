@@ -19,7 +19,7 @@ import {startTestServer, requestJson} from '../tests/helpers/server.js';
 import {assertModalBackdrop, comparePNG} from './visual-png.js';
 import {assessCapture, browserWarning, pixelMode} from './visual-policy.js';
 import {supportsAuthRoleChange} from './visual-capture-pair.js';
-import {scenariosForSide, captureMatrix, captureIds} from './visual-scenarios.js';
+import {scenariosForSide, captureMatrix, captureIds, expectsGuardedDismissal} from './visual-scenarios.js';
 
 // The shared capture harness runs with the target application's checkout as cwd.
 const ROOT = process.cwd();
@@ -60,6 +60,8 @@ let socket;
 /** @type {{base: string, initialPassword: string, stop: () => Promise<void>}|undefined} */
 let server;
 let browserVersion;
+let debuggingOrigin;
+let captureTargetId;
 let seq = 0;
 const pending = new Map();
 const problems = [];
@@ -112,7 +114,7 @@ const debugFixture = {
 async function startDebugVisualServer() {
   sessionCookie = '';
   connectionFailure = false;
-  await command('Fetch.disable');
+  await closeCaptureTarget();
   await server.stop();
   server = await startTestServer({liveAssets: true, debugToolbar: true});
   const response = await fetch(`${server.base}/__wcm_debug/info`);
@@ -122,16 +124,17 @@ async function startDebugVisualServer() {
   } else {
     if (!response.ok || (await response.json()).mode !== 'development') throw new Error('Debug toolbar capability probe failed');
   }
-  await command('Fetch.enable', {patterns: [{urlPattern: `${server.base}/*`}, {urlPattern: 'https://tile.openstreetmap.org/*'}]});
 }
 
 /**
  * Sends a Chrome DevTools Protocol request and rejects it if no response arrives within 25 seconds.
  * @param {string} method DevTools method name.
  * @param {Object=} params Protocol method arguments.
+ * @param {WebSocket=} connection Owning target connection, retained by request interceptors.
  * @return {Promise<*>} Protocol response result, or rejection on timeout or protocol failure.
  */
-function command(method, params = {}) {
+function command(method, params = {}, connection = socket) {
+  if (connection?.readyState !== WebSocket.OPEN) return Promise.reject(new Error(`${method}: capture target disconnected`));
   const id = ++seq;
   return new Promise((resolve, reject) => {
     const timer = setTimeout(
@@ -141,6 +144,7 @@ function command(method, params = {}) {
     pending.set(
       id,
       {
+        connection,
         /**
          * Settles a pending browser protocol command and cancels its response timeout.
          *
@@ -154,7 +158,8 @@ function command(method, params = {}) {
         reject: e => {clearTimeout(timer); reject(e);},
       }
     );
-    socket.send(JSON.stringify({id, method, params}));
+    try {connection.send(JSON.stringify({id, method, params}));}
+    catch (error) {pending.delete(id); clearTimeout(timer); reject(error);}
   });
 }
 
@@ -185,20 +190,23 @@ async function until(expression, label, tries = 80) {
 }
 
 /**
- * Requests intercept data from the configured remote endpoint.
- *
- * @param {!Object} options Options controlling the operation.
- * @return {!Promise<*>} Completion of handling the intercepted browser request.
+ * Forwards an intercepted request for its owning capture page. Late responses
+ * from a disposed page must never be sent to a different target.
+ * @param {{requestId: string, request: {url: string, method: string, headers: Record<string, string>, postData?: string}}} options Paused request.
+ * @param {WebSocket} connection Owning protocol connection.
+ * @param {string} cookie Fixture session for this page.
+ * @param {boolean} failConnection Whether the scenario simulates an unavailable API.
+ * @return {Promise<void>} Completion of handling the intercepted browser request.
  */
-async function intercept({requestId, request}) {
+async function intercept({requestId, request}, connection, cookie, failConnection) {
   try {
     if (new URL(request.url).hostname === 'tile.openstreetmap.org') {
       await command('Fetch.fulfillRequest', {requestId, responseCode: 200,
-        responseHeaders: [{name: 'Content-Type', value: 'image/svg+xml'}], body: mapTile});
+        responseHeaders: [{name: 'Content-Type', value: 'image/svg+xml'}], body: mapTile}, connection);
       return;
     }
-    if (connectionFailure && new URL(request.url).pathname === '/api/auth/session') {
-      await command('Fetch.failRequest', {requestId, errorReason: 'ConnectionRefused'});
+    if (failConnection && new URL(request.url).pathname === '/api/auth/session') {
+      await command('Fetch.failRequest', {requestId, errorReason: 'ConnectionRefused'}, connection);
       return;
     }
     if (request.method === 'OPTIONS') {
@@ -206,12 +214,12 @@ async function intercept({requestId, request}) {
         {name: 'Access-Control-Allow-Origin', value: '*'},
         {name: 'Access-Control-Allow-Methods', value: 'GET, POST, PUT, PATCH, DELETE, OPTIONS'},
         {name: 'Access-Control-Allow-Headers', value: 'Content-Type, If-Match, X-Backup-Admin-Token, X-WCM-State-Delta'},
-      ]});
+      ]}, connection);
       return;
     }
     const forwarded = Object.fromEntries(Object.entries(request.headers).filter(([name]) =>
       ['content-type', 'if-match', 'x-backup-admin-token', 'x-wcm-state-delta'].includes(name.toLowerCase())));
-    if (sessionCookie) forwarded.Cookie = sessionCookie;
+    if (cookie) forwarded.Cookie = cookie;
     const response = await fetch(request.url, {
       method: request.method,
       headers: forwarded,
@@ -232,11 +240,12 @@ async function intercept({requestId, request}) {
         responseCode: response.status,
         responseHeaders: headers,
         body: contents.toString('base64'),
-      }
+      }, connection
     );
   } catch (error) {
+    if (connection.readyState !== WebSocket.OPEN || connection !== socket) return;
     console.error('CDP intercepted request:', error.message);
-    await command('Fetch.failRequest', {requestId, errorReason: 'Failed'}).catch(() => {});
+    await command('Fetch.failRequest', {requestId, errorReason: 'Failed'}, connection).catch(() => {});
   }
 }
 
@@ -275,6 +284,7 @@ async function boot() {
     '--remote-debugging-port=0',
     'about:blank',
   ], {stdio: ['ignore', 'ignore', 'pipe']});
+  browser.stderr.resume();
   let port;
   for (let i = 0; i < 100; i++) {
     const file = path.join(scratch, 'DevToolsActivePort');
@@ -285,28 +295,82 @@ async function boot() {
     await pause(100);
   }
   if (!port) throw new Error('Chromium did not expose its debugging port');
-  const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  const target = pages.find(p => p.type === 'page');
-  socket = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => {
-    socket.onopen = resolve; socket.onerror = reject;
+  debuggingOrigin = `http://127.0.0.1:${port}`;
+  browserVersion = (await (await fetch(`${debuggingOrigin}/json/version`)).json()).Browser;
+}
+
+/**
+ * Disposes of a fixture tab without navigating its potentially dirty document.
+ * Chromium's initial blank tab stays open. This is test teardown, not a way
+ * to pass an interaction check: failures have already been recorded.
+ * @return {Promise<void>} Completion of target disposal.
+ */
+async function closeCaptureTarget() {
+  const id = captureTargetId;
+  if (!id) return;
+  const connection = socket;
+  captureTargetId = undefined;
+  socket = undefined;
+  connection?.close();
+  const response = await fetch(`${debuggingOrigin}/json/close/${id}`, {signal: AbortSignal.timeout(10000)});
+  if (!response.ok) throw new Error(`Could not dispose of capture target: HTTP ${response.status}`);
+}
+
+/**
+ * Starts a fresh tab for each scenario, with its own protocol and interception
+ * state. An editor or failed interaction cannot block subsequent captures
+ * via the previous document's native beforeunload handler.
+ * @param {string} url Initial blank document URL with the scenario route.
+ * @param {string} name Scenario identifier for protocol diagnostics.
+ * @return {Promise<void>} Fresh capture tab readiness.
+ */
+async function openCaptureTarget(url, name) {
+  await closeCaptureTarget();
+  const response = await fetch(`${debuggingOrigin}/json/new?${encodeURIComponent(url)}`, {
+    method: 'PUT', signal: AbortSignal.timeout(10000),
   });
-  socket.onmessage = event => {
+  if (!response.ok) throw new Error(`Could not create capture target: HTTP ${response.status}`);
+  const target = await response.json();
+  captureTargetId = target.id;
+  const connection = new WebSocket(target.webSocketDebuggerUrl);
+  socket = connection;
+  const cookie = sessionCookie;
+  const failConnection = connectionFailure;
+  connection.onclose = () => {
+    for (const [id, waiter] of pending) {
+      if (waiter.connection !== connection) continue;
+      pending.delete(id);
+      waiter.reject(new Error(`${name}: capture target disconnected`));
+    }
+  };
+  await new Promise((resolve, reject) => {
+    connection.onopen = resolve; connection.onerror = reject;
+  });
+  connection.onmessage = event => {
+    if (connection !== socket) return;
     const item = JSON.parse(event.data);
     if (item.method === 'Fetch.requestPaused') {
-      intercept(item.params).catch(console.error); return;
+      intercept(item.params, connection, cookie, failConnection).catch(console.error); return;
     }
-    if (item.id && pending.has(item.id)) {
-      const waiter = pending.get(item.id); pending.delete(item.id);
+    if (item.method === 'Page.javascriptDialogOpening') {
+      // A native dialog during the actual scenario is a blocking failure.
+      // Dismiss it only to let the runner report the failure and move on.
+      problems.push(`${name}: unexpected native ${item.params.type} dialog`);
+      void command('Page.handleJavaScriptDialog', {accept: false}, connection).catch(console.error);
+      return;
+    }
+    const waiter = pending.get(item.id);
+    if (waiter?.connection === connection) {
+      pending.delete(item.id);
       item.error ? waiter.reject(new Error(item.error.message)) : waiter.resolve(item.result);
     }
   };
-  browserVersion = (await command('Browser.getVersion')).product;
   await command('Page.enable');
   await command('Runtime.enable');
   await command('Emulation.setTimezoneOverride', {timezoneId: 'Europe/Berlin'});
   await command('Emulation.setLocaleOverride', {locale: 'de-DE'});
   await command('Fetch.enable', {patterns: [{urlPattern: `${server.base}/*`}, {urlPattern: 'https://tile.openstreetmap.org/*'}]});
+  await until(`location.href === ${JSON.stringify(url)} && document.readyState === 'complete'`, 'fresh capture document');
 }
 
 /**
@@ -327,10 +391,10 @@ function visibleElement(selector) {
  * @return {Promise<void>} Completion of rendering and interaction setup.
  */
 async function render(route, selector, actions = [], scenarioName = '') {
-  await command('Emulation.setDeviceMetricsOverride', {width: 1440, height: HEIGHT, deviceScaleFactor: 1, mobile: false});
   // The project DOM-only browser harness uses intercepted HTTP assets. The
   // target server still supplies the application, resources and API results.
-  await command('Page.navigate', {url: `about:blank${route === '/' ? '' : route.slice(1)}`});
+  await openCaptureTarget(`about:blank${route === '/' ? '' : route.slice(1)}`, scenarioName);
+  await command('Emulation.setDeviceMetricsOverride', {width: 1440, height: HEIGHT, deviceScaleFactor: 1, mobile: false});
   await evaluate('history.pushState = () => undefined; history.replaceState = () => undefined');
   await evaluate(`(()=>{const NativeDate=Date;const fixed=${JSON.stringify(snapshotClock)};
     globalThis.Date=class extends NativeDate{constructor(...args){super(...(args.length?args:[fixed]));}
@@ -612,11 +676,113 @@ async function key(key, code, windowsVirtualKeyCode) {
 }
 
 /**
- * Validates modal interactions for designsystem visual.
- *
- * @param {string} name Name of the item.
+ * Verifies the dirty-editor close contract through the actual choice modal.
+ * Escape must first open the guard, Escape again must preserve the identical
+ * parent DOM and values, and explicit Discard must finally close the editor.
+ * @param {string} name Scenario identifier for interaction diagnostics.
+ * @return {Promise<void>} Completion of the guarded dismissal checks.
  */
-async function checkModalInteractions(name) {
+async function checkGuardedDismissal(name) {
+  const cancel = visibleElement('#modal-root [data-act="modal-choice"][data-choice="cancel"]');
+  const discard = visibleElement('#modal-root [data-act="modal-choice"][data-choice="discard"]');
+  const snapshot = `JSON.stringify([...document.querySelectorAll('#modal-root .dialog input, #modal-root .dialog select, #modal-root .dialog textarea')].map(el => [el.name, el.value, el.checked]))`;
+  await evaluate(`globalThis.__wcmVisualGuardParent = document.querySelector('#modal-root .dialog')`);
+  const before = await evaluate(snapshot);
+  await key('Escape', 'Escape', 27);
+  await until(`(${cancel}) && (${discard})`, `${name}: unsaved changes confirmation`);
+  if (!await evaluate(`document.activeElement === (${cancel}) && Boolean(document.querySelector('main')?.closest('[inert]'))`)) {
+    throw new Error(`${name}: guard focus or background lock is incorrect`);
+  }
+  await key('Tab', 'Tab', 9);
+  if (!await evaluate(`Boolean(document.activeElement?.closest?.('#modal-root .dialog'))`)) {
+    throw new Error(`${name}: Tab escaped the unsaved changes confirmation`);
+  }
+  await key('Escape', 'Escape', 27);
+  await until(`document.querySelector('#modal-root .dialog') === globalThis.__wcmVisualGuardParent`, `${name}: restored dirty editor`);
+  if (await evaluate(snapshot) !== before) throw new Error(`${name}: cancelling the guard lost draft values`);
+  if (!await evaluate(`Boolean(document.activeElement?.closest?.('#modal-root .dialog')) && Boolean(document.querySelector('main')?.closest('[inert]'))`)) {
+    throw new Error(`${name}: cancelling the guard lost editor focus or background lock`);
+  }
+  await key('Escape', 'Escape', 27);
+  await until(discard, `${name}: second unsaved changes confirmation`);
+  await evaluate(`(${discard}).click()`);
+  await until(`!document.querySelector('#modal-root .dialog')`, `${name}: discarded editor closed`);
+  interactionChecks.push(`${name}: dirty Escape, preserved parent DOM and values on cancel, explicit discard`);
+}
+
+/**
+ * Closes an unchanged editor and rejects an unexpected dirty confirmation.
+ * @param {string} name Scenario identifier for diagnostics.
+ * @return {Promise<void>} Completion of direct Escape dismissal.
+ */
+async function checkCleanDismissal(name) {
+  await key('Escape', 'Escape', 27);
+  await until(`!document.querySelector('#modal-root .dialog') || document.querySelector('#modal-root [data-act="modal-choice"]')`, `${name}: closed clean modal`);
+  if (await evaluate(`Boolean(document.querySelector('#modal-root .dialog'))`)) {
+    throw new Error(`${name}: unexpected unsaved changes confirmation for a clean modal`);
+  }
+}
+
+/**
+ * Exercises the backup editor on the guard-enabled candidate and comparison
+ * base without changing its screenshot. The base may predate the fix for
+ * capturing its initial provider controls; the candidate must additionally
+ * prove that an unchanged and a reverted profile both close directly.
+ * @param {boolean} guardAvailable Whether the target uses the shared guard.
+ * @return {Promise<void>} Completion of clean and deliberately dirty checks.
+ */
+async function checkBackupProfileDismissal(guardAvailable) {
+  const name = 'modal-backup-profile';
+  const form = visibleElement('#backup-profile-form');
+  const trigger = visibleElement('[data-act="backup-new"]');
+  const provider = '#backup-profile-form [name="provider"]';
+  const original = await evaluate(`document.querySelector(${JSON.stringify(provider)}).value`);
+  const other = await evaluate(`[...document.querySelector(${JSON.stringify(provider)}).options].find(option => option.value !== ${JSON.stringify(original)} && !option.disabled)?.value`);
+  if (!other) throw new Error('Backup profile fixture lacks an alternative provider');
+  /**
+   * Changes the actual provider control and dispatches its native change event.
+   * @param {string} value Provider option to activate.
+   * @return {Promise<void>} Completion of provider-specific field updates.
+   */
+  async function selectProvider(value) {
+    await evaluate(`(()=>{const field=document.querySelector(${JSON.stringify(provider)});field.value=${JSON.stringify(value)};field.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    await settleCapture();
+  }
+
+  /**
+   * Reopens the new-profile editor using its visible application action.
+   * @return {Promise<void>} Restored editor readiness.
+   */
+  async function reopen() {
+    await until(trigger, 'backup profile action');
+    await evaluate(`(${trigger}).click()`);
+    await until(form, 'reopened backup profile');
+    await settleCapture();
+  }
+  if (!comparisonBase || !guardAvailable) {
+    await checkCleanDismissal(name);
+    if (!guardAvailable) return;
+    await reopen();
+  }
+  await selectProvider(other);
+  await checkGuardedDismissal(name);
+  if (!comparisonBase) {
+    await reopen();
+    await selectProvider(other);
+    await selectProvider(original);
+    await checkCleanDismissal(name);
+    interactionChecks.push(`${name}: untouched and reverted provider controls close without confirmation`);
+  }
+}
+
+/**
+ * Validates focus, Tab trapping, nested restoration and the applicable close
+ * contract for every modal scenario without bypassing the application guard.
+ * @param {{name: string, guardedDismissal?: boolean}} scenario Captured visual state.
+ * @return {Promise<void>} Completion of modal interaction checks.
+ */
+async function checkModalInteractions(scenario) {
+  const {name} = scenario;
   if (!name.startsWith('modal-')) return;
   const focus = await evaluate(`Boolean(document.activeElement?.closest?.('#modal-root .dialog'))`);
   if (!focus) throw new Error(`${name}: initial focus escaped the modal`);
@@ -624,31 +790,33 @@ async function checkModalInteractions(name) {
   await key('Tab', 'Tab', 9);
   if (!await evaluate(`Boolean(document.activeElement?.closest?.('#modal-root .dialog'))`))
     throw new Error(`${name}: Tab escaped modal focus trap`);
-  await key('Escape', 'Escape', 27);
-  if (name === 'modal-shelf-edit' || name === 'modal-warehouse-photo') {
-    await until(`document.querySelector('#modal-root .warehouse-furniture-manager')`, 'restored furniture manager');
+  const parentSelector = {
+    'modal-shelf-edit': '.warehouse-furniture-manager',
+    'modal-warehouse-photo': '.warehouse-furniture-manager',
+    'modal-furniture-bulk-edit': '.warehouse-furniture-bulk-manager',
+    'modal-new-bottling': '#new-bottle-choice-form',
+    'modal-flight-help': '[data-flight-name]',
+  }[name];
+  if (parentSelector) {
     await key('Escape', 'Escape', 27);
-  }
-  if (name === 'modal-furniture-bulk-edit') {
-    await until(`document.querySelector('#modal-root .warehouse-furniture-bulk-manager')`, 'restored bulk furniture manager');
-    await key('Escape', 'Escape', 27);
-  }
-  if (name === 'modal-new-bottling') {
-    await until(`document.querySelector('#modal-root #new-bottle-choice-form')`, 'restored bottling chooser');
-    await key('Escape', 'Escape', 27);
+    await until(visibleElement(`#modal-root ${parentSelector}`), `${name}: restored parent modal`);
   }
   if (name === 'modal-flight-help') {
-    await until(`document.querySelector('#modal-root [data-flight-name]')`, 'restored parent flight');
     const original = await evaluate(
       `(()=>{const f=document.querySelector('#modal-root .flight-plan-form');return f?.dataset.qaIdentity==='original-dom' && f.querySelector('[data-flight-name]').value==='Preserved flight' && f.querySelector('[data-flight-notes]').value==='Unsaved notes';})()`);
     if (!original) throw new Error('Nested help modal lost the original parent DOM or unsaved field values');
     interactionChecks.push('Flight help: same form DOM and unsaved values restored after Escape');
-    await key('Escape', 'Escape', 27);
   }
-  if (await evaluate(`Boolean(document.querySelector('#modal-root .dialog'))`))
-    throw new Error(`${name}: Escape did not close modal`);
-  if (await evaluate(`Boolean(document.querySelector('main')?.inert)`))
-    throw new Error(`${name}: background remained inert after Escape`);
+  const guardAvailable = existsSync(path.join(ROOT, 'public/js/ui/edit-guard.js'));
+  if (name === 'modal-backup-profile') {
+    await checkBackupProfileDismissal(!comparisonBase || guardAvailable);
+  } else if (expectsGuardedDismissal(scenario, comparisonBase, guardAvailable)) {
+    await checkGuardedDismissal(name);
+  } else {
+    await checkCleanDismissal(name);
+  }
+  if (await evaluate(`Boolean(document.querySelector('main')?.closest('[inert]') || document.querySelector('header')?.closest('[inert]'))`))
+    throw new Error(`${name}: background remained inert after dismissal`);
   interactionChecks.push(`${name}: initial focus, Tab trap, Escape and background restoration`);
   if (name === 'modal-new') {
     const before = await evaluate(
@@ -662,6 +830,7 @@ async function checkModalInteractions(name) {
         `(()=>{const r=document.querySelector('main').getBoundingClientRect();return {left:r.left,width:r.width};})()`);
       if (Math.abs(during.left - before.left) > 1 || Math.abs(during.width - before.width) > 1) throw new Error('Modal scrollbar produced a horizontal layout jump');
       await key('Escape', 'Escape', 27);
+      await until(`!document.querySelector('#modal-root .dialog')`, 'closed reopened modal');
       const after = await evaluate(`({scroll:scrollY,focus:document.activeElement.matches('header [data-act="new"]')})`);
       if (Math.abs(after.scroll - before.scroll) > 1 || !after.focus) throw new Error(`Modal cycle ${cycle} lost scroll or focus`);
     }
@@ -1059,7 +1228,7 @@ try {
       }
     }
     if (modalScenario) await command('Emulation.setDeviceMetricsOverride', {width: 1440, height: HEIGHT, deviceScaleFactor: 1, mobile: false});
-    try {await checkModalInteractions(name);} catch (error) {
+    try {await checkModalInteractions(scenario);} catch (error) {
       problems.push(`${name} interaction: ${error.message}`); console.error('FAIL', name, error.message);
     }
     console.log(`${name}: ${results.filter(r => r.id.startsWith(`${name}__`) && r.status !== 'failed').length} geometry checks passed`);
@@ -1072,7 +1241,8 @@ try {
     const missing = plannedIds().filter(id => !actual.has(id));
     if (missing.length) problems.push(`Missing planned captures: ${missing.join(', ')}`);
   }
-  socket?.close(); browser?.kill(); await server?.stop();
+  try {await closeCaptureTarget();} catch (error) {problems.push(`capture teardown: ${error.message}`);}
+  browser?.kill(); await server?.stop();
   await pause(100);
   rmSync(scratch, {recursive: true, force: true});
   writeFileSync(path.join(ARTIFACTS, 'report.json'), JSON.stringify({
