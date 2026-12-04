@@ -215,6 +215,7 @@ export const apiErrorFallbacks = Object.freeze({
   "api.errors.pleaseSelectAZIPFile": "Please select a ZIP file.",
   "api.errors.pleaseWaitBeforeSearchingForALocationAgain": "Please wait before searching for a location again.",
   "api.errors.manualBackupBusy": "A manual backup is already being prepared or is ready for download.",
+  "api.errors.manualBackupSpace": "Not enough free disk space for the backup.",
   "api.errors.manualBackupFailed": "The manual backup could not be created or verified.",
   "api.errors.preparedBackupNotFound": "Prepared backup not found.",
   "api.errors.previewExpiredOrImageIsMissing": "Preview expired or image is missing.",

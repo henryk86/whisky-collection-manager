@@ -71,6 +71,7 @@ export function createState(route) {
     modal: null,
     backupUnlocked: false,
     backupManualPhase: '',
+    backupManualProgress: '',
     backupDashboard: null,
     backupError: '',
     scanner: null,

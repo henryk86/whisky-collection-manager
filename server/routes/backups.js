@@ -146,7 +146,7 @@ export const backupsRoutes = [
     path: /^\/api\/export\/zip\/jobs\/([\w-]+)\/ticket$/,
     skipBody: true,
     /**
-     * Issues a one-use native download credential after administrator authorization.
+     * Issues a scoped native download credential after administrator authorization.
      * @param {string[]} args Job identifier capture.
      * @param {*} _body Unused body.
      * @param {import('node:http').IncomingMessage} req Administrator request.
@@ -159,7 +159,7 @@ export const backupsRoutes = [
     path: /^\/api\/export\/zip\/jobs\/([\w-]+)\/download\/([a-f0-9]{64})$/,
     streamDownload: true,
     /**
-     * Redeems a native browser download credential once.
+     * Redeems a native download credential or resumes its existing byte stream.
      * @param {string[]} args Job identifier and ticket captures.
      * @param {*} _body Unused body.
      * @param {import('node:http').IncomingMessage} req Native download request.

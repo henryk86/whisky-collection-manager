@@ -204,7 +204,25 @@ test('native manual backup download requires a scoped ticket and reports complet
     assert.equal(status.data.state, 'complete');
     assert.equal((await fetch(downloadUrl)).status, 404);
     assert.equal((await request(ctx.base, statusPath, 'GET', null, 'wrong')).status, 401);
-    assert.equal(fs.existsSync(path.join(ctx.dir, 'backups', `.manual-backup-${job.data.id}`)), false);
+    const staging = path.join(ctx.dir, 'backups', `.manual-backup-${job.data.id}`);
+    assert.equal(fs.existsSync(staging), true);
+    const offset = Math.floor(bytes.length / 2);
+    const suffix = await fetch(downloadUrl, {headers: {range: `bytes=${offset}-`, 'if-range': response.headers.get('etag')}});
+    assert.equal(suffix.status, 206);
+    assert.equal(suffix.headers.get('content-range'), `bytes ${offset}-${bytes.length - 1}/${bytes.length}`);
+    assert.deepEqual(Buffer.from(await suffix.arrayBuffer()), bytes.subarray(offset));
+    const resumeDeadline = Date.now() + 2000;
+    do {
+      status = await request(ctx.base, statusPath);
+      if (status.data.state === 'complete') break;
+      await new Promise(resolve => setTimeout(resolve, 10));
+    } while (Date.now() < resumeDeadline);
+    assert.equal(status.data.state, 'complete');
+    const next = await request(ctx.base, endpoint, 'POST');
+    assert.equal(next.status, 202);
+    assert.notEqual(next.data.id, job.data.id);
+    assert.equal(fs.existsSync(staging), false);
+    assert.equal((await fetch(downloadUrl, {headers: {range: `bytes=${offset}-`}})).status, 404);
   } finally {await ctx.stop();}
 });
 

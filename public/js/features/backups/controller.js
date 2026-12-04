@@ -1,6 +1,6 @@
 import {composeMarkup} from '../../ui/render-plan.js';
 import {actionButton} from '../../ui/buttons.js';
-import {t} from '../../i18n/index.js';
+import {t, formatNumber} from '../../i18n/index.js';
 /**
  * Backup admin key is intentionally held in memory only, never in localStorage.
  */
@@ -97,6 +97,7 @@ export function createBackupController({state, render, showModal, closeModal}) {
     manualController?.abort();
     manualController = null;
     state.backupManualPhase = '';
+    state.backupManualProgress = '';
     state.backupUnlocked = false;
     state.backupDashboard = null;
     if (pollTimer) clearInterval(pollTimer);
@@ -222,6 +223,7 @@ export function createBackupController({state, render, showModal, closeModal}) {
     const {signal} = controller;
     manualController = controller;
     state.backupManualPhase = 'preparing';
+    state.backupManualProgress = '';
     redraw();
     try {
       const job = await get('/api/export/zip/jobs', {method: 'POST', signal});
@@ -231,10 +233,27 @@ export function createBackupController({state, render, showModal, closeModal}) {
         await new Promise(resolve => setTimeout(resolve, 1000));
         if (signal.aborted) return;
         status = await get(endpoint, {signal, cache: 'no-store'});
+        if (signal.aborted) return;
+        const progress = status.progress;
+        if (progress && progress.total > 0) {
+          const percent = Math.floor(100 * progress.processed / progress.total);
+          /**
+           * Formats byte counts as localized MiB.
+           * @param {number} value Bytes.
+           * @return {string} Formatted MiB.
+           */
+          const mib = value => formatNumber(value / 1024 ** 2, {maximumFractionDigits: 1});
+          state.backupManualProgress = t(progress.phase === 'verifying' ? 'backups.export.verifyingProgress' : 'backups.export.encryptingProgress', {
+            percent, processed: mib(progress.processed), total: mib(progress.total),
+          });
+          const indicator = query('#backup-manual-progress');
+          if (indicator && indicator.textContent !== state.backupManualProgress) indicator.textContent = state.backupManualProgress;
+        }
       }
       if (signal.aborted) return;
       if (status.state !== 'ready') throw new Error(t('api.errors.manualBackupFailed'));
       state.backupManualPhase = 'downloading';
+      state.backupManualProgress = '';
       redraw();
       const {ticket, name} = await get(`${endpoint}/ticket`, {method: 'POST', signal});
       if (signal.aborted) return;
@@ -258,6 +277,7 @@ export function createBackupController({state, render, showModal, closeModal}) {
       if (manualController === controller) {
         manualController = null;
         state.backupManualPhase = '';
+        state.backupManualProgress = '';
         redraw();
       }
     }

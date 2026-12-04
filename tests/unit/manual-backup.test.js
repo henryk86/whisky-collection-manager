@@ -91,7 +91,7 @@ test('manual backup prepares off-thread, preserves published media, authorizes a
   } finally {server.close(); await once(server, 'close');}
 });
 
-test('native backup transfer uses one-use scoped tickets and retains the verified archive after disconnect', async () => {
+test('native backup transfer uses scoped tickets and resumes the verified archive after disconnect', async () => {
   const image = path.join(root, 'images', 'large.jpg');
   // More than the TCP send buffer, so a client closing after the first chunk
   // reliably interrupts the transfer instead of only closing a completed request.
@@ -99,8 +99,18 @@ test('native backup transfer uses one-use scoped tickets and retains the verifie
   writeDurableFile(image, original);
   const job = startManualBackup(req);
   const deadline = Date.now() + 15000;
-  while (manualBackupStatus(req, job.id).state === 'preparing' && Date.now() < deadline) await delay(25);
+  let progressSeen = false;
+  while (manualBackupStatus(req, job.id).state === 'preparing' && Date.now() < deadline) {
+    const progress = manualBackupStatus(req, job.id).progress;
+    if (progress) {
+      assert.ok(['encrypting', 'verifying'].includes(progress.phase));
+      assert.ok(progress.processed >= 0 && progress.processed <= progress.total);
+      progressSeen = true;
+    }
+    await delay(25);
+  }
   assert.equal(manualBackupStatus(req, job.id).state, 'ready');
+  assert.ok(progressSeen, 'worker reports real progress before completion');
   const staging = path.join(root, 'backups', `.manual-backup-${job.id}`);
   const file = path.join(staging, 'archive.zip');
   const expected = fs.readFileSync(file);
@@ -119,10 +129,14 @@ test('native backup transfer uses one-use scoped tickets and retains the verifie
   try {
     const url = `http://127.0.0.1:${server.address().port}/`;
     assert.equal((await fetch(url + '0'.repeat(64))).status, 404);
+    let prefix;
+    let etag;
     await new Promise((resolve, reject) => {
       const request = http.get(url + first.ticket, response => {
         assert.equal(response.statusCode, 200);
-        response.once('data', () => {response.destroy(); resolve();});
+        etag = response.headers.etag;
+        assert.equal(response.headers['accept-ranges'], 'bytes');
+        response.once('data', chunk => {prefix = chunk; response.destroy(); resolve();});
         response.once('error', reject);
       });
       request.once('error', reject);
@@ -133,6 +147,25 @@ test('native backup transfer uses one-use scoped tickets and retains the verifie
     assert.deepEqual(fs.readFileSync(file), expected);
     assert.equal((await fetch(url + first.ticket)).status, 404, 'consumed ticket cannot be replayed');
     assert.deepEqual(startManualBackup(req), {id: job.id, state: 'ready'}, 'retry must reuse the verified archive');
+    const invalid = await fetch(url + first.ticket, {headers: {range: `bytes=${expected.length}-`}});
+    assert.equal(invalid.status, 416);
+    assert.equal(invalid.headers.get('content-range'), `bytes */${expected.length}`);
+    const mismatch = await fetch(url + first.ticket, {headers: {range: `bytes=${prefix.length}-`, 'if-range': '"different-archive"'}});
+    assert.equal(mismatch.status, 416);
+    // Even after the initial 60-second grant has expired the same URL can
+    // resume its already redeemed archive, but not start a full download.
+    const clock = Date.now;
+    try {
+      Date.now = () => clock() + 61000;
+      const partial = await fetch(url + first.ticket, {headers: {range: `bytes=${prefix.length}-${prefix.length + 127}`, 'if-range': etag}});
+      assert.equal(partial.status, 206);
+      assert.equal(partial.headers.get('content-length'), '128');
+      assert.equal(partial.headers.get('content-range'), `bytes ${prefix.length}-${prefix.length + 127}/${expected.length}`);
+      assert.deepEqual(Buffer.from(await partial.arrayBuffer()), expected.subarray(prefix.length, prefix.length + 128));
+    } finally {Date.now = clock;}
+    while (manualBackupStatus(req, job.id).state === 'downloading') await delay(10);
+    // A successful bounded range does not consume or delete the archive.
+    assert.equal(manualBackupStatus(req, job.id).state, 'ready');
     const second = issueManualBackupTicket(req, job.id);
     assert.notEqual(second.ticket, first.ticket);
     // Expired tickets cannot be used even if the verified archive still exists.
@@ -154,8 +187,15 @@ test('native backup transfer uses one-use scoped tickets and retains the verifie
     const completeDeadline = Date.now() + 2000;
     while (manualBackupStatus(req, job.id).state === 'downloading' && Date.now() < completeDeadline) await delay(10);
     assert.equal(manualBackupStatus(req, job.id).state, 'complete');
-    assert.equal(fs.existsSync(staging), false);
+    assert.equal(fs.existsSync(staging), true, 'archive remains resumable after a server-side completed transfer');
     assert.equal((await fetch(url + fresh.ticket)).status, 404);
+    assert.equal((await fetch(url + first.ticket, {headers: {range: 'bytes=1-'}})).status, 404, 'new ticket revokes prior resume capability');
+    const resumed = await fetch(url + fresh.ticket, {headers: {range: `bytes=${prefix.length}-`, 'if-range': etag}});
+    assert.equal(resumed.status, 206);
+    assert.equal(resumed.headers.get('etag'), etag);
+    const joined = Buffer.concat([prefix, Buffer.from(await resumed.arrayBuffer())]);
+    assert.deepEqual(joined, expected, 'resumed bytes reconstruct the exact encrypted archive');
+    while (manualBackupStatus(req, job.id).state === 'downloading') await delay(10);
     assert.throws(() => issueManualBackupTicket(req, job.id), {status: 409});
   } finally {server.close(); await once(server, 'close');}
 });
