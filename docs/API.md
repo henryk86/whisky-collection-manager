@@ -288,6 +288,8 @@ Die Vorschau prüft die Sammlung, vorhandene Lager- und Benutzerdateien sowie re
 
 Antwort: `{ "bottling": { ... }, "bottle": { ... } }`. Die separate `bottle` in dieser Antwort ist eine praktische Referenz für nachfolgende Uploads; **in der gespeicherten JSON-Datei** liegt sie nur unter `bottlings[].bottles[]`.
 
+Bei Anlage und Änderung müssen übermittelte numerische Abfüllungsangaben endlich und nicht negativ sein. Jahreszahlen und Nennfüllmenge müssen positiv sein; Alter, Alkoholgehalt und Auflagenhöhe dürfen `0` sein. Optionale Werte können mit `null` gelöscht werden. Historische negative Abfüllungsangaben bleiben lesbar und können gezielt korrigiert werden; sie werden nicht automatisch verändert. Für physische Flaschen gelten weiterhin eine positive Größe bis 100.000 ml und ein nicht negativer Kaufpreis.
+
 ## Weitere Flasche und Foto
 
 `POST /api/bottles` erwartet `bottlingId` sowie die individuellen Flaschendaten. `bottlingId` ist ein API-Zuordnungsparameter und wird nicht in der verschachtelten Flasche gespeichert. PATCH auf eine Flasche ändert keine Abfüllungsdaten.

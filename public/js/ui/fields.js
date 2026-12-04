@@ -13,6 +13,8 @@ const renderTemplate = await loadTemplates('components/fields.html');
  * @property {string} [error] Validation error linked to the control.
  * @property {string} [type] Native input type (text input only).
  * @property {string|number} [step] Numeric step (text input only).
+ * @property {string|number} [min] Native numeric minimum (text input only).
+ * @property {string|number} [max] Native numeric maximum (text input only).
  * @property {number} [maxlength] Maximum text input length.
  * @property {string} [placeholder] Empty text-input placeholder.
  */
@@ -85,7 +87,7 @@ export const textInput = (label, name, value = '', options = {}) => wrapper(
   label,
   name,
   renderTemplate('textInputInput', {
-    props: {...props(name, options), maxlength: options.maxlength ?? null},
+    props: {...props(name, options), maxlength: options.maxlength ?? null, min: options.min ?? null, max: options.max ?? null},
     type: String((options.type || 'text') ?? ''),
     stepAttributes: options.step != null ? {"step": options.step} : {},
     value: String(value ?? ''),

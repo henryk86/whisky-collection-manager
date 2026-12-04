@@ -48,6 +48,10 @@ Vor der Umsetzung die konkrete Zielkomponente und ihre Geschwister, Zustände un
 
 Die aktuellen Anzeigeverträge für Abfüllungsmerkmale, Tags, Glencairns und Sammlungskopf stehen im [Designsystem](DESIGNSYSTEM.md). Bei einer Änderung ausschließlich der SVG-Geometrie bleiben Farben, Tag-Stile und Layout unverändert. Bei einem Layout-Fix nicht gleichzeitig fachliche Symbolformen umgestalten.
 
+## Numerische Eingabefelder
+
+Zahlenfelder verwenden fachlich passende native `min`-/`max`- und `step`-Attribute, bei gemeinsamen Eingaben über `textInput()`. Negative Werte sind nur zulässig, wenn die Fachsemantik sie erlaubt (z. B. geografische Koordinaten oder Bildkorrekturen). Ungültige Eingaben bleiben zur Korrektur im Editor; weder Vorzeichen entfernen noch Werte stillschweigend auf die Grenze setzen. Direkte Formularspeicherung und Speichern über den Bearbeitungsschutz müssen dieselben nativen Einschränkungen prüfen. Die API validiert unabhängig vom Browser; bestehende Altbestände bleiben zugänglich.
+
 ## Bearbeitungsschutz
 
 Neue Editoren mit lokalem Entwurf verwenden den gemeinsamen Bearbeitungsschutz. Standardformulare registrieren den ursprünglichen Formularzustand und den echten asynchronen Speicherhandler. Eigenständige Widgets registrieren einen Teilnehmer mit `isDirty()`, optional `pending()`, `save()` und `canSave()` sowie `discard()`. Eine Speicheraktion liefert `true` ausschließlich nach bestätigter Persistenz. Direkte und vom Dialog ausgelöste Speicherungen verwenden denselben Single-Flight-Vertrag. Modalentwürfe werden der konkreten Dialoginstanz über `registerEditor()` zugeordnet; programmatische Erfolgsschließungen bleiben von Benutzer-Dismissal getrennt. Prüfe insbesondere den vollständigen Entwurfserhalt bei Fehlern und bei verschachtelten Modals.

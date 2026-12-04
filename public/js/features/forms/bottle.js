@@ -88,7 +88,7 @@ export function createBottleForm({state, selectors}) {
         'volumeMl',
         bottle.volumeMl,
         {
-          type: 'number',
+          type: 'number', min: 1, max: 100000,
           placeholder: owner.volumeMl == null ? t("forms.bottle.sizeExample") :
             t("forms.bottle.ownerVolumePlaceholder", {volume: owner.volumeMl}),
         }
@@ -112,7 +112,7 @@ export function createBottleForm({state, selectors}) {
         'purchasePrice',
         bottle.purchasePrice,
         {
-          type: 'number', step: '0.01',
+          type: 'number', min: 0, step: '0.01',
         }
       ),
       currencyField: textInput(t("forms.bottle.currency"), 'currency', bottle.currency || 'EUR'),
