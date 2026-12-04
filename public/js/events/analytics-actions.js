@@ -1,7 +1,6 @@
 import {t} from '../i18n/index.js';
 import {toast, startOperationStatus, reportLoadFailure} from '../ui/notifications.js';
 import {replaceContent} from '../ui/dom-renderer.js';
-import {settingsInsuranceControls} from '../views/insurance-export-controls.js';
 import {routeUrl} from '../navigation/routes.js';
 
 /**
@@ -22,13 +21,17 @@ export function createAnalyticsActions({navigate, state, render}) {
     /**
      * Toggles report scope without replacing unrelated settings forms.
      * @param {!HTMLElement} button Scope switch in analytics or settings.
+     * @return {!Promise<void>} Completion of the scope update.
      */
-    'insurance-samples': button => {
+    'insurance-samples': async button => {
+      const controls = button?.closest?.('[data-insurance-export-controls]');
+      // Settings already loads the shared renderer. Do not fetch it on unrelated routes.
+      const renderer = controls ? await import('../views/insurance-export-controls.js') : null;
+      if (controls && !button.isConnected) return;
       state.insuranceIncludeSamples = !state.insuranceIncludeSamples;
       state.insuranceMissing = 'all';
-      const controls = button?.closest?.('[data-insurance-export-controls]');
       if (controls) {
-        replaceContent(controls, settingsInsuranceControls(state));
+        replaceContent(controls, renderer.settingsInsuranceControls(state));
         const scopeButton = controls.querySelector('[data-act="insurance-samples"]');
         if (scopeButton instanceof HTMLElement) scopeButton.focus();
       } else render();

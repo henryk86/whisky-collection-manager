@@ -169,8 +169,16 @@ test('browser: settings exports reuse insurance sample scope and report download
     const detail = panel.locator('[data-act="insurance-export"][data-format="detail"]');
     assert.equal(await detail.isDisabled(), true);
     await panel.locator('[data-act="insurance-samples"]').click();
+    // The feature-specific renderer may finish asynchronously after the click.
+    await panel.locator('[data-act="insurance-samples"][aria-pressed="true"]').waitFor();
     assert.equal(await detail.isEnabled(), true);
-    assert.equal(await panel.locator('[data-act="insurance-samples"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await panel.locator('[data-act="insurance-samples"]').evaluate(button => document.activeElement === button), true);
+    await panel.locator('[data-act="insurance-samples"]').click();
+    await panel.locator('[data-act="insurance-samples"][aria-pressed="false"]').waitFor();
+    assert.equal(await detail.isDisabled(), true);
+    await panel.locator('[data-act="insurance-samples"]').click();
+    await panel.locator('[data-act="insurance-samples"][aria-pressed="true"]').waitFor();
+    assert.equal(await detail.isEnabled(), true);
     if (!domOnly) {
       const [download] = await Promise.all([page.waitForEvent('download'), detail.click()]);
       const pdf = fs.readFileSync(await download.path()).toString('latin1');
