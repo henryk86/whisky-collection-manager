@@ -1,7 +1,7 @@
 /** @typedef {import('../../../shared/warehouse-bottle-contour.js').BottleSilhouette} BottleSilhouette */
 
-// A millimetre of free space on each side of the estimated bottle envelope.
-export const WAREHOUSE_BOTTLE_PADDING = 0.001;
+// Five millimetres of free space on each side of the estimated bottle envelope.
+export const WAREHOUSE_BOTTLE_PADDING = 0.005;
 
 /**
  * Estimates a round bottle's physical envelope from its visible profile and

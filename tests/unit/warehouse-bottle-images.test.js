@@ -147,7 +147,7 @@ test('silhouette dimensions are independent of transparent margins and pixel res
   assert.ok(Math.abs(estimateWarehouseBottleSize({volumeMl: 87.5}, broad).height - size.height / 2) < 1e-10);
 });
 
-test('variable bottle rows retain dimensions, 1 mm padding per side and physical shelf bounds', () => {
+test('variable bottle rows retain dimensions, 5 mm padding per side and physical shelf bounds', () => {
   const bottles = Array.from({length: 80}, (_, i) => ({id: `b${i}`, volumeMl: 700}));
   const warehouse = {bottles, assignments: Object.fromEntries(bottles.map(b => [b.id, 's']))};
   const original = structuredClone(warehouse);
@@ -165,8 +165,8 @@ test('variable bottle rows retain dimensions, 1 mm padding per side and physical
       const a = group[0], b = group[1];
       assert.ok(Math.abs(Math.hypot(a.center[0] - b.center[0], a.center[2] - b.center[2]) - a.size[0] - 2 * WAREHOUSE_BOTTLE_PADDING) < 1e-9);
       for (const [i, a] of group.entries()) for (const b of group.slice(i + 1)) {
-        assert.ok(Math.abs(a.center[0] - b.center[0]) + 1e-9 >= (a.size[0] + b.size[0]) / 2 + 0.002 ||
-          Math.abs(a.center[2] - b.center[2]) + 1e-9 >= (a.size[2] + b.size[2]) / 2 + 0.002);
+        assert.ok(Math.abs(a.center[0] - b.center[0]) + 1e-9 >= (a.size[0] + b.size[0]) / 2 + 2 * WAREHOUSE_BOTTLE_PADDING ||
+          Math.abs(a.center[2] - b.center[2]) + 1e-9 >= (a.size[2] + b.size[2]) / 2 + 2 * WAREHOUSE_BOTTLE_PADDING);
       }
     }
   }
@@ -177,7 +177,7 @@ test('mixed rows use the actual individual width and depth with fixed padding', 
   const entries = [{bottle: {id: 'wide'}, size: {width: 0.1, height: 0.23, depth: 0.1}},
     {bottle: {id: 'slim'}, size: {width: 0.08, height: 0.32, depth: 0.08}}];
   const [a, b] = packWarehouseBottles(entries, 0.25, 0.3, 0.5);
-  assert.ok(Math.abs(b.along - a.along - 0.092) < 1e-9);
+  assert.ok(Math.abs(b.along - a.along - 0.1) < 1e-9);
   assert.equal(a.height, 0.23);
   assert.equal(b.height, 0.32);
   const [short] = packWarehouseBottles(entries.slice(1), 0.25, 0.3, 0.16);
@@ -282,7 +282,7 @@ test('small shelves display only fitting slots and never invent bottles', () => 
   const bottles = Array.from({length: 10}, (_, i) => ({id: `b${i}`}));
   const warehouse = {bottles, assignments: Object.fromEntries(bottles.map(b => [b.id, 's']))};
   const parts = () => warehouse3DGeometry(room, warehouse).objects[0].parts.filter(p => p.role === 'bottle');
-  assert.equal(parts().length, 10);
+  assert.equal(parts().length, 8);
   assert.ok(parts()[0].size[1] < furniture.itemHeight);
   warehouse.assignments = {unknown: 's'};
   assert.equal(parts().length, 0);
