@@ -1,0 +1,40 @@
+import {t} from '../i18n/index.js';
+import {actionButton} from '../ui/buttons.js';
+import {actionToolbar} from '../ui/content.js';
+import {composeMarkup} from '../ui/render-plan.js';
+import {loadTemplates} from '../ui/templates.js';
+import {countInsuranceStock} from '../../../shared/insurance-inventory.js';
+
+const renderTemplate = await loadTemplates('analytics/insurance.html');
+
+/**
+ * Renders the shared sample-scope switch for both insurance entry points.
+ * @param {boolean} includeSamples Whether nonempty samples belong to the report.
+ * @return {!import('../ui/render-plan.js').RenderPlan} Scope description and action.
+ */
+export function insuranceScope(includeSamples) {
+  return renderTemplate('scope', {button: actionButton({label: t(includeSamples ? 'insurance.excludeSamples' : 'insurance.includeSamples'), action: 'insurance-samples', attributes: {'aria-pressed': String(includeSamples)}})});
+}
+
+/**
+ * Renders identical report download actions in analytics and settings.
+ * @param {number} count Eligible physical bottles for the selected scope.
+ * @return {!import('../ui/render-plan.js').RenderPlan} Shared export toolbar.
+ */
+export function insuranceExportActions(count) {
+  return actionToolbar(composeMarkup([
+    actionButton({label: t('insurance.summaryPdf'), action: 'insurance-export', data: {format: 'summary'}, variant: 'primary', disabled: !count}),
+    actionButton({label: t('insurance.detailPdf'), action: 'insurance-export', data: {format: 'detail'}, disabled: !count}),
+    actionButton({label: t('insurance.packageZip'), action: 'insurance-export', data: {format: 'zip'}, disabled: !count}),
+  ]), {className: 'analytics-insurance-export-actions'});
+}
+
+/**
+ * Builds settings controls from aggregate counts, without loading inventory or warehouse details.
+ * @param {!Object} state Current settings projection and insurance scope.
+ * @return {import('../ui/render-plan.js').RenderPlan|string} Scope switch and report actions.
+ */
+export function settingsInsuranceControls(state) {
+  const counts = state.settingsResource?.insuranceCounts || countInsuranceStock(state.collection);
+  return composeMarkup(insuranceScope(Boolean(state.insuranceIncludeSamples)), insuranceExportActions(state.insuranceIncludeSamples ? counts.all : counts.standard));
+}

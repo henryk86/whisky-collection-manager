@@ -17,9 +17,9 @@ const renderTemplate = await loadTemplates('settings/settings-controller.html');
  * prompt/confirm.
  *
  * @param {!Object} options Optional configuration for the operation.
- * @return {!Object} Collection settings, distillery editing and import workflows.
+ * @return {!Object} Collection settings and distillery editing workflows.
  */
-export function createSettingsController({state, action, navigate, closeModal,
+export function createSettingsController({state, action, closeModal,
   showModal, onDistilleryLocationChanged}) {
   /**
    * Opens the create or edit distillery dialog, preserving an underlying bottling form if present.
@@ -189,58 +189,6 @@ export function createSettingsController({state, action, navigate, closeModal,
   }
 
   /**
-   * Parses import json data from JSON input.
-   * @return {!Promise<*>} Completion of reading and validating the selected JSON import file.
-   */
-  async function importJSON() {
-    const file = /** @type {HTMLInputElement} */ (query('#import-file'))?.files?.[0];
-    if (!file) return toast(t("features.validation.selectJsonFile"), true);
-    try {
-      JSON.parse(await file.text());
-    } catch {
-      return toast(t("features.validation.invalidJson"), true);
-    }
-    showModal(
-      t("features.import.replaceWithJson"),
-      renderTemplate('importJSONP', {
-        closeModalButton: actionButton({
-          label: t("common.actions.cancel"),
-          action: 'close-modal',
-        }),
-        confirmImportButton: actionButton({
-          label: t("features.import.replaceCollection"),
-          action: 'confirm-import',
-          variant: 'destructive',
-        }),
-      })
-    );
-  }
-
-  /**
-   * Parses confirm import data from JSON input.
-   * @return {!Promise<*>} Completion of the confirmed collection import.
-   */
-  async function confirmImport() {
-    const file = /** @type {HTMLInputElement} */ (query('#import-file'))?.files?.[0];
-    if (!file) return toast(t("features.validation.selectJsonFile"), true);
-    const button = /** @type {HTMLButtonElement} */ (query('[data-act="confirm-import"]'));
-    if (button.disabled) return;
-    button.disabled = true;
-    const data = JSON.parse(await file.text());
-    const result = await action(async () => request('/api/import/json', {
-      method: 'POST', body: JSON.stringify(data),
-    }));
-    if (!result.ok) {button.disabled = false; return;}
-    closeModal(true);
-    navigate('home', null, {replace: true});
-    if (result.value?.inventoryConflicts?.length) {
-      toast(t("features.import.inventoryConflicts", {count: result.value.inventoryConflicts.length}), true);
-    } else {
-      toast(t("features.notifications.jsonImported"));
-    }
-  }
-
-  /**
    * Updates collection settings for settings controller.
    *
    * @param {!Event} event Event that triggered the handler.
@@ -315,8 +263,6 @@ export function createSettingsController({state, action, navigate, closeModal,
     saveDistillery,
     findDistilleryLocation,
     applyDistilleryLocation,
-    importJSON,
-    confirmImport,
     saveCollectionSettings,
   };
 }

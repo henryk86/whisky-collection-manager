@@ -5,7 +5,8 @@
  *
  * Production startup and its explicit PORT configuration are not affected.
  */
-import {createServer} from '../../server/app.js';
+import {collectionRoutes} from '../../server/routes/collection.js';
+import {collectionFixtureRoutes} from './collection-fixtures.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -13,6 +14,8 @@ import path from 'node:path';
 // A dedicated startup test exercises the production eager-initialization path.
 const developmentRequest = process.env.WCM_TEST_DEBUG_TOOLBAR === '1' ?
   (await import('../../scripts/dev-debug/server.js')).createDevelopmentRequest() : undefined;
+collectionRoutes.push(...collectionFixtureRoutes);
+const {createServer} = await import('../../server/app.js');
 const server = createServer({
   developmentRequest,
   prepareAssets: process.env.WCM_TEST_PREPARE_ASSETS === '1',

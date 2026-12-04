@@ -241,7 +241,7 @@ test(
     }
   }
 );
-test('legacy labelType is discarded on write and JSON import', async () => {
+test('legacy labelType is discarded on write and fixture migration', async () => {
   const ctx = await start();
   try {
     const created = await api(ctx.base, '/api/bottlings', 'POST', {
@@ -260,7 +260,7 @@ test('legacy labelType is discarded on write and JSON import', async () => {
     assert.ok(!Object.hasOwn(updated.data, 'labelType'));
     const db = (await api(ctx.base, '/api/collection')).data;
     db.bottlings[0].bottles[0].labelType = 'qr';
-    const imported = await api(ctx.base, '/api/import/json', 'POST', db);
+    const imported = await api(ctx.base, '/api/test-fixtures/collection', 'POST', db);
     assert.equal(imported.status, 400, 'legacy import fields are no longer silently migrated');
     const after = (await api(ctx.base, '/api/collection')).data;
     assert.ok(!Object.hasOwn(after.bottlings[0].bottles[0], 'labelType'));
@@ -455,8 +455,7 @@ test(
       const warehouse = path.join(ctx.dir, 'data/warehouse.json');
       const warehouseBefore = fs.readFileSync(warehouse);
       // The legacy disk fixture must contain canonical fields, not response-only validators.
-      const {canonicalCollectionInput} = await import('../../server/domain/bottling-metadata.js');
-      const before = canonicalCollectionInput((await api(ctx.base, '/api/collection')).data);
+      const before = (await api(ctx.base, '/api/test-fixtures/collection')).data;
       before.schemaVersion = 5;
       const original = Buffer.from(JSON.stringify(before, null, 2) + '\n');
       removeSeparateCollectionFiles(path.dirname(stored));
@@ -489,7 +488,7 @@ test(
 );
 
 test(
-  'schema 5 JSON import retains tasting commentary and upgrades to 10',
+  'schema 5 fixture migration retains tasting commentary and upgrades to 10',
   async () => {
     const ctx = await start();
     try {
@@ -510,7 +509,7 @@ test(
       assert.equal(tasting.status, 201);
       const current = (await api(ctx.base, '/api/collection')).data;
       const older = {...current, schemaVersion: 5};
-      const imported = await api(ctx.base, '/api/import/json', 'POST', older);
+      const imported = await api(ctx.base, '/api/test-fixtures/collection', 'POST', older);
       assert.equal(imported.status, 200);
       const after = (await api(ctx.base, '/api/collection')).data;
       assert.equal(after.schemaVersion, 10);
@@ -555,17 +554,17 @@ test(
   }
 );
 test(
-  'JSON import upgrades old schema without retaining old tastings and rejects stale summary fields in schema 10',
+  'fixture migration upgrades old schema without retaining old tastings and rejects stale summary fields in schema 10',
   async () => {
     const ctx = await start();
     try {
       const current = (await api(ctx.base, '/api/collection')).data;
-      assert.equal((await api(ctx.base, '/api/import/json', 'POST', {...current, schemaVersion: 4})).status, 200);
+      assert.equal((await api(ctx.base, '/api/test-fixtures/collection', 'POST', {...current, schemaVersion: 4})).status, 200);
       const created = await api(ctx.base, '/api/bottlings', 'POST', {name: 'New', firstBottle: {inventoryNumber: '000001'}});
       assert.equal(created.status, 201);
       const after = (await api(ctx.base, '/api/collection')).data;
       after.bottlings[0].rating = 91;
-      assert.equal((await api(ctx.base, '/api/import/json', 'POST', after)).status, 400);
+      assert.equal((await api(ctx.base, '/api/test-fixtures/collection', 'POST', after)).status, 400);
     } finally {await ctx.stop();}
   }
 );

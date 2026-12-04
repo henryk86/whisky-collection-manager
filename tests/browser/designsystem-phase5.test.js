@@ -47,29 +47,21 @@ test(
 );
 
 test(
-  'browser: M5 legacy import spacing no longer depends on inline attributes',
+  'browser: export actions use the standard button geometry on mobile and desktop',
   async () => {
     await session(async ({page, open}) => {
       await open({query: '?view=settings'});
       await openSettingsSection(page, 'transfer');
-      const details = page.locator('.settings-legacy-import');
-      await details.waitFor({state: 'visible'});
-      assert.equal(await details.getAttribute('style'), null);
+      const panel = page.locator('[data-settings-panel="transfer"]');
+      await panel.waitFor({state: 'visible'});
       for (const width of [390, 1440]) {
         await page.setViewportSize({width, height: 900});
-        const result = await details.evaluate(element => {
-          const input = element.querySelector('#import-file');
-          const button = element.querySelector('[data-act="import"]');
-          return {
-            gap: getComputedStyle(element).marginTop,
-            inputGap: getComputedStyle(input).marginTop,
-            buttonGap: getComputedStyle(button).marginTop,
-            inline: Boolean(input.getAttribute('style') || button.getAttribute('style')),
-            overflow: document.documentElement.scrollWidth - innerWidth,
-          };
-        });
-        assert.deepEqual([result.gap, result.inputGap, result.buttonGap], ['15px', '10px', '10px']);
-        assert.equal(result.inline, false);
+        const result = await panel.evaluate(element => ({
+          heights: [...element.querySelectorAll('a.btn, button')].map(button => button.getBoundingClientRect().height),
+          overflow: document.documentElement.scrollWidth - innerWidth,
+        }));
+        assert.ok(result.heights.length >= 5);
+        assert.ok(result.heights.every(height => height >= 44), JSON.stringify(result));
         assert.ok(result.overflow <= 1);
       }
     });

@@ -22,7 +22,7 @@ test(
           }] : [],
           createdAt: '2026-11-06T08:00:00.000Z',
         }));
-        const imported = await requestJson(server.base, '/api/import/json', 'POST', collection);
+        const imported = await requestJson(server.base, '/api/test-fixtures/collection', 'POST', collection);
         assert.equal(imported.status, 200, `${count} bottlings must import: ${JSON.stringify(imported.data)}`);
         const stored = (await requestJson(server.base, '/api/collection')).data;
         assert.equal(stored.bottlings.length, count);

@@ -190,7 +190,7 @@
   --ds-button-small-padding-block: 8px;
   --ds-button-small-padding-inline: 12px;
   --ds-control-height: 44px;
-  --ds-button-height: 43px;
+  --ds-button-height: var(--ds-control-height);
   --ds-button-height-sm: 34px;
   --ds-button-height-lg: 48px;
   --ds-button-lg-padding-block: 13px;

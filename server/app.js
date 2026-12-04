@@ -88,7 +88,7 @@ export function createRequestHandler({prewarmPhotos = false, prepareAssets = tru
             if (prewarmPhotos && response.statusCode >= 200 && response.statusCode < 300) {
               const photoOwner = url.pathname.match(/^\/api\/(?:bottles|warehouse\/furniture)\/([\w-]+)\/photos(?:\/[\w-]+\/(?:cutout|adjustments))?$/)?.[1];
               if (photoOwner && ['POST', 'PUT'].includes(request.method)) schedulePhotoPrewarm(photoOwner);
-              else if (exclusiveRestore || (request.method === 'POST' && url.pathname === '/api/import/json') ||
+              else if (exclusiveRestore ||
                   (previousSize !== null && previousSize !== readPhotoDisplayMaxSide())) schedulePhotoPrewarm();
             }
             return;

@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import {DATA_DIR, IMAGE_DIR, DOCUMENT_DIR, BACKUP_DIR, DATA_FILE}
   from './paths.js';
 import {validate} from '../domain/validation.js';
+import {countInsuranceStock} from '../../shared/insurance-inventory.js';
 import {collectionTags} from '../../shared/collection-tags.js';
 import {DEFAULT_PHOTO_DISPLAY_MAX_SIDE} from '../../shared/photo-images.js';
 import {fail} from '../domain/errors.js';
@@ -260,7 +261,7 @@ export function runExclusive(task) {
  */
 export function readSettingsProjection() {
   loadCurrent();
-  return structuredClone({settings: cached.settings, distilleries: cached.distilleries, tags: collectionTags(cached)});
+  return structuredClone({settings: cached.settings, distilleries: cached.distilleries, tags: collectionTags(cached), insuranceCounts: countInsuranceStock(cached)});
 }
 
 /**

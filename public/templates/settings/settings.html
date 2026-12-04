@@ -73,18 +73,21 @@
 
 <!-- /wcm-template -->
 
-<!-- wcm-template:panel2 -->
+<!-- wcm-template:exports -->
 <div class="panel section">
   {{content:headingTitle}}
-  <p class="muted">{{t:settings.exports.notFullBackupWarning}}</p>
-  <div class="actions"><a class="btn" href="/api/export/json" download>{{t:settings.exports.downloadJson}}</a><a class="btn" href="/api/export/csv" download>{{t:settings.exports.downloadCsv}}</a>
+  <p class="muted">{{t:settings.exports.listDescription}}</p>
+  <div class="actions">
+    <a class="btn primary ds-button" href="/api/export/csv" download>{{t:settings.exports.downloadCsv}}</a>
+    <a class="btn ds-button" href="/api/export/xlsx" download>{{t:settings.exports.downloadXlsx}}</a>
   </div>
-  <details class="settings-legacy-import"><summary>{{t:settings.imports.legacyJsonImport}}</summary>
-    <p class="warning">{{t:settings.imports.jsonDoesNotIncludeAttachments}}</p>
-    <input type="file" id="import-file" accept="application/json,.json">
-    {{content:importButton}}</details>
+  <p class="hint">{{t:settings.exports.notFullBackupWarning}}</p>
 </div>
-
+<div class="panel section">
+  {{content:insuranceHeading}}
+  <div data-insurance-export-controls>{{content:insuranceControls}}</div>
+  <p class="hint">{{t:insurance.exportNote}}</p>
+</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:distilleryRow -->

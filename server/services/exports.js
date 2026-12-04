@@ -4,6 +4,7 @@ import path from 'node:path';
 import {read} from '../storage/collection-store.js';
 import {ROOT, BACKUP_DIR} from '../storage/paths.js';
 import {csv} from '../exports/csv.js';
+import {xlsx} from '../exports/xlsx.js';
 import crypto from 'node:crypto';
 import {writeReadableZip, inspectReadableZip} from '../../shared/backup-zip.js';
 import {readBackupPassword} from '../../shared/backup-password.js';
@@ -13,24 +14,11 @@ const statusCodes = {
   closed: 'Geschlossen', open: 'Geöffnet', empty: 'Leer',
 };
 /**
- * Serializes the collection for JSON download.
+ * Projects the collection into a common list used by CSV and Excel.
  *
- * @return {!Object} JSON download filename, media type and serialized collection content.
+ * @return {Array<Array<string|number|boolean|null|undefined>>} Header and one row per physical bottle.
  */
-export function exportJson() {
-  return {
-    filename: 'collection.json',
-    type: 'application/json; charset=utf-8',
-    bytes: Buffer.from(JSON.stringify(read(), null, 2) + '\n'),
-  };
-}
-
-/**
- * Serializes selected collection records as a CSV download.
- *
- * @return {!Object} CSV download filename, media type and serialized rows.
- */
-export function exportCsv() {
+function collectionRows() {
   const db = read();
   const ds = new Map(db.distilleries.map(d => [d.id, d.name]));
   /** @type {Array<Array<string|number|boolean|null|undefined>>} */
@@ -111,10 +99,30 @@ export function exportCsv() {
       ]);
     }
   }
+  return rows;
+}
+
+/**
+ * Exports the common collection list as semicolon-delimited UTF-8 CSV.
+ * @return {!Object} CSV attachment descriptor.
+ */
+export function exportCsv() {
   return {
     filename: 'whisky-sammlung.csv',
     type: 'text/csv; charset=utf-8',
-    bytes: csv(rows),
+    bytes: csv(collectionRows()),
+  };
+}
+
+/**
+ * Exports the same collection list as a native Excel workbook.
+ * @return {!Object} XLSX attachment descriptor.
+ */
+export function exportXlsx() {
+  return {
+    filename: 'whisky-sammlung.xlsx',
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    bytes: xlsx(collectionRows()),
   };
 }
 

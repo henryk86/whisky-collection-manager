@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {inflateRawSync, crc32} from 'node:zlib';
+import {startTestServer, requestJson} from '../helpers/server.js';
+
+// Read local ZIP entries independently of the workbook writer and check their CRCs.
+function unzipWorkbook(bytes) {
+  const parts = new Map();
+  let offset = 0;
+  while (bytes.readUInt32LE(offset) === 0x04034b50) {
+    const size = bytes.readUInt32LE(offset + 18);
+    const nameSize = bytes.readUInt16LE(offset + 26);
+    const extraSize = bytes.readUInt16LE(offset + 28);
+    const name = bytes.toString('utf8', offset + 30, offset + 30 + nameSize);
+    const start = offset + 30 + nameSize + extraSize;
+    assert.equal(bytes.readUInt16LE(offset + 8), 8);
+    const data = inflateRawSync(bytes.subarray(start, start + size));
+    assert.equal(data.length, bytes.readUInt32LE(offset + 22));
+    assert.equal(crc32(data), bytes.readUInt32LE(offset + 14));
+    parts.set(name, data.toString('utf8'));
+    offset = start + size;
+  }
+  assert.equal(bytes.readUInt32LE(offset), 0x02014b50);
+  return parts;
+}
+
+test('CSV and Excel share physical inventory rows; old JSON transfer routes are removed', async () => {
+  const ctx = await startTestServer();
+  try {
+    const {base} = ctx;
+    const created = await requestJson(base, '/api/bottlings', 'POST', {
+      name: 'Whisky & 山崎', subtitle: 'Release <1>', firstBottle: {inventoryNumber: '000123', purchasePrice: 42.5, currency: 'EUR', comment: '=1+1'},
+    });
+    assert.equal(created.status, 201);
+    const bottlingId = created.data.bottling.id;
+    assert.equal((await requestJson(base, '/api/bottles', 'POST', {bottlingId, inventoryNumber: '000124', volumeType: 'sample', volumeMl: 30})).status, 201);
+    assert.equal((await requestJson(base, '/api/bottles', 'POST', {bottlingId, inventoryNumber: '000125', status: 'empty'})).status, 201);
+    const csv = await fetch(base + '/api/export/csv');
+    assert.equal(csv.status, 200);
+    assert.match(csv.headers.get('content-disposition'), /\.csv/);
+    const rows = (await csv.text()).split('\r\n').filter(Boolean);
+    assert.equal(rows.length, 4);
+    assert.match(rows[1], /"000123";"Geschlossen"/);
+    assert.match(rows[1], /"42\.5";"EUR"/);
+    assert.match(rows[1], /"'=1\+1"/);
+    assert.match(rows[2], /"000124"/);
+    assert.match(rows[3], /"000125";"Leer"/);
+    const excel = await fetch(base + '/api/export/xlsx');
+    assert.equal(excel.status, 200);
+    assert.equal(excel.headers.get('content-type'), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    assert.match(excel.headers.get('content-disposition'), /\.xlsx/);
+    const parts = unzipWorkbook(Buffer.from(await excel.arrayBuffer()));
+    assert.equal(parts.size, 5);
+    assert.match(parts.get('[Content_Types].xml'), /spreadsheetml\.sheet\.main\+xml/);
+    const sheet = parts.get('xl/worksheets/sheet1.xml');
+    assert.equal((sheet.match(/<row r=/g) || []).length, rows.length);
+    assert.match(sheet, /<c r="A2" t="inlineStr"><is><t xml:space="preserve">000123<\/t>/);
+    assert.match(sheet, /<c r="R2"><v>42\.5<\/v><\/c>/);
+    assert.match(sheet, /Whisky &amp; 山崎/);
+    assert.match(sheet, /Release &lt;1&gt;/);
+    assert.match(sheet, />=1\+1<\/t>/);
+    assert.doesNotMatch(sheet, /<f[ >]/);
+    assert.match(sheet, /state="frozen"/);
+    assert.match(sheet, /<autoFilter ref="A1:AF4"/);
+    const settings = (await requestJson(base, '/api/collection/settings')).data;
+    assert.deepEqual(settings.insuranceCounts, {standard: 1, all: 2});
+    assert.equal((await fetch(base + '/api/export/json')).status, 404);
+    const before = (await requestJson(base, '/api/collection')).data;
+    assert.equal((await requestJson(base, '/api/import/json', 'POST', before)).status, 404);
+    assert.deepEqual((await requestJson(base, '/api/collection')).data, before);
+  } finally {await ctx.stop();}
+});

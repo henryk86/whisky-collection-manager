@@ -33,8 +33,8 @@ test('visual catalog explicitly covers drawer roles, page sections, menus and di
     'modal-photo-adjustments', 'modal-map-preview', 'modal-flight-expanded', 'modal-flight-help', 'modal-shelf-edit',
     'modal-shelf-contents', 'modal-warehouse-bottle', 'modal-backup-profile', 'modal-auth-role', 'modal-auth-reset', 'modal-auth-delete',
     'auth-login', 'auth-first-password', 'auth-password-change', 'connection-failed',
-    'modal-extension-preview', 'modal-extension-existing', 'modal-json-import',
-    'modal-external-assign', 'modal-furniture-bulk-edit', 'modal-warehouse-photo', 'modal-backup-restore', 'modal-backup-delete', 'menu-settings-transfer',
+    'modal-extension-preview', 'modal-extension-existing',
+    'modal-external-assign', 'modal-furniture-bulk-edit', 'modal-warehouse-photo', 'modal-backup-restore', 'modal-backup-delete',
   ]) assert.ok(names.has(name), name);
 });
 

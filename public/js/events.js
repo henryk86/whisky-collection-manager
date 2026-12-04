@@ -217,7 +217,7 @@ export function bindEvents(
      * @return {boolean} Whether backup controls are available.
      */
     when: current => current.backupUnlocked});
-  actionLoader?.require(['find-distillery-location', 'apply-distillery-location', 'add-distillery', 'rename-distillery', 'import', 'confirm-import'], {features: ['settings']});
+  actionLoader?.require(['find-distillery-location', 'apply-distillery-location', 'add-distillery', 'rename-distillery'], {features: ['settings']});
   actionLoader?.require(['scan', 'scan-into-bottle', 'submit-code'], {features: ['scanner']});
   actionLoader?.require(['edit-tags'], {resources: ['collection']});
   actionLoader?.require(['preview-file'], {features: ['filePreview']});
@@ -470,11 +470,6 @@ export function bindEvents(
       }
     },
     /**
-     * Confirms the pending collection import.
-     * @return {*} Delegated completion or result; the event dispatcher does not consume the value.
-     */
-    'confirm-import': () => settings.confirmImport(),
-    /**
      * Handles the delete file interaction.
      *
      * @param {*} button Button control involved in the interaction.
@@ -608,11 +603,6 @@ export function bindEvents(
         }
       );
     },
-    /**
-     * Starts the JSON import flow.
-     * @return {*} Delegated completion or result; the event dispatcher does not consume the value.
-     */
-    import: () => settings.importJSON(),
   };
   bindSplitButtons(root);
   bindDualRanges(root);

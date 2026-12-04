@@ -765,16 +765,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Legacy import actions: static spacing belongs to the view CSS, not inline
-   HTML. */
-.settings-legacy-import {
-  margin-top: 15px;
-}
-
-.settings-legacy-import > :is(input,button) {
-  margin-top: var(--ds-space-3);
-}
-
 /* This feature owns its surfaces; only the radius is a shared token. */
 .settings-page .backup-profile,
 .settings-page .backup-step,

@@ -132,8 +132,6 @@ export const scenarios = [
   view('modal-warehouse-assign', finder, '#warehouse-form', {actions: ['.warehouse-finder-card [data-act="warehouse-assign"]']}),
   view('modal-warehouse-transfer', rooms, '#modal-root .dialog', {actions: [plan, '[data-act="warehouse-rooms-transfer"]'], matrix: 'secondary'}),
   view('modal-backup-profile', settings, '#backup-profile-form', {actions: [settingsTab('backups'), {fill: '#backup-admin-key', value: 'a'.repeat(64)}, '#backup-unlock-form button[type="submit"]', '[data-act="backup-new"]'], matrix: 'secondary'}),
-  view('menu-settings-transfer', settings, '.settings-legacy-import[open] #import-file', {actions: [settingsTab('transfer'), '.settings-legacy-import > summary'], matrix: 'secondary'}),
-  view('modal-json-import', settings, '[data-act="confirm-import"]', {actions: [settingsTab('transfer'), '.settings-legacy-import > summary', {file: '#import-file', name: 'collection.json', content: '{}'}, '[data-act="import"]'], matrix: 'secondary'}),
   view('modal-backup-restore', settings, '#backup-restore-form', {actions: [settingsTab('backups'), {fill: '#backup-admin-key', value: 'a'.repeat(64)}, '#backup-unlock-form button[type="submit"]', '[data-act="backup-restore"]'], matrix: 'secondary'}),
   view('modal-backup-delete', settings, '[data-act="backup-confirm-delete"]', {actions: [settingsTab('backups'), {fill: '#backup-admin-key', value: 'a'.repeat(64)}, '#backup-unlock-form button[type="submit"]', '[data-act="backup-delete"]'], matrix: 'secondary'}),
   view('connection-failed', '/', '#retry-connection', {matrix: 'secondary'}),

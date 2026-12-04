@@ -8,6 +8,7 @@ import {tagManagement} from '../ui/tags.js';
 import {headingTitle, pageHeader} from '../ui/headers.js';
 import {addActionLabel} from '../ui/action-icons.js';
 import {t} from '../i18n/index.js';
+import {settingsInsuranceControls} from './insurance-export-controls.js';
 import {renderBackupSection} from './backups.js';
 import {sectionWorkspace} from '../ui/section-navigation.js';
 import {loadTemplates} from '../ui/templates.js';
@@ -82,13 +83,10 @@ export function createSettingsView(state, auth = {
       warehouseDynamic: checkboxInput(t('settings.warehouseRendering.dynamic'), 'warehouse-texture-dynamic', warehouseRender.dynamic),
       photoAdjustments: checkboxInput(t('settings.photoAutomation.adjustments'), 'adjustments', preferences?.photoAutomation?.adjustments === true),
     });
-    const transfer = renderTemplate('panel2', {
-      headingTitle: headingTitle({title: t('settings.exports.additionalExports'), }),
-      importButton: actionButton({
-        label: t("settings.imports.importJson"),
-        action: 'import',
-        variant: 'destructive',
-      }),
+    const transfer = renderTemplate('exports', {
+      headingTitle: headingTitle({title: t('settings.exports.collectionLists')}),
+      insuranceHeading: headingTitle({title: t('insurance.export')}),
+      insuranceControls: settingsInsuranceControls(state),
     });
     const distilleryPanel = renderTemplate('distillerySearch', {
       distillerySearch,

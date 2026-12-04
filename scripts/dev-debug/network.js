@@ -14,7 +14,7 @@ const templates = [
   'warehouse/furniture/:id', 'warehouse/furniture/:id/photos', 'warehouse/furniture/:id/photos/order',
   'warehouse/furniture/:id/photos/:id', 'warehouse/furniture/:id/copy', 'warehouse/furniture/:id/shelves',
   'warehouse/shelves/:id', 'warehouse/shelves/:id/move', 'warehouse/shelves/:id/copy', 'warehouse/bottles/bulk', 'warehouse/bottles/:id',
-  'distilleries', 'distilleries/:id', 'map/find-distillery', 'import/json', 'export/json', 'export/csv', 'export/zip',
+  'distilleries', 'distilleries/:id', 'map/find-distillery', 'export/csv', 'export/xlsx', 'export/zip',
   'import-image/stage', 'import-image/stage/:id', 'backups', 'backups/password', 'backups/import-zip', 'backups/import-zip/:id',
   'backups/import-zip/:id/unlock', 'backups/import-zip/:id/download', 'backups/import-zip/:id/apply',
   'backups/:id', 'backups/:id/run', 'backups/:id/check', 'backups/:id/test', 'backups/:id/snapshots', 'backups/:id/restore', 'backups/:id/prepare', 'backups/:id/files/:file',

@@ -919,11 +919,8 @@ test('browser: real back/forward navigation and direct reload', {
     await page.goForward();
     await page.waitForURL('**/?view=settings');
     await page.getByRole('heading', {name: 'Einstellungen & Datensicherung'}).waitFor();
-    // Import/export is a separate settings panel; the legacy JSON import
-    // inside it remains in a closed <details> until the user opens it.
     await openSettingsSection(page, 'transfer');
-    await page.locator('details:has(#import-file) > summary').click();
-    await page.locator('#import-file').waitFor({state: 'visible'});
+    await page.locator('[href="/api/export/xlsx"]').waitFor({state: 'visible'});
     await page.goto(`${base}/?bottling=${data.bottling.id}`);
     await page.reload();
     await page.waitForSelector('[data-act="edit-bottling"]');
@@ -1218,7 +1215,7 @@ test('browser: six bottlings still use four columns on desktop', async () => {
       distilleryIds: [], bottles: [], tastings: [],
       createdAt: '2026-11-06T08:00:00.000Z',
     }));
-    assert.equal((await requestJson(base, '/api/import/json', 'POST', collection)).status, 200);
+    assert.equal((await requestJson(base, '/api/test-fixtures/collection', 'POST', collection)).status, 200);
     await open();
     assert.equal(await page.locator('.whisky-card').count(), 6);
     const layout = await page.locator('.grid').evaluate(el => {
@@ -1267,7 +1264,7 @@ test(
         }],
         createdAt: '2026-11-06T08:00:00.000Z',
       }));
-      assert.equal((await requestJson(base, '/api/import/json', 'POST', collection)).status, 200);
+      assert.equal((await requestJson(base, '/api/test-fixtures/collection', 'POST', collection)).status, 200);
       await open();
       await page.locator('#pagination-size').selectOption('48');
       assert.equal(await page.locator('.whisky-card').count(), 48);
@@ -1305,7 +1302,7 @@ test(
         bottles: [], tastings: [],
         createdAt: '2026-11-06T08:00:00.000Z',
       }));
-      const result = await requestJson(base, '/api/import/json', 'POST', collection);
+      const result = await requestJson(base, '/api/test-fixtures/collection', 'POST', collection);
       assert.equal(result.status, 200);
       await open();
       await page.waitForSelector('.collection-pagination');

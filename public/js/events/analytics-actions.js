@@ -1,5 +1,7 @@
 import {t} from '../i18n/index.js';
 import {toast, startOperationStatus, reportLoadFailure} from '../ui/notifications.js';
+import {replaceContent} from '../ui/dom-renderer.js';
+import {settingsInsuranceControls} from '../views/insurance-export-controls.js';
 import {routeUrl} from '../navigation/routes.js';
 
 /**
@@ -17,11 +19,19 @@ export function createAnalyticsActions({navigate, state, render}) {
      */
     'analytics-section': button => navigate('analytics', button.dataset.section),
 
-    /** Toggles the optional sample scope and clears the selected checklist filter. */
-    'insurance-samples': () => {
+    /**
+     * Toggles report scope without replacing unrelated settings forms.
+     * @param {!HTMLElement} button Scope switch in analytics or settings.
+     */
+    'insurance-samples': button => {
       state.insuranceIncludeSamples = !state.insuranceIncludeSamples;
       state.insuranceMissing = 'all';
-      render();
+      const controls = button?.closest?.('[data-insurance-export-controls]');
+      if (controls) {
+        replaceContent(controls, settingsInsuranceControls(state));
+        const scopeButton = controls.querySelector('[data-act="insurance-samples"]');
+        if (scopeButton instanceof HTMLElement) scopeButton.focus();
+      } else render();
     },
     /** Filters the actionable list by one missing type of evidence. @param {!HTMLElement} button Checklist control. */
     'insurance-missing': button => {

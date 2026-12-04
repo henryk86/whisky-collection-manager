@@ -11,7 +11,7 @@ test('browser: logo and menu start the collection on page one while detail retur
       ...source.bottling, id: `navigation-${index}`, name: `Navigation malt ${index}`, fullName: undefined,
       bottles: [{...source.bottle, id: `navigation-bottle-${index}`, inventoryNumber: String(index + 1).padStart(6, '0')}],
     }));
-    assert.equal((await requestJson(base, '/api/import/json', 'POST', collection)).status, 200);
+    assert.equal((await requestJson(base, '/api/test-fixtures/collection', 'POST', collection)).status, 200);
     await open();
     await page.locator('#pagination-size').selectOption('12');
     await page.locator('#search').fill('Navigation malt');

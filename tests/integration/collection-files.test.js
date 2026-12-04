@@ -20,7 +20,7 @@ test('schema 7 startup migration preserves all records and produces independentl
     const flight = (await api(ctx.base, '/api/tasting-flights', 'POST', {name: 'Flight', date: day})).data;
     assert.equal((await api(ctx.base, `/api/tasting-flights/${flight.id}/tastings`, 'PUT', {tastingIds: [external.id, note.id]})).status, 200);
     assert.equal((await api(ctx.base, '/api/settings', 'PATCH', {establishedYear: 1999})).status, 200);
-    const snapshot = (await api(ctx.base, '/api/export/json')).data;
+    const snapshot = (await api(ctx.base, '/api/test-fixtures/collection')).data;
     const original = Buffer.from(JSON.stringify({...snapshot, schemaVersion: 7}));
     const core = path.join(directory, 'collection.json');
     await ctx.restart(() => {
@@ -60,7 +60,7 @@ test('schema 7 startup migration preserves all records and produces independentl
       assert.deepEqual(loadCollectionFiles(path.join(legacyExtracted, 'data')).collection, snapshot);
     });
     assert.deepEqual(fs.readdirSync(backupDir).filter(name => name.startsWith('pre-schema10-')), backups);
-    const download = await fetch(ctx.base + '/api/export/json');
+    const download = await fetch(ctx.base + '/api/test-fixtures/collection');
     assert.equal(download.status, 200);
     assert.deepEqual(await download.json(), snapshot);
     assert.equal((await api(ctx.base, `/api/external-tastings/${external.id}`, 'DELETE')).status, 200);
@@ -75,7 +75,7 @@ test('schema 8 split storage and unfinished schema 8 journal migrate losslessly 
   const ctx = await startTestServer();
   try {
     const directory = path.join(ctx.dir, 'data');
-    const snapshot = (await api(ctx.base, '/api/export/json')).data;
+    const snapshot = (await api(ctx.base, '/api/test-fixtures/collection')).data;
     const chosen = snapshot.distilleries[0];
     assert.ok(chosen);
     const updated = {...snapshot, settings: {establishedYear: 1988}};
@@ -86,7 +86,7 @@ test('schema 8 split storage and unfinished schema 8 journal migrate losslessly 
       fs.writeFileSync(path.join(directory, '.collection-transaction.json'), JSON.stringify({version: 1, collection: {...updated, schemaVersion: 8}}));
     });
     assert.deepEqual(loadCollectionFiles(directory).collection, updated);
-    const exported = await api(ctx.base, '/api/export/json');
+    const exported = await api(ctx.base, '/api/test-fixtures/collection');
     assert.equal(exported.status, 200);
     assert.deepEqual(exported.data, updated);
     const backupDir = path.join(ctx.dir, 'backups');
@@ -119,7 +119,7 @@ test('schema 9 migration, subtitle persistence and ZIP restore preserve release 
     const id = created.data.bottling.id;
     const external = await api(ctx.base, '/api/external-tastings', 'POST', {bottling: {name: 'Kilchoman Genesis'}, tastedOn: day});
     assert.equal(external.status, 201);
-    const snapshot = (await api(ctx.base, '/api/export/json')).data;
+    const snapshot = (await api(ctx.base, '/api/test-fixtures/collection')).data;
     await ctx.restart(() => {
       for (const [name, content] of Object.entries(serializeCollectionFiles(snapshot, 9))) fs.writeFileSync(path.join(directory, name), content);
       fs.writeFileSync(path.join(directory, '.collection-transaction.json'), JSON.stringify({version: 1, collection: {...snapshot, schemaVersion: 9}}));

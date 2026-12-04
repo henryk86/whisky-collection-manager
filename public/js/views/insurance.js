@@ -3,6 +3,7 @@ import {t} from '../i18n/index.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {actionButton} from '../ui/buttons.js';
 import {actionToolbar} from '../ui/content.js';
+import {insuranceScope, insuranceExportActions} from './insurance-export-controls.js';
 import {loadTemplates} from '../ui/templates.js';
 import {metric, metricGrid, panel, detailsTable, bottlingLink, money, number} from './analytics-components.js';
 
@@ -20,7 +21,7 @@ export function insuranceSection(state) {
   const outstanding = data.rows.filter(row => missing === 'all' ? !row.complete : !row.checks[missing]);
   const coverage = count ? `${number(data.complete / count * 100)} %` : '–';
   return composeMarkup(
-    renderTemplate('scope', {button: actionButton({label: t(state.insuranceIncludeSamples ? 'insurance.excludeSamples' : 'insurance.includeSamples'), action: 'insurance-samples', attributes: {'aria-pressed': String(Boolean(state.insuranceIncludeSamples))}})}),
+    insuranceScope(Boolean(state.insuranceIncludeSamples)),
     metricGrid([
       metric(t('insurance.stock'), number(count), `${t('home.status.closed')}: ${data.closed} · ${t('analytics.inventory.openedStatus')}: ${data.open}`),
       metric(t('insurance.value'), data.totals.map(([currency, value]) => money(value, currency)).join(' / ') || '–'),
@@ -37,10 +38,6 @@ export function insuranceSection(state) {
       actionToolbar(actionButton({label: t('insurance.showAllMissing'), action: 'insurance-missing', data: {key: 'all'}, size: 'small', attributes: {'aria-pressed': String(missing === 'all')}}), {className: 'analytics-insurance-filter-actions'}),
       detailsTable([t('insurance.number'), t('analytics.table.bottle'), t('insurance.outstanding')], outstanding.map(row => [row.bottle.inventoryNumber || '–', bottlingLink({id: row.bottlingId, bottleId: row.bottle.id, name: row.name}), Object.keys(evidenceKeys).filter(key => !row.checks[key]).map(key => t(evidenceKeys[key])).join(', ')]))
     )),
-    panel(t('insurance.export'), actionToolbar(composeMarkup([
-      actionButton({label: t('insurance.summaryPdf'), action: 'insurance-export', data: {format: 'summary'}, variant: 'primary', disabled: !count}),
-      actionButton({label: t('insurance.detailPdf'), action: 'insurance-export', data: {format: 'detail'}, disabled: !count}),
-      actionButton({label: t('insurance.packageZip'), action: 'insurance-export', data: {format: 'zip'}, disabled: !count}),
-    ]), {className: 'analytics-insurance-export-actions'}), t('insurance.exportNote'))
+    panel(t('insurance.export'), insuranceExportActions(count), t('insurance.exportNote'))
   );
 }

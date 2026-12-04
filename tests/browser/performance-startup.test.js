@@ -155,7 +155,7 @@ for (const size of [10, 100, 600, 3000]) {
         bottles: [{id: `perf-bottle-${index + 1}`, inventoryNumber: String(index + 1), status: 'closed', volumeType: 'standard'}],
         createdAt: '2026-11-06T08:00:00.000Z',
       }));
-      assert.equal((await requestJson(base, '/api/import/json', 'POST', collection)).status, 200);
+      assert.equal((await requestJson(base, '/api/test-fixtures/collection', 'POST', collection)).status, 200);
       assert.equal((await requestJson(base, '/api/collection')).data.bottlings.length, size);
       await page.setViewportSize({width: 390, height: 844});
       const requests = observeRequests(page);

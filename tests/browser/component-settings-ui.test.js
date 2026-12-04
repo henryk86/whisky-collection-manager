@@ -1,4 +1,4 @@
-import {domElements, domText, domMatches, domScope, assertDom} from './component-dom.js';
+import {domElements, domText, domMatches, assertDom} from './component-dom.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -32,7 +32,7 @@ test(
 );
 
 test(
-  'legacy JSON import is hidden in a collapsed disclosure until the user opens it',
+  'exports offer CSV, XLSX and the existing insurance actions, not JSON import',
   async () => {
     const state = {
       backupUnlocked: false, backupDashboard: null,
@@ -48,10 +48,13 @@ test(
     assert.equal(english['settings.page.eyebrow'], 'MANAGE YOUR COLLECTION');
     assert.ok((await domElements(view, '[data-settings-panel="transfer"][hidden]')).length > 0, 'import/export is not shown in General settings');
     assert.ok((await domElements(view, '[data-settings-section="transfer"]')).length > 0, 'import/export is reachable from the sidebar');
-    const disclosure = domScope(view, 'details');
-    await assertDom(view, 'details:not([open])', {}, false, 'legacy import should start collapsed');
-    await assertDom(disclosure, "summary", {"text": new RegExp("Alte JSON-Datei ohne Bilder importieren")});
-    assert.ok((await domElements(disclosure, 'input[type="file"][id="import-file"]')).length > 0);
+    state.settingsSection = 'transfer';
+    const exports = createSettingsView(state)();
+    await assertDom(exports, '[data-settings-panel="transfer"] a[href="/api/export/csv"]', {}, true);
+    await assertDom(exports, '[data-settings-panel="transfer"] a[href="/api/export/xlsx"]', {}, true);
+    assert.equal((await domElements(exports, '[data-settings-panel="transfer"] [data-act="insurance-export"]')).length, 3);
+    assert.equal((await domElements(exports, '[data-settings-panel="transfer"] [data-act="insurance-samples"]')).length, 1);
+    assert.equal((await domElements(exports, '#import-file, [data-act="import"], a[href="/api/export/json"]')).length, 0);
   }
 );
 
