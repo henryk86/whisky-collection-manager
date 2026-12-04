@@ -1,6 +1,6 @@
 import * as backups from '../services/backups.js';
 import * as exports from '../services/exports.js';
-import {startManualBackup, manualBackupStatus, downloadManualBackup} from '../services/manual-backup.js';
+import {startManualBackup, manualBackupStatus, downloadManualBackup, issueManualBackupTicket, downloadNativeManualBackup} from '../services/manual-backup.js';
 
 /**
  * Backup profiles, job scheduling, archive downloads and the separately authenticated worker endpoint.
@@ -140,6 +140,33 @@ export const backupsRoutes = [
      * @return {ReturnType<typeof manualBackupStatus>} Job status.
      */
     run: ([id], _body, req) => manualBackupStatus(req, id),
+  },
+  {
+    method: 'POST',
+    path: /^\/api\/export\/zip\/jobs\/([\w-]+)\/ticket$/,
+    skipBody: true,
+    /**
+     * Issues a one-use native download credential after administrator authorization.
+     * @param {string[]} args Job identifier capture.
+     * @param {*} _body Unused body.
+     * @param {import('node:http').IncomingMessage} req Administrator request.
+     * @return {ReturnType<typeof issueManualBackupTicket>} Scoped download credential.
+     */
+    run: ([id], _body, req) => issueManualBackupTicket(req, id),
+  },
+  {
+    method: 'GET',
+    path: /^\/api\/export\/zip\/jobs\/([\w-]+)\/download\/([a-f0-9]{64})$/,
+    streamDownload: true,
+    /**
+     * Redeems a native browser download credential once.
+     * @param {string[]} args Job identifier and ticket captures.
+     * @param {*} _body Unused body.
+     * @param {import('node:http').IncomingMessage} req Native download request.
+     * @param {import('node:http').ServerResponse} response Download response.
+     * @return {Promise<void>} Completed transfer.
+     */
+    run: ([id, ticket], _body, req, response) => downloadNativeManualBackup(req, id, ticket, response),
   },
   {
     method: 'GET',

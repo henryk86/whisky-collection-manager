@@ -236,22 +236,23 @@ export function createBackupController({state, render, showModal, closeModal}) {
       if (status.state !== 'ready') throw new Error(t('api.errors.manualBackupFailed'));
       state.backupManualPhase = 'downloading';
       redraw();
-      const response = await fetch(`${endpoint}/download`, {
-        headers: {'X-Backup-Admin-Token': token}, cache: 'no-store', signal,
-      });
-      if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        throw httpResponseError(response.status, body);
-      }
-      const disposition = response.headers.get('content-disposition') || '';
-      const name = disposition.match(/filename="?([^";]+)"?/i)?.[1] || 'whisky-backup.zip';
-      const blob = await response.blob();
+      const {ticket, name} = await get(`${endpoint}/ticket`, {method: 'POST', signal});
       if (signal.aborted) return;
-      const url = URL.createObjectURL(blob);
-      try {
-        const link = document.createElement('a');
-        link.href = url; link.download = name; document.body.append(link); link.click(); link.remove();
-      } finally {setTimeout(() => URL.revokeObjectURL(url), 60000);}
+      if (typeof ticket !== 'string' || !/^[a-f0-9]{64}$/.test(ticket) || typeof name !== 'string') throw Error(t('backups.export.transferInterrupted'));
+      const link = document.createElement('a');
+      link.href = `${endpoint}/download/${ticket}`;
+      link.download = name;
+      link.referrerPolicy = 'no-referrer';
+      document.body.append(link); link.click(); link.remove();
+      // The browser streams directly to disk. Poll only the small status response.
+      const startDeadline = Date.now() + 60000;
+      do {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        if (signal.aborted) return;
+        status = await get(endpoint, {signal, cache: 'no-store'});
+        if (status.interrupted || (status.state === 'ready' && Date.now() >= startDeadline)) throw Error(t('backups.export.transferInterrupted'));
+      } while (status.state === 'ready' || status.state === 'downloading');
+      if (status.state !== 'complete') throw Error(t('backups.export.transferInterrupted'));
     } catch (error) {if (!signal.aborted) toast(error.message, true);}
     finally {
       if (manualController === controller) {

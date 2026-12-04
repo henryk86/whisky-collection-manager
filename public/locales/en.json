@@ -615,6 +615,7 @@
   "backups.export.preparing": "Creating and verifying backup…",
   "backups.export.downloading": "Downloading backup…",
   "backups.export.downloadProtected": "Download backup",
+  "backups.export.transferInterrupted": "The backup transfer was interrupted or did not start. Please retry the download.",
   "backups.export.encryptedZipDescription": "Complete AES-256 encrypted ZIP backup of the collection, images and documents.",
   "backups.export.zipFilenameLabel": "Whisky backup (.zip)",
   "backups.jobs.check": "Check",

@@ -164,6 +164,50 @@ test('manual download job returns promptly, requires the backup key, and streams
   } finally {await ctx.stop();}
 });
 
+test('native manual backup download requires a scoped ticket and reports completed transfer', async () => {
+  const ctx = await fixture();
+  try {
+    const endpoint = '/api/export/zip/jobs';
+    const job = await request(ctx.base, endpoint, 'POST');
+    assert.equal(job.status, 202);
+    const statusPath = `${endpoint}/${job.data.id}`;
+    const deadline = Date.now() + 15000;
+    let status;
+    do {
+      status = await request(ctx.base, statusPath);
+      assert.equal(status.status, 200);
+      if (status.data.state === 'ready') break;
+      await new Promise(resolve => setTimeout(resolve, 50));
+    } while (Date.now() < deadline);
+    assert.equal(status.data.state, 'ready');
+    assert.equal((await request(ctx.base, `${statusPath}/ticket`, 'POST', null, 'wrong')).status, 401);
+    const issued = await request(ctx.base, `${statusPath}/ticket`, 'POST');
+    assert.equal(issued.status, 200);
+    assert.match(issued.data.ticket, /^[a-f0-9]{64}$/);
+    assert.equal((await fetch(`${ctx.base}${statusPath}/download/${'0'.repeat(64)}`)).status, 404);
+    const downloadUrl = `${ctx.base}${statusPath}/download/${issued.data.ticket}`;
+    const response = await fetch(downloadUrl);
+    assert.equal(response.status, 200);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    assert.equal(bytes.length, Number(response.headers.get('content-length')));
+    assert.equal(response.headers.get('x-accel-buffering'), 'no');
+    const archive = path.join(ctx.control, 'native-manual-download.zip');
+    fs.writeFileSync(archive, bytes);
+    const {inspectReadableZip} = await import('../../shared/backup-zip.js');
+    assert.equal(inspectReadableZip(archive, null, zipPass).encrypted, true);
+    const completionDeadline = Date.now() + 2000;
+    do {
+      status = await request(ctx.base, statusPath);
+      if (status.data.state === 'complete') break;
+      await new Promise(resolve => setTimeout(resolve, 10));
+    } while (Date.now() < completionDeadline);
+    assert.equal(status.data.state, 'complete');
+    assert.equal((await fetch(downloadUrl)).status, 404);
+    assert.equal((await request(ctx.base, statusPath, 'GET', null, 'wrong')).status, 401);
+    assert.equal(fs.existsSync(path.join(ctx.dir, 'backups', `.manual-backup-${job.data.id}`)), false);
+  } finally {await ctx.stop();}
+});
+
 test(
   'backup admin API requires separate key and manages 1-n schedules without touching collection.json',
   async () => {

@@ -22,7 +22,7 @@ fs.writeFileSync(passwordFile, password + '\n', {mode: 0o600});
 const {initialize} = await import('../../server/storage/collection-store.js');
 const {initializeAuth} = await import('../../server/services/auth.js');
 const {initWarehouse} = await import('../../server/storage/warehouse-store.js');
-const {startManualBackup, manualBackupStatus, downloadManualBackup, cleanManualBackups} = await import('../../server/services/manual-backup.js');
+const {startManualBackup, manualBackupStatus, downloadManualBackup, cleanManualBackups, issueManualBackupTicket, downloadNativeManualBackup} = await import('../../server/services/manual-backup.js');
 const req = {headers: {'x-backup-admin-token': token}};
 
 test('manual backup prepares off-thread, preserves published media, authorizes and cleans one-use downloads', async () => {
@@ -73,7 +73,10 @@ test('manual backup prepares off-thread, preserves published media, authorizes a
     assert.equal(response.status, 200);
     assert.match(response.headers.get('content-disposition'), /whisky-backup-.*\.zip/);
     const archive = path.join(root, 'download.zip');
-    fs.writeFileSync(archive, Buffer.from(await response.arrayBuffer()));
+    const received = Buffer.from(await response.arrayBuffer());
+    assert.equal(received.length, Number(response.headers.get('content-length')));
+    assert.equal(response.headers.get('x-accel-buffering'), 'no');
+    fs.writeFileSync(archive, received);
     const extracted = path.join(root, 'extracted');
     fs.mkdirSync(extracted);
     assert.equal(inspectReadableZip(archive, extracted, password).encrypted, true);
@@ -86,6 +89,90 @@ test('manual backup prepares off-thread, preserves published media, authorizes a
     assert.equal(fs.existsSync(staging), false);
     assert.equal((await fetch(url, {headers: req.headers})).status, 404);
   } finally {server.close(); await once(server, 'close');}
+});
+
+test('native backup transfer uses one-use scoped tickets and retains the verified archive after disconnect', async () => {
+  const image = path.join(root, 'images', 'large.jpg');
+  // More than the TCP send buffer, so a client closing after the first chunk
+  // reliably interrupts the transfer instead of only closing a completed request.
+  const original = Buffer.alloc(16 * 1024 * 1024, 39);
+  writeDurableFile(image, original);
+  const job = startManualBackup(req);
+  const deadline = Date.now() + 15000;
+  while (manualBackupStatus(req, job.id).state === 'preparing' && Date.now() < deadline) await delay(25);
+  assert.equal(manualBackupStatus(req, job.id).state, 'ready');
+  const staging = path.join(root, 'backups', `.manual-backup-${job.id}`);
+  const file = path.join(staging, 'archive.zip');
+  const expected = fs.readFileSync(file);
+  assert.throws(() => issueManualBackupTicket({headers: {}}, job.id), {status: 401});
+  const first = issueManualBackupTicket(req, job.id);
+  assert.match(first.ticket, /^[a-f0-9]{64}$/);
+  assert.notEqual(first.ticket, token);
+  const server = http.createServer((request, response) => {
+    void downloadNativeManualBackup(request, job.id, request.url.slice(1), response).catch(error => {
+      if (response.headersSent || response.destroyed) response.destroy();
+      else {response.writeHead(error.status || 500); response.end();}
+    });
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const url = `http://127.0.0.1:${server.address().port}/`;
+    assert.equal((await fetch(url + '0'.repeat(64))).status, 404);
+    await new Promise((resolve, reject) => {
+      const request = http.get(url + first.ticket, response => {
+        assert.equal(response.statusCode, 200);
+        response.once('data', () => {response.destroy(); resolve();});
+        response.once('error', reject);
+      });
+      request.once('error', reject);
+    });
+    const retryDeadline = Date.now() + 5000;
+    while (manualBackupStatus(req, job.id).state === 'downloading' && Date.now() < retryDeadline) await delay(10);
+    assert.deepEqual(manualBackupStatus(req, job.id), {id: job.id, state: 'ready', interrupted: true});
+    assert.deepEqual(fs.readFileSync(file), expected);
+    assert.equal((await fetch(url + first.ticket)).status, 404, 'consumed ticket cannot be replayed');
+    assert.deepEqual(startManualBackup(req), {id: job.id, state: 'ready'}, 'retry must reuse the verified archive');
+    const second = issueManualBackupTicket(req, job.id);
+    assert.notEqual(second.ticket, first.ticket);
+    // Expired tickets cannot be used even if the verified archive still exists.
+    const actualNow = Date.now;
+    try {
+      Date.now = () => actualNow() + 61000;
+      assert.equal((await fetch(url + second.ticket)).status, 404);
+    } finally {Date.now = actualNow;}
+    const fresh = issueManualBackupTicket(req, job.id);
+    const response = await fetch(url + fresh.ticket);
+    assert.equal(response.status, 200);
+    assert.equal(Number(response.headers.get('content-length')), expected.length);
+    assert.equal(response.headers.get('x-accel-buffering'), 'no');
+    const received = Buffer.from(await response.arrayBuffer());
+    assert.deepEqual(received, expected);
+    const archive = path.join(root, 'native-download.zip');
+    fs.writeFileSync(archive, received);
+    assert.equal(inspectReadableZip(archive, null, password).encrypted, true);
+    const completeDeadline = Date.now() + 2000;
+    while (manualBackupStatus(req, job.id).state === 'downloading' && Date.now() < completeDeadline) await delay(10);
+    assert.equal(manualBackupStatus(req, job.id).state, 'complete');
+    assert.equal(fs.existsSync(staging), false);
+    assert.equal((await fetch(url + fresh.ticket)).status, 404);
+    assert.throws(() => issueManualBackupTicket(req, job.id), {status: 409});
+  } finally {server.close(); await once(server, 'close');}
+});
+
+test('manual backup rejects an archive truncated after verification before sending download headers', async () => {
+  const job = startManualBackup(req);
+  const deadline = Date.now() + 15000;
+  while (manualBackupStatus(req, job.id).state === 'preparing' && Date.now() < deadline) await delay(25);
+  assert.equal(manualBackupStatus(req, job.id).state, 'ready');
+  const staging = path.join(root, 'backups', `.manual-backup-${job.id}`);
+  fs.truncateSync(path.join(staging, 'archive.zip'), 10);
+  const {ticket} = issueManualBackupTicket(req, job.id);
+  let headersSent = false;
+  await assert.rejects(downloadNativeManualBackup({headers: {}}, job.id, ticket, {writeHead() {headersSent = true;}}), {code: 'ERR_FILE_LENGTH_MISMATCH'});
+  assert.equal(headersSent, false);
+  assert.equal(fs.existsSync(staging), false);
+  assert.throws(() => manualBackupStatus(req, job.id), {status: 404});
 });
 
 test.after(() => fs.rmSync(root, {recursive: true, force: true}));

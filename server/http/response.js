@@ -49,24 +49,42 @@ export function attachment(response, {filename, type, bytes},
  * Stream large backups without reading the whole archive into Pi memory.
  *
  * @param {!Object} response Outgoing response.
- * @param {!Object} options2 Destructured options for this operation.
+ * @param {{filename: string, type: string, path: string, cleanup?: boolean, expectedSize?: number}} options2 File descriptor and optional previously verified byte length.
+ * @return {Promise<void>} Completed transfer or stream failure.
  */
 export async function fileAttachment(response, {filename, type, path: file,
-  cleanup = false}) {
+  cleanup = false, expectedSize = undefined}) {
   const fs = await import('node:fs');
   const {pipeline} = await import('node:stream/promises');
-  const size = fs.statSync(file).size;
-  const fallback = filename.replace(/[^\x20-\x7e]/g, '_').replace(/[\\";\r\n]/g, '_');
-  response.writeHead(200, {
-    'Content-Type': type,
-    'Content-Disposition': `attachment; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
-    'Content-Length': size,
-    'X-Content-Type-Options': 'nosniff',
-    'Cache-Control': 'no-store',
-  });
+  // Measure and stream the same open file, not two independent path lookups.
+  const handle = await fs.promises.open(file, 'r');
   try {
-    await pipeline(fs.createReadStream(file), response);
+    const stat = await handle.stat();
+    const size = stat.size;
+    if (!stat.isFile() || (expectedSize !== undefined && size !== expectedSize)) {
+      throw Object.assign(new Error('Download source differs from the prepared file'), {code: 'ERR_FILE_LENGTH_MISMATCH'});
+    }
+    const fallback = filename.replace(/[^\x20-\x7e]/g, '_').replace(/[\\";\r\n]/g, '_');
+    response.writeHead(200, {
+      'Content-Type': type,
+      'Content-Disposition': `attachment; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+      'Content-Length': size,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store, no-transform',
+      'X-Accel-Buffering': 'no',
+    });
+    const source = handle.createReadStream(size > 0 ? {start: 0, end: size - 1} : {start: 0});
+    await pipeline(source, async function* (chunks) {
+      let transferred = 0;
+      for await (const chunk of chunks) {
+        transferred += chunk.length;
+        if (transferred > size) throw Object.assign(new Error('Download source grew during transfer'), {code: 'ERR_FILE_LENGTH_MISMATCH'});
+        yield chunk;
+      }
+      if (transferred !== size) throw Object.assign(new Error(`Incomplete download source: ${transferred} of ${size} bytes`), {code: 'ERR_FILE_LENGTH_MISMATCH'});
+    }, response);
   } finally {
+    await handle.close();
     if (cleanup) fs.rmSync(file, {force: true});
   }
 }
