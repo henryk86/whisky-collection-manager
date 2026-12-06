@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.26.1 - 2026-12-06
+
+- test: eliminate WebP compression artifacts in visual photo fixtures
+- docs: synchronize documentation with current quick capture and backup behavior
+- fix: consolidate quick capture polling and preserve login expiry
+
 ## 1.26.0 - 2026-12-06
 
 - fix: integrate responsive quick capture status into global header and fix JSDoc
