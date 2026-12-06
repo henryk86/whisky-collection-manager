@@ -145,6 +145,36 @@ for (const [description, file, search, replacement] of [
     'needs: gate',
   ],
   [
+    'rejects omitting the base capture matrix job',
+    '.github/workflows/visual-regression.yml',
+    'side: [base, head]',
+    'side: [head]',
+  ],
+  [
+    'rejects serial visual capture matrix execution',
+    '.github/workflows/visual-regression.yml',
+    'max-parallel: 2',
+    'max-parallel: 1',
+  ],
+  [
+    'rejects a visual comparison that does not depend on both capture jobs',
+    '.github/workflows/visual-regression.yml',
+    'needs: capture',
+    'needs: playwright-image',
+  ],
+  [
+    'rejects sharing the capture artifact name between both sides',
+    '.github/workflows/visual-regression.yml',
+    'name: visual-captures-${{ matrix.side }}',
+    'name: visual-captures',
+  ],
+  [
+    'rejects downloading base captures into the head comparison directory',
+    '.github/workflows/visual-regression.yml',
+    'name: visual-captures-base\n          path: ${{ runner.temp }}/visual/base/',
+    'name: visual-captures-base\n          path: ${{ runner.temp }}/visual/head/',
+  ],
+  [
     'rejects a visual status that can skip failed image resolution',
     '.github/workflows/visual-regression.yml',
     'needs: compare\n    if: always()',

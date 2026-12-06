@@ -38,35 +38,53 @@ export async function supportsAuthRoleChange(base, adminCookie, request = fetch)
 }
 
 /**
- * Captures the original applications with the candidate's capture harness.
- * The child process runs from each target checkout so that its server,
- * dependencies and static files remain those of the target revision.
- * @param {string} base Base application checkout.
+ * Captures one original application with the candidate's capture harness.
+ * The child process runs from the selected target checkout so its server,
+ * dependencies and static files remain those of that revision. The head job
+ * does not need a base checkout. Each side publishes its own capture set.
+ * @param {string} base Base application checkout path.
  * @param {string} candidate Merge candidate application checkout and harness.
- * @param {string} output Directory receiving base and head capture sets.
- * @throws {Error} If a capture process fails or the checkouts are identical.
+ * @param {string} output Directory receiving the selected capture set.
+ * @param {'base'|'head'} side Application revision to capture.
+ * @throws {Error} If the side is invalid, the capture fails or the checkout paths are identical.
  */
-export function capturePair(base, candidate, output) {
+export function captureSide(base, candidate, output, side) {
+  if (side !== 'base' && side !== 'head') throw new Error(`Unknown visual capture side: ${side}`);
   const baseRoot = path.resolve(base);
   const candidateRoot = path.resolve(candidate);
   if (baseRoot === candidateRoot) throw new Error('Visual comparison requires separate checkouts.');
+  const root = side === 'base' ? baseRoot : candidateRoot;
   const harness = path.join(candidateRoot, 'scripts/designsystem-visual.js');
-  for (const [side, root] of [['base', baseRoot], ['head', candidateRoot]]) {
-    const args = [harness, '--capture'];
-    if (side === 'base') args.push('--comparison-base');
-    const result = spawnSync(process.execPath, args, {cwd: root, stdio: 'inherit'});
-    if (result.error) throw result.error;
-    if (result.status !== 0) throw new Error(`Visual ${side} capture failed (${result.status ?? result.signal}).`);
-    const artifacts = path.join(root, 'test-artifacts/designsystem-visual');
-    const destination = path.resolve(output, side);
-    mkdirSync(destination, {recursive: true});
-    cpSync(path.join(artifacts, 'captures'), destination, {recursive: true});
-    copyFileSync(path.join(artifacts, 'report.json'), path.join(destination, 'report.json'));
-  }
+  const args = [harness, '--capture'];
+  if (side === 'base') args.push('--comparison-base');
+  const result = spawnSync(process.execPath, args, {cwd: root, stdio: 'inherit'});
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error(`Visual ${side} capture failed (${result.status ?? result.signal}).`);
+  const artifacts = path.join(root, 'test-artifacts/designsystem-visual');
+  const destination = path.resolve(output, side);
+  mkdirSync(destination, {recursive: true});
+  cpSync(path.join(artifacts, 'captures'), destination, {recursive: true});
+  copyFileSync(path.join(artifacts, 'report.json'), path.join(destination, 'report.json'));
+}
+
+/**
+ * Captures both revisions sequentially for local paired comparisons. CI uses
+ * captureSide in two independent jobs with the same candidate harness.
+ * @param {string} base Base application checkout.
+ * @param {string} candidate Merge candidate application checkout and harness.
+ * @param {string} output Directory receiving base and head capture sets.
+ * @throws {Error} If either capture process fails.
+ */
+export function capturePair(base, candidate, output) {
+  captureSide(base, candidate, output, 'base');
+  captureSide(base, candidate, output, 'head');
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [base, candidate, output] = process.argv.slice(2);
-  if (!base || !candidate || !output) throw new Error('Usage: visual-capture-pair.js BASE CANDIDATE OUTPUT');
-  capturePair(base, candidate, output);
+  const [base, candidate, output, side, ...extra] = process.argv.slice(2);
+  if (!base || !candidate || !output || extra.length || (side !== undefined && side !== 'base' && side !== 'head')) {
+    throw new Error('Usage: visual-capture-pair.js BASE CANDIDATE OUTPUT [base|head]');
+  }
+  if (side) captureSide(base, candidate, output, side);
+  else capturePair(base, candidate, output);
 }

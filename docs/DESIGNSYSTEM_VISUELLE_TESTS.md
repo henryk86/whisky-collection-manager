@@ -161,12 +161,25 @@ Geprüfte Zustände, Screenshots und offene Prüfungen müssen zum endgültigen 
 `Visual Comparison` läuft bei PRs nach `develop` und `main`. Der Workflow
 checkt den exakten Basis-Commit und den von GitHub erzeugten Merge-Kandidaten
 in getrennten Verzeichnissen aus. Beide Versionen erhalten ihre eigenen
-npm-Abhängigkeiten und verwenden denselben, anhand des Kandidaten gepinnten
-Playwright-Chromium auf demselben Runner. Der Aufnahmerunner des Merge-Kandidaten
-wird für beide Stände verwendet; er startet den jeweiligen Testserver aus dem
-zugehörigen Checkout mit dessen Anwendungsdateien und Abhängigkeiten. Es werden
-keine Testskripte oder Anwendungsdateien im Basisstand überschrieben. Die
-Testserver benutzen temporäre Datenverzeichnisse. Bei Änderungen der Testfixtures
+npm-Abhängigkeiten. Zwei unabhängige Matrix-Jobs (`Capture base` und
+`Capture head`) führen die Aufnahmen parallel auf getrennten GitHub-Runnern aus.
+Beide verwenden dasselbe anhand des Merge-Kandidaten aufgelöste Playwright-Image,
+dessen Chromium-Version und dessen Aufnahmerunner. Dieser startet den jeweiligen
+Testserver aus dem zugehörigen Checkout mit dessen Anwendungsdateien und
+Abhängigkeiten. Es werden keine Testskripte oder Anwendungsdateien im Basisstand
+überschrieben. Die Testserver benutzen temporäre Datenverzeichnisse.
+Jeder Job veröffentlicht ausschließlich seine eigenen PNGs, Geometrie- und
+SVG-Nachweise sowie den Aufnahmebericht als `visual-captures-base` bzw.
+`visual-captures-head`. Die Artefakte sind auf denselben Workflow-Lauf begrenzt;
+bei einer erneuten Ausführung ersetzt nur der wiederholte Aufnahmejob sein
+Artefakt. Beide Aufnahmesätze bleiben 14 Tage verfügbar. Der separate Vergleichsjob
+startet erst nach erfolgreichem Abschluss beider Matrix-Jobs, lädt die beiden
+Artefakte getrennt und prüft sie mit der unveränderten Vergleichslogik. Fehlende
+Artefakte oder fehlgeschlagene Aufnahmejobs verhindern einen erfolgreichen
+Pflichtstatus `Visual Comparison`. Die visuelle Freigabe und ihre Bindung an die
+exakten PR-Revisionen bleiben unverändert. Separate Runner können trotz gleicher
+Browser- und Container-Version unterschiedliche Hardware haben; die bestehenden
+Rausch- und Geometrieprüfungen werden dafür nicht gelockert. Bei Änderungen der Testfixtures
 und der Selektoren sind die fachlichen Zustände für beide Stände kompatibel zu
 halten. Bewusst neue bzw. entfernte Szenarien können im gemeinsamen Szenariokatalog
 vorübergehend mit der Eigenschaft `side: "head"` bzw. `side: "base"` beschränkt werden;

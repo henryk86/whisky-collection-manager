@@ -152,6 +152,14 @@ export function verifyDeploymentConfiguration(read = name =>
   requireText(requiredStatus, 'if: always()', 'required status must run even when dependencies fail or are skipped');
   requireText(requiredStatus, 'test "$CHECKS_RESULT" = success && test "$BROWSERS_RESULT" = success && test "$WINDOWS_RESULT" = success', 'required status must fail closed');
   requireText(release, 'needs: [gate, release-browser]', 'release preparation must require the successful browser suite');
+  requireText(visual, 'side: [base, head]', 'visual capture must include both exact comparison sides');
+  requireText(visual, 'max-parallel: 2', 'visual captures must be allowed to run concurrently');
+  requireText(visual, 'needs: capture', 'visual comparison must wait for both capture jobs');
+  requireText(visual, 'name: visual-captures-${{ matrix.side }}', 'visual capture artifacts must be isolated by side');
+  requireText(visual, 'path: ${{ runner.temp }}/visual/${{ matrix.side }}/', 'visual capture artifacts must contain the selected side');
+  for (const side of ['base', 'head']) {
+    requireText(visual, `name: visual-captures-${side}\n          path: \${{ runner.temp }}/visual/${side}/`, `visual comparison must download the ${side} capture set separately`);
+  }
   requireText(visual, 'needs: compare\n    if: always()', 'visual status must run even when the comparison cannot start');
   requireText(visual, 'run: test "$COMPARISON_RESULT" = success', 'visual status must fail closed');
   for (const command of [

@@ -70,7 +70,7 @@ Die Chromium-, WebKit- und Firefox-Jobs, der visuelle PR-Vergleich und die Relea
 
 ## Visueller PR-Vergleich
 
-Die PR-CI vergleicht frische Aufnahmen des tatsächlichen Zielbranch-Commits und des Merge-Kandidaten mit derselben Chromium-Version. Überlauf, Aufnahmefehler und Interaktionsfehler blockieren unabhängig von der Freigabe. Bild- und Geometrieänderungen werden gezielt im PR freigegeben. Details: [Visuelle Tests](DESIGNSYSTEM_VISUELLE_TESTS.md).
+Die PR-CI vergleicht frische Aufnahmen des tatsächlichen Zielbranch-Commits und des Merge-Kandidaten mit derselben Chromium-Version. Zwei parallele Aufnahmejobs verwenden den gemeinsamen Kandidaten-Harness; der Vergleichsjob wartet auf beide erfolgreichen Aufnahmesätze und lädt sie als getrennte Artefakte desselben Workflow-Laufs. Überlauf, Aufnahmefehler und Interaktionsfehler blockieren unabhängig von der Freigabe. Bild- und Geometrieänderungen werden gezielt im PR freigegeben. Details: [Visuelle Tests](DESIGNSYSTEM_VISUELLE_TESTS.md).
 
 ## Ablauf für Änderungen
 

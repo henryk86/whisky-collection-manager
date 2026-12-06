@@ -12,11 +12,16 @@ jobs:
   playwright-image:
     uses: ./.github/workflows/playwright-image.yml
 
-  compare:
-    name: Capture and compare
+  capture:
+    name: Capture ${{ matrix.side }}
     needs: playwright-image
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        side: [base, head]
     container:
       image: ${{ needs.playwright-image.outputs.image }}
       options: --init --ipc=host
@@ -24,13 +29,14 @@ jobs:
       run:
         shell: bash
     steps:
-      # Test the actual merge candidate against its exact base, not a moving ref.
+      # Both jobs use the same candidate harness and its exact locked browser.
       - uses: actions/checkout@v7
         with:
           path: candidate
           ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/checkout@v7
+        if: matrix.side == 'base'
         with:
           path: baseline
           ref: ${{ github.event.pull_request.base.sha }}
@@ -38,21 +44,69 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 26
-      - name: Install both versions and select the candidate Chromium
-        shell: bash
+      - name: Install base application dependencies
+        if: matrix.side == 'base'
+        working-directory: baseline
+        run: npm ci
+      - name: Install candidate harness and select Chromium
+        working-directory: candidate
         run: |
           set -euo pipefail
-          (cd baseline && npm ci)
-          cd candidate
           npm ci
           CHROME_PATH="$(node --input-type=module -e 'import { chromium } from "playwright-core"; process.stdout.write(chromium.executablePath())')"
           test -x "$CHROME_PATH"
           echo "WCM_VISUAL_BROWSER_PATH=$CHROME_PATH" >> "$GITHUB_ENV"
-      - name: Capture base and merge candidate
-        shell: bash
+      - name: Capture selected revision
+        env:
+          CAPTURE_SIDE: ${{ matrix.side }}
         run: |
           set -euo pipefail
-          node candidate/scripts/visual-capture-pair.js baseline candidate "$RUNNER_TEMP/visual"
+          node candidate/scripts/visual-capture-pair.js baseline candidate "$RUNNER_TEMP/visual" "$CAPTURE_SIDE"
+      # Stable names within this run also support re-running only failed jobs.
+      # A successful re-capture replaces its own artifact, never the other side.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: visual-captures-${{ matrix.side }}
+          path: ${{ runner.temp }}/visual/${{ matrix.side }}/
+          if-no-files-found: error
+          compression-level: 1
+          overwrite: true
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: visual-capture-failures-${{ matrix.side }}-${{ github.run_attempt }}
+          path: |
+            baseline/test-artifacts/designsystem-visual/
+            candidate/test-artifacts/designsystem-visual/
+          retention-days: 14
+
+  compare:
+    name: Compare captures
+    needs: capture
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # This job only decodes and compares artifacts; it needs no browser.
+      - uses: actions/checkout@v7
+        with:
+          path: candidate
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - uses: actions/download-artifact@v8
+        with:
+          name: visual-captures-base
+          path: ${{ runner.temp }}/visual/base/
+      - uses: actions/download-artifact@v8
+        with:
+          name: visual-captures-head
+          path: ${{ runner.temp }}/visual/head/
       - name: Compare captures and bind result to PR revision
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -83,14 +137,6 @@ jobs:
           name: visual-approval-data-${{ github.run_attempt }}
           path: ${{ runner.temp }}/visual/report/changes.json
           if-no-files-found: error
-          retention-days: 14
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: visual-capture-failures
-          path: |
-            baseline/test-artifacts/designsystem-visual/
-            candidate/test-artifacts/designsystem-visual/
           retention-days: 14
 
   # Keep the existing required status, including image-resolution failures.
