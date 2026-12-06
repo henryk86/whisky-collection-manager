@@ -1,0 +1,177 @@
+/* Compact setup for the currently detected capture device. */
+.quick-capture-page {
+  display: grid;
+  gap: var(--ds-space-4);
+  min-width: 0;
+  max-width: 960px;
+}
+
+.quick-capture-page > .ds-page-header {
+  margin-bottom: 0;
+}
+
+.quick-capture-setup {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  max-width: 560px;
+  align-items: stretch;
+  gap: var(--ds-space-4);
+}
+
+.quick-capture-role,
+.quick-capture-producer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ds-space-4);
+  min-width: 0;
+}
+
+.quick-capture-role h3,
+.quick-capture-producer h3,
+.quick-capture-role p,
+.quick-capture-producer p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.quick-capture-role .actions,
+.quick-capture-producer .actions {
+  margin: 0;
+}
+
+.quick-capture-pairing {
+  display: grid;
+  grid-template-columns: minmax(0,224px) minmax(0,1fr);
+  align-items: start;
+  gap: var(--ds-space-5);
+  width: 100%;
+}
+
+.quick-capture-qr {
+  display: block;
+  width: 224px;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  image-rendering: pixelated;
+}
+
+.quick-capture-pairing-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ds-space-3);
+  min-width: 0;
+}
+
+.quick-capture-fallback {
+  max-width: 100%;
+  width: 100%;
+  min-width: 0;
+}
+
+.quick-capture-fallback > summary {
+  cursor: pointer;
+  display: list-item;
+  min-height: var(--ds-control-height);
+  padding: var(--ds-space-3) 0;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  color: var(--ds-color-text);
+  overflow-wrap: anywhere;
+}
+
+.quick-capture-join-form {
+  display: grid;
+  gap: var(--ds-space-3);
+  width: min(100%,320px);
+  margin-top: var(--ds-space-2);
+}
+
+.quick-capture-active h3 {
+  --ds-heading-subtitle-size: var(--ds-type-body);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .quick-capture-setup,
+  .quick-capture-pairing {
+    grid-template-columns: minmax(0,1fr);
+  }
+}
+
+.quick-capture-device-field {
+  width: min(100%,320px);
+}
+
+.quick-capture-device-status {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center;
+  gap: var(--ds-space-4);
+  width: 100%;
+  max-width: 560px;
+  box-sizing: border-box;
+  border: 1px solid var(--ds-color-border);
+  border-radius: var(--ds-surface-radius);
+  padding: var(--ds-space-4);
+}
+
+.quick-capture-device-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--ds-color-text);
+}
+
+.quick-capture-device-icon .ui-symbol {
+  width: 30px;
+  height: 30px;
+}
+
+.quick-capture-device-identity {
+  display: grid;
+  gap: var(--ds-space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.quick-capture-device-state {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  font-size: var(--ds-type-ui-md);
+  color: var(--ds-color-text-subtle);
+}
+
+.quick-capture-device-state .ui-symbol {
+  width: 16px;
+  height: 16px;
+  flex-basis: 16px;
+}
+
+.quick-capture-device-status[data-availability="online"] .quick-capture-device-state {
+  color: var(--ds-color-badge-closed-text);
+}
+
+.quick-capture-device-status[data-availability="offline"] .quick-capture-device-state {
+  color: var(--ds-color-status-warning-text);
+}
+
+.quick-capture-device-details {
+  font-size: var(--ds-type-ui-sm);
+}
+
+@media (max-width: 480px) {
+  .quick-capture-device-status {
+    grid-template-columns: auto minmax(0,1fr);
+  }
+
+  .quick-capture-device-status > .btn {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

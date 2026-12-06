@@ -1,0 +1,131 @@
+<!-- wcm-template:page -->
+<section class="quick-capture-page">
+  {{content:heading}}
+  {{content:body}}
+</section>
+<!-- /wcm-template -->
+
+<!-- wcm-template:pair -->
+<div class="quick-capture-setup">
+  {{content:laptop}}
+  {{content:phone}}
+  {{content:switchRole}}
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:laptopSetup -->
+<h3>{{t:quickCapture.laptop}}</h3>
+<p class="hint">{{t:quickCapture.setupHint}}</p>
+{{content:start}}
+<!-- /wcm-template -->
+
+<!-- wcm-template:phoneSetup -->
+<h3>{{t:quickCapture.phone}}</h3>
+<p class="hint">{{t:quickCapture.phoneHint}}</p>
+<div class="quick-capture-device-field">{{content:deviceName}}</div>
+{{content:scan}}
+<details class="quick-capture-fallback">
+  <summary>{{t:quickCapture.manualCode}}</summary>
+  <form id="quick-capture-join-form" class="quick-capture-join-form">
+    {{content:codeField}}
+    {{content:join}}
+  </form>
+</details>
+<!-- /wcm-template -->
+
+<!-- wcm-template:producer -->
+<h3>{{t:quickCapture.laptop}}</h3>
+{{content:connectionStatus}}
+{{content:device}}
+{{content:pairing}}
+<p class="hint">{{t:quickCapture.producerHint}}</p>
+{{content:actions}}
+<!-- /wcm-template -->
+
+<!-- wcm-template:connectionStatus -->
+<p role="status" class="muted quick-capture-connection-status">{{text:message}}</p>
+<!-- /wcm-template -->
+
+<!-- wcm-template:deviceStatus -->
+<div class="quick-capture-device-status" data-availability="{{attr:availability}}">
+  <span class="quick-capture-device-icon">{{content:icon}}</span>
+  <div class="quick-capture-device-identity">
+    <strong>{{text:name}}</strong>
+    <p class="quick-capture-device-state" role="status">{{content:statusIcon}}<span>{{t:quickCapture.paired}} · {{text:activity}}</span>
+    </p>
+    <p class="hint quick-capture-device-details">{{text:details}}</p>
+  </div>
+  {{content:disconnect}}
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:receiverDevice -->
+<details class="quick-capture-fallback">
+  <summary>{{t:quickCapture.deviceSettings}}</summary>
+  <div class="quick-capture-join-form">
+    {{content:deviceName}}
+    {{content:save}}
+  </div>
+</details>
+<!-- /wcm-template -->
+
+<!-- wcm-template:qr -->
+<div class="quick-capture-pairing">
+  {{content:image}}
+  <div class="quick-capture-pairing-copy">
+    <h3>{{t:quickCapture.scanQr}}</h3>
+    <p class="hint">{{t:quickCapture.qrHint}}</p>
+    {{content:copy}}
+    <details class="quick-capture-fallback">
+      <summary>{{t:quickCapture.showCode}}</summary>
+      {{content:codeField}}
+    </details>
+  </div>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:qrImage -->
+<img
+  class="quick-capture-qr"
+  src="{{attr:src}}"
+  alt="{{t:quickCapture.qrAlt}}"
+  width="224"
+  height="224">
+<!-- /wcm-template -->
+
+<!-- wcm-template:summary -->
+<p role="status">{{text:summary}}</p>
+<ol class="quick-capture-queue">{{content:items}}</ol>
+<!-- /wcm-template -->
+
+<!-- wcm-template:item -->
+<li data-reconcile-key="{{attr:id}}"><strong>{{text:name}}</strong> · {{text:number}}</li>
+<!-- /wcm-template -->
+
+<!-- wcm-template:active -->
+<section data-reconcile-key="{{attr:id}}" class="quick-capture-active">
+  {{content:heading}}
+  {{content:facts}}
+  <p class="hint">{{t:quickCapture.photoHint}}</p>
+  <div class="bottle-entry-gallery">{{content:gallery}}</div>
+  <p class="hint" role="status" aria-live="polite">{{text:status}}</p>
+  {{content:actions}}
+</section>
+<!-- /wcm-template -->
+
+<!-- wcm-template:photo -->
+<div class="photo-tile" data-photo-tile data-photo-id="{{attr:id}}"><img
+    src="{{attr:src}}"
+    alt="{{attr:alt}}"
+    data-photo-load
+    loading="lazy"
+    decoding="async">{{content:reference}}</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:reference -->
+<span class="photo-source">{{t:imports.images.reference}}</span>
+<!-- /wcm-template -->
+
+<!-- wcm-template:notice -->
+<p class="hint" role="status">{{text:message}}</p>
+<!-- /wcm-template -->

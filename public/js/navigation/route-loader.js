@@ -14,7 +14,7 @@ const diagnostics = Reflect.get(globalThis, '__wcmDevelopmentDiagnostics');
  * @return {!Object} Route render and module loading operations.
  */
 export function createRouteLoader({state, root, shell, showFailure, resources, controllers}) {
-  const {home, detail, tastings, settingsView, help, analytics, warehouse, map} = controllers;
+  const {home, detail, tastings, settingsView, help, analytics, warehouse, map, quickCapture} = controllers;
   let pendingRoute = null;
   let observedKey = routeKey(state);
   let routeGeneration = 0;
@@ -57,6 +57,7 @@ export function createRouteLoader({state, root, shell, showFailure, resources, c
 
   /** Discards pending UI work on authentication changes or a load failure. */
   function cancelPending() {
+    quickCapture?.current()?.stop();
     routeGeneration++;
     pendingRoute = null;
     displayedKey = null;
@@ -69,6 +70,7 @@ export function createRouteLoader({state, root, shell, showFailure, resources, c
    */
   function routeController() {
     switch (state.page) {
+      case 'quick-capture': return quickCapture;
       case 'detail': return detail;
       case 'map': return map;
       case 'analytics': return analytics;
@@ -102,10 +104,12 @@ export function createRouteLoader({state, root, shell, showFailure, resources, c
     const sameRoute = key === displayedKey;
     displayedKey = key;
     finishPending();
+    if (state.page !== 'quick-capture') quickCapture?.current()?.stop();
     if (refresh && sameRoute && state.page === 'map' && root.querySelector('.map-layout')) {map.current().refreshData(); return;}
     if (state.page === 'map') {map.current().render(); return;}
     map.current()?.destroy();
     switch (state.page) {
+      case 'quick-capture': quickCapture.current().render(); break;
       case 'analytics': analytics.current()(); break;
       case 'help': shell(help.current()()); break;
       case 'warehouse': warehouse.current().render(); break;
@@ -127,6 +131,7 @@ export function createRouteLoader({state, root, shell, showFailure, resources, c
     if (!resources.isAuthorized()) return;
     const key = routeKey(state);
     if (key !== observedKey) {
+      if (state.page !== 'quick-capture') quickCapture?.current()?.stop();
       observedKey = key;
       diagnostics?.startRoute(state.page, ['analytics', 'warehouse'].includes(state.page) ? state.selected : undefined);
       routeGeneration++;

@@ -18,6 +18,7 @@ import {stagedImagesRoutes} from './staged-images.js';
 import {collectionRoutes} from './collection.js';
 import {insuranceRoutes} from './insurance.js';
 import {tastingsRoutes} from './tastings.js';
+import {quickCaptureRoutes} from './quick-capture.js';
 
 // First matching method and path wins. Preserve each feature's route order.
 const routes = [
@@ -32,6 +33,7 @@ const routes = [
   ...collectionRoutes,
   ...tastingsRoutes,
   ...insuranceRoutes,
+  ...quickCaptureRoutes,
 ];
 
 /**

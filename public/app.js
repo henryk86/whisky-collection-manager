@@ -19,6 +19,7 @@ import {createAuthController} from './js/features/auth/controller.js';
 import {loadTemplates} from './js/ui/templates.js';
 import {lazyController} from './js/ui/lazy-controller.js';
 import {installPhotoLoading} from './js/ui/photo-loading.js';
+import {captureConnection} from './js/features/quick-capture-client.js';
 
 const renderTemplate = await loadTemplates('app.html');
 await initializeLanguage();
@@ -59,11 +60,12 @@ const auth = createAuthController({root, state, render, refresh,
   /** Clears every private resource across the authentication boundary. */
   resetResources: resetSession,
   /** Transfers ownership before mounting authentication UI. */
-  suspendView: () => {routes.cancelPending(); resources.suspendView();},
+  suspendView: () => {quickCapture.current()?.stop(); routes.cancelPending(); resources.suspendView();},
   /** Restores application ownership only after authentication has finished. */
   resumeView: () => {resources.resumeView();},
   applyTheme: theme.applyTheme, ...modal});
 
+const quickCapture = lazyController(async () => (await import('./js/features/quick-capture.js')).createQuickCaptureView({...viewOptions, modal}));
 const home = lazyController(async () => (await import('./js/views/home.js')).createHomeView(viewOptions));
 const detail = lazyController(async () => (await import('./js/views/detail.js')).createDetailView({...viewOptions, action}));
 const tastings = lazyController(async () => (await import('./js/views/tastings.js')).createTastingsView({...viewOptions, root}));
@@ -106,6 +108,7 @@ const editors = lazyController(async () => {
   ]);
   return createEditors({
     state, selectors, ...modal, navigate, action, editGuard,
+    openCaptureAssignment,
     bottlingForm: createBottlingForm({state, selectors}),
     bottleForm: createBottleForm({state, selectors}),
     /**
@@ -140,9 +143,9 @@ const resources = createResourceManager({state, navigate,
   isPageVisible: () => !root.querySelector('.auth-page'),
 });
 const routes = createRouteLoader({state, root, shell, showFailure, resources,
-  controllers: {home, detail, tastings, settingsView, help, analytics, warehouse, map}});
+  controllers: {home, detail, tastings, settingsView, help, analytics, warehouse, map, quickCapture}});
 const actionLoader = createActionLoader({state, ensureResources: resources.ensureFullResources,
-  controllers: {editors, externalImport, photoEditor, photoViewer, filePreview, warehouse, tastings, backup, settings, scanner}});
+  controllers: {editors, externalImport, photoEditor, photoViewer, filePreview, warehouse, tastings, backup, settings, scanner, quickCapture}});
 
 /**
  * Shows a recoverable initialization failure; never replaces a login screen.
@@ -160,6 +163,7 @@ function showFailure(error) {
 
 /** Closes suspended private dialogs and drops all resource snapshots on session transitions. */
 function resetSession() {
+  quickCapture.current()?.reset();
   tastings.current()?.resetEditor();
   routes.cancelPending();
   if (state.modal) modal.closeModal(true);
@@ -174,6 +178,7 @@ function resetSession() {
  * @return {import('./js/ui/edit-guard.js').EditParticipant[]} Current page editors.
  */
 function pageEditors() {
+  if (state.page === 'quick-capture' && quickCapture.current()) return [quickCapture.current().activeEditor()];
   const tasting = tastings.current()?.activeEditor();
   if (tasting) return [tasting];
   if (state.page !== 'settings') return [];
@@ -223,6 +228,22 @@ function prepareLeave() {
   const permission = modal.dismissForNavigation();
   if (typeof permission === 'boolean') return permission && leavePages(pageEditors());
   return permission.then(ok => ok ? leavePages(pageEditors()) : false);
+}
+
+/**
+ * Opens the existing warehouse assignment dialog immediately after an opted-in creation.
+ * @param {string} bottleId Newly committed physical bottle.
+ * @return {Promise<void>} Completion of fresh warehouse preparation.
+ */
+async function openCaptureAssignment(bottleId) {
+  const session = state.auth;
+  if (captureConnection(session)?.role !== 'producer') return;
+  const page = state.page, selected = state.selected;
+  try {
+    await Promise.all([warehouse.load(), resources.ensureFullResources(['warehouse'])]);
+    if (state.auth !== session || state.page !== page || state.selected !== selected || state.modal || captureConnection(session)?.role !== 'producer') return;
+    if (state.warehouse?.rooms?.length) warehouse.current().openForm('assign', bottleId);
+  } catch (error) {toast(error.message, true);}
 }
 
 /**
@@ -280,7 +301,7 @@ bindEvents(root, {
    */
   resolveCode: (value, assign) => codeResolver.current()(value, assign),
   warehouseView: warehouse.methods, detail: detail.methods, tastingsView: tastings.methods,
-  home: home.methods, mapView: map.methods, auth,
+  home: home.methods, mapView: map.methods, auth, quickCapture: quickCapture.methods,
   /**
    * Retries the failed detail storage lookup through normal refresh.
    * @return {Promise<void>} Completion of the primary refresh.

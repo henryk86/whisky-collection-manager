@@ -87,9 +87,11 @@ export async function imageData(file, maxSide = null, fitOversized = false) {
  * @param {{id: string, path: string}} photo Newly uploaded photo metadata.
  * @param {{cutout?: boolean, adjustments?: boolean, maxSide?: number|null, displayMaxSide?: number}} preferences Enabled automation options.
  * @param {(stage: string) => void} report Reports the current processing stage identifier.
+ * @param {AbortSignal=} signal Optional cancellation at the authentication boundary.
  * @return {!Promise<void>} Completion of saving the requested derivatives.
  */
-async function automatePhoto(bottleId, photo, preferences, report) {
+export async function automatePhoto(bottleId, photo, preferences, report, signal) {
+  signal?.throwIfAborted();
   const [{cutoutImage}, {autoPhotoAdjustments, EMPTY_PHOTO_ADJUSTMENTS, validatePhotoAdjustments}, {encodePhotoExport}, {canvasFromImage, imageDataFromCanvas, loadSourceImage, MAX_PREVIEW_SIDE}] = await Promise.all([
     import('./cutout/image.js'), import('./photo-editor/adjustments.js'),
     import('./photo-editor/export-image.js'), import('./photo-editor/image-io.js'),
@@ -119,15 +121,36 @@ async function automatePhoto(bottleId, photo, preferences, report) {
   report('saving');
   await new Promise(resolve => setTimeout(resolve, 0));
   const {hasEdits, cutoutDataUrl, imageDataUrl} = await encodePhotoExport({image, pendingCutout, maskStrokes: []}, settings, preferences.displayMaxSide);
+  signal?.throwIfAborted();
   if (preferences.cutout === true) {
     await request(`${endpoint}/cutout`, {
-      method: 'PUT', body: JSON.stringify({image: cutoutDataUrl, ...(hasEdits ? {adjustment: {image: imageDataUrl, settings}} : {})}),
+      method: 'PUT', signal, body: JSON.stringify({image: cutoutDataUrl, ...(hasEdits ? {adjustment: {image: imageDataUrl, settings}} : {})}),
     });
   } else if (hasEdits) {
     await request(`${endpoint}/adjustments`, {
-      method: 'PUT', body: JSON.stringify({image: imageDataUrl, settings}),
+      method: 'PUT', signal, body: JSON.stringify({image: imageDataUrl, settings}),
     });
   }
+}
+
+/**
+ * Persists one original before any optional processing. Both photo workflows share the same upload path.
+ * @param {string} bottleId Exact physical bottle identifier.
+ * @param {File} file Selected image.
+ * @param {{maxSide?: number|null}=} preferences Original image size settings.
+ * @param {(stage: string) => void=} report Stage feedback.
+ * @param {AbortSignal=} signal Optional authentication-bound cancellation.
+ * @return {Promise<import('../../../shared/types.js').Photo>} Confirmed photo metadata.
+ */
+export async function uploadOriginalPhoto(bottleId, file, preferences = {}, report = () => {}, signal) {
+  signal?.throwIfAborted();
+  report('preparing');
+  const image = await imageData(file, preferences.maxSide ?? null, true);
+  signal?.throwIfAborted();
+  report('uploading');
+  return request(`/api/bottles/${encodeURIComponent(bottleId)}/photos`, {
+    method: 'POST', signal, body: JSON.stringify({image}),
+  });
 }
 
 /**
@@ -142,12 +165,7 @@ async function automatePhoto(bottleId, photo, preferences, report) {
 export async function uploadPhotos(bottleId, files, preferences = {}, report = () => {}) {
   let failed = 0;
   for (const [index, file] of files.entries()) {
-    report('preparing', index);
-    const image = await imageData(file, preferences.maxSide ?? null, true);
-    report('uploading', index);
-    const photo = await request(`/api/bottles/${encodeURIComponent(bottleId)}/photos`, {
-      method: 'POST', body: JSON.stringify({image}),
-    });
+    const photo = await uploadOriginalPhoto(bottleId, file, preferences, stage => report(stage, index));
     if (preferences.cutout === true || preferences.adjustments === true) {
       try {await automatePhoto(bottleId, photo, preferences, stage => report(stage, index));}
       catch {failed++;} // The original has already been committed. Never retry its POST.

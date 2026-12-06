@@ -81,6 +81,7 @@ export function parseRoute(search) {
       selected: focusBottling && /^[a-zA-Z0-9-]{1,100}$/.test(focusBottling) ? focusBottling : null,
     };
   }
+  if (params.get('view') === 'quick-capture') return {page: 'quick-capture', selected: null};
   if (params.get('view') === 'help') return {page: 'help', selected: null};
   if (params.get('view') === 'settings') {
     return {
@@ -153,6 +154,7 @@ export function routeUrl(page, selected, filters = {}) {
     }
     return '/?' + params.toString();
   }
+  if (page === 'quick-capture') return '/?view=quick-capture';
   if (page === 'help') return '/?view=help';
   if (page === 'settings') {
     return '/?view=settings';

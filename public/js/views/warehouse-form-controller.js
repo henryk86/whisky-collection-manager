@@ -6,6 +6,7 @@ import {addActionLabel, arrowLeftIcon, arrowRightIcon} from '../ui/action-icons.
 import {renderWarehouseAssignment, mountWarehouseAssignment} from '../ui/warehouse-assignment.js';
 import {FRONT_KEYS, typeChoices, typeName, count, field, choices, footer, findFurniture} from './warehouse-presentation.js';
 import {loadTemplates} from '../ui/templates.js';
+import {preferredCaptureShelf} from '../features/quick-capture-client.js';
 
 const renderTemplate = await loadTemplates('warehouse/warehouse.html');
 
@@ -14,7 +15,7 @@ const renderTemplate = await loadTemplates('warehouse/warehouse.html');
  * @param {!Object} options Dialog and current warehouse selection accessors.
  * @return {Function} Function opening a warehouse editor.
  */
-export function createWarehouseFormController({w, currentRoom, selectedFurniture, selectedBottleIds, modal}) {
+export function createWarehouseFormController({w, currentRoom, selectedFurniture, selectedBottleIds, modal, state = {}}) {
   /**
    * Prepares door compartment-range controls.
    *
@@ -321,7 +322,7 @@ export function createWarehouseFormController({w, currentRoom, selectedFurniture
       const bottle = data.bottles.find(b => b.id === id);
       if (!bottle) return toast(t("features.errors.bottleNotFound"), true);
       title = t('detail.fields.storageLocation'); endpoint = `/api/warehouse/bottles/${id}`; method = 'PUT';
-      fields = renderWarehouseAssignment(data, bottle);
+      fields = renderWarehouseAssignment(data, bottle, preferredCaptureShelf(state.auth));
     }
     modal.showModal(
       title,

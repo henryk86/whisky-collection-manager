@@ -19,7 +19,7 @@ export function flightNeedsWarehouse(state, collection) {
  */
 export function routeResources(state) {
   switch (state.page) {
-    case 'help': return [];
+    case 'help': case 'quick-capture': return [];
     case 'map': return ['mapResource'];
     case 'settings': return ['settingsResource'];
     case 'warehouse': return ['warehouse'];

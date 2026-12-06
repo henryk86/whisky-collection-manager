@@ -303,4 +303,7 @@ export const apiErrorFallbacks = Object.freeze({
   "api.errors.tooManyUsers": "Maximum of 200 users.",
   "api.errors.userNotFound": "User not found.",
   "api.errors.usernameExists": "Username already exists.",
+  "api.errors.quickCaptureLimit": "The capture session or bottle limit has been reached. End a session and start a new one if needed.",
+  "api.errors.quickCaptureOutOfOrder": "The current bottle has changed. Refresh quick capture.",
+  "api.errors.quickCaptureUnavailable": "The quick capture session is unavailable, expired or not accessible to this account.",
 });

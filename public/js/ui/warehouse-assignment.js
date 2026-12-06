@@ -185,17 +185,20 @@ function capacityWarning(warehouse, shelf, bottleIds) {
  *
  * @param {!Object} warehouse Warehouse model being processed.
  * @param {!Object} bottle Physical bottle record being processed.
+ * @param {string|null=} preferredShelf Optional previously confirmed destination for an unassigned single bottle.
  * @return {!import('./render-plan.js').RenderPlan} Storage destination controls for a single bottle or a group.
  */
-export function renderWarehouseAssignment(warehouse, bottle) {
+export function renderWarehouseAssignment(warehouse, bottle, preferredShelf = null) {
   const isBulk = Array.isArray(bottle);
   const bottles = isBulk ? bottle : [bottle];
   const ids = bottles.map(item => item.id);
   const initialShelf = isBulk ? null : warehouse.assignments?.[bottle.id];
   const current = initialShelf ? assignmentLocation(warehouse, initialShelf) : null;
-  const roomId = current?.room.id || '';
-  const furnitureId = current?.furniture.id || '';
-  const shelfId = current?.shelf.id || '';
+  const suggested = !isBulk && !current && preferredShelf ? assignmentLocation(warehouse, preferredShelf) : null;
+  const destination = current || (suggested?.shelf.capacity !== 0 ? suggested : null);
+  const roomId = destination?.room.id || '';
+  const furnitureId = destination?.furniture.id || '';
+  const shelfId = destination?.shelf.id || '';
   const photo = isBulk ? '' : bottle.photoPath ? renderTemplate('img', {src: String((displayImageUrl(bottle.photoPath, 'thumb')) ?? ''), }) : renderTemplate('photoSvg');
   const bottleGroupLabel = bottles.length === 1 ? t('warehouse.assignment.bottleLabel') : t('forms.bottle.plural');
   return renderTemplate('warehouseAssignment', {
@@ -225,11 +228,11 @@ export function renderWarehouseAssignment(warehouse, bottle) {
     roomOptions: roomOptions(warehouse, roomId),
     furnitureLabel: t('warehouse.assignment.furniture'),
     disabledAttributes: !roomId ? {"disabled": true} : {},
-    furnitureOptions: furnitureOptions(current?.room, furnitureId),
+    furnitureOptions: furnitureOptions(destination?.room, furnitureId),
     shelfLabel: t('warehouse.assignment.shelf'),
     shelfDisabled: !furnitureId ? {"disabled": true} : {},
-    shelfOptions: shelfOptions(warehouse, current?.furniture, shelfId),
-    feedback: capacityWarning(warehouse, current?.shelf ?? null, ids),
+    shelfOptions: shelfOptions(warehouse, destination?.furniture, shelfId),
+    feedback: capacityWarning(warehouse, destination?.shelf ?? null, ids),
   });
 }
 

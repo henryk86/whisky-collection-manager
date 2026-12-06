@@ -69,6 +69,17 @@ export const MAIN_PAGES = Object.freeze([
     icon: renderTemplate('iconPath5'),
   },
   {
+    id: 'quick-capture',
+    /**
+     * Resolves the capture navigation label.
+     * @return {string} Localized label.
+     */
+    get label() {return t('quickCapture.title');},
+    url: '/?view=quick-capture',
+    action: 'goto-quick-capture',
+    icon: renderTemplate('captureIcon'),
+  },
+  {
     id: 'help',
     /**
      * Resolves the help navigation label in the active language.

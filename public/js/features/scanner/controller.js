@@ -5,6 +5,7 @@ import {query} from '../../ui/dom.js';
 import {textInput} from '../../ui/fields.js';
 import {supportedFormats, cameraConfig} from './config.js';
 import {loadTemplates} from '../../ui/templates.js';
+import {captureCodeFromUrl} from '../quick-capture-client.js';
 
 const renderTemplate = await loadTemplates('scanner/controller.html');
 
@@ -12,10 +13,12 @@ const renderTemplate = await loadTemplates('scanner/controller.html');
  * Camera lifecycle only. Inventory lookup lives in resolve-code.js.
  *
  * @param {!Object} options Optional configuration for the operation.
- * @return {{scanCode: (assign?: boolean) => Promise<void>, scanImage: (file: File|undefined) => Promise<void>, stopScan: () => Promise<void>}} Scanner lifecycle operations.
+ * @return {{scanCode: (assign?: boolean, onPairing?: ((code: string) => Promise<void>)|null) => Promise<void>, scanImage: (file: File|undefined) => Promise<void>, stopScan: () => Promise<void>}} Scanner lifecycle operations.
  */
 export function createScanner({state, showModal, resolveCode}) {
   let scannerSequence = 0;
+  /** @type {((code: string) => Promise<void>)|null} */
+  let pairingHandler = null;
   /**
    * Displays the current scanner status and its visual severity.
    *
@@ -65,7 +68,7 @@ export function createScanner({state, showModal, resolveCode}) {
         const script = document.createElement('script');
         script.src = resourceUrl('/vendor/html5-qrcode.min.js');
         script.async = true;
-        script.onload = () => window.Html5Qrcode ? resolve(window.Html5Qrcode) : reject(Error('Scanner-Bibliothek konnte nicht geladen werden'));
+        script.onload = () => window.Html5Qrcode ? resolve(window.Html5Qrcode) : reject(Error(t('scanner.errors.libraryMissing')));
         script.onerror = () => reject(Error(t('scanner.errors.libraryMissing')));
         document.head.append(script);
       }).catch(err => {
@@ -106,9 +109,10 @@ export function createScanner({state, showModal, resolveCode}) {
    * Opens the camera dialog, starts decoding and preserves the bottle form when assigning a shelf.
    *
    * @param {boolean=} assign Whether to assign the scanned bottle to a warehouse shelf.
+   * @param {((code: string) => Promise<void>)|null=} onPairing Optional receiver of a validated pairing code.
    * @return {Promise<void>} Completion of the scanner operation.
    */
-  async function scanCode(assign = false) {
+  async function scanCode(assign = false, onPairing = null) {
     const previousModal = assign ? state.modal : null;
     const previousValues = assign && query('#bottle-form') ? Object.fromEntries(new FormData(/** @type {HTMLFormElement} */(query('#bottle-form'))).entries()) : null;
     state.scanReturn = assign ? {
@@ -116,15 +120,17 @@ export function createScanner({state, showModal, resolveCode}) {
     } : null;
     await stopScan();
     const sequence = scannerSequence;
+    pairingHandler = onPairing;
+    const closeModalButton = actionButton({label: t("common.actions.close"), action: 'close-modal'});
+    const camera = renderTemplate('camera');
+    const codeImage = renderTemplate('codeImage');
     showModal(
-      t("forms.bottle.scanLabel"),
-      renderTemplate('hint', {
+      t(onPairing ? "quickCapture.scanPairing" : "forms.bottle.scanLabel"),
+      onPairing ? renderTemplate('pairingHint', {camera, codeImage, closeModalButton}) : renderTemplate('hint', {
+        camera, codeImage,
         manualCodeField: textInput(t("scanner.input.manualInventoryNumber"), 'manualCode', '', {full: true, }),
         assign: assign ? '1' : '0',
-        closeModalButton: actionButton({
-          label: t("common.actions.close"),
-          action: 'close-modal',
-        }),
+        closeModalButton,
       })
     );
     if (!window.isSecureContext) {
@@ -141,7 +147,7 @@ export function createScanner({state, showModal, resolveCode}) {
         return;
       }
       const engine = new Html5Qrcode('scan-reader', {
-        formatsToSupport: supportedFormats(window.Html5QrcodeSupportedFormats),
+        formatsToSupport: supportedFormats(window.Html5QrcodeSupportedFormats, Boolean(onPairing)),
         useBarCodeDetectorIfSupported: false,
         verbose: false,
       }, false);
@@ -161,10 +167,15 @@ export function createScanner({state, showModal, resolveCode}) {
         if (handled || state.scanner !== scanner) {
           return;
         }
-        handled = true;
         const code = String(value ?? '').trim();
+        const pairingCode = onPairing ? captureCodeFromUrl(code) : null;
+        if (onPairing && !pairingCode) {
+          scanStatus(t('quickCapture.invalidPairingQr'), 'error');
+          return;
+        }
+        handled = true;
         const format = result?.result?.format?.formatName || t("scanner.input.barcodeOrQr");
-        scanStatus(`Erkannt (${format}): ${code}`, 'success');
+        scanStatus(onPairing ? t('quickCapture.pairingQrDetected') : t('scanner.status.detectedFormat', {format, code}), 'success');
         const field = /** @type {HTMLInputElement} */ (query('[name=manualCode]'));
         if (field) {
           field.value = code;
@@ -174,14 +185,15 @@ export function createScanner({state, showModal, resolveCode}) {
         }
         catch {
         }
+        const modal = state.modal;
         await stopScan();
-        if (code) {
-          await resolveCode(code, assign);
-        }
+        if (state.modal !== modal) return;
+        if (onPairing && pairingCode) await onPairing(pairingCode);
+        else if (code) await resolveCode(code, assign);
       };
       await engine.start({
         facingMode: 'environment',
-      }, cameraConfig(), decoded, () => {
+      }, cameraConfig(Boolean(onPairing)), decoded, () => {
       });
       if (sequence !== scannerSequence || state.scanner !== scanner) {
         await engine.stop().catch(() => {
@@ -215,29 +227,41 @@ export function createScanner({state, showModal, resolveCode}) {
       return;
     }
     const assign = !!state.scanReturn;
+    const onPairing = pairingHandler;
+    const modal = state.modal;
+    const initialSequence = scannerSequence;
     try {
       const Html5Qrcode = await loadScannerLibrary();
-      if (!query('#scan-reader')) {
-        return;
-      }
+      if (initialSequence !== scannerSequence || state.modal !== modal || !query('#scan-reader')) return;
       await stopScan();
+      if (state.modal !== modal) return;
+      const sequence = scannerSequence;
       scanStatus(t("scanner.status.analyzingImage"));
       const engine = new Html5Qrcode('scan-reader', {
-        formatsToSupport: supportedFormats(window.Html5QrcodeSupportedFormats),
+        formatsToSupport: supportedFormats(window.Html5QrcodeSupportedFormats, Boolean(onPairing)),
         useBarCodeDetectorIfSupported: false,
       }, false);
       state.scanner = {engine, };
       const value = await engine.scanFile(file, true);
+      if (sequence !== scannerSequence || state.modal !== modal) return;
+      const pairingCode = onPairing ? captureCodeFromUrl(value) : null;
+      if (onPairing && !pairingCode) {
+        await stopScan();
+        if (state.modal === modal) scanStatus(t('quickCapture.invalidPairingQr'), 'error');
+        return;
+      }
       const field = /** @type {HTMLInputElement} */ (query('[name=manualCode]'));
       if (field) {
         field.value = value;
       }
-      scanStatus(`Code erkannt: ${value}`, 'success');
+      scanStatus(onPairing ? t('quickCapture.pairingQrDetected') : t('scanner.status.detected', {code: value}), 'success');
       await stopScan();
-      await resolveCode(value, assign);
+      if (state.modal !== modal) return;
+      if (onPairing && pairingCode) await onPairing(pairingCode);
+      else await resolveCode(value, assign);
     }
     catch (err) {
-      scanStatus('Bild konnte nicht gelesen werden: ' + scanError(err), 'error');
+      if (state.modal === modal) scanStatus(t('scanner.errors.imageUnreadable', {error: scanError(err)}), 'error');
     }
   }
   return {

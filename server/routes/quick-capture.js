@@ -1,0 +1,77 @@
+import {startCapture, joinCapture, readCapture, updateCaptureDevice, enqueueCapture, completeCapture, disconnectCapture, closeCapture} from '../services/quick-capture.js';
+
+/** @type {import('./contract.js').ApiRoute[]} */
+export const quickCaptureRoutes = [
+  {method: 'POST', path: /^\/api\/quick-capture\/start$/, status: 201,
+    /**
+     * Starts a private capture workflow.
+     * @param {string[]} _ Unused captures.
+     * @param {Record<string, unknown>|undefined} body Unused body.
+     * @param {import('node:http').IncomingMessage} request Authenticated request.
+     * @return {ReturnType<typeof startCapture>} Pairing credentials.
+     */
+    run: (_, body, request) => startCapture(request)},
+  {method: 'POST', path: /^\/api\/quick-capture\/join$/,
+    /**
+     * Pairs a mobile receiver.
+     * @param {string[]} _ Unused captures.
+     * @param {Record<string, unknown>|undefined} body Pairing code.
+     * @param {import('node:http').IncomingMessage} request Authenticated request.
+     * @return {ReturnType<typeof joinCapture>} Receiver credential.
+     */
+    run: (_, body, request) => joinCapture(request, body?.code, body)},
+  {method: 'GET', path: /^\/api\/quick-capture$/, revisionDomains: ['collection', 'warehouse'],
+    /**
+     * Reads the current queue.
+     * @param {string[]} _ Unused captures.
+     * @param {Record<string, unknown>|undefined} body Unused body.
+     * @param {import('node:http').IncomingMessage} request Authenticated request.
+     * @return {ReturnType<typeof readCapture>} Queue snapshot.
+     */
+    run: (_, body, request) => readCapture(request)},
+  {method: 'POST', path: /^\/api\/quick-capture\/items$/,
+    /**
+     * Appends a confirmed bottle creation.
+     * @param {string[]} _ Unused captures.
+     * @param {Record<string, unknown>|undefined} body Physical bottle identity.
+     * @param {import('node:http').IncomingMessage} request Authenticated request.
+     * @return {ReturnType<typeof enqueueCapture>} Queue snapshot.
+     */
+    run: (_, body, request) => enqueueCapture(request, body)},
+  {method: 'POST', path: /^\/api\/quick-capture\/complete$/,
+    /**
+     * Completes the observed queue head.
+     * @param {string[]} _ Unused captures.
+     * @param {Record<string, unknown>|undefined} body Physical bottle identity.
+     * @param {import('node:http').IncomingMessage} request Authenticated request.
+     * @return {ReturnType<typeof completeCapture>} Queue snapshot.
+     */
+    run: (_, body, request) => completeCapture(request, body?.bottleId)},
+  {method: 'PATCH', path: /^\/api\/quick-capture\/receiver$/,
+    /**
+     * Changes the receiver's optional display name.
+     * @param {string[]} _ Unused captures.
+     * @param {Record<string, unknown>|undefined} body Device information.
+     * @param {import('node:http').IncomingMessage} request Authenticated request.
+     * @return {ReturnType<typeof updateCaptureDevice>} Queue snapshot.
+     */
+    run: (_, body, request) => updateCaptureDevice(request, body)},
+  {method: 'DELETE', path: /^\/api\/quick-capture\/receiver$/,
+    /**
+     * Disconnects the current receiver without ending the session.
+     * @param {string[]} _ Unused captures.
+     * @param {Record<string, unknown>|undefined} body Unused body.
+     * @param {import('node:http').IncomingMessage} request Authenticated request.
+     * @return {ReturnType<typeof disconnectCapture>} Disconnection confirmation.
+     */
+    run: (_, body, request) => disconnectCapture(request)},
+  {method: 'DELETE', path: /^\/api\/quick-capture$/,
+    /**
+     * Ends the producer's session.
+     * @param {string[]} _ Unused captures.
+     * @param {Record<string, unknown>|undefined} body Unused body.
+     * @param {import('node:http').IncomingMessage} request Authenticated request.
+     * @return {ReturnType<typeof closeCapture>} Closure confirmation.
+     */
+    run: (_, body, request) => closeCapture(request)},
+];

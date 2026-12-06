@@ -8,6 +8,7 @@ import {toast} from '../ui/notifications.js';
 import {formValues, compareEditFields, applyEditFields} from './forms/values.js';
 import {startPhotoUploadStatus, uploadPhotos} from './photos.js';
 import {uploadFiles} from './files.js';
+import {captureConnection, publishCaptureBottle, suggestCaptureNumber} from './quick-capture-client.js';
 import {bottlingChoiceDialog, bottlingChoiceOptions, matchingBottlings}
   from './forms/bottling-choice.js';
 
@@ -29,7 +30,8 @@ export function createEditors({
   action,
   getPendingImageToken = () => null,
   markImageAttached = () => {},
-  editGuard
+  editGuard,
+  openCaptureAssignment,
 }) {
   const {findBottle} = selectors;
   const editBaselines = new WeakMap();
@@ -48,6 +50,7 @@ export function createEditors({
    */
   function createBottling() {
     showModal(t("collection.actions.newBottling"), bottlingForm(), true);
+    void suggestCaptureNumber(state.auth, 'bottling-form', 'firstInventoryNumber');
   }
 
   /**
@@ -103,6 +106,7 @@ export function createEditors({
       bottleForm({}, bottling.id, {fromOverview, importPhoto: Boolean(token)}),
       true
     );
+    void suggestCaptureNumber(state.auth, 'bottle-form', 'inventoryNumber');
   }
 
   /**
@@ -266,6 +270,7 @@ export function createEditors({
         let id, firstBottleId;
         let importPhotoError = null;
         let photoAutomationFailures = 0;
+        let captureError = null;
         if (editedId) {
           await request(`/api/bottlings/${encodeURIComponent(editedId)}`, {
             method: 'PATCH', body: JSON.stringify(data), headers: editHeaders(form),
@@ -284,6 +289,7 @@ export function createEditors({
           });
           id = result.bottling.id;
           firstBottleId = result.bottle.id;
+          captureError = await publishCaptureBottle(state.auth, id, firstBottleId);
           const files = [...(form.elements.firstPhotos?.files || [])];
           if (files.length) {
             try {
@@ -317,16 +323,21 @@ export function createEditors({
             }
           }
         }
-        return {id, importPhotoError, photoAutomationFailures};
+        return {id, firstBottleId, importPhotoError, photoAutomationFailures, captureError};
       });
       if (!result.ok) {await showEditConflict(form, result.error); return;}
-      const {id, importPhotoError, photoAutomationFailures} = result.value;
+      const {id, firstBottleId, importPhotoError, photoAutomationFailures, captureError} = result.value;
       closeModal();
-      if (!leave && !editGuard?.isLeaving()) navigate('detail', id);
+      if (!leave && !editGuard?.isLeaving()) {
+        if (firstBottleId && captureConnection(state.auth)?.role === 'producer') {
+          await navigate('detail', id, {highlightBottleId: firstBottleId});
+          await openCaptureAssignment?.(firstBottleId);
+        } else navigate('detail', id);
+      }
       toast(
-        importPhotoError ? t("imports.errors.bottlingSavedImageFailed", {error: importPhotoError}) :
-          photoAutomationFailures ? t('settings.photoAutomation.failed', {count: photoAutomationFailures}) : t("features.bottlings.saved"),
-        Boolean(importPhotoError || photoAutomationFailures)
+        captureError || (importPhotoError ? t("imports.errors.bottlingSavedImageFailed", {error: importPhotoError}) :
+          photoAutomationFailures ? t('settings.photoAutomation.failed', {count: photoAutomationFailures}) : t("features.bottlings.saved")),
+        Boolean(captureError || importPhotoError || photoAutomationFailures)
       );
       return true;
     }
@@ -338,6 +349,7 @@ export function createEditors({
         let bottleId;
         let importPhotoError = null;
         let photoAutomationFailures = 0;
+        let captureError = null;
         if (form.dataset.id) {
           await request(`/api/bottles/${encodeURIComponent(form.dataset.id)}`, {
             method: 'PATCH', body: JSON.stringify(data), headers: editHeaders(form),
@@ -351,6 +363,7 @@ export function createEditors({
             }),
           });
           bottleId = created.id;
+          captureError = await publishCaptureBottle(state.auth, form.dataset.bottlingId, bottleId);
         }
         const files = [...(form.elements.photos?.files || [])];
         if (files.length) {
@@ -384,19 +397,21 @@ export function createEditors({
             toast(t('errors.files.bottleSavedUploadFailed', {error: err.message}), true);
           }
         }
-        return {bottleId, importPhotoError, photoAutomationFailures};
+        return {bottleId, importPhotoError, photoAutomationFailures, captureError};
       });
       if (!result.ok) {await showEditConflict(form, result.error); return;}
       closeModal();
-      const {bottleId, importPhotoError, photoAutomationFailures} = result.value;
+      const {bottleId, importPhotoError, photoAutomationFailures, captureError} = result.value;
       toast(
-        importPhotoError ?
+        captureError || (importPhotoError ?
           t('imports.errors.bottleSavedImageFailed', {error: importPhotoError}) :
-          photoAutomationFailures ? t('settings.photoAutomation.failed', {count: photoAutomationFailures}) : t("features.notifications.bottleSaved"),
-        Boolean(importPhotoError || photoAutomationFailures)
+          photoAutomationFailures ? t('settings.photoAutomation.failed', {count: photoAutomationFailures}) : t("features.notifications.bottleSaved")),
+        Boolean(captureError || importPhotoError || photoAutomationFailures)
       );
-      if (!leave && !editGuard?.isLeaving() && !form.dataset.id && form.dataset.fromOverview === '1') {
-        navigate('detail', form.dataset.bottlingId, {highlightBottleId: bottleId});
+      if (!leave && !editGuard?.isLeaving() && !form.dataset.id) {
+        const capture = captureConnection(state.auth)?.role === 'producer';
+        if (form.dataset.fromOverview === '1' || capture) await navigate('detail', form.dataset.bottlingId, {highlightBottleId: bottleId});
+        if (capture) await openCaptureAssignment?.(bottleId);
       }
       return true;
     }

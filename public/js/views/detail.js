@@ -11,6 +11,7 @@ import {
 } from '../ui/content.js';
 import {displayPhotoPath, isReferencePhoto} from '../../../shared/photo-images.js';
 import {t} from '../i18n/index.js';
+import {renderBottlePhotos} from '../ui/bottle-photos.js';
 import {loadTemplates} from '../ui/templates.js';
 
 const renderTemplate = await loadTemplates('detail/detail.html');
@@ -60,12 +61,13 @@ import {
 import {glencairnRatingSymbol} from '../ui/glencairn-icon.js';
 import {flavorChart} from '../ui/flavor-profile.js';
 import {displayImageUrl, formatValue, formatDate} from '../ui/format.js';
-import {bottleStatusLabels, photoAccept} from '../domain/labels.js';
+import {bottleStatusLabels} from '../domain/labels.js';
 
 import {startPhotoUploadStatus, uploadPhotos} from '../features/photos.js';
 import {uploadFiles, fileAccept, formatFileSize} from '../features/files.js';
 import {toast} from '../ui/notifications.js';
 import {attachPhotoSorting} from '../features/photo-order.js';
+import {captureConnection} from '../features/quick-capture-client.js';
 /**
  * Distinguishes declared Whiskybase images from other external references.
  * @param {import('../../../shared/types.js').Photo} photo Stored photo.
@@ -115,9 +117,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
     const tastingRadar = radar ? flavorChart(radar, {compact: true}) : '';
     const list = composeMarkup(bottleRows.map(({entry, entryPhotos, firstPhoto, storageShelfId, storageName, highlighted}) => {
       const photoGallery =
-        renderTemplate('bottlePhotos', {
-          id: entry.id,
-          photos: composeMarkup((entry.photos || []).map(photo =>
+        renderBottlePhotos(entry.id, composeMarkup((entry.photos || []).map(photo =>
             renderTemplate('photoTile', {
               id: photo.id,
               imageUrl: displayImageUrl(displayPhotoPath(photo), 'thumb'),
@@ -143,12 +143,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
               nextEntryId: entry.id,
               nextPhotoId: photo.id,
               arrowRightIcon: arrowRightIcon,
-            }))),
-          addActionLabel: addActionLabel(t("detail.actions.addPhotos")),
-          photoAccept: photoAccept,
-          bottlePhotos: entry.id,
-          cameraBottleId: entry.id,
-        });
+            }))));
       return renderTemplate('bottle', {
         firstPhoto: firstPhoto ? ' has-photos' : ' without-photos',
         highlightBottleId: highlighted ? ' scanned-bottle' : '',
@@ -181,6 +176,10 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
               size: 'small',
               data: {id: entry.id},
             }),
+            captureConnection(state.auth)?.role === 'producer' ? actionButton({
+              label: t('quickCapture.enqueue'), action: 'quick-capture-enqueue', size: 'small',
+              data: {id: entry.id, 'bottling-id': bottling.id},
+            }) : '',
             "\n                            ",
             splitActionButton({
               id: `bottle-edit-actions-${entry.id}`,

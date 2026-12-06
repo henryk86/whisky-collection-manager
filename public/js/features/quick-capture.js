@@ -1,0 +1,515 @@
+import {request, sessionRevision} from '../api.js';
+import {t, currentLanguage} from '../i18n/index.js';
+import {loadTemplates} from '../ui/templates.js';
+import {composeMarkup} from '../ui/render-plan.js';
+import {panel, detailGrid, detailField, actionToolbar, emptyState} from '../ui/content.js';
+import {pageHeader, headingTitle} from '../ui/headers.js';
+import {actionButton} from '../ui/buttons.js';
+import {inventoryScanIcon, smartphoneIcon, pairedDeviceIcon} from '../ui/action-icons.js';
+import {textInput} from '../ui/fields.js';
+import {renderBottlePhotos} from '../ui/bottle-photos.js';
+import {displayImageUrl} from '../ui/format.js';
+import {toast} from '../ui/notifications.js';
+import {displayPhotoPath, isReferencePhoto} from '../../../shared/photo-images.js';
+import {automatePhoto, uploadOriginalPhoto} from './photos.js';
+import {captureConnection, saveCaptureConnection, captureRequest, getCaptureDeviceName, saveCaptureDeviceName, captureDeviceInfo} from './quick-capture-client.js';
+import {capturePairingUrl, captureQrImage} from './quick-capture-qr.js';
+
+const renderTemplate = await loadTemplates('collection/quick-capture.html');
+const POLL_MS = 2000;
+const MAX_PENDING_PHOTOS = 12;
+
+/** @typedef {import('./quick-capture-client.js').CaptureConnection} CaptureConnection */
+/** @typedef {import('../../../shared/types.js').Photo} Photo */
+/** @typedef {{cutout?: boolean, adjustments?: boolean, maxSide?: number|null, displayMaxSide?: number}} PhotoPreferences */
+/** @typedef {{bottleId: string, file: File, preferences: PhotoPreferences}} Upload */
+
+/**
+ * Owns a dedicated capture view. The receiver follows the server's FIFO head, never a guessed latest release.
+ * @param {!Object} options Application shell, navigation, shared confirmation and resource refresh.
+ * @return {!Object} Page renderer and delegated workflow handlers.
+ */
+export function createQuickCaptureView({state, shell, navigate, modal, refresh}) {
+  /** @type {CaptureConnection|null} */
+  let connection = null;
+  let snapshot = null;
+  let message = '';
+  let timer = null;
+  let polling = false;
+  let mounted = false;
+  let busy = false;
+  let pairingLinkUsed = false;
+  /** @type {boolean|null} */
+  let mobileOverride = null;
+  let qrUrl = '';
+  let qrImage = '';
+  let generation = 0;
+  let abort = new AbortController();
+  /** @type {Upload[]} */
+  let uploads = [];
+  /** @type {Upload[]} */
+  let failures = [];
+  let uploadTask = null;
+  let automationTask = Promise.resolve();
+  let processing = 0;
+  let automationFailures = 0;
+  let epoch = sessionRevision();
+
+  /**
+   * Checks that deferred work still belongs to the mounted session and browser credential.
+   * @param {number} version Captured view generation.
+   * @return {boolean} Whether a view response may be applied.
+   */
+  function active(version) {return mounted && state.page === 'quick-capture' && generation === version && epoch === sessionRevision();}
+
+  /** Redraws only the active view. The shell reconciles the unchanged photo controls in place. */
+  function redraw() {if (active(generation)) paint();}
+
+  /**
+   * Builds a bounded list of queued physical bottles.
+   * @return {import('../ui/render-plan.js').RenderPlan} Queue summary and names.
+   */
+  function queuePanel() {
+    const items = snapshot?.items || [];
+    return panel({content: renderTemplate('summary', {
+      summary: t('quickCapture.summary', {done: snapshot?.completed || 0, pending: items.length}),
+      items: composeMarkup(items.map(item => renderTemplate('item', {id: item.bottleId, name: item.name, number: item.inventoryNumber || '–'}))),
+    })});
+  }
+
+  /**
+   * Renders the active bottle and the existing file/camera controls, with a non-modal progress line.
+   * @return {import('../ui/render-plan.js').RenderPlan} Mobile capture panel or waiting state.
+   */
+  function receiverPanel() {
+    const current = snapshot?.active;
+    if (!current) return panel({content: emptyState({title: t('quickCapture.waiting'), description: t('quickCapture.waitingHint'), variant: 'collection'})});
+    const bottle = current.bottle;
+    const photos = bottle.photos || [];
+    const gallery = renderBottlePhotos(bottle.id, composeMarkup(photos.map(photo => renderTemplate('photo', {
+      id: photo.id, src: displayImageUrl(displayPhotoPath(photo), 'thumb'),
+      alt: current.name, reference: isReferencePhoto(photo) ? renderTemplate('reference') : '',
+    }))), busy || uploads.length + failures.length + processing >= MAX_PENDING_PHOTOS);
+    return panel({content: renderTemplate('active', {
+      id: bottle.id, heading: headingTitle({title: current.name, subtitle: current.subtitle || ''}),
+      facts: detailGrid(composeMarkup([
+        detailField({label: t('forms.bottle.inventoryNumber'), value: bottle.inventoryNumber || '–'}),
+        detailField({label: t('detail.fields.storageLocation'), value: current.storage || t('warehouse.bottles.unassignedLabel')}),
+      ]), {columns: 2, tag: 'dl'}),
+      gallery,
+      status: t('quickCapture.photoStatus', {saved: photos.filter(photo => !isReferencePhoto(photo)).length, pending: uploads.length, processing, failed: failures.length, automationFailed: automationFailures}),
+      actions: actionToolbar(composeMarkup([
+        actionButton({label: t('quickCapture.finish'), action: 'quick-capture-finish', variant: 'primary', disabled: busy || Boolean(uploads.length || failures.length || uploadTask)}),
+        failures.length ? actionButton({label: t('quickCapture.retryPhotos'), action: 'quick-capture-retry', disabled: Boolean(uploadTask)}) : '',
+        failures.length ? actionButton({label: t('quickCapture.discardPhotos'), action: 'quick-capture-discard', disabled: Boolean(uploadTask)}) : '',
+        actionButton({label: t('quickCapture.openDetail'), action: 'quick-capture-detail', disabled: Boolean(uploadTask || failures.length)}),
+      ])),
+    })});
+  }
+
+  /**
+   * Generates one QR image per pairing URL, not once per status poll.
+   * @return {import('../ui/render-plan.js').RenderPlan|string} Pairing instructions with an optional QR symbol.
+   */
+  function pairingQr() {
+    if (!connection?.code) return '';
+    const url = capturePairingUrl(connection.code);
+    if (qrUrl !== url) {
+      qrUrl = url;
+      try {qrImage = captureQrImage(url);}
+      catch {qrImage = '';}
+    }
+    return renderTemplate('qr', {
+      image: qrImage ? renderTemplate('qrImage', {src: qrImage}) : renderTemplate('notice', {message: t('quickCapture.qrUnavailable')}),
+      codeField: detailGrid(detailField({label: t('quickCapture.code'), value: connection.code}), {columns: 2, tag: 'dl'}),
+      copy: actionButton({label: t('quickCapture.copyLink'), action: 'quick-capture-copy'}),
+    });
+  }
+
+  /**
+   * Renders the optional device name using the shared form control.
+   * @return {import('../ui/render-plan.js').RenderPlan} Device name field.
+   */
+  function deviceNameField() {
+    return textInput(t('quickCapture.deviceName'), 'captureDeviceName', getCaptureDeviceName(), {
+      maxlength: 80, placeholder: t('quickCapture.deviceNamePlaceholder'), disabled: busy, full: true,
+    });
+  }
+
+  /**
+   * Reads the current editable label before any reconciliation or asynchronous work.
+   * @return {string} Optional custom device name.
+   */
+  function editedDeviceName() {
+    return /** @type {HTMLInputElement|null} */ (document.querySelector('[name="captureDeviceName"]'))?.value ?? getCaptureDeviceName();
+  }
+
+  /**
+   * Presents pairing separately from recent receiver activity.
+   * @return {import('../ui/render-plan.js').RenderPlan|string} Device identity and availability.
+   */
+  function pairedDevice() {
+    const device = snapshot?.device;
+    if (!device) return '';
+    const type = {iphone: 'iPhone', ipad: 'iPad', android: t('quickCapture.deviceAndroid'),
+      'android-tablet': t('quickCapture.deviceAndroidTablet'), computer: t('quickCapture.deviceComputer')}[device.type] || t('quickCapture.deviceUnknown');
+    const age = device.ageSeconds;
+    const unit = age >= 86400 ? 'day' : age >= 3600 ? 'hour' : age >= 60 ? 'minute' : 'second';
+    const divisor = {day: 86400, hour: 3600, minute: 60, second: 1}[unit];
+    const relative = age == null ? '' : new Intl.RelativeTimeFormat(currentLanguage(), {numeric: 'auto'}).format(-Math.floor(age / divisor), /** @type {Intl.RelativeTimeFormatUnit} */ (unit));
+    return renderTemplate('deviceStatus', {
+      name: device.name || type,
+      icon: smartphoneIcon,
+      statusIcon: pairedDeviceIcon,
+      availability: device.online ? 'online' : 'offline',
+      activity: t(device.online ? 'quickCapture.deviceOnline' : 'quickCapture.deviceOffline'),
+      details: [device.name ? type : '', device.browser, relative ? t('quickCapture.lastActive', {time: relative}) : t('quickCapture.lastActiveUnknown')].filter(Boolean).join(' · '),
+      disconnect: actionButton({label: t('quickCapture.disconnectShort'), ariaLabel: t('quickCapture.disconnect'), action: 'quick-capture-disconnect-receiver', disabled: busy}),
+    });
+  }
+
+  /**
+   * Resolves the preferred setup role without classifying a narrow desktop window as a phone.
+   * @return {boolean} Whether the receiver setup is preferred.
+   */
+  function mobileSetup() {
+    if (mobileOverride !== null) return mobileOverride;
+    const {type} = captureDeviceInfo();
+    return type === 'unknown' ? matchMedia('(hover: none) and (pointer: coarse)').matches : type !== 'computer';
+  }
+
+  /** Switches the setup role explicitly on devices with ambiguous browser information. */
+  function switchRole() {
+    if (connection || busy) return;
+    mobileOverride = !mobileSetup();
+    redraw();
+  }
+
+  /** Renders the common setup, producer or receiver state without introducing another modal system. */
+  function paint() {
+    let body;
+    const mobile = mobileSetup();
+    if (!connection) body = renderTemplate('pair', {
+      switchRole: actionToolbar(actionButton({label: t(mobile ? 'quickCapture.switchToLaptop' : 'quickCapture.switchToPhone'), action: 'quick-capture-switch-role', disabled: busy})),
+      laptop: mobile ? '' : panel({className: 'quick-capture-role quick-capture-laptop-setup', content: renderTemplate('laptopSetup', {
+        start: actionToolbar(actionButton({label: t('quickCapture.start'), action: 'quick-capture-start', variant: 'primary', disabled: busy})),
+      })}),
+      phone: mobile ? panel({className: 'quick-capture-role quick-capture-phone-setup', content: renderTemplate('phoneSetup', {
+        deviceName: deviceNameField(),
+        scan: actionToolbar(actionButton({label: t('quickCapture.scanPairing'), action: 'quick-capture-scan', icon: inventoryScanIcon, variant: 'primary', disabled: busy})),
+        codeField: textInput(t('quickCapture.code'), 'captureCode', '', {required: true, maxlength: 19, full: true}),
+        join: actionToolbar(actionButton({label: t('quickCapture.join'), type: 'submit', variant: 'primary', disabled: busy})),
+      })}) : '',
+    });
+    else if (connection.role === 'producer') body = composeMarkup(panel({className: 'quick-capture-producer', content: renderTemplate('producer', {
+      connectionStatus: snapshot?.paired ? '' : renderTemplate('connectionStatus', {message: t('quickCapture.notPaired')}),
+      device: pairedDevice(),
+      pairing: snapshot?.paired ? '' : pairingQr(),
+      actions: actionToolbar(composeMarkup([
+        actionButton({label: t('quickCapture.goCollection'), action: 'goto-home', variant: 'primary'}),
+        actionButton({label: t('quickCapture.end'), action: 'quick-capture-end', disabled: busy}),
+      ])),
+    })}), queuePanel());
+    else body = composeMarkup(receiverPanel(), queuePanel(), panel({content: renderTemplate('receiverDevice', {
+      deviceName: deviceNameField(),
+      save: actionToolbar(actionButton({label: t('quickCapture.saveDeviceName'), action: 'quick-capture-save-device', disabled: busy || Boolean(uploadTask || uploads.length || failures.length)})),
+    })}), actionToolbar(actionButton({label: t('quickCapture.disconnect'), action: 'quick-capture-end', disabled: busy || Boolean(uploadTask || uploads.length || failures.length || processing)})));
+    shell(renderTemplate('page', {
+      heading: pageHeader({title: t('quickCapture.title'), period: false}),
+      body: composeMarkup(message ? panel({content: renderTemplate('notice', {message})}) : '', body),
+    }));
+  }
+
+  /** Schedules one bounded short request only while the capture view is visible. */
+  function schedule() {
+    if (!mounted || !connection || timer !== null) return;
+    timer = setTimeout(() => {timer = null; void poll();}, POLL_MS);
+  }
+
+  /**
+   * Loads the queue without streaming through the restore gate or replacing the current bottle on a transient error.
+   * @return {Promise<void>} Completion of the latest guarded poll.
+   */
+  async function poll() {
+    if (!mounted || !connection || polling) return;
+    if (document.visibilityState === 'hidden' || busy || (connection.role === 'producer' && uploadTask)) {schedule(); return;}
+    const version = generation, token = connection.token;
+    polling = true;
+    try {
+      const next = await captureRequest(connection);
+      if (!active(version) || connection?.token !== token || busy || uploadTask) return;
+      if (failures.length && snapshot?.active?.bottle?.id !== next.active?.bottle?.id) {
+        message = t('quickCapture.queueChanged'); redraw(); return;
+      }
+      if (message || JSON.stringify(snapshot) !== JSON.stringify(next)) {snapshot = next; message = ''; redraw();}
+    } catch (error) {
+      if (!active(version) || connection?.token !== token || busy || uploadTask) return;
+      message = error.message;
+      if (error.status === 404 && !failures.length) {
+        saveCaptureConnection(state.auth, null); connection = null; snapshot = null; qrUrl = ''; qrImage = '';
+      }
+      redraw();
+    } finally {polling = false; if (active(version)) schedule(); else if (mounted) schedule();}
+  }
+
+  /** Mounts or reconciles the page and resumes its existing device pairing. */
+  function render() {
+    const stored = captureConnection(state.auth);
+    if (!mounted || epoch !== sessionRevision() || stored?.token !== connection?.token) {
+      if (epoch !== sessionRevision()) reset();
+      generation++; mounted = true; connection = stored; snapshot = null; message = '';
+      epoch = sessionRevision();
+    }
+    paint();
+    const linkCode = /^#wcm-capture=([a-f0-9]{16})$/i.exec(location.hash)?.[1];
+    if (linkCode && (!connection || connection.role === 'receiver') && !pairingLinkUsed && !busy && !uploadTask && !uploads.length && !failures.length && !processing) {
+      pairingLinkUsed = true;
+      void connect(linkCode);
+    } else if (connection) void poll();
+  }
+
+  /** Stops queue polling on route departure. Committed originals may continue optional image processing. */
+  function stop() {
+    if (!mounted) return;
+    mounted = false; generation++; busy = false;
+    clearTimeout(timer); timer = null;
+  }
+
+  /** Cancels all deferred work and removes private in-memory data on authentication transitions. */
+  function reset() {
+    stop(); abort.abort(); abort = new AbortController();
+    connection = null; snapshot = null; message = ''; busy = false; pairingLinkUsed = false; qrUrl = ''; qrImage = '';
+    uploads = []; failures = []; uploadTask = null; automationTask = Promise.resolve(); processing = 0; automationFailures = 0;
+    epoch = sessionRevision();
+  }
+
+  /**
+   * Starts or joins the workflow, preserving the previous connection on failed pairing.
+   * @param {string=} code Explicit pairing code; omitted for a producer.
+   * @return {Promise<void>} Completion of the server handshake.
+   */
+  async function connect(code) {
+    if (busy || (connection && (code === undefined || connection.role !== 'receiver' || uploadTask || uploads.length || failures.length || processing))) return;
+    const version = generation;
+    const body = code === undefined ? {} : {code, name: saveCaptureDeviceName(editedDeviceName()), ...captureDeviceInfo()};
+    busy = true; message = ''; redraw();
+    try {
+      const result = await request(`/api/quick-capture/${code === undefined ? 'start' : 'join'}`, {method: 'POST', body: JSON.stringify(body)});
+      if (!active(version)) return;
+      connection = code === undefined ? {role: 'producer', token: result.token, code: result.code} : {role: 'receiver', token: result.token};
+      saveCaptureConnection(state.auth, connection);
+      snapshot = null;
+      if (code !== undefined && /^#wcm-capture=/i.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search);
+    } catch (error) {if (active(version)) message = error.message;}
+    finally {if (active(version)) {busy = false; redraw(); void poll();}}
+  }
+
+  /**
+   * Pairs the phone using the entered code; whitespace and display separators are ignored.
+   * @param {HTMLFormElement} form Submitted pairing form.
+   * @return {Promise<void>} Pairing completion.
+   */
+  function join(form) {return connect(String(new FormData(form).get('captureCode') || '').replace(/[\s-]/g, ''));}
+
+  /**
+   * Changes the receiver label in both the current session and browser preferences.
+   * @return {Promise<void>} Completion of the guarded device update.
+   */
+  async function saveDeviceName() {
+    if (busy || uploadTask || uploads.length || failures.length || connection?.role !== 'receiver') return;
+    const name = saveCaptureDeviceName(editedDeviceName()), version = ++generation;
+    busy = true; message = ''; redraw();
+    try {
+      const next = await captureRequest(connection, '/receiver', 'PATCH', {name, ...captureDeviceInfo()});
+      if (active(version)) {snapshot = next; toast(t('quickCapture.deviceNameSaved'));}
+    } catch (error) {if (active(version)) message = error.message;}
+    finally {if (active(version)) {busy = false; redraw(); void poll();}}
+  }
+
+  /**
+   * Lets the producer revoke the current receiver while retaining the queue.
+   * @return {Promise<void>} Completion of the confirmed disconnection.
+   */
+  async function disconnectReceiver() {
+    if (busy || connection?.role !== 'producer' || !snapshot?.paired) return;
+    const current = connection, version = generation;
+    if (!await modal.confirm(t('quickCapture.disconnect'), t('quickCapture.disconnectReceiverConfirm'), t('quickCapture.disconnect'))) return;
+    if (!active(version) || current !== connection || busy || !snapshot?.paired) return;
+    const nextVersion = ++generation;
+    busy = true; message = ''; redraw();
+    try {
+      await captureRequest(current, '/receiver', 'DELETE');
+      if (active(nextVersion)) snapshot = {...snapshot, paired: false, device: null};
+    } catch (error) {if (active(nextVersion)) message = error.message;}
+    finally {if (active(nextVersion)) {busy = false; redraw(); void poll();}}
+  }
+
+  /**
+   * Copies a pairing link using a fragment, never a device credential or server-visible query parameter.
+   * @return {Promise<void>} Clipboard operation.
+   */
+  async function copyLink() {
+    if (!connection?.code) return;
+    try {
+      await navigator.clipboard.writeText(capturePairingUrl(connection.code));
+      toast(t('quickCapture.copied'));
+    } catch {toast(t('quickCapture.copyUnavailable'), true);}
+  }
+
+  /**
+   * Ends a producer session or disconnects only this receiver. Existing collection records remain untouched.
+   * @return {Promise<void>} Completion of closure or server-confirmed disconnect.
+   */
+  async function end() {
+    if (!connection || busy || uploadTask || failures.length || uploads.length || processing) return;
+    const current = connection, previousVersion = generation;
+    if (current.role === 'producer' && !await modal.confirm(t('quickCapture.end'), t('quickCapture.endConfirm'), t('quickCapture.end'))) return;
+    if (!active(previousVersion) || current !== connection || busy || uploadTask || failures.length || uploads.length || processing) return;
+    const version = ++generation;
+    busy = true; redraw();
+    try {
+      try {await captureRequest(current, current.role === 'producer' ? '' : '/receiver', 'DELETE');}
+      catch (error) {if (error.status !== 404) throw error;}
+      if (!active(version)) return;
+      clearTimeout(timer); timer = null;
+      saveCaptureConnection(state.auth, null); connection = null; snapshot = null; message = ''; qrUrl = ''; qrImage = '';
+    } catch (error) {if (active(version)) message = error.message;}
+    finally {if (active(version)) {busy = false; redraw();}}
+  }
+
+  /**
+   * Schedules reversible automation after the original is confirmed, independently of further captures.
+   * @param {Upload} job Captured physical bottle and preferences.
+   * @param {Photo} photo Confirmed original.
+   * @param {AbortSignal} signal Session lifetime.
+   */
+  function scheduleAutomation(job, photo, signal) {
+    if (!job.preferences.cutout && !job.preferences.adjustments) return;
+    processing++;
+    automationTask = automationTask.then(async () => {
+      if (signal.aborted) return;
+      try {await automatePhoto(job.bottleId, photo, job.preferences, () => {}, signal);}
+      catch {if (!signal.aborted) automationFailures++;}
+      finally {if (!signal.aborted) {processing--; redraw(); void refresh('collection').catch(() => {});}}
+    });
+  }
+
+  /**
+   * Serializes original uploads; each job captures its bottle ID before any asynchronous work.
+   * @return {Promise<boolean>} True when all selected originals were confirmed.
+   */
+  async function drainUploads() {
+    const signal = abort.signal;
+    while (uploads.length && !signal.aborted) {
+      const job = uploads[0];
+      try {
+        const photo = await uploadOriginalPhoto(job.bottleId, job.file, job.preferences, () => {}, signal);
+        if (signal.aborted) return false;
+        if (snapshot?.active?.bottle?.id === job.bottleId) snapshot.active.bottle.photos = [...(snapshot.active.bottle.photos || []), photo];
+        scheduleAutomation(job, photo, signal);
+      } catch (error) {
+        if (signal.aborted) return false;
+        failures.push(job); message = error.message;
+      }
+      uploads.shift(); redraw();
+    }
+    if (!signal.aborted) await refresh('collection').catch(() => {});
+    return !signal.aborted && failures.length === 0;
+  }
+
+  /** Starts one upload worker and publishes its real completion to the edit guard. */
+  function startUploads() {
+    if (uploadTask || !uploads.length) return;
+    const signal = abort.signal;
+    uploadTask = drainUploads().finally(() => {
+      if (signal.aborted) return;
+      uploadTask = null; redraw(); void poll();
+    });
+    redraw();
+  }
+
+  /**
+   * Accepts additional camera or file captures without waiting for image processing.
+   * @param {Event} event Existing photo input change event.
+   */
+  function handleUploadChange(event) {
+    const input = /** @type {HTMLInputElement} */ (event.target);
+    const current = snapshot?.active;
+    const files = [...(input.files || [])]; input.value = '';
+    if (!files.length) return;
+    if (busy || !current || connection?.role !== 'receiver' || input.dataset.bottlePhotos !== current.bottle.id) {toast(t('quickCapture.queueChanged'), true); return;}
+    if (uploads.length + failures.length + processing + files.length > MAX_PENDING_PHOTOS) {toast(t('quickCapture.photoLimit'), true); return;}
+    const settings = current.settings;
+    const preferences = {...settings?.photoAutomation, maxSide: settings?.photoMaxSide, displayMaxSide: settings?.photoDisplayMaxSide};
+    uploads.push(...files.map(file => ({bottleId: current.bottle.id, file, preferences})));
+    startUploads();
+  }
+
+  /**
+   * Retries retained files only after explicit confirmation; an uncertain POST may already have committed.
+   * @return {Promise<void>} Completion of retry approval.
+   */
+  async function retryPhotos() {
+    if (!failures.length || uploadTask || !await modal.confirm(t('quickCapture.retryPhotos'), t('quickCapture.retryConfirm'), t('quickCapture.retryPhotos'))) return;
+    uploads.push(...failures); failures = []; message = ''; startUploads();
+  }
+
+  /**
+   * Discards only local unconfirmed files, not any already stored original.
+   * @return {Promise<void>} Completion of discard approval.
+   */
+  async function discardPhotos() {
+    if (!failures.length || uploadTask || !await modal.confirm(t('quickCapture.discardPhotos'), t('quickCapture.discardConfirm'), t('quickCapture.discardPhotos'))) return;
+    failures = []; message = ''; redraw(); void poll();
+  }
+
+  /**
+   * Completes the exact observed bottle after every selected original has been confirmed.
+   * Optional automation may still run for earlier bottles.
+   * @return {Promise<void>} Completion of the guarded queue mutation.
+   */
+  async function finish() {
+    const bottleId = snapshot?.active?.bottle?.id;
+    if (!bottleId || busy || uploadTask || uploads.length || failures.length) return;
+    const current = snapshot.active;
+    if (!(current.bottle.photos || []).some(photo => !isReferencePhoto(photo)) &&
+      !await modal.confirm(t('quickCapture.finish'), t('quickCapture.finishEmpty'), t('quickCapture.finish'))) return;
+    if (busy || uploadTask || failures.length || snapshot?.active?.bottle?.id !== bottleId || !mounted) return;
+    const version = ++generation;
+    busy = true; redraw();
+    try {
+      const next = await captureRequest(connection, '/complete', 'POST', {bottleId});
+      if (active(version)) {snapshot = next; message = '';}
+    } catch (error) {if (active(version)) message = error.message;}
+    finally {if (active(version)) {busy = false; redraw(); void poll();}}
+  }
+
+  /** Opens the normal detail page for optional photo editing or correction. */
+  function openDetail() {
+    const item = snapshot?.items?.[0];
+    if (item && !uploadTask && !failures.length) navigate('detail', item.bottlingId, {highlightBottleId: item.bottleId});
+  }
+
+  /**
+   * Connects unsaved photo files to the existing navigation/edit guard.
+   * @return {import('../ui/edit-guard.js').EditParticipant} Current local file queue participant.
+   */
+  function activeEditor() {
+    return {
+      /**
+       * Reports unconfirmed files retained by the receiver.
+       * @return {boolean} Whether the upload queue is dirty.
+       */
+      isDirty: () => Boolean(uploads.length || failures.length),
+      /**
+       * Exposes the current upload worker to the leave guard.
+       * @return {Promise<boolean>|null} Active worker.
+       */
+      pending: () => uploadTask,
+      /** Discards only local failed files after the shared guard permits departure. */
+      discard: () => {failures = [];},
+    };
+  }
+
+  return {render, stop, reset, connect, join, switchRole, saveDeviceName, disconnectReceiver, copyLink, end, handleUploadChange, retryPhotos, discardPhotos, finish, openDetail, activeEditor};
+}
