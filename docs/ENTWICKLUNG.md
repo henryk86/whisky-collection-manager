@@ -82,6 +82,7 @@ allgemeinen visuellen CI-Vergleich zu ersetzen.
 - Sprachtexte: `public/locales/de.json` und `en.json`, im Renderer `t(key)`; Benutzereingaben unverändert als Text-/Attributdaten an den RenderPlan binden; nicht vorab HTML-escapen oder später dekodieren. Keine fest einkodierten GUI-Texte.
 - CSS: gemeinsame Komponenten/Tokens unter `public/styles/`, Fachstile nur für spezielle Ansichten. Den äußeren Seitenrahmen nicht pro Fachansicht redefinieren.
 - Lager: `server/services/warehouse.js`, `public/js/views/warehouse.js`, `public/js/views/warehouse-presentation.js`, `public/styles/warehouse.css`.
+- Schnellerfassung: `public/js/features/quick-capture-client.js` (Kopplung und Übergabe), `quick-capture-header.js` (gemeinsamer Abfragezyklus und Header), `quick-capture.js` (Erfassungseditor), `server/routes/quick-capture.js` und `server/services/quick-capture.js` (Sitzungs- und Warteschlangenvertrag). Keine zweite periodische Statusabfrage im Editor; Heartbeats nicht als Login-Aktivität behandeln. Siehe [Architektur](ARCHITEKTUR.md#geräteübergreifende-schnellerfassung) und [Teststrategie](TESTSTRATEGIE.md#geräteübergreifende-schnellerfassung).
 
 Fehlerfälle zuerst anhand der tatsächlich gerenderten Oberfläche oder API nachstellen. Automatische Tests greifen nicht auf fremde Datenverzeichnisse zu; Integrationstests starten eigene Serverprozesse mit isolierten Dateien.
 

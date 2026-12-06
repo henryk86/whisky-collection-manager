@@ -5,7 +5,7 @@ WhiskyCollectionManager ist eine lokale, responsive Whisky-Sammlungsverwaltung m
 | Bereich | Aktuelles Verhalten |
 |---|---|
 | Sammlung | Abfüllungen mit Destillerien, einzelne Standard-/Sample-Flaschen, Inventarnummer, Filter, Foto, Kauf-/Lagerdaten, Nachweise, Scanner |
-| Schnellerfassung | Gekoppelte Laptop-/Smartphone-Sitzung, automatische Übergabe neuer physischer Flaschen, Inventarnummern- und Lagerfachvorschlag, Fotoerfassung ohne Etikettenscan und fortsetzbare Warteschlange |
+| Schnellerfassung | Gekoppelte Laptop-/Smartphone-Sitzung, automatische Übergabe neuer physischer Flaschen, Inventarnummern- und Lagerfachvorschlag, Fotoerfassung ohne Etikettenscan, fortsetzbare Warteschlange und globaler Gerätestatus; [Bedienung](SCHNELLERFASSUNG.md) |
 | Verkostung | 0–n Verkostungen je Abfüllung; zusätzlich einzelne Verkostungen externer Whiskys; Datum, 10 Profilachsen, Farbe, Notizen, Bewertung 0–100 |
 | Tasting-Flights | Dokumentation einer geordneten Verkostungsgruppe und deterministische Planung auf Basis vorhandener Flaschen; keine externe KI |
 | Lager | Räume, Möbel, Fächer, Kapazitäten, Zuweisungen/Umlagerung, 2D-/3D-Raumplan, Möbel-/Fachfotos, Suche |
@@ -13,7 +13,7 @@ WhiskyCollectionManager ist eine lokale, responsive Whisky-Sammlungsverwaltung m
 | Karte | OpenStreetMap mit Destilleriestandorten, Bestandsbezug und Detailnavigation |
 | Fotos | Reihenfolge, Original und optionale Freistellung, nicht-destruktiver Bildeditor; Dokumente pro physischer Flasche |
 | Daten | Sammlungslisten als CSV und XLSX, Versicherungsreport (PDF/ZIP), vollständiges verschlüsseltes ZIP, Backup-Zeitpläne und Restore; kein allgemeiner JSON-Sammlungstransfer |
-| Anmeldung | Optionales Login; Administrator verwaltet Nutzer, andere Nutzer verwalten ihre Sammlung |
+| Anmeldung | Optionales Login; Administrator verwaltet Nutzer, normale Nutzer bearbeiten die gemeinsame Sammlung (keine getrennten Mandanten) |
 
 ## Grundregeln
 

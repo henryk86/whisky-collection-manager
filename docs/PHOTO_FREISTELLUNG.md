@@ -23,6 +23,8 @@ Die optionale maximale Bildgröße begrenzt die längste Seite neuer selbst hoch
 
 Die Einstellungen werden sammlungsweit gespeichert. Bereits vorhandene Fotos, externe Bildimporte und Lagerfotos bleiben unverändert. Das Original wird zuerst gespeichert; bei einem Bearbeitungsfehler bleibt es erhalten und die Anwendung zeigt einen Hinweis an. Freistellung und Korrektur laufen weiterhin lokal im Browser.
 
+Auch die [Schnellerfassung](SCHNELLERFASSUNG.md) verwendet diese Einstellungen. Nach bestätigtem Upload der ausgewählten Originale kann die nächste Flasche erfasst werden, während die optionale Bildbearbeitung im geöffneten Smartphone-Browser weiterläuft. Der Fortschritt unterscheidet gespeicherte Originale, ausstehende und fehlgeschlagene Uploads sowie laufende und fehlgeschlagene Bildbearbeitungen.
+
 ## Bildeditor
 
 Der Dialog öffnet mit dem Reiter **Freistellung**, gefolgt von **Anpassungen**. Die manuelle Bearbeitung beider Bildvarianten bleibt möglich.

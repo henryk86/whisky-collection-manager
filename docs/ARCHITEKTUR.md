@@ -8,6 +8,7 @@ WhiskyCollectionManager besteht aus einem Node.js-Server und nativen Browser-ES-
 |---|---|
 | `public/app.js`, `public/js/navigation/`, `public/js/events.js` | Browserstart, Routing, History, delegierte Aktionen |
 | `public/js/views/` | Datenbindung und Komposition der Fachansichten |
+| `public/js/features/` | Fachcontroller und seitenübergreifende Funktionen, einschließlich Schnellerfassung |
 | `public/templates/` | HTML- und SVG-Struktur der UI |
 | `public/js/ui/`, `public/styles/` | Designsystem, Dialoge, Widgets, 3D-Renderer, Fachstyles |
 | `public/js/domain/` | Abgeleitete Anzeige-/Analyseberechnungen |
@@ -31,11 +32,12 @@ WhiskyCollectionManager besteht aus einem Node.js-Server und nativen Browser-ES-
 | `system.js` | Version und Healthcheck |
 | `auth.js` | Sitzungen, Passwörter, Benutzerverwaltung |
 | `collection.js` | Sammlung, Abfüllungen, Flaschen, Fotos, Dokumente und CSV-/XLSX-Listenexport |
+| `quick-capture.js` | Kopplung, Geräte-Heartbeats, Warteschlange physischer Flaschen und Sitzungsende |
 | `tastings.js` | Verkostungen, externe Verkostungen und Flights |
 | `warehouse.js` | Räume, Möbel, Fächer, Raumtransfer und Flaschenzuweisungen |
 | `distilleries.js` | Destillerieverzeichnis und Geokodierung |
 | `settings.js` | Sammlungseinstellungen und gespeicherte Ansichten |
-| `staged-images.js` | Temporärer Bildimport aus der Browser-Erweiterung |
+| `staged-images.js` | Temporäre Bildübergabe für den externen Import |
 | `backups.js` | Backup-Profile, Aufträge, ZIP-Export, Archivdownloads und interner Worker-Endpunkt |
 | `recovery.js` | ZIP-Upload, Entsperren, Vorschau, Download und Wiederherstellung |
 
@@ -43,10 +45,11 @@ Die Fachmodule definieren Pfad, Methode, Metadaten und Serviceaufruf gemäß `co
 
 ## Persistenz
 
-- `collection.json`: **Schema 10**, Abfüllungen, physische Flaschen, Fotos/Nachweise als Metadaten, unabhängige `tastings[]`, optionale `tags: string[]` direkt an Abfüllungen und physischen Flaschen. Der Tag-Katalog wird abgeleitet; globale Änderungen einschließlich gespeicherter Filter erfolgen in einer Collection-Transaktion.
+- `collection.json`: **Schema 10**, Abfüllungen, physische Flaschen, Fotos/Nachweise als Metadaten, abfüllungsbezogene Verkostungen unter `bottlings[].tastings[]`, optionale `tags: string[]` direkt an Abfüllungen und physischen Flaschen. Der Tag-Katalog wird abgeleitet; globale Änderungen einschließlich gespeicherter Filter erfolgen in einer Collection-Transaktion.
 - `settings.json`, `tastingFlights.json`, `distilleries.json`: jeweils **Schema 1**; `externalTastings.json`: **Schema 2**. Sammlungseinstellungen, externe Verkostungen, Flights und Destillerien liegen in getrennten Dateien. Die Sammlungs-API führt die fünf Dateien zu einer vollständigen Sammlung zusammen.
 - `warehouse.json`: **Schema 1**, Räume, Möbel, Fächer und Zuweisungen anhand stabiler IDs; getrennt von der Sammlung.
 - `user.json`: optionale Login- und Kontenverwaltung; nicht im Repository veröffentlichen.
+- `.wcm-quick-capture.json` direkt unter `WHISKY_DATA_DIR`: atomar geschriebene, befristete Kopplungen und Flaschenwarteschlangen, Zugangsdaten ausschließlich als Hashes. Diese Datei liegt außerhalb von `data/`, `images/` und `documents/` und ist nicht Bestandteil des Sammlungs-ZIP-Backups. Bereits gespeicherte Flaschen und Fotos werden regulär gesichert.
 - Fotos, Dokumente und lokale Modell-Dateien liegen in eigenen Verzeichnissen. Listenexporte enthalten keine Bilddateien; vollständige ZIP-Backups umfassen die gespeicherten Dateien.
 - Schreibzugriffe werden validiert und serialisiert; Bestandsdateien werden über `shared/durable-files.js` atomar aktualisiert: temporäre Datei schreiben, Datei synchronisieren, veröffentlichen, Elternverzeichnis synchronisieren (POSIX). Referenzierte Medien werden vor den zugehörigen JSON-Metadaten veröffentlicht. Bei einer nachträglichen Synchronisationsstörung dürfen bereits referenzierte neue Dateien nicht gelöscht werden. API-Clients können ETags für Revalidierung und optionale State-Deltas verwenden (siehe [API](API.md)).
 
@@ -61,6 +64,16 @@ Die Fachmodule definieren Pfad, Methode, Metadaten und Serviceaufruf gemäß `co
 Benutzeraktion → delegierte Events/UI-Zustand → `public/js/api.js` → HTTP-Routen → Services → Domain/Storage → API-Antwort → DOM-Abgleich. Ein Mutationsergebnis kann optional ein revisionsgebundenes State-Delta enthalten; bei nicht passender Revision lädt der Browser die Ressource erneut.
 
 Die zentrale Modal-Verwaltung kontrolliert verschachtelte Dialoge, Fokus, Escape und die Hintergrund-Scrollposition. Fachansichten erhalten ihre jeweiligen Daten und Dialogaktionen, nicht eine zweite globale Modalverwaltung. Datenabhängige Lageransichten (Möbel- und Mehrfachverwaltung, Fachinhalt, Flaschenvorschau) registrieren eine aktuelle Renderprojektion anhand ihrer ursprünglichen IDs. Beim Ressourcen-Refresh und beim Wiederherstellen eines übergeordneten Dialogs wird diese Projektion per DOM-Abgleich aktualisiert. Eingabeformulare bleiben dagegen unverändert im Modal-Stack erhalten.
+
+### Geräteübergreifende Schnellerfassung
+
+`public/js/features/quick-capture-client.js` kapselt die kontobezogene lokale Kopplungsinformation, die API-Aufrufe und die Übergabe neu gespeicherter Flaschen. `quick-capture-header.js` besitzt den einzigen periodischen Abfragezyklus pro sichtbarem App-Tab. `public/app.js` synchronisiert ihn mit dem Lebenszyklus der Anwendung und leitet vollständige Warteschlangen an die bedarfsgeladene `quick-capture.js` weiter. Diese verantwortet den Erfassungseditor, die Kopplungsaktionen, lokale Fotoaufträge und deren Bearbeitungsschutz. `quick-capture-qr.js` erzeugt Kopplungslinks und QR-Codes lokal.
+
+Auf anderen Seiten wird nur der kompakte Status angefordert; die Schnellerfassungsseite verwendet denselben Zyklus mit vollständiger Warteschlange für Editor und Header. Die nächste reguläre Abfrage beginnt zwei Sekunden nach Abschluss der vorherigen. Abfragen werden nach fünf Sekunden abgebrochen, bei verborgenem Tab ausgesetzt und beim Sichtbarwerden neu gestartet. Routen-, Kopplungs- und Anmeldewechsel invalidieren ausstehende Antworten. Bestätigte Original-Uploads laufen getrennt von der optionalen Bildbearbeitung; ausstehende lokale Fotos bleiben an die konkrete Flaschen-ID gebunden.
+
+`server/services/quick-capture.js` prüft die Kontozuordnung, die Rolle, das Geräte-Token und den Sitzungsablauf bei jedem Zugriff. Die beiden GET-Endpunkte sind Heartbeats, aber keine Aktivität für die Login-Inaktivitätsfrist. Sitzungsdaten werden bei unveränderter Dateisystemidentität (Gerät, Inode, Größe, Änderungszeiten) wiederverwendet; Schreiboperationen erhalten isolierte Kopien. Die gefilterte Warteschlange wird für dieselbe Sitzung und Sammlungsrevision wiederverwendet. Eine geänderte Revision oder Sitzungsdatei erzwingt die erneute Prüfung der referenzierten Flaschen. Die Erreichbarkeit wird pro Geräte-Token im Prozessspeicher geführt (15 Sekunden); die aktive Flasche des Smartphones wird weiterhin aktuell aus Sammlung und Lager projiziert. Es gibt keine dauerhaft offene Verbindung, die ein Restore blockiert.
+
+Weitere Details: [Schnellerfassung](SCHNELLERFASSUNG.md), [API](API.md#geräteübergreifende-schnellerfassung).
 
 ### Lokale Bearbeitungsentwürfe
 

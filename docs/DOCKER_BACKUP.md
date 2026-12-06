@@ -210,9 +210,12 @@ ${WCM_DATA_DIR}/storage/data/settings.json       Sammlungseinstellungen
 ${WCM_DATA_DIR}/storage/data/externalTastings.json Externe Verkostungen
 ${WCM_DATA_DIR}/storage/data/tastingFlights.json Tasting-Flights
 ${WCM_DATA_DIR}/storage/data/distilleries.json   Destillerien
+${WCM_DATA_DIR}/storage/data/warehouse.json      Lagerdaten
+${WCM_DATA_DIR}/storage/data/user.json           Konten und Loginpflicht
 ${WCM_DATA_DIR}/storage/images/                  Fotos
 ${WCM_DATA_DIR}/storage/documents/               Anhänge
 ${WCM_DATA_DIR}/storage/backups/                 Sicherheits-ZIPs und historische Migrationen
+${WCM_DATA_DIR}/storage/.wcm-quick-capture.json   Temporäre Schnellerfassungssitzungen
 ${WCM_DATA_DIR}/backup-control/                  Profile, Backup-Passwort, Aufträge, Prüfbereiche und ZIP-Uploads
 ${WCM_DATA_DIR}/backup-targets/                  USB-/NAS-Mounts
 ${WCM_DATA_DIR}/rclone/rclone.conf                Cloud-Verbindungen
@@ -221,7 +224,9 @@ ${WCM_DATA_DIR}/secrets/                          Zertifikat, Schlüssel und Bac
 
 Die App erstellt nicht mehr parallel zu den konfigurierten Backups täglich eine zweite JSON-Sicherung beim Start. Vor Schema-Migrationen und vor einer vollständigen ZIP-Wiederherstellung bleiben Sicherheitskopien weiterhin erhalten. Bei einem Release-Wechsel werden alle Daten und Secrets in den persistierten Bind-Mounts beibehalten.
 
-Der Wechsel auf ZIP wurde funktional getestet, aber ein tatsächlicher Container-Start mit deinem USB-Stick und einem echten Cloud-Konto muss auf dem Pi überprüft werden. FAT32 begrenzt einzelne ZIP-Dateien auf unter 4 GiB; für größere Bestände empfiehlt sich ein anderes Dateisystem zusammen mit einer späteren ZIP64-Erweiterung.
+Die befristeten Schnellerfassungssitzungen liegen außerhalb der drei gesicherten Datenverzeichnisse und werden nicht aus einem Sammlungs-ZIP wiederhergestellt. Die aktuelle Sitzungsdatei bleibt bei einem Restore auf derselben Instanz erhalten; nicht mehr vorhandene Flaschen werden aus der angezeigten Warteschlange gefiltert. Bereits gespeicherte Flaschen und Fotos sind Bestandteil des regulären Backups. Bei einer Migration auf eine neue Instanz die Schnellerfassung bei Bedarf neu koppeln.
+
+Backups verwenden bei Bedarf bereits ZIP64 (bis 64 GiB Nutzdaten). FAT32 begrenzt einzelne Dateien dennoch auf knapp 4 GiB. Für größere Sicherungen ein geeignetes Dateisystem bzw. Speicherziel mit Unterstützung größerer Dateien verwenden; insbesondere auch die Restore-Arbeitsbereiche und den zusätzlichen Platzbedarf für das Sicherheits-ZIP berücksichtigen. Backup und Restore mit dem tatsächlichen USB-/NAS-/Cloud-Ziel und repräsentativen Beständen auf der Zielhardware abnehmen. Siehe [Teststrategie](TESTSTRATEGIE.md#persistenz-und-migrationstests).
 
 ## Fehler `ERR_INVALID_PACKAGE_CONFIG` beim Containerstart
 
