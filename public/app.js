@@ -56,7 +56,13 @@ const photoViewer = lazyController(async () => (await import('./js/ui/photo-view
 const navigation = createNavigation({state, render, closeModal: modal.closeModal, prepareLeave, needsLeave});
 const {navigate} = navigation;
 const renderShell = createShell({root, state, applyTheme: theme.applyTheme, renderModal: modal.renderModal});
-const captureHeader = createCaptureHeader({root, state});
+const captureHeader = createCaptureHeader({root, state,
+  /**
+   * Delivers the shared polling response to the mounted capture editor, if initialized.
+   * @param {import('./js/features/quick-capture-header.js').CapturePollResult} result Queue or polling error.
+   */
+  onQueue: result => {quickCapture.current()?.receivePoll(result);},
+});
 
 /**
  * Mounts or reconciles the shell and synchronizes its session-scoped capture status.
@@ -76,7 +82,7 @@ const auth = createAuthController({root, state, render, refresh,
   resumeView: () => {resources.resumeView();},
   applyTheme: theme.applyTheme, ...modal});
 
-const quickCapture = lazyController(async () => (await import('./js/features/quick-capture.js')).createQuickCaptureView({...viewOptions, modal}));
+const quickCapture = lazyController(async () => (await import('./js/features/quick-capture.js')).createQuickCaptureView({...viewOptions, modal, captureHeader}));
 const home = lazyController(async () => (await import('./js/views/home.js')).createHomeView(viewOptions));
 const detail = lazyController(async () => (await import('./js/views/detail.js')).createDetailView({...viewOptions, action}));
 const tastings = lazyController(async () => (await import('./js/views/tastings.js')).createTastingsView({...viewOptions, root}));
