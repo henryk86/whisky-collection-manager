@@ -1,6 +1,6 @@
 {
   "name": "whisky-collection-manager",
-  "version": "1.25.0",
+  "version": "1.26.0",
   "private": true,
   "description": "Lokale Whisky-Sammlungsverwaltung mit JSON-Datenspeicherung",
   "type": "module",
