@@ -15,13 +15,14 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/henryk86/whisky-collection-manager"></a>
 </p>
 
-Whisky Collection Manager (WCM) ist eine selbst gehostete Webanwendung zur lokalen Verwaltung einer Whisky-Sammlung. Sie verbindet **Bestandsverwaltung, Verkostungsnotizen, Tasting-Flights, Lagerplanung, Versicherungsdokumentation und verschlüsselte Backups** in einer Anwendung.
+Whisky Collection Manager (WCM) ist eine selbst gehostete Webanwendung zur lokalen Verwaltung einer Whisky-Sammlung. Sie verbindet **Bestandsverwaltung, geräteübergreifende Schnellerfassung, Verkostungsnotizen, Tasting-Flights, Lagerplanung, Versicherungsdokumentation und verschlüsselte Backups** in einer Anwendung.
 
 Alle Daten werden lokal in versionierten JSON-Dateien gespeichert. WCM eignet sich besonders für Sammler, die ihren Bestand **übersichtlich verwalten und nachvollziehbar dokumentieren**, Verkostungsnotizen festhalten, Tasting-Flights planen und ihre Lagerorte organisieren möchten. Bei Bedarf lässt sich der Bestand durch Fotos, Rechnungen und Bestandsberichte gegenüber der eigenen Versicherung belegen. Verschlüsselte Backups schützen die Sammlungsdaten.
 
 ## Warum WCM?
 
 - **Bestandsverwaltung:** Abfüllungen und einzelne Flaschen, Inventarnummern, Kaufdaten, Suche, Filter und frei definierbare Tags.
+- **Schnellerfassung:** Flaschen am Laptop anlegen und eigene Fotos am gekoppelten Smartphone direkt der richtigen Flasche zuordnen.
 - **Verkostungsnotizen:** Freie und abfüllungsbezogene Verkostungen, Bewertungen, Geschmacksprofile und Notizen.
 - **Tasting-Flights:** Intelligente Flight-Planung mit mehreren Planungsstrategien und optimierter Verkostungsreihenfolge.
 - **Physische Lagerverwaltung:** Räume, Möbel, Fächer, 2D- und 3D-Ansichten sowie Flaschensuche nach Lagerort.
@@ -33,6 +34,7 @@ Alle Daten werden lokal in versionierten JSON-Dateien gespeichert. WCM eignet si
 | Bereich | Highlights |
 | --- | --- |
 | Sammlung und Flaschen | Kachel- und Tabellenansicht für Abfüllungen, Standard- und Sample-Flaschen, Inventarnummern, Kauf- und Lagerdaten, Suche, Filter, frei definierbare Abfüllungs- und Flaschentags, Inventarscanner |
+| Schnellerfassung | QR-Kopplung von Laptop und Smartphone, automatische Flaschenwarteschlange, Inventarnummern- und Lagerfachvorschläge, Fotoerfassung ohne Etikettenscan und globaler Gerätestatus |
 | Abfüllungseigenschaften | Farbstoff, Kühlfiltrierung, Fassstärke und Einzelfassabfüllung erfassen und filtern, auch mit unbekanntem Zustand; bestätigte Merkmale in Sammlungs- und Detailansichten |
 | Verkostungen | Unabhängig oder einer Abfüllung zugeordnet; Bewertungen mit Kommentar, Geschmacksprofil sowie Notizen zu Nase, Geschmack und Abgang |
 | Tasting-Flights | Mehrere Planungsstrategien, gemeinsame Flight-Notiz, Verfügbarkeitsfilter und optimierte Verkostungsreihenfolge |
@@ -151,6 +153,12 @@ Anschließend ist die Anwendung unter **`https://<IP-or-host>:3543`** erreichbar
 
 Weitere Anleitungen: [Docker, Updates und Datensicherung](docs/DOCKER_BACKUP.md) · [Offline-Releases](docs/OFFLINE_RELEASES.md).
 
+### Geräteübergreifende Schnellerfassung
+
+Öffne WCM auf dem Laptop unter einer HTTPS-Adresse, die auch das Smartphone im privaten Netz erreichen kann. Starte im Menü **Schnellerfassung** eine Laptop-Sitzung und scanne den Kopplungs-QR-Code mit dem Smartphone. Bei aktiver Loginpflicht melde dich auf beiden Geräten mit demselben Konto an. Neue Flaschen erscheinen automatisch in der mobilen Fotowarteschlange; der Header zeigt die Kopplung, Erreichbarkeit und offenen Flaschen auch auf anderen Seiten.
+
+Details: [Schnellerfassung einrichten und nutzen](docs/SCHNELLERFASSUNG.md).
+
 ### Anmeldung und Sicherheit
 
 Die **Loginpflicht ist standardmäßig deaktiviert**. Unter **Einstellungen → Nutzerverwaltung** kann sie durch einen Administrator aktiviert werden. WCM ist für den Betrieb im vertrauenswürdigen privaten Netzwerk oder über VPN vorgesehen. Eine direkte Veröffentlichung im Internet wird auch mit aktivierter Anmeldung und HTTPS nicht empfohlen.
@@ -177,7 +185,7 @@ Der Release-Prozess und die Versionssynchronisierung sind in [Release-Workflow](
 
 ## Weitere Dokumentation
 
-- **Funktionen:** [Anforderungen](docs/ANFORDERUNGEN.md), [Lager](docs/LAGER.md), [Geschmacksprofil](docs/GESCHMACKSPROFIL.md), [Fotoeditor](docs/PHOTO_FREISTELLUNG.md), [Analysen](docs/ANALYSE.md), [Karte](docs/KARTE.md).
+- **Funktionen:** [Anforderungen](docs/ANFORDERUNGEN.md), [Schnellerfassung](docs/SCHNELLERFASSUNG.md), [Lager](docs/LAGER.md), [Geschmacksprofil](docs/GESCHMACKSPROFIL.md), [Fotoeditor](docs/PHOTO_FREISTELLUNG.md), [Analysen](docs/ANALYSE.md), [Karte](docs/KARTE.md).
 - **Technik:** [Architektur](docs/ARCHITEKTUR.md), [API](docs/API.md), [Entwicklung](docs/ENTWICKLUNG.md), [Teststrategie](docs/TESTSTRATEGIE.md), [technische Schulden](docs/TECHNISCHE_SCHULDEN.md).
 - **Repository-Präsentation:** [GitHub repository profile](docs/GITHUB_REPOSITORY_PROFILE.md).
 

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {ROOT} from '../storage/paths.js';
 import {writeDurableFile} from '../../shared/durable-files.js';
-import {readBottlingProjection, readBottlingBottleIds} from '../storage/collection-store.js';
+import {readBottlingProjection, readBottlingBottleIds, collectionETag} from '../storage/collection-store.js';
 import {sessionInfo} from './auth.js';
 import {getBottlingStorage} from './warehouse.js';
 import {bottlingMetadata} from '../domain/bottling-metadata.js';
@@ -17,26 +17,39 @@ const onlineWindow = 15000;
 /** @type {Map<string, number>} */
 const deviceActivity = new Map();
 
-/** @typedef {{bottleId: string, bottlingId: string, name: string, inventoryNumber: string}} CaptureItem */
-/** @typedef {{name: string, type: string, browser: string}} CaptureDevice */
+/** @typedef {import('../../shared/types.js').CaptureItem} CaptureItem */
+/** @typedef {import('../../shared/types.js').CaptureDevice} CaptureDevice */
 /** @typedef {{owner: string, producer: string, receiver: string, receiverDevice?: CaptureDevice, code: string, expires: number, done: string[], items: CaptureItem[]}} CaptureSession */
 /** @typedef {import('node:http').IncomingMessage} CaptureRequest */
-/** @typedef {{name: string, subtitle: string, bottle: import('../../shared/types.js').Bottle, settings: {photoAutomation?: {cutout?: boolean, adjustments?: boolean}, photoMaxSide?: number|null, photoDisplayMaxSide?: number}, storage: string|null}} CaptureActive */
-/** @typedef {{role: string, paired: boolean, device: (CaptureDevice & {lastSeen: number|null, ageSeconds: number|null, online: boolean})|null, completed: number, items: CaptureItem[], active: CaptureActive|null}} CaptureSnapshot */
+/** @typedef {import('../../shared/types.js').CaptureSnapshot} CaptureSnapshot */
+/** @type {CaptureSession[]|null} */
+let cachedSessions = null;
+let cachedIdentity = null;
+/** @type {WeakMap<CaptureSession, {revision: string, items: CaptureItem[]}>} */
+const pendingCache = new WeakMap();
 
 /**
- * Reads only the bounded, disposable workflow metadata. No collection or image data is stored here.
+ * Reuses bounded workflow metadata until the file changes. Every access still validates expiry and
+ * external replacement; mutation callers receive a private copy that cannot leak uncommitted changes.
+ * @param {boolean=} writable Whether to isolate a mutation from the read cache.
  * @return {CaptureSession[]} Non-expired sessions, independently of collection persistence.
  */
-function sessions() {
+function sessions(writable = false) {
   try {
-    const stored = JSON.parse(fs.readFileSync(filename, 'utf8'));
-    if (!Array.isArray(stored)) throw Error('Invalid capture session store');
-    const data = stored.filter(session => session.expires > Date.now());
+    const stat = fs.statSync(filename);
+    const identity = `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
+    if (!cachedSessions || cachedIdentity !== identity) {
+      const stored = JSON.parse(fs.readFileSync(filename, 'utf8'));
+      if (!Array.isArray(stored)) throw Error('Invalid capture session store');
+      cachedSessions = stored;
+      cachedIdentity = identity;
+    }
+    const data = cachedSessions.filter(session => session.expires > Date.now());
     const devices = new Set(data.flatMap(session => [session.producer, session.receiver]));
     for (const token of deviceActivity.keys()) if (!devices.has(token)) deviceActivity.delete(token);
-    return data;
+    return writable ? structuredClone(data) : data;
   } catch (error) {
+    cachedSessions = null; cachedIdentity = null;
     if (error.code === 'ENOENT') {deviceActivity.clear(); return [];}
     throw error;
   }
@@ -44,9 +57,11 @@ function sessions() {
 
 /**
  * Publishes the complete bounded session store atomically; mutations contain no awaits.
+ * A failed or uncertain publication cannot leave uncommitted data in the read cache.
  * @param {CaptureSession[]} data Updated workflow sessions.
  */
 function persist(data) {
+  cachedSessions = null; cachedIdentity = null;
   writeDurableFile(filename, JSON.stringify(data));
 }
 
@@ -60,10 +75,11 @@ function digest(value) {return crypto.createHash('sha256').update(value).digest(
 /**
  * Scopes every workflow to the authenticated account, or to the already public installation.
  * @param {CaptureRequest} request Incoming authenticated application request.
+ * @param {boolean=} touch Whether this request counts as login activity.
  * @return {string} Account scope.
  */
-function owner(request) {
-  const user = sessionInfo(request).user;
+function owner(request, touch = true) {
+  const user = sessionInfo(request, touch).user;
   if (user?.mustChangePassword) throw fail('Password change required', 403, 'api.errors.passwordChangeRequired');
   return user?.id || 'guest';
 }
@@ -79,12 +95,13 @@ function unavailable() {return fail('Capture session unavailable', 404, 'api.err
  * @param {CaptureSession[]} data Current session store.
  * @param {CaptureRequest} request Incoming application request.
  * @param {'producer'|'receiver'=} required Optional required device role.
+ * @param {boolean=} touch Whether this request counts as login activity.
  * @return {{session: CaptureSession, role: 'producer'|'receiver'}} Authorized session and role.
  */
-function access(data, request, required) {
+function access(data, request, required, touch = true) {
   const token = request.headers['x-wcm-capture'];
   if (typeof token !== 'string' || !/^[a-f0-9]{32}$/.test(token)) throw unavailable();
-  const hash = digest(token), scope = owner(request);
+  const hash = digest(token), scope = owner(request, touch);
   const session = data.find(item => item.owner === scope && (item.producer === hash || item.receiver === hash));
   if (!session) throw unavailable();
   const role = session.producer === hash ? 'producer' : 'receiver';
@@ -106,6 +123,22 @@ function pendingItems(session) {
 }
 
 /**
+ * Reuses the filtered queue only for immutable read-cache sessions at the validated collection revision.
+ * Collection writes, recovery, restore and external changes invalidate the revision before reuse.
+ * @param {CaptureSession} session Authorized, read-only capture session.
+ * @return {CaptureItem[]} Remaining queue in submission order.
+ */
+function cachedPendingItems(session) {
+  if (!session.items.length) return [];
+  const revision = collectionETag();
+  const previous = pendingCache.get(session);
+  if (previous?.revision === revision) return previous.items;
+  const items = pendingItems(session);
+  pendingCache.set(session, {revision, items});
+  return items;
+}
+
+/**
  * Describes a peer using its last observed activity, never the requesting device's activity.
  * @param {CaptureSession} session Authorized capture session.
  * @param {'producer'|'receiver'} role Requesting device role.
@@ -122,10 +155,10 @@ function peerDevice(session, role) {
  * Projects the queue and, for the receiver, only the current physical bottle.
  * @param {CaptureSession} session Authorized capture session.
  * @param {'producer'|'receiver'} role Requesting device role.
+ * @param {CaptureItem[]=} items Validated queue, or resolve it for a mutation.
  * @return {CaptureSnapshot} Current workflow view.
  */
-function snapshot(session, role) {
-  const items = pendingItems(session);
+function snapshot(session, role, items = pendingItems(session)) {
   let active = null;
   if (role === 'receiver' && items.length) {
     const {bottlingId, bottleId} = items[0];
@@ -134,7 +167,7 @@ function snapshot(session, role) {
     if (bottle) active = {name: projection.bottling.name, subtitle: projection.bottling.subtitle || '', bottle,
       settings: projection.settings, storage: getBottlingStorage(bottlingId)[bottleId]?.label || null};
   }
-  const device = role === 'producer' ? peerDevice(session, role) : null;
+  const device = peerDevice(session, role);
   return {role, paired: Boolean(session.receiver), device, completed: session.done.length, items, active};
 }
 
@@ -144,7 +177,7 @@ function snapshot(session, role) {
  * @return {{token: string, code: string}} Device credential and separate pairing code.
  */
 export function startCapture(request) {
-  const data = sessions();
+  const data = sessions(true);
   if (data.length >= maxSessions) throw fail('Too many capture sessions', 409, 'api.errors.quickCaptureLimit');
   const token = crypto.randomBytes(16).toString('hex');
   const code = crypto.randomBytes(8).toString('hex');
@@ -163,7 +196,7 @@ export function startCapture(request) {
  */
 export function joinCapture(request, code, body = {}) {
   if (typeof code !== 'string' || !/^[a-f0-9]{16}$/i.test(code)) throw unavailable();
-  const data = sessions(), hash = digest(code.toLowerCase()), scope = owner(request);
+  const data = sessions(true), hash = digest(code.toLowerCase()), scope = owner(request);
   const session = data.find(item => item.owner === scope && item.code === hash);
   if (!session) throw unavailable();
   const token = crypto.randomBytes(16).toString('hex');
@@ -182,9 +215,9 @@ export function joinCapture(request, code, body = {}) {
  * @return {ReturnType<typeof snapshot>} Current queue.
  */
 export function readCapture(request) {
-  const {session, role} = access(sessions(), request);
+  const {session, role} = access(sessions(), request, undefined, false);
   deviceActivity.set(role === 'producer' ? session.producer : session.receiver, Date.now());
-  return snapshot(session, role);
+  return snapshot(session, role, cachedPendingItems(session));
 }
 
 /**
@@ -193,10 +226,10 @@ export function readCapture(request) {
  * @return {import('../../shared/types.js').CaptureHeaderStatus} Current peer and number of open physical bottles.
  */
 export function readCaptureStatus(request) {
-  const {session, role} = access(sessions(), request);
+  const {session, role} = access(sessions(), request, undefined, false);
   deviceActivity.set(role === 'producer' ? session.producer : session.receiver, Date.now());
   const peer = peerDevice(session, role);
-  return {role, paired: Boolean(session.receiver), device: peer ? {name: peer.name, type: peer.type, online: peer.online} : null, pending: pendingItems(session).length};
+  return {role, paired: Boolean(session.receiver), device: peer ? {name: peer.name, type: peer.type, online: peer.online} : null, pending: cachedPendingItems(session).length};
 }
 
 /**
@@ -228,7 +261,7 @@ function normalizeDevice(body) {
  * @return {CaptureSnapshot} Updated queue.
  */
 export function updateCaptureDevice(request, body) {
-  const data = sessions(), {session} = access(data, request, 'receiver');
+  const data = sessions(true), {session} = access(data, request, 'receiver');
   session.receiverDevice = normalizeDevice(body);
   persist(data);
   deviceActivity.set(session.receiver, Date.now());
@@ -242,7 +275,7 @@ export function updateCaptureDevice(request, body) {
  * @return {ReturnType<typeof snapshot>} Updated queue.
  */
 export function enqueueCapture(request, body) {
-  const data = sessions(), {session} = access(data, request, 'producer');
+  const data = sessions(true), {session} = access(data, request, 'producer');
   const {bottlingId, bottleId} = body || {};
   if (typeof bottlingId !== 'string' || typeof bottleId !== 'string') throw fail('Invalid bottle ID', 400, 'api.errors.invalidBottleID');
   if (session.done.includes(bottleId) || session.items.some(item => item.bottleId === bottleId)) return snapshot(session, 'producer');
@@ -263,7 +296,7 @@ export function enqueueCapture(request, body) {
  * @return {ReturnType<typeof snapshot>} Updated queue.
  */
 export function completeCapture(request, bottleId) {
-  const data = sessions(), {session} = access(data, request, 'receiver');
+  const data = sessions(true), {session} = access(data, request, 'receiver');
   if (typeof bottleId === 'string' && session.done.includes(bottleId)) return snapshot(session, 'receiver');
   const items = snapshot(session, 'receiver').items;
   if (!items.length || items[0].bottleId !== bottleId) throw fail('Capture head changed', 409, 'api.errors.quickCaptureOutOfOrder');
@@ -279,7 +312,7 @@ export function completeCapture(request, bottleId) {
  * @return {{disconnected: boolean}} Disconnection confirmation.
  */
 export function disconnectCapture(request) {
-  const data = sessions(), {session} = access(data, request);
+  const data = sessions(true), {session} = access(data, request);
   const previous = session.receiver;
   session.receiver = '';
   delete session.receiverDevice;
@@ -294,7 +327,7 @@ export function disconnectCapture(request) {
  * @return {{closed: boolean}} Closure confirmation.
  */
 export function closeCapture(request) {
-  const data = sessions(), {session} = access(data, request, 'producer');
+  const data = sessions(true), {session} = access(data, request, 'producer');
   persist(data.filter(item => item !== session));
   deviceActivity.delete(session.receiver);
   deviceActivity.delete(session.producer);

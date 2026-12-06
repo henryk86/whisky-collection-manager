@@ -211,12 +211,13 @@ export function initializeAuth() {
 }
 
 /**
- * Resolves an active session and updates its last-seen timestamp; stale sessions are removed.
+ * Resolves an active session, optionally recording interactive activity; stale sessions are removed.
  *
  * @param {AuthRequest} req Request carrying the session cookie.
+ * @param {boolean=} touch Whether to update the login inactivity timestamp.
  * @return {StoredUser|null} Authenticated stored account, or null for an invalid or expired session.
  */
-export function sessionUser(req) {
+export function sessionUser(req, touch = true) {
   const token = sessionToken(req);
   if (!/^[a-f0-9]{64}$/.test(token)) return null;
   prune();
@@ -226,7 +227,7 @@ export function sessionUser(req) {
   if (!record) return null;
   const user = data.users.find(item => item.id === record.id);
   if (!user) {sessions.delete(token); return null;}
-  record.lastSeen = Date.now();
+  if (touch) record.lastSeen = Date.now();
   return user;
 }
 
@@ -249,11 +250,12 @@ export function publicUser(user) {
  * Reports whether login is required, which account is active and whether it can manage users.
  *
  * @param {AuthRequest} req Request carrying the session cookie.
+ * @param {boolean=} touch Whether to update the login inactivity timestamp.
  * @return {SessionInfo} Authentication state for the client.
  */
-export function sessionInfo(req) {
+export function sessionInfo(req, touch = true) {
   const data = store();
-  const user = sessionUser(req);
+  const user = sessionUser(req, touch);
   return {
     required: data.loginRequired,
     user: publicUser(user),
@@ -267,11 +269,12 @@ export function sessionInfo(req) {
  * @param {AuthRequest} req Request carrying the session cookie.
  * @param {boolean=} admin Require administrator privileges.
  * @param {boolean=} allowChange Allow a session that still requires a password change.
+ * @param {boolean=} touch Whether to update the login inactivity timestamp.
  * @return {StoredUser} Authenticated account satisfying the requested restrictions.
  * @throws {import('../domain/errors.js').HttpError} HTTP 401 for no session or 403 for an unmet access restriction.
  */
-function requireUser(req, admin = false, allowChange = false) {
-  const user = sessionUser(req);
+function requireUser(req, admin = false, allowChange = false, touch = true) {
+  const user = sessionUser(req, touch);
   if (!user) throw authError('api.errors.loginRequired', 401);
   if (user.mustChangePassword && !allowChange) throw authError('api.errors.passwordChangeRequired', 403);
   if (admin && user.role !== 'admin') throw authError('api.errors.adminRequired', 403);
@@ -307,7 +310,9 @@ export function authorizeRequest(req, url) {
   if (pathname.startsWith('/api/auth/')) {requireUser(req, true); return;}
   if (!store().loginRequired) return;
   if (pathname.startsWith('/api/') || pathname.startsWith('/images/')) {
-    requireUser(req);
+    // Heartbeats verify the same login and password-change rules without keeping idle logins alive.
+    const capturePoll = req.method === 'GET' && (pathname === '/api/quick-capture' || pathname === '/api/quick-capture/status');
+    requireUser(req, false, false, !capturePoll);
   }
   // Public website code/CSS/fonts/logo are not personal data. The app itself
   // does not fetch collection data until /api/auth/session has authorized it.

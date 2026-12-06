@@ -16,7 +16,6 @@ import {captureConnection, saveCaptureConnection, captureRequest, getCaptureDevi
 import {capturePairingUrl, captureQrImage} from './quick-capture-qr.js';
 
 const renderTemplate = await loadTemplates('collection/quick-capture.html');
-const POLL_MS = 2000;
 const MAX_PENDING_PHOTOS = 12;
 
 /** @typedef {import('./quick-capture-client.js').CaptureConnection} CaptureConnection */
@@ -29,13 +28,13 @@ const MAX_PENDING_PHOTOS = 12;
  * @param {!Object} options Application shell, navigation, shared confirmation and resource refresh.
  * @return {!Object} Page renderer and delegated workflow handlers.
  */
-export function createQuickCaptureView({state, shell, navigate, modal, refresh}) {
+export function createQuickCaptureView({state, shell, navigate, modal, refresh, captureHeader}) {
   /** @type {CaptureConnection|null} */
   let connection = null;
+  /** @type {import('../../../shared/types.js').CaptureSnapshot|null} */
   let snapshot = null;
   let message = '';
-  let timer = null;
-  let polling = false;
+  let unreachable = false;
   let mounted = false;
   let busy = false;
   let pairingLinkUsed = false;
@@ -54,6 +53,12 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh})
   let processing = 0;
   let automationFailures = 0;
   let epoch = sessionRevision();
+
+  // Reconcile cross-tab pairing changes when no local photo or mutation still owns the old credential.
+  window.addEventListener('storage', () => {
+    if (active(generation) && !busy && !uploadTask && !uploads.length && !failures.length && !processing &&
+      captureConnection(state.auth)?.token !== connection?.token) render();
+  });
 
   /**
    * Checks that deferred work still belongs to the mounted session and browser credential.
@@ -160,8 +165,8 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh})
       name: device.name || type,
       icon: smartphoneIcon,
       statusIcon: pairedDeviceIcon,
-      availability: device.online ? 'online' : 'offline',
-      activity: t(device.online ? 'quickCapture.deviceOnline' : 'quickCapture.deviceOffline'),
+      availability: device.online && !unreachable ? 'online' : 'offline',
+      activity: t(device.online && !unreachable ? 'quickCapture.deviceOnline' : 'quickCapture.deviceOffline'),
       details: [device.name ? type : '', device.browser, relative ? t('quickCapture.lastActive', {time: relative}) : t('quickCapture.lastActiveUnknown')].filter(Boolean).join(' · '),
       disconnect: actionButton({label: t('quickCapture.disconnectShort'), ariaLabel: t('quickCapture.disconnect'), action: 'quick-capture-disconnect-receiver', disabled: busy}),
     });
@@ -219,36 +224,32 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh})
     }));
   }
 
-  /** Schedules one bounded short request only while the capture view is visible. */
-  function schedule() {
-    if (!mounted || !connection || timer !== null) return;
-    timer = setTimeout(() => {timer = null; void poll();}, POLL_MS);
-  }
-
   /**
-   * Loads the queue without streaming through the restore gate or replacing the current bottle on a transient error.
-   * @return {Promise<void>} Completion of the latest guarded poll.
+   * Consumes the shell's single queue poll. Never replaces an active upload or unconfirmed photos.
+   * @param {import('./quick-capture-header.js').CapturePollResult} result Current queue or polling failure.
    */
-  async function poll() {
-    if (!mounted || !connection || polling) return;
-    if (document.visibilityState === 'hidden' || busy || (connection.role === 'producer' && uploadTask)) {schedule(); return;}
-    const version = generation, token = connection.token;
-    polling = true;
-    try {
-      const next = await captureRequest(connection);
-      if (!active(version) || connection?.token !== token || busy || uploadTask) return;
-      if (failures.length && snapshot?.active?.bottle?.id !== next.active?.bottle?.id) {
-        message = t('quickCapture.queueChanged'); redraw(); return;
-      }
-      if (message || JSON.stringify(snapshot) !== JSON.stringify(next)) {snapshot = next; message = ''; redraw();}
-    } catch (error) {
-      if (!active(version) || connection?.token !== token || busy || uploadTask) return;
-      message = error.message;
+  function receivePoll({token, snapshot: queue, error}) {
+    if (!active(generation) || busy || uploadTask) return;
+    if (connection?.token !== token) {
+      if (uploads.length || failures.length || processing || captureConnection(state.auth)?.token !== token) return;
+      render();
+      if (connection?.token !== token || busy) return;
+    }
+    if (error) {
+      unreachable = true; message = error.message;
       if (error.status === 404 && !failures.length) {
         saveCaptureConnection(state.auth, null); connection = null; snapshot = null; qrUrl = ''; qrImage = '';
       }
-      redraw();
-    } finally {polling = false; if (active(version)) schedule(); else if (mounted) schedule();}
+      redraw(); return;
+    }
+    // The receiver's peer heartbeat belongs to the header; it must not redraw unchanged photo controls.
+    const next = queue?.role === 'receiver' ? {...queue, device: null} : queue;
+    if (failures.length && snapshot?.active?.bottle?.id !== next?.active?.bottle?.id) {
+      message = t('quickCapture.queueChanged'); redraw(); return;
+    }
+    if (unreachable || message || JSON.stringify(snapshot) !== JSON.stringify(next)) {
+      snapshot = next; unreachable = false; message = ''; redraw();
+    }
   }
 
   /** Mounts or reconciles the page and resumes its existing device pairing. */
@@ -256,7 +257,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh})
     const stored = captureConnection(state.auth);
     if (!mounted || epoch !== sessionRevision() || stored?.token !== connection?.token) {
       if (epoch !== sessionRevision()) reset();
-      generation++; mounted = true; connection = stored; snapshot = null; message = '';
+      generation++; mounted = true; connection = stored; snapshot = null; message = ''; unreachable = false;
       epoch = sessionRevision();
     }
     paint();
@@ -264,20 +265,19 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh})
     if (linkCode && (!connection || connection.role === 'receiver') && !pairingLinkUsed && !busy && !uploadTask && !uploads.length && !failures.length && !processing) {
       pairingLinkUsed = true;
       void connect(linkCode);
-    } else if (connection) void poll();
+    }
   }
 
-  /** Stops queue polling on route departure. Committed originals may continue optional image processing. */
+  /** Stops accepting queue updates on route departure. Committed originals may continue optional image processing. */
   function stop() {
     if (!mounted) return;
     mounted = false; generation++; busy = false;
-    clearTimeout(timer); timer = null;
   }
 
   /** Cancels all deferred work and removes private in-memory data on authentication transitions. */
   function reset() {
     stop(); abort.abort(); abort = new AbortController();
-    connection = null; snapshot = null; message = ''; busy = false; pairingLinkUsed = false; qrUrl = ''; qrImage = '';
+    connection = null; snapshot = null; message = ''; unreachable = false; busy = false; pairingLinkUsed = false; qrUrl = ''; qrImage = '';
     uploads = []; failures = []; uploadTask = null; automationTask = Promise.resolve(); processing = 0; automationFailures = 0;
     epoch = sessionRevision();
   }
@@ -300,7 +300,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh})
       snapshot = null;
       if (code !== undefined && /^#wcm-capture=/i.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search);
     } catch (error) {if (active(version)) message = error.message;}
-    finally {if (active(version)) {busy = false; redraw(); void poll();}}
+    finally {if (active(version)) {busy = false; redraw();}}
   }
 
   /**
@@ -322,7 +322,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh})
       const next = await captureRequest(connection, '/receiver', 'PATCH', {name, ...captureDeviceInfo()});
       if (active(version)) {snapshot = next; toast(t('quickCapture.deviceNameSaved'));}
     } catch (error) {if (active(version)) message = error.message;}
-    finally {if (active(version)) {busy = false; redraw(); void poll();}}
+    finally {if (active(version)) {busy = false; redraw(); captureHeader.refresh();}}
   }
 
   /**
@@ -340,7 +340,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh})
       await captureRequest(current, '/receiver', 'DELETE');
       if (active(nextVersion)) snapshot = {...snapshot, paired: false, device: null};
     } catch (error) {if (active(nextVersion)) message = error.message;}
-    finally {if (active(nextVersion)) {busy = false; redraw(); void poll();}}
+    finally {if (active(nextVersion)) {busy = false; redraw(); captureHeader.refresh();}}
   }
 
   /**
@@ -370,7 +370,6 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh})
       try {await captureRequest(current, current.role === 'producer' ? '' : '/receiver', 'DELETE');}
       catch (error) {if (error.status !== 404) throw error;}
       if (!active(version)) return;
-      clearTimeout(timer); timer = null;
       saveCaptureConnection(state.auth, null); connection = null; snapshot = null; message = ''; qrUrl = ''; qrImage = '';
     } catch (error) {if (active(version)) message = error.message;}
     finally {if (active(version)) {busy = false; redraw();}}
@@ -422,7 +421,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh})
     const signal = abort.signal;
     uploadTask = drainUploads().finally(() => {
       if (signal.aborted) return;
-      uploadTask = null; redraw(); void poll();
+      uploadTask = null; redraw(); captureHeader.refresh();
     });
     redraw();
   }
@@ -459,7 +458,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh})
    */
   async function discardPhotos() {
     if (!failures.length || uploadTask || !await modal.confirm(t('quickCapture.discardPhotos'), t('quickCapture.discardConfirm'), t('quickCapture.discardPhotos'))) return;
-    failures = []; message = ''; redraw(); void poll();
+    failures = []; message = ''; redraw(); captureHeader.refresh();
   }
 
   /**
@@ -480,7 +479,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh})
       const next = await captureRequest(connection, '/complete', 'POST', {bottleId});
       if (active(version)) {snapshot = next; message = '';}
     } catch (error) {if (active(version)) message = error.message;}
-    finally {if (active(version)) {busy = false; redraw(); void poll();}}
+    finally {if (active(version)) {busy = false; redraw(); captureHeader.refresh();}}
   }
 
   /** Opens the normal detail page for optional photo editing or correction. */
@@ -510,5 +509,5 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh})
     };
   }
 
-  return {render, stop, reset, connect, join, switchRole, saveDeviceName, disconnectReceiver, copyLink, end, handleUploadChange, retryPhotos, discardPhotos, finish, openDetail, activeEditor};
+  return {render, stop, reset, receivePoll, connect, join, switchRole, saveDeviceName, disconnectReceiver, copyLink, end, handleUploadChange, retryPhotos, discardPhotos, finish, openDetail, activeEditor};
 }

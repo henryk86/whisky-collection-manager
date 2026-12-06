@@ -112,10 +112,11 @@ export function captureCodeFromUrl(value, base = document.baseURI) {
  * @param {string=} suffix Endpoint suffix.
  * @param {string=} method HTTP verb.
  * @param {Object=} body Optional JSON payload.
+ * @param {AbortSignal=} signal Optional cancellation of a read or explicitly cancellable request.
  * @return {Promise<*>} Workflow response.
  */
-export function captureRequest(connection, suffix = '', method = 'GET', body) {
-  return request(`/api/quick-capture${suffix}`, {method, headers: {'X-WCM-Capture': connection.token}, cache: 'no-store', ...(body ? {body: JSON.stringify(body)} : {})});
+export function captureRequest(connection, suffix = '', method = 'GET', body, signal) {
+  return request(`/api/quick-capture${suffix}`, {method, signal, headers: {'X-WCM-Capture': connection.token}, cache: 'no-store', ...(body ? {body: JSON.stringify(body)} : {})});
 }
 
 /**

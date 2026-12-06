@@ -15,13 +15,14 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/henryk86/whisky-collection-manager"></a>
 </p>
 
-Whisky Collection Manager (WCM) is a self-hosted web application for managing a whisky collection locally. It combines **inventory management, tasting notes, tasting flights, storage planning, insurance documentation and encrypted backups** in a single application.
+Whisky Collection Manager (WCM) is a self-hosted web application for managing a whisky collection locally. It combines **inventory management, cross-device quick capture, tasting notes, tasting flights, storage planning, insurance documentation and encrypted backups** in a single application.
 
 All data is stored locally in versioned JSON files. WCM is especially useful for collectors who want to **organise and document their collection in a traceable way**, record tasting notes, plan tasting flights and manage storage locations. Photos, purchase records and inventory reports are available for their own insurance documentation when needed. Encrypted backups protect collection data.
 
 ## Why WCM?
 
 - **Inventory management:** bottlings and individual bottles, inventory numbers, purchase data, search, filters and custom tags.
+- **Quick capture:** create bottles on a laptop and take photos of the correct physical bottle directly on the paired smartphone.
 - **Tasting notes:** independent and bottling-linked tastings, ratings, flavour profiles and notes.
 - **Tasting flights:** intelligent flight planning with multiple planning strategies and optimised tasting order.
 - **Physical storage management:** rooms, furniture, shelves, 2D/3D views and bottle lookup by storage location.
@@ -33,6 +34,7 @@ All data is stored locally in versioned JSON files. WCM is especially useful for
 | Area | Highlights |
 | --- | --- |
 | Collection and bottles | Card and table views for bottlings, standard and sample bottles, inventory numbers, purchase and storage data, search, filters, custom bottling and bottle tags, inventory scanner |
+| Quick capture | QR pairing of laptop and smartphone, automatic bottle queue, inventory number and shelf suggestions, photo capture without label scanning and global device status |
 | Bottling characteristics | Edit and filter colouring, chill filtration, cask strength and single cask status, including unknown values; confirmed characteristics shown in collection and detail views |
 | Tastings | Independent or bottling-linked; ratings with comments, flavour profile plus nose/palate/finish notes |
 | Tasting flights | Multiple planning strategies, shared flight notes, availability filters and optimised tasting order |
@@ -151,6 +153,12 @@ Afterwards the application is reachable at **`https://<IP-or-host>:3543`** as lo
 
 More guides: [Docker, updates and backups](docs/DOCKER_BACKUP.md) · [Offline releases](docs/OFFLINE_RELEASES.md).
 
+### Cross-device quick capture
+
+Open WCM on the laptop using an HTTPS address that the smartphone can also reach on the private network. Select **Quick capture** from the menu, start a laptop session and scan the pairing QR code with the smartphone. If login protection is enabled, sign in with the same account on both devices. New bottles automatically appear in the mobile photo queue; the header shows pairing, availability and pending bottles on other pages as well.
+
+Details: [Quick capture setup and use (German)](docs/SCHNELLERFASSUNG.md).
+
 ### Authentication and security
 
 **Login is disabled by default.** An administrator can enable mandatory login under **Settings → User management**. WCM is intended for operation inside a trusted private network or behind a VPN. Direct public exposure to the internet is not recommended, even with HTTPS and login enabled.
@@ -177,7 +185,7 @@ The release process and version synchronisation are documented in the [release w
 
 ## More documentation
 
-- **Features:** [Requirements](docs/ANFORDERUNGEN.md), [Storage](docs/LAGER.md), [Flavour profile](docs/GESCHMACKSPROFIL.md), [Photo editor](docs/PHOTO_FREISTELLUNG.md), [Analytics](docs/ANALYSE.md), [Map](docs/KARTE.md).
+- **Features:** [Requirements](docs/ANFORDERUNGEN.md), [Quick capture (German)](docs/SCHNELLERFASSUNG.md), [Storage](docs/LAGER.md), [Flavour profile](docs/GESCHMACKSPROFIL.md), [Photo editor](docs/PHOTO_FREISTELLUNG.md), [Analytics](docs/ANALYSE.md), [Map](docs/KARTE.md).
 - **Technical:** [Architecture](docs/ARCHITEKTUR.md), [API](docs/API.md), [Development](docs/ENTWICKLUNG.md), [Test strategy](docs/TESTSTRATEGIE.md), [technical debt](docs/TECHNISCHE_SCHULDEN.md).
 - **Repository presentation:** [GitHub repository profile](docs/GITHUB_REPOSITORY_PROFILE.md).
 

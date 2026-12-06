@@ -9,9 +9,12 @@ import {captureConnection, captureRequest, captureDeviceLabel, saveCaptureConnec
 
 const renderTemplate = await loadTemplates('components/shell.html');
 const POLL_MS = 2000;
+const REQUEST_TIMEOUT_MS = 5000;
 
 /** @typedef {import('../../../shared/types.js').CaptureHeaderStatus} CaptureHeaderStatus */
 /** @typedef {import('./quick-capture-client.js').CaptureConnection} CaptureConnection */
+/** @typedef {import('../../../shared/types.js').CaptureSnapshot} CaptureSnapshot */
+/** @typedef {{token: string, snapshot: CaptureSnapshot|null, error: (Error & {status?: number})|null}} CapturePollResult */
 
 /**
  * Builds both responsive presentations of the same authenticated status.
@@ -37,12 +40,23 @@ export function captureHeaderButton(status, unreachable = false) {
 }
 
 /**
- * Maintains a compact status for the mounted application shell without loading the capture editor.
- * Requests are scoped to the current account and credential and stop on authentication suspension.
- * @param {{root: Element, state: Object}} options Mounted application root and state.
- * @return {{sync: () => void, stop: () => void}} Shell lifecycle operations.
+ * Derives the compact header from the same authorized queue the editor receives.
+ * @param {CaptureSnapshot} queue Full capture response.
+ * @return {CaptureHeaderStatus} Header projection without the bottle or its photos.
  */
-export function createCaptureHeader({root, state}) {
+function headerStatus(queue) {
+  const {role, paired, device, items} = queue;
+  return {role, paired, device: device ? {name: device.name, type: device.type, online: device.online} : null, pending: items.length};
+}
+
+/**
+ * Owns the sole capture polling loop for the mounted application shell and optional editor.
+ * Outside the capture page only the compact status is requested; inside it the same full queue
+ * response updates both consumers. Requests are scoped to a route, credential and login epoch.
+ * @param {{root: Element, state: Object, onQueue: (result: CapturePollResult) => void}} options Shell and mounted editor callback.
+ * @return {{sync: () => void, stop: () => void, refresh: () => void}} Shell and mutation lifecycle operations.
+ */
+export function createCaptureHeader({root, state, onQueue}) {
   /** @type {CaptureConnection|null} */
   let connection = null;
   /** @type {CaptureHeaderStatus|null} */
@@ -50,10 +64,12 @@ export function createCaptureHeader({root, state}) {
   let epoch = -1;
   let generation = 0;
   let timer = null;
-  let polling = false;
+  /** @type {AbortController|null} */
+  let polling = null;
   let unreachable = false;
   let revoked = false;
   let enabled = false;
+  let full = false;
 
   /** Updates only the responsive header slots, preserving the existing button and its focus. */
   function paint() {
@@ -64,11 +80,17 @@ export function createCaptureHeader({root, state}) {
     }
   }
 
-  /** Clears the private status and invalidates outstanding responses before an account or credential change. */
-  function clear() {
+  /** Aborts obsolete reads and invalidates their results before scheduling a new request. */
+  function cancelPoll() {
     generation++;
     clearTimeout(timer); timer = null;
-    connection = null; snapshot = null; polling = false; unreachable = false; revoked = false;
+    polling?.abort(); polling = null;
+  }
+
+  /** Clears private status before an account or credential change. */
+  function clear() {
+    cancelPoll();
+    connection = null; snapshot = null; unreachable = false; revoked = false;
     paint();
   }
 
@@ -78,72 +100,92 @@ export function createCaptureHeader({root, state}) {
     clear();
   }
 
-  /** Schedules only one short request for an active, visible session. */
+  /** Schedules one short request for an active, visible session. */
   function schedule() {
-    if (!enabled || !connection || revoked || timer !== null || document.visibilityState === 'hidden') return;
+    if (!enabled || !connection || (revoked && !full) || timer !== null || document.visibilityState === 'hidden') return;
     timer = setTimeout(() => {timer = null; void poll();}, POLL_MS);
   }
 
   /**
-   * Rejects stale responses from replaced credentials, accounts or unmounted shells.
+   * Rejects stale responses from replaced credentials, routes, accounts or unmounted shells.
    * @param {number} version Captured status generation.
    * @return {boolean} Whether the current status may be changed.
    */
   function current(version) {
-    return enabled && version === generation && epoch === sessionRevision() &&
+    return enabled && version === generation && epoch === sessionRevision() && full === (state.page === 'quick-capture') &&
       captureConnection(state.auth)?.token === connection?.token && Boolean(root.querySelector('.site-header'));
   }
 
   /**
-   * Reads the compact status without fetching photos or the active bottle. A failed request never claims connectivity.
+   * Reads the appropriate projection with a hard deadline covering fetch and response decoding.
+   * A failed request never claims connectivity. Intentional cancellation is not a network failure.
    * @return {Promise<void>} Completion of the guarded status request.
    */
   async function poll() {
-    if (!connection || polling || revoked || !enabled || document.visibilityState === 'hidden') return;
+    if (!connection || polling || (revoked && !full) || !enabled || document.visibilityState === 'hidden') return;
     const version = generation;
     if (!current(version)) {sync(); return;}
-    polling = true;
+    const token = connection.token;
+    const controller = new AbortController();
+    polling = controller;
+    const deadline = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
-      const next = await captureRequest(connection, '/status');
+      const next = await captureRequest(connection, full ? '' : '/status', 'GET', undefined, controller.signal);
       if (!current(version)) return;
-      if (unreachable || JSON.stringify(snapshot) !== JSON.stringify(next)) {
-        snapshot = next; unreachable = false; paint();
+      const status = full ? headerStatus(next) : next;
+      revoked = false;
+      if (unreachable || JSON.stringify(snapshot) !== JSON.stringify(status)) {
+        snapshot = status; unreachable = false; paint();
       }
+      if (full) onQueue({token, snapshot: next, error: null});
     } catch (error) {
       if (!current(version)) return;
-      if (error.status === 404) {
+      /** @type {Error & {status?: number}} */
+      const failure = controller.signal.aborted ? new Error(t('errors.api.network')) : error;
+      if (failure.status === 404) {
         snapshot = null; revoked = true;
-        // On the capture page the editor owns revocation: it may retain unsaved local photos.
-        if (state.page !== 'quick-capture') saveCaptureConnection(state.auth, null);
+        // The editor may retain unconfirmed local photos after a remote revocation.
+        if (!full) saveCaptureConnection(state.auth, null);
       } else unreachable = true;
       paint();
+      if (full) onQueue({token, snapshot: null, error: failure});
     } finally {
-      if (version === generation) {polling = false; schedule();}
+      clearTimeout(deadline);
+      if (version === generation) {polling = null; schedule();}
     }
   }
 
-  /** Synchronizes after shell renders and local/cross-tab credential changes. */
+  /** Synchronizes after shell renders and local/cross-tab credential or route changes. */
   function sync() {
     if (!root.querySelector('.site-header')) {stop(); return;}
     enabled = true;
     const stored = captureConnection(state.auth);
+    const nextFull = state.page === 'quick-capture';
     if (epoch !== sessionRevision() || stored?.token !== connection?.token) {
       clear(); epoch = sessionRevision(); connection = stored;
     }
-    if (revoked && state.page !== 'quick-capture') {
+    if (nextFull !== full) {cancelPoll(); full = nextFull;}
+    if (revoked && !full) {
       saveCaptureConnection(state.auth, null);
       clear();
     }
     paint();
-    if (connection && timer === null) void poll();
+    if (connection && timer === null && !polling) void poll();
   }
 
-  // A background browser is not an available capture device. Resume immediately when it becomes visible.
+  /** Refreshes after a user mutation, discarding any response captured before that mutation. */
+  function refresh() {
+    if (!enabled) return;
+    cancelPoll();
+    sync();
+  }
+
+  // A background browser is not an available capture device. Resume with a fresh confirmation.
   document.addEventListener('visibilitychange', () => {
     if (!enabled) return;
-    clearTimeout(timer); timer = null;
+    cancelPoll(); unreachable = true;
     if (document.visibilityState !== 'hidden') sync();
   });
   window.addEventListener('storage', () => {if (enabled) sync();});
-  return {sync, stop};
+  return {sync, stop, refresh};
 }

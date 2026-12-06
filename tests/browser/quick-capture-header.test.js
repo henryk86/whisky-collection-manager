@@ -126,3 +126,76 @@ test('browser: global quick-capture header tracks both devices across routes and
     assert.ok(Math.abs((await page.locator('.site-header').boundingBox()).height - heights.get(1280)) <= 1);
   });
 });
+
+test('browser: one capture poll per visible tab switches projection, aborts timed-out reads and resumes', async () => {
+  await session(async ({page, peer, open, base}) => {
+    const producer = await capture(base, '/start', 'POST', {});
+    const receiver = await capture(base, '/join', 'POST', {code: producer.code, name: 'Phone', type: 'iphone'}, undefined);
+    await open();
+    const phone = await peer();
+    await phone.open();
+    await restoreConnection(phone.page, {role: 'receiver', ...receiver});
+    // Observe the actual application's fetch calls, including a deliberately hung transport.
+    // The hung request only rejects if the application aborts its own signal.
+    await page.evaluate(() => {
+      const original = window.fetch.bind(window);
+      const polls = window.__capturePolls = {compact: 0, full: 0, hang: null, blocked: 0, aborted: 0};
+      window.fetch = (url, options) => {
+        const path = new URL(url, document.baseURI).pathname;
+        const kind = path === '/api/quick-capture/status' ? 'compact' : path === '/api/quick-capture' ? 'full' : null;
+        if (kind && (options?.method || 'GET') === 'GET') {
+          polls[kind]++;
+          if (polls.hang === kind) {
+            polls.hang = null;
+            polls.blocked++;
+            return new Promise((_resolve, reject) => {
+              options.signal?.addEventListener('abort', () => {
+                polls.aborted++;
+                reject(new DOMException('Aborted', 'AbortError'));
+              }, {once: true});
+            });
+          }
+        }
+        return original(url, options);
+      };
+    });
+    await restoreConnection(page, {role: 'producer', ...producer});
+    await availability(page, 'online');
+    await page.waitForFunction(() => window.__capturePolls.compact >= 2);
+    assert.equal(await page.evaluate(() => window.__capturePolls.full), 0);
+
+    // Compact status timeout marks the indicator offline, then the next poll recovers.
+    await page.evaluate(() => {window.__capturePolls.hang = 'compact';});
+    await page.waitForFunction(() => window.__capturePolls.blocked === 1);
+    await page.waitForFunction(() => window.__capturePolls.aborted === 1, null, {timeout: 7500});
+    await availability(page, 'offline');
+    await availability(page, 'online');
+
+    // Route change cancels an outstanding compact request instead of creating parallel polling loops.
+    await page.evaluate(() => {window.__capturePolls.hang = 'compact';});
+    await page.waitForFunction(() => window.__capturePolls.blocked === 2);
+    await page.locator(`${desktop} ${button}`).click();
+    await page.locator('.quick-capture-device-status').waitFor();
+    await page.waitForFunction(() => window.__capturePolls.aborted === 2);
+    const compactCount = await page.evaluate(() => window.__capturePolls.compact);
+    const fullCount = await page.evaluate(() => window.__capturePolls.full);
+    await page.waitForFunction(count => window.__capturePolls.full >= count + 2, fullCount);
+    assert.equal(await page.evaluate(() => window.__capturePolls.compact), compactCount, 'editor and header must share full queue reads');
+    await availability(page, 'online');
+
+    // A stalled full queue read also has a deadline, and both consumers show the failure.
+    await page.evaluate(() => {window.__capturePolls.hang = 'full';});
+    await page.waitForFunction(() => window.__capturePolls.blocked === 3);
+    await page.waitForFunction(() => window.__capturePolls.aborted === 3, null, {timeout: 7500});
+    await availability(page, 'offline');
+    assert.equal(await page.locator('.quick-capture-device-status').getAttribute('data-availability'), 'offline');
+    await availability(page, 'online');
+    assert.equal(await page.locator('.quick-capture-device-status').getAttribute('data-availability'), 'online');
+    await page.locator('.brand').click();
+    await page.locator('.collection-heading').waitFor();
+    const afterFull = await page.evaluate(() => window.__capturePolls.full);
+    const afterCompact = await page.evaluate(() => window.__capturePolls.compact);
+    await page.waitForFunction(count => window.__capturePolls.compact >= count + 2, afterCompact);
+    assert.equal(await page.evaluate(() => window.__capturePolls.full), afterFull, 'full queue polling must stop after route departure');
+  });
+});
