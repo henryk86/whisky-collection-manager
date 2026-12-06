@@ -1,4 +1,4 @@
-import {startCapture, joinCapture, readCapture, updateCaptureDevice, enqueueCapture, completeCapture, disconnectCapture, closeCapture} from '../services/quick-capture.js';
+import {startCapture, joinCapture, readCapture, readCaptureStatus, updateCaptureDevice, enqueueCapture, completeCapture, disconnectCapture, closeCapture} from '../services/quick-capture.js';
 
 /** @type {import('./contract.js').ApiRoute[]} */
 export const quickCaptureRoutes = [
@@ -29,6 +29,15 @@ export const quickCaptureRoutes = [
      * @return {ReturnType<typeof readCapture>} Queue snapshot.
      */
     run: (_, body, request) => readCapture(request)},
+  {method: 'GET', path: /^\/api\/quick-capture\/status$/, revisionDomains: ['collection'],
+    /**
+     * Reads the compact peer status and pending bottle count for the global header.
+     * @param {string[]} _ Unused captures.
+     * @param {Record<string, unknown>|undefined} body Unused body.
+     * @param {import('node:http').IncomingMessage} request Authenticated request.
+     * @return {ReturnType<typeof readCaptureStatus>} Header status.
+     */
+    run: (_, body, request) => readCaptureStatus(request)},
   {method: 'POST', path: /^\/api\/quick-capture\/items$/,
     /**
      * Appends a confirmed bottle creation.

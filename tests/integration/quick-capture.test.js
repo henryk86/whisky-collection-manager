@@ -28,6 +28,9 @@ test('quick capture pairs devices, retains the exact FIFO bottle and survives a 
     assert.equal(started.status, 201);
     const {token: producer, code} = started.data;
     assert.equal((await call()).status, 404);
+    assert.equal((await call('/status')).status, 404);
+    assert.deepEqual((await call('/status', 'GET', undefined, producer)).data,
+      {role: 'producer', paired: false, device: null, pending: 0});
     assert.equal((await call('/join', 'POST', {code: '0000000000000000'})).status, 404);
     const joined = await call('/join', 'POST', {code, name: '  My iPhone  ', type: 'iphone', browser: 'Safari'});
     assert.equal(joined.status, 200);
@@ -38,6 +41,10 @@ test('quick capture pairs devices, retains the exact FIFO bottle and survives a 
     assert.equal(status.device.browser, 'Safari');
     assert.equal(status.device.online, true);
     assert.ok(status.device.lastSeen > 0);
+    assert.deepEqual((await call('/status', 'GET', undefined, producer)).data,
+      {role: 'producer', paired: true, device: {name: 'My iPhone', type: 'iphone', online: true}, pending: 0});
+    assert.deepEqual((await call('/status', 'GET', undefined, receiver)).data,
+      {role: 'receiver', paired: true, device: {name: '', type: 'computer', online: true}, pending: 0});
     assert.equal((await call('/receiver', 'PATCH', {name: 'Not allowed'}, producer)).status, 404);
     assert.equal((await call('/receiver', 'PATCH', {name: 'Personal phone', type: 'iphone', browser: 'Safari'}, receiver)).status, 200);
     assert.equal((await call('', 'GET', undefined, producer)).data.device.name, 'Personal phone');
@@ -47,6 +54,8 @@ test('quick capture pairs devices, retains the exact FIFO bottle and survives a 
     assert.equal((await enqueue(a)).status, 200);
     assert.equal((await enqueue(a)).data.items.length, 1);
     assert.equal((await enqueue(b)).data.items.length, 2);
+    assert.equal((await call('/status', 'GET', undefined, producer)).data.pending, 2);
+    assert.equal((await call('/status', 'GET', undefined, receiver)).data.pending, 2);
     let next = await call('', 'GET', undefined, receiver);
     assert.equal(next.status, 200);
     assert.equal(next.data.active.bottle.id, a);
@@ -61,6 +70,9 @@ test('quick capture pairs devices, retains the exact FIFO bottle and survives a 
     const disconnected = await call('', 'GET', undefined, producer);
     assert.equal(disconnected.data.paired, false);
     assert.equal(disconnected.data.device, null);
+    assert.deepEqual((await call('/status', 'GET', undefined, producer)).data,
+      {role: 'producer', paired: false, device: null, pending: 2});
+    assert.equal((await call('/status', 'GET', undefined, receiver)).status, 404);
     assert.deepEqual(disconnected.data.items.map(item => item.bottleId), [a, b]);
     assert.equal((await call('', 'GET', undefined, receiver)).status, 404);
     assert.equal((await call('/complete', 'POST', {bottleId: a}, receiver)).status, 404);
@@ -74,6 +86,9 @@ test('quick capture pairs devices, retains the exact FIFO bottle and survives a 
     assert.equal((await call('', 'GET', undefined, replacement)).data.active.bottle.id, a);
     const disk = fs.readFileSync(path.join(ctx.dir, '.wcm-quick-capture.json'), 'utf8');
     for (const secret of [producer, receiver, replacement, code]) assert.ok(!disk.includes(secret));
+    await ctx.restart();
+    // After a restart the receiver's status observes the producer as offline until its next heartbeat.
+    assert.equal((await call('/status', 'GET', undefined, replacement)).data.device.online, false);
     await ctx.restart();
     const offline = (await call('', 'GET', undefined, producer)).data;
     assert.equal(offline.paired, true);
@@ -92,6 +107,8 @@ test('quick capture pairs devices, retains the exact FIFO bottle and survives a 
     assert.equal(next.data.active.bottle.id, b);
     assert.deepEqual(next.data.active.bottle.photos, []);
     assert.equal(next.data.completed, 1);
+    assert.equal((await call('/status', 'GET', undefined, producer)).data.pending, 1);
+    assert.equal((await call('/status', 'GET', undefined, replacement)).data.device.online, true);
     assert.equal((await call('/complete', 'POST', {bottleId: a}, replacement)).data.active.bottle.id, b);
     assert.equal((await enqueue(a)).data.items.length, 1);
     assert.equal((await call('/complete', 'POST', {bottleId: b}, replacement)).data.active, null);
@@ -100,6 +117,7 @@ test('quick capture pairs devices, retains the exact FIFO bottle and survives a 
     assert.equal((await call('', 'GET', undefined, producer)).data.paired, false);
     assert.equal((await call('', 'GET', undefined, producer)).data.completed, 2);
     assert.equal((await call('', 'DELETE', undefined, producer)).status, 200);
+    assert.equal((await call('/status', 'GET', undefined, producer)).status, 404);
     assert.equal((await call('', 'GET', undefined, replacement)).status, 404);
     const detail = await api(ctx.base, `/api/bottlings/${bottlingId}`);
     assert.equal(detail.status, 200);
@@ -133,6 +151,8 @@ test('capture credentials never replace application login or cross account bound
     assert.equal((await call('/api/quick-capture/join', 'POST', {code: producer.data.code})).status, 404);
     assert.equal((await call('/api/auth/config', 'PATCH', {required: true}, cookie)).status, 200);
     assert.equal((await call('/api/quick-capture', 'GET', undefined, undefined, producer.data.token)).status, 401);
+    assert.equal((await call('/api/quick-capture/status', 'GET', undefined, undefined, producer.data.token)).status, 401);
+    assert.equal((await call('/api/quick-capture/status', 'GET', undefined, cookie, guest.data.token)).status, 404);
     const phone = await call('/api/auth/login', 'POST', {username: 'admin', password});
     assert.equal(phone.status, 200);
     const paired = await call('/api/quick-capture/join', 'POST', {code: producer.data.code}, phone.cookie);
@@ -141,5 +161,6 @@ test('capture credentials never replace application login or cross account bound
     const replacement = await call('/api/quick-capture/join', 'POST', {code: producer.data.code}, phone.cookie);
     assert.equal(replacement.status, 200);
     assert.equal((await call('/api/quick-capture', 'GET', undefined, phone.cookie, paired.data.token)).status, 404);
+    assert.equal((await call('/api/quick-capture/status', 'GET', undefined, phone.cookie, paired.data.token)).status, 404);
   } finally {await ctx.stop();}
 });

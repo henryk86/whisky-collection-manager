@@ -2722,3 +2722,154 @@ tr.clickable:hover {
     width: 100%;
   }
 }
+
+/* The global capture status uses the existing header button on wide screens
+   and a full-width status row below the unchanged compact app bar. */
+.capture-header-desktop[hidden],
+.capture-header-mobile[hidden],
+.capture-header-mobile {
+  display: none;
+}
+
+.capture-header-button {
+  min-height: var(--ds-control-height);
+  gap: 8px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.capture-header-button > .ui-symbol {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+}
+
+.capture-header-indicator {
+  flex: 0 0 10px;
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--ds-color-header-action-text);
+  border-radius: 50%;
+  background: var(--ds-color-header-action-border);
+}
+
+.capture-header-indicator[data-availability="online"] {
+  background: var(--ds-color-status-success);
+}
+
+.capture-header-indicator[data-availability="offline"] {
+  background: var(--ds-color-scanner-status-warning);
+}
+
+.capture-header-identity {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+
+.capture-header-name {
+  font-weight: 700;
+}
+
+.capture-header-state {
+  font-weight: 400;
+}
+
+.capture-header-state::before {
+  content: " · ";
+}
+
+.capture-header-pending {
+  flex: 0 0 auto;
+  color: var(--ds-color-brand-overline-color);
+}
+
+.capture-header-desktop .capture-header-identity {
+  max-width: 110px;
+}
+
+.capture-header-desktop .capture-header-pending {
+  border-left: 1px solid var(--ds-color-header-action-border);
+  padding-left: 8px;
+}
+
+.capture-header-desktop .capture-header-state,
+.capture-header-desktop .capture-header-chevron {
+  display: none;
+}
+
+@media (min-width:961px) {
+  .top-actions:has(.capture-header-desktop:not([hidden])) {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+}
+
+/* Keep the original desktop bar height even at the compact desktop breakpoint.
+   Use the existing small wordmark sizing and bound long device names. */
+@media (min-width:961px) and (max-width:1150px) {
+  .header-inner:has(.capture-header-desktop:not([hidden])) .brand h1 {
+    font-size: 17px;
+  }
+
+  .header-inner:has(.capture-header-desktop:not([hidden])) .brand-overline {
+    font-size: 9px;
+    letter-spacing: 2px;
+  }
+
+  .capture-header-desktop .capture-header-button {
+    padding-inline: 9px;
+  }
+
+  .capture-header-desktop .capture-header-identity {
+    max-width: 60px;
+  }
+}
+
+@media (max-width:960px) {
+  .capture-header-desktop {
+    display: none;
+  }
+
+  .capture-header-mobile:not([hidden]) {
+    display: block;
+  }
+
+  .capture-header-mobile .capture-header-button.header-btn {
+    width: 100%;
+    min-height: var(--ds-control-height);
+    border: 0;
+    border-top: 1px solid var(--ds-color-header-border);
+    border-radius: 0;
+    padding: 0 18px;
+    justify-content: flex-start;
+    font-weight: 400;
+  }
+
+  .capture-header-mobile .capture-header-button:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .capture-header-mobile .capture-header-pending {
+    margin-left: auto;
+    font-weight: 700;
+  }
+
+  .capture-header-chevron {
+    display: flex;
+    flex: 0 0 16px;
+  }
+}
+
+@media (max-width:740px) {
+  .capture-header-mobile .capture-header-button.header-btn {
+    padding-inline: 12px;
+  }
+}
+
+@media (max-width:380px) {
+  .capture-header-mobile .capture-header-button.header-btn {
+    padding-inline: 9px;
+  }
+}

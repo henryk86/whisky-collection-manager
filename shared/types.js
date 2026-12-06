@@ -161,4 +161,8 @@
  * @property {TastingFlight[]} tastingFlights Ordered session
  * groups; no duplication of individual notes.
  */
+/**
+ * Compact authenticated quick-capture header projection, independent of the bottle editor.
+ * @typedef {{role: 'producer'|'receiver', paired: boolean, device: {name: string, type: string, online: boolean}|null, pending: number}} CaptureHeaderStatus
+ */
 export {};

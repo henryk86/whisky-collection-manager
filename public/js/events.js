@@ -241,7 +241,10 @@ export function bindEvents(
      * @return {Promise<void>} Action completion.
      */
     'quick-capture-start': () => quickCapture.connect(),
-    /** Switches between capture setup roles. */
+    /**
+     * Switches between capture setup roles.
+     * @return {void} No action result.
+     */
     'quick-capture-switch-role': () => quickCapture.switchRole(),
     /**
      * Uses the shared scanner to join a same-origin capture session.

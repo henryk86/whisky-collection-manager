@@ -82,6 +82,16 @@ export function captureDeviceInfo(agent = navigator) {
 }
 
 /**
+ * Resolves the localized fallback label for a detected device family.
+ * @param {string} type Coarse device family.
+ * @return {string} Device label.
+ */
+export function captureDeviceLabel(type) {
+  return {iphone: 'iPhone', ipad: 'iPad', android: t('quickCapture.deviceAndroid'),
+    'android-tablet': t('quickCapture.deviceAndroidTablet'), computer: t('quickCapture.deviceComputer')}[type] || t('quickCapture.deviceUnknown');
+}
+
+/**
  * Extracts only a valid pairing link for this WCM origin. Never follows scanned URLs.
  * @param {string} value Decoded QR text.
  * @param {string=} base Current application document URL.

@@ -12,7 +12,7 @@ import {displayImageUrl} from '../ui/format.js';
 import {toast} from '../ui/notifications.js';
 import {displayPhotoPath, isReferencePhoto} from '../../../shared/photo-images.js';
 import {automatePhoto, uploadOriginalPhoto} from './photos.js';
-import {captureConnection, saveCaptureConnection, captureRequest, getCaptureDeviceName, saveCaptureDeviceName, captureDeviceInfo} from './quick-capture-client.js';
+import {captureConnection, saveCaptureConnection, captureRequest, getCaptureDeviceName, saveCaptureDeviceName, captureDeviceInfo, captureDeviceLabel} from './quick-capture-client.js';
 import {capturePairingUrl, captureQrImage} from './quick-capture-qr.js';
 
 const renderTemplate = await loadTemplates('collection/quick-capture.html');
@@ -151,8 +151,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh})
   function pairedDevice() {
     const device = snapshot?.device;
     if (!device) return '';
-    const type = {iphone: 'iPhone', ipad: 'iPad', android: t('quickCapture.deviceAndroid'),
-      'android-tablet': t('quickCapture.deviceAndroidTablet'), computer: t('quickCapture.deviceComputer')}[device.type] || t('quickCapture.deviceUnknown');
+    const type = captureDeviceLabel(device.type);
     const age = device.ageSeconds;
     const unit = age >= 86400 ? 'day' : age >= 3600 ? 'hour' : age >= 60 ? 'minute' : 'second';
     const divisor = {day: 86400, hour: 3600, minute: 60, second: 1}[unit];

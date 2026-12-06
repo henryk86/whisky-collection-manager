@@ -20,6 +20,7 @@ import {loadTemplates} from './js/ui/templates.js';
 import {lazyController} from './js/ui/lazy-controller.js';
 import {installPhotoLoading} from './js/ui/photo-loading.js';
 import {captureConnection} from './js/features/quick-capture-client.js';
+import {createCaptureHeader} from './js/features/quick-capture-header.js';
 
 const renderTemplate = await loadTemplates('app.html');
 await initializeLanguage();
@@ -54,13 +55,23 @@ const filePreview = lazyController(async () => (await import('./js/features/file
 const photoViewer = lazyController(async () => (await import('./js/ui/photo-viewer.js')).createPhotoViewer({state, showModal: modal.showModal}));
 const navigation = createNavigation({state, render, closeModal: modal.closeModal, prepareLeave, needsLeave});
 const {navigate} = navigation;
-const shell = createShell({root, state, applyTheme: theme.applyTheme, renderModal: modal.renderModal});
+const renderShell = createShell({root, state, applyTheme: theme.applyTheme, renderModal: modal.renderModal});
+const captureHeader = createCaptureHeader({root, state});
+
+/**
+ * Mounts or reconciles the shell and synchronizes its session-scoped capture status.
+ * @param {import('./js/ui/render-plan.js').RenderContent} content Prepared active view.
+ */
+function shell(content) {
+  renderShell(content);
+  captureHeader.sync();
+}
 const viewOptions = {state, selectors, shell, navigate, refresh, editGuard, updateHistory: navigation.updateHistory, ...modal};
 const auth = createAuthController({root, state, render, refresh,
   /** Clears every private resource across the authentication boundary. */
   resetResources: resetSession,
   /** Transfers ownership before mounting authentication UI. */
-  suspendView: () => {quickCapture.current()?.stop(); routes.cancelPending(); resources.suspendView();},
+  suspendView: () => {captureHeader.stop(); quickCapture.current()?.stop(); routes.cancelPending(); resources.suspendView();},
   /** Restores application ownership only after authentication has finished. */
   resumeView: () => {resources.resumeView();},
   applyTheme: theme.applyTheme, ...modal});
@@ -154,6 +165,7 @@ const actionLoader = createActionLoader({state, ensureResources: resources.ensur
 function showFailure(error) {
   if (root.querySelector('.auth-page') || error.name === 'AbortError') return;
   routes.cancelPending();
+  captureHeader.stop();
   if (error.code === 'WCM_BUILD_EXPIRED') {
     reportLoadFailure(error);
     replaceContent(root, renderTemplate('main', {message: t('ui.errors.applicationUpdated')}));
@@ -163,6 +175,7 @@ function showFailure(error) {
 
 /** Closes suspended private dialogs and drops all resource snapshots on session transitions. */
 function resetSession() {
+  captureHeader.stop();
   quickCapture.current()?.reset();
   tastings.current()?.resetEditor();
   routes.cancelPending();

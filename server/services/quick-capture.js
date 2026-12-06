@@ -15,7 +15,7 @@ const maxSessions = 32;
 const maxItems = 512;
 const onlineWindow = 15000;
 /** @type {Map<string, number>} */
-const receiverActivity = new Map();
+const deviceActivity = new Map();
 
 /** @typedef {{bottleId: string, bottlingId: string, name: string, inventoryNumber: string}} CaptureItem */
 /** @typedef {{name: string, type: string, browser: string}} CaptureDevice */
@@ -33,11 +33,11 @@ function sessions() {
     const stored = JSON.parse(fs.readFileSync(filename, 'utf8'));
     if (!Array.isArray(stored)) throw Error('Invalid capture session store');
     const data = stored.filter(session => session.expires > Date.now());
-    const receivers = new Set(data.map(session => session.receiver));
-    for (const token of receiverActivity.keys()) if (!receivers.has(token)) receiverActivity.delete(token);
+    const devices = new Set(data.flatMap(session => [session.producer, session.receiver]));
+    for (const token of deviceActivity.keys()) if (!devices.has(token)) deviceActivity.delete(token);
     return data;
   } catch (error) {
-    if (error.code === 'ENOENT') {receiverActivity.clear(); return [];}
+    if (error.code === 'ENOENT') {deviceActivity.clear(); return [];}
     throw error;
   }
 }
@@ -93,17 +93,39 @@ function access(data, request, required) {
 }
 
 /**
- * Projects the queue, ignoring removed bottles rather than redirecting to a different bottle of the same bottling.
+ * Excludes removed physical bottles without redirecting to a different bottle of the same bottling.
  * @param {CaptureSession} session Authorized capture session.
- * @param {'producer'|'receiver'} role Requesting device role.
- * @return {CaptureSnapshot} Current queue in submission order and the receiver's current bottle only.
+ * @return {CaptureItem[]} Remaining queue in submission order.
  */
-function snapshot(session, role) {
+function pendingItems(session) {
   const known = new Map();
-  const items = session.items.filter(item => {
+  return session.items.filter(item => {
     if (!known.has(item.bottlingId)) known.set(item.bottlingId, readBottlingBottleIds(item.bottlingId) || []);
     return known.get(item.bottlingId).includes(item.bottleId);
   });
+}
+
+/**
+ * Describes a peer using its last observed activity, never the requesting device's activity.
+ * @param {CaptureSession} session Authorized capture session.
+ * @param {'producer'|'receiver'} role Requesting device role.
+ * @return {CaptureSnapshot['device']} Peer identity and availability, or null before pairing.
+ */
+function peerDevice(session, role) {
+  if (!session.receiver) return null;
+  const lastSeen = deviceActivity.get(role === 'producer' ? session.receiver : session.producer) ?? null;
+  const device = role === 'producer' ? session.receiverDevice || {name: '', type: 'unknown', browser: ''} : {name: '', type: 'computer', browser: ''};
+  return {...device, lastSeen, ageSeconds: lastSeen === null ? null : Math.max(0, Math.floor((Date.now() - lastSeen) / 1000)), online: lastSeen !== null && Date.now() - lastSeen <= onlineWindow};
+}
+
+/**
+ * Projects the queue and, for the receiver, only the current physical bottle.
+ * @param {CaptureSession} session Authorized capture session.
+ * @param {'producer'|'receiver'} role Requesting device role.
+ * @return {CaptureSnapshot} Current workflow view.
+ */
+function snapshot(session, role) {
+  const items = pendingItems(session);
   let active = null;
   if (role === 'receiver' && items.length) {
     const {bottlingId, bottleId} = items[0];
@@ -112,9 +134,7 @@ function snapshot(session, role) {
     if (bottle) active = {name: projection.bottling.name, subtitle: projection.bottling.subtitle || '', bottle,
       settings: projection.settings, storage: getBottlingStorage(bottlingId)[bottleId]?.label || null};
   }
-  const lastSeen = receiverActivity.get(session.receiver) ?? null;
-  const device = role === 'producer' && session.receiver ? {...(session.receiverDevice || {name: '', type: 'unknown', browser: ''}),
-    lastSeen, ageSeconds: lastSeen === null ? null : Math.max(0, Math.floor((Date.now() - lastSeen) / 1000)), online: lastSeen !== null && Date.now() - lastSeen <= onlineWindow} : null;
+  const device = role === 'producer' ? peerDevice(session, role) : null;
   return {role, paired: Boolean(session.receiver), device, completed: session.done.length, items, active};
 }
 
@@ -130,6 +150,7 @@ export function startCapture(request) {
   const code = crypto.randomBytes(8).toString('hex');
   data.push({owner: owner(request), producer: digest(token), receiver: '', code: digest(code), expires: Date.now() + lifetime, done: [], items: []});
   persist(data);
+  deviceActivity.set(digest(token), Date.now());
   return {token, code};
 }
 
@@ -150,8 +171,8 @@ export function joinCapture(request, code, body = {}) {
   session.receiver = digest(token);
   session.receiverDevice = normalizeDevice(body);
   persist(data);
-  receiverActivity.delete(previous);
-  receiverActivity.set(session.receiver, Date.now());
+  deviceActivity.delete(previous);
+  deviceActivity.set(session.receiver, Date.now());
   return {token};
 }
 
@@ -162,8 +183,20 @@ export function joinCapture(request, code, body = {}) {
  */
 export function readCapture(request) {
   const {session, role} = access(sessions(), request);
-  if (role === 'receiver') receiverActivity.set(session.receiver, Date.now());
+  deviceActivity.set(role === 'producer' ? session.producer : session.receiver, Date.now());
   return snapshot(session, role);
+}
+
+/**
+ * Reads only the global header projection; no bottle details, photos or storage projection are loaded.
+ * @param {CaptureRequest} request Incoming authenticated application request.
+ * @return {import('../../shared/types.js').CaptureHeaderStatus} Current peer and number of open physical bottles.
+ */
+export function readCaptureStatus(request) {
+  const {session, role} = access(sessions(), request);
+  deviceActivity.set(role === 'producer' ? session.producer : session.receiver, Date.now());
+  const peer = peerDevice(session, role);
+  return {role, paired: Boolean(session.receiver), device: peer ? {name: peer.name, type: peer.type, online: peer.online} : null, pending: pendingItems(session).length};
 }
 
 /**
@@ -198,7 +231,7 @@ export function updateCaptureDevice(request, body) {
   const data = sessions(), {session} = access(data, request, 'receiver');
   session.receiverDevice = normalizeDevice(body);
   persist(data);
-  receiverActivity.set(session.receiver, Date.now());
+  deviceActivity.set(session.receiver, Date.now());
   return snapshot(session, 'receiver');
 }
 
@@ -251,7 +284,7 @@ export function disconnectCapture(request) {
   session.receiver = '';
   delete session.receiverDevice;
   persist(data);
-  receiverActivity.delete(previous);
+  deviceActivity.delete(previous);
   return {disconnected: true};
 }
 
@@ -263,6 +296,7 @@ export function disconnectCapture(request) {
 export function closeCapture(request) {
   const data = sessions(), {session} = access(data, request, 'producer');
   persist(data.filter(item => item !== session));
-  receiverActivity.delete(session.receiver);
+  deviceActivity.delete(session.receiver);
+  deviceActivity.delete(session.producer);
   return {closed: true};
 }
