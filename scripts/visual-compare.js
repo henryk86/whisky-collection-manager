@@ -6,6 +6,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {scenarios} from './visual-scenarios.js';
 import {comparePNG, decodePNG} from './visual-png.js';
 
 /**
@@ -28,7 +29,8 @@ export function loadCaptures(directory) {
     const decoded = decodePNG(image);
     const modal = id.startsWith('modal-');
     const menu = id.startsWith('menu-');
-    const fullPage = !modal && !menu;
+    const overlay = scenarios.find(scenario => scenario.name === id.split('__')[0])?.overlay;
+    const fullPage = !modal && !menu && !overlay;
     const expectedHeight = fullPage || id.startsWith('modal-flight-expanded__') ? geometry.captureHeight : modal ? (geometry.captureHeight ?? 1100) : 1100;
     if ((fullPage && (!Number.isInteger(geometry.documentHeight) ||
       geometry.documentHeight < 1 || geometry.documentHeight > 20000 ||

@@ -204,3 +204,18 @@ test('menu captures use the viewport and cannot silently omit planned screenshot
     rmSync(directory, {recursive: true, force: true});
   }
 });
+
+
+test('declared transient overlays use a viewport without weakening normal page coverage', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'wcm-overlay-'));
+  try {
+    const overlay = 'operation-photo-upload__390__dark';
+    const geometryPath = path.join(directory, `${overlay}.json`);
+    writeFileSync(path.join(directory, `${overlay}.png`), encodeRGB(390, 1100, Buffer.alloc(390 * 1100 * 3)));
+    writeFileSync(path.join(directory, 'report.json'), JSON.stringify({...report, failed: 0, results: [{id: overlay}], expectedIds: [overlay]}));
+    writeFileSync(geometryPath, JSON.stringify({overflow: 0, captureHeight: 1100}));
+    assert.equal(loadCaptures(directory).entries.size, 1);
+    writeFileSync(geometryPath, JSON.stringify({overflow: 0, captureHeight: 1100, documentHeight: 1100}));
+    assert.throws(() => loadCaptures(directory), /Invalid full-page capture coverage/);
+  } finally {rmSync(directory, {recursive: true, force: true});}
+});

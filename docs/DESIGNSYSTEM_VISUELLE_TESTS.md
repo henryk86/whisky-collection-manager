@@ -9,46 +9,62 @@ npm run test:visual:strict  # optionaler Vergleich mit historischen Baselines
 npm run visual:update       # nur lokal, für den optionalen historischen Vergleich
 ```
 
-Der gemeinsame Katalog `scripts/visual-scenarios.js` definiert 109 unterschiedliche
-UI-Zustände und 304 gezielt gewählte Aufnahmen je Vergleichsseite. Früher wurden
+Der gemeinsame Katalog `scripts/visual-scenarios.js` definiert 169 unterschiedliche
+UI-Zustände und 478 gezielt gewählte Aufnahmen je Vergleichsseite. Früher wurden
 23 Zustände in 194 weitgehend kartesisch kombinierten Aufnahmen abgedeckt.
 Die neue Matrix vermeidet eine pauschale Wiederholung desselben Zustands:
 
 | Matrix | Zustände | Aufnahmen pro Zustand |
 | --- | ---: | ---: |
-| Primär: 390 und 1440 px, beide Themes | 35 | 4 |
-| Sekundär: 390 px dunkel, 1440 px hell | 72 | 2 |
-| Responsive Filter: 320/390/768/1024/1440 px, beide Themes | 2 | 10 |
+| Primär: 390 und 1440 px, beide Themes | 54 | 4 |
+| Sekundär: 390 px dunkel, 1440 px hell | 111 | 2 |
+| Responsive Filter und Kopplungsheader: 320/390/768/1024/1440 px, beide Themes | 4 | 10 |
 
 Der Katalog trennt funktional unterschiedliche Zustände von bloßen Varianten
 von Datenwerten. Er umfasst folgende Gruppen:
 
 | Gruppe | Abdeckung |
 | --- | --- |
-| Sammlung | Leerzustand, Karten und Tabelle für Abfüllungen und Flaschen, Filterzustände, Abfüllungsdetails einschließlich langer Namen, Fotos, Inventarnummern, Tags und Whiskybase-Link |
+| Sammlung | Leerzustand, leeres Filterergebnis, zweite Ergebnisseite, Abfüllung mit mehreren Flaschen und Fotos, Karten und Tabelle für Abfüllungen und Flaschen, Filterzustände, Abfüllungsdetails einschließlich langer Namen, Fotos, Inventarnummern, Tags und Whiskybase-Link |
 | Navigation und Menüs | Navigationsdrawer ohne Anmeldung, als Administrator und als Nutzer; gespeicherte Ansichten, Spaltenauswahl, Abfüllungs-/Flaschenaktionen, Verkostungswahl, Flight-Auswahl und unzugeordnete Flaschen |
 | Analyse | Übersicht sowie Inventar, Herkunft, Profil, Finanzen, Zeitverlauf, Qualität und Versicherung |
-| Einstellungen | Allgemein, Destillerien (mit Suchfilter), Tags, Datentransfer, Backups gesperrt/entsperrt, Nutzerverwaltung |
-| Lager und Landkarte | Raumübersicht mit 3D-Vorschauen, Raumplan 2D/3D, Regale, Flaschensuche, Kartenausschnitte und Abfüllungsvorschau |
-| Verkostung | Gesamt- und Abfüllungsliste, Anzeige und Bearbeitung interner/externer Verkostungen, Flight geplant/erfasst sowie Metadatenbearbeitung |
+| Einstellungen | Allgemein, Destillerien (mit Suchfilter), Tags, Datentransfer, Backups gesperrt/entsperrt, Archivliste und Jobverlauf einschließlich Fehler/Worker offline, Passwortwechsel, Nutzerverwaltung |
+| Lager und Landkarte | Raumübersicht mit 3D-Vorschauen, Raumplan 2D/3D und Vollbild, gemischte Schrankfronten/Schubladen, Regale, leeres Lager, Flaschensuche, Kartenausschnitte und Abfüllungsvorschau |
+| Verkostung | Gesamt- und Abfüllungsliste, Anzeige und Bearbeitung interner/externer Verkostungen, Flight geplant/in Durchführung/abgeschlossen/nicht verfügbare Flasche, Vorschlag/keine Kandidaten/gefilterter Bestand/Ähnlichkeitsfokus sowie Metadatenbearbeitung |
+| Schnellerfassung | Laptop- und Smartphone-Einrichtung, QR und manueller Code, gekoppelt/unerreichbar/wartend, Warteschlange, aktive Fotoerfassung und Geräteoptionen, Uploadfehler, Bestätigungen, Scanner; globaler Header in allen drei Zuständen, lange Gerätenamen, Gegenstelle Laptop |
+| Gemeinsame Zustände | Fotoeditor mit Freistellung und Maske, Mehrbild-Lightbox mit Zoom und Verschiebung, Upload-/Restore-Fortschritt, Toasts, ungespeicherte Eingaben, Feldkonflikt, Import bei geöffnetem Editor |
 | Lokale Debug Toolbar | Kompakte Leiste, alle fünf Detailpanels, minimierter Zustand; separater lokaler Opt-in-Server und feste synthetische Messwerte |
 | Authentifizierung und Hilfe | Login, erzwungener und freiwilliger Passwortwechsel, Verbindungsfehler, Hilfe; zusätzliche englische Stichproben |
-| Dialoge | Abfüllung/Flasche anlegen und bearbeiten, Bestätigung, Tag-Verwaltung, Ansichten speichern/umbenennen, Scanner ohne Kamera, Foto-/Dokumentvorschau, Fotoeditor, Destillerie, Flight-Planer inklusive erweiterten Optionen und verschachtelter Hilfe, Flight anlegen, Raum/Möbel/Fächer, Lagerzuordnung/-transfer/-vorschau und Möbelfoto, externe Verkostung zuordnen, externer Import einschließlich Vorschau und Duplikatdialog, Backup-Profil und Wiederherstellungsauswahl, Passwort-Reset, Rollenwechsel und Benutzerlöschung/Anmeldepflicht |
+| Dialoge | Abfüllung/Flasche anlegen und bearbeiten, Bestätigung, Tag-Verwaltung, Ansichten speichern/umbenennen, Scanner ohne und mit aktivem Kamerastream, Foto-/Dokumentvorschau, Fotoeditor, Destillerie, Flight-Planer inklusive erweiterten Optionen und verschachtelter Hilfe, Flight anlegen, Raum/Möbel/Fächer, Lagerzuordnung/-transfer/-vorschau und Möbelfoto, externe Verkostung zuordnen, externer Import einschließlich Vorschau und Duplikatdialog, Backup-Profil inklusive Cloud-Feldern, verschlüsselte Archivfreigabe, Wiederherstellungsauswahl, Vorschau und Bereinigungshinweis, Türbereiche und Löschbestätigungen für belegte Räume/mehrere Möbel, Passwort-Reset, Rollenwechsel und Benutzerlöschung/Anmeldepflicht |
 
-Spezialisierte Dateiauswahl, Kamera-/Betriebssystemdialoge, der native PDF-Viewer,
-externe Dienste und jede einzelne Variante von Bestätigungs- oder Fehlermeldungen
-werden nicht als eigene Screenshot-Matrix abgebildet. Die vorbereitete bzw. hochgeladene verschlüsselte ZIP-Wiederherstellung,
-deren Vorschau und Worker-Fehler benötigen zusätzliche eigene Fixtures;
-diese bleiben funktional geprüft, sind aber noch nicht visuell vollständig erfasst.
-Der Importkonflikt bei einem bereits geöffneten Editor benötigt ebenfalls noch
-einen zuverlässigen Aufnahmeablauf.
+Native Dateiauswahl-, Kamera- und Betriebssystemdialoge, der native PDF-Viewer,
+physische Kamerasensoren, externe Speicherdienste und beliebige Kombinationen
+von Datenwerten bleiben bewusst außerhalb der Screenshot-Matrix. Die Scanner-
+Ansicht selbst wird auch mit einem deterministischen, echten MediaStream aus
+Canvas-Frames durch den produktiven Scanner gerendert. Die physischen Geräte,
+Decoder- und Backup-Funktionalität werden dadurch nicht ersetzt.
 Die Kartenkacheln werden im Aufnahmerunner durch ein festes Testmuster ersetzt;
 Kartenmarker und Bedienoberfläche stammen aus der Anwendung. Für die tatsächlichen
 3D-Aufnahmen ist Three.js mit WebGL erforderlich; ein fehlendes Rendering ist ein
 Aufnahmefehler, kein akzeptierter Ersatz-Screenshot.
 
 Die Suite verwendet feste Testdaten, Browserzeit, Locale, Fonts und deaktivierte
-Animationen. Die separate Fotofixture `tests/fixtures/visual-photo-reference.png`
+Animationen. Der neue Block mit 60 Szenarien und 174 Aufnahmen wird in einem eigenen isolierten
+Server und Datenverzeichnis nach den bisherigen anonymen und authentifizierten
+Szenarien erfasst. Er enthält mehrere reale Flaschen-/Foto-Datensätze, drei
+Flight-Phasen, einen Schrank mit gemischten Fächern und eine Kommode. Reale
+API-Schreibvorgänge erzeugen die fachlichen Testdaten; die Renderer bleiben
+unverändert. Zustandsabhängige HTTP-Antworten sind nur auf dem jeweils zugehörigen
+Aufnahmetab kontrolliert (Pairing mit festem Test-Origin und Code, ausstehende
+Uploads, Worker-/Archiv-/Restore-Zustände, Fehler). Unerwartete API-Aufrufe werden
+weiterhin an den isolierten Testserver weitergegeben. Der QR-Code wird von der
+produktiven QR-Funktion gerendert, nicht maskiert oder als Bild vorgegeben.
+Der Abdeckungsvertrag in `tests/unit/visual-scenarios.test.js` vergleicht den
+Katalog mit der tatsächlichen Hauptnavigation und dem Router, verlangt eine
+Full-Page-Aufnahme pro Hauptseite und führt fachlich verschiedene Sonderzustände
+explizit auf. Neue Hauptseiten müssen eine Aufnahme erhalten; neue relevante
+Dialoge/Zustände müssen mit Test oder begründetem Ausschluss dokumentiert werden.
+Die separate Fotofixture `tests/fixtures/visual-photo-reference.png`
 verwendet einen einfarbigen Braunton, dessen Pixel bei der WebP-Konvertierung
 mit der produktiven Qualität 82 unverändert bleiben. Ein Integrationstest prüft
 beide Varianten (480 und 1600 px). Dadurch erzeugt die synthetische Farbfläche
@@ -76,11 +92,16 @@ Bildflächen einschließlich 4 px Innenabstand (40 × 52 px für das Bild) und
 zentrierte, nicht sortierbare Fotospalten. Der fokussierte Lauf
 `npm run test:visual -- --collection-table-only` ist ausschließlich lokal zulässig;
 er schreibt in ein separates Artefaktverzeichnis. Die Dokumenthöhe wird vor und nach der Aufnahme geprüft;
-mehr als 20000 px gelten als expliziter Aufnahmefehler. Geöffnete Menüs werden als
-Viewport-Aufnahmen erfasst. Dialoge erhalten bei Bedarf einen höheren Viewport,
+mehr als 20000 px gelten als expliziter Aufnahmefehler. Geöffnete Menüs, globale Kopplungsheader, Toasts, native Fortschrittsdialoge
+und die 3D-Vollbildansicht werden als Viewport-Aufnahmen erfasst. Die explizite
+Katalogeigenschaft `overlay` wird auch vom Comparator geprüft; normale Seiten
+bleiben Full-Page-Pflichtaufnahmen. Dialoge erhalten bei Bedarf einen höheren Viewport,
 damit ihre Inhalte nicht am unteren Rand abgeschnitten werden. Der Katalog und der
 Aufnahmebericht definieren alle erwarteten Screenshot-IDs; fehlende Aufnahmen
 sind Fehler. Historische lokale Referenzen werden nicht automatisch überschrieben.
+`npm run test:visual -- --extended-only` oder `npm run test:visual -- --scenario=NAME`
+startet lokal die neue Gruppe bzw. einen gezielten Zustand (mehrfach möglich);
+diese Läufe schreiben separate Artefakte und sind in CI gesperrt.
 
 Der externe Duplikat-Import wird auf einer bereits geladenen Abfüllungsdetailseite
 aufgenommen. Der zusätzliche Wechsel von der Sammlung zu dieser Detailseite ist
@@ -144,6 +165,11 @@ API-Anfrage mit dem Testadministrator prüft, ob der Basisstand den Endpunkt
 bereits besitzt. Nur HTTP 404 mit `api.errors.apiEndpointNotFound` schließt
 seine zwei Aufnahmen im Basisstand aus; der Kandidat muss sie immer liefern.
 Sobald der Endpunkt existiert, wird der Dialog auf beiden Seiten geprüft.
+Analog prüft der Runner die Schnellerfassungs-API und den kompakten Header-
+Statusendpunkt mit einem ungültigen Gerätetoken, ohne Daten zu ändern. Nur der
+exakte Dispatcherfehler HTTP 404 mit `api.errors.apiEndpointNotFound` erlaubt
+die jeweiligen fehlenden Basisaufnahmen; der Kandidat muss beide Endpunkte
+und sämtliche Aufnahmen liefern.
 Die bestätigte Abwesenheit steht als `unavailableBaseFeatures` im Aufnahmebericht.
 Andere API-Fehler, fehlende UI-Elemente und fehlgeschlagene gemeinsame Szenarien
 blockieren weiterhin und werden nicht automatisch als neu oder entfernt eingestuft.
