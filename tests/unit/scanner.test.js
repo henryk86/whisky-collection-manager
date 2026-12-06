@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {cameraConfig, scannerFormatNames, supportedFormats}
   from '../../public/js/features/scanner/config.js';
 import {createScanner} from '../../public/js/features/scanner/controller.js';
+import {captureCodeFromUrl, captureDeviceInfo} from '../../public/js/features/quick-capture-client.js';
 import {createCodeResolver}
   from '../../public/js/features/scanner/resolve-code.js';
 import {lookupInventoryNumber} from '../../public/js/domain/selectors.js';
@@ -85,6 +86,31 @@ test('scanner retains the 0.5.5 formats and scan-area settings', () => {
     QR_CODE: 0, CODE_128: 1,
   }), [0, 1]);
   assert.throws(() => supportedFormats({}), /Scannerformate/);
+});
+test('pairing scanner uses only QR codes and a square camera frame', () => {
+  assert.deepEqual(supportedFormats({QR_CODE: 0, CODE_128: 1}, true), [0]);
+  assert.deepEqual(cameraConfig(true).qrbox(390, 600), {width: 358, height: 358});
+  assert.deepEqual(cameraConfig(true).qrbox(600, 390), {width: 331, height: 331});
+});
+test('quick capture recognizes coarse phone and browser families without a hardware identifier', () => {
+  assert.deepEqual(captureDeviceInfo({userAgent: 'Mozilla/5.0 (iPhone) Version/18.0 Mobile Safari/604.1'}), {type: 'iphone', browser: 'Safari'});
+  assert.deepEqual(captureDeviceInfo({userAgent: 'Mozilla/5.0 (Macintosh) Version/18.0 Safari/605.1', platform: 'MacIntel', maxTouchPoints: 5}), {type: 'ipad', browser: 'Safari'});
+  assert.deepEqual(captureDeviceInfo({userAgent: 'Mozilla/5.0 (Linux; Android 15) Chrome/133.0 Mobile Safari/537.36'}), {type: 'android', browser: 'Chrome'});
+  assert.deepEqual(captureDeviceInfo({userAgent: 'Mozilla/5.0 (iPhone) CriOS/133.0 Mobile Safari/604.1'}), {type: 'iphone', browser: 'Chrome'});
+  assert.deepEqual(captureDeviceInfo({userAgent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/133.0 Safari/537.36 Edg/133.0'}), {type: 'computer', browser: 'Edge'});
+  assert.deepEqual(captureDeviceInfo({userAgent: 'Mozilla/5.0 (Linux; Android 15) Chrome/133.0 Safari/537.36'}), {type: 'android-tablet', browser: 'Chrome'});
+  assert.deepEqual(captureDeviceInfo({userAgent: 'Mozilla/5.0 (Mobile; KaiOS) Firefox/48.0'}), {type: 'mobile', browser: 'Firefox'});
+  assert.deepEqual(captureDeviceInfo({userAgent: 'Unrecognized browser'}), {type: 'unknown', browser: ''});
+});
+test('pairing QR accepts only a valid same-origin capture link without navigating', () => {
+  const base = 'https://whisky.example:3543/';
+  const code = 'abcdef1234567890';
+  const link = `${base}?view=quick-capture#wcm-capture=${code}`;
+  assert.equal(captureCodeFromUrl(link, base), code);
+  for (const invalid of [code, '000123', link.replace('whisky.example', 'foreign.example'),
+    link.replace('3543', '3544'), link.replace('https:', 'http:'), link.replace('view=quick-capture', 'view=collection'),
+    link.replace('/?', '/other?'), link.replace('?view', '?x=1&view'), link + 'x', link.replace('https://', 'https://user@'),
+    'javascript:alert(1)']) assert.equal(captureCodeFromUrl(invalid, base), null);
 });
 test(
   'known inventory number navigates and highlights without opening any editor',

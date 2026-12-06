@@ -19,6 +19,24 @@ POST/PATCH: `Content-Type: application/json` und ein JSON-Objekt. Maximal 26 MiB
 
 Bei aktiver Loginpflicht antworten geschützte Endpunkte ohne Sitzung mit 401. Bei erzwungenem Passwortwechsel sind sie bis zur Änderung mit 403 gesperrt. `GET /api/version` bleibt für den Docker-Healthcheck öffentlich; interne Backup-Routen behalten ihre eigene Token-Authentifizierung. Weitere Einzelheiten: [Anmeldung](ANMELDUNG.md).
 
+### Geräteübergreifende Schnellerfassung
+
+Die Schnellerfassung ist eine freiwillige, temporäre Sitzung zwischen zwei Browsern desselben WCM-Kontos (bei deaktivierter Loginpflicht alternativ Gast). Das Smartphone verbindet sich primär über einen lokal im Browser erzeugten QR-Code mit Kopplungslink; der Kopplungscode kann alternativ manuell eingegeben werden. Der Code ersetzt keine Anmeldung. Alle weiteren Sitzungsanfragen benötigen den Header `X-WCM-Capture` mit dem jeweiligen Geräte-Token. Antworten sind nicht cachebar.
+
+| Methode | Pfad | Ergebnis |
+| --- | --- | --- |
+| POST | `/api/quick-capture/start` | Neue Laptop-Sitzung, `{token, code}` |
+| POST | `/api/quick-capture/join` | `{code, name?, type?, browser?}` koppelt ein Smartphone und ersetzt die bisherige Smartphone-Berechtigung; liefert `{token}` |
+| GET | `/api/quick-capture` | Status, geordnete offene Flaschen, Anzahl erledigter Flaschen, Gerätebezeichnung und Erreichbarkeit für den Laptop sowie aktive Flasche für das Smartphone mit getrenntem Abfüllungsnamen und Untertitel |
+| GET | `/api/quick-capture/status` | Kompakter globaler Status `{role, paired, device, pending}`; `device` ist das Gegenüber (Name, Gerätefamilie, Erreichbarkeit) oder `null`; keine Flaschendetails oder Fotos |
+| POST | `/api/quick-capture/items` | Laptop übergibt `{bottlingId, bottleId}` einer vorhandenen Flasche; Wiederholungen sind idempotent |
+| POST | `/api/quick-capture/complete` | Smartphone schließt `{bottleId}` am Anfang der Warteschlange ab; Wiederholungen sind idempotent, andere offene IDs liefern 409 |
+| PATCH | `/api/quick-capture/receiver` | Smartphone aktualisiert seinen optionalen Gerätenamen und die erkannte Geräte-/Browserfamilie |
+| DELETE | `/api/quick-capture/receiver` | Smartphone oder Laptop widerruft den Smartphone-Token; Laptop-Sitzung, Kopplungscode und Warteschlange bleiben erhalten |
+| DELETE | `/api/quick-capture` | Laptop beendet die Sitzung; keine Sammlungseinträge oder Fotos werden gelöscht |
+
+Die kurzlebigen Statusabfragen erfolgen bei aktiver Sitzung im sichtbaren Browser unabhängig von der geöffneten Seite alle zwei Sekunden; die Erfassungsseite fragt zusätzlich ihre Flaschenwarteschlange ab. Es wird keine dauerhafte Verbindung durch die Restore-Sperre gehalten. Sitzungen laufen sieben Tage nach Erstellung ab; maximal 32 Sitzungen und 512 Flaschen pro Sitzung. Die Workflow-Metadaten werden atomar und außerhalb des gesicherten Sammlungsbestands in `.wcm-quick-capture.json` gespeichert. Zugangsdaten stehen dort nur als Hashes. Der Gerätename und die Geräte-/Browserfamilie bleiben bei Neustarts erhalten. Der Aktivitätszeitpunkt wird nur im Arbeitsspeicher gehalten; ohne Abfrage des jeweiligen Gegenübers innerhalb von 15 Sekunden gilt dieses als nicht erreichbar. Gelöschte Flaschen werden nicht mehr angezeigt. Die vorhandenen Foto- und Lagerendpunkte bleiben unverändert. Originale werden vor optionaler browserseitiger Freistellung und Bildkorrektur gespeichert; die optionale Bearbeitung benötigt weiterhin einen geöffneten Browser. Lokal ausgewählte, noch nicht bestätigte Fotos sind kein Bestandteil der persistenten Warteschlange.
+
 ### Revisionsgebundene Mutationsantworten
 
 Der Browser kann bei `POST`, `PUT`, `PATCH` und `DELETE` den optionalen Header `X-WCM-State-Delta: 1` senden. Wenn der Schreibvorgang die Sammlung oder das Lager veraendert, enthaelt die erfolgreiche JSON-Antwort statt des fachlichen Ergebnisses allein einen Umschlag:

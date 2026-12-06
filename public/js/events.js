@@ -20,6 +20,7 @@ import {saveCollectionViewPreference}
   from './domain/collection-view-preference.js';
 import {handleFlavorRange, setFlavorFromPointer} from './ui/flavor-profile.js';
 import {loadTemplates} from './ui/templates.js';
+import {publishCaptureBottle} from './features/quick-capture-client.js';
 
 const renderTemplate = await loadTemplates('dialogs/events.html');
 
@@ -55,6 +56,7 @@ export function bindEvents(
     auth,
     actionLoader = null,
     retryDetailStorage = null,
+    quickCapture = null,
   }
 ) {
   /**
@@ -80,8 +82,7 @@ export function bindEvents(
    * @param {*} task Task to execute or examine.
    * @param {string=} buttonLabel Text of the destructive confirmation button.
    */
-  function confirmInModal(title, message, task, buttonLabel =
-    'Endgültig löschen') {
+  function confirmInModal(title, message, task, buttonLabel = t('common.actions.deletePermanently')) {
     pendingConfirmation = task;
     modal.showModal(
       title,
@@ -216,9 +217,11 @@ export function bindEvents(
     when: current => current.backupUnlocked});
   actionLoader?.require(['find-distillery-location', 'apply-distillery-location', 'add-distillery', 'rename-distillery'], {features: ['settings']});
   actionLoader?.require(['scan', 'scan-into-bottle', 'submit-code'], {features: ['scanner']});
+  actionLoader?.require(['quick-capture-scan'], {features: ['scanner', 'quickCapture']});
   actionLoader?.require(['edit-tags'], {resources: ['collection']});
   actionLoader?.require(['preview-file'], {features: ['filePreview']});
   actionLoader?.require(['open-photo'], {features: ['photoViewer']});
+  actionLoader?.require(['quick-capture-start', 'quick-capture-switch-role', 'quick-capture-save-device', 'quick-capture-disconnect-receiver', 'quick-capture-copy', 'quick-capture-end', 'quick-capture-finish', 'quick-capture-retry', 'quick-capture-discard', 'quick-capture-detail'], {features: ['quickCapture']});
   const handlers = {
     ...createCollectionActions({home, tastingsView}),
     ...createTagActions({state, modal, action}),
@@ -228,6 +231,75 @@ export function bindEvents(
     ...warehouseActions,
     ...createTastingActions({tastingsView, warehouseView, state, navigate, confirmInModal, action}),
     ...photoActions,
+    /**
+     * Opens the dedicated capture page.
+     * @return {void|Promise<void>} Action completion.
+     */
+    'goto-quick-capture': () => navigate('quick-capture'),
+    /**
+     * Starts a producer session.
+     * @return {Promise<void>} Action completion.
+     */
+    'quick-capture-start': () => quickCapture.connect(),
+    /**
+     * Switches between capture setup roles.
+     * @return {void} No action result.
+     */
+    'quick-capture-switch-role': () => quickCapture.switchRole(),
+    /**
+     * Uses the shared scanner to join a same-origin capture session.
+     * @return {Promise<void>} Scanner startup completion.
+     */
+    'quick-capture-scan': () => scanner.scanCode(false, async code => {
+      modal.closeModal();
+      await quickCapture.connect(code);
+    }),
+    /**
+     * Saves the receiver's optional display name.
+     * @return {Promise<void>} Action completion.
+     */
+    'quick-capture-save-device': () => quickCapture.saveDeviceName(),
+    /**
+     * Disconnects the current receiver from the producer.
+     * @return {Promise<void>} Action completion.
+     */
+    'quick-capture-disconnect-receiver': () => quickCapture.disconnectReceiver(),
+    /**
+     * Copies the receiver link.
+     * @return {Promise<void>} Action completion.
+     */
+    'quick-capture-copy': () => quickCapture.copyLink(),
+    /**
+     * Ends or disconnects the session.
+     * @return {Promise<void>} Action completion.
+     */
+    'quick-capture-end': () => quickCapture.end(),
+    /**
+     * Completes the current physical bottle.
+     * @return {Promise<void>} Action completion.
+     */
+    'quick-capture-finish': () => quickCapture.finish(),
+    /**
+     * Retries unconfirmed uploads after approval.
+     * @return {Promise<void>} Action completion.
+     */
+    'quick-capture-retry': () => quickCapture.retryPhotos(),
+    /**
+     * Discards retained local files after approval.
+     * @return {Promise<void>} Action completion.
+     */
+    'quick-capture-discard': () => quickCapture.discardPhotos(),
+    /**
+     * Opens the existing full bottle detail.
+     * @return {*} Navigation result.
+     */
+    'quick-capture-detail': () => quickCapture.openDetail(),
+    /**
+     * Allows a manual queue retry for an already committed physical bottle.
+     * @param {HTMLElement} button Explicit physical bottle and parent IDs.
+     * @return {Promise<string|null>} Queue publication.
+     */
+    'quick-capture-enqueue': button => publishCaptureBottle(state.auth, button.dataset.bottlingId, button.dataset.id, true),
     /**
      * Handles the toggle menu interaction.
      * @return {*} No return value; toggles the navigation drawer.
@@ -763,6 +835,11 @@ export function bindEvents(
   root.addEventListener('submit', event => {
     const target = /** @type {HTMLFormElement} */ (event.target);
     if (auth.handleSubmit(event)) return;
+    if (target.id === 'quick-capture-join-form') {
+      event.preventDefault();
+      void quickCapture.join(target).catch(reportLoadFailure);
+      return;
+    }
     if (target.matches('#bottling-form, #bottle-form, #warehouse-form, #backup-profile-form, #photo-automation-form, #collection-settings-form, #distillery-form')) {
       event.preventDefault();
       const pending = modal.runFormSave ? modal.runFormSave(target) : saveEditorForm(target);
@@ -809,7 +886,9 @@ export function bindEvents(
     if (state.page === 'home' && target.matches?.(
       '#pagination-size, [id^=filter-], [data-collection-column], #collection-add-flavor-axis, [data-flavor-profile-status], [data-flavor-axis]')) {home.handleChange(target); return;}
     if (target.matches?.('input[data-bottle-files], input[data-bottle-photos]')) {
-      void detail.handleUploadChange(event); return;
+      if (state.page === 'quick-capture') quickCapture.handleUploadChange(event);
+      else void detail.handleUploadChange(event);
+      return;
     }
     if (target.matches?.('input[data-furniture-photos]')) {
       const input = /** @type {HTMLInputElement} */ (target);

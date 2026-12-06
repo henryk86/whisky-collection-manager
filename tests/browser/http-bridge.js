@@ -26,6 +26,7 @@ export async function installHttpBridge(context, base, fetchResponse = fetch) {
         ...(requestHeaders['x-wcm-state-delta'] === '1' ? {'X-WCM-State-Delta': '1'} : {}),
         ...(requestHeaders['if-none-match'] ? {'If-None-Match': requestHeaders['if-none-match']} : {}),
         ...(requestHeaders['if-match'] ? {'If-Match': requestHeaders['if-match']} : {}),
+        ...(requestHeaders['x-wcm-capture'] ? {'X-WCM-Capture': requestHeaders['x-wcm-capture']} : {}),
       },
       body: postData || undefined,
       signal,

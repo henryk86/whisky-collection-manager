@@ -30,3 +30,7 @@ coverage/
 # Reproducible private caches, not source or backup contents
 /.wcm-photo-cache/
 /.wcm-build-cache/
+
+# Quick capture runtime state
+/.wcm-quick-capture.json
+/.wcm-quick-capture.json.*

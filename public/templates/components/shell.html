@@ -44,6 +44,8 @@
       </div>
     </div>
     <div class="top-actions">
+      <div class="capture-header-desktop" hidden>
+      </div>
       <button
         class="btn header-btn theme-toggle"
         type="button"
@@ -72,6 +74,8 @@
         aria-controls="site-drawer"
         title="{{t:ui.navigation.menu}}"><svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     </div>
+  </div>
+  <div class="capture-header-mobile" hidden>
   </div>
   <div class="ds-route-progress" role="status" hidden>
     <span class="ds-route-progress-label">{{t:ui.status.loadingPage}}</span>
@@ -103,4 +107,8 @@
 </footer>
 <div id="modal-root">
 </div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:captureHeader -->
+{{content:icon}}<span class="capture-header-indicator" data-availability="{{attr:availability}}" aria-hidden="true"></span><span class="capture-header-identity"><strong class="capture-header-name">{{text:name}}</strong><span class="capture-header-state">{{text:state}}</span></span><span class="capture-header-pending">{{text:pending}}</span><span class="capture-header-chevron">{{content:chevron}}</span>
 <!-- /wcm-template -->

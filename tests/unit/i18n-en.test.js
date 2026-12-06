@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {bindEvents} from '../../public/js/events.js';
+import {createEditors} from '../../public/js/features/editor-controller.js';
+import {routeUrl} from '../../public/js/navigation/routes.js';
 import {
   createTranslator, initializeLanguage, currentLanguage,
   t
@@ -94,3 +97,88 @@ test(
     }
   }
 );
+
+
+test('destructive confirmations, bottle editor titles and navigation errors use the active language', async () => {
+  const previous = {location: globalThis.location, document: globalThis.document, FormData: globalThis.FormData};
+  const revision = `"${'a'.repeat(64)}"`;
+  const bottle = {id: 'p1', inventoryNumber: '000123', deleteRevision: revision};
+  const bottling = {id: 'b1', name: 'Islay Reserve', bottles: [bottle], deleteRevision: revision};
+  const form = {id: 'bottle-form', dataset: {}};
+  const titles = [];
+  const listeners = new Map();
+  const dialogs = [];
+  const root = {
+    /** Captures the delegated event handlers. */
+    addEventListener(name, fn) {listeners.set(name, fn);},
+    /** No menus are open in the test fixture. */
+    querySelectorAll: () => [],
+  };
+  try {
+    globalThis.document = {
+      documentElement: {},
+      /** Simulates the mounted editor form; no metadata element exists. */
+      querySelector: selector => selector === '#bottle-form' ? form : null,
+      /** Ignores document-wide keyboard listeners. */
+      addEventListener() {},
+    };
+    globalThis.FormData = class {
+      /** Returns the empty editor baseline. */
+      entries() {return [];}
+    };
+    const editors = createEditors({
+      state: {selected: 'b1', collection: {bottlings: [bottling]}},
+      selectors: {/** Returns the selected physical bottle. */ findBottle: () => ({bottling, bottle})},
+      /** Returns a placeholder editor body. */
+      bottleForm: () => '',
+      /** Captures the title supplied by the actual editor controller. */
+      showModal: title => titles.push(title),
+    });
+    bindEvents(root, {
+      state: {page: 'detail', selected: 'b1', collection: {bottlings: [bottling]}},
+      modal: {
+        /** Captures the actual confirmation render plan. */
+        showModal(title, body) {dialogs.push({title, body});},
+      },
+    });
+    for (const [lang, label, title, routeErrors] of [
+      ['en', 'Delete permanently', 'Delete photo', ['Invalid bottling ID', 'Invalid tasting ID', 'Invalid flight ID']],
+      ['de', 'Endgültig löschen', 'Foto löschen', ['Ungültige Abfüllungs-ID', 'Ungültige Verkostungs-ID', 'Ungültige Flight-ID']],
+    ]) {
+      globalThis.location = {search: `?lang=${lang}`};
+      await initializeLanguage(async () => ({ok: true, /** Returns the available locales. */ json: async () => registry}));
+      for (const act of ['delete-photo', 'delete-file', 'delete-bottle', 'delete-bottling']) {
+        const button = {
+          tagName: 'BUTTON', dataset: {act, id: 'p1', photoId: 'photo-1', fileId: 'file-1'},
+          /** Matches only the delegated action selector. */
+          closest(selector) {return selector === '[data-act]' ? this : null;},
+        };
+        await listeners.get('click')({target: button});
+        const dialog = dialogs.pop();
+        assert.ok(dialog, `${lang}: ${act} opens a confirmation`);
+        if (act === 'delete-photo') assert.equal(dialog.title, title);
+        const buttons = dialog.body.values.destructiveFooter.values.actions.parts;
+        assert.equal(buttons[1].values.dataActAttributes['data-act'], 'confirm-action');
+        assert.equal(buttons[1].values.buttonLabel, label);
+        assert.equal(buttons[0].values.buttonLabel, lang === 'en' ? 'Cancel' : 'Abbrechen');
+      }
+      editors.newBottle();
+      editors.editBottle('p1');
+      bottle.inventoryNumber = '';
+      editors.editBottle('p1');
+      bottle.inventoryNumber = '000123';
+      assert.deepEqual(titles.splice(0), lang === 'en' ?
+        ['Add another bottle · Islay Reserve', 'Edit bottle 000123', 'Edit bottle'] :
+        ['Weitere Flasche · Islay Reserve', 'Flasche 000123 bearbeiten', 'Flasche bearbeiten']);
+      assert.throws(() => routeUrl('detail', '../invalid'), {message: routeErrors[0]});
+      assert.throws(() => routeUrl('tasting', 'b1'), {message: routeErrors[1]});
+      assert.throws(() => routeUrl('external-tasting', '../invalid'), {message: routeErrors[1]});
+      assert.throws(() => routeUrl('tasting-flight', '../invalid'), {message: routeErrors[2]});
+    }
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});

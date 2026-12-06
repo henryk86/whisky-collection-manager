@@ -1,5 +1,21 @@
 <!-- wcm-template:hint -->
 <p class="hint">{{t:scanner.camera.supportedCodeTypes}}</p>
+{{content:camera}}
+<div class="forms scan-manual-fields">{{content:manualCodeField}}{{content:codeImage}}</div>
+<div class="actions scan-manual-actions">
+  <button class="btn primary" data-act="submit-code" data-assign="{{attr:assign}}">{{t:scanner.actions.findAndApplyCode}}</button>
+  {{content:closeModalButton}}
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:pairingHint -->
+<p class="hint">{{t:quickCapture.pairingScannerHint}}</p>
+{{content:camera}}
+<div class="forms scan-manual-fields">{{content:codeImage}}</div>
+<div class="actions scan-manual-actions">{{content:closeModalButton}}</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:camera -->
 <div id="scan-reader" class="scan-reader">
 </div>
 <p
@@ -7,15 +23,13 @@
   class="hint"
   role="status"
   aria-live="polite">{{t:scanner.status.starting}}</p>
-<div class="forms scan-manual-fields">{{content:manualCodeField}}<label class="form-field full">{{t:scanner.actions.selectCodeImage}}<input
-      type="file"
-      id="scan-file"
-      accept="image/*"
-      capture="environment">
-  </label>
-</div>
-<div class="actions scan-manual-actions">
-  <button class="btn primary" data-act="submit-code" data-assign="{{attr:assign}}">{{t:scanner.actions.findAndApplyCode}}</button>
-  {{content:closeModalButton}}
-</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:codeImage -->
+<label class="form-field full">{{t:scanner.actions.selectCodeImage}}<input
+    type="file"
+    id="scan-file"
+    accept="image/*"
+    capture="environment">
+</label>
 <!-- /wcm-template -->

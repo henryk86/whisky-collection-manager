@@ -4,6 +4,7 @@ import {t} from '../i18n/index.js';
 import {toast} from '../ui/notifications.js';
 import {request, editCondition} from '../api.js';
 
+import {rememberCaptureShelf} from '../features/quick-capture-client.js';
 import {assignmentPayload, bulkAssignmentPayload, approveShelfCapacityIncrease} from '../ui/warehouse-assignment.js';
 
 import {count} from './warehouse-presentation.js';
@@ -129,6 +130,7 @@ export function createWarehouseMutationController({w, modal, selectedFurniture, 
     if (form.querySelector('[name="withShelves"]')) data.withShelves = /** @type {HTMLInputElement} */ (form.querySelector('[name="withShelves"]')).checked;
     try {
       const result = await request(form.dataset.endpoint, {method: form.dataset.method, body: JSON.stringify({...data, ...assignmentCondition}), ...(form.dataset.method === 'PATCH' ? {headers: editCondition(form.dataset.editRevision)} : {})});
+      if (form.classList.contains('warehouse-assignment-form') && typeof data.shelfId === 'string') rememberCaptureShelf(state.auth, data.shelfId);
       if (form.dataset.newFurniture === 'true' && result?.id) {
         // Keep the current room-plan tab and select the newly placed unit.
         // Its shelf manager can then be opened from the plan without routing.

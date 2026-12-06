@@ -19,10 +19,11 @@ export const scannerFormatNames = [
  * Returns barcode formats supported by the scanner configuration.
  *
  * @param {Record<string, number>=} supported Scanner library's mapping of barcode-format names to numeric constants.
+ * @param {boolean=} pairing Restrict the decoder to QR codes for device pairing.
  * @return {number[]} Supported numeric barcode-format identifiers.
  */
-export function supportedFormats(supported = {}) {
-  const formats = scannerFormatNames.map(name => supported[name]).filter(Number.isInteger);
+export function supportedFormats(supported = {}, pairing = false) {
+  const formats = (pairing ? ['QR_CODE'] : scannerFormatNames).map(name => supported[name]).filter(Number.isInteger);
   if (!formats.length) {
     throw Error(t('errors.scanner.formatsUnavailable'));
   }
@@ -32,9 +33,10 @@ export function supportedFormats(supported = {}) {
 /**
  * Builds camera constraints for the selected scanner mode.
  *
+ * @param {boolean=} pairing Use a square scan area for pairing QR codes.
  * @return {{fps: number, qrbox: (width: number, height: number) => {width: number, height: number}}} Decoder frame rate and scan-area sizing callback.
  */
-export function cameraConfig() {
+export function cameraConfig(pairing = false) {
   return {
     fps: 12,
     /**
@@ -47,7 +49,7 @@ export function cameraConfig() {
     qrbox: (width, height) => {
       const side = Math.floor(Math.min(width * .92, height * .85));
       return {
-        width: side, height: Math.floor(side * .65),
+        width: side, height: pairing ? side : Math.floor(side * .65),
       };
     },
   };

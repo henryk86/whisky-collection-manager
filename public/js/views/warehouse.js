@@ -171,7 +171,7 @@ export function createWarehouseView({state, shell, navigate, modal, refresh, edi
     if (section === 'shelves') scrollToFoundBottle();
   }
 
-  const openForm = createWarehouseFormController({w, currentRoom, selectedFurniture, selectedBottleIds, modal});
+  const openForm = createWarehouseFormController({w, currentRoom, selectedFurniture, selectedBottleIds, modal, state});
 
   /**
    * Switches the shelf editor after checking for and handling unsaved form changes.
