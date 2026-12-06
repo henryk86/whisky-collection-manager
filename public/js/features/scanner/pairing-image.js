@@ -47,7 +47,7 @@ function rotatedFile(image, turns) {
  * @param {Pick<WcmScannerEngine, 'scanFile'>} engine QR image decoder.
  * @param {File} file Original uploaded image.
  * @param {boolean} showImage Whether to display the image in the reader.
- * @param {function(): boolean=} isCurrent Whether this scan is still active.
+ * @param {(() => boolean)=} isCurrent Whether this scan is still active.
  * @return {Promise<string|undefined>} Actual decoded text, or undefined if superseded.
  */
 export async function scanPairingImage(engine, file, showImage, isCurrent = () => true) {
