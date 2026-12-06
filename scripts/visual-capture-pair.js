@@ -85,6 +85,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (!base || !candidate || !output || extra.length || (side !== undefined && side !== 'base' && side !== 'head')) {
     throw new Error('Usage: visual-capture-pair.js BASE CANDIDATE OUTPUT [base|head]');
   }
-  if (side) captureSide(base, candidate, output, side);
+  if (side === 'base') captureSide(base, candidate, output, 'base');
+  else if (side === 'head') captureSide(base, candidate, output, 'head');
   else capturePair(base, candidate, output);
 }
