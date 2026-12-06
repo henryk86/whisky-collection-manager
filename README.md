@@ -187,6 +187,7 @@ Der Release-Prozess und die Versionssynchronisierung sind in [Release-Workflow](
 
 - **Funktionen:** [Anforderungen](docs/ANFORDERUNGEN.md), [Schnellerfassung](docs/SCHNELLERFASSUNG.md), [Lager](docs/LAGER.md), [Geschmacksprofil](docs/GESCHMACKSPROFIL.md), [Fotoeditor](docs/PHOTO_FREISTELLUNG.md), [Analysen](docs/ANALYSE.md), [Karte](docs/KARTE.md).
 - **Technik:** [Architektur](docs/ARCHITEKTUR.md), [API](docs/API.md), [Entwicklung](docs/ENTWICKLUNG.md), [Teststrategie](docs/TESTSTRATEGIE.md), [technische Schulden](docs/TECHNISCHE_SCHULDEN.md).
+- **Technical Papers:** [Algorithmische und mathematische Grundlagen](docs/papers/README.md).
 - **Repository-Präsentation:** [GitHub repository profile](docs/GITHUB_REPOSITORY_PROFILE.md).
 
 Lizenz: [MIT](LICENSE). Für mitgelieferte Fremdbibliotheken und Medien können weitere Lizenzbedingungen gelten.

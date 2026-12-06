@@ -19,3 +19,5 @@ Strategie, Flaschenwahl und optionales Thema steuern Vorschläge. Unter Fassart 
 ## Daten und API
 
 Die Collection speichert `tastingFlights[]`; dokumentierte Flights verweisen auf IDs einzelner Verkostungen. Ein gelöschter Flight entfernt nicht die Verkostungen, eine gelöschte Verkostung wird aus ihrer Flight-Liste entfernt. Relevante Routen und Nutzlasten: [API](API.md#tasting-flights). Fachtests: `tests/unit/flight-planner-strategies.test.js` und `tests/browser/tastings.test.js` (soweit vorhanden); bei Modals zusätzlich die Browser-Regressionstests.
+
+Ausführliche Herleitung der Zielfunktionen, Suchstrategie und Reihenfolgeoptimierung: [Technical Paper TP-002 – Tasting-Flight-Planung (PDF)](papers/WCM-TP-002-Tasting-Flight-Planung.pdf).

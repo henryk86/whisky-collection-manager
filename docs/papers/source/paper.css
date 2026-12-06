@@ -1,0 +1,140 @@
+/* Technical papers: print palette and header inspired by the insurance PDF export
+   (public/js/features/insurance/export.js); light, independent of app theme. */
+:root {
+  --navy: #102c4b;
+  --blue: #173b5c;
+  --gold: #bd9862;
+  --cream: #f7f5ef;
+  --paper: #ffffff;
+  --table: #eeeae0;
+  --ink: #1e3245;
+  --muted: #5f6872;
+  --line: #e4e1da;
+  --gold-text: #855f30;
+  --serif: Georgia, 'Times New Roman', 'Liberation Serif', serif;
+  --sans: system-ui, 'Segoe UI', Arial, 'Liberation Sans', sans-serif;
+}
+@page {
+  size: A4;
+  margin: 24mm 17mm 18mm;
+  background: #fff;
+  @top-center {
+    content: element(brand);
+    vertical-align: middle;
+    width: 176mm;
+  }
+  @bottom-left {
+    width: 88mm;
+    content: string(paper-id) '  |  Technical Paper';
+    font: 8pt 'Liberation Sans', sans-serif;
+    color: #5f6872;
+    border-top: 0.8pt solid #bd9862;
+    padding-top: 3mm;
+    vertical-align: top;
+  }
+  @bottom-right {
+    width: 88mm;
+    content: counter(page) ' / ' counter(pages);
+    font: 8pt 'Liberation Sans', sans-serif;
+    color: #5f6872;
+    border-top: 0.8pt solid #bd9862;
+    padding-top: 3mm;
+    vertical-align: top;
+  }
+}
+* { box-sizing: border-box; }
+html { color: var(--ink); font-family: var(--sans); font-size: 10pt; line-height: 1.43; }
+body { margin: 0; }
+.brand { position: running(brand); width: 176mm; height: 16mm; background: white; color: var(--navy); border-bottom: 1pt solid var(--gold); padding: 1mm 0 2mm; display: flex; align-items: center; gap: 2mm; }
+.brand img { width: 12mm; height: 12mm; }
+.brand-text { flex: 1; }
+.brand-overline { color: var(--gold-text); font-size: 7pt; font-weight: 600; letter-spacing: 1.45pt; text-transform: uppercase; }
+.brand-name { font: 14pt var(--serif); line-height: 1.1; }
+.brand-name em { color: var(--gold-text); }
+.brand-series { text-align: right; color: var(--gold-text); font-size: 7.3pt; letter-spacing: .45pt; line-height: 1.3; }
+.paper-id { string-set: paper-id content(); }
+.sheet + .sheet { break-before: page; }
+.kicker { color: var(--gold-text); font-size: 8.3pt; letter-spacing: 1.15pt; font-weight: 700; text-transform: uppercase; margin: 0 0 2mm; }
+h1, h2, h3 { font-family: var(--serif); color: var(--navy); font-weight: 700; margin: 0; break-after: avoid; }
+h1 { font-size: 25pt; line-height: 1.12; margin-bottom: 2.5mm; letter-spacing: -.3pt; }
+h2 { font-size: 18pt; line-height: 1.16; margin: 0 0 3mm; }
+h3 { font-size: 12.5pt; margin-top: 3.5mm; margin-bottom: 1.3mm; line-height: 1.25; }
+p { margin: 0 0 2.6mm; orphans: 3; widows: 3; }
+.subtitle { font-size: 11pt; color: var(--muted); line-height: 1.4; margin-bottom: 3mm; }
+.meta { font-size: 8.2pt; color: var(--muted); border-bottom: .65pt solid var(--line); padding-bottom: 2.5mm; margin-bottom: 4mm; }
+.abstract { background: white; border-left: 2.5pt solid var(--gold); padding: 3mm 4mm; margin-bottom: 4mm; }
+.abstract p:last-child, .note p:last-child, .formula p:last-child { margin-bottom: 0; }
+.label { font-size: 8pt; font-weight: 700; letter-spacing: .7pt; color: var(--gold-text); text-transform: uppercase; margin: 0 0 1mm; }
+.note { border: .65pt solid var(--line); background: var(--cream); padding: 2.6mm 3.5mm; margin: 3mm 0; break-inside: avoid; }
+.formula { background: #faf9f6; border-top: .6pt solid var(--line); border-bottom: .6pt solid var(--line); padding: 2.8mm 3.5mm; margin: 2.5mm 0; break-inside: avoid; }
+.eq { font: 13.2pt var(--serif); line-height: 1.38; color: var(--navy); text-align: center; margin: 1mm 0; }
+.eq.small { font-size: 11.6pt; }
+.eq sub, .eq sup { font-size: 72%; }
+.math { font-family: var(--serif); font-size: 105%; }
+figure { margin: 3mm 0; break-inside: avoid; }
+figure svg { display: block; width: 100%; }
+figcaption, .caption { font-size: 8.3pt; line-height: 1.38; color: var(--muted); margin: 1.5mm 0 0; }
+figcaption strong { color: var(--gold-text); }
+table { border-collapse: collapse; width: 100%; margin: 2.4mm 0 3mm; font-size: 9.2pt; line-height: 1.33; }
+th { background: var(--table); color: var(--navy); font-weight: 600; font-size: 8.8pt; text-align: left; }
+td, th { padding: 2mm 2.4mm; vertical-align: middle; border-bottom: .6pt solid var(--line); }
+tbody tr:nth-child(even) { background: #faf9f6; }
+tr { break-inside: avoid; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.compact { font-size: 8.7pt; }
+.compact td, .compact th { padding: 1.55mm 2mm; }
+ul, ol { margin: 1mm 0 3mm; padding-left: 5mm; }
+li { padding-left: .5mm; margin-bottom: 1.3mm; }
+li::marker { color: var(--gold-text); }
+.metrics { display: flex; gap: 2.5mm; margin: 2.8mm 0 3.5mm; }
+.metric { flex: 1; border: .7pt solid var(--line); border-top: 1.6pt solid var(--gold); padding: 2.4mm 3mm; background: white; }
+.metric-name { font-size: 8.2pt; color: var(--muted); margin: 0 0 .7mm; }
+.metric-value { font: 18pt var(--serif); color: var(--navy); margin: 0; white-space: nowrap; }
+code { font: 8.4pt 'Liberation Mono', monospace; color: var(--navy); overflow-wrap: anywhere; }
+.sources { border-top: .7pt solid var(--line); padding-top: 1.8mm; margin-top: 2.4mm; font-size: 8.4pt; line-height: 1.42; }
+.sources p { margin-bottom: 1.5mm; }
+.sources code { font-size: 8pt; }
+strong { font-weight: 700; }
+a { color: #285a83; text-decoration: none; }
+
+
+/* Example photographs share the same scale; transparent margins remain intact. */
+.bottle-comparison { margin: 2.2mm 0 1.7mm; }
+.bottle-examples { display: flex; gap: 3mm; align-items: flex-end; }
+.bottle-example { flex: 1; text-align: center; min-width: 0; }
+.bottle-photo { height: 45mm; display: flex; justify-content: center; align-items: flex-end; border-bottom: .65pt solid var(--gold); }
+.bottle-photo img { display: block; width: auto; max-width: 100%; }
+.bottle-example strong { display: block; color: var(--navy); font-size: 9pt; margin-top: 1.4mm; }
+.bottle-example span { display: block; color: var(--muted); font-size: 8pt; }
+.example-table { margin: 1.6mm 0 1.7mm; font-size: 8.4pt; }
+.example-table td, .example-table th { padding: .95mm 1.9mm; }
+.geometry-math .formula { padding: 1.8mm 3.2mm; margin: 1.8mm 0; }
+.geometry-math .eq { margin: .55mm 0; }
+.geometry-math h3 { margin-top: 2.4mm; }
+.geometry-math p { margin-bottom: 1.9mm; }
+
+/* Scientific papers: continuous chapter flow, references and numbered objects. */
+.sheet + .sheet { break-before: auto; margin-top: 4.5mm; }
+.sheet.paper-front { margin-top: 0; }
+.chapter-heading { font: 700 17.4pt/1.18 var(--serif); color: var(--navy); margin: 4mm 0 2.7mm; break-after: avoid; }
+.subsection-title { font: 700 14.2pt/1.22 var(--serif); margin: 3.1mm 0 2mm; break-after: avoid; }
+h4 { font: 700 11.7pt/1.26 var(--serif); color: var(--navy); margin: 3mm 0 1.4mm; break-after: avoid; }
+.keywords { font-size: 8.7pt; color: var(--muted); margin: 2mm 0 4mm; }
+.abstract { break-inside: avoid; }
+.cite { font-size: 8.7pt; font-family: var(--sans); white-space: nowrap; color: var(--blue); }
+caption { caption-side: top; text-align: left; font-size: 8.7pt; font-weight: 400; line-height: 1.3; color: var(--muted); padding: 0 0 1.4mm; break-after: avoid; }
+caption strong { color: var(--gold-text); }
+table { break-inside: avoid; }
+thead { display: table-header-group; }
+.numbered-equation { position: relative; padding-right: 10mm !important; }
+.equation-number { position: absolute; right: 2.1mm; top: 50%; transform: translateY(-50%); font-size: 8.8pt; color: var(--muted); }
+.reference-list { counter-reset: ref; list-style: none; margin: 2.5mm 0 0; padding: 0; font-size: 9.2pt; line-height: 1.43; }
+.reference-list li { position: relative; counter-increment: ref; margin: 0 0 2.7mm; padding-left: 9mm; break-inside: avoid; overflow-wrap: anywhere; }
+.reference-list li::before { content: '[' counter(ref) ']'; position: absolute; left: 0; top: 0; color: var(--gold-text); font-weight: 700; }
+.reference-list code { font-size: 8.6pt; }
+.bibliography-intro { color: var(--muted); font-size: 9pt; }
+.sheet + .sheet.bibliography { break-before: page; margin-top: 0; }
+.bibliography .chapter-heading { margin-top: 0; }
+.crossref { color: var(--ink); }
+.reference-list li { margin-bottom: 2.2mm; }
+.reference-list { font-size: 9.3pt; }
