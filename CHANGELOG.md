@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.26.2 - 2026-12-06
+
+- fix: correct QR pairing callback JSDoc syntax
+- fix: improve QR pairing image decoding robustness
+- fix: pass explicit visual capture side literals
+- fix: stabilize Chromium rasterization across visual captures
+- ci: parallelize base and candidate visual captures
+- fix: distinguish SVG rasterization rounding noise from visual regressions
+- fix: handle cancelled CDP requests and expired interception IDs
+- test: expand visual regression coverage for all major UI states
+- docs: introduce WCM technical papers for bottle geometry and tasting flight planning
+- fix: align quick capture page heading with shared editorial design
+
 ## 1.26.1 - 2026-12-06
 
 - test: eliminate WebP compression artifacts in visual photo fixtures

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "1.26.1",
+  "version": "1.26.2",
   "files": {
     "public/js/api.js": "0c02d777ff61aa9e601263096ca2b85dd6ee9047260594f7c6280c33435b3de7",
     "public/js/browser-storage.js": "e1f6f77d46a01eb240d61fa498bba52019b6165d024f83230d1b6af15ab7b5cc",
@@ -89,9 +89,10 @@
     "public/js/features/quick-capture-client.js": "9623bef80a0cf53ba4fc7fe664ec981a5ac959a58fb7fa11a9c2f91224c4df41",
     "public/js/features/quick-capture-header.js": "f65d3bd381af9cbad002eb8223eb4ae0716fac685e79ce0da80ecf084d1bbccd",
     "public/js/features/quick-capture-qr.js": "b7f1a7454ce4966cb980526b23e5543aedcab1a66307588101b4231478f1305a",
-    "public/js/features/quick-capture.js": "313c1c8656fae3749139919803606912edd9d14f80115bec4c7529e3a581ec61",
+    "public/js/features/quick-capture.js": "62193dc26ba2f597636c10bb70abbff22e1405c015c551092bd1116a6154a839",
     "public/js/features/scanner/config.js": "efa003d637dac7f69692449077c5dabaf14fc51ef702f9861768a2e8d2673552",
-    "public/js/features/scanner/controller.js": "3c81bf85c8485d75ddcf948fecd87e98749736dd2ab2d0193e47483ce90acd04",
+    "public/js/features/scanner/controller.js": "ca30105959b1590e44ba829c5bb98a97bf3917917abefdf8bb19e6924b35dbb9",
+    "public/js/features/scanner/pairing-image.js": "ce258862b5389076da2ab66ce241b133589caca2f3d688daf88fb10477f9851b",
     "public/js/features/scanner/resolve-code.js": "18cc4fe6b99687f227e63fb80b60167c1fd43506413821803df87286076af453",
     "public/js/features/settings-controller.js": "dd9fa5bbafea30c602b800008389a1393a0179dd4732c3abea3d5230fb0d5625",
     "public/js/i18n/index.js": "ecc534a3b79a022da5945daa83f56333b156bb302be58456a17921f7c0c16fa4",
