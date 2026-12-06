@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.26.0 - 2026-12-06
+
+- fix: integrate responsive quick capture status into global header and fix JSDoc
+- feat(capture): add cross-device quick capture workflow with mobile photo queue
+- fix(i18n): localize destructive confirmations, bottle editor titles and navigation errors
+
 ## 1.25.0 - 2026-12-04
 
 - docs: align export and backup documentation with current functionality
