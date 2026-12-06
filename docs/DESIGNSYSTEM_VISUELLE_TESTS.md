@@ -119,6 +119,18 @@ CDP-Verbindung. Nach einem Fehler wird der betroffene Test-Tab entsorgt; eine
 native Warnung vor ungespeicherten Änderungen darf nicht die folgenden
 Szenarien blockieren. Unerwartete native Dialoge während einer Interaktion
 bleiben blockierende Fehler. Der Bearbeitungsschutz wird nicht deaktiviert.
+Abgefangene CDP-Anfragen gehören ausschließlich ihrem Aufnahmetab. Bei einem
+bestätigten Browserabbruch (`Network.loadingFailed`, `canceled` bzw.
+`net::ERR_ABORTED`) wird die zugehörige HTTP-Weiterleitung abgebrochen. Jede
+Interception-ID erhält höchstens eine abschließende CDP-Operation; insbesondere
+wird nach einer verspäteten Antwort mit `Invalid InterceptionId.` (CDP-Code
+−32602) kein weiterer Abschlussversuch gestartet. Beim Tab-Abbau werden laufende
+Weiterleitungen abgebrochen und ihre Handler abgewartet, bevor der Testserver
+ersetzt oder beendet wird. Der Aufnahmebericht enthält die Abbruch- und
+abgelaufenen ID-Zähler (`interceptionStats`). Unerwartete Transport- und
+Protokollfehler bleiben mit Szenario, HTTP-Methode und URL als blockierende
+Aufnahmefehler sichtbar. `tests/unit/visual-interception.test.js` prüft diese
+Lebenszyklusverträge unabhängig von der Screenshot-Matrix.
 Bei unveränderten Dialogen muss Escape direkt schließen. Die absichtlich
 geänderten Import- und Flight-Entwürfe prüfen stattdessen den Bestätigungsdialog:
 Escape bewahrt den ursprünglichen Editor einschließlich Eingaben und Fokus,

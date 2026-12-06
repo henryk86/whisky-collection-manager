@@ -21,6 +21,7 @@ import {assessCapture, browserWarning, pixelMode} from './visual-policy.js';
 import {supportsAuthRoleChange} from './visual-capture-pair.js';
 import {scenariosForSide, captureMatrix, expectsGuardedDismissal} from './visual-scenarios.js';
 import {captureOrigin, supportsCapture, seedExtendedFixtures, visualResponses} from './visual-extended-fixtures.js';
+import {createVisualInterceptionScope} from './visual-interception.js';
 
 // The shared capture harness runs with the target application's checkout as cwd.
 const ROOT = process.cwd();
@@ -61,6 +62,9 @@ const backupToken = 'a'.repeat(64);
 let browser;
 /** @type {WebSocket|undefined} */
 let socket;
+/** @type {ReturnType<typeof createVisualInterceptionScope>|undefined} */
+let interceptionScope;
+const interceptionStats = {cancelled: 0, expired: 0};
 /** @type {{base: string, dir: string, initialPassword: string, stop: () => Promise<void>}|undefined} */
 let server;
 let browserVersion;
@@ -138,7 +142,7 @@ async function startDebugVisualServer() {
  * @return {Promise<*>} Protocol response result, or rejection on timeout or protocol failure.
  */
 function command(method, params = {}, connection = socket) {
-  if (connection?.readyState !== WebSocket.OPEN) return Promise.reject(new Error(`${method}: capture target disconnected`));
+  if (connection?.readyState !== WebSocket.OPEN) return Promise.reject(Object.assign(new Error(`${method}: capture target disconnected`), {code: 'WCM_CAPTURE_TARGET_DISCONNECTED'}));
   const id = ++seq;
   return new Promise((resolve, reject) => {
     const timer = setTimeout(
@@ -194,73 +198,65 @@ async function until(expression, label, tries = 80) {
 }
 
 /**
- * Forwards an intercepted request for its owning capture page. Late responses
- * from a disposed page must never be sent to a different target.
- * @param {{requestId: string, request: {url: string, method: string, headers: Record<string, string>, postData?: string}}} options Paused request.
- * @param {WebSocket} connection Owning protocol connection.
+ * Prepares an intercepted response for its owning capture page. The lifecycle
+ * scope controls cancellation and the single terminal CDP command.
+ * @param {import('./visual-interception.js').PausedRequest} options Paused request.
  * @param {string} cookie Fixture session for this page.
  * @param {boolean} failConnection Whether the scenario simulates an unavailable API.
  * @param {ReturnType<typeof visualResponses>|null} visual Target-local controlled test responses.
- * @return {Promise<void>} Completion of handling the intercepted browser request.
+ * @param {AbortSignal} signal Upstream cancellation for this request.
+ * @param {import('./visual-interception.js').SettleRequest} settle Target-local terminal command.
+ * @return {Promise<void>} Completion of preparing and resolving the intercepted browser request.
  */
-async function intercept({requestId, request}, connection, cookie, failConnection, visual) {
-  try {
-    if (new URL(request.url).hostname === 'tile.openstreetmap.org') {
-      await command('Fetch.fulfillRequest', {requestId, responseCode: 200,
-        responseHeaders: [{name: 'Content-Type', value: 'image/svg+xml'}], body: mapTile}, connection);
-      return;
-    }
-    if (failConnection && new URL(request.url).pathname === '/api/auth/session') {
-      await command('Fetch.failRequest', {requestId, errorReason: 'ConnectionRefused'}, connection);
-      return;
-    }
-    if (request.method === 'OPTIONS') {
-      await command('Fetch.fulfillRequest', {requestId, responseCode: 204, responseHeaders: [
-        {name: 'Access-Control-Allow-Origin', value: '*'},
-        {name: 'Access-Control-Allow-Methods', value: 'GET, POST, PUT, PATCH, DELETE, OPTIONS'},
-        {name: 'Access-Control-Allow-Headers', value: 'Content-Type, If-Match, X-Backup-Admin-Token, X-Backup-Zip-Password, X-WCM-State-Delta, X-WCM-Capture'},
-      ]}, connection);
-      return;
-    }
-    const url = new URL(request.url);
-    const simulated = visual?.respond(url.pathname, request.method);
-    if (simulated && 'hold' in simulated) return; // Disposed with this isolated target.
-    if (simulated && 'status' in simulated) {
-      await command('Fetch.fulfillRequest', {requestId, responseCode: simulated.status,
-        responseHeaders: [{name: 'Content-Type', value: 'application/json'}, {name: 'Access-Control-Allow-Origin', value: '*'}],
-        body: Buffer.from(JSON.stringify(simulated.body)).toString('base64')}, connection);
-      return;
-    }
-    const forwarded = Object.fromEntries(Object.entries(request.headers).filter(([name]) =>
-      ['content-type', 'if-match', 'x-backup-admin-token', 'x-backup-zip-password', 'x-wcm-state-delta', 'x-wcm-capture'].includes(name.toLowerCase())));
-    if (cookie) forwarded.Cookie = cookie;
-    const response = await fetch(url.origin === captureOrigin ? `${server.base}${url.pathname}${url.search}` : request.url, {
-      method: request.method,
-      headers: forwarded,
-      body: request.method === 'GET' || request.method === 'HEAD' ? undefined : request.postData,
-    });
-    const contents = Buffer.from(await response.arrayBuffer());
-    const headers = [
-      {name: 'Content-Type', value: response.headers.get('content-type') || 'text/plain'},
-      {name: 'Access-Control-Allow-Origin', value: '*'},
-      {name: 'Access-Control-Expose-Headers', value: 'ETag, X-WCM-Store-ETag'},
-      ...(response.headers.get('etag') ? [{name: 'ETag', value: response.headers.get('etag')}] : []),
-      ...(response.headers.get('x-wcm-store-etag') ? [{name: 'X-WCM-Store-ETag', value: response.headers.get('x-wcm-store-etag')}] : []),
-    ];
-    await command(
-      'Fetch.fulfillRequest',
-      {
-        requestId,
-        responseCode: response.status,
-        responseHeaders: headers,
-        body: contents.toString('base64'),
-      }, connection
-    );
-  } catch (error) {
-    if (connection.readyState !== WebSocket.OPEN || connection !== socket) return;
-    console.error('CDP intercepted request:', error.message);
-    await command('Fetch.failRequest', {requestId, errorReason: 'Failed'}, connection).catch(() => {});
+async function intercept({request}, cookie, failConnection, visual, signal, settle) {
+  if (new URL(request.url).hostname === 'tile.openstreetmap.org') {
+    await settle('Fetch.fulfillRequest', {responseCode: 200,
+      responseHeaders: [{name: 'Content-Type', value: 'image/svg+xml'}], body: mapTile});
+    return;
   }
+  if (failConnection && new URL(request.url).pathname === '/api/auth/session') {
+    await settle('Fetch.failRequest', {errorReason: 'ConnectionRefused'});
+    return;
+  }
+  if (request.method === 'OPTIONS') {
+    await settle('Fetch.fulfillRequest', {responseCode: 204, responseHeaders: [
+      {name: 'Access-Control-Allow-Origin', value: '*'},
+      {name: 'Access-Control-Allow-Methods', value: 'GET, POST, PUT, PATCH, DELETE, OPTIONS'},
+      {name: 'Access-Control-Allow-Headers', value: 'Content-Type, If-Match, X-Backup-Admin-Token, X-Backup-Zip-Password, X-WCM-State-Delta, X-WCM-Capture'},
+    ]});
+    return;
+  }
+  const url = new URL(request.url);
+  const simulated = visual?.respond(url.pathname, request.method);
+  if (simulated && 'hold' in simulated) return; // Disposed with this isolated target.
+  if (simulated && 'status' in simulated) {
+    await settle('Fetch.fulfillRequest', {responseCode: simulated.status,
+      responseHeaders: [{name: 'Content-Type', value: 'application/json'}, {name: 'Access-Control-Allow-Origin', value: '*'}],
+      body: Buffer.from(JSON.stringify(simulated.body)).toString('base64')});
+    return;
+  }
+  const forwarded = Object.fromEntries(Object.entries(request.headers).filter(([name]) =>
+    ['content-type', 'if-match', 'x-backup-admin-token', 'x-backup-zip-password', 'x-wcm-state-delta', 'x-wcm-capture'].includes(name.toLowerCase())));
+  if (cookie) forwarded.Cookie = cookie;
+  const response = await fetch(url.origin === captureOrigin ? `${server.base}${url.pathname}${url.search}` : request.url, {
+    method: request.method,
+    headers: forwarded,
+    body: request.method === 'GET' || request.method === 'HEAD' ? undefined : request.postData,
+    signal,
+  });
+  const contents = Buffer.from(await response.arrayBuffer());
+  const headers = [
+    {name: 'Content-Type', value: response.headers.get('content-type') || 'text/plain'},
+    {name: 'Access-Control-Allow-Origin', value: '*'},
+    {name: 'Access-Control-Expose-Headers', value: 'ETag, X-WCM-Store-ETag'},
+    ...(response.headers.get('etag') ? [{name: 'ETag', value: response.headers.get('etag')}] : []),
+    ...(response.headers.get('x-wcm-store-etag') ? [{name: 'X-WCM-Store-ETag', value: response.headers.get('x-wcm-store-etag')}] : []),
+  ];
+  await settle('Fetch.fulfillRequest', {
+    responseCode: response.status,
+    responseHeaders: headers,
+    body: contents.toString('base64'),
+  });
 }
 
 /**
@@ -325,9 +321,15 @@ async function closeCaptureTarget() {
   const connection = socket;
   captureTargetId = undefined;
   socket = undefined;
+  const draining = interceptionScope?.dispose();
+  interceptionScope = undefined;
   connection?.close();
-  const response = await fetch(`${debuggingOrigin}/json/close/${id}`, {signal: AbortSignal.timeout(10000)});
-  if (!response.ok) throw new Error(`Could not dispose of capture target: HTTP ${response.status}`);
+  try {
+    const response = await fetch(`${debuggingOrigin}/json/close/${id}`, {signal: AbortSignal.timeout(10000)});
+    if (!response.ok) throw new Error(`Could not dispose of capture target: HTTP ${response.status}`);
+  } finally {
+    await draining;
+  }
 }
 
 /**
@@ -351,11 +353,20 @@ async function openCaptureTarget(url, name, visual = null) {
   socket = connection;
   const cookie = sessionCookie;
   const failConnection = connectionFailure;
+  const scope = createVisualInterceptionScope(
+    (method, params) => command(method, params, connection),
+    message => {
+      problems.push(`${name}: ${message}`);
+      console.error(`FAIL ${name}: ${message}`);
+    }, interceptionStats
+  );
+  interceptionScope = scope;
   connection.onclose = () => {
+    void scope.dispose();
     for (const [id, waiter] of pending) {
       if (waiter.connection !== connection) continue;
       pending.delete(id);
-      waiter.reject(new Error(`${name}: capture target disconnected`));
+      waiter.reject(Object.assign(new Error(`${name}: capture target disconnected`), {code: 'WCM_CAPTURE_TARGET_DISCONNECTED'}));
     }
   };
   await new Promise((resolve, reject) => {
@@ -365,7 +376,14 @@ async function openCaptureTarget(url, name, visual = null) {
     if (connection !== socket) return;
     const item = JSON.parse(event.data);
     if (item.method === 'Fetch.requestPaused') {
-      intercept(item.params, connection, cookie, failConnection, visual).catch(console.error); return;
+      void scope.handle(item.params, (signal, settle) => intercept(item.params, cookie, failConnection, visual, signal, settle)).catch(error => {
+        problems.push(`${name}: interception lifecycle: ${error.message}`);
+        console.error(`FAIL ${name}: interception lifecycle: ${error.message}`);
+      });
+      return;
+    }
+    if (item.method === 'Network.loadingFailed') {
+      scope.networkFailed(item.params); return;
     }
     if (item.method === 'Page.javascriptDialogOpening') {
       // A native dialog during the actual scenario is a blocking failure.
@@ -377,13 +395,14 @@ async function openCaptureTarget(url, name, visual = null) {
     const waiter = pending.get(item.id);
     if (waiter?.connection === connection) {
       pending.delete(item.id);
-      item.error ? waiter.reject(new Error(item.error.message)) : waiter.resolve(item.result);
+      item.error ? waiter.reject(Object.assign(new Error(item.error.message), {code: item.error.code})) : waiter.resolve(item.result);
     }
   };
   await command('Page.enable');
   await command('Runtime.enable');
   await command('Emulation.setTimezoneOverride', {timezoneId: 'Europe/Berlin'});
   await command('Emulation.setLocaleOverride', {locale: 'de-DE'});
+  await command('Network.enable');
   await command('Fetch.enable', {patterns: [{urlPattern: `${server.base}/*`}, {urlPattern: `${captureOrigin}/*`}, {urlPattern: 'https://tile.openstreetmap.org/*'}]});
   await until(`location.href === ${JSON.stringify(url)} && document.readyState === 'complete'`, 'fresh capture document');
 }
@@ -1378,6 +1397,7 @@ try {
     unavailableBaseFeatures,
     themes,
     interactionChecks,
+    interceptionStats,
     total: results.length,
     passed: results.filter(r => r.status !== 'failed').length,
     pixelDifferences: results.filter(r => r.pixelChanged).length,
