@@ -1,0 +1,26 @@
+{
+  "unit": "cm",
+  "source": "Vom Nutzer mitgeteilte physische Flaschenmaße, 2026-12-06. Alle Flaschen mit Korken/Verschluss gemessen. Messinstrument und Messunsicherheit nicht angegeben.",
+  "includesClosure": true,
+  "bottles": [
+    {
+      "id": "kilchoman",
+      "height": 22.3,
+      "width": 10.2,
+      "depth": 10.2,
+      "measurementNotes": "Maximale Breite und Tiefe von 10,2 cm am verbreiterten massiven Glasboden gemessen. Der Flaschenkörper oberhalb des Bodens ist etwas schmaler. Seine genaue Breite sowie die Höhe des massiven Glasbereichs wurden nicht angegeben."
+    },
+    {
+      "id": "lagavulin",
+      "height": 30.2,
+      "width": 8.0,
+      "depth": 8.0
+    },
+    {
+      "id": "strathearn",
+      "height": 16.0,
+      "width": 6.2,
+      "depth": 6.2
+    }
+  ]
+}

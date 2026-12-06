@@ -187,6 +187,7 @@ The release process and version synchronisation are documented in the [release w
 
 - **Features:** [Requirements](docs/ANFORDERUNGEN.md), [Quick capture (German)](docs/SCHNELLERFASSUNG.md), [Storage](docs/LAGER.md), [Flavour profile](docs/GESCHMACKSPROFIL.md), [Photo editor](docs/PHOTO_FREISTELLUNG.md), [Analytics](docs/ANALYSE.md), [Map](docs/KARTE.md).
 - **Technical:** [Architecture](docs/ARCHITEKTUR.md), [API](docs/API.md), [Development](docs/ENTWICKLUNG.md), [Test strategy](docs/TESTSTRATEGIE.md), [technical debt](docs/TECHNISCHE_SCHULDEN.md).
+- **Technical papers:** [Algorithmic and mathematical foundations (German)](docs/papers/README.md).
 - **Repository presentation:** [GitHub repository profile](docs/GITHUB_REPOSITORY_PROFILE.md).
 
 License: [MIT](LICENSE). Additional licence terms may apply to bundled third-party libraries or media.

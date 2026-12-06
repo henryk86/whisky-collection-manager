@@ -49,6 +49,86 @@ function settingsView(id, options = {}) {
   return view(`settings-${id}`, settings, `[data-settings-panel="${id}"]:not([hidden])`, {actions: [settingsTab(id)], ...options});
 }
 
+const capture = '/?view=quick-capture';
+const multiDetail = '/?bottling={multiId}';
+const mixedRooms = '/?view=warehouse&section=rooms&room={mixedRoomId}';
+const mixedShelves = '/?view=warehouse&section=shelves&room={mixedRoomId}';
+const unlock = [settingsTab('backups'), {fill: '#backup-admin-key', value: 'a'.repeat(64)}, '#backup-unlock-form button[type="submit"]'];
+const phone = ['[data-act="quick-capture-switch-role"]'];
+const manualPairing = [...phone, '.quick-capture-fallback summary'];
+const planner = ['.tasting-flight-home [data-act="flight-plan-new"]'];
+const generate = '[data-act="flight-plan-generate"]';
+const restoreUpload = [...unlock, {file: '#backup-import-zip-form [name="archive"]', fixture: 'archive', name: 'Sicherung-2026-11-20.zip', mime: 'application/zip'}, '#backup-import-zip-form button[type="submit"]'];
+const applyRestore = [...restoreUpload, {check: '#backup-apply-zip-form [name="acknowledge"]'}, '#backup-apply-zip-form button[type="submit"]'];
+const photoUpload = {file: 'input[data-bottle-photos]', fixture: 'photo', name: 'Testfoto.png', mime: 'image/png'};
+const captureButton = '.capture-header-button .capture-header-indicator';
+
+// The additional fixture is seeded only after the legacy catalog has been captured.
+// Each state uses the real renderer and controls; bounded dynamic inputs are supplied
+// at the HTTP boundary by the visual fixture, not by inserting replacement markup.
+const extendedScenarios = [
+  view('quick-capture-laptop-setup', capture, '.quick-capture-laptop-setup', {baseFeature: 'quick-capture', matrix: 'primary'}),
+  view('quick-capture-phone-setup', capture, '.quick-capture-phone-setup', {baseFeature: 'quick-capture', actions: phone}),
+  view('quick-capture-phone-code', capture, '#quick-capture-join-form', {baseFeature: 'quick-capture', actions: [...manualPairing, {fill: '[name="captureDeviceName"]', value: 'Mein iPhone'}, {fill: '[name="captureCode"]', value: '0123456789abcdef'}], matrix: 'secondary'}),
+  view('quick-capture-pairing-qr', capture, '.quick-capture-qr', {baseFeature: 'quick-capture', captureState: 'producer-waiting', matrix: 'primary'}),
+  view('quick-capture-pairing-code', capture, '.quick-capture-pairing-copy details[open] dd', {baseFeature: 'quick-capture', captureState: 'producer-waiting', actions: ['.quick-capture-fallback summary'], matrix: 'secondary'}),
+  view('quick-capture-paired', capture, '.quick-capture-device-status[data-availability="online"]', {baseFeature: 'quick-capture', captureState: 'producer-online'}),
+  view('quick-capture-offline', capture, '.quick-capture-device-status[data-availability="offline"]', {baseFeature: 'quick-capture', captureState: 'producer-offline', matrix: 'secondary'}),
+  view('quick-capture-phone-waiting', capture, '.quick-capture-page .empty-state', {baseFeature: 'quick-capture', captureState: 'receiver-waiting', matrix: 'primary'}),
+  view('quick-capture-phone-active', capture, '.quick-capture-active [data-photo-tile]', {baseFeature: 'quick-capture', captureState: 'receiver-active'}),
+  view('quick-capture-phone-settings', capture, '.quick-capture-page details[open] [name="captureDeviceName"]', {baseFeature: 'quick-capture', captureState: 'receiver-active', actions: ['.quick-capture-page details summary'], matrix: 'secondary'}),
+  view('quick-capture-phone-upload-failed', capture, '[data-act="quick-capture-retry"]', {baseFeature: 'quick-capture', captureState: 'receiver-active', responseCase: 'photo-failure', actions: [photoUpload], matrix: 'secondary'}),
+  view('modal-capture-retry', capture, '#modal-root [data-act="modal-confirm-accept"]', {baseFeature: 'quick-capture', captureState: 'receiver-active', responseCase: 'photo-failure', actions: [photoUpload, '[data-act="quick-capture-retry"]'], matrix: 'secondary'}),
+  view('modal-capture-discard', capture, '#modal-root [data-act="modal-confirm-accept"]', {baseFeature: 'quick-capture', captureState: 'receiver-active', responseCase: 'photo-failure', actions: [photoUpload, '[data-act="quick-capture-discard"]'], matrix: 'secondary'}),
+  view('modal-capture-finish-empty', capture, '#modal-root [data-act="modal-confirm-accept"]', {baseFeature: 'quick-capture', captureState: 'receiver-empty', actions: ['[data-act="quick-capture-finish"]'], matrix: 'secondary'}),
+  view('modal-capture-disconnect', capture, '#modal-root [data-act="modal-confirm-accept"]', {baseFeature: 'quick-capture', captureState: 'producer-online', actions: ['[data-act="quick-capture-disconnect-receiver"]'], matrix: 'secondary'}),
+  view('modal-capture-end', capture, '#modal-root [data-act="modal-confirm-accept"]', {baseFeature: 'quick-capture', captureState: 'producer-online', actions: ['[data-act="quick-capture-end"]'], matrix: 'secondary'}),
+  view('modal-capture-scanner', capture, '#scan-error[data-status="error"]', {baseFeature: 'quick-capture', actions: [...phone, '[data-act="quick-capture-scan"]'], matrix: 'secondary'}),
+  view('modal-capture-scanner-camera', capture, '#scan-reader video', {baseFeature: 'quick-capture', actions: [...phone, '[data-act="quick-capture-scan"]'], camera: true, matrix: 'secondary'}),
+  view('modal-scan-camera', '/', '#scan-reader video', {actions: ['header [data-act="scan"]'], camera: true, matrix: 'secondary'}),
+  view('capture-header-online', '/', `${captureButton}[data-availability="online"]`, {overlay: true, baseFeature: 'quick-capture-header', captureState: 'producer-online', matrix: 'responsive'}),
+  view('capture-header-offline', '/', `${captureButton}[data-availability="offline"]`, {overlay: true, baseFeature: 'quick-capture-header', captureState: 'producer-offline', matrix: 'secondary'}),
+  view('capture-header-waiting', '/', `${captureButton}[data-availability="waiting"]`, {overlay: true, baseFeature: 'quick-capture-header', captureState: 'producer-waiting', matrix: 'secondary'}),
+  view('capture-header-long-name', '/', `${captureButton}[data-availability="online"]`, {overlay: true, baseFeature: 'quick-capture-header', captureState: 'producer-long', matrix: 'responsive'}),
+  view('capture-header-receiver', '/', `${captureButton}[data-availability="online"]`, {overlay: true, baseFeature: 'quick-capture-header', captureState: 'receiver-active'}),
+  view('modal-flight-proposal', tastingHome, '.flight-plan-proposal li', {actions: [...planner, {fill: '[data-flight-plan-count]', value: '3'}, generate], guardedDismissal: true}),
+  view('modal-flight-no-candidates', tastingHome, '.flight-plan-preview .hint:not(:has(+ .flight-plan-proposal))', {actions: [...planner, '.flight-plan-advanced > summary', {fill: '[data-flight-plan-age-mode]', value: 'range'}, {fill: '[data-flight-plan-age-min]', value: '99'}, {fill: '[data-flight-plan-age-max]', value: '100'}, {check: '[name="flight-plan-strict"]'}, generate], guardedDismissal: true, matrix: 'secondary'}),
+  view('modal-flight-filtered', '/', '.flight-plan-proposal li', {actions: [{fill: '#search', value: 'Visual flight'}, '[data-act="collection-flight-plan"]', {fill: '[data-flight-plan-count]', value: '3'}, generate], guardedDismissal: true, matrix: 'secondary'}),
+  view('modal-flight-similar', tastingHome, '[data-flight-plan-focus-wrap]:not([hidden])', {actions: [...planner, {fill: '[data-flight-plan-style]', value: 'similar'}], guardedDismissal: true, matrix: 'secondary'}),
+  view('tasting-flight-in-progress', '/?view=tasting-flight&flight={progressFlightId}', '[data-act="flight-plan-record"]'),
+  view('tasting-flight-completed', '/?view=tasting-flight&flight={completedFlightId}', '.tasting-flight-members'),
+  view('tasting-flight-unavailable', '/?view=tasting-flight&flight={missingFlightId}', '.flight-plan-members', {matrix: 'secondary'}),
+  view('bottling-multiple-photos-bottles', multiDetail, '.bottle-entry:nth-child(2)', {}),
+  view('modal-photo-multiple', multiDetail, '.photo-lightbox-count', {actions: ['.hero-photo-open', '[data-act="photo-next"]']}),
+  view('modal-photo-zoom-pan', multiDetail, '[data-act="photo-zoom-reset"]:not(:disabled)', {actions: ['.hero-photo-open', '[data-act="photo-zoom-in"]', '[data-act="photo-zoom-in"]', '[data-act="photo-zoom-in"]'], panPhoto: true, matrix: 'secondary'}),
+  view('modal-photo-mask', multiDetail, '[data-photo-editor-mask-tools]:not([hidden])', {actions: ['[data-act="photo-editor-open"]', '#photo-editor-tab-cutout'], matrix: 'primary'}),
+  view('modal-photo-original', multiDetail, '[data-photo-editor-existing-cutout]', {actions: ['[data-act="photo-editor-open"]', '#photo-editor-tab-cutout', '[data-act="photo-editor-toggle-cutout"]'], matrix: 'secondary', guardedDismissal: true}),
+  view('operation-photo-upload', multiDetail, 'dialog.operation-statuses[open] [data-stage="uploading"]', {actions: [photoUpload], responseCase: 'photo-hold', overlay: true, matrix: 'secondary'}),
+  view('settings-backup-history', settings, '.backup-job-list [role="listitem"]', {actions: unlock, responseCase: 'backup-history'}),
+  view('settings-backup-password', settings, '#backup-password-previous', {actions: [...unlock, '.backup-encryption details summary'], responseCase: 'backup-history', matrix: 'secondary'}),
+  view('modal-backup-cloud', settings, '[data-backup-cloud]:not([hidden])', {actions: [...unlock, '[data-act="backup-new"]', {fill: '#backup-profile-form [name="provider"]', value: 'dropbox'}], guardedDismissal: true, matrix: 'secondary'}),
+  view('modal-backup-unlock-archive', settings, '#backup-unlock-zip-form', {actions: [...unlock, '[data-act="backup-restore"]', {check: '#backup-restore-form [name="acknowledge"]'}, '#backup-restore-form button[type="submit"]'], responseCase: 'backup-prepare', matrix: 'secondary'}),
+  view('modal-backup-preview', settings, '#backup-apply-zip-form', {actions: restoreUpload, responseCase: 'restore-preview'}),
+  view('operation-backup-restore-upload', settings, 'dialog.operation-statuses[open] [data-stage="uploading"]', {actions: restoreUpload, responseCase: 'restore-upload-hold', overlay: true, matrix: 'secondary'}),
+  view('operation-backup-restore-apply', settings, 'dialog.operation-statuses[open] [data-stage="saving"]', {actions: applyRestore, responseCase: 'restore-apply-hold', overlay: true, matrix: 'secondary'}),
+  view('modal-backup-cleanup-pending', settings, '#modal-root .warning', {actions: applyRestore, responseCase: 'restore-cleanup', matrix: 'secondary'}),
+  view('warehouse-mixed-2d', mixedRooms, '.warehouse-map-wrap svg.warehouse-floor', {actions: [plan]}),
+  view('warehouse-mixed-3d', mixedRooms, '.warehouse-three-canvas'),
+  view('warehouse-mixed-shelves', mixedShelves, '.warehouse-wall-scroll'),
+  view('warehouse-3d-fullscreen', mixedRooms, '.warehouse-three-expanded .warehouse-three-canvas', {actions: ['[data-camera-fullscreen]'], overlay: true, matrix: 'secondary'}),
+  view('modal-warehouse-door-ranges', mixedShelves, '.warehouse-door-ranges .warehouse-door-range', {actions: ['.warehouse-wall-furniture-edit', '[data-act="warehouse-furniture-edit"]', '.warehouse-door-range-add'], guardedDismissal: true, discardParentModal: '.warehouse-furniture-manager', matrix: 'secondary'}),
+  view('modal-warehouse-room-occupied', mixedRooms, '[data-act="warehouse-confirm-delete-unassign"]', {actions: [plan, '[data-act="warehouse-room-delete"]'], matrix: 'secondary'}),
+  view('modal-warehouse-bulk-delete', mixedShelves, '[data-act="warehouse-confirm-delete"]', {actions: ['[data-act="warehouse-furniture-bulk"]', '[data-act="warehouse-bulk-select-all"]', '[data-act="warehouse-bulk-delete"]'], parentModal: '.warehouse-furniture-bulk-manager', matrix: 'secondary'}),
+  view('warehouse-empty', '/?view=warehouse', '.warehouse-cards:not(:has(.warehouse-room-card))', {responseCase: 'warehouse-empty', matrix: 'secondary'}),
+  view('modal-import-while-editor', multiDetail, '[data-act="import-continue"]', {actions: ['[data-act="edit-bottling"]', {fill: '#bottling-form [name="name"]', value: 'Vorhandener Entwurf'}, {hash: {version: 2, source: 'external', fields: {name: 'Imported reference', abv: 46}}}], parentModal: '#bottling-form', guardedDismissal: true, matrix: 'secondary'}),
+  view('modal-unsaved-changes', multiDetail, '[data-act="modal-choice"][data-choice="discard"]', {actions: ['[data-act="edit-bottling"]', {fill: '#bottling-form [name="name"]', value: 'Nicht gespeicherter Name'}, {press: '#bottling-form [name="name"]', key: 'Escape'}], parentModal: '#bottling-form', guardedDismissal: true, matrix: 'primary'}),
+  view('modal-edit-conflict', multiDetail, '[data-edit-resolution] [data-edit-choice]', {actions: ['[data-act="edit-bottling"]', {fill: '#bottling-form [name="name"]', value: 'Lokaler Entwurf'}, {remoteEdit: true}, '#bottling-form button[type="submit"]'], guardedDismissal: true, matrix: 'secondary'}),
+  view('collection-filter-no-results', '/', '.empty-state', {actions: [{fill: '#search', value: 'Kein Treffer 2026'}], matrix: 'secondary'}),
+  view('collection-pagination', '/?page=2', '.pagination-topline', {matrix: 'secondary'}),
+  view('toast-error', multiDetail, '.toast.error', {actions: [photoUpload], responseCase: 'photo-failure', overlay: true, matrix: 'secondary'}),
+  view('toast-follow-up', '/', '.toast-with-action .toast-action', {notification: 'follow-up', overlay: true, matrix: 'secondary'}),
+].map(scenario => ({...scenario, extended: true}));
+
 // A full matrix is reserved for distinct page layouts and important controls.
 // A secondary state still gets both themes and both form factors, but not
 // their entire Cartesian product. Intermediate widths are covered selectively.
@@ -149,6 +229,7 @@ export const scenarios = [
   view('modal-auth-delete', settings, '[data-act="auth-confirm-delete"]', {actions: [settingsTab('users'), '[data-act="auth-delete-user"]'], session: 'admin', matrix: 'secondary'}),
   view('modal-auth-required', settings, '[data-act="auth-confirm-required"]', {actions: [settingsTab('users'), '[data-act="auth-toggle-required"]'], session: 'admin', matrix: 'secondary'}),
   // Dev toolbar uses a separate opt-in server and a stable, sanitized snapshot.
+  ...extendedScenarios,
   view('menu-debug-toolbar', '/', '#wcm-debug .wcm-debug-bar', {debug: true, baseFeature: 'debug-toolbar'}),
   view('menu-debug-api', '/', '#wcm-debug-detail:not([hidden])', {debug: true, baseFeature: 'debug-toolbar', actions: ['[data-debug-panel="api"]']}),
   ...['route', 'errors', 'cache', 'runtime'].map(id => view(`menu-debug-${id}`, '/', '#wcm-debug-detail:not([hidden])', {

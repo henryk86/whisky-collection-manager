@@ -4,6 +4,7 @@ import {t} from '../../i18n/index.js';
 import {query} from '../../ui/dom.js';
 import {textInput} from '../../ui/fields.js';
 import {supportedFormats, cameraConfig} from './config.js';
+import {scanPairingImage} from './pairing-image.js';
 import {loadTemplates} from '../../ui/templates.js';
 import {captureCodeFromUrl} from '../quick-capture-client.js';
 
@@ -233,17 +234,18 @@ export function createScanner({state, showModal, resolveCode}) {
     try {
       const Html5Qrcode = await loadScannerLibrary();
       if (initialSequence !== scannerSequence || state.modal !== modal || !query('#scan-reader')) return;
+      const sequence = scannerSequence + 1;
       await stopScan();
-      if (state.modal !== modal) return;
-      const sequence = scannerSequence;
+      if (sequence !== scannerSequence || state.modal !== modal) return;
       scanStatus(t("scanner.status.analyzingImage"));
       const engine = new Html5Qrcode('scan-reader', {
         formatsToSupport: supportedFormats(window.Html5QrcodeSupportedFormats, Boolean(onPairing)),
         useBarCodeDetectorIfSupported: false,
       }, false);
       state.scanner = {engine, };
-      const value = await engine.scanFile(file, true);
-      if (sequence !== scannerSequence || state.modal !== modal) return;
+      const value = onPairing ? await scanPairingImage(engine, file, true,
+        () => sequence === scannerSequence && state.modal === modal) : await engine.scanFile(file, true);
+      if (value === undefined || sequence !== scannerSequence || state.modal !== modal) return;
       const pairingCode = onPairing ? captureCodeFromUrl(value) : null;
       if (onPairing && !pairingCode) {
         await stopScan();

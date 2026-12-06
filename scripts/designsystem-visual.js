@@ -12,28 +12,34 @@ import {
   appendFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync,
   mkdirSync, rmSync
 } from 'node:fs';
-import {tmpdir} from 'node:os';
+import {arch, cpus, platform, tmpdir} from 'node:os';
 import path from 'node:path';
 import {setTimeout as pause} from 'node:timers/promises';
 import {startTestServer, requestJson} from '../tests/helpers/server.js';
 import {assertModalBackdrop, comparePNG} from './visual-png.js';
 import {assessCapture, browserWarning, pixelMode} from './visual-policy.js';
 import {supportsAuthRoleChange} from './visual-capture-pair.js';
-import {scenariosForSide, captureMatrix, captureIds, expectsGuardedDismissal} from './visual-scenarios.js';
+import {scenariosForSide, captureMatrix, expectsGuardedDismissal} from './visual-scenarios.js';
+import {captureOrigin, supportsCapture, seedExtendedFixtures, visualResponses} from './visual-extended-fixtures.js';
+import {createVisualInterceptionScope} from './visual-interception.js';
+import {recordSVGAsset, svgEvidenceExpression, fingerprintSVGRegions} from './visual-svg.js';
 
 // The shared capture harness runs with the target application's checkout as cwd.
 const ROOT = process.cwd();
 const BASELINES = path.join(ROOT, 'tests/visual/baselines');
 const debugOnly = process.argv.includes('--debug-toolbar-only');
 const tableOnly = process.argv.includes('--collection-table-only');
+const extendedOnly = process.argv.includes('--extended-only');
+const selectedNames = process.argv.filter(arg => arg.startsWith('--scenario=')).map(arg => arg.slice('--scenario='.length));
+const focused = debugOnly || tableOnly || extendedOnly || selectedNames.length > 0;
 const tableScenarios = ['collection-table', 'collection-bottles-table', 'menu-table-columns'];
-const ARTIFACTS = path.join(ROOT, debugOnly ? 'test-artifacts/designsystem-visual-debug' : tableOnly ? 'test-artifacts/designsystem-visual-table' : 'test-artifacts/designsystem-visual');
+const ARTIFACTS = path.join(ROOT, selectedNames.length ? `test-artifacts/designsystem-visual-focused-${selectedNames[0].replace(/[^a-z0-9-]/g, '')}` : debugOnly ? 'test-artifacts/designsystem-visual-debug' : tableOnly ? 'test-artifacts/designsystem-visual-table' : focused ? 'test-artifacts/designsystem-visual-extended' : 'test-artifacts/designsystem-visual');
 const update = process.argv.includes('--update');
 const capture = process.argv.includes('--capture');
 const comparisonBase = process.argv.includes('--comparison-base');
 if (comparisonBase && !capture) throw new Error('Base comparison requires capture mode.');
-if (debugOnly && tableOnly) throw new Error('Select only one focused capture plan.');
-if ((debugOnly || tableOnly) && (!capture || comparisonBase || process.env.CI)) throw new Error('Focused capture is local-only and cannot replace CI or baseline comparison.');
+if ([debugOnly, tableOnly, extendedOnly, selectedNames.length > 0].filter(Boolean).length > 1) throw new Error('Select only one focused capture plan.');
+if (focused && (!capture || comparisonBase || process.env.CI)) throw new Error('Focused capture is local-only and cannot replace CI or baseline comparison.');
 const CAPTURES = path.join(ARTIFACTS, 'captures');
 if (capture && update) throw new Error('Capture cannot update baselines.');
 const pixels = pixelMode(process.argv.slice(2), process.env);
@@ -46,6 +52,14 @@ const themes = ['light', 'dark'];
 const date = '2026-11-20';
 const snapshotClock = '2026-11-23T12:00:00.000Z';
 const HEIGHT = 1100;
+// Fresh PR comparisons need the same 2D raster path even on different runner CPUs.
+// Keep ANGLE/SwiftShader available for actual WebGL scenes. Historical local
+// baselines retain their original rendering profile.
+const captureRasterFlags = [
+  '--disable-gpu-rasterization',
+  '--disable-skia-runtime-opts',
+  '--force-color-profile=srgb',
+];
 // Test-only, non-geographic tile: the real map renders its controls, markers,
 // sidebar and attribution without depending on external network access.
 const mapTile = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#e6e9e2"/><path d="M0 64H256M0 192H256M64 0V256M192 0V256" stroke="#d5d9d2"/></svg>').toString('base64');
@@ -57,7 +71,12 @@ const backupToken = 'a'.repeat(64);
 let browser;
 /** @type {WebSocket|undefined} */
 let socket;
-/** @type {{base: string, initialPassword: string, stop: () => Promise<void>}|undefined} */
+/** @type {ReturnType<typeof createVisualInterceptionScope>|undefined} */
+let interceptionScope;
+const interceptionStats = {cancelled: 0, expired: 0};
+/** @type {Map<string,string|null>} */
+const svgAssets = new Map();
+/** @type {{base: string, dir: string, initialPassword: string, stop: () => Promise<void>}|undefined} */
 let server;
 let browserVersion;
 let debuggingOrigin;
@@ -76,7 +95,7 @@ const unavailableBaseFeatures = [];
  * @return {!Array<!Object>} Scenarios required in this run.
  */
 function plannedScenarios() {
-  return scenariosForSide(comparisonBase, unavailableBaseFeatures).filter(scenario => (!debugOnly || scenario.debug) && (!tableOnly || tableScenarios.includes(scenario.name)));
+  return scenariosForSide(comparisonBase, unavailableBaseFeatures).filter(scenario => (!debugOnly || scenario.debug) && (!tableOnly || tableScenarios.includes(scenario.name)) && (!extendedOnly || scenario.extended) && (!selectedNames.length || selectedNames.includes(scenario.name)));
 }
 
 /**
@@ -84,7 +103,7 @@ function plannedScenarios() {
  * @return {string[]} Expected image identifiers for this run.
  */
 function plannedIds() {
-  return captureIds(comparisonBase, unavailableBaseFeatures).filter(id => (!debugOnly || id.startsWith('menu-debug-')) && (!tableOnly || tableScenarios.some(name => id.startsWith(`${name}__`))));
+  return plannedScenarios().flatMap(scenario => captureMatrix(scenario).map(([width, theme]) => `${scenario.name}__${width}__${theme}`));
 }
 
 // Synthetic metric values belong to the capture harness, never the served
@@ -134,7 +153,7 @@ async function startDebugVisualServer() {
  * @return {Promise<*>} Protocol response result, or rejection on timeout or protocol failure.
  */
 function command(method, params = {}, connection = socket) {
-  if (connection?.readyState !== WebSocket.OPEN) return Promise.reject(new Error(`${method}: capture target disconnected`));
+  if (connection?.readyState !== WebSocket.OPEN) return Promise.reject(Object.assign(new Error(`${method}: capture target disconnected`), {code: 'WCM_CAPTURE_TARGET_DISCONNECTED'}));
   const id = ++seq;
   return new Promise((resolve, reject) => {
     const timer = setTimeout(
@@ -190,63 +209,68 @@ async function until(expression, label, tries = 80) {
 }
 
 /**
- * Forwards an intercepted request for its owning capture page. Late responses
- * from a disposed page must never be sent to a different target.
- * @param {{requestId: string, request: {url: string, method: string, headers: Record<string, string>, postData?: string}}} options Paused request.
- * @param {WebSocket} connection Owning protocol connection.
+ * Prepares an intercepted response for its owning capture page. The lifecycle
+ * scope controls cancellation and the single terminal CDP command.
+ * @param {import('./visual-interception.js').PausedRequest} options Paused request.
  * @param {string} cookie Fixture session for this page.
  * @param {boolean} failConnection Whether the scenario simulates an unavailable API.
- * @return {Promise<void>} Completion of handling the intercepted browser request.
+ * @param {ReturnType<typeof visualResponses>|null} visual Target-local controlled test responses.
+ * @param {AbortSignal} signal Upstream cancellation for this request.
+ * @param {import('./visual-interception.js').SettleRequest} settle Target-local terminal command.
+ * @return {Promise<void>} Completion of preparing and resolving the intercepted browser request.
  */
-async function intercept({requestId, request}, connection, cookie, failConnection) {
-  try {
-    if (new URL(request.url).hostname === 'tile.openstreetmap.org') {
-      await command('Fetch.fulfillRequest', {requestId, responseCode: 200,
-        responseHeaders: [{name: 'Content-Type', value: 'image/svg+xml'}], body: mapTile}, connection);
-      return;
-    }
-    if (failConnection && new URL(request.url).pathname === '/api/auth/session') {
-      await command('Fetch.failRequest', {requestId, errorReason: 'ConnectionRefused'}, connection);
-      return;
-    }
-    if (request.method === 'OPTIONS') {
-      await command('Fetch.fulfillRequest', {requestId, responseCode: 204, responseHeaders: [
-        {name: 'Access-Control-Allow-Origin', value: '*'},
-        {name: 'Access-Control-Allow-Methods', value: 'GET, POST, PUT, PATCH, DELETE, OPTIONS'},
-        {name: 'Access-Control-Allow-Headers', value: 'Content-Type, If-Match, X-Backup-Admin-Token, X-WCM-State-Delta'},
-      ]}, connection);
-      return;
-    }
-    const forwarded = Object.fromEntries(Object.entries(request.headers).filter(([name]) =>
-      ['content-type', 'if-match', 'x-backup-admin-token', 'x-wcm-state-delta'].includes(name.toLowerCase())));
-    if (cookie) forwarded.Cookie = cookie;
-    const response = await fetch(request.url, {
-      method: request.method,
-      headers: forwarded,
-      body: request.method === 'GET' || request.method === 'HEAD' ? undefined : request.postData,
-    });
-    const contents = Buffer.from(await response.arrayBuffer());
-    const headers = [
-      {name: 'Content-Type', value: response.headers.get('content-type') || 'text/plain'},
-      {name: 'Access-Control-Allow-Origin', value: '*'},
-      {name: 'Access-Control-Expose-Headers', value: 'ETag, X-WCM-Store-ETag'},
-      ...(response.headers.get('etag') ? [{name: 'ETag', value: response.headers.get('etag')}] : []),
-      ...(response.headers.get('x-wcm-store-etag') ? [{name: 'X-WCM-Store-ETag', value: response.headers.get('x-wcm-store-etag')}] : []),
-    ];
-    await command(
-      'Fetch.fulfillRequest',
-      {
-        requestId,
-        responseCode: response.status,
-        responseHeaders: headers,
-        body: contents.toString('base64'),
-      }, connection
-    );
-  } catch (error) {
-    if (connection.readyState !== WebSocket.OPEN || connection !== socket) return;
-    console.error('CDP intercepted request:', error.message);
-    await command('Fetch.failRequest', {requestId, errorReason: 'Failed'}, connection).catch(() => {});
+async function intercept({request}, cookie, failConnection, visual, signal, settle) {
+  if (new URL(request.url).hostname === 'tile.openstreetmap.org') {
+    await settle('Fetch.fulfillRequest', {responseCode: 200,
+      responseHeaders: [{name: 'Content-Type', value: 'image/svg+xml'}], body: mapTile});
+    return;
   }
+  if (failConnection && new URL(request.url).pathname === '/api/auth/session') {
+    await settle('Fetch.failRequest', {errorReason: 'ConnectionRefused'});
+    return;
+  }
+  if (request.method === 'OPTIONS') {
+    await settle('Fetch.fulfillRequest', {responseCode: 204, responseHeaders: [
+      {name: 'Access-Control-Allow-Origin', value: '*'},
+      {name: 'Access-Control-Allow-Methods', value: 'GET, POST, PUT, PATCH, DELETE, OPTIONS'},
+      {name: 'Access-Control-Allow-Headers', value: 'Content-Type, If-Match, X-Backup-Admin-Token, X-Backup-Zip-Password, X-WCM-State-Delta, X-WCM-Capture'},
+    ]});
+    return;
+  }
+  const url = new URL(request.url);
+  const simulated = visual?.respond(url.pathname, request.method);
+  if (simulated && 'hold' in simulated) return; // Disposed with this isolated target.
+  if (simulated && 'status' in simulated) {
+    await settle('Fetch.fulfillRequest', {responseCode: simulated.status,
+      responseHeaders: [{name: 'Content-Type', value: 'application/json'}, {name: 'Access-Control-Allow-Origin', value: '*'}],
+      body: Buffer.from(JSON.stringify(simulated.body)).toString('base64')});
+    return;
+  }
+  const forwarded = Object.fromEntries(Object.entries(request.headers).filter(([name]) =>
+    ['content-type', 'if-match', 'x-backup-admin-token', 'x-backup-zip-password', 'x-wcm-state-delta', 'x-wcm-capture'].includes(name.toLowerCase())));
+  if (cookie) forwarded.Cookie = cookie;
+  const response = await fetch(url.origin === captureOrigin ? `${server.base}${url.pathname}${url.search}` : request.url, {
+    method: request.method,
+    headers: forwarded,
+    body: request.method === 'GET' || request.method === 'HEAD' ? undefined : request.postData,
+    signal,
+  });
+  const contents = Buffer.from(await response.arrayBuffer());
+  if (capture && response.ok && request.method === 'GET') {
+    recordSVGAsset(svgAssets, request.url, response.headers.get('content-type') || '', contents);
+  }
+  const headers = [
+    {name: 'Content-Type', value: response.headers.get('content-type') || 'text/plain'},
+    {name: 'Access-Control-Allow-Origin', value: '*'},
+    {name: 'Access-Control-Expose-Headers', value: 'ETag, X-WCM-Store-ETag'},
+    ...(response.headers.get('etag') ? [{name: 'ETag', value: response.headers.get('etag')}] : []),
+    ...(response.headers.get('x-wcm-store-etag') ? [{name: 'X-WCM-Store-ETag', value: response.headers.get('x-wcm-store-etag')}] : []),
+  ];
+  await settle('Fetch.fulfillRequest', {
+    responseCode: response.status,
+    responseHeaders: headers,
+    body: contents.toString('base64'),
+  });
 }
 
 /**
@@ -274,6 +298,7 @@ async function boot() {
     '--no-sandbox',
     '--use-angle=swiftshader',
     '--enable-unsafe-swiftshader',
+    ...(capture ? captureRasterFlags : []),
     '--disable-dev-shm-usage',
     '--no-first-run',
     '--disable-extensions',
@@ -311,9 +336,15 @@ async function closeCaptureTarget() {
   const connection = socket;
   captureTargetId = undefined;
   socket = undefined;
+  const draining = interceptionScope?.dispose();
+  interceptionScope = undefined;
   connection?.close();
-  const response = await fetch(`${debuggingOrigin}/json/close/${id}`, {signal: AbortSignal.timeout(10000)});
-  if (!response.ok) throw new Error(`Could not dispose of capture target: HTTP ${response.status}`);
+  try {
+    const response = await fetch(`${debuggingOrigin}/json/close/${id}`, {signal: AbortSignal.timeout(10000)});
+    if (!response.ok) throw new Error(`Could not dispose of capture target: HTTP ${response.status}`);
+  } finally {
+    await draining;
+  }
 }
 
 /**
@@ -322,9 +353,10 @@ async function closeCaptureTarget() {
  * via the previous document's native beforeunload handler.
  * @param {string} url Initial blank document URL with the scenario route.
  * @param {string} name Scenario identifier for protocol diagnostics.
+ * @param {ReturnType<typeof visualResponses>|null=} visual Controlled responses for this target.
  * @return {Promise<void>} Fresh capture tab readiness.
  */
-async function openCaptureTarget(url, name) {
+async function openCaptureTarget(url, name, visual = null) {
   await closeCaptureTarget();
   const response = await fetch(`${debuggingOrigin}/json/new?${encodeURIComponent(url)}`, {
     method: 'PUT', signal: AbortSignal.timeout(10000),
@@ -336,11 +368,20 @@ async function openCaptureTarget(url, name) {
   socket = connection;
   const cookie = sessionCookie;
   const failConnection = connectionFailure;
+  const scope = createVisualInterceptionScope(
+    (method, params) => command(method, params, connection),
+    message => {
+      problems.push(`${name}: ${message}`);
+      console.error(`FAIL ${name}: ${message}`);
+    }, interceptionStats
+  );
+  interceptionScope = scope;
   connection.onclose = () => {
+    void scope.dispose();
     for (const [id, waiter] of pending) {
       if (waiter.connection !== connection) continue;
       pending.delete(id);
-      waiter.reject(new Error(`${name}: capture target disconnected`));
+      waiter.reject(Object.assign(new Error(`${name}: capture target disconnected`), {code: 'WCM_CAPTURE_TARGET_DISCONNECTED'}));
     }
   };
   await new Promise((resolve, reject) => {
@@ -350,7 +391,14 @@ async function openCaptureTarget(url, name) {
     if (connection !== socket) return;
     const item = JSON.parse(event.data);
     if (item.method === 'Fetch.requestPaused') {
-      intercept(item.params, connection, cookie, failConnection).catch(console.error); return;
+      void scope.handle(item.params, (signal, settle) => intercept(item.params, cookie, failConnection, visual, signal, settle)).catch(error => {
+        problems.push(`${name}: interception lifecycle: ${error.message}`);
+        console.error(`FAIL ${name}: interception lifecycle: ${error.message}`);
+      });
+      return;
+    }
+    if (item.method === 'Network.loadingFailed') {
+      scope.networkFailed(item.params); return;
     }
     if (item.method === 'Page.javascriptDialogOpening') {
       // A native dialog during the actual scenario is a blocking failure.
@@ -362,14 +410,15 @@ async function openCaptureTarget(url, name) {
     const waiter = pending.get(item.id);
     if (waiter?.connection === connection) {
       pending.delete(item.id);
-      item.error ? waiter.reject(new Error(item.error.message)) : waiter.resolve(item.result);
+      item.error ? waiter.reject(Object.assign(new Error(item.error.message), {code: item.error.code})) : waiter.resolve(item.result);
     }
   };
   await command('Page.enable');
   await command('Runtime.enable');
   await command('Emulation.setTimezoneOverride', {timezoneId: 'Europe/Berlin'});
   await command('Emulation.setLocaleOverride', {locale: 'de-DE'});
-  await command('Fetch.enable', {patterns: [{urlPattern: `${server.base}/*`}, {urlPattern: 'https://tile.openstreetmap.org/*'}]});
+  await command('Network.enable');
+  await command('Fetch.enable', {patterns: [{urlPattern: `${server.base}/*`}, {urlPattern: `${captureOrigin}/*`}, {urlPattern: 'https://tile.openstreetmap.org/*'}]});
   await until(`location.href === ${JSON.stringify(url)} && document.readyState === 'complete'`, 'fresh capture document');
 }
 
@@ -387,22 +436,41 @@ function visibleElement(selector) {
  * @param {string} route Application route.
  * @param {string} selector Required visible state.
  * @param {!Array<*>=} actions CSS click selectors or explicit fixture input steps.
- * @param {string=} scenarioName Scenario identifier for nested-dialog checks.
+ * @param {!Object=} scenario Scenario and controlled fixture state.
+ * @param {!Object=} fixture Current collection and extended fixture data.
  * @return {Promise<void>} Completion of rendering and interaction setup.
  */
-async function render(route, selector, actions = [], scenarioName = '') {
+async function render(route, selector, actions = [], scenario = {}, fixture = {}) {
+  const scenarioName = scenario.name || '';
+  const visual = scenario.extended ? visualResponses(scenario, fixture) : null;
   // The project DOM-only browser harness uses intercepted HTTP assets. The
   // target server still supplies the application, resources and API results.
-  await openCaptureTarget(`about:blank${route === '/' ? '' : route.slice(1)}`, scenarioName);
+  await openCaptureTarget(`about:blank${route === '/' ? '' : route.slice(1)}`, scenarioName, visual);
   await command('Emulation.setDeviceMetricsOverride', {width: 1440, height: HEIGHT, deviceScaleFactor: 1, mobile: false});
   await evaluate('history.pushState = () => undefined; history.replaceState = () => undefined');
   await evaluate(`(()=>{const NativeDate=Date;const fixed=${JSON.stringify(snapshotClock)};
     globalThis.Date=class extends NativeDate{constructor(...args){super(...(args.length?args:[fixed]));}
     static now(){return NativeDate.parse(fixed);}};})()`);
+  if (scenario.camera) {
+    // The isolated about:blank document cannot access physical hardware. Feed
+    // a real, deterministic MediaStream to the application's actual decoder.
+    // Never install a replacement scanner or insert replacement scanner markup.
+    await evaluate(`(()=>{
+      Object.defineProperty(window,'isSecureContext',{configurable:true,value:true});
+      const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;
+      const ctx=canvas.getContext('2d');
+      const frame=()=>{ctx.fillStyle='#dedbd4';ctx.fillRect(0,0,640,480);ctx.fillStyle='#aca18e';ctx.fillRect(80,45,480,390);ctx.fillStyle='#526574';ctx.fillRect(215,75,210,315);};
+      frame();
+      const timer=setInterval(frame,100);
+      window.addEventListener('pagehide',()=>clearInterval(timer),{once:true});
+      Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>canvas.captureStream(10),enumerateDevices:async()=>[{deviceId:'visual-camera',kind:'videoinput',label:'Visual camera',groupId:'visual'}]}});
+    })()`);
+  }
   const html = await (await fetch(server.base)).text();
+  const origin = visual?.pairing ? captureOrigin : server.base;
   const frame = (await command('Page.getFrameTree')).frameTree.frame.id;
   await command('Page.setDocumentContent', {frameId: frame,
-    html: html.replace('<head>', `<head><base href="${server.base}/">`)});
+    html: html.replace('<head>', `<head><base href="${origin}/">`)});
   await until(`document.querySelector('.site-header, .auth-page, #retry-connection')`, 'application or authentication screen');
   await evaluate(`(async()=>{
     const style = document.createElement('style');
@@ -420,14 +488,31 @@ async function render(route, selector, actions = [], scenarioName = '') {
       globalThis.__wcmVisualDebugToolbar=mountToolbar(()=>({...data,theme:document.documentElement.dataset.theme}),{interval:0});
     })()`);
   }
+  if (visual?.pairing) {
+    await until(visibleElement(route.includes('quick-capture') ? '.quick-capture-page' : '.collection-heading'), 'page before restoring capture credential');
+    await evaluate(`(async()=>{
+      const url = new URL('js/features/quick-capture-client.js',document.querySelector('script[type="module"][src]').src);
+      const {saveCaptureConnection,saveCaptureDeviceName}=await import(url.href);
+      saveCaptureDeviceName('Mein iPhone');
+      saveCaptureConnection({},${JSON.stringify(visual.pairing.connection)});
+      window.dispatchEvent(new Event('storage'));
+    })()`);
+    await until(visibleElement(route.includes('quick-capture') ? (visual.pairing.snapshot.role === 'producer' ? '.quick-capture-producer' : '.quick-capture-page details summary') : '.capture-header-button'), 'restored capture credential');
+  }
   for (const action of actions) {
+    if (action?.remoteEdit) {
+      const result = await requestJson(server.base, `/api/bottlings/${fixture.multiId}`, 'PATCH', {name: 'Serverseitig geänderter Name'});
+      if (result.status !== 200) throw new Error('Unable to create the edit conflict');
+      continue;
+    }
+
     if (typeof action !== 'string' && action.hash) {
       await evaluate(`location.hash = '#wcm-import=' + encodeURIComponent(JSON.stringify(${JSON.stringify(action.hash)}))`);
       await settleCapture();
       continue;
     }
-    const target = typeof action === 'string' ? action : action.press || action.fill || action.file;
-    const expression = visibleElement(target);
+    const target = typeof action === 'string' ? action : action.press || action.fill || action.file || action.check;
+    const expression = action.file ? `document.querySelector(${JSON.stringify(target)})` : visibleElement(target);
     await until(`(${expression}) && !(${expression}).disabled`, target);
     if (typeof action === 'string') {
       if (scenarioName === 'modal-flight-help' && action.includes('flight-plan-help')) {
@@ -435,17 +520,24 @@ async function render(route, selector, actions = [], scenarioName = '') {
       }
       await evaluate(`(${expression}).click()`);
     } else if (action.file) {
-      await evaluate(`(()=>{const field=${expression};const files=new DataTransfer();files.items.add(new File([${JSON.stringify(action.content)}], ${JSON.stringify(action.name)}, {type:'application/json'}));field.files=files.files;field.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+      const data = action.fixture ? fixture.files[action.fixture].toString('base64') : Buffer.from(action.content || '').toString('base64');
+      await evaluate(`(()=>{const field=${expression};const files=new DataTransfer();const bytes=Uint8Array.from(atob(${JSON.stringify(data)}),c=>c.charCodeAt(0));files.items.add(new File([bytes], ${JSON.stringify(action.name)}, {type:${JSON.stringify(action.mime || 'application/json')}}));field.files=files.files;field.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    } else if (action.check) {
+      await evaluate(`(()=>{const field=${expression};if(!field.checked)field.click();})()`);
     } else if (action.press) {
       await evaluate(`(${expression}).focus({preventScroll:true})`);
-      await key(action.key, action.key, 13);
+      await key(action.key, action.key, action.key === 'Escape' ? 27 : 13);
     } else await evaluate(`(()=>{const field=${expression};field.value=${JSON.stringify(action.value)};field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));})()`);
     await settleCapture();
+  }
+  if (scenario.notification === 'follow-up') {
+    await evaluate(`(async()=>{const {toast}=await import(new URL('js/ui/notifications.js',document.querySelector('script[type="module"][src]').src).href);toast('Flasche erfasst',false,undefined,{label:'Schnellerfassung öffnen',run:()=>{}});})()`);
   }
   // Filters open their own sub-panels below; the closed collection first
   // needs to have rendered actual cards, not only its toolbar.
   if (scenarioName.startsWith('collection-filters-')) await configureCollectionFilters(scenarioName);
   await until(visibleElement(selector), selector);
+  if (scenario.camera) await until(`document.querySelector('#scan-reader video')?.readyState >= 2 && document.querySelector('#scan-error')?.dataset.status === 'warning'`, 'active scanner with deterministic no-code frame', 150);
 }
 
 /**
@@ -680,9 +772,10 @@ async function key(key, code, windowsVirtualKeyCode) {
  * Escape must first open the guard, Escape again must preserve the identical
  * parent DOM and values, and explicit Discard must finally close the editor.
  * @param {string} name Scenario identifier for interaction diagnostics.
+ * @param {string=} discardParent Selector of an unchanged enclosing manager restored after discard.
  * @return {Promise<void>} Completion of the guarded dismissal checks.
  */
-async function checkGuardedDismissal(name) {
+async function checkGuardedDismissal(name, discardParent) {
   const cancel = visibleElement('#modal-root [data-act="modal-choice"][data-choice="cancel"]');
   const discard = visibleElement('#modal-root [data-act="modal-choice"][data-choice="discard"]');
   const snapshot = `JSON.stringify([...document.querySelectorAll('#modal-root .dialog input, #modal-root .dialog select, #modal-root .dialog textarea')].map(el => [el.name, el.value, el.checked]))`;
@@ -706,7 +799,11 @@ async function checkGuardedDismissal(name) {
   await key('Escape', 'Escape', 27);
   await until(discard, `${name}: second unsaved changes confirmation`);
   await evaluate(`(${discard}).click()`);
-  await until(`!document.querySelector('#modal-root .dialog')`, `${name}: discarded editor closed`);
+  if (discardParent) {
+    await until(visibleElement(`#modal-root ${discardParent}`), `${name}: enclosing manager restored`);
+    if (await evaluate(`document.querySelector('#modal-root .dialog') === globalThis.__wcmVisualGuardParent`)) throw new Error(`${name}: discarded editor was retained`);
+    await checkCleanDismissal(name);
+  } else await until(`!document.querySelector('#modal-root .dialog')`, `${name}: discarded editor closed`);
   interactionChecks.push(`${name}: dirty Escape, preserved parent DOM and values on cancel, explicit discard`);
 }
 
@@ -778,7 +875,7 @@ async function checkBackupProfileDismissal(guardAvailable) {
 /**
  * Validates focus, Tab trapping, nested restoration and the applicable close
  * contract for every modal scenario without bypassing the application guard.
- * @param {{name: string, guardedDismissal?: boolean}} scenario Captured visual state.
+ * @param {{name: string, guardedDismissal?: boolean, parentModal?: string, discardParentModal?: string}} scenario Captured visual state.
  * @return {Promise<void>} Completion of modal interaction checks.
  */
 async function checkModalInteractions(scenario) {
@@ -790,7 +887,7 @@ async function checkModalInteractions(scenario) {
   await key('Tab', 'Tab', 9);
   if (!await evaluate(`Boolean(document.activeElement?.closest?.('#modal-root .dialog'))`))
     throw new Error(`${name}: Tab escaped modal focus trap`);
-  const parentSelector = {
+  const parentSelector = scenario.parentModal || {
     'modal-shelf-edit': '.warehouse-furniture-manager',
     'modal-warehouse-photo': '.warehouse-furniture-manager',
     'modal-furniture-bulk-edit': '.warehouse-furniture-bulk-manager',
@@ -811,7 +908,7 @@ async function checkModalInteractions(scenario) {
   if (name === 'modal-backup-profile') {
     await checkBackupProfileDismissal(!comparisonBase || guardAvailable);
   } else if (expectsGuardedDismissal(scenario, comparisonBase, guardAvailable)) {
-    await checkGuardedDismissal(name);
+    await checkGuardedDismissal(name, scenario.discardParentModal);
   } else {
     await checkCleanDismissal(name);
   }
@@ -1056,9 +1153,37 @@ async function checkCollectionFilterLayout() {
   if (issues.length) throw new Error(issues.join('; '));
 }
 
+/** Moves the actual zoomed photo using Chromium mouse events, not CSS injection. */
+async function panPhoto() {
+  const rect = await evaluate(`(()=>{const stage=document.querySelector('.photo-lightbox-stage');const r=stage.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
+  await command('Input.dispatchMouseEvent', {type: 'mousePressed', x: rect.x, y: rect.y, button: 'left', buttons: 1, clickCount: 1});
+  await command('Input.dispatchMouseEvent', {type: 'mouseMoved', x: rect.x + 45, y: rect.y + 35, button: 'left', buttons: 1});
+  await command('Input.dispatchMouseEvent', {type: 'mouseReleased', x: rect.x + 45, y: rect.y + 35, button: 'left', buttons: 0, clickCount: 1});
+  await settleCapture();
+  const moved = await evaluate(`(()=>{const image=document.querySelector('.photo-lightbox-image');const m=new DOMMatrixReadOnly(getComputedStyle(image).transform);return m.a>1&&(Math.abs(m.e)>1||Math.abs(m.f)>1);})()`);
+  if (!moved) throw new Error('Zoomed photo did not pan');
+}
+
+/**
+ * Validates modal-like progress overlays independently of the ordinary modal stack.
+ * @param {!Object} scenario Captured state.
+ * @return {Promise<void>} Completed interaction check.
+ */
+async function checkExtendedOverlay(scenario) {
+  if (scenario.name.startsWith('operation-')) {
+    await key('Escape', 'Escape', 27);
+    if (!await evaluate(`Boolean(document.querySelector('dialog.operation-statuses:modal'))`)) throw new Error('In-flight operation was dismissible');
+    interactionChecks.push(`${scenario.name}: native progress modal remains open on Escape`);
+  } else if (scenario.name === 'warehouse-3d-fullscreen') {
+    await key('Escape', 'Escape', 27);
+    await until(`!document.documentElement.classList.contains('warehouse-fullscreen-active')`, 'closed fullscreen');
+  }
+}
+
 try {
   mkdirSync(ARTIFACTS, {recursive: true});
   if (update) mkdirSync(BASELINES, {recursive: true});
+  if (selectedNames.some(name => !plannedScenarios().some(scenario => scenario.name === name))) throw new Error('Unknown focused scenario name');
   await boot();
   if (capture) {
     rmSync(CAPTURES, {recursive: true, force: true});
@@ -1086,7 +1211,16 @@ try {
     }, null, 2) + '\n');
   }
   let fixture = {};
+  let extended = false;
   let sessions;
+  if (plannedScenarios().some(scenario => scenario.baseFeature?.startsWith('quick-capture'))) {
+    for (const [feature, suffix] of [['quick-capture', ''], ['quick-capture-header', '/status']]) {
+      if (!await supportsCapture(server.base, suffix)) {
+        if (!comparisonBase) throw new Error(`Missing candidate API: ${feature}`);
+        unavailableBaseFeatures.push(feature);
+      }
+    }
+  }
   let debugServerStarted = false;
   for (const scenario of plannedScenarios()) {
     if (scenario.debug && !debugServerStarted) {
@@ -1094,10 +1228,25 @@ try {
       debugServerStarted = true;
     }
     const {name, ready, actions} = scenario;
-    if (name === 'bottling-partial' || (tableOnly && !fixture.fullId)) {
+    if (name === 'bottling-partial' || (focused && !scenario.debug && !scenario.extended && !fixture.fullId && name !== 'collection-empty')) {
       fixture = await seedFixtures();
       await seedCollectionFilters();
       await seedAdditionalFixtures(fixture);
+    }
+    if (scenario.extended && !extended) {
+      // Extended scenarios have an independent, anonymous store. Existing
+      // authenticated captures retain their original data and background.
+      sessionCookie = '';
+      await closeCaptureTarget();
+      await server.stop();
+      process.env.BACKUP_CONTROL_DIR = path.join(scratch, 'extended-backup-control');
+      process.env.BACKUP_TARGET_ROOT = path.join(scratch, 'extended-backup-targets');
+      server = await startTestServer();
+      fixture = await seedFixtures();
+      await seedCollectionFilters();
+      await seedAdditionalFixtures(fixture);
+      Object.assign(fixture, await seedExtendedFixtures(server, scratch));
+      extended = true;
     }
     if (scenario.session && !sessions) {
       sessions = await seedAuthSessions();
@@ -1117,7 +1266,7 @@ try {
     const modalScenario = name.startsWith('modal-');
     const menuScenario = name.startsWith('menu-');
     try {
-      await render(route, ready, actions, name);
+      await render(route, ready, actions, scenario, fixture);
       if (name === 'modal-flight-expanded') await expandFlightPlanner();
     } catch (error) {
       problems.push(`${name}: ${error.message}`);
@@ -1138,19 +1287,22 @@ try {
           }
         let captureHeight = HEIGHT;
         if (modalScenario) captureHeight = await fitModal(width);
+        if (scenario.panPhoto) await panPhoto();
         if (menuScenario) {
             await evaluate(`(${visibleElement(ready)}).scrollIntoView({block:'nearest',inline:'nearest'})`);
             await settleCapture();
           }
         await settleCaptureImages();
         if (tableScenarios.includes(name)) await checkCollectionTablePhotos();
-        const fullPage = !modalScenario && !menuScenario ? await fullPageGeometry(width) : null;
+        const fullPage = !modalScenario && !menuScenario && !scenario.overlay ? await fullPageGeometry(width) : null;
         if (fullPage) captureHeight = fullPage.captureHeight;
         const currentGeometry = JSON.parse(await evaluate(geometryExpression()));
         if (fullPage) Object.assign(currentGeometry, fullPage);
         if (modalScenario) currentGeometry.captureHeight = captureHeight;
-        if (menuScenario) currentGeometry.captureHeight = HEIGHT;
+        if (menuScenario || scenario.overlay) currentGeometry.captureHeight = HEIGHT;
         const backdrop = name === 'modal-flight-expanded' ? await expandedBackdrop() : null;
+        const svgEvidence = capture ? fingerprintSVGRegions(await evaluate(svgEvidenceExpression(
+          [server.base, captureOrigin], width, captureHeight)), svgAssets) : undefined;
         const image = Buffer.from(
             (await command('Page.captureScreenshot', {
               format: 'png', captureBeyondViewport: Boolean(fullPage),
@@ -1180,7 +1332,7 @@ try {
         const referenceGeometry = path.join(BASELINES, `${id}.json`);
         if (capture) {
             writeFileSync(path.join(CAPTURES, `${id}.png`), image);
-            writeFileSync(path.join(CAPTURES, `${id}.json`), JSON.stringify(currentGeometry) + '\n');
+            writeFileSync(path.join(CAPTURES, `${id}.json`), JSON.stringify({...currentGeometry, svgEvidence}) + '\n');
             if (!Number.isFinite(currentGeometry.overflow) || currentGeometry.overflow > 1) {
               problems.push(`${id}: horizontal overflow`);
             }
@@ -1230,7 +1382,7 @@ try {
       }
     }
     if (modalScenario) await command('Emulation.setDeviceMetricsOverride', {width: 1440, height: HEIGHT, deviceScaleFactor: 1, mobile: false});
-    try {await checkModalInteractions(scenario);} catch (error) {
+    try {await checkModalInteractions(scenario); await checkExtendedOverlay(scenario);} catch (error) {
       problems.push(`${name} interaction: ${error.message}`); console.error('FAIL', name, error.message);
     }
     console.log(`${name}: ${results.filter(r => r.id.startsWith(`${name}__`) && r.status !== 'failed').length} geometry checks passed`);
@@ -1251,6 +1403,12 @@ try {
     mode: capture ? 'capture' : update ? 'explicit-baseline-update' : 'geometry-gate',
     pixelMode: capture ? 'not-compared' : pixels,
     browser: browserVersion,
+    rendering: {
+      rasterFlags: capture ? captureRasterFlags : [],
+      architecture: arch(),
+      platform: platform(),
+      cpu: cpus()[0]?.model || 'unknown',
+    },
     baselineBrowser: capture ? null :
       existsSync(path.join(BASELINES, 'manifest.json')) ?
         JSON.parse(readFileSync(path.join(BASELINES, 'manifest.json'), 'utf8')).browser : 'unknown',
@@ -1262,6 +1420,7 @@ try {
     unavailableBaseFeatures,
     themes,
     interactionChecks,
+    interceptionStats,
     total: results.length,
     passed: results.filter(r => r.status !== 'failed').length,
     pixelDifferences: results.filter(r => r.pixelChanged).length,

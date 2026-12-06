@@ -28,3 +28,5 @@ Das Lager ist ein **eigenes Datenmodell** (`warehouse.json`, Schema 1); es refer
 - Tests: `tests/integration/warehouse.test.js`, `tests/browser/warehouse.test.js` und zugehörige Unit-Tests. Reale WebGL- und Mobilgeräte bleiben als eigene Hardwareprüfung notwendig.
 
 Weitere Schnittstellen: [API](API.md#lager-api), [Datensicherung](DOCKER_BACKUP.md).
+
+Mathematische Herleitung, Modellannahmen und Rechenbeispiel: [Technical Paper TP-001 – Flaschenmaßschätzung (PDF)](papers/WCM-TP-001-Flaschenmasse.pdf).

@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {MAIN_PAGES} from '../../public/js/navigation/pages.js';
+import {parseRoute} from '../../public/js/navigation/routes.js';
 import {scenarios, captureMatrix, captureIds, expectsGuardedDismissal} from '../../scripts/visual-scenarios.js';
 
 test('visual catalog has unique screenshot IDs and bounded capture matrices', () => {
@@ -63,12 +65,61 @@ test('all debug panels have both themes and only an independently absent base fe
 
 test('dirty visual scenarios require explicit discard on the candidate and guarded base', () => {
   const dirty = scenarios.filter(scenario => scenario.guardedDismissal).map(scenario => scenario.name);
-  assert.deepEqual(dirty, ['modal-extension-preview', 'modal-flight-expanded', 'modal-flight-help']);
+  assert.deepEqual(dirty, ['modal-extension-preview', 'modal-flight-expanded', 'modal-flight-help',
+    'modal-flight-proposal', 'modal-flight-no-candidates', 'modal-flight-filtered', 'modal-flight-similar',
+    'modal-photo-original', 'modal-backup-cloud', 'modal-warehouse-door-ranges', 'modal-import-while-editor',
+    'modal-unsaved-changes', 'modal-edit-conflict']);
   for (const scenario of scenarios) {
     const expected = dirty.includes(scenario.name);
     assert.equal(expectsGuardedDismissal(scenario, false, true), expected, scenario.name);
     assert.equal(expectsGuardedDismissal(scenario, false, false), expected, scenario.name);
     assert.equal(expectsGuardedDismissal(scenario, true, true), expected, scenario.name);
     assert.equal(expectsGuardedDismissal(scenario, true, false), false, scenario.name);
+  }
+});
+
+
+// A new navigation destination cannot be silently omitted from the visual suite.
+// Route parsing uses the application's own router, not a second list of pages.
+test('each main navigation destination has a candidate full-page capture', () => {
+  const covered = new Set(scenarios.filter(scenario => scenario.side !== 'base' && !scenario.overlay && !/^(modal|menu|auth)-/.test(scenario.name) && !scenario.session && scenario.name !== 'connection-failed').map(scenario => parseRoute(new URL(scenario.route.replace(/\{\w+\}/g, 'visual-id'), 'https://visual.test').search).page));
+  for (const page of MAIN_PAGES) assert.ok(covered.has(page.id), `Missing full-page visual scenario: ${page.id}`);
+});
+
+// These are distinct presentation contracts, not combinatorial variations of
+// labels or values. When adding a comparable state, extend this contract.
+const extendedCoverage = {
+  pairing: ['quick-capture-laptop-setup', 'quick-capture-phone-setup', 'quick-capture-phone-code', 'quick-capture-pairing-qr', 'quick-capture-pairing-code', 'quick-capture-paired', 'quick-capture-offline', 'quick-capture-phone-waiting', 'quick-capture-phone-active', 'quick-capture-phone-settings', 'quick-capture-phone-upload-failed', 'modal-capture-retry', 'modal-capture-discard', 'modal-capture-finish-empty', 'modal-capture-disconnect', 'modal-capture-end', 'modal-capture-scanner', 'modal-capture-scanner-camera', 'capture-header-online', 'capture-header-offline', 'capture-header-waiting', 'capture-header-long-name', 'capture-header-receiver'],
+  flights: ['modal-flight-proposal', 'modal-flight-no-candidates', 'modal-flight-filtered', 'modal-flight-similar', 'tasting-flight-in-progress', 'tasting-flight-completed', 'tasting-flight-unavailable'],
+  photos: ['bottling-multiple-photos-bottles', 'modal-photo-multiple', 'modal-photo-zoom-pan', 'modal-photo-mask', 'modal-photo-original', 'operation-photo-upload'],
+  backup: ['settings-backup-history', 'settings-backup-password', 'modal-backup-cloud', 'modal-backup-unlock-archive', 'modal-backup-preview', 'operation-backup-restore-upload', 'operation-backup-restore-apply', 'modal-backup-cleanup-pending'],
+  warehouse: ['warehouse-mixed-2d', 'warehouse-mixed-3d', 'warehouse-mixed-shelves', 'warehouse-3d-fullscreen', 'modal-warehouse-door-ranges', 'modal-warehouse-room-occupied', 'modal-warehouse-bulk-delete', 'warehouse-empty'],
+  common: ['modal-scan-camera', 'modal-import-while-editor', 'modal-unsaved-changes', 'modal-edit-conflict', 'collection-filter-no-results', 'collection-pagination', 'toast-error', 'toast-follow-up'],
+};
+
+test('distinct extended UI contracts are present on the candidate and explicitly classified', () => {
+  const catalog = new Map(scenarios.filter(scenario => scenario.extended).map(scenario => [scenario.name, scenario]));
+  for (const [group, names] of Object.entries(extendedCoverage)) {
+    for (const name of names) {
+      const scenario = catalog.get(name);
+      assert.ok(scenario, `${group}: ${name}`);
+      assert.notEqual(scenario.side, 'base', name);
+      assert.ok(scenario.ready, name);
+      if (name.startsWith('operation-') || name.startsWith('toast-') || name.startsWith('capture-header-') || name === 'warehouse-3d-fullscreen') assert.equal(scenario.overlay, true, name);
+    }
+  }
+  assert.deepEqual(new Set(catalog.keys()), new Set(Object.values(extendedCoverage).flat()));
+  for (const name of ['capture-header-online', 'capture-header-long-name']) assert.equal(captureMatrix(catalog.get(name)).length, 10);
+  assert.equal(catalog.get('modal-scan-camera').camera, true);
+  assert.equal(catalog.get('modal-capture-scanner-camera').camera, true);
+});
+
+test('absent pairing capabilities exclude only associated base captures, never candidate captures', () => {
+  for (const feature of ['quick-capture', 'quick-capture-header']) {
+    const expected = scenarios.filter(scenario => scenario.baseFeature === feature).flatMap(scenario => captureMatrix(scenario).map(([width, theme]) => `${scenario.name}__${width}__${theme}`));
+    const base = captureIds(true);
+    assert.ok(expected.length > 0);
+    assert.deepEqual(base.filter(id => !captureIds(true, [feature]).includes(id)), expected);
+    assert.deepEqual(captureIds(false, [feature]), captureIds(false));
   }
 });

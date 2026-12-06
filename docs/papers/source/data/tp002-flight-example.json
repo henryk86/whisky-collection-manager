@@ -1,0 +1,372 @@
+{
+  "description": "Synthetic example based on tests/unit/flight-planner-strategies.test.js",
+  "collection": {
+    "bottlings": [
+      {
+        "id": "untasted",
+        "name": "untasted",
+        "abv": 46,
+        "distilleryIds": [
+          "dist-untasted"
+        ],
+        "bottles": [
+          {
+            "id": "p-untasted",
+            "status": "open",
+            "volumeType": "standard"
+          }
+        ],
+        "tastings": []
+      },
+      {
+        "id": "smoke1",
+        "name": "smoke1",
+        "abv": 46,
+        "distilleryIds": [
+          "dist-smoke1"
+        ],
+        "bottles": [
+          {
+            "id": "p-smoke1",
+            "status": "open",
+            "volumeType": "standard"
+          }
+        ],
+        "tastings": [
+          {
+            "id": "t-smoke1",
+            "tastedOn": "2026-08-01",
+            "flavorProfile": {
+              "woody": 0,
+              "smoky": 9,
+              "cereal": 0,
+              "peaty": 8,
+              "fruity": 0,
+              "floral": 0,
+              "medicinal": 0,
+              "winey": 0,
+              "feinty": 0,
+              "sulphury": 0
+            }
+          }
+        ]
+      },
+      {
+        "id": "smoke2",
+        "name": "smoke2",
+        "abv": 46,
+        "distilleryIds": [
+          "dist-smoke2"
+        ],
+        "bottles": [
+          {
+            "id": "p-smoke2",
+            "status": "open",
+            "volumeType": "standard"
+          }
+        ],
+        "tastings": [
+          {
+            "id": "t-smoke2",
+            "tastedOn": "2026-08-01",
+            "flavorProfile": {
+              "woody": 0,
+              "smoky": 8,
+              "cereal": 0,
+              "peaty": 8,
+              "fruity": 0,
+              "floral": 0,
+              "medicinal": 0,
+              "winey": 0,
+              "feinty": 0,
+              "sulphury": 0
+            }
+          }
+        ]
+      },
+      {
+        "id": "smoke3",
+        "name": "smoke3",
+        "abv": 46,
+        "distilleryIds": [
+          "dist-smoke3"
+        ],
+        "bottles": [
+          {
+            "id": "p-smoke3",
+            "status": "open",
+            "volumeType": "standard"
+          }
+        ],
+        "tastings": [
+          {
+            "id": "t-smoke3",
+            "tastedOn": "2026-08-01",
+            "flavorProfile": {
+              "woody": 0,
+              "smoky": 9,
+              "cereal": 0,
+              "peaty": 9,
+              "fruity": 0,
+              "floral": 0,
+              "medicinal": 0,
+              "winey": 0,
+              "feinty": 0,
+              "sulphury": 0
+            }
+          }
+        ]
+      },
+      {
+        "id": "fruit1",
+        "name": "fruit1",
+        "abv": 46,
+        "distilleryIds": [
+          "dist-fruit1"
+        ],
+        "bottles": [
+          {
+            "id": "p-fruit1",
+            "status": "open",
+            "volumeType": "standard"
+          }
+        ],
+        "tastings": [
+          {
+            "id": "t-fruit1",
+            "tastedOn": "2026-08-01",
+            "flavorProfile": {
+              "woody": 0,
+              "smoky": 0,
+              "cereal": 0,
+              "peaty": 0,
+              "fruity": 9,
+              "floral": 7,
+              "medicinal": 0,
+              "winey": 0,
+              "feinty": 0,
+              "sulphury": 0
+            }
+          }
+        ]
+      },
+      {
+        "id": "fruit2",
+        "name": "fruit2",
+        "abv": 46,
+        "distilleryIds": [
+          "dist-fruit2"
+        ],
+        "bottles": [
+          {
+            "id": "p-fruit2",
+            "status": "open",
+            "volumeType": "standard"
+          }
+        ],
+        "tastings": [
+          {
+            "id": "t-fruit2",
+            "tastedOn": "2026-08-01",
+            "flavorProfile": {
+              "woody": 0,
+              "smoky": 0,
+              "cereal": 0,
+              "peaty": 0,
+              "fruity": 8,
+              "floral": 8,
+              "medicinal": 0,
+              "winey": 0,
+              "feinty": 0,
+              "sulphury": 0
+            }
+          }
+        ]
+      },
+      {
+        "id": "malt",
+        "name": "malt",
+        "abv": 46,
+        "distilleryIds": [
+          "dist-malt"
+        ],
+        "bottles": [
+          {
+            "id": "p-malt",
+            "status": "open",
+            "volumeType": "standard"
+          }
+        ],
+        "tastings": [
+          {
+            "id": "t-malt",
+            "tastedOn": "2026-08-01",
+            "flavorProfile": {
+              "woody": 8,
+              "smoky": 0,
+              "cereal": 7,
+              "peaty": 0,
+              "fruity": 0,
+              "floral": 0,
+              "medicinal": 0,
+              "winey": 0,
+              "feinty": 0,
+              "sulphury": 0
+            }
+          }
+        ]
+      },
+      {
+        "id": "wine",
+        "name": "wine",
+        "abv": 46,
+        "distilleryIds": [
+          "dist-wine"
+        ],
+        "bottles": [
+          {
+            "id": "p-wine",
+            "status": "open",
+            "volumeType": "standard"
+          }
+        ],
+        "tastings": [
+          {
+            "id": "t-wine",
+            "tastedOn": "2026-08-01",
+            "flavorProfile": {
+              "woody": 0,
+              "smoky": 0,
+              "cereal": 0,
+              "peaty": 0,
+              "fruity": 0,
+              "floral": 0,
+              "medicinal": 0,
+              "winey": 9,
+              "feinty": 0,
+              "sulphury": 0
+            }
+          }
+        ]
+      },
+      {
+        "id": "other",
+        "name": "other",
+        "abv": 46,
+        "distilleryIds": [
+          "dist-other"
+        ],
+        "bottles": [
+          {
+            "id": "p-other",
+            "status": "open",
+            "volumeType": "standard"
+          }
+        ],
+        "tastings": [
+          {
+            "id": "t-other",
+            "tastedOn": "2026-08-01",
+            "flavorProfile": {
+              "woody": 0,
+              "smoky": 0,
+              "cereal": 0,
+              "peaty": 0,
+              "fruity": 0,
+              "floral": 0,
+              "medicinal": 0,
+              "winey": 0,
+              "feinty": 0,
+              "sulphury": 8
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "options": {
+    "count": 3,
+    "availability": "open",
+    "bottlingIds": null,
+    "focus": "any",
+    "preferUnfamiliar": true,
+    "today": 1795392000000,
+    "caskMode": "auto",
+    "caskFilters": {},
+    "caskPhase": "any",
+    "ageMode": "auto",
+    "ageMin": null,
+    "ageMax": null,
+    "strictMatches": false
+  },
+  "expected": {
+    "balanced": [
+      {
+        "bottlingId": "wine",
+        "bottleId": "p-wine",
+        "reason": "intensity"
+      },
+      {
+        "bottlingId": "malt",
+        "bottleId": "p-malt",
+        "reason": "intensity"
+      },
+      {
+        "bottlingId": "fruit1",
+        "bottleId": "p-fruit1",
+        "reason": "intensity"
+      }
+    ],
+    "similar": [
+      {
+        "bottlingId": "smoke2",
+        "bottleId": "p-smoke2",
+        "reason": "similar"
+      },
+      {
+        "bottlingId": "smoke1",
+        "bottleId": "p-smoke1",
+        "reason": "similar"
+      },
+      {
+        "bottlingId": "smoke3",
+        "bottleId": "p-smoke3",
+        "reason": "similar"
+      }
+    ],
+    "contrast": [
+      {
+        "bottlingId": "malt",
+        "bottleId": "p-malt",
+        "reason": "contrast"
+      },
+      {
+        "bottlingId": "fruit1",
+        "bottleId": "p-fruit1",
+        "reason": "contrast"
+      },
+      {
+        "bottlingId": "smoke2",
+        "bottleId": "p-smoke2",
+        "reason": "contrast"
+      }
+    ],
+    "discover": [
+      {
+        "bottlingId": "untasted",
+        "bottleId": "p-untasted",
+        "reason": "noProfile"
+      },
+      {
+        "bottlingId": "other",
+        "bottleId": "p-other",
+        "reason": "intensity"
+      },
+      {
+        "bottlingId": "malt",
+        "bottleId": "p-malt",
+        "reason": "intensity"
+      }
+    ]
+  }
+}

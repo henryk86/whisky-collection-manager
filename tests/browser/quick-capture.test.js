@@ -22,6 +22,7 @@ test('browser: QR pairing opens the phone capture view with the exact bottle and
     await page.waitForFunction(() => document.querySelector('.quick-capture-qr')?.naturalWidth > 0);
     const decoded = await qr.evaluate(async image => {
       const {resourceUrl} = await import(new URL('js/ui/resource-url.js', document.querySelector('script[type="module"][src]').src).href);
+      const {scanPairingImage} = await import(resourceUrl('/js/features/scanner/pairing-image.js'));
       await new Promise((resolve, reject) => {
         const script = document.createElement('script');
         script.src = resourceUrl('/vendor/html5-qrcode.min.js');
@@ -32,11 +33,11 @@ test('browser: QR pairing opens the phone capture view with the exact bottle and
       const target = document.createElement('div');
       target.id = 'test-qr-decoder';
       document.body.append(target);
-      const scanner = new window.Html5Qrcode(target.id, {formatsToSupport: [window.Html5QrcodeSupportedFormats.QR_CODE]});
+      const scanner = new window.Html5Qrcode(target.id, {formatsToSupport: [window.Html5QrcodeSupportedFormats.QR_CODE], useBarCodeDetectorIfSupported: false});
       try {
         const bytes = Uint8Array.from(atob(image.src.split(',')[1]), char => char.charCodeAt(0));
         const file = new File([bytes], 'pairing.png', {type: 'image/png'});
-        return await scanner.scanFile(file, false);
+        return await scanPairingImage(scanner, file, false);
       } finally {scanner.clear(); target.remove();}
     });
     const link = new URL(decoded);
@@ -105,5 +106,72 @@ test('browser: QR pairing opens the phone capture view with the exact bottle and
     await phone.page.locator('[data-act="quick-capture-end"]').waitFor();
     await page.locator('.quick-capture-device-status').waitFor();
     await page.locator('.quick-capture-device-status').getByText('Mein iPhone', {exact: true}).waitFor();
+  });
+});
+
+test('browser: pairing QR images remain decodable across payloads and rotated fallback', async () => {
+  await session(async ({page, open}) => {
+    await open({query: '?view=quick-capture'});
+    const results = await page.evaluate(async () => {
+      const {resourceUrl} = await import(new URL('js/ui/resource-url.js', document.querySelector('script[type="module"][src]').src).href);
+      const {scanPairingImage} = await import(resourceUrl('/js/features/scanner/pairing-image.js'));
+      const {captureQrImage, capturePairingUrl} = await import(resourceUrl('/js/features/quick-capture-qr.js'));
+      await new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = resourceUrl('/vendor/html5-qrcode.min.js');
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.append(script);
+      });
+      const target = document.createElement('div');
+      target.id = 'test-qr-decoder-corpus';
+      document.body.append(target);
+      const scanner = new window.Html5Qrcode(target.id, {formatsToSupport: [window.Html5QrcodeSupportedFormats.QR_CODE], useBarCodeDetectorIfSupported: false});
+      const urls = [
+        capturePairingUrl('7780b304026c8b7e', 'http://127.0.0.1:36701/'),
+        capturePairingUrl('c3f60f80263117c3', 'http://127.0.0.1:36701/'),
+        capturePairingUrl('7009a85c5e266bde', 'http://127.0.0.1:36701/'),
+        capturePairingUrl('abcdef0123456789', 'https://whisky.example:3543/'),
+        capturePairingUrl('0123456789abcdef', 'https://[2001:db8::1]:3543/'),
+        capturePairingUrl('ffffffffffffffff', 'https://whisky.collection.example.org/'),
+      ];
+      const decoded = [];
+      let fallbackCalls = 0;
+      let failedCalls = 0;
+      let rejected = false;
+      try {
+        for (const url of urls) {
+          const bytes = Uint8Array.from(atob(captureQrImage(url).split(',')[1]), char => char.charCodeAt(0));
+          const file = new File([bytes], 'pairing.png', {type: 'image/png'});
+          decoded.push(await scanPairingImage(scanner, file, false));
+          if (url === urls[0]) {
+            // Exercise the alternate image path with the real decoder after a
+            // deliberate first-pass miss. The final result must be decoded from
+            // the transformed image, never obtained from the expected URL.
+            const firstMiss = {scanFile: async (image, showImage) => {
+              fallbackCalls++;
+              if (fallbackCalls === 1) throw Error('No MultiFormat Readers were able to detect the code.');
+              if (image === file) throw Error('Fallback did not transform the image');
+              return scanner.scanFile(image, showImage);
+            }};
+            decoded.push(await scanPairingImage(firstMiss, file, false));
+            // A decoder that never finds a symbol must not turn a failure into success.
+            try {
+              await scanPairingImage({scanFile: async () => {
+                failedCalls++;
+                throw Error('No MultiFormat Readers were able to detect the code.');
+              }}, file, false);
+            }
+            catch (error) {rejected = error.message === 'No MultiFormat Readers were able to detect the code.';}
+          }
+        }
+      }
+      finally {scanner.clear(); target.remove();}
+      return {decoded, expected: [urls[0], ...urls], fallbackCalls, failedCalls, rejected};
+    });
+    assert.deepEqual(results.decoded, results.expected);
+    assert.ok(results.fallbackCalls >= 2 && results.fallbackCalls <= 4);
+    assert.equal(results.failedCalls, 4);
+    assert.equal(results.rejected, true);
   });
 });

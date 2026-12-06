@@ -219,7 +219,11 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
       save: actionToolbar(actionButton({label: t('quickCapture.saveDeviceName'), action: 'quick-capture-save-device', disabled: busy || Boolean(uploadTask || uploads.length || failures.length)})),
     })}), actionToolbar(actionButton({label: t('quickCapture.disconnect'), action: 'quick-capture-end', disabled: busy || Boolean(uploadTask || uploads.length || failures.length || processing)})));
     shell(renderTemplate('page', {
-      heading: pageHeader({title: t('quickCapture.title'), period: false}),
+      heading: pageHeader({
+        title: t('quickCapture.title'),
+        eyebrow: t('quickCapture.eyebrow'),
+        intro: t('quickCapture.intro'),
+      }),
       body: composeMarkup(message ? panel({content: renderTemplate('notice', {message})}) : '', body),
     }));
   }

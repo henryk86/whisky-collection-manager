@@ -6,7 +6,9 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {scenarios} from './visual-scenarios.js';
 import {comparePNG, decodePNG} from './visual-png.js';
+import {isSVGRoundingNoise, validSVGRegions} from './visual-svg.js';
 
 /**
  * Load a complete capture set, rejecting missing or unexpected images.
@@ -24,11 +26,13 @@ export function loadCaptures(directory) {
       throw new Error(`Invalid or duplicate screenshot ID: ${id}`);
     }
     const image = readFileSync(path.join(directory, `${id}.png`));
-    const geometry = JSON.parse(readFileSync(path.join(directory, `${id}.json`), 'utf8'));
+    const {svgEvidence, ...geometry} = JSON.parse(readFileSync(path.join(directory, `${id}.json`), 'utf8'));
+    if (svgEvidence !== undefined && !validSVGRegions(svgEvidence)) throw new Error(`Invalid SVG evidence: ${id}`);
     const decoded = decodePNG(image);
     const modal = id.startsWith('modal-');
     const menu = id.startsWith('menu-');
-    const fullPage = !modal && !menu;
+    const overlay = scenarios.find(scenario => scenario.name === id.split('__')[0])?.overlay;
+    const fullPage = !modal && !menu && !overlay;
     const expectedHeight = fullPage || id.startsWith('modal-flight-expanded__') ? geometry.captureHeight : modal ? (geometry.captureHeight ?? 1100) : 1100;
     if ((fullPage && (!Number.isInteger(geometry.documentHeight) ||
       geometry.documentHeight < 1 || geometry.documentHeight > 20000 ||
@@ -41,7 +45,7 @@ export function loadCaptures(directory) {
       !Number.isFinite(geometry.overflow)) {
       throw new Error(`Invalid capture dimensions or geometry: ${id}`);
     }
-    entries.set(id, {image, geometry});
+    entries.set(id, {image, geometry, svgEvidence});
   }
   if (readdirSync(directory).filter(n => n.endsWith('.png')).length !== entries.size) throw new Error('Unexpected captures');
   if (report.expectedIds && (new Set(report.expectedIds).size !== report.expectedIds.length || entries.size !== report.expectedIds.length || report.expectedIds.some(id => !entries.has(id)))) throw new Error('Incomplete planned capture set');
@@ -95,6 +99,11 @@ export function compareCaptures(before, after, output, ignored = []) {
       throw new Error(`Incompatible capture environment: ${key}`);
     }
   }
+  for (const key of ['rasterFlags', 'architecture', 'platform']) {
+    if (JSON.stringify(before.report.rendering?.[key]) !== JSON.stringify(after.report.rendering?.[key])) {
+      throw new Error(`Incompatible capture environment: rendering ${key}`);
+    }
+  }
   mkdirSync(output, {recursive: true});
   const ids = [...new Set([...before.entries.keys(), ...after.entries.keys()])].sort();
   const changes = [];
@@ -121,9 +130,12 @@ export function compareCaptures(before, after, output, ignored = []) {
     const record = {
       id, kind, digest, geometryChanged,
       percent: difference?.percent ?? null,
+      rgbDelta: difference?.rgbDelta ?? null,
     };
     if (difference && !geometryChanged && isRenderingNoise(difference)) {
       ignored.push({...record, kind: 'rendering-noise'});
+    } else if (difference && !geometryChanged && isSVGRoundingNoise(a.image, b.image, a.svgEvidence, b.svgEvidence)) {
+      ignored.push({...record, kind: 'svg-rounding-noise'});
     } else {
       changes.push(record);
     }
@@ -138,13 +150,16 @@ export function compareCaptures(before, after, output, ignored = []) {
  * @param {!Array<!Object>} ignored Tolerated rendering noise.
  */
 function htmlReport(changes, output, ignored) {
-  const rows = [...changes, ...ignored].map(({id, kind, percent, geometryChanged}) => {
+  const rows = [...changes, ...ignored].map(({id, kind, percent, geometryChanged, rgbDelta}) => {
     const images = ['before', 'after', 'diff'].map(label => {
       if ((kind === 'new' && label !== 'after') || (kind === 'removed' && label !== 'before')) return '<div></div>';
       return `<div>${label}<br><a href="${id}-${label}.png">` + `<img src="${id}-${label}.png" loading="lazy"></a></div>`;
     }).join('');
     const geometry = geometryChanged ? `<p><a href="${id}-geometry.json">Geometry changed (JSON)</a></p>` : '';
-    return `<section><h2>${id} (${kind}, ${percent ?? '-'}%)</h2>` + `${geometry}<article>${images}</article></section>`;
+    const color = rgbDelta ? `<p>Exact RGB differences: maximum ${rgbDelta.maximum}/255 per channel; ` +
+      `${rgbDelta.one} pixel(s) at 1, ${rgbDelta.two} at 2, ${rgbDelta.aboveTwo} above 2; ` +
+      `${rgbDelta.outsideImage} outside the shared image area.</p>` : '';
+    return `<section><h2>${id} (${kind}, ${percent ?? '-'}%)</h2>` + `${geometry}${color}<article>${images}</article></section>`;
   }).join('');
   const style = 'body{font:16px sans-serif;margin:24px}article{display:grid;' +
     'grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start;max-height:80vh;overflow:auto}' +

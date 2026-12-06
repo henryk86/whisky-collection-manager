@@ -9,46 +9,62 @@ npm run test:visual:strict  # optionaler Vergleich mit historischen Baselines
 npm run visual:update       # nur lokal, für den optionalen historischen Vergleich
 ```
 
-Der gemeinsame Katalog `scripts/visual-scenarios.js` definiert 109 unterschiedliche
-UI-Zustände und 304 gezielt gewählte Aufnahmen je Vergleichsseite. Früher wurden
+Der gemeinsame Katalog `scripts/visual-scenarios.js` definiert 169 unterschiedliche
+UI-Zustände und 478 gezielt gewählte Aufnahmen je Vergleichsseite. Früher wurden
 23 Zustände in 194 weitgehend kartesisch kombinierten Aufnahmen abgedeckt.
 Die neue Matrix vermeidet eine pauschale Wiederholung desselben Zustands:
 
 | Matrix | Zustände | Aufnahmen pro Zustand |
 | --- | ---: | ---: |
-| Primär: 390 und 1440 px, beide Themes | 35 | 4 |
-| Sekundär: 390 px dunkel, 1440 px hell | 72 | 2 |
-| Responsive Filter: 320/390/768/1024/1440 px, beide Themes | 2 | 10 |
+| Primär: 390 und 1440 px, beide Themes | 54 | 4 |
+| Sekundär: 390 px dunkel, 1440 px hell | 111 | 2 |
+| Responsive Filter und Kopplungsheader: 320/390/768/1024/1440 px, beide Themes | 4 | 10 |
 
 Der Katalog trennt funktional unterschiedliche Zustände von bloßen Varianten
 von Datenwerten. Er umfasst folgende Gruppen:
 
 | Gruppe | Abdeckung |
 | --- | --- |
-| Sammlung | Leerzustand, Karten und Tabelle für Abfüllungen und Flaschen, Filterzustände, Abfüllungsdetails einschließlich langer Namen, Fotos, Inventarnummern, Tags und Whiskybase-Link |
+| Sammlung | Leerzustand, leeres Filterergebnis, zweite Ergebnisseite, Abfüllung mit mehreren Flaschen und Fotos, Karten und Tabelle für Abfüllungen und Flaschen, Filterzustände, Abfüllungsdetails einschließlich langer Namen, Fotos, Inventarnummern, Tags und Whiskybase-Link |
 | Navigation und Menüs | Navigationsdrawer ohne Anmeldung, als Administrator und als Nutzer; gespeicherte Ansichten, Spaltenauswahl, Abfüllungs-/Flaschenaktionen, Verkostungswahl, Flight-Auswahl und unzugeordnete Flaschen |
 | Analyse | Übersicht sowie Inventar, Herkunft, Profil, Finanzen, Zeitverlauf, Qualität und Versicherung |
-| Einstellungen | Allgemein, Destillerien (mit Suchfilter), Tags, Datentransfer, Backups gesperrt/entsperrt, Nutzerverwaltung |
-| Lager und Landkarte | Raumübersicht mit 3D-Vorschauen, Raumplan 2D/3D, Regale, Flaschensuche, Kartenausschnitte und Abfüllungsvorschau |
-| Verkostung | Gesamt- und Abfüllungsliste, Anzeige und Bearbeitung interner/externer Verkostungen, Flight geplant/erfasst sowie Metadatenbearbeitung |
+| Einstellungen | Allgemein, Destillerien (mit Suchfilter), Tags, Datentransfer, Backups gesperrt/entsperrt, Archivliste und Jobverlauf einschließlich Fehler/Worker offline, Passwortwechsel, Nutzerverwaltung |
+| Lager und Landkarte | Raumübersicht mit 3D-Vorschauen, Raumplan 2D/3D und Vollbild, gemischte Schrankfronten/Schubladen, Regale, leeres Lager, Flaschensuche, Kartenausschnitte und Abfüllungsvorschau |
+| Verkostung | Gesamt- und Abfüllungsliste, Anzeige und Bearbeitung interner/externer Verkostungen, Flight geplant/in Durchführung/abgeschlossen/nicht verfügbare Flasche, Vorschlag/keine Kandidaten/gefilterter Bestand/Ähnlichkeitsfokus sowie Metadatenbearbeitung |
+| Schnellerfassung | Laptop- und Smartphone-Einrichtung, QR und manueller Code, gekoppelt/unerreichbar/wartend, Warteschlange, aktive Fotoerfassung und Geräteoptionen, Uploadfehler, Bestätigungen, Scanner; globaler Header in allen drei Zuständen, lange Gerätenamen, Gegenstelle Laptop |
+| Gemeinsame Zustände | Fotoeditor mit Freistellung und Maske, Mehrbild-Lightbox mit Zoom und Verschiebung, Upload-/Restore-Fortschritt, Toasts, ungespeicherte Eingaben, Feldkonflikt, Import bei geöffnetem Editor |
 | Lokale Debug Toolbar | Kompakte Leiste, alle fünf Detailpanels, minimierter Zustand; separater lokaler Opt-in-Server und feste synthetische Messwerte |
 | Authentifizierung und Hilfe | Login, erzwungener und freiwilliger Passwortwechsel, Verbindungsfehler, Hilfe; zusätzliche englische Stichproben |
-| Dialoge | Abfüllung/Flasche anlegen und bearbeiten, Bestätigung, Tag-Verwaltung, Ansichten speichern/umbenennen, Scanner ohne Kamera, Foto-/Dokumentvorschau, Fotoeditor, Destillerie, Flight-Planer inklusive erweiterten Optionen und verschachtelter Hilfe, Flight anlegen, Raum/Möbel/Fächer, Lagerzuordnung/-transfer/-vorschau und Möbelfoto, externe Verkostung zuordnen, externer Import einschließlich Vorschau und Duplikatdialog, Backup-Profil und Wiederherstellungsauswahl, Passwort-Reset, Rollenwechsel und Benutzerlöschung/Anmeldepflicht |
+| Dialoge | Abfüllung/Flasche anlegen und bearbeiten, Bestätigung, Tag-Verwaltung, Ansichten speichern/umbenennen, Scanner ohne und mit aktivem Kamerastream, Foto-/Dokumentvorschau, Fotoeditor, Destillerie, Flight-Planer inklusive erweiterten Optionen und verschachtelter Hilfe, Flight anlegen, Raum/Möbel/Fächer, Lagerzuordnung/-transfer/-vorschau und Möbelfoto, externe Verkostung zuordnen, externer Import einschließlich Vorschau und Duplikatdialog, Backup-Profil inklusive Cloud-Feldern, verschlüsselte Archivfreigabe, Wiederherstellungsauswahl, Vorschau und Bereinigungshinweis, Türbereiche und Löschbestätigungen für belegte Räume/mehrere Möbel, Passwort-Reset, Rollenwechsel und Benutzerlöschung/Anmeldepflicht |
 
-Spezialisierte Dateiauswahl, Kamera-/Betriebssystemdialoge, der native PDF-Viewer,
-externe Dienste und jede einzelne Variante von Bestätigungs- oder Fehlermeldungen
-werden nicht als eigene Screenshot-Matrix abgebildet. Die vorbereitete bzw. hochgeladene verschlüsselte ZIP-Wiederherstellung,
-deren Vorschau und Worker-Fehler benötigen zusätzliche eigene Fixtures;
-diese bleiben funktional geprüft, sind aber noch nicht visuell vollständig erfasst.
-Der Importkonflikt bei einem bereits geöffneten Editor benötigt ebenfalls noch
-einen zuverlässigen Aufnahmeablauf.
+Native Dateiauswahl-, Kamera- und Betriebssystemdialoge, der native PDF-Viewer,
+physische Kamerasensoren, externe Speicherdienste und beliebige Kombinationen
+von Datenwerten bleiben bewusst außerhalb der Screenshot-Matrix. Die Scanner-
+Ansicht selbst wird auch mit einem deterministischen, echten MediaStream aus
+Canvas-Frames durch den produktiven Scanner gerendert. Die physischen Geräte,
+Decoder- und Backup-Funktionalität werden dadurch nicht ersetzt.
 Die Kartenkacheln werden im Aufnahmerunner durch ein festes Testmuster ersetzt;
 Kartenmarker und Bedienoberfläche stammen aus der Anwendung. Für die tatsächlichen
 3D-Aufnahmen ist Three.js mit WebGL erforderlich; ein fehlendes Rendering ist ein
 Aufnahmefehler, kein akzeptierter Ersatz-Screenshot.
 
 Die Suite verwendet feste Testdaten, Browserzeit, Locale, Fonts und deaktivierte
-Animationen. Die separate Fotofixture `tests/fixtures/visual-photo-reference.png`
+Animationen. Der neue Block mit 60 Szenarien und 174 Aufnahmen wird in einem eigenen isolierten
+Server und Datenverzeichnis nach den bisherigen anonymen und authentifizierten
+Szenarien erfasst. Er enthält mehrere reale Flaschen-/Foto-Datensätze, drei
+Flight-Phasen, einen Schrank mit gemischten Fächern und eine Kommode. Reale
+API-Schreibvorgänge erzeugen die fachlichen Testdaten; die Renderer bleiben
+unverändert. Zustandsabhängige HTTP-Antworten sind nur auf dem jeweils zugehörigen
+Aufnahmetab kontrolliert (Pairing mit festem Test-Origin und Code, ausstehende
+Uploads, Worker-/Archiv-/Restore-Zustände, Fehler). Unerwartete API-Aufrufe werden
+weiterhin an den isolierten Testserver weitergegeben. Der QR-Code wird von der
+produktiven QR-Funktion gerendert, nicht maskiert oder als Bild vorgegeben.
+Der Abdeckungsvertrag in `tests/unit/visual-scenarios.test.js` vergleicht den
+Katalog mit der tatsächlichen Hauptnavigation und dem Router, verlangt eine
+Full-Page-Aufnahme pro Hauptseite und führt fachlich verschiedene Sonderzustände
+explizit auf. Neue Hauptseiten müssen eine Aufnahme erhalten; neue relevante
+Dialoge/Zustände müssen mit Test oder begründetem Ausschluss dokumentiert werden.
+Die separate Fotofixture `tests/fixtures/visual-photo-reference.png`
 verwendet einen einfarbigen Braunton, dessen Pixel bei der WebP-Konvertierung
 mit der produktiven Qualität 82 unverändert bleiben. Ein Integrationstest prüft
 beide Varianten (480 und 1600 px). Dadurch erzeugt die synthetische Farbfläche
@@ -76,11 +92,16 @@ Bildflächen einschließlich 4 px Innenabstand (40 × 52 px für das Bild) und
 zentrierte, nicht sortierbare Fotospalten. Der fokussierte Lauf
 `npm run test:visual -- --collection-table-only` ist ausschließlich lokal zulässig;
 er schreibt in ein separates Artefaktverzeichnis. Die Dokumenthöhe wird vor und nach der Aufnahme geprüft;
-mehr als 20000 px gelten als expliziter Aufnahmefehler. Geöffnete Menüs werden als
-Viewport-Aufnahmen erfasst. Dialoge erhalten bei Bedarf einen höheren Viewport,
+mehr als 20000 px gelten als expliziter Aufnahmefehler. Geöffnete Menüs, globale Kopplungsheader, Toasts, native Fortschrittsdialoge
+und die 3D-Vollbildansicht werden als Viewport-Aufnahmen erfasst. Die explizite
+Katalogeigenschaft `overlay` wird auch vom Comparator geprüft; normale Seiten
+bleiben Full-Page-Pflichtaufnahmen. Dialoge erhalten bei Bedarf einen höheren Viewport,
 damit ihre Inhalte nicht am unteren Rand abgeschnitten werden. Der Katalog und der
 Aufnahmebericht definieren alle erwarteten Screenshot-IDs; fehlende Aufnahmen
 sind Fehler. Historische lokale Referenzen werden nicht automatisch überschrieben.
+`npm run test:visual -- --extended-only` oder `npm run test:visual -- --scenario=NAME`
+startet lokal die neue Gruppe bzw. einen gezielten Zustand (mehrfach möglich);
+diese Läufe schreiben separate Artefakte und sind in CI gesperrt.
 
 Der externe Duplikat-Import wird auf einer bereits geladenen Abfüllungsdetailseite
 aufgenommen. Der zusätzliche Wechsel von der Sammlung zu dieser Detailseite ist
@@ -98,6 +119,18 @@ CDP-Verbindung. Nach einem Fehler wird der betroffene Test-Tab entsorgt; eine
 native Warnung vor ungespeicherten Änderungen darf nicht die folgenden
 Szenarien blockieren. Unerwartete native Dialoge während einer Interaktion
 bleiben blockierende Fehler. Der Bearbeitungsschutz wird nicht deaktiviert.
+Abgefangene CDP-Anfragen gehören ausschließlich ihrem Aufnahmetab. Bei einem
+bestätigten Browserabbruch (`Network.loadingFailed`, `canceled` bzw.
+`net::ERR_ABORTED`) wird die zugehörige HTTP-Weiterleitung abgebrochen. Jede
+Interception-ID erhält höchstens eine abschließende CDP-Operation; insbesondere
+wird nach einer verspäteten Antwort mit `Invalid InterceptionId.` (CDP-Code
+−32602) kein weiterer Abschlussversuch gestartet. Beim Tab-Abbau werden laufende
+Weiterleitungen abgebrochen und ihre Handler abgewartet, bevor der Testserver
+ersetzt oder beendet wird. Der Aufnahmebericht enthält die Abbruch- und
+abgelaufenen ID-Zähler (`interceptionStats`). Unerwartete Transport- und
+Protokollfehler bleiben mit Szenario, HTTP-Methode und URL als blockierende
+Aufnahmefehler sichtbar. `tests/unit/visual-interception.test.js` prüft diese
+Lebenszyklusverträge unabhängig von der Screenshot-Matrix.
 Bei unveränderten Dialogen muss Escape direkt schließen. Die absichtlich
 geänderten Import- und Flight-Entwürfe prüfen stattdessen den Bestätigungsdialog:
 Escape bewahrt den ursprünglichen Editor einschließlich Eingaben und Fokus,
@@ -128,12 +161,25 @@ Geprüfte Zustände, Screenshots und offene Prüfungen müssen zum endgültigen 
 `Visual Comparison` läuft bei PRs nach `develop` und `main`. Der Workflow
 checkt den exakten Basis-Commit und den von GitHub erzeugten Merge-Kandidaten
 in getrennten Verzeichnissen aus. Beide Versionen erhalten ihre eigenen
-npm-Abhängigkeiten und verwenden denselben, anhand des Kandidaten gepinnten
-Playwright-Chromium auf demselben Runner. Der Aufnahmerunner des Merge-Kandidaten
-wird für beide Stände verwendet; er startet den jeweiligen Testserver aus dem
-zugehörigen Checkout mit dessen Anwendungsdateien und Abhängigkeiten. Es werden
-keine Testskripte oder Anwendungsdateien im Basisstand überschrieben. Die
-Testserver benutzen temporäre Datenverzeichnisse. Bei Änderungen der Testfixtures
+npm-Abhängigkeiten. Zwei unabhängige Matrix-Jobs (`Capture base` und
+`Capture head`) führen die Aufnahmen parallel auf getrennten GitHub-Runnern aus.
+Beide verwenden dasselbe anhand des Merge-Kandidaten aufgelöste Playwright-Image,
+dessen Chromium-Version und dessen Aufnahmerunner. Dieser startet den jeweiligen
+Testserver aus dem zugehörigen Checkout mit dessen Anwendungsdateien und
+Abhängigkeiten. Es werden keine Testskripte oder Anwendungsdateien im Basisstand
+überschrieben. Die Testserver benutzen temporäre Datenverzeichnisse.
+Jeder Job veröffentlicht ausschließlich seine eigenen PNGs, Geometrie- und
+SVG-Nachweise sowie den Aufnahmebericht als `visual-captures-base` bzw.
+`visual-captures-head`. Die Artefakte sind auf denselben Workflow-Lauf begrenzt;
+bei einer erneuten Ausführung ersetzt nur der wiederholte Aufnahmejob sein
+Artefakt. Beide Aufnahmesätze bleiben 14 Tage verfügbar. Der separate Vergleichsjob
+startet erst nach erfolgreichem Abschluss beider Matrix-Jobs, lädt die beiden
+Artefakte getrennt und prüft sie mit der unveränderten Vergleichslogik. Fehlende
+Artefakte oder fehlgeschlagene Aufnahmejobs verhindern einen erfolgreichen
+Pflichtstatus `Visual Comparison`. Die visuelle Freigabe und ihre Bindung an die
+exakten PR-Revisionen bleiben unverändert. Separate Runner können trotz gleicher
+Browser- und Container-Version unterschiedliche Hardware haben; die bestehenden
+Rausch- und Geometrieprüfungen werden dafür nicht gelockert. Bei Änderungen der Testfixtures
 und der Selektoren sind die fachlichen Zustände für beide Stände kompatibel zu
 halten. Bewusst neue bzw. entfernte Szenarien können im gemeinsamen Szenariokatalog
 vorübergehend mit der Eigenschaft `side: "head"` bzw. `side: "base"` beschränkt werden;
@@ -144,10 +190,26 @@ API-Anfrage mit dem Testadministrator prüft, ob der Basisstand den Endpunkt
 bereits besitzt. Nur HTTP 404 mit `api.errors.apiEndpointNotFound` schließt
 seine zwei Aufnahmen im Basisstand aus; der Kandidat muss sie immer liefern.
 Sobald der Endpunkt existiert, wird der Dialog auf beiden Seiten geprüft.
+Analog prüft der Runner die Schnellerfassungs-API und den kompakten Header-
+Statusendpunkt mit einem ungültigen Gerätetoken, ohne Daten zu ändern. Nur der
+exakte Dispatcherfehler HTTP 404 mit `api.errors.apiEndpointNotFound` erlaubt
+die jeweiligen fehlenden Basisaufnahmen; der Kandidat muss beide Endpunkte
+und sämtliche Aufnahmen liefern.
 Die bestätigte Abwesenheit steht als `unavailableBaseFeatures` im Aufnahmebericht.
 Andere API-Fehler, fehlende UI-Elemente und fehlgeschlagene gemeinsame Szenarien
 blockieren weiterhin und werden nicht automatisch als neu oder entfernt eingestuft.
 Unvereinbare Browser-, Zeit-, Locale- oder Zeitzonen-Einstellungen schlagen fehl.
+Für frische PR-Aufnahmen verwendet der gemeinsame Harness CPU-Rasterisierung
+(`--disable-gpu-rasterization`), den Skia-Basispfad ohne zur Laufzeit erkannte
+CPU-Spezialoptimierungen (`--disable-skia-runtime-opts`) und sRGB
+(`--force-color-profile=srgb`). Die ANGLE-/SwiftShader-Konfiguration und die
+Pflichtprüfung realer WebGL-Ansichten bleiben erhalten. Dies vereinheitlicht
+insbesondere die Rasterisierung von SVG, Farbverläufen und Rahmen, ohne
+Produktiv-CSS oder die Aufnahmeinhalte zu verändern. Die Aufnahmeberichte
+enthalten Raster-Argumente, Plattform, Architektur und CPU-Modell; unterschiedliche
+Rasterprofile, Plattformen oder Architekturen verhindern einen Vergleich.
+Das CPU-Modell dient der Diagnose und ist kein Freigabekriterium. Historische
+lokale Baselines behalten ihren bisherigen Rasterpfad.
 
 Die Auswertung vergleicht die gemessene Geometrie und die gerenderten Pixel
 mit einer konservativen Rauschtoleranz. Bei unveränderter Geometrie und
@@ -155,12 +217,32 @@ identischen Bildmaßen werden höchstens 0,01 % einer maximal 1100 px hohen
 Aufnahmefläche an abweichenden Pixeln toleriert, unabhängig von ihrer
 Nachbarschaft. Lange Seiten erhalten dadurch kein größeres Rauschbudget. Größere Pixelabweichungen und
 Geometrieänderungen bleiben freigabepflichtig. Kleine echte Änderungen
-unterhalb der Toleranz können dadurch ebenfalls akzeptiert werden. Es gibt keine pauschale Farbtoleranz. Tolerierte
-Abweichungen erscheinen mit Bildern im Bericht und unter `ignored` in
+unterhalb der Toleranz können dadurch ebenfalls akzeptiert werden. Es gibt keine pauschale Farbtoleranz.
+Zusätzlich kann der frische PR-Vergleich reine SVG-Rundungsabweichungen
+als `svg-rounding-noise` ausweisen. Dazu müssen die Bildmaße und Geometrie
+übereinstimmen und beide Aufnahmen identische SVG-Nachweise enthalten:
+Inline-SVG-Struktur und aufgelöste CSS-Eigenschaften, genaue Elementgrenzen
+und CSS-Kontext sowie bei geladenen SVG-Dateien deren SHA-256-Fingerabdruck.
+Dies gilt auch für Flaschen-Platzhalter als Bild oder CSS-Hintergrund, nicht
+nur für den Header. Eindeutige lokale SVG-ID-Referenzen werden semantisch
+normalisiert, damit zufällige Testdatensatz-IDs keine falschen Unterschiede
+erzeugen; die referenzierten Definitionen bleiben Teil des Nachweises.
+Jeder abweichende Pixel muss in einer nachgewiesenen SVG-Region liegen,
+auf beiden Bildern einen lokalen Kantenkontrast von mindestens acht
+RGB-Stufen haben und sich in jedem RGB-Kanal um höchstens eine Stufe
+unterscheiden. Fehlende, nicht nachweisbare oder veränderte SVG-Daten sowie
+Pixel außerhalb dieser Bedingungen erlauben keine zusätzliche Ausnahme.
+Die bestehende flächenbezogene Rauschgrenze und der historische strikte
+Baseline-Vergleich bleiben unverändert. SVGs mit nicht belegbaren externen
+Abhängigkeiten, Canvas und WebGL erhalten keine neue Ausnahme.
+Tolerierte Abweichungen erscheinen mit Bildern im Bericht und unter `ignored` in
 `changes.json`, blockieren die Freigabe aber nicht. Gewollte Verschiebungen
 oder neue Felder dürfen nach Sichtprüfung freigegeben werden. Das Artefakt
 `visual-review-<attempt>` enthält einen portablen HTML-Bericht (`index.html`), Vorher-/Nachher-/Diff-PNGs
-für Abweichungen, bei Geometrieänderungen zusätzlich Vorher-/Nachher-Rechtecke
+für Abweichungen sowie die maximale RGB-Kanalabweichung und die Anzahl der
+Pixel mit einer, zwei oder mehr Farbstufen Differenz. Diese Statistik ist rein
+diagnostisch und erhöht keine Vergleichstoleranz. Bei Geometrieänderungen
+enthält das Artefakt zusätzlich Vorher-/Nachher-Rechtecke
 als JSON sowie die Aufnahmeberichte. Neue bzw. entfernte Szenarien
 haben nur das jeweils vorhandene Bild. Die Vorher-/Nachher-/Diff-Bilder langer Seiten lassen sich im HTML-Bericht
 gemeinsam bis zum Seitenende scrollen. Für normale Seiten sind in beiden frischen
