@@ -51,3 +51,13 @@ for (const [theme, maximum] of [['light', [57, 73, 87]], ['dark', [36, 42, 49]]]
     assert.throws(() => assertModalBackdrop(damaged, width, height, dialog, maximum), /backdrop is not fully rendered/);
   });
 }
+
+
+test('exact RGB diagnostics distinguish one-level noise, larger changes and missing area', () => {
+  const a = encodeRGB(4, 1, Buffer.from([100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]));
+  const b = encodeRGB(3, 1, Buffer.from([101, 100, 99, 100, 102, 100, 90, 100, 100]));
+  const result = comparePNG(a, b, 0);
+  assert.equal(result.changed, 4);
+  assert.deepEqual(result.rgbDelta, {maximum: 10, one: 1, two: 1, aboveTwo: 1, outsideImage: 1});
+  assert.deepEqual(comparePNG(a, a, 0).rgbDelta, {maximum: 0, one: 0, two: 0, aboveTwo: 0, outsideImage: 0});
+});

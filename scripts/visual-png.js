@@ -137,15 +137,27 @@ export function comparePNG(beforeBytes, afterBytes, delta = 36) {
   const width = Math.max(a.width, b.width), height = Math.max(a.height, b.height);
   const diff = Buffer.allocUnsafe(width * height * 3);
   let changed = 0;
+  const rgbDelta = {maximum: 0, one: 0, two: 0, aboveTwo: 0, outsideImage: 0};
   const changedPositions = [];
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const pos = (y * width + x) * 3;
     const inA = x < a.width && y < a.height, inB = x < b.width && y < b.height;
     const ai = (y * a.width + x) * a.channels, bi = (y * b.width + x) * b.channels;
-    const mismatch = !inA || !inB ||
-      (Math.abs(a.pixels[ai] - b.pixels[bi]) + Math.abs(a.pixels[ai + 1] - b.pixels[bi + 1]) + Math.abs(a.pixels[ai + 2] - b.pixels[bi + 2]) > delta);
+    const shared = inA && inB;
+    const red = shared ? Math.abs(a.pixels[ai] - b.pixels[bi]) : 0;
+    const green = shared ? Math.abs(a.pixels[ai + 1] - b.pixels[bi + 1]) : 0;
+    const blue = shared ? Math.abs(a.pixels[ai + 2] - b.pixels[bi + 2]) : 0;
+    const mismatch = !shared || red + green + blue > delta;
     if (mismatch) {
       changed++;
+      if (!shared) rgbDelta.outsideImage++;
+      else {
+        const maximum = Math.max(red, green, blue);
+        rgbDelta.maximum = Math.max(rgbDelta.maximum, maximum);
+        if (maximum === 1) rgbDelta.one++;
+        else if (maximum === 2) rgbDelta.two++;
+        else if (maximum > 2) rgbDelta.aboveTwo++;
+      }
       if (changed <= width * height * 0.0001) changedPositions.push(pos / 3);
       diff[pos] = 255; diff[pos + 1] = 29; diff[pos + 2] = 45;
     }
@@ -166,7 +178,7 @@ export function comparePNG(beforeBytes, afterBytes, delta = 36) {
     return neighbors <= 1;
   });
   return {
-    changed, isolated,
+    changed, isolated, rgbDelta,
     percent: Math.round(changed / (width * height) * 100000) / 1000,
     dimensions: [a.width, a.height, b.width, b.height],
     diff: encodeRGB(width, height, diff),

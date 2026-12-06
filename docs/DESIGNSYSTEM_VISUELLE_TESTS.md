@@ -199,6 +199,17 @@ Die bestätigte Abwesenheit steht als `unavailableBaseFeatures` im Aufnahmeberic
 Andere API-Fehler, fehlende UI-Elemente und fehlgeschlagene gemeinsame Szenarien
 blockieren weiterhin und werden nicht automatisch als neu oder entfernt eingestuft.
 Unvereinbare Browser-, Zeit-, Locale- oder Zeitzonen-Einstellungen schlagen fehl.
+Für frische PR-Aufnahmen verwendet der gemeinsame Harness CPU-Rasterisierung
+(`--disable-gpu-rasterization`), den Skia-Basispfad ohne zur Laufzeit erkannte
+CPU-Spezialoptimierungen (`--disable-skia-runtime-opts`) und sRGB
+(`--force-color-profile=srgb`). Die ANGLE-/SwiftShader-Konfiguration und die
+Pflichtprüfung realer WebGL-Ansichten bleiben erhalten. Dies vereinheitlicht
+insbesondere die Rasterisierung von SVG, Farbverläufen und Rahmen, ohne
+Produktiv-CSS oder die Aufnahmeinhalte zu verändern. Die Aufnahmeberichte
+enthalten Raster-Argumente, Plattform, Architektur und CPU-Modell; unterschiedliche
+Rasterprofile, Plattformen oder Architekturen verhindern einen Vergleich.
+Das CPU-Modell dient der Diagnose und ist kein Freigabekriterium. Historische
+lokale Baselines behalten ihren bisherigen Rasterpfad.
 
 Die Auswertung vergleicht die gemessene Geometrie und die gerenderten Pixel
 mit einer konservativen Rauschtoleranz. Bei unveränderter Geometrie und
@@ -228,7 +239,10 @@ Tolerierte Abweichungen erscheinen mit Bildern im Bericht und unter `ignored` in
 `changes.json`, blockieren die Freigabe aber nicht. Gewollte Verschiebungen
 oder neue Felder dürfen nach Sichtprüfung freigegeben werden. Das Artefakt
 `visual-review-<attempt>` enthält einen portablen HTML-Bericht (`index.html`), Vorher-/Nachher-/Diff-PNGs
-für Abweichungen, bei Geometrieänderungen zusätzlich Vorher-/Nachher-Rechtecke
+für Abweichungen sowie die maximale RGB-Kanalabweichung und die Anzahl der
+Pixel mit einer, zwei oder mehr Farbstufen Differenz. Diese Statistik ist rein
+diagnostisch und erhöht keine Vergleichstoleranz. Bei Geometrieänderungen
+enthält das Artefakt zusätzlich Vorher-/Nachher-Rechtecke
 als JSON sowie die Aufnahmeberichte. Neue bzw. entfernte Szenarien
 haben nur das jeweils vorhandene Bild. Die Vorher-/Nachher-/Diff-Bilder langer Seiten lassen sich im HTML-Bericht
 gemeinsam bis zum Seitenende scrollen. Für normale Seiten sind in beiden frischen

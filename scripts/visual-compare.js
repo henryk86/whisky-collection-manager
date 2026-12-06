@@ -99,6 +99,11 @@ export function compareCaptures(before, after, output, ignored = []) {
       throw new Error(`Incompatible capture environment: ${key}`);
     }
   }
+  for (const key of ['rasterFlags', 'architecture', 'platform']) {
+    if (JSON.stringify(before.report.rendering?.[key]) !== JSON.stringify(after.report.rendering?.[key])) {
+      throw new Error(`Incompatible capture environment: rendering ${key}`);
+    }
+  }
   mkdirSync(output, {recursive: true});
   const ids = [...new Set([...before.entries.keys(), ...after.entries.keys()])].sort();
   const changes = [];
@@ -125,6 +130,7 @@ export function compareCaptures(before, after, output, ignored = []) {
     const record = {
       id, kind, digest, geometryChanged,
       percent: difference?.percent ?? null,
+      rgbDelta: difference?.rgbDelta ?? null,
     };
     if (difference && !geometryChanged && isRenderingNoise(difference)) {
       ignored.push({...record, kind: 'rendering-noise'});
@@ -144,13 +150,16 @@ export function compareCaptures(before, after, output, ignored = []) {
  * @param {!Array<!Object>} ignored Tolerated rendering noise.
  */
 function htmlReport(changes, output, ignored) {
-  const rows = [...changes, ...ignored].map(({id, kind, percent, geometryChanged}) => {
+  const rows = [...changes, ...ignored].map(({id, kind, percent, geometryChanged, rgbDelta}) => {
     const images = ['before', 'after', 'diff'].map(label => {
       if ((kind === 'new' && label !== 'after') || (kind === 'removed' && label !== 'before')) return '<div></div>';
       return `<div>${label}<br><a href="${id}-${label}.png">` + `<img src="${id}-${label}.png" loading="lazy"></a></div>`;
     }).join('');
     const geometry = geometryChanged ? `<p><a href="${id}-geometry.json">Geometry changed (JSON)</a></p>` : '';
-    return `<section><h2>${id} (${kind}, ${percent ?? '-'}%)</h2>` + `${geometry}<article>${images}</article></section>`;
+    const color = rgbDelta ? `<p>Exact RGB differences: maximum ${rgbDelta.maximum}/255 per channel; ` +
+      `${rgbDelta.one} pixel(s) at 1, ${rgbDelta.two} at 2, ${rgbDelta.aboveTwo} above 2; ` +
+      `${rgbDelta.outsideImage} outside the shared image area.</p>` : '';
+    return `<section><h2>${id} (${kind}, ${percent ?? '-'}%)</h2>` + `${geometry}${color}<article>${images}</article></section>`;
   }).join('');
   const style = 'body{font:16px sans-serif;margin:24px}article{display:grid;' +
     'grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start;max-height:80vh;overflow:auto}' +

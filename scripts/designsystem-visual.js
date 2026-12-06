@@ -12,7 +12,7 @@ import {
   appendFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync,
   mkdirSync, rmSync
 } from 'node:fs';
-import {tmpdir} from 'node:os';
+import {arch, cpus, platform, tmpdir} from 'node:os';
 import path from 'node:path';
 import {setTimeout as pause} from 'node:timers/promises';
 import {startTestServer, requestJson} from '../tests/helpers/server.js';
@@ -52,6 +52,14 @@ const themes = ['light', 'dark'];
 const date = '2026-11-20';
 const snapshotClock = '2026-11-23T12:00:00.000Z';
 const HEIGHT = 1100;
+// Fresh PR comparisons need the same 2D raster path even on different runner CPUs.
+// Keep ANGLE/SwiftShader available for actual WebGL scenes. Historical local
+// baselines retain their original rendering profile.
+const captureRasterFlags = [
+  '--disable-gpu-rasterization',
+  '--disable-skia-runtime-opts',
+  '--force-color-profile=srgb',
+];
 // Test-only, non-geographic tile: the real map renders its controls, markers,
 // sidebar and attribution without depending on external network access.
 const mapTile = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#e6e9e2"/><path d="M0 64H256M0 192H256M64 0V256M192 0V256" stroke="#d5d9d2"/></svg>').toString('base64');
@@ -290,6 +298,7 @@ async function boot() {
     '--no-sandbox',
     '--use-angle=swiftshader',
     '--enable-unsafe-swiftshader',
+    ...(capture ? captureRasterFlags : []),
     '--disable-dev-shm-usage',
     '--no-first-run',
     '--disable-extensions',
@@ -1394,6 +1403,12 @@ try {
     mode: capture ? 'capture' : update ? 'explicit-baseline-update' : 'geometry-gate',
     pixelMode: capture ? 'not-compared' : pixels,
     browser: browserVersion,
+    rendering: {
+      rasterFlags: capture ? captureRasterFlags : [],
+      architecture: arch(),
+      platform: platform(),
+      cpu: cpus()[0]?.model || 'unknown',
+    },
     baselineBrowser: capture ? null :
       existsSync(path.join(BASELINES, 'manifest.json')) ?
         JSON.parse(readFileSync(path.join(BASELINES, 'manifest.json'), 'utf8')).browser : 'unknown',

@@ -252,3 +252,23 @@ test('SVG edge rounding is separately reviewable without increasing the ordinary
     assert.equal(compareCaptures(before, after, output)[0].geometryChanged, true);
   } finally {rmSync(output, {recursive: true, force: true});}
 });
+
+
+test('fresh captures require matching raster profile and report CPU-independent color diagnostics', () => {
+  const output = mkdtempSync(path.join(tmpdir(), 'wcm-raster-profile-'));
+  try {
+    const rendering = {rasterFlags: ['--disable-skia-runtime-opts'], architecture: 'x64', platform: 'linux', cpu: 'first CPU'};
+    const before = {report: {...report, rendering}, entries: new Map([[id, capture(100)]])};
+    const after = {report: {...report, rendering: {...rendering, cpu: 'other CPU'}}, entries: new Map([[id, capture(101)]])};
+    const [change] = compareCaptures(before, after, output);
+    // Equal rendering profile does not make an actual color change exempt.
+    assert.equal(change.kind, 'changed');
+    assert.deepEqual(change.rgbDelta, {maximum: 1, one: 1, two: 0, aboveTwo: 0, outsideImage: 0});
+    after.report.rendering.rasterFlags = [];
+    assert.throws(() => compareCaptures(before, after, output), /rendering rasterFlags/);
+    after.report.rendering = {...rendering, architecture: 'arm64'};
+    assert.throws(() => compareCaptures(before, after, output), /rendering architecture/);
+    after.report = report;
+    assert.throws(() => compareCaptures(before, after, output), /rendering rasterFlags/);
+  } finally {rmSync(output, {recursive: true, force: true});}
+});
