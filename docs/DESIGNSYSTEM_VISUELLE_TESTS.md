@@ -193,8 +193,25 @@ identischen Bildmaßen werden höchstens 0,01 % einer maximal 1100 px hohen
 Aufnahmefläche an abweichenden Pixeln toleriert, unabhängig von ihrer
 Nachbarschaft. Lange Seiten erhalten dadurch kein größeres Rauschbudget. Größere Pixelabweichungen und
 Geometrieänderungen bleiben freigabepflichtig. Kleine echte Änderungen
-unterhalb der Toleranz können dadurch ebenfalls akzeptiert werden. Es gibt keine pauschale Farbtoleranz. Tolerierte
-Abweichungen erscheinen mit Bildern im Bericht und unter `ignored` in
+unterhalb der Toleranz können dadurch ebenfalls akzeptiert werden. Es gibt keine pauschale Farbtoleranz.
+Zusätzlich kann der frische PR-Vergleich reine SVG-Rundungsabweichungen
+als `svg-rounding-noise` ausweisen. Dazu müssen die Bildmaße und Geometrie
+übereinstimmen und beide Aufnahmen identische SVG-Nachweise enthalten:
+Inline-SVG-Struktur und aufgelöste CSS-Eigenschaften, genaue Elementgrenzen
+und CSS-Kontext sowie bei geladenen SVG-Dateien deren SHA-256-Fingerabdruck.
+Dies gilt auch für Flaschen-Platzhalter als Bild oder CSS-Hintergrund, nicht
+nur für den Header. Eindeutige lokale SVG-ID-Referenzen werden semantisch
+normalisiert, damit zufällige Testdatensatz-IDs keine falschen Unterschiede
+erzeugen; die referenzierten Definitionen bleiben Teil des Nachweises.
+Jeder abweichende Pixel muss in einer nachgewiesenen SVG-Region liegen,
+auf beiden Bildern einen lokalen Kantenkontrast von mindestens acht
+RGB-Stufen haben und sich in jedem RGB-Kanal um höchstens eine Stufe
+unterscheiden. Fehlende, nicht nachweisbare oder veränderte SVG-Daten sowie
+Pixel außerhalb dieser Bedingungen erlauben keine zusätzliche Ausnahme.
+Die bestehende flächenbezogene Rauschgrenze und der historische strikte
+Baseline-Vergleich bleiben unverändert. SVGs mit nicht belegbaren externen
+Abhängigkeiten, Canvas und WebGL erhalten keine neue Ausnahme.
+Tolerierte Abweichungen erscheinen mit Bildern im Bericht und unter `ignored` in
 `changes.json`, blockieren die Freigabe aber nicht. Gewollte Verschiebungen
 oder neue Felder dürfen nach Sichtprüfung freigegeben werden. Das Artefakt
 `visual-review-<attempt>` enthält einen portablen HTML-Bericht (`index.html`), Vorher-/Nachher-/Diff-PNGs

@@ -22,6 +22,7 @@ import {supportsAuthRoleChange} from './visual-capture-pair.js';
 import {scenariosForSide, captureMatrix, expectsGuardedDismissal} from './visual-scenarios.js';
 import {captureOrigin, supportsCapture, seedExtendedFixtures, visualResponses} from './visual-extended-fixtures.js';
 import {createVisualInterceptionScope} from './visual-interception.js';
+import {recordSVGAsset, svgEvidenceExpression, fingerprintSVGRegions} from './visual-svg.js';
 
 // The shared capture harness runs with the target application's checkout as cwd.
 const ROOT = process.cwd();
@@ -65,6 +66,8 @@ let socket;
 /** @type {ReturnType<typeof createVisualInterceptionScope>|undefined} */
 let interceptionScope;
 const interceptionStats = {cancelled: 0, expired: 0};
+/** @type {Map<string,string|null>} */
+const svgAssets = new Map();
 /** @type {{base: string, dir: string, initialPassword: string, stop: () => Promise<void>}|undefined} */
 let server;
 let browserVersion;
@@ -245,6 +248,9 @@ async function intercept({request}, cookie, failConnection, visual, signal, sett
     signal,
   });
   const contents = Buffer.from(await response.arrayBuffer());
+  if (capture && response.ok && request.method === 'GET') {
+    recordSVGAsset(svgAssets, request.url, response.headers.get('content-type') || '', contents);
+  }
   const headers = [
     {name: 'Content-Type', value: response.headers.get('content-type') || 'text/plain'},
     {name: 'Access-Control-Allow-Origin', value: '*'},
@@ -1286,6 +1292,8 @@ try {
         if (modalScenario) currentGeometry.captureHeight = captureHeight;
         if (menuScenario || scenario.overlay) currentGeometry.captureHeight = HEIGHT;
         const backdrop = name === 'modal-flight-expanded' ? await expandedBackdrop() : null;
+        const svgEvidence = capture ? fingerprintSVGRegions(await evaluate(svgEvidenceExpression(
+          [server.base, captureOrigin], width, captureHeight)), svgAssets) : undefined;
         const image = Buffer.from(
             (await command('Page.captureScreenshot', {
               format: 'png', captureBeyondViewport: Boolean(fullPage),
@@ -1315,7 +1323,7 @@ try {
         const referenceGeometry = path.join(BASELINES, `${id}.json`);
         if (capture) {
             writeFileSync(path.join(CAPTURES, `${id}.png`), image);
-            writeFileSync(path.join(CAPTURES, `${id}.json`), JSON.stringify(currentGeometry) + '\n');
+            writeFileSync(path.join(CAPTURES, `${id}.json`), JSON.stringify({...currentGeometry, svgEvidence}) + '\n');
             if (!Number.isFinite(currentGeometry.overflow) || currentGeometry.overflow > 1) {
               problems.push(`${id}: horizontal overflow`);
             }

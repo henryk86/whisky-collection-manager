@@ -8,6 +8,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {scenarios} from './visual-scenarios.js';
 import {comparePNG, decodePNG} from './visual-png.js';
+import {isSVGRoundingNoise, validSVGRegions} from './visual-svg.js';
 
 /**
  * Load a complete capture set, rejecting missing or unexpected images.
@@ -25,7 +26,8 @@ export function loadCaptures(directory) {
       throw new Error(`Invalid or duplicate screenshot ID: ${id}`);
     }
     const image = readFileSync(path.join(directory, `${id}.png`));
-    const geometry = JSON.parse(readFileSync(path.join(directory, `${id}.json`), 'utf8'));
+    const {svgEvidence, ...geometry} = JSON.parse(readFileSync(path.join(directory, `${id}.json`), 'utf8'));
+    if (svgEvidence !== undefined && !validSVGRegions(svgEvidence)) throw new Error(`Invalid SVG evidence: ${id}`);
     const decoded = decodePNG(image);
     const modal = id.startsWith('modal-');
     const menu = id.startsWith('menu-');
@@ -43,7 +45,7 @@ export function loadCaptures(directory) {
       !Number.isFinite(geometry.overflow)) {
       throw new Error(`Invalid capture dimensions or geometry: ${id}`);
     }
-    entries.set(id, {image, geometry});
+    entries.set(id, {image, geometry, svgEvidence});
   }
   if (readdirSync(directory).filter(n => n.endsWith('.png')).length !== entries.size) throw new Error('Unexpected captures');
   if (report.expectedIds && (new Set(report.expectedIds).size !== report.expectedIds.length || entries.size !== report.expectedIds.length || report.expectedIds.some(id => !entries.has(id)))) throw new Error('Incomplete planned capture set');
@@ -126,6 +128,8 @@ export function compareCaptures(before, after, output, ignored = []) {
     };
     if (difference && !geometryChanged && isRenderingNoise(difference)) {
       ignored.push({...record, kind: 'rendering-noise'});
+    } else if (difference && !geometryChanged && isSVGRoundingNoise(a.image, b.image, a.svgEvidence, b.svgEvidence)) {
+      ignored.push({...record, kind: 'svg-rounding-noise'});
     } else {
       changes.push(record);
     }

@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, rmSync, existsSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, rmSync, existsSync, writeFileSync, readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {compareCaptures, loadCaptures} from '../../scripts/visual-compare.js';
-import {encodeRGB} from '../../scripts/visual-png.js';
+import {decodePNG, encodeRGB} from '../../scripts/visual-png.js';
 
 /**
  * Build a small, deterministic rendered capture for comparator tests.
@@ -218,4 +218,37 @@ test('declared transient overlays use a viewport without weakening normal page c
     writeFileSync(geometryPath, JSON.stringify({overflow: 0, captureHeight: 1100, documentHeight: 1100}));
     assert.throws(() => loadCaptures(directory), /Invalid full-page capture coverage/);
   } finally {rmSync(directory, {recursive: true, force: true});}
+});
+
+
+test('SVG edge rounding is separately reviewable without increasing the ordinary pixel budget', () => {
+  const output = mkdtempSync(path.join(tmpdir(), 'wcm-svg-rounding-'));
+  try {
+    const width = 400, height = 400;
+    const a = Buffer.alloc(width * height * 3, 10);
+    const b = Buffer.from(a);
+    for (let y = 10; y < 312; y++) {
+      const at = (y * width + 50) * 3;
+      a.set([65, 72, 75], at);
+      b.set([65, 72, 76], at);
+    }
+    const svgEvidence = [{bounds: [40, 0, 60, 350], digest: 'a'.repeat(64)}];
+    const geometry = {overflow: 0, main: [0, 0, width, height]};
+    const before = {report, entries: new Map([[id, {image: encodeRGB(width, height, a), geometry, svgEvidence}]])};
+    const entry = {image: encodeRGB(width, height, b), geometry, svgEvidence};
+    const after = {report, entries: new Map([[id, entry]])};
+    const ignored = [];
+    assert.deepEqual(compareCaptures(before, after, output, ignored), []);
+    assert.equal(ignored[0].kind, 'svg-rounding-noise');
+    assert.equal(ignored[0].percent, 0.189);
+    const diff = decodePNG(readFileSync(path.join(output, `${id}-diff.png`)));
+    const at = (10 * width + 50) * 3;
+    assert.deepEqual([...diff.pixels.subarray(at, at + 3)], [255, 29, 45], 'exact difference remains visible');
+    after.entries.set(id, {...entry, svgEvidence: undefined});
+    assert.equal(compareCaptures(before, after, output)[0].kind, 'changed');
+    after.entries.set(id, {...entry, svgEvidence: [{...svgEvidence[0], digest: 'b'.repeat(64)}]});
+    assert.equal(compareCaptures(before, after, output)[0].kind, 'changed');
+    after.entries.set(id, {...entry, geometry: {...geometry, main: [1, 0, width, height]}});
+    assert.equal(compareCaptures(before, after, output)[0].geometryChanged, true);
+  } finally {rmSync(output, {recursive: true, force: true});}
 });
