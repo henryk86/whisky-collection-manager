@@ -48,7 +48,15 @@ Kartenmarker und Bedienoberfläche stammen aus der Anwendung. Für die tatsächl
 Aufnahmefehler, kein akzeptierter Ersatz-Screenshot.
 
 Die Suite verwendet feste Testdaten, Browserzeit, Locale, Fonts und deaktivierte
-Animationen. Für die lokale Debug Toolbar werden zusätzlich Zeit-, Fehler- und
+Animationen. Die separate Fotofixture `tests/fixtures/visual-photo-reference.png`
+verwendet einen einfarbigen Braunton, dessen Pixel bei der WebP-Konvertierung
+mit der produktiven Qualität 82 unverändert bleiben. Ein Integrationstest prüft
+beide Varianten (480 und 1600 px). Dadurch erzeugt die synthetische Farbfläche
+keine lokalen Kompressionsartefakte wie die allgemeine Importfixture. Der reale
+Upload-, Varianten- und Ladepfad bleibt Bestandteil der Aufnahmen. Beide Seiten
+des dynamischen PR-Vergleichs verwenden dieselbe Fotofixture; historische lokale
+Referenzbilder können wegen des geringfügig geänderten Farbtons abweichen.
+Für die lokale Debug Toolbar werden zusätzlich Zeit-, Fehler- und
 Speichermesswerte durch einen deterministischen Snapshot ersetzt, der ausschließlich
 im Testharness existiert. Die echte Toolbar und ihre Panelrenderer bleiben dabei
 unverändert. Erst ein nachweislich fehlendes Debug-Modul zusammen mit HTTP 404

@@ -118,6 +118,22 @@ test('photo variants are private derived WebP and leave originals unchanged', as
   } finally {await ctx.stop();}
 });
 
+test('visual photo fixture survives both WebP variants without pixel artifacts', async () => {
+  const converter = fileURLToPath(new URL('../../server/http/photo-converter.js', import.meta.url));
+  const png = fs.readFileSync(new URL('../fixtures/visual-photo-reference.png', import.meta.url));
+  const source = await sharp(png).raw().toBuffer({resolveWithObject: true});
+  assert.deepEqual([source.info.width, source.info.height, source.info.channels], [120, 180, 3]);
+  assert.ok(source.data.equals(Buffer.alloc(120 * 180 * 3, Buffer.from([165, 150, 130]))),
+    'Visual photo fixture must have a uniform color');
+  for (const side of [480, 1600]) {
+    const converted = execFileSync(process.execPath, [converter, 'png', String(side)], {input: png, timeout: 15000});
+    const metadata = await sharp(converted).metadata();
+    assert.deepEqual([metadata.format, metadata.width, metadata.height], ['webp', 120, 180]);
+    assert.ok((await sharp(converted).raw().toBuffer()).equals(source.data),
+      `Visual photo variant at ${side} px must remain pixel-exact to the fixture`);
+  }
+});
+
 test('photo converter applies orientation, never upscales and rejects other formats', async () => {
   const converter = fileURLToPath(new URL('../../server/http/photo-converter.js', import.meta.url));
   const jpeg = await sharp({create: {width: 80, height: 40, channels: 3, background: 'gold'}}).jpeg().withMetadata({orientation: 6}).toBuffer();

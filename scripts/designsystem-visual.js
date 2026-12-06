@@ -939,7 +939,9 @@ async function seedAdditionalFixtures(fixture) {
     if (result.status !== status) throw new Error(`Visual fixture ${endpoint}: ${result.status} ${JSON.stringify(result.data)}`);
     return result.data;
   }
-  const photo = 'data:image/png;base64,' + readFileSync(new URL('../tests/fixtures/photo-import-reference.png', import.meta.url)).toString('base64');
+  // Use the visual-only flat color fixture whose pixels survive WebP q82
+  // unchanged. The shared import fixture develops chroma blocks at its corner.
+  const photo = 'data:image/png;base64,' + readFileSync(new URL('../tests/fixtures/visual-photo-reference.png', import.meta.url)).toString('base64');
   await seed(`/api/bottles/${fixture.bottleId}/photos`, 'POST', {image: photo});
   await seed(`/api/bottles/${fixture.bottleId}/files`, 'POST', {filename: 'Beleg.png', data: photo});
   const external = await seed('/api/external-tastings', 'POST', {bottling: {name: 'External reference whisky', abv: 48}, tastedOn: date, rating: 88});
