@@ -99,7 +99,7 @@ export function createEditors({
     false} = {}) {
     const token = fromImport ? getPendingImageToken() : null;
     showModal(
-      `Weitere Flasche · ${bottling.fullName ?? bottling.name}`,
+      t('features.bottles.addToBottling', {name: bottling.fullName ?? bottling.name}),
       bottleForm({}, bottling.id, {fromOverview, importPhoto: Boolean(token)}),
       true
     );
@@ -128,7 +128,8 @@ export function createEditors({
       return toast(t("features.errors.bottleNotFound"), true);
     }
     const {bottle: b, bottling} = found;
-    showModal(`Flasche ${b.inventoryNumber || ''} bearbeiten`, bottleForm(b, bottling.id), true);
+    const title = b.inventoryNumber ? t('features.bottles.editNumbered', {number: b.inventoryNumber}) : t('features.bottles.edit');
+    showModal(title, bottleForm(b, bottling.id), true);
     const form = /** @type {HTMLFormElement} */ (query('#bottle-form'));
     form.dataset.id = id;
     if (b.editRevision) form.dataset.editRevision = b.editRevision;

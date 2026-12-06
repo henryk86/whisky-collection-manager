@@ -80,8 +80,7 @@ export function bindEvents(
    * @param {*} task Task to execute or examine.
    * @param {string=} buttonLabel Text of the destructive confirmation button.
    */
-  function confirmInModal(title, message, task, buttonLabel =
-    'Endgültig löschen') {
+  function confirmInModal(title, message, task, buttonLabel = t('common.actions.deletePermanently')) {
     pendingConfirmation = task;
     modal.showModal(
       title,

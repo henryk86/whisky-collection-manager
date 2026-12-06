@@ -109,7 +109,7 @@ export function routeUrl(page, selected, filters = {}) {
     if (page === 'tastings') return prefix + '&view=tastings';
     if (page === 'tasting') {
       if (!filters.tastingId || !/^[a-zA-Z0-9-]{1,100}$/.test(filters.tastingId))
-        throw new Error('Ungültige Verkostungs-ID');
+        throw new Error(t('navigation.errors.invalidTastingId'));
       return prefix + '&tasting=' + encodeURIComponent(filters.tastingId) +
         (filters.flightId ? '&flight=' + encodeURIComponent(filters.flightId) : '');
     }
@@ -117,11 +117,11 @@ export function routeUrl(page, selected, filters = {}) {
   }
   if (page === 'tastings-home') return '/?view=tastings';
   if (page === 'tasting-flight') {
-    if (!selected || !/^[a-zA-Z0-9-]{1,100}$/.test(selected)) throw new Error('Ungültige Flight-ID');
+    if (!selected || !/^[a-zA-Z0-9-]{1,100}$/.test(selected)) throw new Error(t('navigation.errors.invalidFlightId'));
     return '/?view=tasting-flight&flight=' + encodeURIComponent(selected);
   }
   if (page === 'external-tasting') {
-    if (!selected || !/^[a-zA-Z0-9-]{1,100}$/.test(selected)) throw new Error('Ungültige Verkostungs-ID');
+    if (!selected || !/^[a-zA-Z0-9-]{1,100}$/.test(selected)) throw new Error(t('navigation.errors.invalidTastingId'));
     return '/?externalTasting=' + encodeURIComponent(selected) +
       (filters.flightId ? '&flight=' + encodeURIComponent(filters.flightId) : '');
   }
