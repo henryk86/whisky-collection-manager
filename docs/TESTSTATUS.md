@@ -1,6 +1,6 @@
-# Teststatus - Whisky Collection Manager v1.26.1
+# Teststatus - Whisky Collection Manager v1.26.2
 
-**Stand:** 2026-12-06. Automatischer Release-Snapshot v1.26.1 aus Merge 76ba17b62b6f. Vorheriger Release: v1.26.0.
+**Stand:** 2026-12-06. Automatischer Release-Snapshot v1.26.2 aus Merge a257621e8486. Vorheriger Release: v1.26.1.
 
 ## Pruefungen
 
