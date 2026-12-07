@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.26.3 - 2026-12-07
+
+- fix: classify edge rounding by local density instead of global pixel budget
+- fix: scale edge rounding tolerance with full capture height
+
 ## 1.26.2 - 2026-12-06
 
 - fix: correct QR pairing callback JSDoc syntax
