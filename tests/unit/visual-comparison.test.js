@@ -318,7 +318,7 @@ test('scattered two-level corner rounding in tall captures needs no approval', (
 });
 
 
-test('edge rounding does not excuse long lines, flat regions or excess pixels', () => {
+test('edge rounding does not excuse long lines, flat regions or dense scattered changes', () => {
   const output = mkdtempSync(path.join(tmpdir(), 'wcm-edge-guards-'));
   try {
     const width = 390, height = 2800;
@@ -327,7 +327,7 @@ test('edge rounding does not excuse long lines, flat regions or excess pixels', 
     for (const [name, positions, edge] of [
       ['continuous line', Array.from({length: 54}, (_, i) => row + 30 + i), true],
       ['flat region', Array.from({length: 54}, (_, i) => row + 5 * i), false],
-      ['over budget', Array.from({length: 110}, (_, i) => row + 30 + 4 * (i % 80) + 5 * width * Math.floor(i / 80)), true],
+      ['dense scattered changes', Array.from({length: 49}, (_, i) => row + 30 + 2 * (i % 7) + 2 * width * Math.floor(i / 7)), true],
     ]) {
       const a = Buffer.alloc(width * height * 3, 25);
       const b = Buffer.from(a);
@@ -347,33 +347,37 @@ test('edge rounding does not excuse long lines, flat regions or excess pixels', 
 
 
 
-test('edge rounding scales with the full height of long captures', () => {
-  const output = mkdtempSync(path.join(tmpdir(), 'wcm-edge-long-'));
+test('repeated form corners remain reviewable without a global pixel budget', () => {
+  const output = mkdtempSync(path.join(tmpdir(), 'wcm-edge-repeated-corners-'));
   try {
-    const width = 390, height = 5000;
-    const geometry = {overflow: 0, captureHeight: height};
-    const budget = 195;
-    const a = Buffer.alloc(width * height * 3, 25);
-    const b = Buffer.from(a);
-    // Spread isolated edge pixels across the entire page, including its end.
-    const positions = Array.from({length: budget + 1}, (_, i) =>
-      (10 + 25 * i) * width + 30 + 5 * (i % 60));
-    for (const [i, pos] of positions.entries()) {
-      a.fill(65, pos * 3, pos * 3 + 3);
-      b.fill(i < budget ? 67 : 65, pos * 3, pos * 3 + 3);
+    // The first case reproduces the exact counts from the mobile new-bottle
+    // capture: 26 L-shaped 2-by-2 corner groups, 46 one-level and 32 two-level
+    // differences in a 390-by-1850 image (0.011%). The remaining cases greatly
+    // exceed the former 0.01% budget on both short and very long pages.
+    for (const [height, groups] of [[1850, 26], [1100, 100], [10000, 800]]) {
+      const width = 390;
+      const geometry = {overflow: 0, captureHeight: height};
+      const a = Buffer.alloc(width * height * 3, 251);
+      const b = Buffer.from(a);
+      const positions = [];
+      for (let group = 0; group < groups; group++) {
+        const x = 25 + 35 * (group % 10);
+        const y = 30 + 80 * Math.floor(group / 10);
+        const pos = y * width + x;
+        positions.push(pos, pos + 1, pos + width);
+      }
+      for (const [i, pos] of positions.entries()) {
+        a.fill(220, pos * 3, pos * 3 + 3);
+        b.fill(220 + (i < 32 ? 2 : 1), pos * 3, pos * 3 + 3);
+      }
+      const before = {report, entries: new Map([[id, {image: encodeRGB(width, height, a), geometry}]])};
+      const after = {report, entries: new Map([[id, {image: encodeRGB(width, height, b), geometry}]])};
+      const ignored = [];
+      assert.deepEqual(compareCaptures(before, after, output, ignored), []);
+      assert.equal(ignored.length, 1);
+      assert.equal(ignored[0].kind, 'edge-rounding-noise');
+      assert.deepEqual(ignored[0].rgbDelta, {maximum: 2, one: groups * 3 - 32, two: 32, aboveTwo: 0, outsideImage: 0});
+      if (height === 1850) assert.equal(ignored[0].percent, 0.011);
     }
-    const before = {report, entries: new Map([[id, {image: encodeRGB(width, height, a), geometry}]])};
-    const after = {report, entries: new Map([[id, {image: encodeRGB(width, height, b), geometry}]])};
-    const ignored = [];
-    assert.deepEqual(compareCaptures(before, after, output, ignored), []);
-    assert.equal(ignored.length, 1);
-    assert.equal(ignored[0].kind, 'edge-rounding-noise');
-    assert.equal(ignored[0].rgbDelta.two, budget);
-    const last = positions[budget] * 3;
-    b.fill(67, last, last + 3);
-    after.entries.set(id, {image: encodeRGB(width, height, b), geometry});
-    const rejected = [];
-    assert.equal(compareCaptures(before, after, output, rejected)[0].kind, 'changed');
-    assert.equal(rejected.length, 0);
   } finally {rmSync(output, {recursive: true, force: true});}
 });

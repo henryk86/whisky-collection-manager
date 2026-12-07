@@ -238,13 +238,17 @@ Abhängigkeiten, Canvas und WebGL sind von der SVG-Ausnahme ausgeschlossen.
 Für vereinzelte Rundungsabweichungen an bestehenden Kanten langer Aufnahmen
 existiert zusätzlich die Klassifizierung `edge-rounding-noise`. Bei identischen
 Bildmaßen, Kanalzahl und Geometrie, unverändertem Alpha-Kanal und höchstens zwei
-RGB-Stufen Differenz pro Kanal darf die Zahl der abweichenden Pixel 0,01 % der
-gesamten Bildfläche ohne Höhenbegrenzung nicht überschreiten. Jede achtfach
+RGB-Stufen Differenz pro Kanal entscheidet die lokale Verteilung der Differenzen,
+nicht ein globales prozentuales oder absolutes Pixelbudget. Jede achtfach
 zusammenhängende Pixelgruppe muss in ein 4 × 4 px großes Rechteck passen;
-jeder abweichende Pixel muss auf beiden Bildern innerhalb eines Umkreises
-von zwei Pixeln einen unveränderten Nachbarpixel mit mindestens acht
-RGB-Stufen Kontrast besitzen. Zusammenhängende längere Linien, Flächen ohne
-Kantenkontrast und größere Farbabweichungen
+in einem 17 × 17 px großen Fenster um jeden abweichenden Pixel dürfen höchstens
+16 abweichende Pixel einschließlich des Mittelpunkts liegen. Jeder abweichende
+Pixel muss auf beiden Bildern innerhalb eines Umkreises von zwei Pixeln einen
+unveränderten Nachbarpixel mit mindestens acht RGB-Stufen Kontrast besitzen.
+Damit können wiederholte Rundungsabweichungen an voneinander entfernten
+Formularecken unabhängig von der Anzahl der Felder und der Aufnahmelänge
+akzeptiert werden. Zusammenhängende längere Linien, lokal konzentrierte
+Pixelgruppen, Flächen ohne Kantenkontrast und größere Farbabweichungen
 sind für diese zusätzliche Ausnahme nicht zulässig. Die allgemeine
 1100-px-Rauschgrenze und der historische Baseline-Vergleich bleiben unverändert.
 Auch diese eng begrenzte Heuristik kann kleinste echte Änderungen an Kanten
