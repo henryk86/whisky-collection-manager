@@ -215,8 +215,8 @@ Die Auswertung vergleicht die gemessene Geometrie und die gerenderten Pixel
 mit einer konservativen Rauschtoleranz. Bei unveränderter Geometrie und
 identischen Bildmaßen werden höchstens 0,01 % einer maximal 1100 px hohen
 Aufnahmefläche an abweichenden Pixeln toleriert, unabhängig von ihrer
-Nachbarschaft. Lange Seiten erhalten dadurch kein größeres Rauschbudget. Größere Pixelabweichungen und
-Geometrieänderungen bleiben freigabepflichtig. Kleine echte Änderungen
+Nachbarschaft. Das allgemeine Rauschbudget wächst nicht mit der Seitenhöhe.
+Größere Pixelabweichungen und Geometrieänderungen bleiben grundsätzlich freigabepflichtig. Kleine echte Änderungen
 unterhalb der Toleranz können dadurch ebenfalls akzeptiert werden. Es gibt keine pauschale Farbtoleranz.
 Zusätzlich kann der frische PR-Vergleich reine SVG-Rundungsabweichungen
 als `svg-rounding-noise` ausweisen. Dazu müssen die Bildmaße und Geometrie
@@ -234,14 +234,32 @@ unterscheiden. Fehlende, nicht nachweisbare oder veränderte SVG-Daten sowie
 Pixel außerhalb dieser Bedingungen erlauben keine zusätzliche Ausnahme.
 Die bestehende flächenbezogene Rauschgrenze und der historische strikte
 Baseline-Vergleich bleiben unverändert. SVGs mit nicht belegbaren externen
-Abhängigkeiten, Canvas und WebGL erhalten keine neue Ausnahme.
+Abhängigkeiten, Canvas und WebGL sind von der SVG-Ausnahme ausgeschlossen.
+Für vereinzelte Rundungsabweichungen an bestehenden Kanten langer Aufnahmen
+existiert zusätzlich die Klassifizierung `edge-rounding-noise`. Bei identischen
+Bildmaßen, Kanalzahl und Geometrie, unverändertem Alpha-Kanal und höchstens zwei
+RGB-Stufen Differenz pro Kanal entscheidet die lokale Verteilung der Differenzen,
+nicht ein globales prozentuales oder absolutes Pixelbudget. Jede achtfach
+zusammenhängende Pixelgruppe muss in ein 4 × 4 px großes Rechteck passen;
+in einem 17 × 17 px großen Fenster um jeden abweichenden Pixel dürfen höchstens
+16 abweichende Pixel einschließlich des Mittelpunkts liegen. Jeder abweichende
+Pixel muss auf beiden Bildern innerhalb eines Umkreises von zwei Pixeln einen
+unveränderten Nachbarpixel mit mindestens acht RGB-Stufen Kontrast besitzen.
+Damit können wiederholte Rundungsabweichungen an voneinander entfernten
+Formularecken unabhängig von der Anzahl der Felder und der Aufnahmelänge
+akzeptiert werden. Zusammenhängende längere Linien, lokal konzentrierte
+Pixelgruppen, Flächen ohne Kantenkontrast und größere Farbabweichungen
+sind für diese zusätzliche Ausnahme nicht zulässig. Die allgemeine
+1100-px-Rauschgrenze und der historische Baseline-Vergleich bleiben unverändert.
+Auch diese eng begrenzte Heuristik kann kleinste echte Änderungen an Kanten
+nicht mit Sicherheit von Rasterisierungsrauschen unterscheiden.
 Tolerierte Abweichungen erscheinen mit Bildern im Bericht und unter `ignored` in
 `changes.json`, blockieren die Freigabe aber nicht. Gewollte Verschiebungen
 oder neue Felder dürfen nach Sichtprüfung freigegeben werden. Das Artefakt
 `visual-review-<attempt>` enthält einen portablen HTML-Bericht (`index.html`), Vorher-/Nachher-/Diff-PNGs
 für Abweichungen sowie die maximale RGB-Kanalabweichung und die Anzahl der
-Pixel mit einer, zwei oder mehr Farbstufen Differenz. Diese Statistik ist rein
-diagnostisch und erhöht keine Vergleichstoleranz. Bei Geometrieänderungen
+Pixel mit einer, zwei oder mehr Farbstufen Differenz. Die exakten Rohdifferenzen
+bleiben auch bei tolerierten Rundungsabweichungen vollständig dokumentiert. Bei Geometrieänderungen
 enthält das Artefakt zusätzlich Vorher-/Nachher-Rechtecke
 als JSON sowie die Aufnahmeberichte. Neue bzw. entfernte Szenarien
 haben nur das jeweils vorhandene Bild. Die Vorher-/Nachher-/Diff-Bilder langer Seiten lassen sich im HTML-Bericht

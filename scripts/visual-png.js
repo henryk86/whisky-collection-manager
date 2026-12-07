@@ -125,6 +125,67 @@ export function encodeRGB(width, height, rgb) {
 }
 
 /**
+ * Recognizes scattered rasterization differences at existing high-contrast
+ * edges. Every eight-connected group must fit within four by four pixels;
+ * every changed pixel must be within two pixels of an unchanged contrasting
+ * pixel in both screenshots. A centered 17 by 17 pixel neighborhood may
+ * contain at most 16 differing pixels, irrespective of total image area.
+ * This rejects continuous lines, dense scattered changes and flat-color changes.
+ * @param {{width: number, height: number, channels: number, pixels: Buffer}} a Base screenshot.
+ * @param {{width: number, height: number, channels: number, pixels: Buffer}} b Candidate screenshot.
+ * @return {boolean} Whether all groups satisfy the edge and size constraints.
+ */
+function hasSmallEdgeClusters(a, b) {
+  const {width, height, channels} = a;
+  // Retain every exact RGB difference, independently of the legacy pixel budget.
+  // A byte per pixel bounds memory even for very long or densely changed captures.
+  const mask = new Uint8Array(width * height);
+  for (let pos = 0; pos < mask.length; pos++) {
+    const at = pos * channels;
+    if (a.pixels[at] !== b.pixels[at] || a.pixels[at + 1] !== b.pixels[at + 1] ||
+      a.pixels[at + 2] !== b.pixels[at + 2]) mask[pos] = 1;
+  }
+  for (let start = 0; start < mask.length; start++) {
+    if (mask[start] !== 1) continue;
+    mask[start] = 2;
+    const group = [start];
+    let left = width, right = -1, top = height, bottom = -1;
+    for (let i = 0; i < group.length; i++) {
+      const pos = group[i];
+      const x = pos % width, y = Math.floor(pos / width);
+      left = Math.min(left, x); right = Math.max(right, x);
+      top = Math.min(top, y); bottom = Math.max(bottom, y);
+      if (right - left >= 4 || bottom - top >= 4) return false;
+      let edge = false;
+      let localCount = 1;
+      const at = pos * channels;
+      for (let dy = -8; dy <= 8; dy++) {
+        for (let dx = -8; dx <= 8; dx++) {
+          if ((!dx && !dy) || x + dx < 0 || x + dx >= width || y + dy < 0 || y + dy >= height) continue;
+          const neighbor = pos + dy * width + dx;
+          const distance = Math.max(Math.abs(dx), Math.abs(dy));
+          if (mask[neighbor]) {
+            if (++localCount > 16) return false;
+            if (distance <= 1 && mask[neighbor] === 1) {
+              mask[neighbor] = 2;
+              group.push(neighbor);
+            }
+          } else if (!edge && distance <= 2) {
+            const other = neighbor * channels;
+            for (let c = 0; c < 3; c++) {
+              if (Math.abs(a.pixels[at + c] - a.pixels[other + c]) >= 8 &&
+                Math.abs(b.pixels[at + c] - b.pixels[other + c]) >= 8) edge = true;
+            }
+          }
+        }
+      }
+      if (!edge) return false;
+    }
+  }
+  return true;
+}
+
+/**
  * Compares PNG dimensions and changed pixels for screenshot diagnosis.
  *
  * @param {Buffer} beforeBytes Baseline PNG screenshot.
@@ -137,6 +198,7 @@ export function comparePNG(beforeBytes, afterBytes, delta = 36) {
   const width = Math.max(a.width, b.width), height = Math.max(a.height, b.height);
   const diff = Buffer.allocUnsafe(width * height * 3);
   let changed = 0;
+  let alphaChanged = false;
   const rgbDelta = {maximum: 0, one: 0, two: 0, aboveTwo: 0, outsideImage: 0};
   const changedPositions = [];
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
@@ -144,6 +206,7 @@ export function comparePNG(beforeBytes, afterBytes, delta = 36) {
     const inA = x < a.width && y < a.height, inB = x < b.width && y < b.height;
     const ai = (y * a.width + x) * a.channels, bi = (y * b.width + x) * b.channels;
     const shared = inA && inB;
+    if (shared && a.channels === 4 && b.channels === 4 && a.pixels[ai + 3] !== b.pixels[bi + 3]) alphaChanged = true;
     const red = shared ? Math.abs(a.pixels[ai] - b.pixels[bi]) : 0;
     const green = shared ? Math.abs(a.pixels[ai + 1] - b.pixels[bi + 1]) : 0;
     const blue = shared ? Math.abs(a.pixels[ai + 2] - b.pixels[bi + 2]) : 0;
@@ -177,8 +240,14 @@ export function comparePNG(beforeBytes, afterBytes, delta = 36) {
     }
     return neighbors <= 1;
   });
+  // Only the exact PR comparator may use this additional allowance.
+  // The ordinary viewport budget remains unchanged. Classify scattered edge
+  // rounding by local density and shape, not by the number of repeated controls.
+  const sparseEdgeRounding = delta === 0 && a.width === b.width && a.height === b.height &&
+    a.channels === b.channels && !alphaChanged && changed > 0 && rgbDelta.maximum <= 2 &&
+    hasSmallEdgeClusters(a, b);
   return {
-    changed, isolated, rgbDelta,
+    changed, isolated, rgbDelta, sparseEdgeRounding,
     percent: Math.round(changed / (width * height) * 100000) / 1000,
     dimensions: [a.width, a.height, b.width, b.height],
     diff: encodeRGB(width, height, diff),
