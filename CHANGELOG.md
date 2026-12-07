@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.26.4 - 2026-12-07
+
+- ci: skip redundant checks for verified release synchronization
+- docs: streamline technical documentation and clarify open-source benefits
+
 ## 1.26.3 - 2026-12-07
 
 - fix: classify edge rounding by local density instead of global pixel budget
