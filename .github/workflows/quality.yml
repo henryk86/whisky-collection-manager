@@ -11,7 +11,12 @@ permissions:
   contents: read
 
 jobs:
+  release-scope:
+    uses: ./.github/workflows/release-check-scope.yml
+
   playwright-image:
+    needs: release-scope
+    if: needs.release-scope.outputs.version_only == 'false'
     uses: ./.github/workflows/playwright-image.yml
 
   browser-quality:

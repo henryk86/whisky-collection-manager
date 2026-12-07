@@ -2,9 +2,12 @@
 
 ## Zuordnung und Navigation
 
-Eine Sammlungsabfüllung hat 0–n eigenständige, datierte Verkostungen in `bottlings[].tastings[]` (Collection-Schema 10). Die Verkostung gehört zur **Abfüllung**, nicht zu einer physischen Flasche. Eine externe, nicht besessene Whisky-Verkostung ist ein eigener Eintrag ohne verwaltete Abfüllung. Einzelverkostung und Liste unterstützen direkte URLs und Browser-History. Bestehende Einträge öffnen lesend und werden über die Bearbeiten-Aktion editierbar. Neue und bestehende Verkostungen werden explizit gespeichert. Datum, Titel, Farbe, Profil, Notizen, Bewertung und Bewertungskommentar bilden einen lokalen Entwurf. Speichern übernimmt diese Werte gemeinsam mit der ursprünglichen Datensatzrevision; bei Fehlern bleibt der Entwurf erhalten. Abbrechen oder Navigation mit Änderungen öffnen den gemeinsamen Bearbeitungsschutz. Die Abfüllungsdaten einer externen Verkostung werden separat bearbeitet und gespeichert.
+- Zuordnung: 0–n datierte Verkostungen je Abfüllung (`bottlings[].tastings[]`), nicht je Flasche. Externe Verkostungen sind unabhängige Einträge ohne verwaltete Abfüllung.
+- Direktlinks und Browser-History für Liste/Detail; bestehende Einträge öffnen lesend.
+- Entwurf: Datum, Titel, Farbe, Profil, Notizen, Bewertung und Bewertungskommentar gemeinsam mit ursprünglicher Datensatzrevision speichern. Fehler erhalten den Entwurf; Abbrechen/Navigation mit Änderungen öffnet den Bearbeitungsschutz.
+- Abfüllungsdaten externer Verkostungen werden separat bearbeitet und gespeichert.
 
-Für die **letzte Bewertung** ist das neueste Verkostungsdatum entscheidend, bei Gleichstand Erstellungszeit und ID. Ist dieser Eintrag unbewertet, bleibt die Abfüllung unbewertet, auch wenn frühere Bewertungen vorliegen. Analysen zählen nicht mehrfach pro Abfüllung.
+Letzte Bewertung: jüngstes Verkostungsdatum, dann Erstellungszeit, dann ID. Unbewertete letzte Verkostung bleibt unbewertet; keine Mehrfachzählung je Abfüllung.
 
 ## Eingaben
 
@@ -30,4 +33,4 @@ Eine Verkostung kann höchstens einem Flight angehören. Flights enthalten eine 
 - UI: `public/js/views/tastings.js`, `public/js/ui/flavor-profile.js`, `whisky-color-selector.js`, `glencairn-rating.js`.
 - Regression: `tests/unit/tasting-records.test.js`, `tests/integration/tastings.test.js`, `tests/browser/tastings.test.js`.
 
-Das aktuelle Schema ist **6**. Für das Verhalten beim Laden sehr alter Testformate siehe [Architektur](ARCHITEKTUR.md); diese Formate sind keine Voraussetzung für produktive Datenkompatibilität.
+Datenformat und Migration: [Architektur](ARCHITEKTUR.md#persistenz).

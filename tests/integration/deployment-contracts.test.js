@@ -177,8 +177,38 @@ for (const [description, file, search, replacement] of [
   [
     'rejects a visual status that can skip failed image resolution',
     '.github/workflows/visual-regression.yml',
-    'needs: compare\n    if: always()',
-    'needs: compare\n    if: success()',
+    'needs: [release-scope, compare, release-report]\n    if: always()',
+    'needs: [release-scope, compare, release-report]\n    if: success()',
+  ],
+  [
+    'rejects required checks ignoring a failed release scope',
+    '.github/workflows/check.yml',
+    'test "$SCOPE_RESULT" = success',
+    'true',
+  ],
+  [
+    'rejects visual exemption without a successful approval artifact',
+    '.github/workflows/visual-regression.yml',
+    'test "$COMPARISON_RESULT" = skipped && test "$RELEASE_RESULT" = success',
+    'true',
+  ],
+  [
+    'rejects allowing version exemptions from forks',
+    '.github/workflows/release-check-scope.yml',
+    'github.event.pull_request.head.repo.full_name == github.repository',
+    'true',
+  ],
+  [
+    'rejects using untrusted candidate code for the release scope',
+    '.github/workflows/release-check-scope.yml',
+    'git checkout --detach "$PR_BASE_SHA"',
+    'git checkout --detach "$PR_MERGE_SHA"',
+  ],
+  [
+    'rejects unverified develop synchronization exemptions',
+    '.github/workflows/develop-checks.yml',
+    'node scripts/verify-version-pr.js --develop-sync',
+    'true',
   ],
   [
     'rejects missing offline isolation in release',

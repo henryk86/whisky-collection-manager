@@ -9,10 +9,7 @@ npm run test:visual:strict  # optionaler Vergleich mit historischen Baselines
 npm run visual:update       # nur lokal, für den optionalen historischen Vergleich
 ```
 
-Der gemeinsame Katalog `scripts/visual-scenarios.js` definiert 169 unterschiedliche
-UI-Zustände und 478 gezielt gewählte Aufnahmen je Vergleichsseite. Früher wurden
-23 Zustände in 194 weitgehend kartesisch kombinierten Aufnahmen abgedeckt.
-Die neue Matrix vermeidet eine pauschale Wiederholung desselben Zustands:
+`scripts/visual-scenarios.js`: 169 UI-Zustände, 478 Aufnahmen je Vergleichsseite.
 
 | Matrix | Zustände | Aufnahmen pro Zustand |
 | --- | ---: | ---: |
@@ -150,143 +147,64 @@ mit einer visuellen Freigabe umgehen.
 
 ## Sichtprüfung und Nachweis bei UI-Änderungen
 
-Bei einer optischen Änderung zunächst dieselbe reale Ansicht im Ausgangsstand und im Kandidaten mit vergleichbaren Testdaten, Viewport, Sprache und Theme aufnehmen. Konzepte aus der echten Anwendung rendern; generierte UI-Bilder oder nachträglich retuschierte Screenshots sind kein Abnahmebeleg. Bei langen Seiten die bestehende Full-Page-Erfassung nutzen und den betroffenen Bereich auch in lesbarer Originalgröße prüfen. Lazy-Loading- und Interaktionszustände nicht durch frei erfundene Ersatzinhalte ausblenden.
-
-Zusätzlich zur Pixelprüfung die relevanten Größen messen: tatsächliche Außenhöhen und vertikale Ausrichtung zusammengehöriger Steuerelemente, Abstände und Trennlinien, Überlauf sowie SVG-Geometrie einschließlich Strichstärke, soweit betroffen. Für Symbole die tatsächliche Einbettung in Text/Tags und ihre erkennbare Form im vorgesehenen Maßstab ansehen. Ein bestandener Screenshot- oder Bounding-Box-Test allein bedeutet nicht, dass die Darstellung dem freigegebenen Entwurf entspricht.
-
-Geprüfte Zustände, Screenshots und offene Prüfungen müssen zum endgültigen Kandidaten gehören. Einen lokalen fokussierten Lauf als solchen ausweisen; er ersetzt den vollständigen dynamischen PR-Vergleich nicht. Die konkrete Abnahmematrix ergibt sich aus dem [Designsystem-Entwicklungsleitfaden](DESIGNSYSTEM_ENTWICKLUNG.md). Unbeabsichtigte Änderungen außerhalb des Auftrags beheben statt über eine pauschale visuelle Freigabe zu akzeptieren.
+- Reale Vorher-/Nachher-Aufnahmen mit gleichen Testdaten, Viewport, Sprache und Theme. Keine generierten oder retuschierten UI-Bilder als Abnahmebeleg; Lazy-Loading und Interaktionen nicht durch Ersatzinhalte ausblenden.
+- Lange Seiten vollständig aufnehmen, betroffenen Bereich in Originalgröße prüfen.
+- Betroffene Außenhöhen, Ausrichtung, Abstände, Trennlinien, Überlauf und SVG-Geometrie/Strichstärke messen; Symbole im tatsächlichen Text-/Tag-Kontext prüfen.
+- Abnahme am endgültigen Kandidaten gemäß [Designsystem-Entwicklungsleitfaden](DESIGNSYSTEM_ENTWICKLUNG.md). Lokale Teilläufe ersetzen weder vollständigen PR-Vergleich noch Sichtabnahme. Unbeabsichtigte Änderungen korrigieren, nicht pauschal freigeben.
 
 ## Dynamischer PR-Vergleich
 
-`Visual Comparison` läuft bei PRs nach `develop` und `main`. Der Workflow
-checkt den exakten Basis-Commit und den von GitHub erzeugten Merge-Kandidaten
-in getrennten Verzeichnissen aus. Beide Versionen erhalten ihre eigenen
-npm-Abhängigkeiten. Zwei unabhängige Matrix-Jobs (`Capture base` und
-`Capture head`) führen die Aufnahmen parallel auf getrennten GitHub-Runnern aus.
-Beide verwenden dasselbe anhand des Merge-Kandidaten aufgelöste Playwright-Image,
-dessen Chromium-Version und dessen Aufnahmerunner. Dieser startet den jeweiligen
-Testserver aus dem zugehörigen Checkout mit dessen Anwendungsdateien und
-Abhängigkeiten. Es werden keine Testskripte oder Anwendungsdateien im Basisstand
-überschrieben. Die Testserver benutzen temporäre Datenverzeichnisse.
-Jeder Job veröffentlicht ausschließlich seine eigenen PNGs, Geometrie- und
-SVG-Nachweise sowie den Aufnahmebericht als `visual-captures-base` bzw.
-`visual-captures-head`. Die Artefakte sind auf denselben Workflow-Lauf begrenzt;
-bei einer erneuten Ausführung ersetzt nur der wiederholte Aufnahmejob sein
-Artefakt. Beide Aufnahmesätze bleiben 14 Tage verfügbar. Der separate Vergleichsjob
-startet erst nach erfolgreichem Abschluss beider Matrix-Jobs, lädt die beiden
-Artefakte getrennt und prüft sie mit der unveränderten Vergleichslogik. Fehlende
-Artefakte oder fehlgeschlagene Aufnahmejobs verhindern einen erfolgreichen
-Pflichtstatus `Visual Comparison`. Die visuelle Freigabe und ihre Bindung an die
-exakten PR-Revisionen bleiben unverändert. Separate Runner können trotz gleicher
-Browser- und Container-Version unterschiedliche Hardware haben; die bestehenden
-Rausch- und Geometrieprüfungen werden dafür nicht gelockert. Bei Änderungen der Testfixtures
-und der Selektoren sind die fachlichen Zustände für beide Stände kompatibel zu
-halten. Bewusst neue bzw. entfernte Szenarien können im gemeinsamen Szenariokatalog
-vorübergehend mit der Eigenschaft `side: "head"` bzw. `side: "base"` beschränkt werden;
-die Beschränkung ist nach Übernahme in beide Zielbranches zu entfernen bzw. das
-entfallene Szenario zu löschen. Der Rollenänderungsdialog verwendet zusätzlich
-`baseFeature: "auth-user-role"`: Eine absichtlich ungültige, nicht mutierende
-API-Anfrage mit dem Testadministrator prüft, ob der Basisstand den Endpunkt
-bereits besitzt. Nur HTTP 404 mit `api.errors.apiEndpointNotFound` schließt
-seine zwei Aufnahmen im Basisstand aus; der Kandidat muss sie immer liefern.
-Sobald der Endpunkt existiert, wird der Dialog auf beiden Seiten geprüft.
-Analog prüft der Runner die Schnellerfassungs-API und den kompakten Header-
-Statusendpunkt mit einem ungültigen Gerätetoken, ohne Daten zu ändern. Nur der
-exakte Dispatcherfehler HTTP 404 mit `api.errors.apiEndpointNotFound` erlaubt
-die jeweiligen fehlenden Basisaufnahmen; der Kandidat muss beide Endpunkte
-und sämtliche Aufnahmen liefern.
-Die bestätigte Abwesenheit steht als `unavailableBaseFeatures` im Aufnahmebericht.
-Andere API-Fehler, fehlende UI-Elemente und fehlgeschlagene gemeinsame Szenarien
-blockieren weiterhin und werden nicht automatisch als neu oder entfernt eingestuft.
-Unvereinbare Browser-, Zeit-, Locale- oder Zeitzonen-Einstellungen schlagen fehl.
-Für frische PR-Aufnahmen verwendet der gemeinsame Harness CPU-Rasterisierung
-(`--disable-gpu-rasterization`), den Skia-Basispfad ohne zur Laufzeit erkannte
-CPU-Spezialoptimierungen (`--disable-skia-runtime-opts`) und sRGB
-(`--force-color-profile=srgb`). Die ANGLE-/SwiftShader-Konfiguration und die
-Pflichtprüfung realer WebGL-Ansichten bleiben erhalten. Dies vereinheitlicht
-insbesondere die Rasterisierung von SVG, Farbverläufen und Rahmen, ohne
-Produktiv-CSS oder die Aufnahmeinhalte zu verändern. Die Aufnahmeberichte
-enthalten Raster-Argumente, Plattform, Architektur und CPU-Modell; unterschiedliche
-Rasterprofile, Plattformen oder Architekturen verhindern einen Vergleich.
-Das CPU-Modell dient der Diagnose und ist kein Freigabekriterium. Historische
-lokale Baselines behalten ihren bisherigen Rasterpfad.
+`Visual Comparison`: PRs nach `develop` und `main`.
 
-Die Auswertung vergleicht die gemessene Geometrie und die gerenderten Pixel
-mit einer konservativen Rauschtoleranz. Bei unveränderter Geometrie und
-identischen Bildmaßen werden höchstens 0,01 % einer maximal 1100 px hohen
-Aufnahmefläche an abweichenden Pixeln toleriert, unabhängig von ihrer
-Nachbarschaft. Das allgemeine Rauschbudget wächst nicht mit der Seitenhöhe.
-Größere Pixelabweichungen und Geometrieänderungen bleiben grundsätzlich freigabepflichtig. Kleine echte Änderungen
-unterhalb der Toleranz können dadurch ebenfalls akzeptiert werden. Es gibt keine pauschale Farbtoleranz.
-Zusätzlich kann der frische PR-Vergleich reine SVG-Rundungsabweichungen
-als `svg-rounding-noise` ausweisen. Dazu müssen die Bildmaße und Geometrie
-übereinstimmen und beide Aufnahmen identische SVG-Nachweise enthalten:
-Inline-SVG-Struktur und aufgelöste CSS-Eigenschaften, genaue Elementgrenzen
-und CSS-Kontext sowie bei geladenen SVG-Dateien deren SHA-256-Fingerabdruck.
-Dies gilt auch für Flaschen-Platzhalter als Bild oder CSS-Hintergrund, nicht
-nur für den Header. Eindeutige lokale SVG-ID-Referenzen werden semantisch
-normalisiert, damit zufällige Testdatensatz-IDs keine falschen Unterschiede
-erzeugen; die referenzierten Definitionen bleiben Teil des Nachweises.
-Jeder abweichende Pixel muss in einer nachgewiesenen SVG-Region liegen,
-auf beiden Bildern einen lokalen Kantenkontrast von mindestens acht
-RGB-Stufen haben und sich in jedem RGB-Kanal um höchstens eine Stufe
-unterscheiden. Fehlende, nicht nachweisbare oder veränderte SVG-Daten sowie
-Pixel außerhalb dieser Bedingungen erlauben keine zusätzliche Ausnahme.
-Die bestehende flächenbezogene Rauschgrenze und der historische strikte
-Baseline-Vergleich bleiben unverändert. SVGs mit nicht belegbaren externen
-Abhängigkeiten, Canvas und WebGL sind von der SVG-Ausnahme ausgeschlossen.
-Für vereinzelte Rundungsabweichungen an bestehenden Kanten langer Aufnahmen
-existiert zusätzlich die Klassifizierung `edge-rounding-noise`. Bei identischen
-Bildmaßen, Kanalzahl und Geometrie, unverändertem Alpha-Kanal und höchstens zwei
-RGB-Stufen Differenz pro Kanal entscheidet die lokale Verteilung der Differenzen,
-nicht ein globales prozentuales oder absolutes Pixelbudget. Jede achtfach
-zusammenhängende Pixelgruppe muss in ein 4 × 4 px großes Rechteck passen;
-in einem 17 × 17 px großen Fenster um jeden abweichenden Pixel dürfen höchstens
-16 abweichende Pixel einschließlich des Mittelpunkts liegen. Jeder abweichende
-Pixel muss auf beiden Bildern innerhalb eines Umkreises von zwei Pixeln einen
-unveränderten Nachbarpixel mit mindestens acht RGB-Stufen Kontrast besitzen.
-Damit können wiederholte Rundungsabweichungen an voneinander entfernten
-Formularecken unabhängig von der Anzahl der Felder und der Aufnahmelänge
-akzeptiert werden. Zusammenhängende längere Linien, lokal konzentrierte
-Pixelgruppen, Flächen ohne Kantenkontrast und größere Farbabweichungen
-sind für diese zusätzliche Ausnahme nicht zulässig. Die allgemeine
-1100-px-Rauschgrenze und der historische Baseline-Vergleich bleiben unverändert.
-Auch diese eng begrenzte Heuristik kann kleinste echte Änderungen an Kanten
-nicht mit Sicherheit von Rasterisierungsrauschen unterscheiden.
-Tolerierte Abweichungen erscheinen mit Bildern im Bericht und unter `ignored` in
-`changes.json`, blockieren die Freigabe aber nicht. Gewollte Verschiebungen
-oder neue Felder dürfen nach Sichtprüfung freigegeben werden. Das Artefakt
-`visual-review-<attempt>` enthält einen portablen HTML-Bericht (`index.html`), Vorher-/Nachher-/Diff-PNGs
-für Abweichungen sowie die maximale RGB-Kanalabweichung und die Anzahl der
-Pixel mit einer, zwei oder mehr Farbstufen Differenz. Die exakten Rohdifferenzen
-bleiben auch bei tolerierten Rundungsabweichungen vollständig dokumentiert. Bei Geometrieänderungen
-enthält das Artefakt zusätzlich Vorher-/Nachher-Rechtecke
-als JSON sowie die Aufnahmeberichte. Neue bzw. entfernte Szenarien
-haben nur das jeweils vorhandene Bild. Die Vorher-/Nachher-/Diff-Bilder langer Seiten lassen sich im HTML-Bericht
-gemeinsam bis zum Seitenende scrollen. Für normale Seiten sind in beiden frischen
-Aufnahmesätzen die gemessene Dokumenthöhe und die vollständige Bildhöhe erforderlich.
-Fehlende oder unvollständige Aufnahmen blockieren den Vergleich; unterschiedliche
-tatsächliche Seitenhöhen bleiben freigabepflichtig. Safari, Firefox und echte Mobilgeräte benötigen
-gesonderte Prüfungen.
+| Schritt | Vertrag |
+|---|---|
+| `Capture base` / `Capture head` | Exakter Basis-Commit und GitHub-Merge-Kandidat, getrennte Checkouts und npm-Abhängigkeiten; parallele Matrix-Jobs |
+| Browser/Harness | Playwright-Image, Chromium und Aufnahmerunner des Kandidaten für beide Stände; keine Überschreibung des Basisstands; temporäre Datenverzeichnisse |
+| Artefakte | `visual-captures-base` / `visual-captures-head`: PNGs, Geometrie, SVG-Nachweise, Aufnahmebericht; 14 Tage, nur derselbe Workflow-Lauf; Wiederholung ersetzt nur eigenen Aufnahmesatz |
+| Vergleich | Beide Aufnahmejobs erfolgreich, getrennte Artefakte vollständig; fehlgeschlagene Aufnahme oder fehlendes Artefakt blockiert Pflichtstatus `Visual Comparison` |
+| Reproduzierbarkeit | Übereinstimmende Browser-, Zeit-, Locale-, Zeitzonen- und Rastereinstellungen; unterschiedliche Runner-Hardware möglich, keine pauschale Toleranzerhöhung |
 
-Die lokalen historischen Referenzen sind nicht Bestandteil dieses CI-Vergleichs.
-Auch für ältere Basisstände wird der aktuelle Aufnahmerunner verwendet. Ist der
-Testserver des Basisstands nicht kompatibel, schlägt der Vergleich ausdrücklich
-fehl. `visual:update` ist in CI verboten. `test:visual:strict` benötigt weiterhin identische historische
-Browser-Baselines, ist aber kein Pflichtcheck.
+**Kompatibilität der Zustände:**
+- Testfixtures/Selektoren müssen beide Stände unterstützen. Neue/entfallende Szenarien vorübergehend mit `side: "head"` / `side: "base"` kennzeichnen; nach Übernahme in beide Branches Kennzeichnung bzw. entfallenes Szenario entfernen.
+- `baseFeature: "auth-user-role"`: absichtlich ungültige, nicht mutierende Anfrage mit Testadministrator; nur HTTP 404 + `api.errors.apiEndpointNotFound` erlaubt zwei fehlende Basisaufnahmen. Schnellerfassungs-API und Header-Statusendpunkt analog mit ungültigem Gerätetoken.
+- Bestätigte Abwesenheit unter `unavailableBaseFeatures`; Kandidat muss alle Endpunkte/Aufnahmen liefern. Andere API-Fehler, fehlende UI-Elemente und gescheiterte gemeinsame Szenarien blockieren.
+
+### Rendering und Vergleich
+
+| Parameter (frische PR-Aufnahmen) | Vertrag |
+|---|---|
+| `--disable-gpu-rasterization` | CPU-Rasterisierung |
+| `--disable-skia-runtime-opts` | Skia-Basispfad ohne CPU-Spezialoptimierungen |
+| `--force-color-profile=srgb` | sRGB |
+| ANGLE/SwiftShader | Unverändert; reale WebGL-Ansichten bleiben Pflicht |
+| Bericht | Raster-Argumente, Plattform, Architektur, CPU-Modell (nur Diagnose); Rasterprofil, Plattform und Architektur müssen übereinstimmen |
+
+**Rundungsrauschen:** Alle Ausnahmen setzen identische Bildmaße und Geometrie voraus. Keine pauschale Farbtoleranz.
+
+| Klassifizierung | Zulässige Abweichung |
+|---|---|
+| `rendering-noise` | Max. 0,01 % einer auf 1100 px begrenzten Aufnahmefläche; unabhängig von Nachbarschaft |
+| `svg-rounding-noise` | Max. 1 RGB-Stufe je Kanal, alle Differenzen in identisch nachgewiesenen SVG-Regionen; lokaler Kantenkontrast in beiden Bildern mindestens 8 RGB-Stufen |
+| `edge-rounding-noise` | Max. 2 RGB-Stufen je Kanal, identische Kanalzahl und Alpha; jede achtfach verbundene Gruppe passt in 4 × 4 px, höchstens 16 Differenzpixel im zentrierten 17 × 17-px-Fenster, unveränderter Nachbar mit mindestens 8 RGB-Stufen Kontrast innerhalb von 2 px in beiden Bildern. Kein globales Pixelbudget und keine Höhenbegrenzung. |
+
+SVG-Nachweis: Inline-Struktur, aufgelöste CSS-Eigenschaften, genaue Elementgrenzen/CSS-Kontext sowie SHA-256 geladener SVG-Dateien (auch Bild und CSS-Hintergrund). Eindeutige lokale SVG-ID-Referenzen werden semantisch normalisiert, Definitionen bleiben Teil des Nachweises. Fehlende, nicht nachweisbare oder veränderte Nachweise, externe nicht belegbare Abhängigkeiten, Canvas und WebGL sind von der SVG-Ausnahme ausgeschlossen.
+
+Die Kantenregel akzeptiert verstreute Formularecken, keine längeren verbundenen Linien, lokal dichten Gruppen, Flächen ohne Kantenkontrast oder stärkeren Farbabweichungen. Sämtliche Rauschregeln können kleinste echte Änderungen tolerieren; sie sind keine Garantie für Pixelgleichheit.
+
+**Freigabe:** Bild-/Geometrieänderungen außerhalb der Ausnahmen bleiben prüfpflichtig. Fehlende/unvollständige Aufnahmen blockieren; für normale Seiten müssen gemessene Dokument- und volle Bildhöhe vorliegen. Unterschiedliche Seitenhöhen sind freigabepflichtig.
+
+Artefakt `visual-review-<attempt>`:
+- `index.html`: portabler Bericht, synchrones Scrollen langer Vorher-/Nachher-/Diff-Aufnahmen.
+- Exakte PNG-Rohdifferenzen, maximale RGB-Kanalabweichung und Pixelanzahl bei 1, 2 und mehr Stufen; auch für tolerierte Abweichungen (`ignored` in `changes.json`, keine Freigabe nötig).
+- Geometrieänderungen: Vorher-/Nachher-Rechtecke als JSON und Aufnahmeberichte. Neue/entfernte Szenarien: nur vorhandenes Bild.
+
+Historische lokale Baselines: bisheriger Rasterpfad, nicht Teil des CI-Vergleichs. `test:visual:strict` optional (identische Browser-Baselines nötig); `visual:update` in CI verboten. Inkompatibler Basis-Testserver blockiert. Safari, Firefox und reale Mobilgeräte separat prüfen.
 
 ## Freigabe im Pull Request
 
-Der Controller `Visual Approval Controller` veröffentlicht einen PR-Kommentar
-mit Berichts-ID, Status je Screenshot und Link zum Actions-Lauf. Das ZIP aus
-Artifacts herunterladen, entpacken und `index.html` öffnen. Ohne Abweichungen
-wird `Visual Approval` automatisch erfolgreich.
-
-Die Freigabeauswertung startet erst nach einem erfolgreichen, abgeschlossenen
-`Visual Comparison`. Der separate Workflow `Visual Comparison Status` setzt
-eine alte Freigabe bei einem laufenden oder fehlgeschlagenen Vergleich zurück.
-Freigabekommentare während eines laufenden Vergleichs können keine Freigabe
-erteilen; der erfolgreiche Abschluss wertet die Kommentare erneut aus.
+1. PR-Kommentar von `Visual Approval Controller` mit Berichts-ID, Status und Actions-Link öffnen; ZIP aus Artifacts entpacken, `index.html` ansehen.
+2. Ohne freigabepflichtige Unterschiede: `Visual Approval` automatisch erfolgreich.
+3. Laufender/fehlgeschlagener Vergleich: `Visual Comparison Status` setzt alte Freigabe zurück. Kommentare wirken erst nach erfolgreichem Abschluss des aktuellen Vergleichs; dann erneute Auswertung.
 
 Bei gewollten Abweichungen einen normalen PR-Kommentar schreiben (Beispiele
 mit fiktiver Berichts-ID):
@@ -302,13 +220,7 @@ Ein Szenarioname umfasst alle geänderten Breiten und Themes dieses Szenarios.
 den gesamten Befehl. Nur Benutzer mit Repository-Schreibrechten können
 freigeben. Die PR-Beschreibung darf weiterhin leer bleiben.
 
-Weitere Commits erfordern einen neuen Vergleich. Bereits freigegebene identische
-Vorher-/Nachher-Pixel und Geometrien werden innerhalb desselben PR wiedererkannt;
-neue oder veränderte Abweichungen bleiben offen. Berichts-ID und Prüfsummen
-verhindern die pauschale Freigabe eines neueren Berichts durch einen alten
-Kommentar. Freigabekommentare und Bot-Berichte bis zum Merge nicht löschen.
-Bearbeitete bzw. gelöschte Freigabekommentare werden bei erneuter Auswertung
-berücksichtigt. Nach Ablauf der Artefakte den Vergleich erneut ausführen.
+Weitere Commits: neuer Vergleich; identische bereits freigegebene Pixel- und Geometriedifferenzen werden im selben PR wiedererkannt. Berichts-ID und Prüfsummen binden die Freigabe an den konkreten Bericht. Neue/veränderte Differenzen bleiben offen. Freigabekommentare/Bot-Berichte bis zum Merge erhalten; Änderungen/Löschungen wirken bei erneuter Auswertung. Abgelaufene Artefakte: Vergleich neu ausführen.
 
 Ein ausschließlich aus verifizierten, unveränderlichen Release-Metadaten
 bestehender automatischer Versions-PR nach `main` erhält eine automatische

@@ -11,7 +11,11 @@ gelesen werden. Die Sammlung und die Backupdaten bleiben unveraendert.
 
 Der WhiskyCollectionManager verwendet standardmäßig **einen Docker-Service `app`** mit HTTPS auf internem Port **3543** (extern über `HTTPS_PUBLIC_PORT`, Standard 3543, auch 443 möglich). Der Webserver und der zeitgesteuerte Backup-Prozess laufen im selben Container. Port 3100 ist deaktiviert; kein SSH-Tunnel und kein zusätzlicher Backup-Container sind nötig. Das **optionale**, nur per Compose-Profil aktivierte Let's-Encrypt-TLS-Gateway ist in [LETS_ENCRYPT.md](LETS_ENCRYPT.md) dokumentiert.
 
-Alle neuen Backups verwenden **ein einziges passwortgeschütztes ZIP-Format mit AES-256 (WinZip AE-2)**, unabhängig davon, ob sie manuell oder per Zeitplan auf USB, NAS oder Cloud erstellt werden. Das ZIP enthält den vollständigen `data/`-Ordner mit `collection.json`, `settings.json`, `externalTastings.json`, `tastingFlights.json`, `distilleries.json`, `warehouse.json` und `user.json`, Bilder in `images/` und Dokumente in `documents/`. Die Inhalte sind verschlüsselt, Dateinamen im ZIP jedoch sichtbar. Zum Öffnen auf Windows/macOS/Linux z. B. **7-Zip** oder ein anderes WinZip-AES-kompatibles Programm verwenden. Alte unverschlüsselte ZIP-Archive können weiterhin eingespielt werden, werden aber nicht nachträglich verschlüsselt.
+Backupformat: passwortgeschütztes ZIP, AES-256 (WinZip AE-2); manuell und geplant für alle Ziele.
+
+- `data/`: `collection.json`, `settings.json`, `externalTastings.json`, `tastingFlights.json`, `distilleries.json`, `warehouse.json`, `user.json`.
+- `images/`, `documents/`: Bilder und Nachweise.
+- Inhalte verschlüsselt, Dateinamen sichtbar. Öffnen z. B. mit 7-Zip oder anderem WinZip-AES-kompatiblen Programm. Alte unverschlüsselte ZIPs einspielbar, nicht nachträglich verschlüsselt.
 
 **Sicherheit:** Die Loginpflicht ist standardmäßig aus und kann von einem angemeldeten Administrator in der Nutzerverwaltung aktiviert werden. WCM ausschließlich im vertrauenswürdigen privaten LAN oder über VPN betreiben. Bei gemeinsam genutzten Netzen Loginpflicht und HTTPS verwenden. Keine direkte Internetfreigabe, auch nicht bei aktivierter Anmeldung. Siehe [Anmeldung](ANMELDUNG.md).
 
@@ -28,8 +32,7 @@ docker compose up -d --force-recreate app
 docker compose ps
 ```
 
-Ein erfolgreicher Node-Versionsaufruf allein ersetzt keinen Start-/HTTPS-Test
-auf dem Pi. `docker compose pull` laedt identische Image-Layer nicht erneut.
+Anschließend Start/HTTPS auf Zielhardware prüfen; `docker compose pull` übernimmt identische Layer aus dem Cache.
 
 Benötigt Raspberry Pi OS 64 Bit, Docker Engine, Docker Compose, Git und OpenSSL. Repository über SSH auschecken, wenn es privat ist. Bei privatem GHCR-Package muss Docker mit einem GitHub-Token (classic, `read:packages`) angemeldet sein.
 
@@ -60,36 +63,13 @@ Der Zugriff erfolgt unter `https://home-pi.local:3543` oder `https://192.168.178
 
 ### Host-Allowlist, CSRF und Browser-Sicherheit
 
-Der Server akzeptiert als HTTP-Host standardmaessig `localhost`, `127.0.0.1`,
-`::1` und die Werte aus `CERT_DNS_NAMES` und `CERT_IP_ADDRESSES`.
-`docker-compose.yml` gibt beide Zertifikatslisten an den Container weiter.
-Weitere Namen (z. B. eine interne Reverse-Proxy-Adresse) in der Compose-`.env`
-als `ALLOWED_HOSTS=name1,192.168.1.40` eintragen und dann
-`docker compose up -d` ausfuehren. Ein unbekannter Host liefert HTTP 421.
-Die `ALLOWED_HOSTS`-Liste ergaenzt die Zertifikatsnamen und erlaubt keine Wildcards. Sie prueft Hostnamen, nicht die Zugriffsberechtigung eines Clients. Die Compose-Portfreigaben lauschen standardmaessig auf allen Host-Schnittstellen. Den Zugriff per Host-Firewall, Router und gegebenenfalls VPN auf das private Netz begrenzen; auch IPv6 und den optionalen NGINX-Port beruecksichtigen.
+Host-Allowlist: `localhost`, `127.0.0.1`, `::1`, `CERT_DNS_NAMES`, `CERT_IP_ADDRESSES` (Compose reicht beide Listen durch); ergänzend `ALLOWED_HOSTS=name1,192.168.1.40` in `.env`, keine Wildcards. Unbekannter Host: HTTP 421. Hostprüfung ist keine Client-Autorisierung. Compose lauscht standardmäßig an allen Host-Schnittstellen: Firewall/Router/VPN auf privates Netz beschränken, inkl. IPv6 und optionalem NGINX-Port.
 
-**Vor einem Upgrade bestehender Installationen:** In `.env` die tatsaechlich
-benutzten IP-Adressen und DNS-/Router-Namen (z. B. `whisky.fritz.box`)
-mit `CERT_IP_ADDRESSES`, `CERT_DNS_NAMES` und `ALLOWED_HOSTS` vergleichen.
-Aeltere lokale Installationen besitzen moeglicherweise noch keine `CERT_*`-Variablen.
-Die Beispieladresse `192.168.178.40` kann durch DHCP bereits veraltet sein.
-Ein neuer Host muss vor dem Update ausdruecklich eingetragen werden, sonst
-antwortet der Server mit **HTTP 421**. Beim Start steht die aktive Allowlist
-im Log (`docker compose logs app`); ein unbekannter Host wird einmalig
-mit dem Hinweis auf `ALLOWED_HOSTS` protokolliert. Nach `.env`-Aenderungen
-`docker compose up -d --force-recreate app` ausfuehren, damit die neuen
-Umgebungsvariablen wirken. Bei neuen SAN-Adressen das Zertifikat mit
-`sh deploy/setup-pi.sh --renew-cert` erneuern; `ALLOWED_HOSTS` allein
-aktualisiert **kein** Zertifikat.
+**Vor Upgrade:** tatsächlich genutzte IPs und DNS-/Router-Namen gegen `CERT_IP_ADDRESSES`, `CERT_DNS_NAMES`, `ALLOWED_HOSTS` prüfen (DHCP/alte Installation). Neue Hosts vorher eintragen. Aktive Allowlist/unbekannte Hosts: `docker compose logs app`.
 
-**Reverse Proxy:** Unterstuetzt wird ein Proxy, der auch **zum Backend
-HTTPS** verwendet und den vom Browser aufgerufenen `Host`-Header unveraendert
-durchreicht. Dieser Name muss unter `CERT_DNS_NAMES` oder `ALLOWED_HOSTS`
-erlaubt sein. Ein Proxy, der TLS nur auf seiner oeffentlichen Seite beendet
-und per HTTP zum WCM weiterleitet, verursacht fuer Browser-Schreibzugriffe
-**403** (Origin `https:` vs. Backend `http:`). `X-Forwarded-Proto` wird
-aus Sicherheitsgruenden nicht ausgewertet. Das Backend-Zertifikat muss vom
-Proxy vertraut werden; unsichere TLS-Pruefung ist keine Ersatzloesung. Die Login-Versuchsbegrenzung verwendet die direkte Peer-IP; mehrere Clients hinter demselben Proxy teilen sich daher das IP-Limit.
+Nach `.env`-Änderung `docker compose up -d --force-recreate app`; bei neuen SAN-Adressen `sh deploy/setup-pi.sh --renew-cert`. `ALLOWED_HOSTS` ändert kein Zertifikat.
+
+**Reverse Proxy:** HTTPS auch zum Backend, unveränderter Browser-`Host`, erlaubter Name und vertrauenswürdiges Backend-Zertifikat. TLS-Terminierung mit HTTP-Backend verursacht 403 bei Browser-Schreibzugriffen (Origin/Protokoll); `X-Forwarded-Proto` wird nicht vertraut. TLS-Prüfung nicht deaktivieren. Loginlimit gilt pro direkter Proxy-IP.
 
 Schreibzugriffe von fremden Webseiten werden per Origin/Fetch Metadata verweigert.
 JSON-Endpunkte erfordern `Content-Type: application/json` und liefern sonst 415.
@@ -110,21 +90,13 @@ nicht mehr alle Flaschen.
 
 ### Offline-Archiv der Anwendung
 
-Zusätzlich zu den verschlüsselten Sammlungsbackups kann jedes GitHub-Release mit KI-Modell, npm-Cache und als ARM64-/AMD64-Containerimage separat auf dem gleichen USB-/NAS-Medium gesichert werden. Dafür die Release-Artefakte und ihre SHA-256-Dateien herunterladen und `sh deploy/save-offline-release.sh SOURCE_DIR BACKUP_TARGET_ROOT` ausführen. Die Dateien liegen danach unter `whisky-releases/vX.Y.Z/`; die geplanten Daten-ZIP-Backups werden **nicht** vergrößert. Eine automatische Übertragung in der Backup-Oberfläche ist nicht implementiert. Vollständige Anleitung: [Offline-Releases](OFFLINE_RELEASES.md).
+Offline-Anwendungsarchive (Release inkl. KI-Modell/npm-Cache, ARM64-/AMD64-Image) separat auf USB/NAS sichern: Artefakte und SHA-256-Dateien herunterladen, `sh deploy/save-offline-release.sh SOURCE_DIR BACKUP_TARGET_ROOT` ausführen. Ziel `whisky-releases/vX.Y.Z/`; keine Vergrößerung der Daten-ZIPs, keine automatische UI-Übertragung. [Anleitung](OFFLINE_RELEASES.md).
 
 Die Anwendung enthält zusätzlich unter **Hilfe → Datensicherung** aufklappbare Schritt-für-Schritt-Anleitungen für die zentrale Passwort-Einrichtung, USB- und NAS-Ziele, Dropbox/OneDrive/Google Drive über Rclone sowie die Wiederherstellung. Maßgeblich bleiben die technischen Konfigurationen und Sicherheitsgrenzen dieses Dokuments.
 
 ### Diagnose fehlgeschlagener Backup-Aufträge
 
-Die Backup-Oberfläche zeigt für fehlgeschlagene Aufträge einen lokalisierten
-`backup.errors.*`-Fehlercode, **keine** unbereinigte Rclone-/Restic-Ausgabe.
-Zur Ursachenanalyse sind im **Betreiberprotokoll** des gemeinsamen Docker-Service
-`app` Einträge mit Auftrags-ID, Fehlercode und einer gekürzten, bereinigten
-technischen Meldung verfügbar. Bei unerwarteten Fehlern werden statt unbereinigter
-Fehlermeldungen der Fehlertyp, gegebenenfalls ein Systemcode sowie die
-Quellcodeposition (Dateiname:Zeile:Spalte) protokolliert. Eine nicht eingerichtete
-Backup-Verwaltung erhält den spezifischen Fehlercode
-`backup.errors.controlNotConfigured`. Das Protokoll kann so eingesehen werden:
+Backupfehler: UI zeigt lokalisierte `backup.errors.*`-Codes (keine rohe Rclone-/Restic-Ausgabe). Betreiberlog des Service `app`: Auftrags-ID, Code, gekürzte/bereinigte technische Meldung; unerwartete Fehler: Typ, ggf. Systemcode, Datei:Zeile:Spalte. Fehlende Einrichtung: `backup.errors.controlNotConfigured`.
 
 ```sh
 docker compose logs --tail=200 app

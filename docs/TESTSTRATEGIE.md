@@ -26,7 +26,9 @@ Startup-Migrationen verwenden den echten Neustart des isolierten Testservers (`c
 
 ## Asynchrone UI-Tests
 
-`session().open()` wartet auf den dargestellten initialen Seiteninhalt statt nur auf den Seitenheader. Ein Klick, ein History-Wechsel oder ein abgeschlossener HTTP-Request allein garantiert danach nicht, dass die Zielansicht gerendert wurde. Vor direkten DOM-Abfragen, Mengen-, Sichtbarkeits- und Geometrie-Assertions auf den fachlich eindeutigen Zielzustand warten (zum Beispiel den individuellen Verkostungseditor, das aktive Navigationsziel oder die konkrete Flasche). Die vorherige Seite kann während der Navigation weiterhin sichtbar sein (`main[inert]`); insbesondere bei gemeinsam genutzten CSS-Klassen sowohl auf die konkrete Zielansicht als auch auf den abgeschlossenen Seitenwechsel warten. Auch Negativprüfungen erst nach einem positiven Nachweis der Zielansicht durchführen. Warteprädikate dürfen bei fehlenden Elementen weder werfen noch vorzeitig erfolgreich sein. Keine pauschalen Wartezeiten oder globalen Wartebedingungen nach jedem Klick; Tests für laufende Anfragen, Ladezustände und doppelte Aktionen müssen diese Zwischenzustände weiterhin beobachten können.
+- `session().open()`: initialer gerenderter Inhalt, nicht nur Header.
+- Nach Klick/History/HTTP-Abschluss auf fachlich eindeutigen Zielzustand und abgeschlossenen Seitenwechsel warten; bisherige Seite kann als `main[inert]` sichtbar sein. Negativassertion erst nach positivem Nachweis des Ziels.
+- Warteprädikate dürfen bei fehlenden Elementen nicht werfen oder vorzeitig bestehen. Keine pauschalen Wartezeiten/globalen Klick-Waits; laufende Anfragen, Ladezustände und doppelte Aktionen müssen prüfbar bleiben.
 
 ## Bearbeitungs- und Navigationsverträge
 
@@ -34,7 +36,9 @@ Startup-Migrationen verwenden den echten Neustart des isolierten Testservers (`c
 
 ## Lebenszyklus abgefangener Browser-Anfragen
 
-Im DOM-only-Modus übernimmt eine einzige HTTP-Umleitung pro Browser-Kontext die Weiterleitung zum isolierten Testserver; seitenspezifische Playwright-Overrides haben Vorrang. Wiederholte Aufrufe von `open()` registrieren keine weiteren Weiterleitungshandler. Beim Sitzungsabbau wird die Annahme neuer Weiterleitungen beendet, laufende Antwortvorbereitungen werden über `AbortSignal` abgebrochen, bereits begonnene Route-Operationen werden vollständig abgewartet. Erst nach dem Wechsel auf ein leeres Dokument werden seitenspezifische Overrides entfernt. Der Kontext-Handler bleibt bis zum Schließen des Kontexts installiert; der Testserver wird erst nach Abschluss aller Weiterleitungen beendet. Der Lifecycle gilt auch für isolierte DOM-Komponenten-Fixtures. Jede Anfrage erhält höchstens eine abschließende Route-Operation. Unerwartete Transport-, Datei- und Playwright-Fehler werden dem Test-Runner gemeldet, auch wenn fachliche Assertions bereits bestanden wurden. Kein globales Ignorieren von Route-Exceptions. Normale HTTP-Sitzungen ohne Overrides bleiben ohne Weiterleitungsinterceptor; sie behalten ihr natives Cache-Verhalten.
+**DOM-only-Weiterleitung:** Ein HTTP-Interceptor pro Browser-Kontext, keine zusätzlichen Handler bei `open()`. Seitenspezifische Overrides haben Vorrang. Normale HTTP-Sitzungen ohne Overrides bleiben interceptorfrei (nativer Cache).
+
+Abbau: neue Weiterleitungen sperren → ausstehende Antwortvorbereitungen per `AbortSignal` abbrechen → begonnene Route-Operationen abwarten → leeres Dokument → seitenspezifische Overrides entfernen → Kontext schließen → Testserver stoppen. Kontext-Handler bleibt bis zum Schließen. Gilt auch für isolierte Komponenten-Fixtures. Pro Anfrage höchstens eine abschließende Route-Operation; unerwartete Transport-, Datei- und Playwright-Fehler immer melden.
 
 `tests/browser/route-lifecycle.test.js` sichert insbesondere abgebrochene und verspätete Antworten, bereits laufende Route-Operationen, sichtbare Fehler und den Abbau bei einer unvollständigen HTTP-Antwort und einem verzögerten Fallback im echten Browser ab.
 
@@ -42,13 +46,25 @@ Im DOM-only-Modus übernimmt eine einzige HTTP-Umleitung pro Browser-Kontext die
 
 `tests/browser/performance-startup.test.js` prüft mit isolierten Browser-Kontexten bei 390 px Breite den tatsächlichen Ressourcenbedarf beim Direktaufruf. Verbindliche Budgets für JavaScript- und Template-Anfragen sowie eine API-Allowlist pro Route verhindern das versehentliche Vorladen nicht benötigter Ressourcen. Die Build-Kennung wird aus den Pfaden entfernt, damit die Prüfung auch für inhaltsadressierte Ressourcen greift. Der Detailtest prüft zusätzlich, dass die Lagerabfrage die Anzeige nicht blockiert und Formulare ihre weiteren Daten erst beim Öffnen laden. Die Tests laufen automatisch mit `npm run test:browser` im Chromium-Job des Checks-Workflows. Parallel führt der WebKit-Job dieselben Performance-Verträge aus (`WHISKY_BROWSER_ENGINE=webkit node --test tests/browser/performance-startup.test.js`). Das ist eine Engine-Prüfung, keine Abnahme auf einem iPhone.
 
-Die Anfragebudgets werden durch routenspezifische Byte-Obergrenzen für dekodierte JavaScript-, Template- und API-Antworten ergänzt. Gemeinsame Grenzen gelten für Übersetzungen (400.000 Byte), CSS (340.000 Byte) und WASM/ONNX (0 Byte beim Start der geprüften Routen). Die Messung liest tatsächliche Antwortkörper; sie entspricht nicht der komprimierten Netzwerkübertragung. Im nativen HTTP-Browser wird zusätzlich die Übertragung versionierter statischer Ressourcen mit Resource Timing begrenzt. Ein separater Cache-Test prüft eine erneute Navigation mit warmem Cache anhand der tatsächlich am Testserver eingegangenen Build-Anfragen (höchstens 10 % der kalten HTTP-Antwortkörper, Status 200 oder 304, unveränderte Build-Kennung und Ressourcenpfade). Der Test hängt nicht von Resource-Timing-Einträgen für Cache-Treffer ab. Explizites Neuladen wird als Diagnose protokolliert, weil Engines dabei unterschiedlich revalidieren. Der DOM-only-Modus kann diese HTTP-Cache-Verträge nicht prüfen.
+**Byte-Budgets:** Routenspezifische Obergrenzen für dekodierte JS-/Template-/API-Antwortkörper; gemeinsame Grenzen Übersetzungen 400.000 Byte, CSS 340.000 Byte, WASM/ONNX 0 beim geprüften Start. Keine Messung komprimierter Übertragungsgrößen.
+
+**Cache:** Native HTTP-Browser messen versionierte Ressourcen zusätzlich via Resource Timing. Warmnavigation: tatsächliche Build-Anfragen am Testserver, höchstens 10 % der kalten HTTP-Antwortkörper, Status 200/304, gleiche Build-Kennung und Pfade. Kein Vertrauen auf Resource-Timing-Treffer. Expliziter Reload nur Diagnose (unterschiedliche Engine-Revalidierung). DOM-only kann HTTP-Cache-Verträge nicht prüfen.
 
 Der Skalierungstest importiert isolierte Bestände mit 10, 100, 600 und 3000 Flaschen über die öffentliche API. Der Direktaufruf derselben einzelnen Abfüllung muss in allen Fällen ohne vollständige Sammlung oder Lagerverwaltung auskommen und insgesamt unter 4000 Byte API-Antworten bleiben. Die Tests messen keine Server-Laufzeitgrenze. Chromium protokolliert zusätzlich Skript- und Task-Zeit über CDP, ohne absolute Zeitgrenzen wegen unterschiedlicher Hardware und Runner-Last. Fotodaten, echte Mobilgeräte und langfristige CPU-/Speicherbelastung erfordern weiterhin getrennte Messungen.
 
 ## Ressourcen- und Cache-Lebenszyklen
 
-`tests/unit/resource-lifecycle.test.js` steuert HTTP-Antworten deterministisch: parallele GETs, verspätete Antworten nach einer Mutation oder einem Sitzungswechsel, A-B-A-Routenwechsel, konkurrierende Einstellungen-/Kartenprojektionen während einer Mutation und exakte Aktionsabhängigkeiten. `tests/unit/derived-caches.test.js` prüft persistente Derivate, Quoten und unveränderliche Build-Bytes. `tests/integration/performance-resources.test.js` prüft zusätzlich die reale WebP-Auslieferung, die Build-Kennung und die Nicht-Erreichbarkeit der privaten Cache-Dateien. Die Tests decken zusätzlich widersprüchliche Serverrevisionen, verspätete Antworten trotz Abbruch, eine suspendierte Authentifizierungsansicht und bedingte konkurrierende PATCH-Anfragen ab. `tests/browser/resource-consistency.test.js` prüft erhaltene Konfliktentwürfe und die Authentifizierungsansicht. `tests/integration/resource-consistency.test.js` prüft revisionsübergreifende GETs, HTTP 304, atomare Schreibkonflikte in den zusätzlichen Fachobjekten und unabhängige Fotoänderungen. `tests/unit/edit-conflict-fields.test.js` prüft die Drei-Wege-Zusammenführung und referenzbasierte Bildvorbereitung. Browserprüfungen prüfen die explizite Feldentscheidung vor erneuter Speicherung sowie erfolgreiche Bildwiederholung und statischen Endzustand. Cache-Tests prüfen die Wiederverwendung des persistenten Quellindexes ohne Original-I/O, die Begrenzung der Hintergrundbefüllung, die Manifest-Wiederverwendung und die Neuerfassung veränderter Dateien vor HTTP-Bereitschaft. `tests/unit/photo-work-queue.test.js` prüft reservierte Vorschaukapazität, Deduplizierung, Priorität und Freigabe fehlgeschlagener Jobs. Der Bildkonverter wird im Docker-Build auf seine WebP-Funktion geprüft.
+| Test | Vertragsabdeckung |
+|---|---|
+| `tests/unit/resource-lifecycle.test.js` | Parallele GETs, verspätete Antworten nach Mutation/Session-Wechsel trotz Abbruch, A-B-A-Routenwechsel, konkurrierende Einstellungs-/Kartenprojektionen, Aktionsabhängigkeiten, Revisionskonflikte, suspendierte Authentifizierungsansicht |
+| `tests/unit/derived-caches.test.js` | Persistente Derivate/Quoten, unveränderliche Build-Bytes, Quellindex ohne Original-I/O, Hintergrundbefüllung, Manifest-Wiederverwendung und Neuerfassung vor HTTP-Bereitschaft |
+| `tests/integration/performance-resources.test.js` | WebP-Auslieferung, Build-Kennung, private Cache-Dateien nicht erreichbar |
+| `tests/browser/resource-consistency.test.js` | Konfliktentwürfe, Authentifizierungsansicht, Feldentscheidung vor erneutem Speichern, Bildwiederholung/statischer Endzustand |
+| `tests/integration/resource-consistency.test.js` | Revisionsübergreifende GETs, HTTP 304, bedingte konkurrierende PATCHs/atomare Schreibkonflikte, unabhängige Fotoänderungen |
+| `tests/unit/edit-conflict-fields.test.js` | Drei-Wege-Zusammenführung, referenzbasierte Bildvorbereitung |
+| `tests/unit/photo-work-queue.test.js` | Reservierte Vorschaukapazität, Deduplizierung, Priorität, Freigabe fehlgeschlagener Jobs |
+
+Docker-Build prüft WebP-Konverter.
 
 ## Geräteübergreifende Schnellerfassung
 
@@ -64,9 +80,18 @@ Die Unit- und Integrationstests sind Teil von `npm test`, die Browserprüfungen 
 
 ## Browser-Testumgebung in CI
 
-`check.yml` führt die vollständige Pflichtprüfung bei PRs nach `develop` und `main` sowie bei manueller Ausführung aus. `develop-checks.yml` prüft bei jedem Push auf `develop` die Commit-Nachrichten und ruft dieselbe Testsuite nur dann auf, wenn kein offener, konfliktfrei mergebarer Release-PR mit identischem Head-Commit sicher festgestellt werden kann. Die PR-Prüfung des Merge-Kandidaten bleibt stets erforderlich; bei API-Fehlern, unklarer Mergefähigkeit oder abweichender Revision läuft die vollständige Push-Prüfung als Rückfall. Der visuelle PR-Vergleich, die erweiterte Qualitätssicherung und die Release-Prüfungen bleiben davon unabhängig.
+- `check.yml`: vollständige Pflichtprüfung bei PR nach `develop`/`main` und manuell.
+- `develop-checks.yml`: Commit-Nachrichten bei jedem Push auf `develop`; vollständige Push-Prüfung außer bei sicher erkanntem offenem, konfliktfrei mergebarem Release-PR mit identischem Head. API-Fehler/Unklarheit/abweichende Revision: vollständige Prüfung. Merge-Kandidat stets Pflicht; visuelle, erweiterte und Release-Prüfungen unabhängig.
 
-Die Chromium-, WebKit- und Firefox-Jobs, der visuelle PR-Vergleich und die Release-Browserprüfung verwenden das offizielle Playwright-Image `mcr.microsoft.com/playwright:v<VERSION>-noble` mit vorinstallierten Browsern und Systembibliotheken. Der wiederverwendbare Workflow `playwright-image.yml` ermittelt die genaue Version aus `package-lock.json` und prüft sie gegen die fest deklarierte `playwright-core`-Version in `package.json` des jeweiligen Test-Commits. Dependabot-Updates wechseln damit automatisch das Image. `npm ci` installiert weiterhin die Projektabhängigkeiten; ein separater Browser- oder Systembibliotheks-Download ist nicht erforderlich. Alle Container-Tests verwenden Node.js 26 und `--ipc=host` für Chromium. Der Firefox-Testschritt setzt `HOME=/root`, damit Firefox unter dem Root-Benutzer des offiziellen Playwright-Containers nicht das von GitHub Actions eingehängte, fremde Home-Verzeichnis verwendet. Der erforderliche Status `test` meldet nur Erfolg, wenn die allgemeinen Prüfungen, alle drei Browser-Jobs und die native Windows-Persistenzprüfung erfolgreich sind. Fehler, übersprungene oder abgebrochene erforderliche Jobs verhindern Erfolg. Der Status `Visual Comparison` erfordert auch bei fehlgeschlagener Image-Auflösung einen erfolgreichen Vergleich. Die Windows-Persistenzprüfung läuft weiterhin nativ. Der Release-Browserjob benötigt nur Lesezugriff; Tag-Erzeugung und Veröffentlichung bleiben außerhalb des Testcontainers.
+| CI-Umgebung | Vertrag |
+|---|---|
+| Browser, visueller Vergleich, Release-Browser | `mcr.microsoft.com/playwright:v<VERSION>-noble`, vorinstallierte Browser/Systembibliotheken |
+| `playwright-image.yml` | Lockfile-Version gegen fest deklarierte `playwright-core`-Version des Test-Commits prüfen; Dependabot-Update wechselt Image |
+| Container | Node.js 26, `npm ci`; Chromium `--ipc=host`, Firefox `HOME=/root` (kein fremdes GitHub-Home) |
+| Windows | Persistenzprüfung nativ |
+| Pflichtstatus `test` | Allgemeine Checks, alle drei Browser-Jobs, Windows erfolgreich; Fehler/Skip/Abbruch blockieren |
+| `Visual Comparison` | Vergleich muss erfolgreich sein, auch bei fehlgeschlagener Image-Auflösung kein Erfolg |
+| Release-Browserjob | Nur Lesezugriff; Tag/Veröffentlichung außerhalb Testcontainer |
 
 ## Visueller PR-Vergleich
 
@@ -74,11 +99,11 @@ Die PR-CI vergleicht frische Aufnahmen des tatsächlichen Zielbranch-Commits und
 
 ## Ablauf für Änderungen
 
-1. Betroffene Daten-, GUI-, API-, Deployment- und Dokumentationsverträge ermitteln. Bei Fehlern den unveränderten Ausgangsstand als Vergleich verwenden und den erwarteten Vertrag festhalten.
-2. Gezielt einen Verhaltenstest ergänzen oder einen vorhandenen Test nutzen, der den Fehler tatsächlich erkennt. Soweit reproduzierbar denselben Test vor und nach dem Fix ausführen. Fehler nicht durch eine bloße Prüfung des neuen Implementierungsdetails oder durch künstliche Sollwerte kaschieren.
-3. Die zutreffenden Formatter ausführen, anschließend `npm run check` und `npm test`; bei UI zusätzlich Browser- und bei Layout visuelle Regression. Reine Dokumentationsänderungen benötigen die statische Prüfung und betroffene Dokumentations-/Release-Tests, nicht lokal die erneute Abnahme einer unveränderten UI. Die CI-Pflichtprüfungen bleiben davon unberührt.
-4. Im gesamten PR nur tatsächlich betroffene aktuelle Dokumentation aktualisieren; keine manuellen Release-Einträge. Den endgültigen Diff und die tatsächlich ausgelieferten Dateien gegen die Basis prüfen. Wurde nach einem Test noch Code oder ein Test geändert, die davon betroffenen Prüfungen am finalen Stand wiederholen.
-5. Ergebnisse in der Abgabe eindeutig ausweisen: Basis und Kandidat, Werkzeug-/Browser-Versionen, Befehle, bestanden/fehlgeschlagen/übersprungen/nicht ausgeführt, Anzahl der Tests und relevante Fehlermeldungen, soweit verfügbar. Teilläufe, Ersatzwerkzeuge und DOM-only-Modus ausdrücklich kennzeichnen; nicht als vollständige CI ausgeben. Die PR-Beschreibung darf leer bleiben; CI-Ergebnisse nicht mit manueller Hardwarefreigabe verwechseln. Keine release-generierten Teststatus-Angaben für lokale Teilläufe überschreiben.
+1. Betroffene Verträge und Sollverhalten ermitteln; unveränderten Ausgangsstand als Vergleich nutzen.
+2. Verhaltenstest ergänzen/nutzen, möglichst vor Fix rot und danach grün; keine künstlichen Sollwerte oder bloßen Implementierungsassertions.
+3. Formatter, `npm run check`, `npm test`; UI zusätzlich Browser, Layout zusätzlich visuell. Dokumentation allein: statische und betroffene Dokumentations-/Release-Prüfungen; CI-Pflichtchecks unverändert.
+4. Dokumentation gemäß [Entwicklung](ENTWICKLUNG.md) aktualisieren, endgültigen Lieferdiff prüfen; nach weiteren Änderungen betroffene Prüfungen wiederholen.
+5. Abgabe: Basis/Kandidat, Werkzeug-/Browser-Versionen, Befehle, Ergebnisse/Anzahl, Fehler, Skips, nicht ausgeführte Prüfungen. Teilläufe/Ersatzwerkzeuge/DOM-only kennzeichnen; keine CI-/Hardwarefreigabe daraus ableiten.
 
 ### Fehlgeschlagene Prüfungen richtig behandeln
 

@@ -1,8 +1,11 @@
 # Lokale HTTP-API
 
-Basisadresse im Standardbetrieb: `https://<SERVER-IP>:3543` (z. B. Raspberry Pi 4). Die API arbeitet mit `schemaVersion: 10`; Abfüllungen können mehreren Destillerien zugeordnet sein, während Fotos, Nachweise und Flaschentyp an physischen Flaschen liegen. Die **optionale Loginpflicht** kann ein Administrator in der Nutzerverwaltung aktivieren. Dann benötigen Sammlungs-API, Bilder und Downloads eine gültige Sitzung; administrative Backup-Operationen benötigen zusätzlich zum Backup-Administrator-Schlüssel die App-Administratorrolle. Die API ist für den Zugriff im privaten LAN oder per VPN vorgesehen; eine direkte Internetfreigabe wird auch bei aktivierter Loginpflicht nicht empfohlen.
+Basisadresse: `https://<SERVER-IP>:3543`; Collection `schemaVersion: 10`. Betrieb nur im privaten LAN/VPN. Bei Loginpflicht erfordern Sammlung, Bilder und Downloads eine gültige Sitzung; administrative Backups zusätzlich App-Administratorrolle und Backup-Administrator-Schlüssel. [Anmeldung](ANMELDUNG.md).
 
-POST/PATCH: `Content-Type: application/json` und ein JSON-Objekt. Maximal 26 MiB Anfrageinhalt. Ungültiges JSON und Nicht-Objekte werden mit 400 abgewiesen. Fehlerantwort für bekannte Fehler: `{ "error": "Invalid path.", "errorCode": "api.errors.invalidPath" }`; der `error`-Text ist als sicherer, englischer Fallback gedacht. Der Browser übersetzt `errorCode` mittels der Sprachkataloge `public/locales/de.json` und `en.json`. Bei bestimmten dynamischen Validierungen kann zusätzlich `errorParams` (z. B. `{ "field": "abv" }`) mitgeliefert werden. Für unbekannte Fehler liefert die API ausschließlich eine neutrale englische Meldung einschließlich HTTP-Status, ohne interne Fehlermeldungen offenzulegen. Bekannte Konflikte verwenden 409, nicht gefundene Ressourcen 404. Die Endpunktdefinitionen stehen fachlich gruppiert unter `server/routes/`; beschreibbare Felder und deren Normalisierung in `server/domain/normalization.js`.
+- JSON-POST/PATCH: `Content-Type: application/json`, JSON-Objekt, maximal 26 MiB; ungültiges JSON/Nicht-Objekt: 400.
+- Bekannte Fehler: `{ "error": "Invalid path.", "errorCode": "api.errors.invalidPath" }`, optional `errorParams` (z. B. `{ "field": "abv" }`). Sicherer englischer Fallback, Übersetzung über `public/locales/de.json` / `en.json`.
+- Unbekannte Fehler: neutrale englische Meldung mit HTTP-Status, keine Interna. Konflikt 409, nicht gefunden 404.
+- Definitionen: `server/routes/`; schreibbare Felder/Normalisierung: `server/domain/normalization.js`.
 
 ### Anmeldung und Nutzerverwaltung
 
@@ -21,7 +24,7 @@ Bei aktiver Loginpflicht antworten geschützte Endpunkte ohne Sitzung mit 401. B
 
 ### Geräteübergreifende Schnellerfassung
 
-Die Schnellerfassung ist eine freiwillige, temporäre Sitzung zwischen zwei Browsern desselben WCM-Kontos (bei deaktivierter Loginpflicht alternativ Gast). Das Smartphone verbindet sich primär über einen lokal im Browser erzeugten QR-Code mit Kopplungslink; der Kopplungscode kann alternativ manuell eingegeben werden. Der Code ersetzt keine Anmeldung. Alle weiteren Sitzungsanfragen benötigen den Header `X-WCM-Capture` mit dem jeweiligen Geräte-Token. Antworten sind nicht cachebar.
+Temporäre Laptop-/Smartphone-Sitzung desselben Kontos (alternativ Gast ohne Loginpflicht). Kopplungs-QR lokal erzeugt, Code manuell eingebbar; kein Loginersatz. Sitzungsanfragen nach Start/Join: `X-WCM-Capture` mit Geräte-Token. Antworten nicht cachebar.
 
 | Methode | Pfad | Ergebnis |
 | --- | --- | --- |
@@ -39,7 +42,20 @@ Die Schnellerfassung ist eine freiwillige, temporäre Sitzung zwischen zwei Brow
 
 Unbekannte, abgelaufene, widerrufene oder kontofremde Kopplungsdaten sowie unzulässige Geräte-Rollen liefern 404. Die normale HTTP-Zugriffskontrolle bei aktiver Loginpflicht (401/403) bleibt vorgeschaltet. `start` erzeugt eine Laptop-Berechtigung; `items` und das Beenden der gesamten Sitzung benötigen diese Berechtigung, `complete` und die Namensänderung Smartphone-Operationen; beide Rollen dürfen das Smartphone trennen.
 
-Bei aktiver Sitzung fragt jeder sichtbare App-Tab den Status regulär zwei Sekunden nach Abschluss der vorherigen Abfrage ab. Bei verborgenem Tab pausiert die Abfrage; bei Rückkehr wird der Status neu bestätigt. Auf der Schnellerfassungsseite versorgt `GET /api/quick-capture` Header und Editor gemeinsam; auf anderen Seiten wird nur `GET /api/quick-capture/status` verwendet. Nach fünf Sekunden wird eine noch laufende Browserabfrage abgebrochen. Bei vorliegendem Kopplungsstatus wird das Gegenüber als nicht erreichbar angezeigt; die Abfrage wird im nächsten Zyklus wiederholt. Bei 404 entfällt die Header-Anzeige. Beide GET-Endpunkte sind autorisierte Geräte-Heartbeats, verlängern jedoch nicht die Login-Inaktivitätsfrist. Sitzungsmetadaten und die gefilterte Warteschlange werden im Serverprozess wiederverwendet; Dateiersetzung, Ablauf, Änderungen der Sitzung oder eine neue Sammlungsrevision werden vor der Wiederverwendung berücksichtigt. Es wird keine dauerhafte Verbindung durch die Restore-Sperre gehalten. Sitzungen laufen sieben Tage nach Erstellung ab; maximal 32 Sitzungen und 512 Flaschen pro Sitzung. Die Workflow-Metadaten werden atomar und außerhalb des gesicherten Sammlungsbestands in `.wcm-quick-capture.json` direkt unter `WHISKY_DATA_DIR` gespeichert. Zugangsdaten stehen dort nur als SHA-256-Hashes. Der Gerätename und die Geräte-/Browserfamilie bleiben bei Neustarts erhalten. Der Aktivitätszeitpunkt wird nur im Arbeitsspeicher gehalten; ohne Abfrage des jeweiligen Gegenübers innerhalb von 15 Sekunden gilt dieses als nicht erreichbar. Gelöschte Flaschen werden nicht mehr angezeigt. Die vorhandenen Foto- und Lagerendpunkte bleiben unverändert. Originale werden vor optionaler browserseitiger Freistellung und Bildkorrektur gespeichert; die optionale Bearbeitung benötigt weiterhin einen geöffneten Browser. Lokal ausgewählte, noch nicht bestätigte Fotos sind kein Bestandteil der persistenten Warteschlange. Bedienung und Fehlerfälle: [Schnellerfassung](SCHNELLERFASSUNG.md).
+**Lebenszyklus und Polling**
+
+| Aspekt | Vertrag |
+|---|---|
+| Status | Sichtbarer Tab: 2 s nach Abschluss der vorherigen Abfrage; verborgen pausieren, bei Rückkehr neu bestätigen |
+| Endpunkt | Schnellerfassungsseite: `/api/quick-capture` für Editor/Header; sonst `/api/quick-capture/status` |
+| Timeout | 5 s; Gegenüber nicht erreichbar anzeigen, nächster Zyklus wiederholt; 404 entfernt Header-Anzeige |
+| Login | Beide GETs autorisierte Heartbeats, keine Verlängerung der Inaktivitätsfrist |
+| Erreichbarkeit | Prozessspeicher, 15 s seit letzter Abfrage des Gegenübers |
+| Sitzungsgrenzen | 7 Tage ab Erstellung; max. 32 Sitzungen, 512 Flaschen je Sitzung |
+| Persistenz | `.wcm-quick-capture.json` direkt unter `WHISKY_DATA_DIR`, atomar, außerhalb Sammlungsbackup; Zugangsdaten SHA-256-Hashes; Name und Geräte-/Browserfamilie bleiben bei Neustart erhalten |
+| Cache | Sitzungsmetadaten/gefilterte Warteschlange; Dateiersetzung, Ablauf, Sitzungsänderung und Sammlungsrevision vor Wiederverwendung prüfen |
+
+Keine dauerhaft gehaltene Restore-Sperre. Gelöschte Flaschen entfallen; Foto-/Lagerendpunkte unverändert. Originale vor optionaler Browser-Bildbearbeitung speichern; Bearbeitung benötigt geöffneten Browser. Lokal ausgewählte, unbestätigte Fotos nicht persistent. [Bedienung](SCHNELLERFASSUNG.md).
 
 ### Revisionsgebundene Mutationsantworten
 
@@ -55,7 +71,10 @@ Der Browser kann bei `POST`, `PUT`, `PATCH` und `DELETE` den optionalen Header `
 }
 ```
 
-`result` enthaelt unveraendert die bisherige API-Antwort. `updates[]` beschreibt ausschliesslich geaenderte Werte und ID-basierte Eintraege; die konkrete Reihenfolge einer geaenderten Liste wird bei Bedarf als `order` mitgeliefert. Fuer `warehouse` wird als Vergleichsrevision die Antwortkopfzeile `X-WCM-Store-ETag` von `GET /api/warehouse` verwendet, waehrend dessen normales HTTP-`ETag` auch die Sammlung einbezieht. Der Client uebernimmt eine Aenderung **nur bei passender Ausgangsrevision**; andernfalls laedt er die betroffene Ressource erneut. Externe API-Clients ohne diesen Header erhalten weiterhin das fachliche Ergebnis ohne Delta-Umschlag. Gescheiterte Mutationen liefern keine vermeintlich erfolgreichen Zustandsdeltas.
+- `result`: bisherige fachliche Antwort unverändert.
+- `updates[]`: nur geänderte Werte und ID-Einträge; `order` bei Bedarf für Reihenfolge.
+- Lager-Vergleichsrevision: `X-WCM-Store-ETag` aus `GET /api/warehouse` (normales `ETag` umfasst zusätzlich Sammlung).
+- Delta nur bei passender Ausgangsrevision übernehmen, sonst Ressource neu laden. Ohne Request-Header weiterhin direkte fachliche Antwort; Fehler ohne Zustandsdelta.
 
 
 `X-WCM-Collection-Revision` und `X-WCM-Warehouse-Revision` bezeichnen die jeweils in der Antwort repräsentierten Store-Stände. Die Stempel sind auch bei HTTP 304 vorhanden. Vollständige Sammlung, Karte, Einstellungen und Abfüllungsdetail tragen den Sammlungsstempel; Lager und Detail-Lagerorte tragen beide. `updates[].revision` bezeichnet den erfolgreich publizierten Stand des betroffenen Stores. Clients behandeln Stempel als opaque Validatoren, die Reihenfolge innerhalb einer Server-Instanz ist monoton. Ein Neustart wechselt die Instanzkennung.
@@ -159,11 +178,7 @@ CSV bleibt beim bisherigen Abfüllungs-/Flaschenexport.
 
 ### Verkostungsstartseite und nicht besessene Whiskys
 
-Die Hauptnavigation enthält **Verkostungsnotizen** (`/?view=tastings`) mit einer
-übergreifenden, nach Verkostungsdatum sortierten Liste. Eine neue Verkostung
-wird entweder mit einer Abfüllung aus der Sammlung verknüpft (0–n Verkostungen)
-oder als eigenständiger, nicht bestandswirksamer Eintrag angelegt. Die
-Abfüllungsdetailseite und der globale App-Header bleiben unverändert.
+Verkostungsübersicht: `/?view=tastings`, nach Datum sortiert. Neue Verkostung entweder einer Sammlungsabfüllung zugeordnet oder eigenständiger, nicht bestandswirksamer Eintrag.
 
 Die zweite Variante erzeugt **keine externe Abfüllung** und erlaubt keine
 Mehrfachverkostungen zu einem externen Whisky. Alle Informationen stehen in

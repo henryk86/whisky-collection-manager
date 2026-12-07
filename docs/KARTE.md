@@ -1,6 +1,6 @@
 # Destilleriekarte
 
-Die Karte zeigt Destillerien auf **OpenStreetMap** und unterstützt Filter sowie die Navigation von Abfüllungsdetails zur jeweiligen Destillerie. Der Bestandsbezug unterscheidet vorhandene Flaschen von Katalogstandorten; nicht bekannte Koordinaten werden nicht erfunden.
+OpenStreetMap mit Destilleriestandorten, Bestandsfiltern und Navigation aus Abfüllungsdetails. Katalogstandorte und vorhandene Flaschen bleiben unterscheidbar; fehlende Koordinaten werden nicht ersetzt.
 
 - Kartenmarker können abhängig von Zoom und Anzahl zu Clustern zusammengefasst werden. Die Legende und Seitenleiste erläutern die angezeigten Filter und Bestandsinformationen.
 - Änderungen an Destilleriekoordinaten wirken auf Marker und Kartenposition. Beim Öffnen aus den Abfüllungsdetails wird der Zielstandort fokussiert, sofern Koordinaten vorhanden sind.

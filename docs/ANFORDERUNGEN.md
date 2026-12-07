@@ -1,6 +1,6 @@
 # Funktionsumfang und Anforderungen
 
-WhiskyCollectionManager ist eine lokale, responsive Whisky-Sammlungsverwaltung mit Deutsch/Englisch, Hell-/Dunkelmodus und optionaler Anmeldung. Der aktuelle technische Vertrag steht in [Architektur](ARCHITEKTUR.md); die folgenden Punkte beschreiben **implementierte** Funktionen, keine Planung.
+Implementierter Funktionsumfang; technische Verträge: [Architektur](ARCHITEKTUR.md) und [API](API.md).
 
 | Bereich | Aktuelles Verhalten |
 |---|---|
@@ -18,7 +18,7 @@ WhiskyCollectionManager ist eine lokale, responsive Whisky-Sammlungsverwaltung m
 ## Grundregeln
 
 - Eine **Abfüllung** ist kein physischer Lagergegenstand; ein Lagerplatz referenziert eine konkrete Flasche.
-- `collection.json` nutzt **Schema 10**, `warehouse.json` **Schema 1**. Eigene Verkostungen liegen in `bottlings[].tastings[]`; externe Verkostungen, Flights, Einstellungen und Destillerien werden in `externalTastings.json`, `tastingFlights.json`, `settings.json` und `distilleries.json` (externe Verkostungen Schema 2, übrige Dateien Schema 1) gespeichert. Die optionale Zusatzbezeichnung (`subtitle`, maximal 180 Zeichen) gehört zur Abfüllung oder zum eingebetteten Whisky einer externen Verkostung, nicht zur physischen Flasche.
+- Datenformate und Schemaversionen: [Persistenz](ARCHITEKTUR.md#persistenz). `subtitle` (optional, max. 180 Zeichen) gehört zur Abfüllung oder zum eingebetteten Whisky einer externen Verkostung, nicht zur physischen Flasche.
 - Bei Single Malt und Single Grain mit genau einer ausgewählten Destillerie schlägt das Abfüllungsformular eine vollständig bekannte Zusammensetzung vor. Entfallen die Voraussetzungen, wird nur ein zuvor automatisch gesetzter Wert zurückgenommen. Eine ausdrückliche manuelle Auswahl bleibt bis zum Schließen des Formulars erhalten; der gespeicherte Status wird beim Öffnen nicht automatisch verändert. Beim Import ist eine eindeutige Zuordnung der Quelldestillerie Voraussetzung für eine neue automatische Einstellung.
 - Die Suche in der Sammlungsübersicht und bei der Auswahl einer vorhandenen Abfüllung berücksichtigt Name, Zusatzbezeichnung und den vollständigen angezeigten Namen (`fullName`).
 - Die Abfüllungsbewertung stammt ausschließlich aus der Verkostung mit dem neuesten Datum. Fehlt deren Bewertung, wird keine ältere als Ersatz verwendet.
@@ -29,4 +29,4 @@ WhiskyCollectionManager ist eine lokale, responsive Whisky-Sammlungsverwaltung m
 
 Details: [Lager](LAGER.md), [Geschmacksprofil](GESCHMACKSPROFIL.md), [Flight-Planung](FLIGHT_PLANUNG.md), [Analysen](ANALYSE.md), [Karte](KARTE.md), [API](API.md).
 
-Abfüllungen unterstützen vier unabhängige optionale Eigenschaften: Farbstoff, Kühlfiltrierung, Fassstärke und Einzelfassabfüllung. Die generische Importvorschau und die Sammlungsfilter unterstützen alle vier. Im JSON-Schema 10 stehen `coloured`, `chillFiltered`, `caskStrength` und `singleCask` jeweils für `true` (zutreffend), `false` (nicht zutreffend) oder `null` bzw. fehlend (unbekannt). Fehlende Importwerte überschreiben keine bekannten Angaben. CSV exportiert diese Eigenschaften als `true`, `false` oder leere Zelle; XLSX verwendet boolesche Werte oder leere Zellen. Die interne JSON-Speicherung und ZIP-Sicherungen erhalten sie ohne Schemawechsel.
+**Abfüllungsmerkmale:** `coloured`, `chillFiltered`, `caskStrength`, `singleCask` (Farbstoff, Kühlfiltrierung, Fassstärke, Einzelfass). Unabhängige optionale Werte: `true`, `false`, `null`/fehlend (unbekannt). Import und Filter unterstützen alle vier; fehlende Importwerte überschreiben keine bekannten. CSV: `true`, `false` oder leer; XLSX: Boolean oder leer. JSON/ZIP erhalten die Werte ohne Schemawechsel.

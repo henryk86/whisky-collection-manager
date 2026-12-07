@@ -1,12 +1,11 @@
 # Bewertungsmaßstab für den WhiskyCollectionManager
 
-Dieser Leitfaden definiert eine reproduzierbare qualitative Projektbewertung. Er enthält weder eine Bewertung des aktuellen Releases noch eine Bewertungshistorie. Einzelne Reviews und ihre Nachweise werden außerhalb der laufenden Fachdokumentation festgehalten. Der Leitfaden gilt insbesondere für KI-gestützte Reviews.
+Verbindlicher Maßstab für Reviews, insbesondere KI-gestützte; keine Bewertungshistorie.
 
 ## Bewertungsgegenstand und Ziel
 
-WCM ist eine lokal bzw. selbst gehostete Sammlungsverwaltung für private Whisky-Sammlungen und wenige vertraute Nutzer. Maßgeblich sind der tatsächlich vorgesehene Einsatz, die [Fachanforderungen](ANFORDERUNGEN.md), die [Architektur](ARCHITEKTUR.md) und die dokumentierten Bedien-, Sicherheits- und Betriebsverträge. Nicht gefordert sind ein öffentlicher Mehrmandantendienst, horizontale Skalierung oder die Infrastruktur eines kommerziellen SaaS-Produkts. Das Fehlen solcher Fähigkeiten ist deshalb kein Abzug. Eine Schwäche innerhalb des vorgesehenen Einsatzes bleibt unabhängig davon relevant.
-
-Vor einer Bewertung den genauen Quellstand (Commit bzw. bereitgestelltes Archiv), die Version, den Umfang des Reviews und die verfügbare Evidenz feststellen. Hauptrepository und separat gepflegte Erweiterungen getrennt bewerten; eine Gesamtbewertung des Hauptprojekts nicht stillschweigend mit Bewertungen der Erweiterungen vermischen. Der Importvertrag des Hauptprojekts gehört zu dessen Bewertung. Eine reale Integration mit den Erweiterungen ist nur dann nachgewiesen, wenn sie tatsächlich geprüft wurde.
+- Einsatz: selbst gehostete private Sammlung, wenige vertraute Nutzer. Maßstab: [Fachanforderungen](ANFORDERUNGEN.md), [Architektur](ARCHITEKTUR.md), Bedien-, Sicherheits- und Betriebsverträge. Keine Abzüge für fehlende Mandantenfähigkeit, horizontale Skalierung oder SaaS-Infrastruktur.
+- Vor Review: Commit/Archiv, Version, Umfang und verfügbare Evidenz feststellen. Hauptrepository und separate Erweiterungen getrennt bewerten; Importvertrag gehört zum Hauptprojekt, reale Integration nur bei tatsächlichem Test nachgewiesen.
 
 ## Feste Kriterien und Gewichte
 
@@ -25,7 +24,7 @@ Vor einer Bewertung den genauen Quellstand (Commit bzw. bereitgestelltes Archiv)
 | Dokumentation | 4 % | Korrektheit, Verständlichkeit, Aktualität und Übereinstimmung von Sprachfassungen, Fach- und API-Dokumentation |
 | Release und Deployment | 4 % | Reproduzierbare Installation und Artefakte, Plattformen, Aktualisierung, Release-Automatisierung und abgesicherte Freigaben |
 
-Die Gewichte ergeben 100 %. Sie werden nicht pro Review oder nach einer gewünschten Gesamtnote verändert. Dateizahl, Codezeilen, Testzahl, Architekturentscheidungen oder Zahl der Funktionen sind beschreibende Kennzahlen und für sich allein keine Qualitätsnote. Beispielsweise ist JSON-Persistenz im vorgesehenen Einsatz weder automatisch minderwertig noch automatisch zuverlässig; entscheidend sind ihre nachgewiesenen Eigenschaften.
+Gewichte: fest, Summe 100 %. Codeumfang, Test-/Feature-Anzahl und Architekturwahl (z. B. JSON statt Datenbank) sind keine Qualitätsnachweise.
 
 ## Einheitliche Skala
 
@@ -40,9 +39,9 @@ Die Teilnoten sind ganzzahlige qualitative Bewertungen von 0 bis 10. Die folgend
 | 8 | Verträge weitgehend erfüllt und durch aussagekräftige Prüfungen gestützt; begrenzte verbleibende Risiken. |
 | 10 | Sehr hohe Erfüllung der vorgesehenen Verträge, umfassend und repräsentativ nachgewiesen; keine wesentlichen offenen Mängel im bewerteten Bereich. Kein Versprechen absoluter Fehlerfreiheit. |
 
-Ohne hinreichend aussagekräftige Evidenz steht **nicht bewertet**, nicht 0 oder eine erfundene Durchschnittsnote. Fehlende Nachweise können eine hohe Bewertung begrenzen, wenn sie für den vorgesehenen Einsatz wesentlich sind. Sie dürfen jedoch nicht als nachgewiesene Defekte ausgegeben werden. Ein nicht lokal ausführbarer Test allein belegt keine Verschlechterung des Produktes.
+Fehlende Evidenz: **nicht bewertet**, keine erfundene Note. Relevante Nachweislücken begrenzen hohe Noten, sind aber keine nachgewiesenen Defekte.
 
-Die Gesamtnote ist die gewichtete Summe der Teilnoten (jeweils Note mal Gewicht geteilt durch 100), gerundet auf eine Nachkommastelle. Eine reguläre Gesamtnote setzt eine begründete Bewertung aller Kriterien voraus. Bei unvollständigem Review stattdessen den gewichteten Prüfumfang und die bewerteten Kriterien nennen; keine scheinpräzise Gesamtnote aus unbekannten Bereichen berechnen.
+Gesamtnote: Summe aus Teilnote × Gewicht / 100, auf eine Nachkommastelle gerundet. Nur bei Bewertung aller Kriterien; sonst gewichteten Prüfumfang und bewertete Kriterien nennen.
 
 ## Evidenz und Befunde
 
@@ -53,9 +52,9 @@ Jede Teilnote benötigt eine kurze Begründung und die relevanten Nachweise. Fol
 - **Beobachteter Defekt:** Reproduzierbares Fehlverhalten oder eindeutig nachgewiesener Vertragsbruch, einschließlich Auswirkung und betroffener Bedingungen.
 - **Offenes Risiko/Nachweislücke:** Plausible Schwäche oder fehlender Test, deren tatsächliche Auswirkung noch nicht gesichert ist. Unsicherheit ausdrücklich benennen.
 
-Eine Teilnote ohne Quellenbezug und Begründung ist unzulässig. Bei Bewertungen aufgrund der Quellprüfung allein kenntlich machen, welche Ausführungs- oder Praxisnachweise fehlen. Keine veralteten Testzahlen oder geschätzten Ladezeiten als Messung ausgeben. Ein hoher Testcode-Anteil ist keine Aussage über Coverage; eine erfolgreiche Typprüfung ist nicht mit vollständiger Typsicherheit gleichzusetzen. Die bestehenden Grenzen von Tests sind in der [Teststrategie](TESTSTRATEGIE.md) und [offenen technischen Prüfungen](TECHNISCHE_SCHULDEN.md) dokumentiert.
+Jede Teilnote braucht Begründung und Quellenbezug. Fehlende Praxis-/Ausführungsnachweise kennzeichnen. Keine veralteten Testzahlen, Schätzwerte als Messung, Testcode-Anteil als Coverage oder Typprüfung als vollständige Typsicherheit ausgeben. [Testgrenzen](TESTSTRATEGIE.md), [offene Prüfungen](TECHNISCHE_SCHULDEN.md).
 
-Bewertung und Freigabe sind getrennte Entscheidungen. Ein ungelöster, für den vorgesehenen Betrieb kritischer Fehler (z. B. Datenverlust, unzulässiger Zugriff, nicht funktionsfähige Wiederherstellung oder fehlgeschlagener erforderlicher Release-Check) muss unabhängig von einer hohen Gesamtnote als konkreter Freigabeblocker ausgewiesen werden. Festgestellte Risiken nach Auswirkung und Wahrscheinlichkeit einordnen, nicht nur nach der Punktzahl.
+Freigabeblocker (Datenverlust, unzulässiger Zugriff, defekter Restore, fehlgeschlagener Pflichtcheck) unabhängig von Gesamtnote ausweisen. Risiken nach Auswirkung und Wahrscheinlichkeit priorisieren.
 
 ## Vergleich mit früheren Ständen
 
@@ -67,4 +66,4 @@ Bewertung und Freigabe sind getrennte Entscheidungen. Ein ungelöster, für den 
 
 ## Mindestinhalt eines Reviews
 
-Ein Review nennt zuerst Basis, Version, Bewertungsumfang und Prüfgrenzen. Es enthält die Kriterien mit Gewichten, Teilnoten, konkreten Begründungen und gegebenenfalls vergleichbaren vorherigen Noten; anschließend die wichtigsten bestätigten Stärken, Defekte, offenen Risiken und priorisierten Maßnahmen. Für wichtige Maßnahmen sind betroffener Vertrag, Nutzen und geeigneter Nachweis der Behebung zu nennen. Nicht ausgeführte Prüfungen und Annahmen bleiben sichtbar. Ein reines Review ist kein Auftrag, Code, Design, Teststatus oder Release-Metadaten zu ändern.
+Basis, Version, Umfang, Prüfgrenzen; gewichtete Teilnoten mit konkreter Begründung und ggf. Vergleichsnote; bestätigte Stärken, Defekte, Risiken, priorisierte Maßnahmen (Vertrag, Nutzen, Behebungsnachweis). Nicht ausgeführte Prüfungen und Annahmen offenlegen. Kein Änderungsauftrag für Code, Design oder Release-Metadaten.

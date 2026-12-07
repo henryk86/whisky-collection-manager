@@ -21,18 +21,25 @@ REPORT_ID = re.compile(r'\d+\.\d+\Z')
 BOT = 'github-actions[bot]'
 MAX_CHANGES = 300
 MAX_DATA = 128 * 1024
+VERIFIED_RELEASE = 'verified-release'
 
 
 def validate_report(data):
     """Validate the bounded data-only artifact before using any field."""
+    skipped = data.get('skipped')
     if (type(data.get('pr')) is not int or data['pr'] < 1 or
             any(not SHA.fullmatch(str(data.get(k, '')))
                 for k in ('base', 'head', 'merge')) or
-            type(data.get('total')) is not int or not 1 <= data['total'] <= 1000):
+            type(data.get('total')) is not int):
         raise ValueError('Invalid report identity')
     changes = data.get('changes')
     if not isinstance(changes, list) or len(changes) > MAX_CHANGES:
         raise ValueError('Invalid change count')
+    if skipped == VERIFIED_RELEASE:
+        if data['total'] != 0 or changes:
+            raise ValueError('Invalid release exemption report')
+    elif skipped is not None or not 1 <= data['total'] <= 1000:
+        raise ValueError('Invalid capture count or exemption')
     seen = set()
     for change in changes:
         name = change.get('id', '')
@@ -124,6 +131,15 @@ def approved_fingerprints(comments, permitted):
 def report_body(report, run, approved, release=False):
     record = report_record(report, run)
     key = record['run']
+    if report.get('skipped') == VERIFIED_RELEASE:
+        if not release:
+            raise ValueError('Release exemption was not independently verified')
+        return '\n'.join([
+            '## Visual Regression Report',
+            f"Base `{report['base'][:12]}` · candidate `{report['merge'][:12]}`",
+            'Verified immutable release-metadata PR. Screenshot capture intentionally omitted.',
+            '**Visual approval complete.**', '',
+            MARKER + json.dumps(record, separators=(',', ':')) + ' -->'])
     lines = ['## Visual Regression Report',
              f"Base `{report['base'][:12]}` · candidate `{report['merge'][:12]}`",
              f"{report['total']} candidate captures; {len(report['changes'])} differences.",
@@ -285,9 +301,11 @@ def verified_release(pr, repo):
             not re.fullmatch(r'release/version-v\d+\.\d+\.\d+', pr['head']['ref'])):
         return False
     subprocess.run(['git', 'fetch', '--no-tags', 'origin',
-                    f"refs/pull/{pr['number']}/head"], check=True)
+                    f"refs/pull/{pr['number']}/head",
+                    f"refs/pull/{pr['number']}/merge"], check=True)
     env = dict(os.environ, PR_SOURCE=pr['head']['ref'], PR_HEAD_SHA=pr['head']['sha'],
-               PR_BASE_SHA=pr['base']['sha'], PR_AUTHOR=pr['user']['login'])
+               PR_BASE_SHA=pr['base']['sha'], PR_AUTHOR=pr['user']['login'],
+               PR_MERGE_SHA=pr['merge_commit_sha'])
     # No checkout of the fetched commit and no execution of its code.
     return subprocess.run(['node', 'scripts/verify-version-pr.js'], env=env).returncode == 0
 
@@ -351,6 +369,8 @@ def main(invalidate=False):
     key = report_key(run)
     existing = next((c for c in comments if (parse_record(c) or {}).get('run') == key), None)
     release = verified_release(pr, api.repo)
+    if report.get('skipped') == VERIFIED_RELEASE and not release:
+        raise ValueError('Release exemption was not independently verified')
     approved = approved_fingerprints(comments, api.permitted)
     body = report_body(report, run, approved, release)
     # Recheck both the revision and latest run before reporting the status.

@@ -28,6 +28,7 @@ Alle Daten werden lokal in versionierten JSON-Dateien gespeichert. WCM eignet si
 - **Physische Lagerverwaltung:** Räume, Möbel, Fächer, 2D- und 3D-Ansichten sowie Flaschensuche nach Lagerort.
 - **Versicherungsdokumentation:** Inventarnummern, Flaschenfotos, Kaufdaten, Kaufnachweis-Markierungen sowie PDF- und ZIP-Exporte für die eigene Dokumentation.
 - **Self-hosted und datenhoheitlich:** Keine Cloudpflicht, keine Datenbank, verschlüsselte Backups und Offline-Releases.
+- **Open Source:** Der Quellcode steht unter der [MIT-Lizenz](LICENSE). Du kannst WCM nach deinen eigenen Vorstellungen anpassen und weiterentwickeln – selbst oder mit KI-Unterstützung, im Rahmen der Lizenzbedingungen.
 
 ## Funktionsüberblick
 

@@ -9,7 +9,12 @@ permissions:
   contents: read
 
 jobs:
+  release-scope:
+    uses: ./.github/workflows/release-check-scope.yml
+
   playwright-image:
+    needs: release-scope
+    if: needs.release-scope.outputs.version_only == 'false'
     uses: ./.github/workflows/playwright-image.yml
 
   capture:
@@ -139,14 +144,53 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  release-report:
+    name: Record verified release without screenshots
+    needs: release-scope
+    if: needs.release-scope.outputs.version_only == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Bind the exemption to the exact PR revision
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MERGE_SHA: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib
+          report = pathlib.Path(os.environ['RUNNER_TEMP']) / 'visual-release/changes.json'
+          report.parent.mkdir(parents=True, exist_ok=True)
+          report.write_text(json.dumps(dict(pr=int(os.environ['PR_NUMBER']),
+              base=os.environ['BASE_SHA'], head=os.environ['HEAD_SHA'],
+              merge=os.environ['MERGE_SHA'], total=0, changes=[], skipped='verified-release')))
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: visual-approval-data-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/visual-release/changes.json
+          if-no-files-found: error
+          retention-days: 14
+
   # Keep the existing required status, including image-resolution failures.
   result:
     name: Visual Comparison
-    needs: compare
+    needs: [release-scope, compare, release-report]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Require successful comparison
+      - name: Require successful comparison or verified release report
         env:
+          SCOPE_RESULT: ${{ needs.release-scope.result }}
+          VERSION_ONLY: ${{ needs.release-scope.outputs.version_only }}
           COMPARISON_RESULT: ${{ needs.compare.result }}
-        run: test "$COMPARISON_RESULT" = success
+          RELEASE_RESULT: ${{ needs.release-report.result }}
+        run: |
+          set -euo pipefail
+          test "$SCOPE_RESULT" = success
+          if [ "$VERSION_ONLY" = true ]; then
+            test "$COMPARISON_RESULT" = skipped && test "$RELEASE_RESULT" = success
+          else
+            test "$VERSION_ONLY" = false
+            test "$COMPARISON_RESULT" = success && test "$RELEASE_RESULT" = skipped
+          fi

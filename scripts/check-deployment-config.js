@@ -54,6 +54,8 @@ export function verifyDeploymentConfiguration(read = name =>
   const recover = read('.github/workflows/recover-release.yml');
   const visual = read('.github/workflows/visual-regression.yml');
   const browserImage = read('.github/workflows/playwright-image.yml');
+  const releaseScope = read('.github/workflows/release-check-scope.yml');
+  const quality = read('.github/workflows/quality.yml');
   const gate = release.split('  prepare:')[0];
   const ignored = read('.dockerignore') + '\n' + read('.gitignore');
   const dependabot = read('.github/dependabot.yml');
@@ -66,7 +68,7 @@ export function verifyDeploymentConfiguration(read = name =>
   const nodeTypes = pkg.devDependencies?.['@types/node'];
   check(nodeTypes?.split('.')[0] === nodeMajor && lock.packages?.['']?.devDependencies?.['@types/node'] === nodeTypes &&
     lock.packages?.['node_modules/@types/node']?.version === nodeTypes, 'Node API types must match the supported runtime major and lockfile');
-  for (const workflow of [checkWorkflow, developChecks, release, recover, visual, browserImage]) {
+  for (const workflow of [checkWorkflow, developChecks, release, recover, visual, browserImage, releaseScope, quality]) {
     const runtimes = [...workflow.matchAll(/^\s*node-version:\s*(\d+)\s*$/gm)];
     check(runtimes.length && runtimes.every(match => match[1] === nodeMajor), 'GitHub Actions Node versions must match the supported runtime major');
   }
@@ -147,7 +149,10 @@ export function verifyDeploymentConfiguration(read = name =>
   requireText(checkWorkflow, 'run: npm run test:browser:webkit\n', 'PR CI must execute functional WebKit scenarios');
   requireText(checkWorkflow, 'run: node --test tests/browser/photo-viewer-zoom.test.js', 'PR CI must execute the Firefox photo zoom regression tests');
   const requiredStatus = checkWorkflow.split('  test:\n')[1]?.split('  windows-persistence:')[0] || '';
-  requireText(requiredStatus, 'needs: [checks, browser-tests, windows-persistence]', 'required status must depend on general, browser and Windows checks');
+  requireText(requiredStatus, 'needs: [release-scope, checks, browser-tests, windows-persistence]', 'required status must depend on the verified scope, general, browser and Windows checks');
+  requireText(requiredStatus, 'test "$SCOPE_RESULT" = success', 'required status must fail on an unsuccessful release scope');
+  requireText(requiredStatus, 'test "$VERSION_ONLY" = false', 'regular checks require a known non-release scope');
+  requireText(requiredStatus, 'test "$CHECKS_RESULT" = skipped && test "$BROWSERS_RESULT" = skipped && test "$WINDOWS_RESULT" = skipped', 'only the verified release scope may omit the regular suite');
   requireText(requiredStatus, 'WINDOWS_RESULT: ${{ needs.windows-persistence.result }}', 'required status must consume the actual Windows job result');
   requireText(requiredStatus, 'if: always()', 'required status must run even when dependencies fail or are skipped');
   requireText(requiredStatus, 'test "$CHECKS_RESULT" = success && test "$BROWSERS_RESULT" = success && test "$WINDOWS_RESULT" = success', 'required status must fail closed');
@@ -160,8 +165,20 @@ export function verifyDeploymentConfiguration(read = name =>
   for (const side of ['base', 'head']) {
     requireText(visual, `name: visual-captures-${side}\n          path: \${{ runner.temp }}/visual/${side}/`, `visual comparison must download the ${side} capture set separately`);
   }
-  requireText(visual, 'needs: compare\n    if: always()', 'visual status must run even when the comparison cannot start');
-  requireText(visual, 'run: test "$COMPARISON_RESULT" = success', 'visual status must fail closed');
+  requireText(visual, 'needs: [release-scope, compare, release-report]\n    if: always()', 'visual status must run even when the comparison cannot start');
+  requireText(visual, 'test "$SCOPE_RESULT" = success', 'visual status must fail on an unsuccessful release scope');
+  requireText(visual, 'test "$VERSION_ONLY" = false', 'regular visual comparison requires a known non-release scope');
+  requireText(visual, 'test "$COMPARISON_RESULT" = success && test "$RELEASE_RESULT" = skipped', 'regular visual status must fail closed');
+  requireText(visual, 'test "$COMPARISON_RESULT" = skipped && test "$RELEASE_RESULT" = success', 'verified release still requires an explicit approval artifact');
+  for (const workflow of [checkWorkflow, visual, quality]) {
+    requireText(workflow, 'uses: ./.github/workflows/release-check-scope.yml', 'all PR suites must use the shared release verification');
+    requireText(workflow, "needs: release-scope\n    if: needs.release-scope.outputs.version_only == 'false'", 'regular browser jobs may omit work only after release verification');
+  }
+  requireText(releaseScope, 'github.event.pull_request.head.repo.full_name == github.repository', 'version exemption must be restricted to the same repository');
+  requireText(releaseScope, 'git checkout --detach "$PR_BASE_SHA"', 'release scope must execute the trusted base verifier');
+  requireText(releaseScope, 'node scripts/verify-version-pr.js', 'release scope must verify the tagged snapshot');
+  requireText(releaseScope, 'node scripts/release-version.js check', 'release scope must check the versioned metadata');
+  requireText(developChecks, 'node scripts/verify-version-pr.js --develop-sync', 'develop synchronization must prove the exact release before skipping checks');
   for (const command of [
     'npm run check',
     'npm test',
