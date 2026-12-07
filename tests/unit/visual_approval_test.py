@@ -84,6 +84,26 @@ class ApprovalTest(unittest.TestCase):
             controller.read_artifact(raw.getvalue())
 
 
+    def test_release_exemption_has_explicit_zero_captures(self):
+        data = {'pr': 7, 'base': '1' * 40, 'head': '2' * 40, 'merge': '3' * 40,
+                'total': 0, 'changes': [], 'skipped': 'verified-release'}
+        self.assertEqual(controller.validate_report(data), data)
+        with self.assertRaises(ValueError):
+            controller.validate_report({k: v for k, v in data.items() if k != 'skipped'})
+        with self.assertRaises(ValueError):
+            controller.validate_report(dict(data, total=1))
+        with self.assertRaises(ValueError):
+            controller.validate_report(dict(data, skipped='arbitrary'))
+        with self.assertRaises(ValueError):
+            controller.validate_report(dict(data, changes=[{'id': FIRST}]))
+        run = {'id': 1, 'run_attempt': 1, 'html_url': 'https://github.com/run/1'}
+        with self.assertRaises(ValueError):
+            controller.report_body(data, run, set())
+        body = controller.report_body(data, run, set(), release=True)
+        self.assertIn('Screenshot capture intentionally omitted', body)
+        self.assertNotIn('Download visual-review', body)
+
+
 class ControllerStatusTest(unittest.TestCase):
     def test_workflow_review_requires_successful_completion(self):
         for action, status, conclusion in [('in_progress', 'in_progress', None),
@@ -97,6 +117,29 @@ class ControllerStatusTest(unittest.TestCase):
                     controller.main()
                 api.artifact.assert_not_called()
                 api.status.assert_not_called()
+
+    def test_unverified_release_exemption_cannot_publish_success(self):
+        report = {'pr': 7, 'base': '1' * 40, 'head': '2' * 40, 'merge': '3' * 40,
+                  'total': 0, 'changes': [], 'skipped': 'verified-release'}
+        run = {'id': 1, 'run_attempt': 1, 'html_url': 'https://github.com/run/1'}
+        for verified in (False, True):
+            with self.subTest(verified=verified):
+                api = Mock()
+                api.request.return_value = {'state': 'open'}
+                api.pages.return_value = []
+                with patch.object(controller, 'GitHub', return_value=api), \
+                        patch.object(controller.Path, 'read_text', return_value='{"issue":{"number":7}}'), \
+                        patch.dict(controller.os.environ, {'GITHUB_EVENT_PATH': 'event.json'}), \
+                        patch.object(controller, 'latest_report', return_value=(report, run)), \
+                        patch.object(controller, 'current', return_value=True), \
+                        patch.object(controller, 'verified_release', return_value=verified):
+                    if verified:
+                        controller.main()
+                        api.status.assert_called_once_with(report['merge'], 'success', run)
+                    else:
+                        with self.assertRaises(ValueError):
+                            controller.main()
+                        api.status.assert_not_called()
 
     def test_latest_comparison_blocks_comment_approval(self):
         api = Mock()

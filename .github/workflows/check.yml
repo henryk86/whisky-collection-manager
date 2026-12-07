@@ -11,10 +11,17 @@ permissions:
   contents: read
 
 jobs:
+  release-scope:
+    uses: ./.github/workflows/release-check-scope.yml
+
   playwright-image:
+    needs: release-scope
+    if: needs.release-scope.outputs.version_only == 'false'
     uses: ./.github/workflows/playwright-image.yml
 
   checks:
+    needs: release-scope
+    if: needs.release-scope.outputs.version_only == 'false'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -111,19 +118,30 @@ jobs:
 
   # Preserve the existing required status and fail closed on skipped/cancelled jobs.
   test:
-    needs: [checks, browser-tests, windows-persistence]
+    needs: [release-scope, checks, browser-tests, windows-persistence]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Require general checks, browser engines and Windows persistence
+      - name: Require verified release metadata or all regular checks
         env:
+          SCOPE_RESULT: ${{ needs.release-scope.result }}
+          VERSION_ONLY: ${{ needs.release-scope.outputs.version_only }}
           CHECKS_RESULT: ${{ needs.checks.result }}
           BROWSERS_RESULT: ${{ needs.browser-tests.result }}
           WINDOWS_RESULT: ${{ needs.windows-persistence.result }}
         run: |
-          test "$CHECKS_RESULT" = success && test "$BROWSERS_RESULT" = success && test "$WINDOWS_RESULT" = success
+          set -euo pipefail
+          test "$SCOPE_RESULT" = success
+          if [ "$VERSION_ONLY" = true ]; then
+            test "$CHECKS_RESULT" = skipped && test "$BROWSERS_RESULT" = skipped && test "$WINDOWS_RESULT" = skipped
+          else
+            test "$VERSION_ONLY" = false
+            test "$CHECKS_RESULT" = success && test "$BROWSERS_RESULT" = success && test "$WINDOWS_RESULT" = success
+          fi
 
   windows-persistence:
+    needs: release-scope
+    if: needs.release-scope.outputs.version_only == 'false'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7

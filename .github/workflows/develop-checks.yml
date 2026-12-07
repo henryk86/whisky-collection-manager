@@ -24,7 +24,23 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 26
+      - name: Verify direct synchronization of the released snapshot
+        id: release
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          verified=false
+          if [ "$(git rev-parse refs/remotes/origin/main 2>/dev/null || true)" = "$GITHUB_SHA" ] &&
+             node scripts/verify-version-pr.js --develop-sync; then
+            node scripts/release-version.js check
+            verified=true
+            echo 'Verified direct release synchronization; no additional application changes.'
+          fi
+          echo "verified=$verified" >> "$GITHUB_OUTPUT"
       - name: Validate directly pushed develop commits
+        if: steps.release.outputs.verified != 'true'
         env:
           PUSH_BEFORE: ${{ github.event.before }}
         shell: bash
@@ -40,8 +56,13 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          VERIFIED_RELEASE: ${{ steps.release.outputs.verified }}
         run: |
           set -euo pipefail
+          if [ "$VERIFIED_RELEASE" = true ]; then
+            echo 'full=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # Default to running everything if GitHub cannot confirm PR coverage.
           full=true
           for attempt in 1 2 3; do

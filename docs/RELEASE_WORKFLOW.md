@@ -21,6 +21,12 @@
 
 Version konsistent auf `main`, `develop`, Tag, ZIP, Docker-Image und App-Footer. Historie ausschließlich in `CHANGELOG.md`.
 
+**Verkürzte CI beim Versionsabgleich:**
+
+- Nur verifizierter Versions-PR desselben Repositorys: Release-Bot/Owner, exakter Tag, Eltern und Merge-Tree, ausschließlich Release-Metadaten; npm-Konfiguration und Abhängigkeiten unverändert.
+- Release-Metadatenprüfung bleibt Pflicht; Unit-/Browser-/Windows-/Accessibility-Suite und Screenshots entfallen. `test` und `Visual Comparison` bleiben erforderlich; `Visual Approval` verifiziert die Ausnahme erneut von `main` aus. Bericht: null Aufnahmen.
+- Direkter Develop-Abgleich vom genehmigten Develop-Parent auf den identischen Main-Versionsmerge: ebenfalls verkürzt. Abweichender Develop-Stand: reguläre Prüfung; ungültiger Versions-PR: keine Freigabe.
+
 ## Einmalige GitHub-Einstellungen
 
 | Einstellung | Vorgabe |

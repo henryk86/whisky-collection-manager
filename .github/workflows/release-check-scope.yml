@@ -1,0 +1,55 @@
+name: Release check scope
+
+on:
+  workflow_call:
+    outputs:
+      version_only:
+        description: Exact immutable metadata-only release PR verified
+        value: ${{ jobs.verify.outputs.version_only }}
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      version_only: ${{ steps.scope.outputs.version_only }}
+    env:
+      VERSION_CANDIDATE: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release/version-') }}
+    steps:
+      - uses: actions/checkout@v7
+        if: env.VERSION_CANDIDATE == 'true'
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        if: env.VERSION_CANDIDATE == 'true'
+        with:
+          node-version: 26
+      - name: Verify the exact tagged release before omitting any tests
+        id: scope
+        shell: bash
+        env:
+          PR_SOURCE: ${{ github.head_ref }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_MERGE_SHA: ${{ github.sha }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          set -euo pipefail
+          if [ "$VERSION_CANDIDATE" != true ]; then
+            echo 'version_only=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          test "$(git rev-parse HEAD)" = "$PR_MERGE_SHA"
+          # Run the verifier from the trusted target revision, not the PR.
+          git checkout --detach "$PR_BASE_SHA"
+          node scripts/verify-version-pr.js
+          # The verified candidate contains the same application and scripts.
+          git checkout --detach "$PR_MERGE_SHA"
+          node scripts/release-version.js check
+          echo 'version_only=true' >> "$GITHUB_OUTPUT"
+          echo 'Verified release metadata only; reusing the approved release checks.' >> "$GITHUB_STEP_SUMMARY"
