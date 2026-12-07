@@ -272,3 +272,108 @@ test('fresh captures require matching raster profile and report CPU-independent 
     assert.throws(() => compareCaptures(before, after, output), /rendering rasterFlags/);
   } finally {rmSync(output, {recursive: true, force: true});}
 });
+
+
+test('scattered two-level corner rounding in tall captures needs no approval', () => {
+  const output = mkdtempSync(path.join(tmpdir(), 'wcm-edge-rounding-'));
+  try {
+    const width = 390, height = 2800;
+    const a = Buffer.alloc(width * height * 3, 25);
+    const b = Buffer.from(a);
+    // Eighteen small groups of three antialiased edge pixels reproduce the
+    // reported 54-pixel, 0.005% difference on a long mobile edit dialog.
+    const positions = [];
+    for (let group = 0; group < 18; group++) {
+      const pos = (1100 + Math.floor(group / 2) * 60) * width + (group % 2 ? 350 : 30);
+      positions.push(pos, pos + 1, pos + width);
+    }
+    for (const [i, pos] of positions.entries()) {
+      a.fill(65, pos * 3, pos * 3 + 3);
+      b.fill(65 + (i < 6 ? 2 : 1), pos * 3, pos * 3 + 3);
+    }
+    const geometry = {overflow: 0, captureHeight: height, main: [0, 0, width, height]};
+    const before = {report, entries: new Map([[id, {image: encodeRGB(width, height, a), geometry}]])};
+    const entry = {image: encodeRGB(width, height, b), geometry};
+    const after = {report, entries: new Map([[id, entry]])};
+    const ignored = [];
+    assert.deepEqual(compareCaptures(before, after, output, ignored), []);
+    assert.equal(ignored.length, 1);
+    assert.equal(ignored[0].kind, 'edge-rounding-noise');
+    assert.equal(ignored[0].percent, 0.005);
+    assert.deepEqual(ignored[0].rgbDelta, {maximum: 2, one: 48, two: 6, aboveTwo: 0, outsideImage: 0});
+    assert.deepEqual(readFileSync(path.join(output, `${id}-before.png`)), before.entries.get(id).image);
+    assert.deepEqual(readFileSync(path.join(output, `${id}-after.png`)), entry.image);
+    const diff = decodePNG(readFileSync(path.join(output, `${id}-diff.png`)));
+    const at = positions[0] * 3;
+    assert.deepEqual([...diff.pixels.subarray(at, at + 3)], [255, 29, 45]);
+    after.entries.set(id, {...entry, geometry: {...geometry, main: [1, 0, width, height]}});
+    assert.equal(compareCaptures(before, after, output)[0].geometryChanged, true);
+    b[at] = 68;
+    after.entries.set(id, {...entry, image: encodeRGB(width, height, b)});
+    assert.equal(compareCaptures(before, after, output)[0].kind, 'changed');
+    b[at] = 67;
+    after.entries.set(id, {...entry, image: encodeRGB(width, height - 1, b)});
+    assert.equal(compareCaptures(before, after, output)[0].kind, 'changed');
+  } finally {rmSync(output, {recursive: true, force: true});}
+});
+
+
+test('edge rounding does not excuse long lines, flat regions or excess pixels', () => {
+  const output = mkdtempSync(path.join(tmpdir(), 'wcm-edge-guards-'));
+  try {
+    const width = 390, height = 2800;
+    const geometry = {overflow: 0, captureHeight: height};
+    const row = 1500 * width;
+    for (const [name, positions, edge] of [
+      ['continuous line', Array.from({length: 54}, (_, i) => row + 30 + i), true],
+      ['flat region', Array.from({length: 54}, (_, i) => row + 5 * i), false],
+      ['over budget', Array.from({length: 110}, (_, i) => row + 30 + 4 * (i % 80) + 5 * width * Math.floor(i / 80)), true],
+    ]) {
+      const a = Buffer.alloc(width * height * 3, 25);
+      const b = Buffer.from(a);
+      for (const pos of positions) {
+        const value = edge ? 65 : 25;
+        a.fill(value, pos * 3, pos * 3 + 3);
+        b.fill(value + 1, pos * 3, pos * 3 + 3);
+      }
+      const before = {report, entries: new Map([[id, {image: encodeRGB(width, height, a), geometry}]])};
+      const after = {report, entries: new Map([[id, {image: encodeRGB(width, height, b), geometry}]])};
+      const ignored = [];
+      assert.equal(compareCaptures(before, after, output, ignored)[0].kind, 'changed', name);
+      assert.equal(ignored.length, 0, name);
+    }
+  } finally {rmSync(output, {recursive: true, force: true});}
+});
+
+
+
+test('edge rounding scales with the full height of long captures', () => {
+  const output = mkdtempSync(path.join(tmpdir(), 'wcm-edge-long-'));
+  try {
+    const width = 390, height = 5000;
+    const geometry = {overflow: 0, captureHeight: height};
+    const budget = 195;
+    const a = Buffer.alloc(width * height * 3, 25);
+    const b = Buffer.from(a);
+    // Spread isolated edge pixels across the entire page, including its end.
+    const positions = Array.from({length: budget + 1}, (_, i) =>
+      (10 + 25 * i) * width + 30 + 5 * (i % 60));
+    for (const [i, pos] of positions.entries()) {
+      a.fill(65, pos * 3, pos * 3 + 3);
+      b.fill(i < budget ? 67 : 65, pos * 3, pos * 3 + 3);
+    }
+    const before = {report, entries: new Map([[id, {image: encodeRGB(width, height, a), geometry}]])};
+    const after = {report, entries: new Map([[id, {image: encodeRGB(width, height, b), geometry}]])};
+    const ignored = [];
+    assert.deepEqual(compareCaptures(before, after, output, ignored), []);
+    assert.equal(ignored.length, 1);
+    assert.equal(ignored[0].kind, 'edge-rounding-noise');
+    assert.equal(ignored[0].rgbDelta.two, budget);
+    const last = positions[budget] * 3;
+    b.fill(67, last, last + 3);
+    after.entries.set(id, {image: encodeRGB(width, height, b), geometry});
+    const rejected = [];
+    assert.equal(compareCaptures(before, after, output, rejected)[0].kind, 'changed');
+    assert.equal(rejected.length, 0);
+  } finally {rmSync(output, {recursive: true, force: true});}
+});

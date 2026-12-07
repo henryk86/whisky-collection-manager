@@ -136,6 +136,8 @@ export function compareCaptures(before, after, output, ignored = []) {
       ignored.push({...record, kind: 'rendering-noise'});
     } else if (difference && !geometryChanged && isSVGRoundingNoise(a.image, b.image, a.svgEvidence, b.svgEvidence)) {
       ignored.push({...record, kind: 'svg-rounding-noise'});
+    } else if (difference && !geometryChanged && difference.sparseEdgeRounding) {
+      ignored.push({...record, kind: 'edge-rounding-noise'});
     } else {
       changes.push(record);
     }

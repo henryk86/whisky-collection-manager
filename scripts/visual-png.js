@@ -125,6 +125,52 @@ export function encodeRGB(width, height, rgb) {
 }
 
 /**
+ * Recognizes scattered rasterization differences at existing high-contrast
+ * edges. Every eight-connected group must fit within four by four pixels;
+ * every changed pixel must be within two pixels of an unchanged contrasting
+ * pixel in both screenshots. This rejects continuous lines and flat-color changes.
+ * @param {{width: number, height: number, channels: number, pixels: Buffer}} a Base screenshot.
+ * @param {{width: number, height: number, channels: number, pixels: Buffer}} b Candidate screenshot.
+ * @param {Set<number>} positions All differing RGB pixel indices, at identical dimensions.
+ * @return {boolean} Whether all groups satisfy the edge and size constraints.
+ */
+function hasSmallEdgeClusters(a, b, positions) {
+  const {width, height, channels} = a;
+  const remaining = new Set(positions);
+  for (const start of positions) {
+    if (!remaining.delete(start)) continue;
+    const group = [start];
+    let left = width, right = -1, top = height, bottom = -1;
+    for (let i = 0; i < group.length; i++) {
+      const pos = group[i];
+      const x = pos % width, y = Math.floor(pos / width);
+      left = Math.min(left, x); right = Math.max(right, x);
+      top = Math.min(top, y); bottom = Math.max(bottom, y);
+      if (right - left >= 4 || bottom - top >= 4) return false;
+      let edge = false;
+      const at = pos * channels;
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          if ((!dx && !dy) || x + dx < 0 || x + dx >= width || y + dy < 0 || y + dy >= height) continue;
+          const neighbor = pos + dy * width + dx;
+          if (positions.has(neighbor)) {
+            if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && remaining.delete(neighbor)) group.push(neighbor);
+          } else if (!edge) {
+            const other = neighbor * channels;
+            for (let c = 0; c < 3; c++) {
+              if (Math.abs(a.pixels[at + c] - a.pixels[other + c]) >= 8 &&
+                Math.abs(b.pixels[at + c] - b.pixels[other + c]) >= 8) edge = true;
+            }
+          }
+        }
+      }
+      if (!edge) return false;
+    }
+  }
+  return true;
+}
+
+/**
  * Compares PNG dimensions and changed pixels for screenshot diagnosis.
  *
  * @param {Buffer} beforeBytes Baseline PNG screenshot.
@@ -137,6 +183,7 @@ export function comparePNG(beforeBytes, afterBytes, delta = 36) {
   const width = Math.max(a.width, b.width), height = Math.max(a.height, b.height);
   const diff = Buffer.allocUnsafe(width * height * 3);
   let changed = 0;
+  let alphaChanged = false;
   const rgbDelta = {maximum: 0, one: 0, two: 0, aboveTwo: 0, outsideImage: 0};
   const changedPositions = [];
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
@@ -144,6 +191,7 @@ export function comparePNG(beforeBytes, afterBytes, delta = 36) {
     const inA = x < a.width && y < a.height, inB = x < b.width && y < b.height;
     const ai = (y * a.width + x) * a.channels, bi = (y * b.width + x) * b.channels;
     const shared = inA && inB;
+    if (shared && a.channels === 4 && b.channels === 4 && a.pixels[ai + 3] !== b.pixels[bi + 3]) alphaChanged = true;
     const red = shared ? Math.abs(a.pixels[ai] - b.pixels[bi]) : 0;
     const green = shared ? Math.abs(a.pixels[ai + 1] - b.pixels[bi + 1]) : 0;
     const blue = shared ? Math.abs(a.pixels[ai + 2] - b.pixels[bi + 2]) : 0;
@@ -177,8 +225,15 @@ export function comparePNG(beforeBytes, afterBytes, delta = 36) {
     }
     return neighbors <= 1;
   });
+  // Only the exact PR comparator may use this additional allowance.
+  // The ordinary viewport budget remains unchanged. Sparse edge rounding
+  // scales with the full image area, including captures of long pages.
+  const sparseEdgeRounding = delta === 0 && a.width === b.width && a.height === b.height &&
+    a.channels === b.channels && !alphaChanged && changed > 0 && changed === positions.size &&
+    changed <= width * height * 0.0001 && rgbDelta.maximum <= 2 &&
+    hasSmallEdgeClusters(a, b, positions);
   return {
-    changed, isolated, rgbDelta,
+    changed, isolated, rgbDelta, sparseEdgeRounding,
     percent: Math.round(changed / (width * height) * 100000) / 1000,
     dimensions: [a.width, a.height, b.width, b.height],
     diff: encodeRGB(width, height, diff),
