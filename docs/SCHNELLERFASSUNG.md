@@ -37,7 +37,7 @@ Bei einer bestätigten aktiven Sitzung zeigt der Header das Gegenüber und die Z
 | Grau | Die Laptop-Sitzung wartet auf eine Smartphone-Kopplung. |
 | Keine Anzeige | Keine bestätigte aktive Sitzung, beispielsweise nach Sitzungsende oder Widerruf. |
 
-Die Statusabfragen laufen nur im sichtbaren Browser-Tab, regulär mit zwei Sekunden Abstand nach Abschluss der vorherigen Anfrage. Nach 15 Sekunden ohne beobachtete Aktivität gilt das andere Gerät als nicht erreichbar. Eine eigene hängende Statusabfrage wird nach fünf Sekunden abgebrochen und automatisch wiederholt. Ein vorübergehender Fehler erhält die zuletzt bekannte Warteschlange. Bei gesperrtem Bildschirm oder einem Browser im Hintergrund kann das Gegenüber deshalb gelb angezeigt werden, obwohl es weiterhin gekoppelt ist. Nach Rückkehr in den sichtbaren Tab wird der Status neu abgefragt.
+Polling: nur sichtbarer Tab, 2 s nach vorheriger Anfrage; nach 15 s ohne Gegenaktivität gelb. Eigene Anfrage nach 5 s abbrechen und wiederholen; vorübergehender Fehler erhält letzte Warteschlange. Gesperrter Bildschirm/Hintergrund kann gelb bedeuten, nicht Entkopplung; beim Sichtbarwerden neu abfragen.
 
 ## Unterbrechen, trennen und beenden
 
@@ -45,7 +45,7 @@ Die Statusabfragen laufen nur im sichtbaren Browser-Tab, regulär mit zwei Sekun
 - **Sitzung beenden:** Am Laptop **Sitzung beenden** wählen und bestätigen. Die Warteschlange und Smartphone-Kopplung werden beendet, nicht die angelegten Flaschen oder Fotos.
 - **Browser/Server neu starten:** Die serverseitige Warteschlange und Kopplung bleiben bis zum Ablauf der Sitzung erhalten. Innerhalb von sieben Tagen nach Sitzungsbeginn kann derselbe Browser mit seiner gespeicherten Kopplung und gegebenenfalls erneuter Anmeldung fortsetzen. Nach einem Server-Neustart ist die Erreichbarkeit zunächst unbekannt. Die Instanz unterstützt maximal 32 aktive Schnellerfassungssitzungen und maximal 512 eingereihte oder abgeschlossene Flaschen pro Sitzung.
 
-Noch nicht bestätigte lokale Fotodateien werden nicht als Teil der Warteschlange auf dem Server gespeichert. Den Browser daher nicht schließen oder neu laden, bevor die Original-Uploads bestätigt sind. Die automatische Login-Inaktivitätsfrist von zwei Stunden und die absolute Sitzungsdauer von zwölf Stunden werden durch die Statusabfragen nicht verlängert.
+Browser nicht schließen/neu laden, bevor Original-Uploads bestätigt sind: ausstehende lokale Fotos sind nicht persistent. Automatische Statusabfragen verlängern weder 2 h Login-Inaktivitätsfrist noch 12 h absolute Sitzungsdauer.
 
 ## Fehlerbehebung
 

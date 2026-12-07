@@ -28,6 +28,7 @@ All data is stored locally in versioned JSON files. WCM is especially useful for
 - **Physical storage management:** rooms, furniture, shelves, 2D/3D views and bottle lookup by storage location.
 - **Insurance documentation:** inventory numbers, bottle photos, purchase data, purchase evidence markers and PDF/ZIP exports for your own records.
 - **Self-hosted and privacy-friendly:** no cloud requirement, no database, encrypted backups and offline releases.
+- **Open source:** The source code is available under the [MIT license](LICENSE). Adapt and extend WCM to suit your own needs, either yourself or with AI assistance, subject to the license terms.
 
 ## Feature overview
 

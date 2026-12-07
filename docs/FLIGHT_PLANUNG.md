@@ -1,6 +1,7 @@
 # Tasting-Flights planen und dokumentieren
 
-Zwei Modi sind vorgesehen: **Dokumentieren** gruppiert bestehende oder neu erstellte Verkostungen; **Planen** schlägt eine zukünftige Verkostungsfolge aus vorhandenen Flaschen vor. Planung verändert keine Bestände, erstellt keine Verkostungsdaten und nutzt keine externen Dienste.
+- **Dokumentieren:** Bestehende/neue Verkostungen gruppieren.
+- **Planen:** Zukünftige Folge aus vorhandenen Flaschen; keine Bestandsänderungen, neuen Verkostungen oder externen Dienste.
 
 ## Kandidaten und Vergleich
 
@@ -14,7 +15,12 @@ Die konkrete aktuelle Vorschlags- und Tie-Breaking-Logik ist in `public/js/domai
 
 ## Planungsdialog
 
-Strategie, Flaschenwahl und optionales Thema steuern Vorschläge. Unter Fassart & Alter können mehrere Fassgruppen und jeweils mehrere Merkmale gewählt werden: Gruppen und Werte innerhalb einer Dimension sind Alternativen (ODER), unterschiedliche Dimensionen und die ausgewählte Reifungsphase müssen zur selben Fassbelegung passen (UND). Ohne Untertyp zählen auch unbekannte Untertypen. Ohne Auswahl gibt es keine Fassgruppeneinschränkung. Kompakte Auswahlfelder und aufklappbare Detailbereiche zeigen ausgewählte Merkmale und eine Zusammenfassung. Zurücksetzen löscht die Fassauswahl einschließlich Reifungsphase, ohne andere Planungswerte zu verändern. Sauternes erfüllt Weißwein und Süßwein, Colheita auch Tawny. Auch bei weichen Präferenzen setzt der Fassgruppenbonus die gewählte Reifungsphase voraus. Präferenzen bewerten Treffer, harte Filter schließen unpassende Abfüllungen aus; mehrere gewählte Gruppen garantieren nicht, dass jede im Flight vorkommt. Der Dialog zeigt nachvollziehbare Gründe, kann geplante Elemente umsortieren und unterstützt einen verschachtelten Hilfedialog. Beim Öffnen/Schließen der Hilfe müssen ungespeicherte Planungswerte erhalten bleiben. Geplante Flights werden ohne zugeordnete `tastingIds` gespeichert; beim Dokumentieren stehen konkrete Verkostungen und ihre Reihenfolge im Mittelpunkt.
+Planung: Strategie, Flaschenwahl, optionales Thema, **Fassart & Alter**.
+
+- Gruppen und Merkmale derselben Dimension: ODER; verschiedene Dimensionen und Reifungsphase müssen dieselbe Fassbelegung erfüllen (UND). Ohne Untertyp auch unbekannte Untertypen, ohne Auswahl keine Fasseinschränkung. Sauternes = Weiß-/Süßwein, Colheita auch Tawny.
+- Harte Filter schließen Nichttreffer aus; weiche Präferenzen bewerten Treffer (Bonus nur bei passender Phase). Mehrere Gruppen garantieren keine vollständige Abdeckung im Flight.
+- Auswahl/Detailbereiche zeigen Merkmale und Zusammenfassung. Reset löscht Fassauswahl inkl. Phase, nicht andere Planungswerte. Vorschläge begründet und umsortierbar; verschachtelte Hilfe erhält ungespeicherte Eingaben.
+- Geplante Flights ohne `tastingIds`; dokumentierte Flights mit konkreten Verkostungen und Reihenfolge.
 
 ## Daten und API
 
