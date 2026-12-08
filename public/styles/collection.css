@@ -296,6 +296,13 @@ tr.clickable:focus-visible {
   min-width: 0;
 }
 
+/* Keep the compact action typography while matching the adjacent standard
+   field. */
+.flight-plan-member > .btn,
+.flight-plan-member-actions > .btn {
+  min-height: var(--ds-control-height);
+}
+
 .flight-plan-member-actions select,
 .flight-plan-add select {
   width: auto;

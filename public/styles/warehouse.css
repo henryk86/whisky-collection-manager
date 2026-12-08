@@ -102,7 +102,7 @@
 }
 
 .warehouse-room-toolbar select {
-  min-height: 43px;
+  min-height: var(--ds-control-height);
   min-width: 170px;
   max-width: 100%;
   color: var(--ink);
@@ -790,7 +790,7 @@
 
 .warehouse-bulk-panel--sidebar .warehouse-show-all {
   width: 100%;
-  min-height: 32px;
+  min-height: var(--ds-control-height);
 }
 
 .warehouse-bulk-panel--sidebar .warehouse-bulk-list {
@@ -987,11 +987,21 @@
 }
 
 .warehouse-plan-tools .btn {
-  min-height: 42px;
-  height: 42px;
+  min-height: var(--ds-control-height);
+  height: var(--ds-control-height);
   padding: 5px 10px;
   font-size: 12px;
   line-height: 1.15;
+}
+
+.warehouse-plan-tools .ds-segmented-control {
+  min-height: var(--ds-control-height);
+}
+
+/* The shared segmented frame has 2 px padding and 1 px border per side.
+   The same inner row height applies when the camera switch wraps. */
+.warehouse-plan-tools .ds-segmented-control > button {
+  min-height: calc(var(--ds-control-height) - 6px);
 }
 
 .warehouse-plan-tools .warehouse-view-switch > button {
@@ -1019,14 +1029,13 @@
 
 .warehouse-plan-tools .warehouse-plan-filter select {
   border-radius: var(--ds-control-radius);
-  min-height: 42px;
-  height: 42px;
+  min-height: var(--ds-control-height);
+  height: var(--ds-control-height);
   min-width: 80px;
   width: auto;
   max-width: 220px;
   font-size: 12px;
   padding: 4px 25px 4px 8px;
-  border-radius: 5px;
 }
 
 /* Each bulk action occupies the same height even when its caption wraps. */

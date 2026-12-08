@@ -1956,23 +1956,45 @@ test(
       // the table without ever moving the table down.
       await page.locator('[data-collection-column="tasted"]').check();
       assert.equal(await page.locator('.collection-table-columns[open]').count(), 1);
+      // Selecting a choice may scroll the page. Wait for the shared picker
+      // positioning to settle after that scroll before measuring the overlay.
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const pickerOverlay =
         await page.locator('.collection-table-columns-menu').evaluate(menu => {
           const menuRect = menu.getBoundingClientRect();
-          const triggerRect = menu.closest('details').querySelector('summary').getBoundingClientRect();
+          const picker = menu.closest('details');
+          const triggerRect = picker.querySelector('summary').getBoundingClientRect();
           const tableRect = document.querySelector('.collection-table-wrap').getBoundingClientRect();
+          const viewportTop = window.visualViewport?.offsetTop || 0;
+          const viewportBottom = viewportTop + (window.visualViewport?.height || innerHeight);
+          const above = Math.max(0, triggerRect.top - viewportTop - 13);
+          const below = Math.max(0, viewportBottom - triggerRect.bottom - 13);
+          const naturalHeight = menu.scrollHeight + menu.offsetHeight - menu.clientHeight;
           return {
             menuTop: menuRect.top,
             menuBottom: menuRect.bottom,
             tableTop: tableRect.top,
             tableDocumentTop: tableRect.top + window.scrollY,
+            triggerTop: triggerRect.top,
             triggerBottom: triggerRect.bottom,
+            viewportTop, viewportBottom,
+            openAbove: picker.hasAttribute('data-picker-above'),
+            preferAbove: naturalHeight > below && above > below,
+            naturalHeight, above, below,
+            height: menuRect.height,
+            scrollable: menu.scrollHeight > menu.clientHeight,
+            position: getComputedStyle(menu).position,
           };
         });
-      assert.ok(pickerOverlay.menuTop >= pickerOverlay.triggerBottom,
-        'column picker opens immediately below its trigger');
-      assert.ok(pickerOverlay.menuBottom > pickerOverlay.tableTop,
-        'column picker overlays the table rather than pushing it away');
+      assert.equal(pickerOverlay.position, 'absolute');
+      assert.equal(pickerOverlay.openAbove, pickerOverlay.preferAbove, JSON.stringify(pickerOverlay));
+      const anchorGap = pickerOverlay.openAbove ? pickerOverlay.triggerTop - pickerOverlay.menuBottom : pickerOverlay.menuTop - pickerOverlay.triggerBottom;
+      assert.ok(Math.abs(anchorGap - 5) <= 1, 'column picker stays anchored immediately above or below its trigger');
+      assert.ok(pickerOverlay.menuTop >= pickerOverlay.viewportTop + 7 && pickerOverlay.menuBottom <= pickerOverlay.viewportBottom - 7, 'column picker fits the available viewport');
+      const available = pickerOverlay.openAbove ? pickerOverlay.above : pickerOverlay.below;
+      assert.ok(pickerOverlay.height <= available + 1, JSON.stringify(pickerOverlay));
+      if (pickerOverlay.naturalHeight > available + 1) assert.ok(pickerOverlay.scrollable, 'long menu scrolls internally');
+      if (!pickerOverlay.openAbove) assert.ok(pickerOverlay.menuBottom > pickerOverlay.tableTop, 'downward picker overlays the table');
       assert.equal(pickerOverlay.tableDocumentTop, tableTopBefore, 'checkbox changes also preserve the table position');
       // Reproduce the reported bug: close the picker manually after adding
       // columns, then click the last visible header. It must stay CLOSED.
@@ -2188,7 +2210,7 @@ test('browser: physical collection cards place inventory badges inside the photo
   });
 });
 
-test('browser: column disclosure retains state without accumulating listeners after repeated filtering', async () => {
+test('browser: column disclosure preserves interaction state without accumulating listeners after repeated filtering', async () => {
   await session(async ({page, open, base}) => {
     const created = await requestJson(base, '/api/bottlings', 'POST', {
       name: 'Listener fixture', firstBottle: {inventoryNumber: 'LISTENER-1'},
@@ -2208,10 +2230,18 @@ test('browser: column disclosure retains state without accumulating listeners af
       assert.ok(objectId);
       const count = async () => (await cdp.send('DOMDebugger.getEventListeners', {objectId})).listeners.filter(listener => listener.type === 'toggle').length;
       assert.equal(await count(), 0, 'disclosure has no direct listener; the root owns delegation');
-      for (let i = 0; i < 100; i++) await page.locator('#search').fill(i % 2 ? 'Listener' : 'Listen');
+      await picker.locator('[data-collection-column="editing"]').check();
+      assert.equal(await picker.evaluate(node => node.open), true, 'changing a choice within the disclosure keeps it open');
+      await page.locator('#search').focus();
+      assert.equal(await picker.evaluate(node => node.open), false, 'focus outside closes the disclosure');
+      for (let i = 0; i < 100; i++) {
+        await page.locator('#search').fill(i % 2 ? 'Listener' : 'Listen');
+        assert.equal(await picker.evaluate(node => node.open), false, 'filtering must not restore a closed disclosure');
+      }
       assert.equal(await picker.evaluate((node, previous) => node === previous, initial), true, 'the same details node is retained');
       assert.equal(await count(), 0);
-      assert.equal(await picker.evaluate(node => node.open), true);
+      await picker.locator('summary').click();
+      assert.equal(await picker.evaluate(node => node.open), true, 'the retained disclosure can still be opened');
       await picker.locator('summary').click();
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       await page.locator('#search').fill('');

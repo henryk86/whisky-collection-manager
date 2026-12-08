@@ -272,10 +272,22 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
         assert.deepEqual(headingHeights, [44, 44], 'header controls use the 44px outer height');
         const generalLayout = await page.locator('#collection-general-filter').evaluate(element => {
           const gap = parseFloat(getComputedStyle(element).columnGap);
-          const fields = [...element.querySelectorAll('select')].map(field => field.getBoundingClientRect());
-          return {gap, fields: fields.map(({x, y, width, height, right}) => ({x, y, width, height, right}))};
+          // Measure the actual grid cells, including checkbox pickers and
+          // ranges. Measuring only native selects skips intervening cells.
+          const fields = [...element.querySelectorAll(':scope > .collection-overview-field')];
+          const controls = fields.flatMap(field => [...field.querySelectorAll('select, input:not([type="checkbox"]), summary')]);
+          return {
+            gap,
+            fields: fields.map(field => {
+              const {x, y, width, right} = field.getBoundingClientRect();
+              return {x, y, width, right};
+            }),
+            controls: controls.map(control => control.getBoundingClientRect().height),
+          };
         });
-        assert.equal(new Set(generalLayout.fields.map(field => field.height)).size, 1);
+        assert.ok(generalLayout.fields.length >= 6);
+        assert.ok(generalLayout.controls.length >= generalLayout.fields.length);
+        assert.ok(generalLayout.controls.every(height => height === 44), `${theme}/${width}: all general filter controls use the standard height`);
         if (width <= 480) {
           const mobileLayout = await page.locator('#collection-filter-extra').evaluate(element => {
             const tabs = [...element.querySelectorAll('.collection-filter-sections button')].map(button => button.getBoundingClientRect());
@@ -287,7 +299,7 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
           assert.ok(mobileLayout.iconVisible && mobileLayout.label, 'compact reset retains its accessible text');
           assert.ok(mobileLayout.tabs.every(tab => tab.x >= mobileLayout.panel.x - 1 && tab.right <= mobileLayout.panel.right + 1 && (Math.abs(tab.y - mobileLayout.reset.y) >= 1 || tab.right <= mobileLayout.reset.x + 1)), 'five mobile tabs wrap without overlapping reset');
           assert.ok(mobileLayout.reset.right <= mobileLayout.panel.right + 1);
-          assert.ok(generalLayout.fields.every(field => Math.abs(field.x - mobileLayout.panel.x) < 1 && Math.abs(field.width - mobileLayout.panel.width) < 1), 'mobile selects fill the panel width');
+          assert.ok(generalLayout.fields.every(field => Math.abs(field.x - mobileLayout.panel.x) < 1 && Math.abs(field.width - mobileLayout.panel.width) < 1), 'mobile filter cells fill the panel width');
         }
         for (let i = 1; i < generalLayout.fields.length; i++) {
           const previous = generalLayout.fields[i - 1];

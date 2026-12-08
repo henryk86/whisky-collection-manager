@@ -1350,7 +1350,7 @@ test(
 
 
 test(
-  'browser: eye icons independently hide and show furniture without selecting its checkbox',
+  'browser: eye icons independently hide and show furniture without changing bulk selection',
   async () => {
     await session(async ({base, page, open}) => {
       const room = await requestJson(base, '/api/warehouse/rooms', 'POST', {name: 'Sichtbarkeit', width: 5, height: 4});
@@ -1378,6 +1378,8 @@ test(
       await page.locator('header [data-act="toggle-menu"]').click();
       await page.locator('#site-drawer [data-act="goto-warehouse"]').click();
       await page.locator('.warehouse-tabs [data-section="rooms"]').click();
+      await page.locator('.warehouse-tabs [data-section="rooms"][aria-current="page"]').waitFor();
+      await page.locator('.warehouse-three-viewport').waitFor();
       const eyes = page.locator('.warehouse-bulk-visibility');
       assert.equal(await eyes.count(), 2);
       assert.equal(await eyes.first().getAttribute('aria-pressed'), 'true');
@@ -1390,7 +1392,7 @@ test(
       await eyes.first().click();
       await eyes.last().click();
       assert.equal(await page.locator('.warehouse-bulk-item.is-hidden').count(), 2);
-      assert.equal(await page.locator('.warehouse-bulk-check:checked').count(), 0);
+      assert.equal(await page.locator('.warehouse-bulk-item.is-current').count(), 0, 'visibility does not select furniture in the room plan');
       await eyes.first().click();
       assert.equal(await eyes.first().getAttribute('aria-pressed'), 'true');
       assert.equal(await eyes.last().getAttribute('aria-pressed'), 'false');
@@ -1401,12 +1403,98 @@ test(
       }
       // The visibility choice survives leaving and returning to the 3D plan.
       await page.locator('[data-act="warehouse-plan-mode"][data-mode="2d"]').click();
+      await page.locator('.warehouse-floor').waitFor();
       await page.locator('[data-act="warehouse-plan-mode"][data-mode="3d"]').click();
-      assert.equal(await page.locator('.warehouse-bulk-visibility').last().getAttribute('aria-pressed'), 'false');
+      await page.locator('.warehouse-three-viewport').waitFor();
+      assert.equal(await eyes.first().getAttribute('aria-pressed'), 'true');
+      assert.equal(await eyes.last().getAttribute('aria-pressed'), 'false');
+      // Bulk selection lives in the separate management dialog, not the
+      // room plan. Check its real selection controls instead of absent checkboxes.
+      await page.locator('.warehouse-tabs [data-section="shelves"]').click();
+      await page.locator('.warehouse-tabs [data-section="shelves"][aria-current="page"]').waitFor();
+      await page.locator('[data-act="warehouse-furniture-bulk"]').click();
+      const manager = page.locator('#modal-root .warehouse-furniture-bulk-manager');
+      await manager.waitFor();
+      const picks = manager.locator('.warehouse-bulk-pick');
+      assert.equal(await picks.count(), 2);
+      assert.deepEqual(await picks.evaluateAll(items => items.map(item => item.getAttribute('aria-pressed'))), ['false', 'false']);
+      assert.equal(await manager.locator('.warehouse-bulk-edit-btn').isDisabled(), true);
+      assert.equal(await manager.locator('.warehouse-bulk-delete-btn').isDisabled(), true);
     });
   }
 );
 
+
+
+test('browser: room plan controls use the shared outer height and corner radius', async () => {
+  await session(async ({base, page, open}) => {
+    const room = await requestJson(base, '/api/warehouse/rooms', 'POST', {name: 'Control fixture', width: 5, height: 4});
+    assert.equal(room.status, 201);
+    const furniture = await requestJson(base, `/api/warehouse/rooms/${room.data.id}/furniture`, 'POST', {name: 'Fixture cabinet', type: 'regal', x: .2, y: .2, width: 1, depth: .4, rotation: 0, elevation: 0, itemHeight: 1.8});
+    assert.equal(furniture.status, 201);
+    await open();
+    await page.locator('header [data-act="toggle-menu"]').click();
+    await page.locator('#site-drawer [data-act="goto-warehouse"]').click();
+    await page.locator('.warehouse-tabs [data-section="rooms"]').click();
+    await page.locator('.warehouse-tabs [data-section="rooms"][aria-current="page"]').waitFor();
+    for (const mode of ['3d', '2d']) {
+      const modeButton = page.locator(`[data-act="warehouse-plan-mode"][data-mode="${mode}"]`);
+      if (await modeButton.getAttribute('aria-pressed') !== 'true') await modeButton.click();
+      const planFilter = page.locator(mode === '3d' ? '#warehouse-plan-zoom' : '#warehouse-plan-layer');
+      await planFilter.waitFor({state: 'visible'});
+      for (const width of [1440, 1024, 768, 390, 320]) {
+        await page.setViewportSize({width, height: 900});
+        for (const theme of ['light', 'dark']) {
+          await page.evaluate(theme => {document.documentElement.dataset.theme = theme;}, theme);
+          const metrics = await page.evaluate(() => {
+            const toolbar = document.querySelector('.warehouse-plan-tools');
+            const style = getComputedStyle(toolbar);
+            const expected = parseFloat(style.getPropertyValue('--ds-control-height'));
+            const radius = style.getPropertyValue('--ds-control-radius').trim();
+            const controls = [...document.querySelectorAll('.warehouse-room-toolbar :is(button, select), .warehouse-plan-tools > :is(.btn, .ds-segmented-control), .warehouse-plan-tools select, .warehouse-show-all')].map(control => {
+              const rect = control.getBoundingClientRect();
+              const css = getComputedStyle(control);
+              const cameraRows = control.matches('.warehouse-camera-toolbar') && css.display === 'grid' ? 2 : 1;
+              // A wrapped camera switch has two rows within one shared frame.
+              const outerInsets = parseFloat(css.paddingTop) + parseFloat(css.paddingBottom) + parseFloat(css.borderTopWidth) + parseFloat(css.borderBottomWidth);
+              const targetHeight = cameraRows === 2 ? 2 * (expected - outerInsets) + outerInsets : expected;
+              return {
+                name: control.id || control.dataset.act || control.className,
+                height: rect.height, targetHeight, center: rect.top + rect.height / 2,
+                corners: [css.borderTopLeftRadius, css.borderTopRightRadius, css.borderBottomRightRadius, css.borderBottomLeftRadius],
+                isPlanControl: toolbar.contains(control),
+              };
+            });
+            return {expected, radius, controls, overflow: document.documentElement.scrollWidth > innerWidth + 1};
+          });
+          if (width === 1440 || width === 390) {
+            await page.locator('.warehouse-room-toolbar').screenshot({path: `test-artifacts/warehouse-room-controls-${width}-${theme}.png`, animations: 'disabled'});
+            await page.locator('.warehouse-plan-tools').screenshot({path: `test-artifacts/warehouse-plan-controls-${mode}-${width}-${theme}.png`, animations: 'disabled'});
+          }
+          assert.equal(metrics.expected, 44);
+          assert.equal(metrics.radius, '2px');
+          assert.ok(metrics.controls.length >= 8, 'all room and plan toolbar controls are measured');
+          for (const control of metrics.controls) {
+            assert.ok(Math.abs(control.height - control.targetHeight) <= 1, `${mode}/${width}/${theme}: ${JSON.stringify(control)}`);
+            assert.ok(control.corners.every(radius => radius === metrics.radius), `${mode}/${width}/${theme}: ${JSON.stringify(control)}`);
+          }
+          if (width === 1440) {
+            const toolbar = metrics.controls.filter(control => control.isPlanControl);
+            assert.ok(toolbar.every(control => Math.abs(control.center - toolbar[0].center) <= 1), `${mode}/${theme}: toolbar controls share a vertical center`);
+          }
+          assert.equal(metrics.overflow, false, `${mode}/${width}/${theme}: no horizontal overflow`);
+        }
+      }
+      if (mode === '3d') {
+        await planFilter.selectOption('150');
+        assert.equal(await planFilter.inputValue(), '150');
+      } else {
+        await planFilter.selectOption('floor');
+        assert.equal(await planFilter.inputValue(), 'floor');
+      }
+    }
+  });
+});
 
 
 test(

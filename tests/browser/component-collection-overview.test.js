@@ -292,6 +292,8 @@ test(
          * @return {!Object} Result computed from the supplied inputs.
          */
         querySelector: () => filterElement,
+        // This fixture captures RenderPlans; no live disclosures are mounted.
+        querySelectorAll: () => [],
       };
       const view = createHomeView({
         state, selectors: {
@@ -384,6 +386,7 @@ test(
          * @return {null} Null to represent a missing element.
          */
         querySelector: () => null,
+        querySelectorAll: () => [],
       };
       globalThis.location = {pathname: '/', search: ''};
       globalThis.history = {

@@ -17,12 +17,22 @@ async function checkGroups(page, groups) {
         assert.deepEqual(await group.locator('button').evaluateAll((buttons, name) => buttons.map(button => button.getAttribute(name)), attribute), order);
         const bounds = await group.boundingBox();
         assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width + 1, `${selector} fits at ${width}px`);
+        const geometry = await group.evaluate(element => {
+          const css = getComputedStyle(element);
+          const height = parseFloat(css.getPropertyValue('--ds-control-height'));
+          const insets = parseFloat(css.paddingTop) + parseFloat(css.paddingBottom) + parseFloat(css.borderTopWidth) + parseFloat(css.borderBottomWidth);
+          const roomPlan = Boolean(element.closest('.warehouse-plan-tools'));
+          const segmentHeight = roomPlan ? height - insets : 36;
+          const rows = css.display === 'grid' ? css.gridTemplateRows.split(' ').length : 1;
+          return {height: element.getBoundingClientRect().height, expected: rows === 1 ? height : rows * segmentHeight + insets, segmentHeight};
+        });
+        assert.ok(Math.abs(geometry.height - geometry.expected) <= 1, `${selector} uses the shared outer control height`);
         const buttons = await group.locator('button').evaluateAll(elements => elements.map(element => {
           const box = element.getBoundingClientRect();
           const parent = element.parentElement.getBoundingClientRect();
           return {height: box.height, fits: box.left >= parent.left && box.right <= parent.right + 1 && element.scrollWidth <= element.clientWidth + 1};
         }));
-        assert.ok(buttons.every(button => button.height === 36 && button.fits), `${selector} uses the shared segment geometry`);
+        assert.ok(buttons.every(button => Math.abs(button.height - geometry.segmentHeight) <= 1 && button.fits), `${selector} uses the shared segment geometry`);
         const selected = group.locator('button[aria-pressed="true"]');
         const inactive = group.locator('button[aria-pressed="false"]').first();
         assert.equal(await selected.count(), 1);
