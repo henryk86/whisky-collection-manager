@@ -1,11 +1,11 @@
-/** Maximum number of handwritten note fields per page, or zero for glass sheet only. */
+/** Supported fixed slot counts per handwritten note page. */
 export const NOTES_DENSITIES = Object.freeze([1, 2, 3, 4, 6]);
 
 /**
  * Splits the original serving order into consecutive groups; the last sheet
- * can be less densely occupied and never contains a phantom sample.
+ * can have unused slots and never contains a phantom sample.
  * @param {number} count Flight size, one to six.
- * @param {number} density Requested maximum occupancy; zero disables notes.
+ * @param {number} density Selected slot count; zero disables notes.
  * @return {number[][]} Groups of zero-based sample indices.
  */
 export function notePageGroups(count, density) {

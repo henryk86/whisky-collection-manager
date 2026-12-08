@@ -90,7 +90,7 @@ function headerLines(model, measure, pageWidth = PAGE_WIDTH) {
  * by blank A4 portrait worksheets. No stored personal notes, rating data,
  * photographs, external requests or print dialog.
  * @param {FlightSheet} model Persisted flight snapshot with localized sample data.
- * @param {number=} notesDensity Maximum notes per page; zero for glass sheet only.
+ * @param {number=} notesDensity Fixed note layout slots per page; zero for glass sheet only.
  * @return {Promise<Blob>} Complete PDF ready for a native download.
  */
 export async function buildFlightSheet(model, notesDensity = 0) {

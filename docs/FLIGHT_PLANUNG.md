@@ -24,7 +24,7 @@ Planung: Strategie, Flaschenwahl, optionales Thema, **Fassart & Alter**.
 
 ## Tasting-Unterlagen drucken
 
-In der Flight-Detailansicht öffnet **Tasting-Unterlage (PDF)** die Exportoptionen für Flights mit einer bis sechs verfügbaren Abfüllungen. Die Glasunterlage bleibt im A4-Querformat; optional folgen leere Verkostungsnotizseiten im A4-Hochformat. Die Belegungsdichte (1, 2, 3, 4 oder 6 Proben pro Blatt) bestimmt die maximale Anzahl an Notizfeldern; standardmäßig sind zwei ausgewählt. Die Seitenanzahl wird im Dialog direkt angezeigt. Eine nicht vollständig belegte letzte Seite verwendet den zusätzlichen Platz für die verbleibenden Proben.
+In der Flight-Detailansicht öffnet **Tasting-Unterlage (PDF)** die Exportoptionen für Flights mit einer bis sechs verfügbaren Abfüllungen. Die Glasunterlage bleibt im A4-Querformat; optional folgen leere Verkostungsnotizseiten im A4-Hochformat. Die Belegungsdichte (1, 2, 3, 4 oder 6 Proben pro Blatt) bestimmt das feste Notizlayout aller Seiten; standardmäßig sind zwei ausgewählt. Die Seitenanzahl wird im Dialog direkt angezeigt. Auch bei einer nicht vollständig belegten letzten Seite bleiben Raster, Radargröße und Schreibfläche entsprechend der gewählten Belegungsdichte erhalten. Nicht belegte Felder bleiben frei.
 
 Die Notizfelder übernehmen die Reihenfolge und Abfüllungsbezeichnungen der Glasunterlage. Das leere Geschmacksradar entspricht den zehn WCM-Achsen und der Skala von 0 bis 10; Nase, Geschmack, Abgang und Bewertung können handschriftlich ausgefüllt werden. Vorhandene persönliche Notizen und Bewertungen werden nicht übernommen. Der Export verändert keine Sammlungsdaten.
 

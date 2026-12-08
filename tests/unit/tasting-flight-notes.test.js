@@ -42,6 +42,34 @@ test('all supported note densities paginate without missing or repeating a sampl
   assert.throws(() => notePageGroups(0, 2), RangeError);
 });
 
+test('partially occupied note pages keep the chosen slot geometry and writing layout', () => {
+  for (const messages of [german, english]) {
+    const labels = labelsFor(messages);
+    for (const density of NOTES_DENSITIES) {
+      const repeated = Array.from({length: 6}, () => samples[2]);
+      const reference = layoutNotePages(repeated.slice(0, density), density, measure, labels)[0];
+      for (let count = 1; count <= 6; count++) {
+        const pages = layoutNotePages(repeated.slice(0, count), density, measure, labels);
+        assert.ok(pages);
+        for (const page of pages) {
+          for (const [slot, block] of page.blocks.entries()) {
+            const expected = reference.blocks[slot];
+            assert.deepEqual(block.bounds, expected.bounds, `${count} samples, density ${density}, slot ${slot}`);
+            assert.equal(block.writingRows, expected.writingRows);
+            assert.equal(block.radarRadius, expected.radarRadius);
+            assert.deepEqual(block.radarBounds, expected.radarBounds);
+            assert.equal(block.firstWritingTop, expected.firstWritingTop);
+            assert.equal(block.lastWritingLine, expected.lastWritingLine);
+            assert.equal(block.ratingTop, expected.ratingTop);
+            assert.deepEqual(block.texts.slice(1), expected.texts.slice(1));
+            assert.deepEqual(block.strokes, expected.strokes);
+          }
+        }
+      }
+    }
+  }
+});
+
 test('localized notes retain all axes, handwriting space and measured clearance for every occupancy', () => {
   for (const messages of [german, english]) {
     const labels = labelsFor(messages);

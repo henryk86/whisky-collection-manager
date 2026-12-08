@@ -100,12 +100,10 @@ test('browser: flight sheet exports using versioned resources and accessible gol
         await assertVisibleSelection(radio(3), radio(2));
       }
     }
-    // Older and newer token sets can differ. The selected dot must still
-    // paint in the documented accent color without the choice-focus token.
+    // The dot must use the existing shared accent token in both themes.
     for (const theme of ['light', 'dark']) {
       await page.evaluate(theme => {
         document.documentElement.dataset.theme = theme;
-        document.documentElement.style.setProperty('--ds-color-choice-focus', 'initial');
       }, theme);
       await radio(2).click();
       await assertVisibleSelection(radio(2), radio(3));
@@ -121,7 +119,6 @@ test('browser: flight sheet exports using versioned resources and accessible gol
       await radio(3).click();
       await assertVisibleSelection(radio(3), radio(2));
     }
-    await page.evaluate(() => document.documentElement.style.removeProperty('--ds-color-choice-focus'));
     await page.emulateMedia({forcedColors: 'active'});
     assert.equal((await metrics(radio(3))).appearance, 'auto');
     assert.equal((await metrics(radio(3))).padding, '0px');

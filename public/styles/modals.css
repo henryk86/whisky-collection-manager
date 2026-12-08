@@ -258,9 +258,9 @@
 }
 
 .flight-sheet-densities .flight-sheet-density > input[type="radio"]:checked {
-  border-color: var(--ds-color-choice-focus,var(--ds-color-accent));
+  border-color: var(--ds-color-accent);
   padding: 3px;
-  background: var(--ds-color-choice-focus,var(--ds-color-accent));
+  background: var(--ds-color-accent);
   background-clip: content-box;
 }
 

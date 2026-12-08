@@ -202,14 +202,14 @@ function fits(block, measure) {
  * @param {number} y Card top in mm.
  * @param {number} w Card width in mm.
  * @param {number} h Card height in mm.
- * @param {number} density Effective page density.
+ * @param {number} density Selected page density.
  * @param {boolean} compact Whether the card is half width.
  * @param {Measure} measure Print font measurement.
  * @param {NoteLabels} labels Localized labels.
  * @return {NoteBlock|null} Complete card or a safe overflow failure.
  */
 function blockLayout(sample, index, x, y, w, h, density, compact, measure, labels) {
-  const mode = compact ? density <= 4 ? 4 : 6 : Math.min(density, 3);
+  const mode = density;
   const preferredRadius = {1: 29.5, 2: 26, 3: 20, 4: 23, 6: 15.8}[mode];
   const rows = {1: 6, 2: 4, 3: 2, 4: 2, 6: 1}[mode];
   const startSize = {1: 16, 2: 14.5, 3: 14.5, 4: 13, 6: 11.6}[mode];
@@ -262,11 +262,10 @@ function blockLayout(sample, index, x, y, w, h, density, compact, measure, label
 }
 
 /**
- * Paginates and lays out all handwritten tasting sheets. A less occupied last
- * page uses the corresponding roomier layout; with five samples the fifth
- * receives a full-width third row rather than an empty sixth cell.
+ * Paginates handwritten tasting sheets using the same chosen layout on every
+ * page. Unoccupied slots stay blank; a final partial row does not expand.
  * @param {FlightSample[]} samples Ordered flight identities.
- * @param {number} density Maximum fields per note sheet, zero for none.
+ * @param {number} density Fixed number of slots per note sheet, zero for none.
  * @param {Measure} measure Print font measurement.
  * @param {NoteLabels} labels Localized annotation and axis labels.
  * @return {NotePage[]|null} Ordered note page layouts, or null on overflow.
@@ -275,19 +274,20 @@ export function layoutNotePages(samples, density, measure, labels) {
   if (labels.axes.length !== FLAVOR_AXES.length || labels.categories.length !== 3) throw new RangeError('Invalid note labels');
   const pages = [];
   for (const indices of notePageGroups(samples.length, density)) {
-    const count = indices.length;
-    const rows = count <= 3 ? count : Math.ceil(count / 2);
+    const compact = density > 3;
+    const columns = compact ? 2 : 1;
+    const rows = density / columns;
     const height = (BOTTOM - TOP - (rows - 1) * GAP) / rows;
+    const occupiedRows = Math.ceil(indices.length / columns);
     /** @type {NotePage} */
     const page = {blocks: [], dividers: []};
-    for (let row = 0; row < rows; row++) {
+    for (let row = 0; row < occupiedRows; row++) {
       const y = TOP + row * (height + GAP);
       if (row) line(page.dividers, 10, y - GAP / 2, 200, y - GAP / 2, PRINT.goldLight, 0.45);
-      const rowIndices = count <= 3 ? [indices[row]] : indices.slice(row * 2, row * 2 + 2);
-      const compact = rowIndices.length === 2;
-      if (compact) line(page.dividers, 105, y, 105, y + height, PRINT.goldLight, 0.45);
+      const rowIndices = indices.slice(row * columns, (row + 1) * columns);
+      if (rowIndices.length === 2) line(page.dividers, 105, y, 105, y + height, PRINT.goldLight, 0.45);
       for (const [col, index] of rowIndices.entries()) {
-        const block = blockLayout(samples[index], index, 10 + col * 99, y, compact ? 91 : 190, height, count, compact, measure, labels);
+        const block = blockLayout(samples[index], index, 10 + col * 99, y, compact ? 91 : 190, height, density, compact, measure, labels);
         if (!block) return null;
         page.blocks.push(block);
       }
