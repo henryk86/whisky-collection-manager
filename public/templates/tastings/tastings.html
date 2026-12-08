@@ -172,11 +172,6 @@
     value="{{text:info}}"></label>
 <!-- /wcm-template -->
 
-<!-- wcm-template:tastingFlightNew -->
-<button type="button" class="btn small" data-act="tasting-flight-new">{{content:newBottlingIcon}}<span>{{text:document}}</span></button>
-<button type="button" class="btn small primary" data-act="flight-plan-new">{{content:flightPlanIcon}}<span>{{text:plan}}</span></button>
-<!-- /wcm-template -->
-
 <!-- wcm-template:tastingFlightOpen -->
 <button
   class="tasting-flight-home-link"
@@ -319,7 +314,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:choicesOption -->
-<option value="{{text:id}}">{{text:name}} · #{{text:inventoryNumber}}</option>
+<option value="{{text:id}}">{{text:name}}{{text:inventorySuffix}}</option>
 <!-- /wcm-template -->
 
 <!-- wcm-template:flightPlanMemberPhoto -->
@@ -460,7 +455,7 @@
 <div class="tasting-panel-heading">
   <div>{{content:headingTitle}}<p class="muted">{{text:formatDate}} · {{t:flightPlan.phase.planned}}</p>
   </div>
-  <div class="actions">{{content:flightSheetButton}}<button class="btn small" type="button" data-act="tasting-flight-edit">{{t:common.actions.edit}}</button><button class="btn small danger" type="button" data-act="tasting-flight-delete">{{t:common.actions.delete}}</button>
+  <div class="actions">{{content:flightSheetButton}}{{content:flightEditButton}}{{content:flightDeleteButton}}
   </div>
 </div>{{content:p}}
 <!-- /wcm-template -->
@@ -551,7 +546,7 @@
 <div class="tasting-panel-heading">
   <div>{{content:headingTitle}}<p class="muted">{{text:formatDate}}</p>
   </div>
-  <div class="actions">{{content:flightSheetButton}}<button type="button" class="btn small" data-act="tasting-flight-edit">{{content:editIcon}}<span>{{text:edit}}</span></button>
+  <div class="actions">{{content:flightSheetButton}}{{content:flightEditButton}}
     {{content:tastingFlightDeleteButton}}</div>
 </div>
                     {{content:tastingFlightComment}}
