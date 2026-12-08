@@ -31,6 +31,7 @@ COPY --chown=node:node docker/entrypoint.js ./docker/entrypoint.js
 RUN node --check docker/entrypoint.js \
     && node -p 'require("./package.json").version' \
     && node server/http/photo-converter.js --probe > /dev/null
+LABEL org.opencontainers.image.description="Self-hosted, open-source whisky collection manager with bottle inventory, tasting notes, 3D storage visualization and encrypted backups."
 USER node
 EXPOSE 3543
 CMD ["node", "docker/entrypoint.js"]
