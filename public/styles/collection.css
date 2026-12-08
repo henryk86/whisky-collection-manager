@@ -142,8 +142,8 @@
 }
 
 tr.clickable:focus-visible {
-  outline: 3px solid var(--gold);
-  outline-offset: 3px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .collection-mode-count {
@@ -495,8 +495,8 @@ tr.clickable:focus-visible {
 }
 
 .flight-plan-advanced summary:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 3px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .flight-plan-advanced > .hint {
@@ -633,4 +633,129 @@ tr.clickable:focus-visible {
   .flight-plan-advanced-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* Collection-specific facet layout; existing controls and theme tokens
+   remain the source. */
+.collection-cask-fields {
+  display: grid;
+}
+
+.collection-cask-hint {
+  margin: 0;
+  font-size: 12px;
+}
+
+.collection-overview-field {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  font-weight: 400;
+}
+
+.collection-overview-field > span:not(.ds-field-description) {
+  color: var(--ds-color-form-label);
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.collection-overview-field select,
+.collection-overview-field input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+}
+
+/* The expanded overview uses the same standard control box for native
+   selects, numeric/date bounds and multi-select summaries. */
+.collection-filters .collection-filter-panel .collection-overview-field :is(select, input:not([type="checkbox"]), summary) {
+  box-sizing: border-box;
+  height: var(--ds-control-height);
+  min-height: var(--ds-control-height);
+  max-height: var(--ds-control-height);
+  max-width: 100%;
+  padding: 0 var(--ds-field-padding-inline);
+  margin: 0;
+  font-size: var(--ds-type-ui-md);
+  font-weight: 400;
+  line-height: normal;
+}
+
+/* Keep the purchase dates as two complete native fields, with the currency
+   directly before the price. Four/two/one columns preserve their ordering. */
+#collection-inventory-filter {
+  grid-template-columns: repeat(4,minmax(0,1fr));
+}
+
+@media (max-width:1100px) {
+  #collection-inventory-filter {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+
+@media (max-width:767px) {
+  #collection-inventory-filter {
+    grid-template-columns: minmax(0,1fr);
+  }
+}
+
+.collection-overview-range > .collection-overview-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--ds-space-2);
+}
+
+.collection-overview-range > .collection-overview-label > .ds-field-description {
+  font-size: var(--ds-type-ui-xs);
+  line-height: inherit;
+}
+
+.collection-overview-range input:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.collection-overview-bounds {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.collection-filter-picker {
+  min-width: 0;
+}
+
+.collection-filter-picker > summary {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  border-radius: var(--ds-control-radius);
+}
+
+.collection-filter-picker [data-collection-picker-trigger-label] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.collection-filter-picker-menu {
+  width: 100%;
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+}
+
+.collection-overview-storage-status {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+
+.collection-table-wrap td.collection-table-cask {
+  min-width: 160px;
+  max-width: 300px;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }

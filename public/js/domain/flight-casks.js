@@ -1,3 +1,4 @@
+import {CASK_GROUPS} from '../../../shared/collection-overview-filters.js';
 /**
  * Matches a wine modifier independently of other adjacent wine modifiers.
  * @param {string} modifier English adjective alternatives.
@@ -171,7 +172,7 @@ const DEFINITIONS = {
   unknown: {},
 };
 
-export const CASK_GROUPS = Object.freeze(Object.keys(DEFINITIONS));
+export {CASK_GROUPS} from '../../../shared/collection-overview-filters.js';
 export const CASK_DIMENSIONS = Object.freeze(Object.fromEntries(
   Object.entries(DEFINITIONS).map(([group, definition]) => [group,
     Object.freeze(Object.fromEntries(Object.entries(definition.dimensions || {}).map(([dimension, values]) =>

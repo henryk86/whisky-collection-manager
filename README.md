@@ -21,7 +21,7 @@ Alle Daten werden lokal in versionierten JSON-Dateien gespeichert. WCM eignet si
 
 ## Warum WCM?
 
-- **Bestandsverwaltung:** Abfüllungen und einzelne Flaschen, Inventarnummern, Kaufdaten, Suche, Filter und frei definierbare Tags.
+- **Bestandsverwaltung:** Abfüllungen und einzelne Flaschen, Inventarnummern, Kaufdaten, Suche, kombinierbare Filter (einschließlich Fassgruppen), konfigurierbare Tabellenspalten und frei definierbare Tags.
 - **Schnellerfassung:** Flaschen am Laptop anlegen und eigene Fotos am gekoppelten Smartphone direkt der richtigen Flasche zuordnen.
 - **Verkostungsnotizen:** Freie und abfüllungsbezogene Verkostungen, Bewertungen, Geschmacksprofile und Notizen.
 - **Tasting-Flights:** Intelligente Flight-Planung mit mehreren Planungsstrategien und optimierter Verkostungsreihenfolge.

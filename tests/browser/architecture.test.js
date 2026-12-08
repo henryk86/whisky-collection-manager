@@ -22,6 +22,7 @@ test(
       assert.equal(await page.locator('#search').evaluate(node => node === window.__searchNode), true);
       await page.locator('[data-collection-mode="bottlings"]').click();
       await page.locator('[data-act="toggle-collection-filters"]').click();
+      await page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="inventory"]').click();
       await page.locator('#filter-status').selectOption('closed');
       assert.equal(await page.locator('#filter-status').inputValue(), 'closed');
       assert.equal(await page.locator('#search').evaluate(node => node === window.__searchNode), true);

@@ -1582,6 +1582,7 @@ test(
         assert.equal(await page.locator('.whisky-card').count(), 2);
       }
       await page.locator('[data-act="toggle-collection-filters"]').click();
+      await page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="inventory"]').click();
       await page.locator('#filter-status').selectOption('open');
       assert.equal(await page.locator('.whisky-card').count(), 1);
       assert.match(await page.locator('.whisky-card').innerText(), /000702/);
@@ -1639,10 +1640,12 @@ test(
       await open();
       await page.locator('[data-act="toggle-collection-filters"]').click();
       assert.deepEqual(
-        await page.locator('#filter-distillery option').allTextContents(),
-        ['Alle Destillerien', 'Aberfeldy', 'Kilchoman']
+        await page.locator('[data-overview-dropdown="distilleries"] [data-collection-picker-label]').allTextContents(),
+        ['Aberfeldy', 'Kilchoman']
       );
-      await page.locator('#filter-distillery').selectOption(first.id);
+      await page.locator('#filter-distillery').click();
+      await page.locator(`[data-overview-filter="distilleries"][value="${first.id}"]`).check();
+      await page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="inventory"]').click();
       await page.locator('#filter-volume-type').selectOption('sample');
       assert.equal(await page.locator('.whisky-card').count(), 1);
       assert.match(await page.locator('.whisky-card').innerText(), /Quickfilter Kilchoman/);
@@ -1652,7 +1655,7 @@ test(
       await page.locator('#filter-status').selectOption('open');
       assert.equal(await page.locator('.whisky-card').count(), 1);
       await page.locator('[data-collection-mode="bottles"]').click();
-      assert.equal(await page.locator('#filter-distillery').inputValue(), first.id);
+      assert.equal(await page.locator('[data-overview-filter="distilleries"]:checked').inputValue(), first.id);
       assert.equal(await page.locator('#filter-volume-type').inputValue(), 'sample');
       assert.equal(await page.locator('.whisky-card').count(), 1);
       assert.match(await page.locator('.whisky-card').innerText(), /086003/);
@@ -1663,17 +1666,24 @@ test(
       assert.match(await page.locator('.whisky-card').innerText(), /086001/);
       await page.locator('[data-act="toggle-view"][aria-pressed="false"]').click();
       assert.equal(await page.locator('tbody tr').count(), 1);
-      await page.locator('#filter-distillery').selectOption(second.id);
+      await page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="general"]').click();
+      await page.locator('#filter-distillery').click();
+      await page.locator(`[data-overview-filter="distilleries"][value="${second.id}"]`).check();
+      assert.equal(await page.locator('tbody tr').count(), 2, 'distillery choices are OR-combined');
       assert.match(await page.locator('tbody').innerText(), /086002/);
+      await page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="inventory"]').click();
+      assert.equal(await page.locator('#filter-status').isVisible(), true);
+      assert.equal(await page.locator('#filter-volume-type').isVisible(), true);
+      await page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="general"]').click();
       for (const width of [320, 390, 1366]) {
         await page.setViewportSize({width, height: 850});
         const overflow = await page.evaluate(() => document.body.scrollWidth - document.body.getBoundingClientRect().width);
         assert.ok(overflow <= 1, `${width}px: overview quick filters must not overflow`);
         const layout = await page.locator('.collection-filters').evaluate(toolbar => {
           // Both advanced filter triggers use the same responsive control.
-          const controls = [...toolbar.querySelectorAll('input#search, select, button.btn')];
+          const controls = [...toolbar.querySelectorAll('input#search, select, button.btn, [data-collection-picker] > summary')];
           return controls.filter(element => element.getClientRects().length > 0).map(element => ({
-            id: element.dataset.filterPanel || element.id || element.dataset.act,
+            id: element.dataset.filterPanel || element.id || element.dataset.act || (element.closest('[data-overview-dropdown]') ? `filter-${element.closest('[data-overview-dropdown]').dataset.overviewDropdown}` : ''),
             top: element.getBoundingClientRect().top,
             height: element.getBoundingClientRect().height,
           }));
@@ -1681,9 +1691,9 @@ test(
         // Assert the actual controls, not an exact total: future additions
         // must not invalidate an otherwise accessible filter toolbar.
         for (const id of [
-          'search', 'filter-status', 'filter-completion',
+          'search', 'filter-completion',
           'toggle-collection-filters',
-          'filter-distillery', 'filter-rating', 'filter-volume-type',
+          'filter-distillery', 'filter-rating',
         ]) {
           assert.equal(layout.filter(item => item.id === id).length, 1, `${width}px: ${id} is visible exactly once`);
         }
@@ -1694,11 +1704,11 @@ test(
         );
         assert.equal(layout.filter(item => item.id === 'tags').length, 1);
         const primary = layout.filter(item => ['search', 'toggle-collection-filters'].includes(item.id));
-        const sections = layout.filter(item => ['general', 'flavor', 'tags'].includes(item.id));
+        const sections = layout.filter(item => ['general', 'cask', 'inventory', 'flavor', 'tags'].includes(item.id));
         const fields = layout.filter(item => item.id.startsWith('filter-'));
         assert.ok(primary.every(item => Math.abs(item.height - 44) <= 1));
-        assert.ok(sections.length === 3 && sections.every(item => Math.abs(item.height - 32) <= 1));
-        assert.ok(fields.every(item => Math.abs(item.height - (width <= 767 ? 40 : 36)) <= 1));
+        assert.ok(sections.length === 5 && sections.every(item => Math.abs(item.height - 32) <= 1));
+        assert.ok(fields.every(item => Math.abs(item.height - 44) <= 1));
         assert.equal(await page.locator('.collection-filters #filter-sort, .collection-filters [data-act="toggle-view"]').count(), 0);
         assert.equal(await page.locator('.collection-results-heading #filter-sort').count(), 1);
         assert.equal(await page.locator('.collection-results-heading [data-act="toggle-view"]').count(), 2);

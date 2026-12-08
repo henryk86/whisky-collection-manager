@@ -135,6 +135,7 @@ export function collectionTableCell(columnId, model) {
       ).format(price.value) : '–';
       break;
     }
+    case 'caskType': return renderTemplate('caskTableCell', {value: overviewField(bottling.caskType)});
     case 'updated':
     case 'tasted': {
       const date = columnId === 'updated' ? updated : tasted;
@@ -142,6 +143,7 @@ export function collectionTableCell(columnId, model) {
         String((new Date(date).toLocaleDateString(currentLanguage())) ?? '') : '–';
       break;
     }
+    default: value = overviewField(model.extraFields?.[columnId]);
   }
   return renderTemplate('td', {value: value, });
 }

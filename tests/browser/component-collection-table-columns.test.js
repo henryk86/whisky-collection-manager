@@ -176,7 +176,7 @@ test(
           // Simulate native details toggling when the user clicks the
           // dropdown summary, rather than changing its view state directly.
           currentPicker = {
-            open: Boolean(markup.values.view?.values?.openAttributes?.open),
+            open: Boolean(markup.values.view?.values?.picker?.values?.openAttributes?.open),
             isConnected: true,
 
           };
@@ -185,6 +185,7 @@ test(
       view();
       assert.ok((await domElements(html, 'thead [data-column="rating"]')).length > 0);
       assert.equal((await domElements(html, 'thead [data-column="editing"]')).length, 0);
+      currentPicker.open = true;
       const rating = {dataset: {collectionColumn: 'rating'}, checked: false};
       view.handleChange(rating);
       assert.equal((await domElements(html, 'thead [data-column="rating"]')).length, 0);
@@ -196,7 +197,6 @@ test(
       // Closing the native <details> summary must persist across renders;
       // previously the next table update reopened it unexpectedly.
       currentPicker.open = false;
-      view.handleColumnToggle(currentPicker);
       view();
       assert.equal((await domElements(html, '[class="collection-table-columns"][open]')).length, 0, 'the manually closed column picker remains closed on a subsequent render');
       view.handleClick({

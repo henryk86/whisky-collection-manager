@@ -15,6 +15,7 @@ import {createShell} from './js/ui/shell.js';
 import {toast, reportLoadFailure} from './js/ui/notifications.js';
 import {runAction} from './js/ui/action-result.js';
 import {bindEvents} from './js/events.js';
+import {bindCollectionPickers} from './js/ui/collection-picker.js';
 import {createAuthController} from './js/features/auth/controller.js';
 import {loadTemplates} from './js/ui/templates.js';
 import {lazyController} from './js/ui/lazy-controller.js';
@@ -26,6 +27,17 @@ const renderTemplate = await loadTemplates('app.html');
 await initializeLanguage();
 const root = document.querySelector('#app');
 installPhotoLoading(root);
+bindCollectionPickers(root);
+// Distinguish the subtle pointer field focus from the stronger keyboard focus
+// without changing native focus or selection.
+document.addEventListener('pointerdown', () => {
+  document.documentElement.dataset.focusInput = 'pointer';
+}, true);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Tab' || ['ArrowUp', 'ArrowDown', 'Enter', ' '].includes(event.key) && event.target instanceof Element && event.target.matches('select, button, summary, input[type="checkbox"], input[type="radio"], input[type="range"]')) {
+    delete document.documentElement.dataset.focusInput;
+  }
+}, true);
 const state = createState(parseRoute(location.search));
 state.pageNumber = pageFromSearch(location.search);
 // An explicit collection URL retains its shareable mode; a bare entry uses
@@ -83,7 +95,12 @@ const auth = createAuthController({root, state, render, refresh,
   applyTheme: theme.applyTheme, ...modal});
 
 const quickCapture = lazyController(async () => (await import('./js/features/quick-capture.js')).createQuickCaptureView({...viewOptions, modal, captureHeader}));
-const home = lazyController(async () => (await import('./js/views/home.js')).createHomeView(viewOptions));
+const home = lazyController(async () => (await import('./js/views/home.js')).createHomeView({...viewOptions,
+  /**
+   * Loads the warehouse resource for the optional collection table column.
+   * @return {Promise<void>} Completion of resource loading.
+   */
+  ensureWarehouse: () => resources.ensureFullResources(['warehouse'])}));
 const detail = lazyController(async () => (await import('./js/views/detail.js')).createDetailView({...viewOptions, action}));
 const tastings = lazyController(async () => (await import('./js/views/tastings.js')).createTastingsView({...viewOptions, root}));
 const settingsView = lazyController(async () => {

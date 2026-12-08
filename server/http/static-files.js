@@ -70,6 +70,7 @@ export const SHARED_BROWSER_FILES = new Set([
   'standalone-tastings.js',
   'tasting-flights.js',
   'collection-saved-views.js',
+  'collection-overview-filters.js',
   'collection-tags.js',
   'bottling-references.js',
   'bottling-properties.js',

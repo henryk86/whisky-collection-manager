@@ -103,7 +103,7 @@ export function createAnalyticsActions({navigate, state, render}) {
      * @param {*} button Button control involved in the interaction.
      */
     'analytics-distillery': button => {
-      state.distillery = button.dataset.id; state.pageNumber = 1; navigate('home');
+      state.distillery = button.dataset.id; delete state.overviewFilters?.distilleries; state.pageNumber = 1; navigate('home');
     },
 
     /**

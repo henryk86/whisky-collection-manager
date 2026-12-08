@@ -208,8 +208,8 @@
 }
 
 .map-viewport:focus-visible {
-  outline: 3px solid var(--gold);
-  outline-offset: -4px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .map-movable,
@@ -367,7 +367,8 @@
 }
 
 .map-controls button:focus-visible {
-  outline: 3px solid var(--gold);
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .map-zoom-level {
@@ -879,7 +880,7 @@
 .map-related-site:hover,
 .map-related-site:focus-visible {
   border-color: var(--gold);
-  outline-offset: 2px;
+  outline-offset: var(--ds-focus-offset);
 }
 
 .map-related-missing {

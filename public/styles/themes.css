@@ -220,14 +220,6 @@
   color: var(--ds-color-eyebrow-dark-color);
 }
 
-:root[data-theme="dark"] button:focus-visible,
-:root[data-theme="dark"] a:focus-visible,
-:root[data-theme="dark"] input:where(:not([type="checkbox"], [type="radio"])):focus-visible,
-:root[data-theme="dark"] select:focus-visible,
-:root[data-theme="dark"] textarea:focus-visible {
-  outline-color: var(--gold);
-}
-
 @media (max-width:960px) {
   .theme-toggle {
     font-size: 20px;

@@ -681,14 +681,10 @@ export function bindEvents(
   const preparing = new WeakSet();
   root.addEventListener('click', async (/** @type {MouseEvent} */ event) => {
     const target = /** @type {Element} */ (event.target);
-    // Close the saved-view menu on outside clicks. Inline filters remain open.
-    for (const picker of /** @type {Iterable<HTMLDetailsElement>} */ (root.querySelectorAll('.collection-saved-menu[open]'))) {
-      if (!picker.contains(target)) picker.open = false;
-    }
     const mapButton = target.closest?.('[data-map-focus], [data-map-page], [data-map-bottling], [data-map-edit]');
     if (state.page === 'map' && mapButton) {mapView.handleClick(mapButton); return;}
     const overviewButton = target.closest?.(
-      '[data-collection-mode], [data-page-to], [data-act="toggle-collection-filters"], [data-act="toggle-collection-filter-panel"], [data-act="reset-collection-filter-panel"], [data-act="reset-all-collection-filters"], [data-reset-collection-tag], [data-act="collection-tag-choice"], [data-act="collection-tag-without"], [data-act="collection-sort-column"], [data-act="collection-columns-default"], [data-reset-collection-filter], [data-reset-collection-flavor-axis]');
+      '[data-collection-mode], [data-page-to], [data-act="toggle-collection-filters"], [data-act="toggle-collection-filter-panel"], [data-act="reset-collection-filter-panel"], [data-act="reset-all-collection-filters"], [data-reset-collection-tag], [data-act="collection-tag-choice"], [data-act="collection-tag-without"], [data-act="collection-storage-retry"], [data-act="collection-sort-column"], [data-act="collection-columns-default"], [data-reset-collection-filter], [data-reset-collection-flavor-axis]');
     if (overviewButton && state.page === 'home') {home.handleClick(overviewButton); return;}
     const button = /** @type {(HTMLElement|SVGElement) & {disabled?: boolean}} */ (target.closest('[data-act]'));
     if (!button || button.disabled) {
@@ -742,11 +738,6 @@ export function bindEvents(
     try {warehouseView.openShelfDetails(shelf.dataset.shelfId);}
     catch (error) {toast(error.message, true);}
   });
-  // The native details toggle event does not bubble. Capture it on the stable root.
-  root.addEventListener('toggle', event => {
-    const target = event.target;
-    if (target instanceof HTMLDetailsElement && target.matches('.collection-table-columns')) home.handleColumnToggle?.(target);
-  }, true);
   root.addEventListener('keydown', (/** @type {KeyboardEvent} */ event) => {
     if (/** @type {Element} */ (event.target).matches?.('[data-whisky-picker-area]') && ['Enter', ' '].includes(event.key)) {
       event.preventDefault();
@@ -884,7 +875,7 @@ export function bindEvents(
       mapView.handleChange(target); return;
     }
     if (state.page === 'home' && target.matches?.(
-      '#pagination-size, [id^=filter-], [data-collection-column], #collection-add-flavor-axis, [data-flavor-profile-status], [data-flavor-axis]')) {home.handleChange(target); return;}
+      '#pagination-size, [id^=filter-], [data-collection-column], #collection-add-flavor-axis, [data-flavor-profile-status], [data-flavor-axis], [data-overview-filter]')) {home.handleChange(target); return;}
     if (target.matches?.('input[data-bottle-files], input[data-bottle-photos]')) {
       if (state.page === 'quick-capture') quickCapture.handleUploadChange(event);
       else void detail.handleUploadChange(event);
@@ -1056,9 +1047,12 @@ export function bindEvents(
       }
     }
     if (event.key === 'Escape' && state.page === 'home' && !state.modal && !root.querySelector('main[inert]')) {
-      const openPicker = /** @type {HTMLDetailsElement} */ (document.querySelector('.collection-saved-menu[open]'));
+      const openPicker = /** @type {HTMLDetailsElement} */ (document.querySelector('[data-collection-picker][open], .collection-saved-menu[open]'));
       if (openPicker) {
-        openPicker.open = false; openPicker.querySelector('summary')?.focus(); return;
+        event.preventDefault();
+        openPicker.open = false;
+        openPicker.querySelector('summary')?.focus();
+        return;
       }
       if (home.closeFilterPanel()) {event.preventDefault(); return;}
     }

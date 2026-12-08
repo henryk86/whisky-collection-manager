@@ -175,8 +175,8 @@
 }
 
 .document-preview-link:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 3px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .document-download {
@@ -327,8 +327,8 @@
 
 .photo-drag-handle:focus-visible,
 .photo-move:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 1px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .import-photo {
@@ -520,8 +520,8 @@
 /* Non-destructive bottle photo adjustments. The edit button leaves photo
    sorting untouched. */
 .photo-edit-trigger:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 1px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .photo-editor {
@@ -632,8 +632,8 @@
 }
 
 .photo-editor-zoom button:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .photo-editor-stage-actions [hidden] {
@@ -769,8 +769,8 @@
 }
 
 .photo-editor-tabs button:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: -3px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .photo-editor-tab-panel {
@@ -867,8 +867,8 @@
 
 .photo-editor-group-reset:focus-visible,
 .photo-editor-white-picker:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .photo-editor-white-picker {
@@ -949,8 +949,8 @@
 }
 
 .photo-editor-slider input:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .photo-editor-actions {
@@ -1190,11 +1190,12 @@
 .tasting-glass:hover,
 .tasting-glass:focus-visible {
   border-color: var(--gold);
-  outline-offset: 2px;
+  outline-offset: var(--ds-focus-offset);
 }
 
 .tasting-glass:focus-visible {
-  outline: 2px solid var(--gold);
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 @media (max-width:850px) {
@@ -1366,11 +1367,6 @@
   cursor: text;
 }
 
-.tasting-score-control:focus-within {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
-}
-
 .tasting-score-control:has([aria-invalid="true"]) {
   border-color: var(--ds-color-tasting-score-error);
 }
@@ -1473,10 +1469,14 @@
   font: 700 13px/1 var(--sans);
 }
 
-.whisky-color-choice:hover,
-.whisky-color-choice:focus-visible {
+.whisky-color-choice:hover:not(:focus-visible) {
   outline: 2px solid var(--gold);
   outline-offset: 1px;
+}
+
+.whisky-color-choice:focus-visible {
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 /* Own row below the unchanged 3 x 4 reference colours: Glencairn preview + a
@@ -1546,8 +1546,8 @@
 }
 
 .whisky-custom-area:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .whisky-custom-cursor {
@@ -1948,8 +1948,8 @@
 }
 
 .tasting-entry-open:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: -2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
   background: var(--cream);
 }
 

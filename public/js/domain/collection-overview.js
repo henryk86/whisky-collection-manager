@@ -9,6 +9,9 @@ import {displayedTastingRating, latestTasting, sortedTastings}
 import {normalizeFlavorCriteria}
   from '../../../shared/collection-saved-views.js';
 
+import {OVERVIEW_FILTERS} from '../../../shared/collection-overview-filters.js';
+import {extraColumnValue, matchesOverviewFields, EXTRA_BOTTLING_COLUMNS, EXTRA_BOTTLE_COLUMNS} from './collection-extra-fields.js';
+
 import {entryTags, matchesTags} from '../../../shared/collection-tags.js';
 
 export const OVERVIEW_MODES = Object.freeze(['bottlings', 'bottles']);
@@ -68,6 +71,7 @@ function matchingBottlingText(bottling, distilleryNames) {
     bottling.fullName,
     distilleryNames(bottling),
     bottling.bottler,
+    bottling.caskType,
     bottling.brand,
     whiskyTypeName(bottling),
     ...(bottling.tags || []),
@@ -254,11 +258,15 @@ export function collectionOverviewEntries(collection, {
   tagMatch = 'all',
   tagScope = 'both',
   tagsMissing = false,
+  overviewFilters = {},
+  warehouse = null,
   distilleryNames = () => '',
 } = {}) {
   const needle = String(search).trim().toLocaleLowerCase('de');
   const entries = [];
+  const physicalFilter = Object.keys(overviewFilters).some(key => OVERVIEW_FILTERS[key]?.panel === 'inventory');
   for (const bottling of collection.bottlings) {
+    if (!matchesOverviewFields(overviewFilters, false, bottling, null, collection, warehouse)) continue;
     if (BOTTLING_PROPERTIES.some(key => properties[key] && properties[key] !== 'all' && properties[key] !== bottlingPropertyToken(bottling[key]))) continue;
     if (!matchesOverviewRating(bottling, rating) || !matchesFlavorCriteria(bottling, flavorCriteria, profileMissing, profilePresent)) continue;
     const distilleryIds = Array.isArray(bottling.distilleryIds)
@@ -270,15 +278,15 @@ export function collectionOverviewEntries(collection, {
     if (mode === 'bottles') {
       for (const bottle of relatedBottles) {
         if (status !== 'all' && bottle.status !== status) continue;
-        if (!isMatchingBottleType(bottle, volumeType)) continue;
+        if (!isMatchingBottleType(bottle, volumeType) || !matchesOverviewFields(overviewFilters, true, bottling, bottle, collection, warehouse)) continue;
         if (!matchesTags(bottling, bottle, tags, tagMatch, tagScope, tagsMissing)) continue;
         const text = [...common, ...matchingBottleText(bottle)].join(' ').toLocaleLowerCase('de');
         if (text.includes(needle)) entries.push({bottling, bottle});
       }
     } else {
       const eligibleBottles = relatedBottles.filter(bottle =>
-        (status === 'all' || bottle.status === status) && isMatchingBottleType(bottle, volumeType));
-      if ((status !== 'all' || volumeType !== 'all') && !eligibleBottles.length) continue;
+        (status === 'all' || bottle.status === status) && isMatchingBottleType(bottle, volumeType) && matchesOverviewFields(overviewFilters, true, bottling, bottle, collection, warehouse));
+      if ((status !== 'all' || volumeType !== 'all' || physicalFilter) && !eligibleBottles.length) continue;
       const tagActive = tagsMissing || tags.length > 0;
       const candidates = eligibleBottles.length ? eligibleBottles : [null];
       if (tagsMissing && !candidates.every(bottle => matchesTags(bottling, bottle, tags, tagMatch, tagScope, true))) continue;
@@ -289,7 +297,8 @@ export function collectionOverviewEntries(collection, {
     }
   }
   entries.sort((left, right) => {
-    const difference = compareEntries(left, right, sort, distilleryNames);
+    const field = [...EXTRA_BOTTLING_COLUMNS, ...EXTRA_BOTTLE_COLUMNS].find(column => sort === `${column.id}FieldAsc` || sort === `${column.id}FieldDesc`);
+    const difference = field ? comparePresent(extraColumnValue(field.id, left.bottling, left.bottle, collection, warehouse) || null, extraColumnValue(field.id, right.bottling, right.bottle, collection, warehouse) || null, sort.endsWith('Desc')) : compareEntries(left, right, sort, distilleryNames);
     if (difference) return difference;
     const names = (left.bottling.fullName ?? left.bottling.name).localeCompare(right.bottling.fullName ?? right.bottling.name, 'de');
     if (names) return names;

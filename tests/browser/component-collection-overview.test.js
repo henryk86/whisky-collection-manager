@@ -181,7 +181,7 @@ test(
       await assertDom(html, "option[value=\"sample\"]", {"text": new RegExp("^Samples$")});
       const toolbar = domScope(html, '.toolbar.collection-filters');
       assert.ok(toolbar, 'overview toolbar must exist');
-      for (const id of ['status', 'completion', 'distillery', 'rating', 'volume-type']) {
+      for (const id of ['status', 'completion', 'rating', 'volume-type']) {
         assert.equal((await domElements(toolbar, `select[id="filter-${id}"]`)).length, 1, `existing ${id} selector remains available`);
       }
       assert.equal((await domElements(toolbar, '#collection-tag-filter select')).length, 2);
@@ -194,7 +194,7 @@ test(
       assert.equal((await domElements(results, '[data-act="toggle-view"]')).length, 2);
       assert.equal((await domElements(results, '[data-display-view="cards"][aria-pressed="true"]')).length, 1);
       assert.equal((await domElements(domScope(html, '.collection-heading'), '#collection-saved-views')).length, 1);
-      assert.ok((await domElements(toolbar, 'select[id="filter-distillery"][aria-label="Destillerie filtern"]')).length > 0);
+      assert.ok((await domElements(toolbar, '[data-overview-dropdown="distilleries"][data-collection-picker] > summary#filter-distillery[aria-label^="Destillerie filtern"]')).length > 0);
       assert.ok((await domElements(toolbar, 'select[id="filter-volume-type"][aria-label="Flaschentyp filtern"]')).length > 0);
       assert.ok((await domElements(toolbar, 'select[id="filter-rating"][aria-label="Nach Bewertung filtern"]')).length > 0);
       state.view = 'table';

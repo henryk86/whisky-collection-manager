@@ -1,3 +1,4 @@
+import {normalizeOverviewFilters} from '../../../shared/collection-overview-filters.js';
 
 
 import {composeMarkup} from '../ui/render-plan.js';
@@ -68,6 +69,7 @@ export function createSavedViewsController({state, columnSelection, personalColu
         distillery: state.distillery,
         rating: state.rating,
         volumeType: state.volumeType,
+        ...(Object.keys(state.overviewFilters || {}).length ? {overviewFilters: normalizeOverviewFilters(state.overviewFilters)} : {}),
         ...(Object.keys(state.properties || {}).length ? {properties: {...state.properties}} : {}),
         flavorCriteria: normalizeFlavorCriteria(state.flavorCriteria || []),
         profileMissing: !!state.profileMissing,
@@ -272,6 +274,7 @@ export function createSavedViewsController({state, columnSelection, personalColu
     for (const field of ['search', 'status', 'completion', 'distillery',
       'rating', 'volumeType']) state[field] = item.filters[field];
     state.properties = {...item.filters.properties};
+    state.overviewFilters = normalizeOverviewFilters(item.filters.overviewFilters);
     state.flavorCriteria = normalizeFlavorCriteria(item.filters.flavorCriteria);
     state.profileMissing = !!item.filters.profileMissing;
     state.profilePresent = !!item.filters.profilePresent;
@@ -293,6 +296,7 @@ export function createSavedViewsController({state, columnSelection, personalColu
     for (const field of ['status', 'completion', 'distillery', 'rating',
       'volumeType']) state[field] = 'all';
     state.properties = {};
+    state.overviewFilters = {};
     state.search = ''; state.sort = 'name'; state.flavorCriteria = [];
     state.profileMissing = false; state.profilePresent = false;
     state.tags = []; state.tagMatch = 'all'; state.tagScope = 'both'; state.tagsMissing = false;
@@ -312,8 +316,9 @@ export function createSavedViewsController({state, columnSelection, personalColu
     const saved = savedViews().find(item => item.id === state.activeSavedViewId);
     if (!saved) return false;
     const current = captureView();
-    const {properties: currentProperties = {}, ...currentFilters} = current.filters;
-    const {properties: savedProperties = {}, ...savedFilters} = saved.filters;
+    const {overviewFilters: currentOverview = {}, properties: currentProperties = {}, ...currentFilters} = current.filters;
+    const {overviewFilters: savedOverview = {}, properties: savedProperties = {}, ...savedFilters} = saved.filters;
+    if (Object.keys({...currentOverview, ...savedOverview}).some(key => JSON.stringify(currentOverview[key]) !== JSON.stringify(savedOverview[key]))) return true;
     if (Object.keys({...currentProperties, ...savedProperties}).some(key => currentProperties[key] !== savedProperties[key])) return true;
     return JSON.stringify(currentFilters) !==
       JSON.stringify({

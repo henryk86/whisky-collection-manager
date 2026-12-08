@@ -42,16 +42,6 @@ a:hover {
   text-decoration: underline;
 }
 
-button:focus-visible,
-a:focus-visible,
-input:where(:not([type="checkbox"], [type="radio"])):focus-visible,
-select:focus-visible,
-textarea:focus-visible,
-.whisky-card:focus-visible {
-  outline: 3px solid var(--gold);
-  outline-offset: 3px;
-}
-
 .site-header {
   background: var(--ds-color-header-bg);
   border-bottom: 1px solid var(--ds-color-header-border);
@@ -780,8 +770,8 @@ tr.clickable:hover {
 }
 
 .toast-action:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .toast-message {
@@ -810,8 +800,8 @@ tr.clickable:hover {
 }
 
 .toast-close:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .toast-close svg {
@@ -842,7 +832,8 @@ tr.clickable:hover {
 }
 
 .clickable:focus-visible {
-  outline: 3px solid var(--gold);
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .import-area {
@@ -1735,11 +1726,6 @@ tr.clickable:hover {
   background: color-mix(in srgb,var(--ink) 8%,var(--paper));
 }
 
-.collection-filter-chip:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-
 .collection-filter-active .ui-symbol {
   width: 13px;
   height: 13px;
@@ -1774,13 +1760,12 @@ tr.clickable:hover {
   margin: 4px 0 10px;
 }
 
-.collection-table-columns {
+[data-collection-picker] {
   position: relative;
-  z-index: 5;
   font-size: 12px;
 }
 
-.collection-table-columns > summary {
+[data-collection-picker] > summary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1797,21 +1782,13 @@ tr.clickable:hover {
   list-style: none;
 }
 
-.collection-table-columns[open] > summary {
-  margin-left: auto;
+[data-collection-picker][open] {
+  /* The upward menu must also cover the saved-view trigger in the header. */
+  z-index: 21;
 }
 
-.collection-table-columns > summary::-webkit-details-marker {
+[data-collection-picker] > summary::-webkit-details-marker {
   display: none;
-}
-
-.collection-table-columns > summary:hover {
-  border-color: var(--gold);
-}
-
-.collection-table-columns > summary:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
 }
 
 .collection-table-columns-chevron {
@@ -1821,19 +1798,22 @@ tr.clickable:hover {
   transition: transform .16s ease;
 }
 
-.collection-table-columns[open] .collection-table-columns-chevron {
+[data-collection-picker][open] .collection-table-columns-chevron {
   transform: rotate(180deg);
 }
 
-.collection-table-columns-menu {
+[data-collection-picker-menu] {
   /* Anchor the picker to its trigger instead of stretching the tools row
      and pushing the collection table down when expanded. */
   position: absolute;
   inset-inline-end: 0;
   top: calc(100% + 5px);
   width: min(268px,calc(100vw - 38px));
-  max-height: min(450px,65vh);
+  max-height: var(--collection-picker-max-height,calc(100dvh - 24px));
   overflow-y: auto;
+  overscroll-behavior-y: contain;
+  overflow-x: hidden;
+  box-sizing: border-box;
   padding: 7px;
   background: var(--paper);
   border: 1px solid var(--line);
@@ -1844,11 +1824,17 @@ tr.clickable:hover {
   z-index: 10;
 }
 
-.collection-table-column-choice {
+[data-collection-picker][data-picker-above] > [data-collection-picker-menu] {
+  top: auto;
+  bottom: calc(100% + 5px);
+}
+
+[data-collection-picker-choice] {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
   gap: 9px;
+  min-width: 0;
   min-height: 32px;
   padding: 5px 8px;
   border-radius: 3px;
@@ -1858,24 +1844,39 @@ tr.clickable:hover {
   cursor: pointer;
 }
 
-.collection-table-column-choice:hover {
+[data-collection-picker-choice]:hover {
   background: color-mix(in srgb,var(--gold) 10%,var(--paper));
 }
 
 /* Match the ordinary photo-import and warehouse checkboxes: native
    18px controls with the app's gold accent and standard keyboard focus. */
-.collection-table-column-choice input[type="checkbox"] {
+[data-collection-picker-choice] input[type="checkbox"] {
   appearance: auto;
   box-sizing: border-box;
-  width: 18px;
-  height: 18px;
-  min-width: 18px;
-  min-height: 18px;
+  width: var(--ds-checkbox-size);
+  max-width: var(--ds-checkbox-size);
+  height: var(--ds-checkbox-size);
+  min-width: var(--ds-checkbox-size);
+  min-height: var(--ds-checkbox-size);
   margin: 0;
   padding: 0;
   border-radius: 0;
   accent-color: var(--gold);
-  flex: 0 0 18px;
+  flex: 0 0 var(--ds-checkbox-size);
+}
+
+[data-collection-picker-label] {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-collection-picker-count] {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .collection-table-columns-reset {
@@ -1904,11 +1905,6 @@ tr.clickable:hover {
 .collection-table-sort:hover,
 .collection-table-sort.is-active {
   color: var(--ink);
-}
-
-.collection-table-sort:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 3px;
 }
 
 .collection-table-sort-direction {
@@ -2236,8 +2232,8 @@ tr.clickable:hover {
 
 .collection-filter-choice:focus-visible,
 .collection-filter-choice-radio input:focus-visible + .collection-filter-choice {
-  outline: 2px solid var(--ds-color-choice-focus);
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .collection-filter-choice:disabled {
@@ -2483,13 +2479,9 @@ tr.clickable:hover {
 }
 
 .collection-general-filter {
-  grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),220px));
-  justify-content: start;
-}
-
-.collection-filters .collection-filter-panel.collection-general-filter > select {
-  width: 100%;
-  max-width: 100%;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr));
+  align-items: start;
+  gap: 12px;
 }
 
 .collection-tag-controls {
@@ -2845,10 +2837,6 @@ tr.clickable:hover {
     padding: 0 18px;
     justify-content: flex-start;
     font-weight: 400;
-  }
-
-  .capture-header-mobile .capture-header-button:focus-visible {
-    outline-offset: -3px;
   }
 
   .capture-header-mobile .capture-header-pending {

@@ -672,8 +672,8 @@
 }
 
 .warehouse-bulk-pick:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .warehouse-bulk-visibility {
@@ -1092,8 +1092,8 @@
 }
 
 .warehouse-wall-toggle:has(input:focus-visible) {
-  outline: 2px solid var(--ds-color-choice-focus);
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .warehouse-wall-toggle input {
@@ -1532,8 +1532,8 @@
 }
 
 .warehouse-wall-scroll:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .warehouse-wall-surface {
@@ -1615,8 +1615,8 @@
 }
 
 .warehouse-wall-furniture-edit:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .warehouse-wall-furniture-edit svg {
@@ -1861,8 +1861,8 @@
 }
 
 .warehouse-wall-bottle .warehouse-bottle-symbol:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 3px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 /* A real shelf has a fixed-size bottle slot. Keep its selection border INSIDE
@@ -1893,7 +1893,7 @@
 }
 
 .warehouse-wall-bay .warehouse-bottle-symbol:focus-visible {
-  outline-offset: -3px;
+  outline-offset: var(--ds-focus-offset);
 }
 
 /* Room plans are geometry-only; compartment and bottle actions belong to the
@@ -2231,8 +2231,8 @@
 }
 
 .warehouse-wall-bay:focus-visible {
-  outline: 3px solid var(--gold);
-  outline-offset: -3px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .warehouse-wall-bay .warehouse-bottle-silhouettes {
@@ -2467,8 +2467,8 @@
 }
 
 .warehouse-unassigned-toggle:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .warehouse-unassigned-toggle-chevron {
@@ -2662,8 +2662,8 @@
 }
 
 .warehouse-finder-filter-option input:focus-visible + span {
-  outline: 2px solid var(--ds-color-choice-focus);
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .warehouse-finder-summary {
@@ -2833,8 +2833,8 @@
 }
 
 .warehouse-find-clear:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .warehouse-wall-bay.is-find-focus {

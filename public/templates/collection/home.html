@@ -308,22 +308,34 @@
 <span class="table-characteristic-slot">{{content:icon}}</span>
 <!-- /wcm-template -->
 
-<!-- wcm-template:collectionTableColumnChoice -->
-<label class="collection-table-column-choice"><input type="checkbox" data-collection-column="{{attr:id}}" {{attrs:checkedAttributes}}>{{text:t}}</label>
+<!-- wcm-template:collectionCheckboxChoice -->
+<label class="{{attr:choiceClass}}" data-collection-picker-choice>
+  <input type="checkbox" {{attrs:inputAttributes}}>
+  <span data-collection-picker-label>{{text:label}}</span>
+  <span data-collection-picker-count {{attrs:countAttributes}}>{{text:count}}</span>
+</label>
+<!-- /wcm-template -->
+
+<!-- wcm-template:collectionCheckboxPicker -->
+<details data-collection-picker {{attrs:pickerAttributes}} {{attrs:openAttributes}}>
+  <summary {{attrs:summaryAttributes}}>{{content:icon}}<span data-collection-picker-trigger-label>{{text:summary}}</span><svg class="collection-table-columns-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+  <div
+    class="{{attr:menuClass}}"
+    data-collection-picker-menu
+    role="group"
+    aria-label="{{attr:label}}">
+    {{content:choices}}
+    {{content:footer}}
+  </div>
+</details>
+<!-- /wcm-template -->
+
+<!-- wcm-template:collectionColumnsIcon -->
+<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M10 4v16M16 4v16"/></svg>
 <!-- /wcm-template -->
 
 <!-- wcm-template:collectionTableTools -->
-<div class="collection-table-tools"><details class="collection-table-columns"{{attrs:openAttributes}}>
-    <summary aria-label="{{t:home.table.selectColumns}}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M10 4v16M16 4v16"/></svg>{{t:home.table.columns}}<svg class="collection-table-columns-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
-    <div
-      class="collection-table-columns-menu"
-      role="group"
-      aria-label="{{t:home.table.selectColumns}}">
-      {{content:columnChoices}}
-      {{content:collectionColumnsDefaultButton}}
-    </div>
-  </details>
-</div>
+<div class="collection-table-tools">{{content:picker}}</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:collectionModeToggle -->
@@ -379,10 +391,6 @@
 <option value="{{attr:k}}" {{attrs:selectedAttributes}}>{{content:statusText}}</option>
 <!-- /wcm-template -->
 
-<!-- wcm-template:homeOption3 -->
-<option value="{{text:id}}" {{attrs:selectedAttributes}}>{{text:name}}</option>
-<!-- /wcm-template -->
-
 <!-- wcm-template:homeOption4 -->
 <option value="{{attr:level}}" {{attrs:selectedAttributes}}>{{content:ratingRange}}</option>
 <!-- /wcm-template -->
@@ -430,7 +438,7 @@
     role="group"
     aria-label="{{t:home.filters.filters}}">
     <div class="collection-filter-section-bar">
-      <div class="collection-filter-sections" role="group" aria-label="{{t:home.filters.filters}}">{{content:generalFilterButton}}{{content:flavorFilterButton}}{{content:tagFilterButton}}</div>
+      <div class="collection-filter-sections" role="group" aria-label="{{t:home.filters.filters}}">{{content:generalFilterButton}}{{content:caskFilterButton}}{{content:inventoryFilterButton}}{{content:flavorFilterButton}}{{content:tagFilterButton}}</div>
       <button
         type="button"
         class="collection-filter-panel-reset"
@@ -444,28 +452,43 @@
       role="group"
       aria-label="{{t:home.filters.general}}"
       {{attrs:generalHidden}}>
-      <select id="filter-status" aria-label="{{t:forms.bottle.status}}">
-        <option value="all">{{t:home.filters.allStatuses}}</option>{{content:entries}}</select>
-      <select id="filter-completion" aria-label="{{t:home.filters.completeness}}">
-        <option value="all">{{t:home.filters.allEntries}}</option>
-        <option value="incomplete" {{attrs:incompleteAttributes}}>{{t:detail.status.incomplete}}</option>
-        <option value="complete" {{attrs:completeAttributes}}>{{t:detail.status.complete}}</option>
-      </select>
-      <select id="filter-distillery" aria-label="{{t:home.filters.filterDistillery}}">
-        <option value="all">{{t:home.filters.allDistilleries}}</option>
-        {{content:distilleries}}
-      </select>
-      <select id="filter-rating" aria-label="{{t:home.filters.filterRating}}">
-        <option value="all" {{attrs:allAttributes}}>{{t:home.filters.allRatings}}</option>
-        {{content:ratingOptions}}
-        <option value="unrated" {{attrs:unratedAttributes}}>{{t:home.filters.unrated}}</option>
-      </select>
-      <select id="filter-volume-type" aria-label="{{t:home.filters.filterBottleType}}">
-        <option value="all" {{attrs:allVolumesSelected}}>{{t:home.filters.allBottleTypes}}</option>
-        <option value="standard" {{attrs:standardAttributes}}>{{t:home.inventory.standardBottles}}</option>
-        <option value="sample" {{attrs:sampleAttributes}}>{{t:analytics.inventory.samples}}</option>
-      </select>
+      <label class="form-field collection-overview-field"><span>{{t:home.filters.completeness}}</span>
+        <select id="filter-completion" aria-label="{{t:home.filters.completeness}}">
+          <option value="all">{{t:home.filters.allEntries}}</option>
+          <option value="incomplete" {{attrs:incompleteAttributes}}>{{t:detail.status.incomplete}}</option>
+          <option value="complete" {{attrs:completeAttributes}}>{{t:detail.status.complete}}</option>
+        </select>
+      </label>
+      {{content:distilleryFilter}}
+      <label class="form-field collection-overview-field"><span>{{t:home.table.rating}}</span>
+        <select id="filter-rating" aria-label="{{t:home.filters.filterRating}}">
+          <option value="all" {{attrs:allAttributes}}>{{t:home.filters.allRatings}}</option>
+          {{content:ratingOptions}}
+          <option value="unrated" {{attrs:unratedAttributes}}>{{t:home.filters.unrated}}</option>
+        </select>
+      </label>
       {{content:propertyFilters}}
+      {{content:extendedGeneral}}
+    </div>
+    {{content:caskFilterPanel}}
+    <div
+      id="collection-inventory-filter"
+      class="collection-filter-panel collection-general-filter"
+      role="group"
+      aria-label="{{t:home.extended.inventoryPanel}}"
+      {{attrs:inventoryHidden}}>
+      <label class="form-field collection-overview-field"><span>{{t:forms.bottle.status}}</span>
+        <select id="filter-status" aria-label="{{t:forms.bottle.status}}">
+          <option value="all">{{t:home.filters.allStatuses}}</option>{{content:entries}}</select>
+      </label>
+      <label class="form-field collection-overview-field"><span>{{t:analytics.filters.bottleType}}</span>
+        <select id="filter-volume-type" aria-label="{{t:home.filters.filterBottleType}}">
+          <option value="all" {{attrs:allVolumesSelected}}>{{t:home.filters.allBottleTypes}}</option>
+          <option value="standard" {{attrs:standardAttributes}}>{{t:home.inventory.standardBottles}}</option>
+          <option value="sample" {{attrs:sampleAttributes}}>{{t:analytics.inventory.samples}}</option>
+        </select>
+      </label>
+      {{content:extendedInventory}}
     </div>
     {{content:flavorFilterPanel}}
     {{content:tagFilterPanel}}
@@ -548,7 +571,7 @@
 {{content:activeFilterSummary}}<div class="collection-results-heading">
   <span class="collection-results-count">{{text:count}}</span>
   <div class="collection-results-actions">{{content:view}}{{content:displayControls}}</div>
-</div>{{content:paginationTopline}}{{content:resultsContent}}{{content:total}}
+</div>{{content:storageStatus}}{{content:paginationTopline}}{{content:resultsContent}}{{content:total}}
 <!-- /wcm-template -->
 
 <!-- wcm-template:collectionFilterPanelToggle -->
@@ -629,9 +652,64 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:propertyFilter -->
-<select id="{{attr:id}}" aria-label="{{attr:label}}">{{content:options}}</select>
+<label class="form-field collection-overview-field"><span>{{text:label}}</span>
+  <select id="{{attr:id}}" aria-label="{{attr:label}}">{{content:options}}</select>
+</label>
 <!-- /wcm-template -->
 
 <!-- wcm-template:propertyFilterOption -->
 <option value="{{attr:value}}" {{attrs:selected}}>{{text:label}}</option>
+<!-- /wcm-template -->
+
+<!-- wcm-template:caskTableCell -->
+<td class="collection-table-cask">{{text:value}}</td>
+<!-- /wcm-template -->
+
+<!-- wcm-template:overviewFilterMulti -->
+<div class="form-field collection-overview-field">
+  <span class="collection-overview-label">{{text:label}}</span>
+  {{content:picker}}
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:overviewFilterBound -->
+<input
+  type="{{attr:type}}"
+  data-overview-filter="{{attr:key}}"
+  data-overview-bound="{{attr:part}}"
+  aria-label="{{attr:label}}"
+  placeholder="{{attr:placeholder}}"
+  value="{{attr:value}}"
+  {{attrs:restrictions}}>
+<!-- /wcm-template -->
+
+<!-- wcm-template:overviewFilterRange -->
+<div class="form-field collection-overview-field collection-overview-range">
+  <span class="collection-overview-label"><span>{{text:label}}</span>{{content:hint}}</span>
+  <div class="collection-overview-bounds">{{content:min}}<span aria-hidden="true">–</span>{{content:max}}</div>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:overviewFilterDateRange -->
+<label class="form-field collection-overview-field"><span>{{text:minLabel}}</span>{{content:min}}</label>
+<label class="form-field collection-overview-field"><span>{{text:maxLabel}}</span>{{content:max}}</label>
+<!-- /wcm-template -->
+
+<!-- wcm-template:overviewPriceCurrencyHint -->
+<span class="ds-field-description" id="overview-price-currency-hint">{{t:home.extended.chooseCurrency}}</span>
+<!-- /wcm-template -->
+
+<!-- wcm-template:overviewFilterSelect -->
+<label class="form-field collection-overview-field"><span>{{text:label}}</span>
+  <select data-overview-filter="{{attr:key}}">{{content:options}}</select>
+</label>
+<!-- /wcm-template -->
+
+<!-- wcm-template:overviewCaskPanel -->
+<div class="collection-cask-fields collection-general-filter">{{content:fields}}</div>
+<p class="muted collection-cask-hint">{{t:home.extended.or}} · {{t:home.extended.caskHint}}</p>
+<!-- /wcm-template -->
+
+<!-- wcm-template:overviewStorageStatus -->
+<div class="collection-overview-storage-status" role="status">{{text:message}}{{content:retry}}</div>
 <!-- /wcm-template -->
