@@ -8,6 +8,18 @@
 - Keine manuellen Versionsänderungen, Changelog-/`Unreleased`-Einträge, generierten Teststatus- oder Quellmanifest-Änderungen. Metadatenreparatur nur ausdrücklich beauftragt und nachweislich korrekt. Normale README-/Dokumentationsinhalte bleiben bearbeitbar.
 - Release nur nach manuell freigegebenem PR `develop -> main` (**Create a merge commit**); keine automatischen Dependabot-Merges.
 
+## Docker-Testkanal `develop`
+- Push nach `develop`: separater Workflow `develop-docker.yml` baut das reguläre Image (`docker/app.Dockerfile`, AMD64/ARM64). Nach Image-Prüfung beider Plattformen wird `ghcr.io/henryk86/whisky-collection-manager:develop` aktualisiert; kein Release, keine Offline-Archive, keine Versionsanhebung. `latest` und nummerierte Tags bleiben unverändert.
+- Die bestehende Anwendungs-CI läuft unabhängig. Der Testkanal ist keine Release-Freigabe. Der Git-Commit und der geprüfte Image-Digest stehen im Workflow-Report.
+- Für eine separate Testinstanz eine `.env.develop` mit eigenem `WCM_DATA_DIR`, freiem `HTTPS_PUBLIC_PORT` und `IMAGE_TAG=develop` vorbereiten (einschließlich der normalen Zertifikate und Backup-Zugangsdaten). Einen eigenen Compose-Projektnamen verwenden:
+
+```bash
+docker compose --env-file .env.develop -p wcm-develop pull app
+docker compose --env-file .env.develop -p wcm-develop up -d app
+```
+
+Für stabile Images `IMAGE_TAG=latest` oder einen Release-Tag verwenden. Nach Entwicklermigrationen nicht ohne kompatibles Backup auf ältere Software zurückwechseln.
+
 ## Geschuetztes main und Versions-PR
 
 | Schritt | Bedingung / Aktion |

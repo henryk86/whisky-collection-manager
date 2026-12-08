@@ -1,0 +1,113 @@
+name: Develop Docker image
+# A preview image, not a release. The existing develop and PR checks are independent.
+on:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: develop-docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker:
+    if: github.ref == 'refs/heads/develop' && !github.event.deleted
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Identify preview image and source version
+        id: image
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          version="$(node -p 'require("./package.json").version')"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build preview index without updating any tags
+        uses: docker/build-push-action@v7
+        id: build
+        with:
+          context: .
+          file: docker/app.Dockerfile
+          platforms: linux/arm64,linux/amd64
+          provenance: true
+          pull: true
+          outputs: type=image,name=${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=develop-docker
+          cache-to: type=gha,scope=develop-docker,mode=max,ignore-error=true
+          labels: |
+            org.opencontainers.image.version=${{ steps.image.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.ref.name=develop
+      - name: Verify the exact preview image on both architectures
+        shell: bash
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          EXPECTED_VERSION: ${{ steps.image.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          candidate="$IMAGE@$DIGEST"
+          for platform in linux/amd64 linux/arm64; do
+            docker pull --platform "$platform" "$candidate"
+            actual="$(docker run --rm --network none --platform "$platform" --entrypoint node "$candidate" -p 'require("/app/package.json").version')"
+            test "$actual" = "$EXPECTED_VERSION"
+            revision="$(docker image inspect --platform "$platform" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$candidate")"
+            test "$revision" = "$GITHUB_SHA"
+            docker run --rm --network none --platform "$platform" --entrypoint /bin/sh "$candidate" -ec '
+              node --check /app/docker/entrypoint.js
+              node -e "require.resolve(\"three\"); require.resolve(\"html5-qrcode\");"
+              node server/http/photo-converter.js --probe > /dev/null
+              node scripts/prepare-cutout-assets.js --verify
+              restic version
+              rclone version
+              ssh -V
+            '
+            echo "$platform: preview image validated ($actual, $revision)"
+          done
+      - name: Publish only the current develop revision
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          VERSION: ${{ steps.image.outputs.version }}
+        run: |
+          set -euo pipefail
+          # An old rerun must not replace a more recent preview.
+          current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq .object.sha)"
+          if [ "$current" != "$GITHUB_SHA" ]; then
+            echo '::notice::Develop has advanced; leaving the preview tag unchanged.'
+            exit 0
+          fi
+          docker buildx imagetools create --tag "$IMAGE:develop" "$IMAGE@$DIGEST"
+          {
+            echo '### Develop preview'
+            echo "- Image: \`$IMAGE:develop\`"
+            echo "- Source commit: \`$GITHUB_SHA\`"
+            echo "- Package version: \`$VERSION\`"
+            echo "- Tested image: \`$IMAGE@$DIGEST\`"
+            echo '- Platforms: linux/amd64, linux/arm64'
+            echo '- Preview image checks passed; application CI is separate.'
+          } >> "$GITHUB_STEP_SUMMARY"
