@@ -72,8 +72,14 @@ const SCALE = 595.28 / WIDTH;
 
 /** Assembles A4 pages with native PDF text, JPEG photographs and Unicode fallback glyphs. */
 export class TextPdf {
-  /** Reserves the catalogue, page tree and four standard font objects. */
-  constructor() {
+  /**
+   * Reserves the PDF resources and selects the page coordinate system.
+   * @param {'portrait'|'landscape'=} orientation Portrait uses the existing report pixel grid; landscape uses A4 points.
+   */
+  constructor(orientation = 'portrait') {
+    this.height = orientation === 'landscape' ? 595.28 : HEIGHT;
+    this.scale = orientation === 'landscape' ? 1 : SCALE;
+    this.mediaBox = orientation === 'landscape' ? '841.89 595.28' : '595.28 841.89';
     /** @type {BlobPart[]} */
     this.parts = [];
     this.offsets = [0, 0, 0, 0, 0, 0, 0];
@@ -186,7 +192,7 @@ export class TextPdf {
   textRun(font, bytes, x, y, size, color) {
     const name = `F${font}`;
     this.pageFonts.set(name, font);
-    this.commands.push(`q ${rgb(color)} rg BT /${name} ${size} Tf 1 0 0 1 ${x.toFixed(3)} ${(HEIGHT - y).toFixed(3)} Tm ${pdfHex(hex(bytes))} Tj ET Q`);
+    this.commands.push(`q ${rgb(color)} rg BT /${name} ${size} Tf 1 0 0 1 ${x.toFixed(3)} ${(this.height - y).toFixed(3)} Tm ${pdfHex(hex(bytes))} Tj ET Q`);
   }
 
   /**
@@ -231,7 +237,7 @@ export class TextPdf {
   placeImage(id, x, y, w, h) {
     const name = `Im${id}`;
     this.images.push(`/${name} ${id} 0 R`);
-    this.commands.push(`q ${w} 0 0 ${h} ${x} ${HEIGHT - y - h} cm /${name} Do Q`);
+    this.commands.push(`q ${w} 0 0 ${h} ${x} ${this.height - y - h} cm /${name} Do Q`);
   }
 
   /**
@@ -245,17 +251,58 @@ export class TextPdf {
    */
   rect(x, y, w, h, fill = '', stroke = '') {
     if (!fill && !stroke) return;
-    this.commands.push(`q ${fill ? `${rgb(fill)} rg` : ''} ${stroke ? `${rgb(stroke)} RG 1.5 w` : ''} ${x} ${HEIGHT - y - h} ${w} ${h} re ${fill && stroke ? 'B' : fill ? 'f' : 'S'} Q`);
+    this.commands.push(`q ${fill ? `${rgb(fill)} rg` : ''} ${stroke ? `${rgb(stroke)} RG 1.5 w` : ''} ${x} ${this.height - y - h} ${w} ${h} re ${fill && stroke ? 'B' : fill ? 'f' : 'S'} Q`);
+  }
+
+  /**
+   * Draws a native vector circle using four cubic Bezier segments.
+   * @param {number} x Center x in logical page units.
+   * @param {number} y Center y from the top.
+   * @param {number} radius Circle radius.
+   * @param {string} stroke Trusted six-digit print color.
+   * @param {number} lineWidth Stroke width in logical page units.
+   */
+  circle(x, y, radius, stroke, lineWidth) {
+    const cy = this.height - y;
+    const k = radius * 0.5522847498307936;
+    this.commands.push(`q ${rgb(stroke)} RG ${lineWidth} w ${x + radius} ${cy} m ${x + radius} ${cy + k} ${x + k} ${cy + radius} ${x} ${cy + radius} c ${x - k} ${cy + radius} ${x - radius} ${cy + k} ${x - radius} ${cy} c ${x - radius} ${cy - k} ${x - k} ${cy - radius} ${x} ${cy - radius} c ${x + k} ${cy - radius} ${x + radius} ${cy - k} ${x + radius} ${cy} c h S Q`);
+  }
+
+  /**
+   * Selects exact A4 point coordinates for the next page, including a change
+   * of orientation within one PDF. The legacy portrait report grid remains
+   * unchanged unless the caller explicitly switches formats between pages.
+   * @param {'portrait'|'landscape'} orientation Format of the next page.
+   */
+  setPointPage(orientation) {
+    if (this.commands.length || this.images.length || this.pageFonts.size) throw Error('Finish the current PDF page before changing format');
+    if (!['portrait', 'landscape'].includes(orientation)) throw new RangeError('Invalid PDF page orientation');
+    this.height = orientation === 'landscape' ? 595.28 : 841.89;
+    this.scale = 1;
+    this.mediaBox = orientation === 'landscape' ? '841.89 595.28' : '595.28 841.89';
+  }
+
+  /**
+   * Draws a native vector line in the current page's top-origin coordinates.
+   * @param {number} x1 Start x.
+   * @param {number} y1 Start y from the top.
+   * @param {number} x2 End x.
+   * @param {number} y2 End y from the top.
+   * @param {string} color Trusted six-digit stroke color.
+   * @param {number} width Stroke width in logical page units.
+   */
+  line(x1, y1, x2, y2, color, width) {
+    this.commands.push(`q ${rgb(color)} RG ${width} w ${x1.toFixed(3)} ${(this.height - y1).toFixed(3)} m ${x2.toFixed(3)} ${(this.height - y2).toFixed(3)} l S Q`);
   }
 
   /** Publishes the current page and resets its per-page resources. */
   addPage() {
-    const command = `q ${SCALE} 0 0 ${SCALE} 0 0 cm 0.13 g\n${this.commands.join('\n')}\nQ`;
+    const command = `q ${this.scale} 0 0 ${this.scale} 0 0 cm 0.13 g\n${this.commands.join('\n')}\nQ`;
     const stream = this.stream(command);
     const page = this.offsets.length;
     this.start(page);
     const fonts = Array.from(this.pageFonts, ([name, id]) => `/${name} ${id} 0 R`).join(' ');
-    this.write(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << ${fonts} >> /XObject << ${this.images.join(' ')} >> >> /Contents ${stream} 0 R >>\nendobj\n`);
+    this.write(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${this.mediaBox}] /Resources << /Font << ${fonts} >> /XObject << ${this.images.join(' ')} >> >> /Contents ${stream} 0 R >>\nendobj\n`);
     this.pages.push(page);
     this.commands = []; this.images = []; this.pageFonts.clear();
   }
@@ -290,4 +337,43 @@ export class TextPdf {
     this.write(`trailer\n<< /Size ${this.offsets.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
     return new Blob(this.parts, {type: 'application/pdf'});
   }
+}
+
+/**
+ * Renders a missing Base-14 grapheme as a reusable monochrome glyph mask.
+ * The PDF maps that glyph back to the original Unicode sequence for text extraction.
+ * @param {string} character Unicode grapheme.
+ * @param {boolean} bold Font weight.
+ * @param {boolean=} serif Use the corresponding serif font for fallback glyphs.
+ * @param {boolean=} italic Use the italic serif brand face.
+ * @param {string=} errorMessage Localized canvas failure message.
+ * @return {{width: number, height: number, left: number, bottom: number, advance: number, units: number, mask: Uint8Array}} Glyph metrics and packed one-bit mask.
+ */
+export function renderGlyph(character, bold, serif = false, italic = false, errorMessage = 'PDF canvas unavailable') {
+  const units = 96;
+  const font = `${italic ? 'italic ' : ''}${bold ? 'bold ' : ''}${units}px ${serif ? 'Times New Roman, serif' : 'Arial, sans-serif'}`;
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d', {willReadFrequently: true});
+  if (!ctx) throw Error(errorMessage);
+  ctx.font = font;
+  const metrics = ctx.measureText(character);
+  const left = Math.floor(-metrics.actualBoundingBoxLeft) - 2;
+  const bottom = Math.floor(-metrics.actualBoundingBoxDescent) - 2;
+  const top = Math.ceil(metrics.actualBoundingBoxAscent) + 2;
+  const width = Math.max(1, Math.ceil(metrics.actualBoundingBoxRight) - left + 2);
+  const height = Math.max(1, top - bottom);
+  canvas.width = width; canvas.height = height;
+  ctx.font = font;
+  ctx.fillStyle = '#000';
+  ctx.fillText(character, -left, top);
+  const data = ctx.getImageData(0, 0, width, height).data;
+  const stride = Math.ceil(width / 8);
+  const mask = new Uint8Array(stride * height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (data[(y * width + x) * 4 + 3] >= 128) mask[y * stride + (x >> 3)] |= 128 >> (x % 8);
+    }
+  }
+  canvas.width = 1; canvas.height = 1;
+  return {width, height, left, bottom, advance: metrics.width, units, mask};
 }

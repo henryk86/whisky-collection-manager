@@ -229,7 +229,7 @@ export function bindEvents(
     ...createAnalyticsActions({navigate, state, render}),
     ...importActions,
     ...warehouseActions,
-    ...createTastingActions({tastingsView, warehouseView, state, navigate, confirmInModal, action}),
+    ...createTastingActions({tastingsView, warehouseView, state, navigate, confirmInModal, action, modal}),
     ...photoActions,
     /**
      * Opens the dedicated capture page.

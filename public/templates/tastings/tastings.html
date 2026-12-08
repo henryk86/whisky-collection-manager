@@ -460,7 +460,7 @@
 <div class="tasting-panel-heading">
   <div>{{content:headingTitle}}<p class="muted">{{text:formatDate}} · {{t:flightPlan.phase.planned}}</p>
   </div>
-  <div class="actions"><button class="btn small" type="button" data-act="tasting-flight-edit">{{t:common.actions.edit}}</button><button class="btn small danger" type="button" data-act="tasting-flight-delete">{{t:common.actions.delete}}</button>
+  <div class="actions">{{content:flightSheetButton}}<button class="btn small" type="button" data-act="tasting-flight-edit">{{t:common.actions.edit}}</button><button class="btn small danger" type="button" data-act="tasting-flight-delete">{{t:common.actions.delete}}</button>
   </div>
 </div>{{content:p}}
 <!-- /wcm-template -->
@@ -551,7 +551,7 @@
 <div class="tasting-panel-heading">
   <div>{{content:headingTitle}}<p class="muted">{{text:formatDate}}</p>
   </div>
-  <div class="actions"><button type="button" class="btn small" data-act="tasting-flight-edit">{{content:editIcon}}<span>{{text:edit}}</span></button>
+  <div class="actions">{{content:flightSheetButton}}<button type="button" class="btn small" data-act="tasting-flight-edit">{{content:editIcon}}<span>{{text:edit}}</span></button>
     {{content:tastingFlightDeleteButton}}</div>
 </div>
                     {{content:tastingFlightComment}}

@@ -948,6 +948,7 @@ test(
       await page.locator('#modal-root [data-act="tasting-flight-create-confirm"]').click();
       await page.locator('.tasting-flight-page').waitFor();
       assert.match(await page.locator('.tasting-flight-summary').innerText(), /Islay comparison/);
+      assert.equal(await page.locator('[data-act="tasting-flight-sheet"]').isDisabled(), true);
       await page.locator('[data-act="tasting-flight-toggle-add"]').click();
       await page.locator('[data-flight-tasting-option]').selectOption(first.id);
       await page.locator('[data-act="tasting-flight-attach"]').click();
@@ -980,6 +981,19 @@ test(
       const after = (await requestJson(base, '/api/collection')).data;
       assert.deepEqual(after.tastingFlights[0].tastingIds, [before.externalTastings[0].id, first.id]);
       assert.equal(after.externalTastings[0].title, 'Second glass');
+      const sheet = page.locator('[data-act="tasting-flight-sheet"]');
+      assert.equal(await sheet.isEnabled(), true);
+      const [download] = await Promise.all([page.waitForEvent('download'), sheet.click()]);
+      assert.match(download.suggestedFilename(), /^Tasting-Flight-.*\.pdf$/);
+      const pdf = fs.readFileSync(await download.path()).toString('latin1');
+      assert.match(pdf, /^%PDF-/);
+      assert.match(pdf, /\/MediaBox \[0 0 841\.89 595\.28\]/);
+      const printedText = Array.from(pdf.matchAll(/<([0-9a-f]+)> Tj/g), match => Buffer.from(match[1], 'hex').toString('latin1')).join(' ');
+      assert.ok(printedText.includes('Islay bottling'));
+      assert.ok(printedText.includes('A whisky outside the collection'));
+      assert.ok(printedText.indexOf('A whisky outside the collection') < printedText.indexOf('Islay bottling'));
+      assert.ok(!printedText.includes('Peat gets stronger near the end'));
+      assert.ok(!printedText.includes('Second glass'));
       // The drag grip reorders notes without opening their detail view. The
       // glass/score columns must remain aligned for differing score lengths.
       const ratingCoordinates =

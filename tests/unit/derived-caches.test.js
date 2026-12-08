@@ -48,29 +48,31 @@ test('build blobs preserve immutable bytes independently of live source and prun
   assert.equal(fs.existsSync(asset.file), false);
 });
 
-test('the PDF logo is a typed immutable build asset and changes the build identity', t => {
+test('PDF branding assets are immutable and their changes affect the build identity', t => {
   const root = temporary(t);
   const web = path.join(root, 'public'), shared = path.join(root, 'shared'), dir = path.join(root, 'cache');
   fs.mkdirSync(web); fs.mkdirSync(shared);
   fs.mkdirSync(path.join(web, 'assets'));
   fs.writeFileSync(path.join(web, 'index.html'), '<script type="module" src="/app.js"></script>');
-  const logo = path.join(web, 'assets', 'logo.svg');
   const original = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0H1"/></svg>';
   const changed = original.replace('H1', 'H2');
-  fs.writeFileSync(logo, original);
-  fs.writeFileSync(path.join(web, 'assets', 'other.svg'), original);
+  const names = ['logo.svg', 'app-icon.svg'];
+  for (const name of [...names, 'other.svg']) fs.writeFileSync(path.join(web, 'assets', name), original);
   const create = () => createBuildAssets(web, shared, new Set(), {}, () => true, dir);
-  const build = create();
-  const asset = build.assets.get('public/assets/logo.svg');
-  assert.ok(asset, 'The versioned PDF logo must be included in the build');
-  assert.equal(asset.type, 'image/svg+xml');
-  assert.equal(fs.readFileSync(asset.file, 'utf8'), original);
+  let build = create();
   assert.equal(build.assets.has('public/assets/other.svg'), false);
-  fs.writeFileSync(logo, changed);
-  assert.equal(fs.readFileSync(asset.file, 'utf8'), original);
-  const next = create();
-  assert.notEqual(next.prefix, build.prefix);
-  assert.equal(fs.readFileSync(next.assets.get('public/assets/logo.svg').file, 'utf8'), changed);
+  for (const name of names) {
+    const asset = build.assets.get(`public/assets/${name}`);
+    assert.ok(asset, `The versioned PDF branding asset ${name} must be included in the build`);
+    assert.equal(asset.type, 'image/svg+xml');
+    assert.equal(fs.readFileSync(asset.file, 'utf8'), original);
+    fs.writeFileSync(path.join(web, 'assets', name), changed);
+    assert.equal(fs.readFileSync(asset.file, 'utf8'), original);
+    const next = create();
+    assert.notEqual(next.prefix, build.prefix);
+    assert.equal(fs.readFileSync(next.assets.get(`public/assets/${name}`).file, 'utf8'), changed);
+    build = next;
+  }
 });
 
 test('persistent source identities survive restart, retain foreground entries and reject invalid references', async t => {

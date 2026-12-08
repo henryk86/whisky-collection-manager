@@ -55,6 +55,9 @@ test(
     assert.match(await domText(html), /Islay comparison/);
     assert.ok((await domElements(html, '[data-act="tasting-flight-new"]')).length > 0);
     state.page = 'tasting-flight'; state.selected = 'flight-1'; view.flight();
+    const [exportButton] = await domElements(html, '[data-act="tasting-flight-sheet"]');
+    assert.equal(exportButton.disabled, false);
+    assert.equal(exportButton.attributes['data-flight-id'], 'flight-1');
     assert.equal((await domElements(html, '[data-act="tasting-flight-new-owned"]')).length, 0);
     // The add panel is optional, hidden until clicking the add button.
     assert.ok((await domElements(html, '[data-act="tasting-flight-toggle-add"]')).length > 0);
@@ -72,3 +75,19 @@ test(
     assert.equal(flightEntries(collection, collection.tastingFlights[0])[0].record.id, 'note-1');
   }
 );
+
+test('tasting sheet export dialog offers optional blank note pages with five supported densities', async () => {
+  const {flightSheetDialog} = await import('../../public/js/features/tasting-flight/notes-dialog.js');
+  const content = flightSheetDialog('flight-1', 6);
+  const choices = await domElements(content, 'input[name="flight-sheet-density"]');
+  assert.deepEqual(choices.map(choice => choice.value), ['1', '2', '3', '4', '6']);
+  assert.deepEqual(choices.filter(choice => choice.checked).map(choice => choice.value), ['2']);
+  const [include] = await domElements(content, 'input[name="flight-sheet-notes"]');
+  assert.ok(include.checked && !include.disabled);
+  const [glass] = await domElements(content, 'input[type="checkbox"]:disabled');
+  assert.ok(glass.checked);
+  const [summary] = await domElements(content, '[data-flight-sheet-summary]');
+  assert.match(summary.text, /^4\b/);
+  const [download] = await domElements(content, '[data-act="tasting-flight-sheet-export"]');
+  assert.equal(download.attributes['data-flight-id'], 'flight-1');
+});

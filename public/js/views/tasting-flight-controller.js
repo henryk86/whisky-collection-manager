@@ -6,6 +6,7 @@ import {actionButton} from '../ui/buttons.js';
 import {checkboxInput} from '../ui/fields.js';
 import {helpIconButton, sectionHeader, headingTitle} from '../ui/headers.js';
 import {t} from '../i18n/index.js';
+import {flightSheetSubjects} from '../features/tasting-flight/model.js';
 
 import {formatDate, displayImageUrl} from '../ui/format.js';
 import {request, editCondition} from '../api.js';
@@ -581,6 +582,21 @@ export function createTastingFlightController({state, selectors, shell, navigate
   const flightEntryLabel = item => `${item.bottling.fullName ?? item.bottling.name}${item.record.title ? ` · ${item.record.title}` : ''} · ${formatDate(item.record.tastedOn || '')}`;
 
   /**
+   * Renders the print download action for the saved flight, including the
+   * disabled state for empty, oversized or incomplete membership.
+   * @param {import('../../../shared/types.js').TastingFlight} current Selected flight.
+   * @return {!import('../ui/render-plan.js').RenderPlan} Standard export action.
+   */
+  function flightSheetButton(current) {
+    const enabled = Boolean(flightSheetSubjects(state.collection, current));
+    return actionButton({
+      label: t('tastingFlights.sheetDownload'), action: 'tasting-flight-sheet', size: 'small',
+      data: {'flight-id': current.id}, disabled: !enabled,
+      title: enabled ? '' : t('tastingFlights.sheetUnavailable'),
+    });
+  }
+
+  /**
    * Selects and transforms the flight records.
    */
   function flight() {
@@ -614,6 +630,7 @@ export function createTastingFlightController({state, selectors, shell, navigate
         ) :
           renderTemplate('tastingPanelHeading', {
             headingTitle: headingTitle({title: current.name, }),
+            flightSheetButton: flightSheetButton(current),
             formatDate: formatDate(current.date),
             p: current.notes ? renderTemplate('flightP', {notes: current.notes, }) : '',
           }),
@@ -676,6 +693,7 @@ export function createTastingFlightController({state, selectors, shell, navigate
       }) :
         renderTemplate('tastingPanelHeading2', {
           headingTitle: headingTitle({title: current.name, }),
+          flightSheetButton: flightSheetButton(current),
           formatDate: formatDate(current.date),
           editIcon: editIcon,
           edit: t('common.actions.edit'),
