@@ -1,11 +1,6 @@
+import {createActionLoader, registerDeferredActionGroups} from './events/action-loader.js';
 import {createCollectionActions} from './events/collection-actions.js';
 import {createTagActions} from './events/tag-actions.js';
-import {createBackupActions} from './events/backup-actions.js';
-import {createAnalyticsActions} from './events/analytics-actions.js';
-import {createImportActions} from './events/import-actions.js';
-import {createWarehouseActions} from './events/warehouse-actions.js';
-import {createTastingActions} from './events/tasting-actions.js';
-import {createPhotoEditorActions} from './events/photo-editor-actions.js';
 import {query, queryAll} from './ui/dom.js';
 import {destructiveFooter} from './ui/modal-layout.js';
 import {chooseLanguage, t} from './i18n/index.js';
@@ -195,16 +190,10 @@ export function bindEvents(
     }
   }
 
-  // Declare group requirements together with the actual handler maps. A new
-  // action in a feature group inherits its dependencies without a second list.
-  const importActions = createImportActions({externalImport, editors});
-  const warehouseActions = createWarehouseActions({warehouseView, state, navigate, render});
-  const photoActions = createPhotoEditorActions({photoEditor});
-  const backupActions = createBackupActions({backup});
-  actionLoader?.declare(importActions, {features: ['externalImport'], resources: ['collection']});
-  actionLoader?.declare(warehouseActions, {features: ['warehouse'], resources: ['warehouse']});
-  actionLoader?.declare(photoActions, {features: ['photoEditor'], resources: ['collection']});
-  actionLoader?.declare(backupActions, {features: ['backup']});
+  // Keep cold routes independent of action-only implementations. Standalone
+  // event bindings still resolve the same handlers without feature preparation.
+  const loader = actionLoader || createActionLoader({state, controllers: {}, ensureResources: null});
+  registerDeferredActionGroups(loader, {backup, navigate, state, render, externalImport, editors, warehouseView, tastingsView, confirmInModal, action, modal, photoEditor}, Boolean(actionLoader));
   actionLoader?.require(['new', 'new-bottling-direct', 'edit-bottling', 'edit-bottle', 'add-bottle'], {features: ['editors'], resources: ['collection']});
   actionLoader?.require(['collection-flight-plan'], {features: ['tastings'], resources: ['collection']});
   actionLoader?.require(['flight-plan-location'], {features: ['warehouse'], resources: ['warehouse']});
@@ -225,12 +214,6 @@ export function bindEvents(
   const handlers = {
     ...createCollectionActions({home, tastingsView}),
     ...createTagActions({state, modal, action}),
-    ...backupActions,
-    ...createAnalyticsActions({navigate, state, render}),
-    ...importActions,
-    ...warehouseActions,
-    ...createTastingActions({tastingsView, warehouseView, state, navigate, confirmInModal, action, modal}),
-    ...photoActions,
     /**
      * Opens the dedicated capture page.
      * @return {void|Promise<void>} Action completion.
@@ -701,16 +684,16 @@ export function bindEvents(
     }
     try {
       if (button.dataset.act.startsWith('auth-')) {await auth.handleAction(button); return;}
-      if (actionLoader) {
-        if (preparing.has(button)) return;
-        const page = state.page, selected = state.selected, session = state.auth, modal = state.modal, sessionEpoch = sessionRevision();
-        preparing.add(button);
-        try {await actionLoader.prepare(button.dataset.act);}
-        finally {preparing.delete(button);}
-        if (!button.isConnected || state.page !== page || state.selected !== selected || state.auth !== session || sessionRevision() !== sessionEpoch || state.modal !== modal) return;
-      }
+      if (preparing.has(button)) return;
+      const name = button.dataset.act;
+      const page = state.page, selected = state.selected, session = state.auth, modal = state.modal, sessionEpoch = sessionRevision();
+      preparing.add(button);
+      let deferredHandler;
+      try {deferredHandler = await loader.prepare(name);}
+      finally {preparing.delete(button);}
+      if (actionLoader && (!button.isConnected || state.page !== page || state.selected !== selected || state.auth !== session || sessionRevision() !== sessionEpoch || state.modal !== modal || button.dataset.act !== name)) return;
       if (button.closest('#site-drawer .site-nav')) setMenu(false);
-      await handlers[button.dataset.act]?.(button);
+      await (deferredHandler || handlers[name])?.(button);
     }
     catch (error) {
       reportLoadFailure(error);

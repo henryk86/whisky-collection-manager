@@ -156,7 +156,9 @@ Persönliche Darstellungspräferenzen (Sammlungsmodus, Kachel-/Tabellenansicht, 
 | `js/navigation/route-loader.js` | Seitenwechsel: bisherige Ansicht inert bis synchrone Montage des vorbereiteten Ziels |
 | `js/resources/manager.js` | Vollständige Ressourcen/Projektionen mit getrennten Publikationsrevisionen; gleiche GETs zusammenführen |
 | `js/resources/definitions.js` | Routen-Datenanforderungen |
-| `js/events/action-loader.js` | Abhängigkeiten anhand der Handlergruppen |
+| `js/events/action-loader.js` | Explizite Aktionsgruppen; Implementierung und Ressourcen erst bei Benutzung laden |
+
+Die Mehrfachauswahl wird erst mit der Sammlungsansicht geladen. Die Aktionsmodule für Backup, Analyse, Import, Lager, Verkostungen und Fotoeditor werden erst bei einer zugeordneten Aktion geladen und wiederverwendet. Die exakte Registrierung wird mit den tatsächlich geladenen Handlern abgeglichen; nach asynchroner Vorbereitung prüft der Dispatcher weiterhin Route, Sitzung und Modal vor dem Ausführen der Aktion.
 
 Mutationen/Sitzungswechsel brechen Cache-GETs ab; verspätete Antworten auch bei unwirksamem Abbruch verwerfen. Sitzungswechsel verwerfen private Snapshots und ausstehende Deltas. Anmeldung/Passwortansicht suspendiert Ressourcen-/Render-Lebenszyklus bis expliziter Rückkehr, auch ohne Tokenwechsel. Routen-/Sitzungswechsel verhindern verspätete Publikation. Abfüllungsdirektaufruf: eigene Detailressource, separate Lagerorte; fehlgeschlagene Lagerabfrage ist keine fehlende Zuordnung.
 

@@ -33,6 +33,7 @@ test('browser: direct detail renders before storage and without full collection 
       assert.ok(!requests.some(path => path.endsWith('/features/photo-editor/controller.js')));
       assert.ok(!requests.some(path => /\/js\/(?:ui\/photo-(?:viewer|zoom)|features\/file-preview)\.js$/.test(path)), 'preview controllers must not load before an open action');
       assertNoInsuranceResources(requests);
+      assertNoActionOnlyResources(requests);
       assertBudget(requests, 85, 22, message => t.diagnostic(message));
       await page.getByText('Lagerdaten werden geladen.').waitFor();
       release();
@@ -56,6 +57,12 @@ function observeRequests(page) {
 
 function assertNoInsuranceResources(requests) {
   assert.ok(!requests.some(path => ['/js/views/insurance-export-controls.js', '/shared/insurance-inventory.js', '/templates/analytics/insurance.html'].includes(path)), 'Insurance report resources must not load on unrelated routes');
+}
+
+// These implementations belong to user actions, not the initial page render.
+function assertNoActionOnlyResources(requests, collection = false) {
+  assert.ok(!requests.some(path => /\/js\/events\/(?:backup|analytics|import|warehouse|tasting|photo-editor)-actions\.js$/.test(path)), 'Action-only modules must not be fetched before an action');
+  if (!collection) assert.ok(!requests.includes('/js/ui/collection-picker.js'), 'Collection picker must not be fetched on unrelated routes');
 }
 
 function assertBudget(requests, maxModules, maxTemplates, report = () => {}) {
@@ -97,6 +104,7 @@ for (const entry of routes) {
       const data = requests.filter(path => path.startsWith('/api/') && !['/api/auth/session', '/api/version'].includes(path));
       assert.deepEqual(data.sort(), [...entry.expected].sort());
       if (!['?view=settings', '?view=analysis'].includes(entry.query)) assertNoInsuranceResources(requests);
+      assertNoActionOnlyResources(requests, !entry.query);
       assertBudget(requests, entry.modules, entry.templates, message => t.diagnostic(message));
       await assertPayloadBudget(payloads, entry.bytes, cpu, t);
       if (!domOnly) {
@@ -145,6 +153,7 @@ for (const phase of ['recorded', 'planned', 'inProgress']) {
       await page.locator('.tasting-flight-page').waitFor();
       const data = requests.filter(path => path.startsWith('/api/') && !['/api/auth/session', '/api/version'].includes(path));
       assert.deepEqual(data.sort(), hasPlan ? ['/api/collection', '/api/warehouse'] : ['/api/collection']);
+      assertNoActionOnlyResources(requests);
       if (hasPlan) assert.equal(await page.locator('[data-act="flight-plan-location"]').innerText(), 'Flight room / Flight rack / Flight shelf');
     });
   });
@@ -173,12 +182,44 @@ for (const size of [10, 100, 600, 3000]) {
       assert.equal(await page.locator('.bottle-entry').count(), 1);
       assert.deepEqual(requests.filter(path => path.startsWith('/api/') && !['/api/auth/session', '/api/version'].includes(path)).sort(), ['/api/bottlings/perf-1', '/api/bottlings/perf-1/storage']);
       assertNoInsuranceResources(requests);
+      assertNoActionOnlyResources(requests);
       assertBudget(requests, 85, 22, message => t.diagnostic(message));
       const totals = await assertPayloadBudget(payloads, detailBytes, cpu, t);
       assert.ok(totals.api <= 4000, `Detail API bytes with ${size} bottles: ${totals.api}`);
     });
   });
 }
+
+test('browser: action modules load once on demand and collection pickers initialize on navigation', async () => {
+  await session(async ({page, open}) => {
+    const requests = observeRequests(page);
+    await open({query: '?view=analysis'});
+    await page.locator('.analytics-page').waitFor();
+    assertNoActionOnlyResources(requests);
+    const reset = page.locator('[data-act="analytics-reset"]').first();
+    const status = page.locator('[data-analytics-filter="status"]');
+    const actionModule = '/js/events/analytics-actions.js';
+    await status.selectOption('closed');
+    await reset.click();
+    await page.waitForFunction(() => document.querySelector('[data-analytics-filter="status"]').value === 'all');
+    assert.equal(requests.filter(path => path === actionModule).length, 1);
+    await status.selectOption('open');
+    await reset.click();
+    await page.waitForFunction(() => document.querySelector('[data-analytics-filter="status"]').value === 'all');
+    assert.equal(requests.filter(path => path === actionModule).length, 1);
+    await page.locator('header [data-act="toggle-menu"]').click();
+    await page.locator('#site-drawer [data-act="goto-home"]').click();
+    await page.locator('.collection-heading').waitFor();
+    assert.equal(requests.filter(path => path === '/js/ui/collection-picker.js').length, 1);
+    await page.locator('[data-act="toggle-collection-filters"]').click();
+    const picker = page.locator('[data-overview-dropdown="distilleries"]');
+    await picker.locator('summary').click();
+    await page.waitForFunction(() => document.querySelector('[data-overview-dropdown="distilleries"] [data-collection-picker-menu]').style.getPropertyValue('--collection-picker-max-height'));
+    assert.equal(await picker.getAttribute('open'), '');
+    await page.locator('#search').click();
+    assert.equal(await picker.getAttribute('open'), null);
+  });
+});
 
 test('browser: immutable build resources are reused on warm navigation and reload', {skip: domOnly && 'Requires native HTTP cache'}, async t => {
   await session(async ({page, base, dir, open}) => {

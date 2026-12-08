@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {clearResourceCache, requestCachedJson, request, resourceRevision, resourceDomainRevision} from '../../public/js/api.js';
 import {createResourceManager} from '../../public/js/resources/manager.js';
-import {createActionLoader} from '../../public/js/events/action-loader.js';
+import {createActionLoader, registerDeferredActionGroups} from '../../public/js/events/action-loader.js';
 import {isOutdatedBuild} from '../../public/js/ui/resource-url.js';
 import {serverSnapshotCurrent} from '../../public/js/resources/server-revisions.js';
 
@@ -96,6 +96,59 @@ test('action dependencies follow handler declarations rather than their name pre
   assert.deepEqual(calls, []);
   await loader.prepare('renamed-action');
   assert.deepEqual(calls, ['feature', 'warehouse']);
+});
+
+test('deferred action groups load only on exact dispatch and share one retained implementation', async () => {
+  const calls = [];
+  let release;
+  const pending = new Promise(resolve => {release = resolve;});
+  const loader = createActionLoader({state: {}, controllers: {feature: {load: async () => {calls.push('feature');}}}, ensureResources: async kinds => {calls.push(...kinds);}});
+  const first = () => 'first';
+
+  const second = () => 'second';
+  loader.defer(['first-action', 'second-action'], async () => {
+    calls.push('factory');
+    await pending;
+    return {'first-action': first, 'second-action': second};
+  });
+  loader.require(['second-action'], {features: ['feature'], resources: ['warehouse']});
+  assert.equal(await loader.prepare('first-unregistered'), undefined);
+  assert.deepEqual(calls, []);
+  const a = loader.prepare('first-action');
+  const b = loader.prepare('second-action');
+  await Promise.resolve();
+  assert.deepEqual(calls.sort(), ['factory', 'feature', 'warehouse']);
+  release();
+  assert.equal(await a, first);
+  assert.equal(await b, second);
+  assert.equal(await loader.prepare('first-action'), first);
+  assert.equal(calls.filter(call => call === 'factory').length, 1);
+});
+
+test('deferred groups reject mismatched handlers and retry failed initialization', async () => {
+  let attempts = 0;
+  const loader = createActionLoader({state: {}, controllers: {}, ensureResources: async () => {}});
+  loader.defer(['action'], async () => ++attempts === 1 ? {unregistered: () => {}} : {action: () => 42});
+  assert.throws(() => loader.defer(['action'], async () => ({})), /Duplicate deferred action/);
+  await assert.rejects(loader.prepare('action'), /does not match its registration/);
+  assert.equal((await loader.prepare('action'))(), 42);
+  assert.equal(attempts, 2);
+});
+
+test('all six deferred feature action registrations match their real handler maps', async () => {
+  const groups = [];
+  registerDeferredActionGroups({defer: (names, factory, spec) => groups.push({names, factory, spec})}, {});
+  assert.equal(groups.length, 6);
+  const registered = new Set();
+  for (const {names, factory} of groups) {
+    const handlers = await factory();
+    assert.deepEqual([...names].sort(), Object.keys(handlers).sort());
+    for (const name of names) {
+      assert.equal(registered.has(name), false, name);
+      assert.equal(typeof handlers[name], 'function');
+      registered.add(name);
+    }
+  }
 });
 
 test('replaced builds are identified only by a confirmed different build namespace', async () => {

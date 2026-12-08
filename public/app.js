@@ -15,7 +15,6 @@ import {createShell} from './js/ui/shell.js';
 import {toast, reportLoadFailure} from './js/ui/notifications.js';
 import {runAction} from './js/ui/action-result.js';
 import {bindEvents} from './js/events.js';
-import {bindCollectionPickers} from './js/ui/collection-picker.js';
 import {createAuthController} from './js/features/auth/controller.js';
 import {loadTemplates} from './js/ui/templates.js';
 import {lazyController} from './js/ui/lazy-controller.js';
@@ -27,7 +26,6 @@ const renderTemplate = await loadTemplates('app.html');
 await initializeLanguage();
 const root = document.querySelector('#app');
 installPhotoLoading(root);
-bindCollectionPickers(root);
 // Distinguish the subtle pointer field focus from the stronger keyboard focus
 // without changing native focus or selection.
 document.addEventListener('pointerdown', () => {
@@ -95,12 +93,19 @@ const auth = createAuthController({root, state, render, refresh,
   applyTheme: theme.applyTheme, ...modal});
 
 const quickCapture = lazyController(async () => (await import('./js/features/quick-capture.js')).createQuickCaptureView({...viewOptions, modal, captureHeader}));
-const home = lazyController(async () => (await import('./js/views/home.js')).createHomeView({...viewOptions,
-  /**
-   * Loads the warehouse resource for the optional collection table column.
-   * @return {Promise<void>} Completion of resource loading.
-   */
-  ensureWarehouse: () => resources.ensureFullResources(['warehouse'])}));
+const home = lazyController(async () => {
+  const [{createHomeView}, {bindCollectionPickers}] = await Promise.all([
+    import('./js/views/home.js'), import('./js/ui/collection-picker.js'),
+  ]);
+  const view = createHomeView({...viewOptions,
+    /**
+     * Loads the warehouse resource for the optional collection table column.
+     * @return {Promise<void>} Completion of resource loading.
+     */
+    ensureWarehouse: () => resources.ensureFullResources(['warehouse'])});
+  bindCollectionPickers(root);
+  return view;
+});
 const detail = lazyController(async () => (await import('./js/views/detail.js')).createDetailView({...viewOptions, action}));
 const tastings = lazyController(async () => (await import('./js/views/tastings.js')).createTastingsView({...viewOptions, root}));
 const settingsView = lazyController(async () => {

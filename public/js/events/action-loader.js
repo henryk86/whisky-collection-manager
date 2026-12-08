@@ -1,3 +1,5 @@
+import {lazyController} from '../ui/lazy-controller.js';
+
 /**
  * Resolves requirements declared alongside delegated event handlers. No action
  * prefix or naming convention implies a resource or module dependency.
@@ -7,6 +9,8 @@
 export function createActionLoader({state, controllers, ensureResources}) {
   /** @type {Map<string, {features?: string[], resources?: string[], when?: (state: Object) => boolean}>} */
   const requirements = new Map();
+  /** @type {Map<string, ReturnType<typeof lazyController>>} */
+  const deferred = new Map();
 
   /**
    * Registers dependencies for exact action names.
@@ -32,17 +36,103 @@ export function createActionLoader({state, controllers, ensureResources}) {
   }
 
   /**
-   * Loads the exact dependencies of an action before its handler runs.
+   * Registers an exact lazy action group without fetching its implementation.
+   * The loaded handler map must agree with the registration before any action runs.
+   * @param {string[]} names All actions owned by the group.
+   * @param {() => Promise<Object>} factory Module import and handler construction.
+   * @param {{features?: string[], resources?: string[]}=} spec Shared dependencies.
+   */
+  function defer(names, factory, spec) {
+    if (new Set(names).size !== names.length || names.some(name => deferred.has(name))) throw new Error('Duplicate deferred action registration');
+    if (spec) require(names, spec);
+    const group = lazyController(async () => {
+      const handlers = await factory();
+      if (Object.keys(handlers).length !== names.length || names.some(name => !Object.hasOwn(handlers, name) || typeof handlers[name] !== 'function')) {
+        throw new Error('Deferred action group does not match its registration');
+      }
+      return handlers;
+    });
+    for (const name of names) deferred.set(name, group);
+  }
+
+  /**
+   * Loads the exact dependencies and deferred implementation before dispatch.
    * @param {string} name Delegated action name.
-   * @return {Promise<void>} Completion of module and resource preparation.
+   * @return {Promise<Function|undefined>} Deferred handler, or undefined for an eager or unregistered action.
    */
   async function prepare(name) {
     const spec = requirements.get(name);
-    if (!spec || (spec.when && !spec.when(state))) return;
-    await Promise.all([
-      ...(spec.features || []).map(feature => controllers[feature].load()),
-      ...(spec.resources?.length ? [ensureResources(spec.resources)] : []),
+    const group = deferred.get(name);
+    const dependencies = spec && (!spec.when || spec.when(state)) ? spec : {};
+    const [handlers] = await Promise.all([
+      group?.load(),
+      ...(dependencies.features || []).map(feature => controllers[feature].load()),
+      ...(dependencies.resources?.length ? [ensureResources(dependencies.resources)] : []),
     ]);
+    return handlers?.[name];
   }
-  return {require, declare, prepare};
+  return {require, declare, defer, prepare};
+}
+
+/**
+ * Registers feature action implementations that are not needed to render a page.
+ * Names are explicit (including cross-feature actions); a group is fetched only
+ * when one of its controls is used. Each factory retains its original state.
+ * @param {ReturnType<typeof createActionLoader>} loader Delegated action loader.
+ * @param {!Object} options Feature dependencies supplied by the event composition root.
+ * @param {boolean=} prepareDependencies False only for standalone event bindings without feature loaders.
+ */
+export function registerDeferredActionGroups(loader, options, prepareDependencies = true) {
+  const {backup, navigate, state, render, externalImport, editors, warehouseView, tastingsView, confirmInModal, action, modal, photoEditor} = options;
+  loader.defer([
+    'backup-refresh', 'backup-manual-download', 'backup-lock', 'backup-new',
+    'backup-edit', 'backup-run', 'backup-test', 'backup-check',
+    'backup-snapshots', 'backup-restore', 'backup-prepare', 'backup-download-prepared',
+    'backup-download', 'backup-delete', 'backup-confirm-delete',
+  ], async () => (await import('./backup-actions.js')).createBackupActions({backup}), prepareDependencies ? {features: ['backup']} : {});
+  loader.defer([
+    'analytics-section', 'insurance-samples', 'insurance-missing', 'insurance-export',
+    'analytics-reset', 'analytics-distillery', 'analytics-drill-filter',
+  ], async () => (await import('./analytics-actions.js')).createAnalyticsActions({navigate, state, render}));
+  loader.defer([
+    'import-apply', 'import-continue', 'import-existing-bottle', 'import-existing-photo',
+    'import-existing-edit',
+  ], async () => (await import('./import-actions.js')).createImportActions({externalImport, editors}), prepareDependencies ? {features: ['externalImport'], resources: ['collection']} : {});
+  loader.defer([
+    'warehouse-section', 'warehouse-plan-mode', 'warehouse-camera', 'warehouse-visibility-toggle',
+    'warehouse-show-all', 'warehouse-find', 'warehouse-find-location', 'warehouse-return-find',
+    'warehouse-find-clear', 'warehouse-find-prev', 'warehouse-find-next', 'warehouse-open-shelves',
+    'warehouse-room-new', 'warehouse-rooms-transfer', 'warehouse-room-edit', 'warehouse-room-delete',
+    'warehouse-select-room', 'warehouse-furniture-new', 'warehouse-furniture-manage', 'warehouse-furniture-bulk',
+    'warehouse-toggle-furniture', 'warehouse-bulk-select-all', 'warehouse-bulk-clear', 'warehouse-bulk-edit',
+    'warehouse-bulk-delete', 'warehouse-furniture-edit', 'warehouse-furniture-copy', 'warehouse-furniture-delete',
+    'warehouse-select-furniture', 'warehouse-shelf-new', 'warehouse-shelf-view', 'warehouse-shelf-up',
+    'warehouse-shelf-down', 'warehouse-shelf-edit', 'warehouse-shelf-switch', 'warehouse-photo-move',
+    'warehouse-photo-delete', 'warehouse-photo-open', 'warehouse-shelf-copy', 'warehouse-shelf-delete',
+    'warehouse-assign', 'warehouse-bottles-assign-selected', 'warehouse-bottles-select-clear', 'warehouse-bottles-select-all',
+    'warehouse-bottle-preview', 'warehouse-bottle-select', 'warehouse-bottles-preview-selected', 'warehouse-unassigned-prev',
+    'warehouse-unassigned-next', 'warehouse-focus', 'warehouse-confirm-delete', 'warehouse-confirm-delete-unassign',
+  ], async () => (await import('./warehouse-actions.js')).createWarehouseActions({warehouseView, state, navigate, render}), prepareDependencies ? {features: ['warehouse'], resources: ['warehouse']} : {});
+  loader.defer([
+    'tasting-flavor-clear', 'tasting-rating', 'tasting-rating-clear', 'tasting-color',
+    'tasting-color-clear', 'tasting-flight-back', 'tasting-back-flight', 'tasting-open-flight',
+    'tasting-flight-open', 'flight-plan-new', 'flight-plan-help', 'flight-plan-cask-reset',
+    'flight-plan-generate', 'flight-plan-create', 'flight-plan-add', 'flight-plan-move',
+    'flight-plan-remove', 'flight-plan-replace', 'flight-plan-start', 'flight-plan-finish',
+    'flight-plan-record', 'flight-plan-open-bottling', 'flight-plan-location', 'tasting-flight-new',
+    'tasting-flight-create-confirm', 'tasting-flight-edit', 'tasting-flight-cancel-edit', 'tasting-flight-save',
+    'tasting-flight-delete', 'tasting-flight-toggle-add', 'tasting-flight-attach', 'tasting-flight-remove-note',
+    'tasting-flight-move', 'tasting-flight-note-open', 'tasting-flight-new-owned', 'tasting-flight-new-external',
+    'tastings-back-home', 'tastings-back-list', 'tastings-open', 'tastings-new',
+    'tastings-start-choice', 'tastings-start-owned', 'tastings-start-external', 'tastings-home-open',
+    'tasting-create', 'tasting-edit-start', 'tasting-edit-done', 'tasting-edit-cancel',
+    'tasting-open-bottling', 'tasting-external-edit', 'tasting-external-cancel', 'tasting-external-save',
+    'tasting-external-assign', 'tasting-external-assign-confirm', 'tasting-delete',
+  ], async () => (await import('./tasting-actions.js')).createTastingActions({tastingsView, warehouseView, state, navigate, confirmInModal, action, modal}));
+  loader.defer([
+    'photo-editor-open', 'photo-editor-tab', 'photo-editor-before', 'photo-editor-auto',
+    'photo-editor-reset', 'photo-editor-reset-group', 'photo-editor-pick-white', 'photo-editor-brush-mode',
+    'photo-editor-brush-undo', 'photo-editor-zoom-in', 'photo-editor-zoom-out', 'photo-editor-zoom-reset',
+    'photo-editor-save', 'photo-editor-cutout', 'photo-editor-toggle-cutout', 'photo-editor-remove-cutout',
+  ], async () => (await import('./photo-editor-actions.js')).createPhotoEditorActions({photoEditor}), prepareDependencies ? {features: ['photoEditor'], resources: ['collection']} : {});
 }
