@@ -983,7 +983,13 @@ test(
       assert.equal(after.externalTastings[0].title, 'Second glass');
       const sheet = page.locator('[data-act="tasting-flight-sheet"]');
       assert.equal(await sheet.isEnabled(), true);
-      const [download] = await Promise.all([page.waitForEvent('download'), sheet.click()]);
+      await sheet.click();
+      const sheetOptions = page.locator('#modal-root [data-flight-sheet-options]');
+      await sheetOptions.waitFor({state: 'visible'});
+      await sheetOptions.locator('[name="flight-sheet-notes"]').uncheck();
+      const [download] = await Promise.all([
+        page.waitForEvent('download'), sheetOptions.locator('[data-act="tasting-flight-sheet-export"]').click(),
+      ]);
       assert.match(download.suggestedFilename(), /^Tasting-Flight-.*\.pdf$/);
       const pdf = fs.readFileSync(await download.path()).toString('latin1');
       assert.match(pdf, /^%PDF-/);
@@ -994,6 +1000,20 @@ test(
       assert.ok(printedText.indexOf('A whisky outside the collection') < printedText.indexOf('Islay bottling'));
       assert.ok(!printedText.includes('Peat gets stronger near the end'));
       assert.ok(!printedText.includes('Second glass'));
+      assert.match(pdf, /\/Type \/Pages \/Count 1\b/);
+      await sheetOptions.waitFor({state: 'hidden'});
+      await sheet.click();
+      await sheetOptions.waitFor({state: 'visible'});
+      assert.equal(await sheetOptions.locator('[name="flight-sheet-notes"]').isChecked(), true);
+      await sheetOptions.locator('[name="flight-sheet-density"][value="1"]').check();
+      const [notesDownload] = await Promise.all([
+        page.waitForEvent('download'), sheetOptions.locator('[data-act="tasting-flight-sheet-export"]').click(),
+      ]);
+      const notesPdf = fs.readFileSync(await notesDownload.path()).toString('latin1');
+      assert.match(notesPdf, /^%PDF-/);
+      assert.match(notesPdf, /\/Type \/Pages \/Count 3\b/);
+      assert.equal((notesPdf.match(/\/MediaBox \[0 0 595\.28 841\.89\]/g) || []).length, 2);
+      await sheetOptions.waitFor({state: 'hidden'});
       // The drag grip reorders notes without opening their detail view. The
       // glass/score columns must remain aligned for differing score lengths.
       const ratingCoordinates =

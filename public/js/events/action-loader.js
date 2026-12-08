@@ -116,7 +116,8 @@ export function registerDeferredActionGroups(loader, options, prepareDependencie
   loader.defer([
     'tasting-flavor-clear', 'tasting-rating', 'tasting-rating-clear', 'tasting-color',
     'tasting-color-clear', 'tasting-flight-back', 'tasting-back-flight', 'tasting-open-flight',
-    'tasting-flight-open', 'flight-plan-new', 'flight-plan-help', 'flight-plan-cask-reset',
+    'tasting-flight-open', 'tasting-flight-sheet', 'tasting-flight-sheet-export',
+    'flight-plan-new', 'flight-plan-help', 'flight-plan-cask-reset',
     'flight-plan-generate', 'flight-plan-create', 'flight-plan-add', 'flight-plan-move',
     'flight-plan-remove', 'flight-plan-replace', 'flight-plan-start', 'flight-plan-finish',
     'flight-plan-record', 'flight-plan-open-bottling', 'flight-plan-location', 'tasting-flight-new',

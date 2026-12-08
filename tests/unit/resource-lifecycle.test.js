@@ -151,6 +151,20 @@ test('all six deferred feature action registrations match their real handler map
   }
 });
 
+test('tasting actions dispatch through the real deferred group including both PDF export handlers', async () => {
+  const navigations = [];
+  const loader = createActionLoader({state: {}, controllers: {}, ensureResources: async () => {}});
+  registerDeferredActionGroups(loader, {navigate: (...args) => navigations.push(args)}, false);
+  const open = await loader.prepare('tasting-flight-open');
+  open({dataset: {flightId: 'flight-1'}});
+  assert.deepEqual(navigations, [['tasting-flight', 'flight-1']]);
+  for (const name of ['tasting-flight-sheet', 'tasting-flight-sheet-export']) {
+    const handler = await loader.prepare(name);
+    assert.equal(typeof handler, 'function', name);
+    assert.equal(await loader.prepare(name), handler, `${name} retains its loaded handler`);
+  }
+});
+
 test('replaced builds are identified only by a confirmed different build namespace', async () => {
   const old = `/build/${'a'.repeat(64)}/`;
   const current = `/build/${'b'.repeat(64)}/`;
