@@ -702,7 +702,7 @@ input:is([type="checkbox"], [type="radio"]):focus-visible {
 .tag-list-outlined .tag-chip {
   background: transparent;
   color: var(--ds-color-text);
-  border-color: var(--ds-color-control-border);
+  border-color: var(--ds-color-border);
   font-weight: 400;
   padding: 2px 7px;
 }

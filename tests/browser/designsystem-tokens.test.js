@@ -51,6 +51,7 @@ test(
               radius: token('--ds-surface-radius'),
               font: token('--ds-font-display'),
               controlBackground: getComputedStyle(control).backgroundColor,
+              controlBorder: getComputedStyle(control).borderTopColor,
               buttonBackground: getComputedStyle(button).backgroundColor,
               panelBackground: panel ? getComputedStyle(panel).backgroundColor : null,
               panelRadius: panel ? getComputedStyle(panel).borderRadius : null,
@@ -70,8 +71,9 @@ test(
           assert.equal(result.spacing, '20px', label);
           assert.equal(result.radius, '0px', label);
           assert.ok(result.font.includes('Georgia'), label);
-          // Form controls share the multi-select and panel surface in both themes.
-          assert.equal(result.controlBackground, result.panelBackground, `${label}: shared control surface`);
+          // Dark fields use a recessed surface and a distinct, readable border.
+          assert.equal(result.controlBackground, theme === 'dark' ? 'rgb(17, 30, 43)' : result.panelBackground, `${label}: control surface`);
+          assert.equal(result.controlBorder, theme === 'dark' ? 'rgb(98, 116, 135)' : result.border, `${label}: control border`);
           assert.equal(result.buttonBackground, theme === 'dark' ? 'rgb(35, 53, 71)' : 'rgb(255, 254, 250)', label);
           assert.equal(result.panelBackground, theme === 'dark' ? 'rgb(24, 37, 50)' : 'rgb(255, 254, 250)', label);
           assert.equal(result.panelRadius, '0px', label);

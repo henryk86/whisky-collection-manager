@@ -1347,8 +1347,8 @@
   width: max-content;
   min-height: 46px;
   padding: 0 12px 0 6px;
-  border: 1px solid var(--line);
-  background: var(--paper);
+  border: 1px solid var(--ds-color-control-border);
+  background: var(--ds-color-control-bg);
   cursor: text;
 }
 

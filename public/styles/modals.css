@@ -254,7 +254,7 @@
   flex: 0 0 auto;
   border: 1px solid var(--ds-color-text-subtle);
   border-radius: 50%;
-  background: var(--ds-color-control-bg);
+  background: var(--ds-color-surface);
 }
 
 .flight-sheet-densities .flight-sheet-density > input[type="radio"]:checked {

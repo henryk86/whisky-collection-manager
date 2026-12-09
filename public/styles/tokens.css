@@ -238,6 +238,8 @@
   --ink: #e6edf4;
   --muted: #abb8c4;
   --line: #334454;
+  --ds-color-control-bg: #111e2b;
+  --ds-color-control-border: #627487;
   --ds-color-link: #dcb981;
   --ds-color-link-hover: #f3d8aa;
   --ds-color-header-bg: var(--navy-deep);
