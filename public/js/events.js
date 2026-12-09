@@ -1,7 +1,7 @@
 import {createActionLoader, registerDeferredActionGroups} from './events/action-loader.js';
 import {createCollectionActions} from './events/collection-actions.js';
 import {createTagActions} from './events/tag-actions.js';
-import {query, queryAll} from './ui/dom.js';
+import {query, queryAll, isOpenNativeSelect} from './ui/dom.js';
 import {destructiveFooter} from './ui/modal-layout.js';
 import {chooseLanguage, t} from './i18n/index.js';
 import {request, sessionRevision, editCondition} from './api.js';
@@ -1012,6 +1012,7 @@ export function bindEvents(
   });
   document.addEventListener('keydown', event => {
     const target = /** @type {Element} */ (event.target);
+    if (event.key === 'Escape' && isOpenNativeSelect(target)) return;
     // Sidebar buttons are native buttons: Tab and Enter/Space work without
     // special handling. ArrowUp/Down and Home/End offer fast navigation.
     if (target.matches?.('.section-nav-desktop .section-nav-item')) {

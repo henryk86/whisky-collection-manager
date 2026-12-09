@@ -2,7 +2,7 @@ import {composeMarkup} from './render-plan.js';
 import {materialize, replaceContent} from './dom-renderer.js';
 import {reconcileChildren} from './dom-reconcile.js';
 import {t} from '../i18n/index.js';
-import {query} from './dom.js';
+import {query, isOpenNativeSelect} from './dom.js';
 import {actionButton} from './buttons.js';
 import {modalFrame, modalFooter} from './modal-layout.js';
 import {loadTemplates} from './templates.js';
@@ -226,6 +226,11 @@ export function createModal({state, onClose, mountContent = replaceContent, edit
    * @param {!KeyboardEvent} event Key event dispatched from the active overlay.
    */
   function trapKeys(event) {
+    if (isOpenNativeSelect(event.target)) {
+      // Do not cancel the native picker's own Escape/Tab handling.
+      if (event.key === 'Escape') event.stopPropagation();
+      return;
+    }
     if (event.key === 'Escape') {
       event.preventDefault(); event.stopPropagation(); void requestDismiss(); return;
     }

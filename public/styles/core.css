@@ -1772,11 +1772,11 @@ tr.clickable:hover {
   gap: 9px;
   height: var(--ds-control-height);
   min-height: var(--ds-control-height);
-  padding: 0 13px;
-  border: 1px solid var(--line);
-  background: var(--paper);
-  color: var(--ink);
-  border-radius: 4px;
+  padding: 0 var(--ds-field-padding-inline);
+  border: 1px solid var(--ds-color-control-border);
+  background: var(--ds-color-control-bg);
+  color: var(--ds-color-control-text);
+  border-radius: var(--ds-control-radius);
   cursor: pointer;
   font-weight: 650;
   list-style: none;
@@ -1792,8 +1792,8 @@ tr.clickable:hover {
 }
 
 .collection-table-columns-chevron {
-  width: 15px;
-  height: 15px;
+  width: var(--ds-select-chevron-size);
+  height: var(--ds-select-chevron-size);
   flex: 0 0 auto;
   transition: transform .16s ease;
 }
@@ -2281,10 +2281,10 @@ tr.clickable:hover {
   font-size: 12px;
 }
 
-.collection-filters .collection-filter-panel :is(input[type="search"],select,button.btn) {
-  height: 36px;
-  min-height: 36px;
-  max-height: 36px;
+.collection-filters .collection-filter-panel :is(input[type="search"],select) {
+  height: var(--ds-control-height);
+  min-height: var(--ds-control-height);
+  max-height: var(--ds-control-height);
   padding-block: 0;
   font-size: 13px;
   font-weight: 400;
@@ -2304,7 +2304,7 @@ tr.clickable:hover {
   max-width: 100%;
 }
 
-.collection-flavor-add > .collection-filter-select {
+.collection-flavor-add > select {
   flex: 1 1 145px;
   min-width: 0;
 }
@@ -2397,12 +2397,6 @@ tr.clickable:hover {
   .collection-results-actions .collection-table-tools,
   .collection-results-actions .collection-display-controls {
     grid-column: 1 / -1;
-  }
-
-  .collection-filters .collection-filter-panel :is(input[type="search"],select,button.btn) {
-    height: 40px;
-    min-height: 40px;
-    max-height: 40px;
   }
 
   .collection-flavor-row {
@@ -2516,13 +2510,13 @@ tr.clickable:hover {
 }
 
 .collection-display-controls #filter-sort {
-  appearance: none;
+  --ds-select-padding-start: 36px;
   width: auto;
   max-width: 100%;
   min-width: 0;
   height: var(--ds-control-height);
   min-height: var(--ds-control-height);
-  padding: 0 32px 0 36px;
+  padding-block: 0;
   line-height: normal;
   font-size: 13px;
   margin: 0;
@@ -2536,20 +2530,12 @@ tr.clickable:hover {
   align-items: center;
 }
 
-.collection-sort-icon,
-.collection-sort-chevron {
+.collection-sort-icon {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
   pointer-events: none;
-}
-
-.collection-sort-icon {
   inset-inline-start: 13px;
-}
-
-.collection-sort-chevron {
-  inset-inline-end: 12px;
 }
 
 @media (max-width:767px) {

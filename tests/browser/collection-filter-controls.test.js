@@ -35,16 +35,19 @@ test('browser: filter fields match the checkbox picker surface and single select
             assert.deepEqual(await read(field), reference, `${theme}/${width}/${panel}: field surface`);
             if (await field.evaluate(element => element.tagName) !== 'SELECT') continue;
             const geometry = await field.evaluate(select => {
-              const box = select.getBoundingClientRect(), css = getComputedStyle(select);
-              const svg = select.parentElement.querySelector('.collection-filter-select-chevron');
-              const icon = svg.getBoundingClientRect();
-              return {appearance: css.appearance, padding: parseFloat(css.paddingInlineEnd), events: getComputedStyle(svg).pointerEvents, icon: {width: icon.width, height: icon.height, inset: box.right - icon.right, center: (icon.top + icon.bottom - box.top - box.bottom) / 2, color: getComputedStyle(svg).color, path: svg.querySelector('path').getAttribute('d'), stroke: svg.getAttribute('stroke-width')}};
+              const css = getComputedStyle(select);
+              const icon = getComputedStyle(select, '::picker-icon');
+              const styled = css.appearance === 'base-select';
+              const size = parseFloat(styled ? icon.width : css.backgroundSize);
+              const inset = parseFloat(css.borderInlineEndWidth) + (styled ? parseFloat(css.paddingInlineEnd) : parseFloat(css.backgroundPositionX.match(/calc\(100% - ([\d.]+)px\)/)?.[1] || css.getPropertyValue('--ds-field-padding-inline')));
+              return {appearance: css.appearance, size, inset, height: select.getBoundingClientRect().height, glyph: styled ? icon.maskImage : css.backgroundImage, color: styled ? icon.backgroundColor : css.color};
             });
-            assert.equal(geometry.appearance, 'none');
-            assert.equal(geometry.events, 'none');
-            assert.ok(geometry.padding >= arrow.inset + arrow.width + 2);
-            for (const key of ['width', 'height', 'inset', 'center']) assert.ok(Math.abs(geometry.icon[key] - arrow[key]) < 0.6, `${theme}/${width}/${panel}: arrow ${key}`);
-            for (const key of ['color', 'path', 'stroke']) assert.equal(geometry.icon[key], arrow[key]);
+            assert.ok(['base-select', 'none'].includes(geometry.appearance));
+            assert.equal(geometry.height, 44);
+            assert.equal(geometry.size, arrow.width);
+            assert.ok(Math.abs(geometry.inset - arrow.inset) < 0.6, `${theme}/${width}/${panel}: arrow inset`);
+            assert.ok(decodeURIComponent(geometry.glyph).includes(arrow.path), 'the single select uses the same SVG path');
+            assert.equal(geometry.color, arrow.color);
           }
           assert.ok(await visible.evaluate(element => element.scrollWidth <= element.clientWidth + 1), `${theme}/${width}/${panel}: no overflow`);
           if (width === 1440 && panel === 'general') await page.locator('.collection-filter-extra').screenshot({path: `test-artifacts/collection-filter-controls-${theme}.png`, animations: 'disabled'});
@@ -53,9 +56,22 @@ test('browser: filter fields match the checkbox picker surface and single select
     }
     await page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="general"]').click();
     await native.focus();
-    await native.press('Home');
-    await native.press('ArrowDown');
-    assert.equal(await native.inputValue(), 'incomplete');
+    if (await native.evaluate(element => getComputedStyle(element).appearance === 'base-select')) {
+      await native.press('Space');
+      assert.equal(await native.evaluate(element => element.matches(':open')), true);
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Enter');
+      assert.equal(await native.inputValue(), 'incomplete');
+      await native.click();
+      assert.equal(await native.evaluate(element => element.matches(':open')), true);
+      await page.keyboard.press('Escape');
+      assert.equal(await native.evaluate(element => element.matches(':open')), false);
+      assert.ok(await native.isVisible(), 'Escape closes only the native menu, not the filter panel');
+    } else {
+      await native.press('Home');
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await native.inputValue(), 'incomplete');
+    }
     await native.selectOption('all');
     await picker.click();
     assert.equal(await picker.evaluate(element => element.parentElement.open), true);
@@ -63,6 +79,56 @@ test('browser: filter fields match the checkbox picker surface and single select
     assert.equal(await picker.evaluate(element => element.parentElement.open), false);
     await page.emulateMedia({forcedColors: 'active'});
     assert.equal(await native.evaluate(element => getComputedStyle(element).appearance), 'auto');
-    assert.equal(await native.evaluate(element => getComputedStyle(element.parentElement.querySelector('svg')).display), 'none');
+    assert.equal(await native.evaluate(element => getComputedStyle(element).backgroundImage), 'none');
+  });
+});
+
+test('browser: long native single selects open without covering the trigger and Escape preserves the modal', async () => {
+  await session(async ({page, open, base}) => {
+    const {bottling} = await seed(base);
+    await open({query: `?bottling=${bottling.id}`});
+    await page.locator('[data-act="edit-bottling"]').click();
+    const form = page.locator('#bottling-form');
+    const select = form.locator('select').first();
+    await select.waitFor();
+    if (await select.evaluate(element => getComputedStyle(element).appearance !== 'base-select')) return;
+    await page.emulateMedia({reducedMotion: 'reduce'});
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({width, height: 600});
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate(value => {document.documentElement.dataset.theme = value;}, theme);
+        for (const top of [32, 260, 524]) {
+          // Stress the production select styles with a long list and three
+          // viewport positions. Never submit the synthetic option values.
+          await select.evaluate((element, top) => {
+            element.replaceChildren(...Array.from({length: 80}, (_, i) => new Option(`Option ${i + 1} - ${'Long title '.repeat(3)}`, String(i))));
+            element.selectedIndex = 0;
+            Object.assign(element.style, {position: 'fixed', top: `${top}px`, left: '12px', width: '240px', maxWidth: 'calc(100vw - 24px)', zIndex: '100'});
+          }, top);
+          await select.click();
+          assert.equal(await select.evaluate(element => element.matches(':open')), true);
+          const layout = await select.evaluate(element => {
+            const trigger = element.getBoundingClientRect();
+            const picker = getComputedStyle(element, '::picker(select)');
+            const first = element.options[0].getBoundingClientRect();
+            const menuTop = first.top - parseFloat(picker.paddingTop) - parseFloat(picker.borderTopWidth);
+            return {triggerTop: trigger.top, triggerBottom: trigger.bottom, triggerWidth: trigger.width, width: parseFloat(picker.width), menuTop, menuBottom: menuTop + parseFloat(picker.height), viewport: innerHeight, arrow: getComputedStyle(element, '::picker-icon').transform, scroll: picker.overflowY};
+          });
+          assert.ok(layout.menuTop >= 7 && layout.menuBottom <= layout.viewport - 7, JSON.stringify(layout));
+          assert.ok(layout.menuBottom <= layout.triggerTop - 4 || layout.menuTop >= layout.triggerBottom + 4, 'the menu must not cover the trigger');
+          assert.equal(layout.width, layout.triggerWidth);
+          assert.equal(layout.arrow, 'matrix(-1, 0, 0, -1, 0, 0)');
+          assert.equal(layout.scroll, 'auto');
+          if (width === 1440 && theme === 'dark') await page.screenshot({path: `test-artifacts/shared-select-${top}-dark.png`});
+          await page.keyboard.press('End');
+          assert.equal(await select.evaluate(element => document.activeElement === element.options[element.options.length - 1]), true);
+          await page.keyboard.press('Escape');
+          assert.ok(await form.isVisible());
+          assert.equal(await select.evaluate(element => element.matches(':open')), false);
+          assert.equal(await select.evaluate(element => getComputedStyle(element, '::picker-icon').transform), 'none');
+          assert.equal(await select.inputValue(), '0', 'Escape does not commit the keyboard highlight');
+        }
+      }
+    }
   });
 });

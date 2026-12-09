@@ -79,7 +79,11 @@ test('contrast and interaction colours keep distinct dark-theme roles', () => {
   const dark = themeVariables(true);
   assert.equal(resolvedValue('--ds-color-link', light), resolvedValue('--ds-color-link-hover', light));
   assert.notEqual(resolvedValue('--ds-color-link', dark), resolvedValue('--ds-color-link-hover', dark));
-  assert.notEqual(resolvedValue('--ds-color-control-bg', dark), resolvedValue('--ds-color-surface', dark));
+  for (const values of [light, dark]) {
+    assert.equal(resolvedValue('--ds-color-control-bg', values), resolvedValue('--ds-color-surface', values));
+    assert.equal(resolvedValue('--ds-color-control-border', values), resolvedValue('--ds-color-border', values));
+    assert.equal(resolvedValue('--ds-color-control-text', values), resolvedValue('--ds-color-text', values));
+  }
   assert.notEqual(resolvedValue('--ds-color-hero-background-2', light),
     resolvedValue('--ds-color-hero-background-3', light));
 });

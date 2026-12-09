@@ -261,6 +261,125 @@ textarea {
   font-size: var(--ds-type-ui-md);
 }
 
+/* Keep one native select and its original form value, events and keyboard
+   semantics. The closed fallback uses the same chevron as the checkbox picker.
+   Only supporting browsers opt into a styled, top-layer native menu. */
+select {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  font-weight: 400;
+}
+
+select:not([multiple], [size]:not([size="1"])) {
+  appearance: none;
+  height: var(--ds-control-height);
+  padding-block: 0;
+  padding-inline-start: var(--ds-select-padding-start);
+  padding-inline-end: calc(2 * var(--ds-field-padding-inline) + var(--ds-select-chevron-size));
+  background-image: var(--ds-select-chevron);
+  background-repeat: no-repeat;
+  background-position: right var(--ds-field-padding-inline) center;
+  background-size: var(--ds-select-chevron-size) var(--ds-select-chevron-size);
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+select:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+@media (forced-colors: none) {
+  @supports (appearance: base-select) and selector(select::picker(select)) and (position-try-order: most-height) and (width: anchor-size(width)) {
+    select:not([multiple], [size]:not([size="1"])) {
+      appearance: base-select;
+      align-items: center;
+      gap: var(--ds-space-3);
+      background-image: none;
+      padding-inline-end: var(--ds-field-padding-inline);
+    }
+
+    select::picker-icon {
+      content: '';
+      flex: 0 0 auto;
+      width: var(--ds-select-chevron-size);
+      height: var(--ds-select-chevron-size);
+      margin-inline-start: auto;
+      background-color: currentColor;
+      mask: var(--ds-select-chevron) center / contain no-repeat;
+      transition: transform .16s ease;
+    }
+
+    select:open::picker-icon {
+      transform: rotate(180deg);
+    }
+
+    select:open:not(:focus) {
+      outline: var(--ds-field-hover-ring);
+      outline-offset: var(--ds-field-hover-offset);
+    }
+
+    select::picker(select) {
+      appearance: base-select;
+      box-sizing: border-box;
+      position-area: block-end span-inline-end;
+      position-try-fallbacks: flip-block;
+      position-try-order: most-height;
+      width: anchor-size(width);
+      min-width: 0;
+      max-width: 100%;
+      max-block-size: min(22rem,calc(100% - 13px));
+      margin: 5px 0 8px;
+      padding: 7px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      overscroll-behavior: contain;
+      background: var(--ds-color-control-bg);
+      color: var(--ds-color-control-text);
+      border: 1px solid var(--ds-color-control-border);
+      border-radius: var(--ds-control-radius);
+      box-shadow: 0 10px 25px var(--ds-color-popup-shadow);
+    }
+
+    select:not([multiple], [size]:not([size="1"])) option {
+      min-height: 32px;
+      padding: 5px 8px;
+      border-radius: 3px;
+      font-size: var(--ds-type-ui-md);
+      line-height: 1.3;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    select:not([multiple], [size]:not([size="1"])) option:checked {
+      background: color-mix(in srgb,var(--ds-color-accent) 15%,var(--ds-color-surface));
+    }
+
+    select:not([multiple], [size]:not([size="1"])) option:hover:not(:disabled) {
+      background: color-mix(in srgb,var(--ds-color-accent) 10%,var(--ds-color-surface));
+    }
+
+    select:not([multiple], [size]:not([size="1"])) option:focus-visible {
+      outline: var(--ds-focus-ring);
+      outline-offset: var(--ds-focus-offset);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  select::picker-icon {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  select:not([multiple], [size]:not([size="1"])) {
+    appearance: auto;
+    background-image: none;
+    padding-inline-end: var(--ds-field-padding-inline);
+  }
+}
+
 textarea {
   resize: vertical;
   min-height: 94px;

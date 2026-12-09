@@ -300,10 +300,11 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
         subtitle: bottling.subtitle || '',
         period: false,
         className: 'detail-page-head',
-        preTitle: renderTemplate('detailHeadingMeta', {
-          cardKicker: originLabel ? renderTemplate('cardKicker', {originLabel: originLabel, }) : '',
-          statusText: statusText,
-        }),
+        preTitle: originLabel || statusText ? renderTemplate('detailHeadingMeta', {
+          cardKicker: originLabel ? renderTemplate('cardKicker', {originLabel: originLabel}) : '',
+          separator: originLabel && statusText ? renderTemplate('detailHeadingSeparator') : '',
+          status: statusText ? renderTemplate('detailHeadingStatus', {statusText}) : '',
+        }) : '',
         copyClass: '',
         actions: headerActions(
           composeMarkup(relatedDistilleries.length ?

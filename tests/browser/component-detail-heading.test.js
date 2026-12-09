@@ -9,9 +9,10 @@ import {createDetailView} from '../../public/js/views/detail.js';
  * @param {*} distilleryIds Distillery ids used by this operation.
  * @param {*} bottler Bottler used by this operation.
  * @param {string=} subtitle Optional release subtitle.
+ * @param {string=} completionStatus Current bottling completion status.
  * @return {import('../../public/js/ui/render-plan.js').RenderContent} Captured detail view plan used to inspect the heading.
  */
-function renderDetail(distilleryIds, bottler, subtitle = '') {
+function renderDetail(distilleryIds, bottler, subtitle = '', completionStatus = 'incomplete') {
   const originalDocument = globalThis.document;
   globalThis.document = {
     /**
@@ -24,7 +25,7 @@ function renderDetail(distilleryIds, bottler, subtitle = '') {
     let html = '';
     const bottling = {
       id: 'b1', name: 'Laphroaig WILLEM 14-year-old',
-      subtitle, distilleryIds, completionStatus: 'incomplete',
+      subtitle, distilleryIds, completionStatus,
       whiskyType: 'single_malt', bottler,
     };
     const detail = createDetailView({
@@ -129,4 +130,14 @@ test('detail subtitle belongs to the same semantic heading and is rendered as pl
   await assertDom(html, '.detail-page-head .intro', {}, true);
   await assertDom(html, '.detail-page-head .heading-period', {}, true);
   assert.equal((await domElements(html, '.detail-page-head h2')).length, 1);
+});
+
+
+test('complete bottling headings omit the status and separator without removing the edit action', async () => {
+  const complete = renderDetail(['distillery-laphroaig'], undefined, '', 'complete');
+  await assertDom(complete, '.detail-heading-meta > .card-kicker', {text: 'Laphroaig'});
+  await assertDom(complete, '.detail-heading-meta > .muted, .detail-heading-separator', {}, true);
+  await assertDom(complete, '[data-act="set-bottling-completion"][data-status="incomplete"]', {});
+  const withoutOrigin = renderDetail([], undefined, '', 'complete');
+  await assertDom(withoutOrigin, '.detail-heading-meta', {}, true);
 });

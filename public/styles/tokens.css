@@ -31,7 +31,7 @@
   --ds-color-on-interactive: var(--ds-color-on-strong);
   --ds-color-header-text: var(--ds-color-on-strong);
   --ds-color-header-border: #ffffff22;
-  /* Common controls; their actual light/dark computed values are retained. */
+  /* Common controls share the multi-select surface, border and text. */
   --ds-color-button-bg: var(--paper);
   --ds-color-button-border: #d7d6d0;
   --ds-color-button-text: var(--navy);
@@ -42,8 +42,8 @@
   --ds-color-button-danger-text: #9d4338;
   --ds-color-button-danger-border: #cfb9af;
   --ds-color-control-bg: var(--ds-color-surface);
-  --ds-color-control-border: #d8d8d2;
-  --ds-color-control-text: var(--ink);
+  --ds-color-control-border: var(--ds-color-border);
+  --ds-color-control-text: var(--ds-color-text);
   --ds-color-focus: var(--ds-color-accent);
   --ds-focus-ring: 2px var(--ds-focus-style, solid) var(--ds-color-focus);
   --ds-focus-offset: -2px;
@@ -192,6 +192,9 @@
   --ds-analytics-panel-padding: 22px;
   --ds-field-padding-block: 11px;
   --ds-field-padding-inline: 12px;
+  --ds-select-chevron-size: 15px;
+  --ds-select-padding-start: var(--ds-field-padding-inline);
+  --ds-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='%231e3245' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --ds-button-padding-block: 11px;
   --ds-button-padding-inline: 17px;
   --ds-button-small-padding-block: 8px;
@@ -247,9 +250,7 @@
   --ds-color-button-dark-text: #fff;
   --ds-color-button-danger-text: #f2afa4;
   --ds-color-button-danger-border: #915d5b;
-  --ds-color-control-bg: #111e2b;
-  --ds-color-control-border: #485867;
-  --ds-color-control-text: #e6edf4;
+  --ds-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='%23e6edf4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --ds-color-form-label: #e0e9f1;
   --ds-color-form-error: #f2afa4;
   --ds-color-form-help: #acbac7;

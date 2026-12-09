@@ -105,10 +105,6 @@
   min-height: var(--ds-control-height);
   min-width: 170px;
   max-width: 100%;
-  color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--line);
-  padding: 7px;
 }
 
 .warehouse-subtitle {
@@ -1028,14 +1024,12 @@
 }
 
 .warehouse-plan-tools .warehouse-plan-filter select {
-  border-radius: var(--ds-control-radius);
   min-height: var(--ds-control-height);
   height: var(--ds-control-height);
   min-width: 80px;
   width: auto;
   max-width: 220px;
   font-size: 12px;
-  padding: 4px 25px 4px 8px;
 }
 
 /* Each bulk action occupies the same height even when its caption wraps. */
@@ -1391,8 +1385,6 @@
   min-width: 0;
   width: 100%;
   max-width: 100%;
-  color: var(--ink);
-  background: var(--paper);
 }
 
 .warehouse-assignment-selectors.is-disabled {
@@ -2615,11 +2607,6 @@
 .warehouse-finder > input[type="search"] {
   width: min(100%, 560px);
   min-height: 44px;
-  padding: 10px 13px;
-  border: 1px solid var(--line);
-  background: var(--paper);
-  color: var(--ink);
-  border-radius: 5px;
 }
 
 .warehouse-finder-filter {
