@@ -488,6 +488,7 @@ test(
             buttons: buttons.map(button => ({
               visible: getComputedStyle(button).display !== 'none',
               top: button.getBoundingClientRect().top,
+              width: button.getBoundingClientRect().width,
               height: button.getBoundingClientRect().height,
             })),
             overflow: document.body.scrollWidth > document.body.getBoundingClientRect().width + 1,
@@ -495,8 +496,8 @@ test(
         });
         assert.equal(layout.buttons.length, 4, `All four header actions retained at ${width}px`);
         assert.ok(
-          layout.buttons.every(button => button.visible && button.height >= 40),
-          `Buttons are usable at ${width}px`
+          layout.buttons.every(button => button.visible && button.width === 34 && button.height === 34),
+          `All four header actions use the square small size (34 x 34 px) at ${width}px: ${JSON.stringify(layout.buttons)}`
         );
         assert.ok(layout.brandRight + 2 <= layout.actionsLeft, `No brand/button overlap at ${width}px`);
         assert.ok(Math.abs(layout.brandCenter - layout.actionsCenter) < 3, `Brand and actions in same row at ${width}px`);
