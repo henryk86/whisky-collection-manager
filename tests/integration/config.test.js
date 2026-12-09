@@ -39,10 +39,10 @@ function values(text) {
  */
 function runConfig(cwd, overrides = {}) {
   const env = {...process.env, };
-  for (const key of Object.keys(expected)) {
+  for (const key of [...Object.keys(expected), 'HTTP_COMPRESSION_ENABLED']) {
     delete env[key];
   }
-  const script = `import * as c from ${JSON.stringify(configUrl)};console.log(JSON.stringify({HTTP_ENABLED:c.HTTP_ENABLED,HTTPS_ENABLED:c.HTTPS_ENABLED,HTTPS_PORT:c.HTTPS_PORT,PORT:c.PORT}));`;
+  const script = `import * as c from ${JSON.stringify(configUrl)};console.log(JSON.stringify({HTTP_ENABLED:c.HTTP_ENABLED,HTTP_COMPRESSION_ENABLED:c.HTTP_COMPRESSION_ENABLED,HTTPS_ENABLED:c.HTTPS_ENABLED,HTTPS_PORT:c.HTTPS_PORT,PORT:c.PORT}));`;
   const result = spawnSync(
     process.execPath,
     ['--input-type=module', '-e', script],
@@ -66,7 +66,7 @@ test('server defaults without env match HTTPS-only configuration', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'whisky-config-'));
   try {
     assert.deepEqual(runConfig(dir), {
-      HTTP_ENABLED: false, HTTPS_ENABLED: true, HTTPS_PORT: 3543, PORT: 3100,
+      HTTP_ENABLED: false, HTTP_COMPRESSION_ENABLED: true, HTTPS_ENABLED: true, HTTPS_PORT: 3543, PORT: 3100,
     });
   }
   finally {
@@ -82,12 +82,12 @@ test(
     try {
       fs.copyFileSync(new URL('../../.env.example', import.meta.url), path.join(dir, '.env'));
       assert.deepEqual(runConfig(dir), {
-        HTTP_ENABLED: false, HTTPS_ENABLED: true, HTTPS_PORT: 3543, PORT: 3100,
+        HTTP_ENABLED: false, HTTP_COMPRESSION_ENABLED: true, HTTPS_ENABLED: true, HTTPS_PORT: 3543, PORT: 3100,
       });
       assert.deepEqual(runConfig(dir, {
-        HTTP_ENABLED: 'true', HTTPS_ENABLED: 'false', HTTPS_PORT: '4543',
+        HTTP_ENABLED: 'true', HTTP_COMPRESSION_ENABLED: 'false', HTTPS_ENABLED: 'false', HTTPS_PORT: '4543',
       }), {
-        HTTP_ENABLED: true, HTTPS_ENABLED: false, HTTPS_PORT: 4543, PORT: 3100,
+        HTTP_ENABLED: true, HTTP_COMPRESSION_ENABLED: false, HTTPS_ENABLED: false, HTTPS_PORT: 4543, PORT: 3100,
       });
     }
     finally {

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import {pipeline} from 'node:stream/promises';
+import {prepareCompression, sendContent} from './compression.js';
 import {fileURLToPath} from 'node:url';
 import {ROOT, DATA_DIR, IMAGE_DIR, DOCUMENT_DIR, BACKUP_DIR, PHOTO_CACHE_DIR, BUILD_CACHE_DIR} from '../storage/paths.js';
 import {HTTPS_KEY_FILE} from '../config.js';
@@ -70,6 +70,7 @@ export const SHARED_BROWSER_FILES = new Set([
   'standalone-tastings.js',
   'tasting-flights.js',
   'collection-saved-views.js',
+  'collection-overview-filters.js',
   'collection-tags.js',
   'bottling-references.js',
   'bottling-properties.js',
@@ -170,11 +171,12 @@ function htmlSecurityHeaders(html) {
  */
 function streamStatic(req, res, file, contentType, cacheControl,
   securityHeaders = {}) {
-  if (cacheControl === 'no-store') {
-    res.writeHead(200, {'Content-Type': contentType, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': cacheControl, ...securityHeaders});
-    return pipeline(fs.createReadStream(file), res);
-  }
   const stat = fs.statSync(file);
+  if (cacheControl === 'no-store') {
+    const headers = {'Content-Type': contentType, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': cacheControl, ...securityHeaders};
+    const coding = prepareCompression(req, res, headers, stat.size);
+    return sendContent(res, headers, fs.createReadStream(file), coding);
+  }
   const etag = `W/"${stat.size.toString(16)}-${Math.trunc(stat.mtimeMs).toString(16)}"`;
   const lastModified = stat.mtime.toUTCString();
   const headers = {
@@ -185,6 +187,7 @@ function streamStatic(req, res, file, contentType, cacheControl,
     'Last-Modified': lastModified,
     ...securityHeaders,
   };
+  const coding = prepareCompression(req, res, headers, stat.size);
   const ifNoneMatch = req.headers?.['if-none-match'];
   // If-None-Match takes precedence over If-Modified-Since, even on a miss.
   const etagMatches = typeof ifNoneMatch === 'string' &&
@@ -197,8 +200,7 @@ function streamStatic(req, res, file, contentType, cacheControl,
     res.end();
     return;
   }
-  res.writeHead(200, headers);
-  return pipeline(fs.createReadStream(file), res);
+  return sendContent(res, headers, fs.createReadStream(file), coding);
 }
 
 /**
@@ -331,12 +333,12 @@ export async function serveStatic(req, res, url, {liveAssets = false, transformI
     const original = fs.readFileSync(file);
     const bytes = transformIndex && (url.pathname === '/' || url.pathname === '/index.html') ?
       Buffer.from(transformIndex(original.toString('utf8'))) : original;
-    res.writeHead(200, {
+    const headers = {
       'Content-Type': types[ext], 'Content-Length': bytes.length, 'X-Content-Type-Options': 'nosniff',
       'Cache-Control': cacheControl, ...htmlSecurityHeaders(bytes.toString('utf8')),
-    });
-    res.end(bytes);
-    return;
+    };
+    const coding = prepareCompression(req, res, headers, bytes.length);
+    return sendContent(res, headers, bytes, coding);
   }
   return streamStatic(
     req,

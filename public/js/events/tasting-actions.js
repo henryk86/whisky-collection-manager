@@ -1,12 +1,16 @@
 import {t} from '../i18n/index.js';
 import {request, editCondition} from '../api.js';
+import {flightSheetModel} from '../features/tasting-flight/model.js';
+import {toast, reportLoadFailure} from '../ui/notifications.js';
+import {flightSheetDialog, bindFlightSheetOptions, selectedNotesDensity, selectedQrEnabled} from '../features/tasting-flight/notes-dialog.js';
 
 /**
  * Builds the tasting actions for delegated application events.
  * @param {!Object} options Dependencies of the event group.
  * @return {!Object} Action handlers keyed by action name.
  */
-export function createTastingActions({tastingsView, warehouseView, state, navigate, confirmInModal, action}) {
+export function createTastingActions({tastingsView, warehouseView, state, navigate, confirmInModal, action, modal}) {
+  let exportingSheet = false;
   return {
     /**
      * Clears the edited sensory profile.
@@ -68,6 +72,63 @@ export function createTastingActions({tastingsView, warehouseView, state, naviga
      */
     'tasting-flight-open': button =>
       navigate('tasting-flight', button.dataset.flightId),
+
+    /**
+     * Opens the options for a printable flight sheet using the saved order.
+     * @param {HTMLButtonElement} button Standard export control for the current flight.
+     */
+    'tasting-flight-sheet': button => {
+      if (exportingSheet || button.disabled) return;
+      const current = state.collection?.tastingFlights?.find(flight => flight.id === button.dataset.flightId);
+      if (!current || current.id !== state.selected) return;
+      const model = flightSheetModel(state.collection, current);
+      if (!model) {toast(t('tastingFlights.sheetUnavailable'), true); return;}
+      modal.showModal(t('tastingFlights.sheetDialogTitle'), flightSheetDialog(current.id, model.samples.length));
+      bindFlightSheetOptions(document.querySelector('[data-flight-sheet-options]'), model.samples.length);
+    },
+
+    /**
+     * Creates the selected blank worksheet pages without modifying saved notes.
+     * @param {HTMLButtonElement} button Primary action inside the export dialog.
+     * @return {Promise<void>} Download initiation or a localized error notification.
+     */
+    'tasting-flight-sheet-export': async button => {
+      if (exportingSheet || button.disabled) return;
+      const options = button.closest('[data-flight-sheet-options]');
+      const current = state.collection?.tastingFlights?.find(flight => flight.id === button.dataset.flightId);
+      if (!options || !current || current.id !== state.selected) return;
+      const origin = state.modal;
+      exportingSheet = true;
+      button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
+      try {
+        const model = flightSheetModel(state.collection, current);
+        if (!model) {toast(t('tastingFlights.sheetUnavailable'), true); return;}
+        const density = selectedNotesDensity(options);
+        const includeQr = selectedQrEnabled(options);
+        const {buildFlightSheet} = await import('../features/tasting-flight/export.js');
+        const links = includeQr ? (await import('../features/tasting-flight/qr.js')).flightSheetLinks(state.collection, current, window.location.href) : null;
+        const file = await buildFlightSheet(model, density, links);
+        if (state.modal !== origin || state.selected !== current.id) return;
+        const url = URL.createObjectURL(file);
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `Tasting-Flight-${current.date}.pdf`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        modal.closeModal();
+      } catch (error) {
+        console.error('Flight sheet export failed', error);
+        if (error instanceof TypeError || error?.code === 'WCM_BUILD_EXPIRED') await reportLoadFailure(error);
+        else toast([t('tastingFlights.sheetTooLong'), t('tastingFlights.sheetNotesTooLong')].includes(error?.message) ? error.message : t('tastingFlights.sheetFailed'), true);
+      } finally {
+        exportingSheet = false;
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+      }
+    },
 
     /**
      * Opens the planner for a new future flight.

@@ -153,9 +153,6 @@ export function createMapView({state, shell, modal, settings}) {
       mapSiteHeading: selected ?
         renderTemplate('mapSiteHeading', {
           name: selected.name,
-          id: selected.id,
-          correctLocationFor: t("map.actions.correctLocationFor", {name: String(selected.name ?? '')}),
-          editIcon: editIcon,
           plural: plural(selected.bottlingCount, t("forms.bottling.title"), t("analytics.inventory.bottlings")),
           bottleCountLabel: plural(selected.bottleCount, t("forms.bottle.title"), t("forms.bottle.plural")),
           status: selected.status === 'closed' ? t("home.status.closed") :
@@ -176,13 +173,12 @@ export function createMapView({state, shell, modal, settings}) {
                 renderTemplate('hint2'),
               mapListPager: totalPages > 1 ?
                 renderTemplate('mapListPager', {
-                  disabledAttributes: page === 1 ? {"disabled": true} : {},
-                  chevronLeftIcon: chevronLeftIcon,
                   pageOf: t("map.pagination.pageOf", {page, total: totalPages}),
-                  nextDisabled: page === totalPages ? {"disabled": true} : {},
-                  chevronRightIcon: chevronRightIcon,
+                  prevButton: actionButton({size: 'small', ariaLabel: t('map.pagination.previousBottlings'), icon: chevronLeftIcon, iconOnly: true, data: {'map-page': 'prev'}, disabled: page === 1}),
+                  nextButton: actionButton({size: 'small', ariaLabel: t('map.pagination.moreBottlings'), icon: chevronRightIcon, iconOnly: true, data: {'map-page': 'next'}, disabled: page === totalPages}),
                 }) : '',
             }) : renderTemplate('hint3'),
+          mapEditButton: actionButton({className: 'map-position-edit', title: t('map.actions.correctLocation'), ariaLabel: t("map.actions.correctLocationFor", {name: String(selected.name ?? '')}), icon: editIcon, iconOnly: true, data: {'map-edit': selected.id}}),
         }) : renderTemplate('hint4'),
     });
   }
@@ -212,7 +208,7 @@ export function createMapView({state, shell, modal, settings}) {
       composeMarkup(items.map(site =>
         renderTemplate('mapMissingRow', {
           name: site.name,
-          id: site.id,
+          mapEditButton: actionButton({label: t('map.actions.setLocation'), data: {'map-edit': site.id}}),
         }))),
       (more > 0 ? renderTemplate('hint5', {moreResults: t("map.search.moreResults", {count: more}), }) : '')
     ) : renderTemplate('hint6');

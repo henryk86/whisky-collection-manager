@@ -123,13 +123,13 @@ export function createAuthController({root, state, render, refresh, applyTheme,
             confirmPasswordField: field('confirmPassword', tr('confirmPassword'), {autocomplete: 'new-password', minLength: 12}),
             passwordHint: tr('passwordHint'),
             errorText: errorText(),
-            savePassword: tr('savePassword'),
             canCancel: canCancel ?
               actionButton({
                 label: tr('cancel'),
                 action: 'auth-cancel',
                 className: 'auth-secondary-action',
               }) : '',
+            actionButton: actionButton({variant: 'primary', type: 'submit', className: 'auth-submit', trustedContent: tr('savePassword')}),
           })
         )
       );
@@ -139,13 +139,13 @@ export function createAuthController({root, state, render, refresh, applyTheme,
           field: field('username', tr('username'), {type: 'text', autocomplete: 'username'}),
           passwordField: field('password', tr('password'), {autocomplete: 'current-password'}),
           errorText: errorText(),
-          signIn: tr('signIn'),
           content: !state.auth?.required ?
             actionButton({
               label: tr('cancel'),
               action: 'auth-cancel',
               className: 'auth-secondary-action',
             }) : '',
+          actionButton: actionButton({variant: 'primary', type: 'submit', className: 'auth-submit', trustedContent: tr('signIn')}),
         })));
     }
     applyTheme();
@@ -299,15 +299,15 @@ export function createAuthController({root, state, render, refresh, applyTheme,
             actions: composeMarkup(
               actionButton({
                 label: tr(user.role === 'admin' ? 'makeUser' : 'makeAdministrator'),
-                action: 'auth-change-role', size: 'small', data: {id: user.id},
+                action: 'auth-change-role', data: {id: user.id},
                 disabled: demotionBlocked,
                 title: demotionBlocked ? t('api.errors.lastActiveAdministrator') : '',
               }),
               user.id !== state.auth.user.id ? actionButton({
-                label: tr('resetPassword'), action: 'auth-reset-user', size: 'small', data: {id: user.id},
+                label: tr('resetPassword'), action: 'auth-reset-user', data: {id: user.id},
               }) : '',
               user.id !== state.auth.user.id && user.role === 'user' ? actionButton({
-                label: tr('delete'), action: 'auth-delete-user', size: 'small', variant: 'destructive', data: {id: user.id},
+                label: tr('delete'), action: 'auth-delete-user', variant: 'destructive', data: {id: user.id},
               }) : ''
             ),
           }),
@@ -317,7 +317,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
       field: field('username', tr('username'), {type: 'text', autocomplete: 'off'}),
       temporaryPasswordField: field('password', tr('temporaryPassword'), {autocomplete: 'new-password', minLength: 12}),
       newUserHint: tr('newUserHint'),
-      createUserButtonLabel: tr('createUser'),
+      actionButton: actionButton({variant: 'primary', type: 'submit', trustedContent: tr('createUser')}),
     });
   }
 
@@ -367,7 +367,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
           label: tr('cancel'),
           action: 'close-modal',
         }),
-        apply: tr('apply'),
+        actionButton: actionButton({variant: 'primary', type: 'submit', trustedContent: tr('apply')}),
       }));
     } else if (act === 'auth-delete-user') {
       const user = state.authUsers?.find(u => u.id === button.dataset.id);

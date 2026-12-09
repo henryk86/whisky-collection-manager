@@ -208,8 +208,8 @@
 }
 
 .map-viewport:focus-visible {
-  outline: 3px solid var(--gold);
-  outline-offset: -4px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .map-movable,
@@ -367,7 +367,8 @@
 }
 
 .map-controls button:focus-visible {
-  outline: 3px solid var(--gold);
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .map-zoom-level {
@@ -529,14 +530,6 @@
   padding: 8px 0 2px;
 }
 
-.map-position-edit {
-  flex: 0 0 34px;
-  width: 34px;
-  height: 34px;
-  padding: 7px;
-  min-height: 34px;
-}
-
 .map-position-edit .action-icon {
   width: 17px;
   height: 17px;
@@ -587,16 +580,6 @@
   align-items: center;
   margin-top: 12px;
   font-size: 12px;
-}
-
-.map-list-pager button {
-  display: inline-grid;
-  place-items: center;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  color: var(--ink);
-  min-width: 36px;
-  min-height: 32px;
 }
 
 .map-missing {
@@ -716,12 +699,6 @@
   .top-actions {
     gap: 3px;
   }
-
-  .top-actions .btn {
-    flex-basis: 37px;
-    width: 37px;
-    min-width: 37px;
-  }
 }
 
 @media (max-width: 380px) {
@@ -731,13 +708,6 @@
 
   .top-actions {
     gap: 2px;
-  }
-
-  .top-actions .btn {
-    flex-basis: 35px;
-    width: 35px;
-    min-width: 35px;
-    min-height: 40px;
   }
 
   .brand h1 {
@@ -879,7 +849,7 @@
 .map-related-site:hover,
 .map-related-site:focus-visible {
   border-color: var(--gold);
-  outline-offset: 2px;
+  outline-offset: var(--ds-focus-offset);
 }
 
 .map-related-missing {

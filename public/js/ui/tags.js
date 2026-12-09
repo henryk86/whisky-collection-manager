@@ -67,8 +67,8 @@ export function directTagList(names, physical, options = {}) {
 export function tagManagement(collection, tags = collectionTags(collection)) {
   const table = tags.length ? renderTemplate('tagManagementTable', {rows: composeMarkup(tags.map(tag => renderTemplate('tagManagementRow', {
     name: tag.name, bottlings: tag.bottlings, bottles: tag.bottles, actions: composeMarkup(
-      actionButton({label: t('tags.rename'), action: 'rename-tag', icon: editIcon, size: 'small', iconOnly: true, data: {name: tag.name}}),
-      actionButton({label: t('tags.delete'), action: 'delete-tag', icon: deleteIcon, size: 'small', iconOnly: true, variant: 'destructive', data: {name: tag.name}})
+      actionButton({label: t('tags.rename'), action: 'rename-tag', icon: editIcon, iconOnly: true, data: {name: tag.name}}),
+      actionButton({label: t('tags.delete'), action: 'delete-tag', icon: deleteIcon, iconOnly: true, variant: 'destructive', data: {name: tag.name}})
     ),
   })))}) : renderTemplate('tagEmpty', {message: t('tags.noneAvailable')});
   return renderTemplate('tagManagement', {table});

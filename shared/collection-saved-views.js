@@ -1,12 +1,13 @@
 import {BOTTLING_PROPERTIES} from './bottling-properties.js';
 import {FLAVOR_AXES} from './flavor-profile.js';
 import {normalizeTags} from './collection-tags.js';
+import {normalizeOverviewFilters} from './collection-overview-filters.js';
 
 /** @typedef {{axis: string, min: number, max: number}} FlavorCriterion */
 /**
  * Collection filter and display state stored by a saved view.
  * @typedef {Object} SavedViewConfig
- * @property {{search: string, status: string, completion: string, distillery: string, rating: string, volumeType: string, flavorCriteria: FlavorCriterion[], profileMissing: boolean, profilePresent?: boolean, tags?: string[], tagMatch?: string, tagScope?: string, tagsMissing?: boolean, properties?: Record<string, string>}} filters
+ * @property {{search: string, status: string, completion: string, distillery: string, rating: string, volumeType: string, flavorCriteria: FlavorCriterion[], profileMissing: boolean, profilePresent?: boolean, tags?: string[], tagMatch?: string, tagScope?: string, tagsMissing?: boolean, properties?: Record<string, string>, overviewFilters?: import('./collection-overview-filters.js').OverviewFilters}} filters
  * @property {{sort: string, view: 'cards'|'table', mode: 'bottlings'|'bottles', columns: {bottlings: string[], bottles: string[]}}} display
  */
 /** @typedef {SavedViewConfig & {id: string, name: string}} SavedView */
@@ -20,6 +21,7 @@ export const VIEW_FILTER_KEYS = Object.freeze([
   'rating',
   'volumeType',
   'properties',
+  'overviewFilters',
   'flavorCriteria',
   'profileMissing',
   'profilePresent',
@@ -89,13 +91,16 @@ export function normalizeSavedViews(input) {
     const properties = Object.fromEntries(BOTTLING_PROPERTIES.filter(key => f.properties?.[key] && f.properties[key] !== 'all').map(key => [key, f.properties[key]]));
     const filters = {...f};
     delete filters.properties;
+    delete filters.overviewFilters;
+    const overviewFilters = normalizeOverviewFilters(f.overviewFilters);
+    if (Object.keys(overviewFilters).length) filters.overviewFilters = overviewFilters;
     if (Object.keys(properties).length) filters.properties = properties;
     if (typeof d.sort !== 'string' || d.sort.length > 80 || !['cards', 'table'].includes(d.view) ||
       !['bottlings', 'bottles'].includes(d.mode) || !d.columns ||
       typeof d.columns !== 'object' || Array.isArray(d.columns) ||
       Object.keys(d.columns).some(key => !['bottlings', 'bottles'].includes(key)) ||
       !['bottlings', 'bottles'].every(key =>
-        Array.isArray(d.columns[key]) && d.columns[key].length <= 20 &&
+        Array.isArray(d.columns[key]) && d.columns[key].length <= 40 &&
         d.columns[key].every(column => typeof column === 'string' && column.length <= 40))) throw new Error('Invalid saved display');
     return {
       id: item.id,

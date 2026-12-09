@@ -453,9 +453,12 @@ test(
           nameTop: name.top,
           buttonTop: button.top,
           buttonWidth: button.width,
+          buttonHeight: button.height,
         };
       });
-      assert.ok(editRect.buttonLeft > editRect.nameRight - 1 && editRect.buttonWidth <= 36);
+      assert.ok(editRect.buttonLeft > editRect.nameRight - 1, JSON.stringify(editRect));
+      assert.equal(editRect.buttonWidth, 34, 'standalone location edit uses the small icon button width');
+      assert.equal(editRect.buttonHeight, 34, 'standalone location edit uses the small icon button height');
       assert.ok(Math.abs(editRect.buttonTop - editRect.nameTop) < 15);
       assert.equal(
         await page.locator('.map-missing').count(),
@@ -847,7 +850,7 @@ test(
       await page.locator('.section-nav-item[data-section="origins"]').click();
       await page.locator('.analytics-bar-label[data-act="analytics-distillery"]').first().click();
       await page.locator('.collection-heading').waitFor();
-      assert.equal(await page.locator('#filter-distillery').inputValue(), site.id);
+      assert.equal(await page.locator('[data-overview-filter="distilleries"]:checked').inputValue(), site.id);
       await page.locator('header [data-act="toggle-menu"]').click();
       await page.locator('#site-drawer [data-act="goto-analysis"]').click();
       await page.locator('.section-nav-item[data-section="finance"]').click();
@@ -959,7 +962,7 @@ test(
       await page.locator('[data-act="back"]').first().click();
       await page.locator('[data-act="toggle-collection-filters"]').click();
       const toolbarHeights = await page.evaluate(() => [
-        '#filter-status', '#filter-completion', '#filter-distillery', '#filter-volume-type', '#filter-rating',
+        '#filter-completion', '#filter-distillery', '#filter-rating',
       ].map(selector => Math.round(document.querySelector(`.toolbar ${selector}`).getBoundingClientRect().height)));
       assert.equal(new Set(toolbarHeights).size, 1, `all toolbar elements should match: ${toolbarHeights}`);
       // Phone and narrow Android layouts must not force native selects/inputs

@@ -1,9 +1,9 @@
-import {domElements, domText, domMatches, domIndex, domContains, domScope, assertDom} from './component-dom.js';
+import {domElements, domText, domMatches, domIndex, domContains, domScope, assertDom, visibleComponentPage} from './component-dom.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createDetailView} from '../../public/js/views/detail.js';
 import {createBottleForm} from '../../public/js/features/forms/bottle.js';
-import {inventoryScanIcon, editIcon, deleteIcon} from '../../public/js/ui/action-icons.js';
+import {inventoryScanIcon, editIcon, deleteIcon, cameraIcon} from '../../public/js/ui/action-icons.js';
 
 /**
  * Selects the rendered action button for native DOM assertions.
@@ -214,6 +214,13 @@ test(
     assert.equal((await domElements(card, '[data-photo-drag]')).length, 2);
     assert.equal((await domElements(card, '[data-act="move-photo"]')).length, 4);
     assert.equal((await domElements(card, '[data-bottle-photos="physical-a"]')).length, 2);
+    const camera = domScope(card, 'label.photo-capture');
+    const [icon] = await domElements(camera, 'svg.ui-symbol');
+    assert.equal(icon.attributes['aria-hidden'], 'true');
+    assert.deepEqual((await domElements(camera, 'svg path, svg circle')).map(node => node.attributes),
+      (await domElements(cameraIcon, 'svg path, svg circle')).map(node => node.attributes));
+    await assertDom(camera, '.add-action-label', {text: /Foto aufnehmen/});
+    assert.equal((await domElements(camera, 'input[type="file"][capture="environment"][data-bottle-photos="physical-a"]')).length, 1);
     assert.equal((await domElements(card, '[data-bottle-files="physical-a"]')).length, 1);
     await assertDom(card, ".bottle-main-source", {text: /WB/});
     await assertDom(card, ".photo-source", {text: /REF/});
@@ -241,3 +248,42 @@ test(
     assert.ok((await domElements(html, '[data-act="delete-bottle"]')).length > 0);
   }
 );
+
+
+test('bottle actions, split controls and uploads keep the common 44px geometry', async () => {
+  const page = await visibleComponentPage(detailMarkup({photos: [{id: 'photo-a', path: 'bottle.webp'}]}));
+  try {
+    for (const width of [320, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({width, height: 900});
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate(value => {document.documentElement.dataset.theme = value;}, theme);
+        const metrics = await page.locator('#bottle-physical-a').evaluate(card => {
+          const controls = [...card.querySelectorAll('.bottle-entry-actions > .btn, .bottle-entry-actions .ds-split-button > .btn, .document-download, button[data-act="mark-purchase-evidence"], button[data-act="delete-file"], .ds-file-action')];
+          return {
+            controls: controls.map(node => ({name: node.textContent.trim() || node.getAttribute('aria-label'), height: node.getBoundingClientRect().height, shared: node.matches('.ds-button, .ds-file-action')})),
+            overflow: card.scrollWidth - card.clientWidth,
+            special: [...card.querySelectorAll('[data-act="photo-editor-open"], [data-act="move-photo"]')].map(node => node.getBoundingClientRect().height),
+          };
+        });
+        assert.equal(metrics.controls.length, 10, 'all expected regular controls present');
+        for (const control of metrics.controls) {
+          assert.ok(control.shared, control.name);
+          assert.ok(control.height >= 43.9, `${width}/${theme}: ${control.name} = ${control.height}px`);
+        }
+        assert.ok(metrics.overflow <= 1, `${width}/${theme}: bottle card overflows`);
+        assert.ok(metrics.special.length >= 3);
+        assert.ok(metrics.special.some(height => height < 44), 'compact gallery tools remain compact');
+      }
+    }
+    // The native input remains keyboard-focusable, even though its visible
+    // activation surface is the shared upload label.
+    const input = page.locator('#bottle-physical-a [data-bottle-files]');
+    await input.focus();
+    assert.equal(await input.evaluate(node => document.activeElement === node), true);
+    if (process.env.WCM_BUTTON_SCREENSHOT) {
+      await page.locator('#bottle-physical-a').screenshot({path: process.env.WCM_BUTTON_SCREENSHOT, animations: 'disabled'});
+    }
+  } finally {
+    await page.locator('#component-layout').evaluate(node => node.remove());
+  }
+});

@@ -256,12 +256,14 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
     await more.click();
     assert.equal(await page.locator('#collection-general-filter').isVisible(), true);
     assert.equal(await cards.count(), 3);
+    await page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="inventory"]').click();
     await page.locator('#filter-status').selectOption('open');
     assert.equal(await cards.count(), 0);
     assert.equal(await more.innerText(), 'Filter (1)');
-    await page.locator('[data-act="reset-collection-filter-panel"][data-filter-panel="general"]').click();
+    await page.locator('.collection-filter-section-bar [data-act="reset-all-collection-filters"]').click();
     assert.equal(await cards.count(), 3);
     assert.equal(await more.innerText(), 'Filter');
+    await page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="general"]').click();
     for (const theme of ['light', 'dark']) {
       if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('header [data-act="toggle-theme"]').click();
       for (const width of [320, 390, 768, 1024, 1440, 1920]) {
@@ -270,10 +272,22 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
         assert.deepEqual(headingHeights, [44, 44], 'header controls use the 44px outer height');
         const generalLayout = await page.locator('#collection-general-filter').evaluate(element => {
           const gap = parseFloat(getComputedStyle(element).columnGap);
-          const fields = [...element.querySelectorAll('select')].map(field => field.getBoundingClientRect());
-          return {gap, fields: fields.map(({x, y, width, height, right}) => ({x, y, width, height, right}))};
+          // Measure the actual grid cells, including checkbox pickers and
+          // ranges. Measuring only native selects skips intervening cells.
+          const fields = [...element.querySelectorAll(':scope > .collection-overview-field')];
+          const controls = fields.flatMap(field => [...field.querySelectorAll('select, input:not([type="checkbox"]), summary')]);
+          return {
+            gap,
+            fields: fields.map(field => {
+              const {x, y, width, right} = field.getBoundingClientRect();
+              return {x, y, width, right};
+            }),
+            controls: controls.map(control => control.getBoundingClientRect().height),
+          };
         });
-        assert.equal(new Set(generalLayout.fields.map(field => field.height)).size, 1);
+        assert.ok(generalLayout.fields.length >= 6);
+        assert.ok(generalLayout.controls.length >= generalLayout.fields.length);
+        assert.ok(generalLayout.controls.every(height => height === 44), `${theme}/${width}: all general filter controls use the standard height`);
         if (width <= 480) {
           const mobileLayout = await page.locator('#collection-filter-extra').evaluate(element => {
             const tabs = [...element.querySelectorAll('.collection-filter-sections button')].map(button => button.getBoundingClientRect());
@@ -283,9 +297,9 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
             return {tabs: tabs.map(({x, y, right}) => ({x, y, right})), reset: {x: resetBounds.x, y: resetBounds.y, right: resetBounds.right}, panel: {x: panelBounds.x, width: panelBounds.width, right: panelBounds.right}, iconVisible: getComputedStyle(reset.querySelector('svg')).display !== 'none', label: reset.textContent.trim()};
           });
           assert.ok(mobileLayout.iconVisible && mobileLayout.label, 'compact reset retains its accessible text');
-          assert.ok(mobileLayout.tabs.every(tab => Math.abs(tab.y - mobileLayout.reset.y) < 1 && tab.right <= mobileLayout.reset.x), 'mobile tabs and reset fit on one row');
+          assert.ok(mobileLayout.tabs.every(tab => tab.x >= mobileLayout.panel.x - 1 && tab.right <= mobileLayout.panel.right + 1 && (Math.abs(tab.y - mobileLayout.reset.y) >= 1 || tab.right <= mobileLayout.reset.x + 1)), 'five mobile tabs wrap without overlapping reset');
           assert.ok(mobileLayout.reset.right <= mobileLayout.panel.right + 1);
-          assert.ok(generalLayout.fields.every(field => Math.abs(field.x - mobileLayout.panel.x) < 1 && Math.abs(field.width - mobileLayout.panel.width) < 1), 'mobile selects fill the panel width');
+          assert.ok(generalLayout.fields.every(field => Math.abs(field.x - mobileLayout.panel.x) < 1 && Math.abs(field.width - mobileLayout.panel.width) < 1), 'mobile filter cells fill the panel width');
         }
         for (let i = 1; i < generalLayout.fields.length; i++) {
           const previous = generalLayout.fields[i - 1];
@@ -296,12 +310,16 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
           const bounds = element.getBoundingClientRect();
           const style = getComputedStyle(element);
           const icon = element.parentElement.querySelector('.collection-sort-icon').getBoundingClientRect();
-          const arrow = element.parentElement.querySelector('.collection-sort-chevron').getBoundingClientRect();
+          const styled = style.appearance === 'base-select';
+          const arrowSize = parseFloat(style.getPropertyValue('--ds-select-chevron-size'));
+          const inset = parseFloat(style.getPropertyValue('--ds-field-padding-inline'));
+          const arrowLeft = bounds.right - parseFloat(style.borderRightWidth) - inset - arrowSize;
           const context = document.createElement('canvas').getContext('2d');
           context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
           const textWidth = context.measureText(element.selectedOptions[0].textContent).width;
-          const available = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-          return {width: bounds.width, height: bounds.height, right: bounds.right, textWidth, available, iconRight: icon.right, arrowLeft: arrow.left, textLeft: bounds.left + parseFloat(style.paddingLeft), textRight: bounds.right - parseFloat(style.paddingRight)};
+          const trailing = styled ? parseFloat(style.paddingRight) + arrowSize + parseFloat(style.columnGap) : parseFloat(style.paddingRight);
+          const available = element.clientWidth - parseFloat(style.paddingLeft) - trailing;
+          return {width: bounds.width, height: bounds.height, right: bounds.right, textWidth, available, iconRight: icon.right, arrowLeft, textLeft: bounds.left + parseFloat(style.paddingLeft), textRight: bounds.right - parseFloat(style.borderRightWidth) - trailing};
         });
         assert.equal(sortLayout.height, 44);
         assert.equal((await page.locator('.collection-display-switch').boundingBox()).height, sortLayout.height);
@@ -470,12 +488,11 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
     await page.locator('[data-view-name]').fill('Live filters');
     await page.locator('[data-act="collection-view-save-confirm"]').click();
     await saved.locator('summary', {hasText: 'Live filters'}).waitFor();
-    await page.locator('[data-act="reset-collection-filter-panel"][data-filter-panel="flavor"]').click();
-    assert.equal(await cards.count(), 2, 'reset flavor only, tag remains');
+    await page.locator('.collection-filter-section-bar [data-act="reset-all-collection-filters"]').click();
+    assert.equal(await cards.count(), 3, 'reset clears both flavor and tag filters');
     assert.equal(await min.count(), 0);
     await tagToggle.click();
-    await page.locator('[data-act="reset-collection-filter-panel"][data-filter-panel="tags"]').click();
-    assert.equal(await cards.count(), 3);
+    assert.equal(await tags.locator('[data-tag-filter-choice][value="Rarität"]').getAttribute('aria-pressed'), 'false');
     await saved.locator('summary').click();
     await saved.locator('[data-act="collection-view-apply"]', {hasText: 'Live filters'}).click();
     assert.equal(await cards.count(), 1);
@@ -506,7 +523,7 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
     assert.equal(await page.locator('[data-display-view="table"]').getAttribute('aria-pressed'), 'true');
     await page.locator('[data-display-view="table"]').click();
     assert.equal(await page.locator('tbody tr').count(), 1, 'reselecting the active display leaves it unchanged');
-    await page.locator('[data-act="reset-all-collection-filters"]').click();
+    await page.locator('.collection-filter-active [data-act="reset-all-collection-filters"]').click();
     assert.equal(await page.locator('tbody tr').count(), 3);
     assert.equal(await page.locator('#filter-sort').inputValue(), 'nameDesc', 'reset does not change sorting');
     assert.equal(await page.locator('[data-display-view="table"]').getAttribute('aria-pressed'), 'true');
@@ -514,6 +531,62 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
     await saved.locator('summary').click();
     await saved.locator('[data-act="collection-view-apply"]', {hasText: 'Live filters'}).click();
     assert.equal(await cards.count(), 1, 'saved view restores display and filters after reset');
+  });
+});
+
+test('browser: reset in every filter tab clears all live criteria without changing display preferences', async () => {
+  await session(async ({page, open, base}) => {
+    await seed(base);
+    await seed(base, '000124');
+    const preset = {
+      id: 'all-filter-tabs', name: 'All filter tabs',
+      filters: {
+        search: 'no-such-whisky', status: 'open', completion: 'complete', distillery: 'all', rating: 'unrated', volumeType: 'sample',
+        properties: {coloured: 'true'}, overviewFilters: {abv: ['50', '60'], caskGroups: ['bourbon'], age: ['12', ''], currency: ['EUR'], purchasePrice: ['50', '100']},
+        flavorCriteria: [{axis: 'smoky', min: 6, max: 10}], profileMissing: false, profilePresent: true,
+        tags: ['Rarität'], tagMatch: 'any', tagScope: 'bottle', tagsMissing: false,
+      },
+      display: {sort: 'nameDesc', view: 'table', mode: 'bottles', columns: {bottlings: ['name'], bottles: ['name', 'abv']}},
+    };
+    assert.equal((await requestJson(base, '/api/settings/saved-views', 'PUT', {views: [preset]})).status, 200);
+    await open();
+    await page.locator('[data-act="toggle-collection-filters"]').click();
+    const saved = page.locator('#collection-saved-views');
+    const apply = saved.locator('[data-act="collection-view-apply"]', {hasText: preset.name});
+    const reset = page.locator('.collection-filter-section-bar .collection-filter-panel-reset');
+    const triggers = page.locator('[data-act="toggle-collection-filter-panel"]');
+    for (const [panel, width] of [['general', 1440], ['cask', 1024], ['inventory', 768], ['flavor', 390], ['tags', 320]]) {
+      await page.setViewportSize({width, height: 900});
+      await saved.locator('summary').click();
+      await apply.click();
+      const trigger = triggers.and(page.locator(`[data-filter-panel="${panel}"]`));
+      await trigger.click();
+      assert.equal(await page.locator('tbody tr').count(), 0);
+      assert.equal(await triggers.evaluateAll(buttons => buttons.filter(button => /\(\d+\)/.test(button.textContent)).length), 5, 'all tabs have active criteria');
+      assert.equal(await page.locator('#search').inputValue(), 'no-such-whisky');
+      if (panel === 'tags') await page.locator('#filter-tag-search').fill('Rar');
+      await reset.click();
+      assert.equal(await page.locator('#search').inputValue(), '', `search cleared from ${panel}`);
+      assert.equal(await page.locator('.collection-filter-active').count(), 0, `all filter chips cleared from ${panel}`);
+      assert.equal(await triggers.evaluateAll(buttons => buttons.filter(button => /\(\d+\)/.test(button.textContent)).length), 0);
+      assert.equal(await page.locator('tbody tr').count(), 2);
+      assert.equal(await trigger.getAttribute('aria-pressed'), 'true', 'the active tab stays open');
+      assert.equal(await page.locator('.collection-filters').getAttribute('data-expanded'), 'true');
+      assert.equal(await page.locator('#filter-sort').inputValue(), 'nameDesc');
+      assert.equal(await page.locator('[data-display-view="table"]').getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.locator('[data-collection-mode="bottles"]').getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.locator('thead [data-column="abv"]').count(), 1);
+      if (panel === 'tags') {
+        assert.equal(await page.locator('#filter-tag-search').inputValue(), '');
+        assert.equal(await page.locator('#filter-tag-match').inputValue(), 'all');
+        assert.equal(await page.locator('#filter-tag-scope').inputValue(), 'both');
+      }
+    }
+    // Resetting live filters must not overwrite the persisted preset.
+    await saved.locator('summary').click();
+    await apply.click();
+    assert.equal(await page.locator('#search').inputValue(), 'no-such-whisky');
+    assert.equal(await page.locator('tbody tr').count(), 0);
   });
 });
 
@@ -650,5 +723,215 @@ test('browser: empty result tables retain column controls and saved views preser
     assert.equal(await page.locator('thead [data-column="editing"]').count(), 1);
     assert.equal(await page.locator('tbody tr').count(), 1);
     assert.equal(await page.locator('#filter-sort').inputValue(), 'name');
+  });
+});
+
+test('browser: overview facets reuse the floating column picker at every viewport', async () => {
+  await session(async ({page, open, base}) => {
+    const response = await requestJson(base, '/api/bottlings', 'POST', {
+      name: 'Mixed cask fixture', caskType: 'Oloroso Sherry Butt and Bourbon Barrels',
+      bottler: 'Independent Bottler with a deliberately long name',
+      firstBottle: {inventoryNumber: '001987', volumeMl: 700},
+    });
+    assert.equal(response.status, 201);
+    for (const language of ['de', 'en']) {
+      await open({query: `?lang=${language}`});
+      await page.locator('[data-act="toggle-collection-filters"]').click();
+      for (const theme of ['light', 'dark']) {
+        if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('header [data-act="toggle-theme"]').click();
+        for (const width of [320, 390, 768, 1024, 1440, 1920]) {
+          await page.setViewportSize({width, height: 900});
+          for (const [panel, key] of [['cask', 'caskGroups'], ['general', 'bottler'], ['inventory', 'volumeMl']]) {
+            await page.locator(`[data-act="toggle-collection-filter-panel"][data-filter-panel="${panel}"]`).click();
+            const picker = page.locator(`[data-overview-dropdown="${key}"][data-collection-picker]`);
+            const height = await page.locator('#collection-filter-extra').evaluate(el => el.getBoundingClientRect().height);
+            await picker.locator('summary').click();
+            assert.equal(await page.locator('#collection-filter-extra').evaluate(el => el.getBoundingClientRect().height), height, 'opening a picker must not expand the toolbar');
+            const menu = picker.locator('[data-collection-picker-menu]');
+            await page.waitForFunction(key => Boolean(document.querySelector(`[data-overview-dropdown="${key}"] [data-collection-picker-menu]`).style.getPropertyValue('--collection-picker-max-height')), key);
+            const geometry = await menu.evaluate(element => {
+              const rect = element.getBoundingClientRect();
+              const trigger = element.closest('details').querySelector('summary').getBoundingClientRect();
+              return {position: getComputedStyle(element).position, inside: rect.left >= 0 && rect.right <= innerWidth + 1 && rect.top >= 0 && rect.bottom <= innerHeight + 1, anchored: rect.top >= trigger.bottom || rect.bottom <= trigger.top, overflow: element.scrollWidth - element.clientWidth};
+            });
+            assert.equal(geometry.position, 'absolute');
+            assert.ok(geometry.inside && geometry.anchored && geometry.overflow <= 1, JSON.stringify(geometry));
+            const obscured = await menu.evaluate(element => {
+              const bounds = element.getBoundingClientRect();
+              return [...element.querySelectorAll('[data-collection-picker-choice]')].filter(row => {
+                const rect = row.getBoundingClientRect();
+                if (rect.top < bounds.top || rect.bottom > bounds.bottom) return false;
+                const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+                return !row.contains(hit);
+              }).map(row => row.textContent);
+            });
+            assert.deepEqual(obscured, [], `${panel}: visible options must not be obscured by other controls`);
+            const rows = await menu.locator('[data-collection-picker-choice]').evaluateAll(elements => elements.map(element => {
+              const [input, label, count] = element.children;
+              const a = input.getBoundingClientRect();
+              const l = label.getBoundingClientRect();
+              const c = count.getBoundingClientRect();
+              const r = element.getBoundingClientRect();
+              return {label: label.textContent, width: a.width, height: a.height, labelWidth: l.width, labelFits: label.scrollWidth <= label.clientWidth + 1, ordered: a.right + 8 <= l.left && l.right + 8 <= c.left && c.right <= r.right};
+            }));
+            assert.ok(rows.length > 0);
+            for (const row of rows) {
+              assert.equal(row.width, 18, `${language}, ${theme}, ${width}px: ${row.label}`);
+              assert.equal(row.height, 18);
+              assert.ok(row.labelWidth > 40 && row.labelFits && row.ordered, `${panel}: ${JSON.stringify(row)}`);
+            }
+            await picker.locator('summary').click();
+          }
+        }
+      }
+      await page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="cask"]').click();
+      const picker = page.locator('[data-overview-dropdown="caskGroups"]');
+      await picker.locator('summary').click();
+      await picker.locator('input[value="sherry"]').check();
+      assert.equal(await picker.getAttribute('open'), '');
+      await picker.locator('input[value="bourbon"]').check();
+      assert.equal(await picker.locator('input:checked').count(), 2);
+      assert.equal(await picker.getAttribute('open'), '');
+      await picker.locator('[data-reset-collection-filter="overview:caskGroups"]').click();
+      assert.equal(await picker.locator('input:checked').count(), 0);
+    }
+  });
+});
+
+test('browser: collection fields share subtle pointer focus and stronger keyboard focus', async () => {
+  await session(async ({page, open}) => {
+    await open();
+    await page.locator('[data-act="toggle-collection-filters"]').click();
+    const rating = page.locator('#filter-rating');
+    const picker = page.locator('#filter-distillery');
+    const metrics = locator => locator.evaluate(element => {
+      const style = getComputedStyle(element);
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--ds-color-accent)';
+      element.parentElement.append(probe);
+      const expected = getComputedStyle(probe).color;
+      probe.remove();
+      return {style: style.outlineStyle, width: style.outlineWidth, offset: style.outlineOffset, color: style.outlineColor, expected, focusVisible: element.matches(':focus-visible')};
+    });
+    for (const theme of ['light', 'dark']) {
+      if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('header [data-act="toggle-theme"]').click();
+      for (const width of [320, 390, 768, 1024, 1440]) {
+        await page.setViewportSize({width, height: 900});
+        await rating.click();
+        const pointerRating = await metrics(rating);
+        assert.equal(pointerRating.style, 'solid');
+        assert.equal(pointerRating.width, '1px');
+        assert.equal(pointerRating.offset, '-1px');
+        assert.equal(pointerRating.color, pointerRating.expected);
+        await page.keyboard.press('Escape');
+        if (!await picker.isVisible()) await page.locator('[data-act="toggle-collection-filters"]').click();
+        await picker.click();
+        const pointerPicker = await metrics(picker);
+        assert.equal(pointerPicker.style, 'solid');
+        assert.equal(pointerPicker.width, '1px');
+        assert.equal(pointerPicker.offset, '-1px');
+        assert.equal(pointerPicker.color, pointerPicker.expected);
+        await picker.click();
+        await page.keyboard.press('Tab');
+        for (const field of [rating, picker]) {
+          await field.focus();
+          const actual = await metrics(field);
+          assert.equal(actual.style, 'solid');
+          assert.equal(actual.width, '2px');
+          assert.equal(actual.offset, '-2px');
+          assert.equal(actual.color, actual.expected);
+        }
+      }
+    }
+    await page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="cask"]').click();
+    assert.equal(await page.locator('[data-overview-filter="releaseYear"]').count(), 0);
+    for (const key of ['age', 'distillationYear', 'bottlingYear']) assert.equal(await page.locator(`[data-overview-filter="${key}"]`).count(), 2);
+  });
+});
+
+
+test('browser: purchase date bounds remain readable and currency precedes price', async () => {
+  await session(async ({page, open, base}) => {
+    for (const [i, name, currency, price, date] of [[1, 'Euro purchase', 'EUR', 85, '2025-02-13'], [2, 'Pound purchase', 'GBP', 85, '2025-02-14'], [3, 'Later purchase', 'EUR', 125, '2026-03-15']]) {
+      const created = await requestJson(base, '/api/bottlings', 'POST', {name, firstBottle: {inventoryNumber: `00000${i}`, currency, purchasePrice: price, purchaseDate: date}});
+      assert.equal(created.status, 201);
+    }
+    for (const language of ['de', 'en']) {
+      await open({query: `?lang=${language}`});
+      await page.locator('[data-act="toggle-collection-filters"]').click();
+      await page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="inventory"]').click();
+      const panel = page.locator('#collection-inventory-filter');
+      const currency = panel.locator('[data-overview-filter="currency"]');
+      const fromPrice = panel.locator('[data-overview-filter="purchasePrice"][data-overview-bound="min"]');
+      const toPrice = panel.locator('[data-overview-filter="purchasePrice"][data-overview-bound="max"]');
+      const fromDate = panel.locator('[data-overview-filter="purchaseDate"][data-overview-bound="min"]');
+      const toDate = panel.locator('[data-overview-filter="purchaseDate"][data-overview-bound="max"]');
+      const hint = panel.locator('#overview-price-currency-hint');
+      assert.ok(await fromPrice.isDisabled());
+      assert.ok(await toPrice.isDisabled());
+      assert.ok(await hint.isVisible());
+      assert.equal(await hint.textContent(), language === 'de' ? 'Zuerst Währung wählen' : 'Choose currency first');
+      assert.equal(await fromPrice.getAttribute('aria-describedby'), 'overview-price-currency-hint');
+      assert.equal(await toPrice.getAttribute('aria-describedby'), 'overview-price-currency-hint');
+      assert.equal(await fromPrice.getAttribute('placeholder'), language === 'de' ? 'Von' : 'From');
+      assert.equal(await toPrice.getAttribute('placeholder'), language === 'de' ? 'Bis' : 'To');
+      for (const theme of ['light', 'dark']) {
+        if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('header [data-act="toggle-theme"]').click();
+        for (const width of [320, 390, 768, 1024, 1101, 1440, 1920]) {
+          await page.setViewportSize({width, height: 900});
+          const layout = await panel.evaluate(element => {
+            const dateFields = [...element.querySelectorAll('input[type="date"]')];
+            const dateGeometry = dateFields.map(input => {
+              const box = input.getBoundingClientRect();
+              const label = input.closest('label');
+              const labelBox = label.getBoundingClientRect();
+              const style = getComputedStyle(input);
+              return {width: box.width, height: box.height, full: Math.abs(box.width - labelBox.width) <= 1,
+                labelFits: label.firstElementChild.scrollWidth <= label.firstElementChild.clientWidth + 1,
+                contentWidth: box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)};
+            });
+            const hint = element.querySelector('#overview-price-currency-hint');
+            const currency = element.querySelector('[data-overview-filter="currency"]');
+            const price = element.querySelector('[data-overview-filter="purchasePrice"]');
+            const currencyBox = currency.getBoundingClientRect();
+            const priceBox = price.getBoundingClientRect();
+            const heading = price.closest('.collection-overview-range').querySelector('.collection-overview-label');
+            const label = heading.firstElementChild;
+            const labelBox = label.getBoundingClientRect();
+            const hintBox = hint.getBoundingClientRect();
+            return {dateGeometry, hintFits: hint.scrollWidth <= hint.clientWidth + 1, overflow: element.scrollWidth - element.clientWidth,
+              hintInline: hint.parentElement === heading && hintBox.left >= labelBox.right && hintBox.top < labelBox.bottom && hintBox.bottom > labelBox.top && hintBox.bottom <= priceBox.top,
+              hintSmaller: parseFloat(getComputedStyle(hint).fontSize) < parseFloat(getComputedStyle(label).fontSize),
+              currencyFirst: Boolean(currency.compareDocumentPosition(price) & Node.DOCUMENT_POSITION_FOLLOWING),
+              currencyBeforePrice: currencyBox.bottom <= priceBox.top || (Math.abs(currencyBox.top - priceBox.top) <= 1 && currencyBox.right <= priceBox.left)};
+          });
+          assert.equal(layout.dateGeometry.length, 2);
+          assert.ok(layout.dateGeometry.every(field => field.full && field.height === 44 && field.contentWidth >= 170 && field.labelFits), `${language}/${theme}/${width}: ${JSON.stringify(layout)}`);
+          assert.ok(layout.hintFits && layout.hintInline && layout.hintSmaller && layout.overflow <= 1 && layout.currencyFirst && layout.currencyBeforePrice, `${language}/${theme}/${width}: ${JSON.stringify(layout)}`);
+        }
+      }
+      await currency.selectOption('EUR');
+      assert.ok(await fromPrice.isEnabled());
+      assert.ok(await toPrice.isEnabled());
+      assert.equal(await hint.count(), 0);
+      assert.match(await fromPrice.getAttribute('aria-label'), /EUR/);
+      await toPrice.fill('100');
+      await toPrice.press('Tab');
+      assert.equal(await page.locator('.whisky-card').count(), 1);
+      assert.match(await page.locator('.whisky-card').textContent(), /Euro purchase/);
+      await fromDate.fill('2025-02-13');
+      await fromDate.press('Tab');
+      await toDate.fill('2025-02-13');
+      await toDate.press('Tab');
+      assert.equal(await page.locator('.whisky-card').count(), 1);
+      assert.equal(await fromDate.inputValue(), '2025-02-13');
+      assert.equal(await toDate.inputValue(), '2025-02-13');
+      await currency.selectOption('');
+      assert.ok(await fromPrice.isDisabled());
+      assert.ok(await hint.isVisible());
+      assert.equal(await toPrice.inputValue(), '');
+      assert.equal(await page.locator('.whisky-card').count(), 1, 'clearing currency preserves the independent date bounds');
+      await page.locator('.collection-filter-section-bar [data-act="reset-all-collection-filters"]').click();
+    }
   });
 });

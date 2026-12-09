@@ -42,12 +42,6 @@
   min-width: 0;
 }
 
-.ds-header-actions .btn:focus-visible,
-.ds-back-button:focus-visible {
-  outline: 2px solid var(--ds-color-accent);
-  outline-offset: 2px;
-}
-
 .ds-header-actions .btn:disabled,
 .ds-back-button:disabled {
   opacity: .5;
@@ -138,11 +132,6 @@
 .ds-help-icon-button:hover {
   background: transparent;
   color: var(--ink);
-}
-
-.ds-help-icon-button:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 1px;
 }
 
 .ds-help-icon-button:disabled {

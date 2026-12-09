@@ -1,12 +1,7 @@
+import {createActionLoader, registerDeferredActionGroups} from './events/action-loader.js';
 import {createCollectionActions} from './events/collection-actions.js';
 import {createTagActions} from './events/tag-actions.js';
-import {createBackupActions} from './events/backup-actions.js';
-import {createAnalyticsActions} from './events/analytics-actions.js';
-import {createImportActions} from './events/import-actions.js';
-import {createWarehouseActions} from './events/warehouse-actions.js';
-import {createTastingActions} from './events/tasting-actions.js';
-import {createPhotoEditorActions} from './events/photo-editor-actions.js';
-import {query, queryAll} from './ui/dom.js';
+import {query, queryAll, isOpenNativeSelect} from './ui/dom.js';
 import {destructiveFooter} from './ui/modal-layout.js';
 import {chooseLanguage, t} from './i18n/index.js';
 import {request, sessionRevision, editCondition} from './api.js';
@@ -195,16 +190,10 @@ export function bindEvents(
     }
   }
 
-  // Declare group requirements together with the actual handler maps. A new
-  // action in a feature group inherits its dependencies without a second list.
-  const importActions = createImportActions({externalImport, editors});
-  const warehouseActions = createWarehouseActions({warehouseView, state, navigate, render});
-  const photoActions = createPhotoEditorActions({photoEditor});
-  const backupActions = createBackupActions({backup});
-  actionLoader?.declare(importActions, {features: ['externalImport'], resources: ['collection']});
-  actionLoader?.declare(warehouseActions, {features: ['warehouse'], resources: ['warehouse']});
-  actionLoader?.declare(photoActions, {features: ['photoEditor'], resources: ['collection']});
-  actionLoader?.declare(backupActions, {features: ['backup']});
+  // Keep cold routes independent of action-only implementations. Standalone
+  // event bindings still resolve the same handlers without feature preparation.
+  const loader = actionLoader || createActionLoader({state, controllers: {}, ensureResources: null});
+  registerDeferredActionGroups(loader, {backup, navigate, state, render, externalImport, editors, warehouseView, tastingsView, confirmInModal, action, modal, photoEditor}, Boolean(actionLoader));
   actionLoader?.require(['new', 'new-bottling-direct', 'edit-bottling', 'edit-bottle', 'add-bottle'], {features: ['editors'], resources: ['collection']});
   actionLoader?.require(['collection-flight-plan'], {features: ['tastings'], resources: ['collection']});
   actionLoader?.require(['flight-plan-location'], {features: ['warehouse'], resources: ['warehouse']});
@@ -225,12 +214,6 @@ export function bindEvents(
   const handlers = {
     ...createCollectionActions({home, tastingsView}),
     ...createTagActions({state, modal, action}),
-    ...backupActions,
-    ...createAnalyticsActions({navigate, state, render}),
-    ...importActions,
-    ...warehouseActions,
-    ...createTastingActions({tastingsView, warehouseView, state, navigate, confirmInModal, action}),
-    ...photoActions,
     /**
      * Opens the dedicated capture page.
      * @return {void|Promise<void>} Action completion.
@@ -246,6 +229,17 @@ export function bindEvents(
      * @return {void} No action result.
      */
     'quick-capture-switch-role': () => quickCapture.switchRole(),
+    /**
+     * Opens the capture session management dialog.
+     * @return {Promise<void>} List loading completion.
+     */
+    'quick-capture-manage': () => quickCapture.manageSessions(),
+    /**
+     * Ends the selected capture workflow after confirmation.
+     * @param {HTMLElement} button Session management action.
+     * @return {Promise<void>} Closure completion.
+     */
+    'quick-capture-manage-end': button => quickCapture.endManagedSession(button.dataset.id),
     /**
      * Uses the shared scanner to join a same-origin capture session.
      * @return {Promise<void>} Scanner startup completion.
@@ -681,14 +675,10 @@ export function bindEvents(
   const preparing = new WeakSet();
   root.addEventListener('click', async (/** @type {MouseEvent} */ event) => {
     const target = /** @type {Element} */ (event.target);
-    // Close the saved-view menu on outside clicks. Inline filters remain open.
-    for (const picker of /** @type {Iterable<HTMLDetailsElement>} */ (root.querySelectorAll('.collection-saved-menu[open]'))) {
-      if (!picker.contains(target)) picker.open = false;
-    }
     const mapButton = target.closest?.('[data-map-focus], [data-map-page], [data-map-bottling], [data-map-edit]');
     if (state.page === 'map' && mapButton) {mapView.handleClick(mapButton); return;}
     const overviewButton = target.closest?.(
-      '[data-collection-mode], [data-page-to], [data-act="toggle-collection-filters"], [data-act="toggle-collection-filter-panel"], [data-act="reset-collection-filter-panel"], [data-act="reset-all-collection-filters"], [data-reset-collection-tag], [data-act="collection-tag-choice"], [data-act="collection-tag-without"], [data-act="collection-sort-column"], [data-act="collection-columns-default"], [data-reset-collection-filter], [data-reset-collection-flavor-axis]');
+      '[data-collection-mode], [data-page-to], [data-act="toggle-collection-filters"], [data-act="toggle-collection-filter-panel"], [data-act="reset-all-collection-filters"], [data-reset-collection-tag], [data-act="collection-tag-choice"], [data-act="collection-tag-without"], [data-act="collection-storage-retry"], [data-act="collection-sort-column"], [data-act="collection-columns-default"], [data-reset-collection-filter], [data-reset-collection-flavor-axis]');
     if (overviewButton && state.page === 'home') {home.handleClick(overviewButton); return;}
     const button = /** @type {(HTMLElement|SVGElement) & {disabled?: boolean}} */ (target.closest('[data-act]'));
     if (!button || button.disabled) {
@@ -705,16 +695,16 @@ export function bindEvents(
     }
     try {
       if (button.dataset.act.startsWith('auth-')) {await auth.handleAction(button); return;}
-      if (actionLoader) {
-        if (preparing.has(button)) return;
-        const page = state.page, selected = state.selected, session = state.auth, modal = state.modal, sessionEpoch = sessionRevision();
-        preparing.add(button);
-        try {await actionLoader.prepare(button.dataset.act);}
-        finally {preparing.delete(button);}
-        if (!button.isConnected || state.page !== page || state.selected !== selected || state.auth !== session || sessionRevision() !== sessionEpoch || state.modal !== modal) return;
-      }
+      if (preparing.has(button)) return;
+      const name = button.dataset.act;
+      const page = state.page, selected = state.selected, session = state.auth, modal = state.modal, sessionEpoch = sessionRevision();
+      preparing.add(button);
+      let deferredHandler;
+      try {deferredHandler = await loader.prepare(name);}
+      finally {preparing.delete(button);}
+      if (actionLoader && (!button.isConnected || state.page !== page || state.selected !== selected || state.auth !== session || sessionRevision() !== sessionEpoch || state.modal !== modal || button.dataset.act !== name)) return;
       if (button.closest('#site-drawer .site-nav')) setMenu(false);
-      await handlers[button.dataset.act]?.(button);
+      await (deferredHandler || handlers[name])?.(button);
     }
     catch (error) {
       reportLoadFailure(error);
@@ -742,11 +732,6 @@ export function bindEvents(
     try {warehouseView.openShelfDetails(shelf.dataset.shelfId);}
     catch (error) {toast(error.message, true);}
   });
-  // The native details toggle event does not bubble. Capture it on the stable root.
-  root.addEventListener('toggle', event => {
-    const target = event.target;
-    if (target instanceof HTMLDetailsElement && target.matches('.collection-table-columns')) home.handleColumnToggle?.(target);
-  }, true);
   root.addEventListener('keydown', (/** @type {KeyboardEvent} */ event) => {
     if (/** @type {Element} */ (event.target).matches?.('[data-whisky-picker-area]') && ['Enter', ' '].includes(event.key)) {
       event.preventDefault();
@@ -884,7 +869,7 @@ export function bindEvents(
       mapView.handleChange(target); return;
     }
     if (state.page === 'home' && target.matches?.(
-      '#pagination-size, [id^=filter-], [data-collection-column], #collection-add-flavor-axis, [data-flavor-profile-status], [data-flavor-axis]')) {home.handleChange(target); return;}
+      '#pagination-size, [id^=filter-], [data-collection-column], #collection-add-flavor-axis, [data-flavor-profile-status], [data-flavor-axis], [data-overview-filter]')) {home.handleChange(target); return;}
     if (target.matches?.('input[data-bottle-files], input[data-bottle-photos]')) {
       if (state.page === 'quick-capture') quickCapture.handleUploadChange(event);
       else void detail.handleUploadChange(event);
@@ -1038,6 +1023,7 @@ export function bindEvents(
   });
   document.addEventListener('keydown', event => {
     const target = /** @type {Element} */ (event.target);
+    if (event.key === 'Escape' && isOpenNativeSelect(target)) return;
     // Sidebar buttons are native buttons: Tab and Enter/Space work without
     // special handling. ArrowUp/Down and Home/End offer fast navigation.
     if (target.matches?.('.section-nav-desktop .section-nav-item')) {
@@ -1056,9 +1042,12 @@ export function bindEvents(
       }
     }
     if (event.key === 'Escape' && state.page === 'home' && !state.modal && !root.querySelector('main[inert]')) {
-      const openPicker = /** @type {HTMLDetailsElement} */ (document.querySelector('.collection-saved-menu[open]'));
+      const openPicker = /** @type {HTMLDetailsElement} */ (document.querySelector('[data-collection-picker][open], .collection-saved-menu[open]'));
       if (openPicker) {
-        openPicker.open = false; openPicker.querySelector('summary')?.focus(); return;
+        event.preventDefault();
+        openPicker.open = false;
+        openPicker.querySelector('summary')?.focus();
+        return;
       }
       if (home.closeFilterPanel()) {event.preventDefault(); return;}
     }

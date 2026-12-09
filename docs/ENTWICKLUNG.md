@@ -15,6 +15,12 @@ npm run test:visual
 
 `npm run hooks:install` installiert optional die lokale Commit-Nachrichtenprüfung. npm-Abhängigkeiten und Modelldateien können beim erstmaligen Setup Internetzugang benötigen. Die Anwendung nutzt native Browser-ES-Module ohne Frontend-Build.
 
+### HTTP-Komprimierung
+
+Standardmäßig aktiv (auch ohne Reverse-Proxy). Mit `HTTP_COMPRESSION_ENABLED=false` in der nativen `.env` bzw. in der Compose-`.env` abschalten; Container danach neu erstellen, den nativen Server neu starten. Die mitgelieferte Nginx-Konfiguration überlässt die Komprimierung der Anwendung. Eigene Proxys sollen insbesondere keine Authentifizierungs-, Kopplungs- oder Backup-Antworten nachträglich komprimieren.
+
+Brotli und gzip werden asynchron mit moderaten Stufen verarbeitet; auf schwacher Hardware sind Antwortzeit, CPU- und Speicherbedarf gegen die eingesparte Übertragungsmenge abzuwägen. Zum Vergleich `Accept-Encoding: identity`, `gzip` und `br` mit derselben Sammlung anfordern. Details zu Cache- und Download-Verträgen siehe [API](API.md#http-antwortkomprimierung).
+
 ## Entwicklungsserver
 
 Nach dem einmaligen Setup (`npm start`, anschließend beenden) genügt für die laufende Entwicklung `npm run dev`. Die Frontend-Dateien (HTML, CSS, JavaScript, Templates und Sprachdateien) werden direkt aus dem Arbeitsverzeichnis ohne Browser-Cache ausgeliefert. Nach einer Änderung reicht ein Neuladen im Browser (F5); die laufende Serversitzung bleibt dabei erhalten. Änderungen an serverseitig importierten JavaScript-Modulen (einschließlich gemeinsam genutzter Module) lösen weiterhin einen automatischen Node-Watch-Neustart aus. Dabei gehen die prozesslokalen Anmeldesitzungen verloren.
@@ -122,6 +128,8 @@ npm run check
 - Anonyme Inline-Callbacks ohne eigene Schnittstelle benötigen keinen Block. `tests/`: lokale Helfer/Test-Doubles ohne vollständige JSDoc zulässig; vorhandene Tags syntaktisch korrekt, keine falschen/doppelten Parameter. Nicht offensichtliche wiederverwendbare Helfer dokumentieren; Assertions/Abdeckung unverändert.
 - `check:jsdoc`: Vollständigkeit, Platzhaltermuster, Exportverträge und Testtags. `check-js-types.js` / `npm run check:jsdoc:all`: semantisches `checkJs` aller projekteigenen Produktiv-/Werkzeugmodule (auch neue Dateien), keine Tests. Kein Nachweis vollständiger Typsicherheit oder fachlicher Korrektheit.
 - Node-Typen als gepinnte Dev-Abhängigkeit; `types/browser-vendors.d.ts` für tatsächlich genutzte APIs absolut importierter Browser-Bibliotheken, bei Updates prüfen.
+- Der lokale QR-Encoder (`public/js/vendor/qrcode/`) ist eine browserfähige Adaption von `qrcode-terminal` und liegt außerhalb von npm-Audit/Dependabot. `provenance.json` dokumentiert Upstream-Version, Quellen, Lizenzen, Anpassungen und SHA-256-Prüfsummen (Text mit LF-Zeilenenden). `npm run check` prüft die vollständige lokale Dateiliste und deren Integrität offline. Bei Aktualisierungen die neue Originalversion separat aus dem npm-Registry-Archiv beziehen, Quell- und Lizenzänderungen prüfen, die ESM-Adaption nachvollziehen, Upstream- und lokale Hashes bewusst aktualisieren und `node scripts/check-vendor-qrcode.js --upstream <entpacktes-package-Verzeichnis>` ausführen. QR-Erzeugung und Scan/Kopplung mit den bestehenden Browser- und Unit-Tests erneut prüfen. Die Integritätsprüfung erkennt lokale Abweichungen, ersetzt aber keine regelmäßige Prüfung der Upstream-Version und Sicherheitsmeldungen.
+
 - Leerzeilen zwischen Funktionen/Methoden; keine starre Zeilenlänge. Literale, Schlüssel, URLs, Selektoren und RegExps nicht durch Zeilenfortsetzungen aufteilen.
 
 Acorn: AST für HTML-Template-/JSDoc-Prüfung und JS-Formatter (unveränderter Syntaxbaum). TypeScript nur lokale CLI `tsc --noEmit`, keine Compiler-API. Neue JSDoc-Funktionstypen: Pfeilsyntax. Nicht automatisch prüfbare Google-Konventionen im Review kontrollieren.

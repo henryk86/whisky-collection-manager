@@ -68,9 +68,6 @@
 }
 
 .theme-toggle {
-  width: 43px;
-  min-width: 43px;
-  padding: 8px;
   font-size: 22px;
   line-height: 1;
   letter-spacing: normal;
@@ -91,11 +88,13 @@
   color: var(--ds-color-brand-h1-color);
 }
 
+/* Keep the existing dark-theme specificity for specialized fields, without
+   resetting the shared select's background-image fallback. */
 :root[data-theme="dark"] input,
 :root[data-theme="dark"] select,
 :root[data-theme="dark"] textarea,
 :root[data-theme="dark"] .field {
-  background: var(--ds-color-control-bg);
+  background-color: var(--ds-color-control-bg);
   border-color: var(--ds-color-control-border);
   color: var(--ds-color-control-text);
 }
@@ -218,14 +217,6 @@
 :root[data-theme="dark"] .eyebrow.dark,
 :root[data-theme="dark"] .heading-period {
   color: var(--ds-color-eyebrow-dark-color);
-}
-
-:root[data-theme="dark"] button:focus-visible,
-:root[data-theme="dark"] a:focus-visible,
-:root[data-theme="dark"] input:where(:not([type="checkbox"], [type="radio"])):focus-visible,
-:root[data-theme="dark"] select:focus-visible,
-:root[data-theme="dark"] textarea:focus-visible {
-  outline-color: var(--gold);
 }
 
 @media (max-width:960px) {

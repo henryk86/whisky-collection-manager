@@ -88,6 +88,9 @@ export const externalLinkIcon = uiSymbol(renderTemplate('externalLinkIconPath'))
 export const arrowDownIcon = uiSymbol(renderTemplate('arrowDownIconPath'));
 export const arrowsUpDownIcon = uiSymbol(renderTemplate('arrowsUpDownIconPath'));
 export const closeIcon = uiSymbol(renderTemplate('closeIconPath'));
+/** Shared camera action for native photo capture controls. */
+export const cameraIcon = uiSymbol(renderTemplate('cameraIconPath'));
+export const photoCaptureLabel = renderTemplate('photoCaptureLabel', {cameraIcon});
 export const collectionTableIcon = uiSymbol(renderTemplate('collectionTableIconRect'));
 export const collectionCardsIcon = uiSymbol(renderTemplate('collectionCardsIconRect'));
 /**

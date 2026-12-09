@@ -1,7 +1,7 @@
 import {hasBottlingDetail} from '../domain/bottling-details.js';
 import {createDetailViewModel} from './models/detail.js';
 import {composeMarkup} from '../ui/render-plan.js';
-import {actionButton, splitActionButton} from '../ui/buttons.js';
+import {actionButton, splitActionButton, actionLink, fileAction} from '../ui/buttons.js';
 import {directTagList} from '../ui/tags.js';
 import {headingTitle, headerActions, sectionHeader, pageHeader, backNavigation}
   from '../ui/headers.js';
@@ -173,18 +173,16 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
             actionButton({
               label: t('warehouse.bottles.relocate'),
               action: 'warehouse-assign',
-              size: 'small',
               data: {id: entry.id},
             }),
             captureConnection(state.auth)?.role === 'producer' ? actionButton({
-              label: t('quickCapture.enqueue'), action: 'quick-capture-enqueue', size: 'small',
-              data: {id: entry.id, 'bottling-id': bottling.id},
+              label: t('quickCapture.enqueue'), action: 'quick-capture-enqueue', data: {id: entry.id, 'bottling-id': bottling.id},
             }) : '',
             "\n                            ",
             splitActionButton({
               id: `bottle-edit-actions-${entry.id}`,
               label: t('detail.actions.moreEditActions'),
-              primary: {label: t('common.actions.edit'), action: 'edit-bottle', size: 'small', data: {id: entry.id}, icon: editIcon, wrapLabel: true},
+              primary: {label: t('common.actions.edit'), action: 'edit-bottle', data: {id: entry.id}, icon: editIcon, wrapLabel: true},
               menu: actionButton({label: t('tags.edit'), action: 'edit-tags', icon: tagIcon, data: {id: entry.id, kind: 'bottle'}, className: 'ds-split-menu-item'}),
             }),
             "\n                            ",
@@ -192,7 +190,6 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
               label: t('common.actions.delete'),
               action: 'delete-bottle',
               variant: 'destructive',
-              size: 'small',
               data: {id: entry.id},
               icon: deleteIcon,
               wrapLabel: true,
@@ -234,7 +231,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
                 storageShelfId: storageShelfId,
                 id: entry.id,
                 storageName: storageName,
-              }) : state.detailResource?.bottling?.id === state.selected && state.detailStorageStatus === 'error' ? composeMarkup(storageName, ' ', actionButton({label: t('ui.errors.retry'), action: 'retry-detail-storage', size: 'small'})) : storageName,
+              }) : state.detailResource?.bottling?.id === state.selected && state.detailStorageStatus === 'error' ? composeMarkup(storageName, ' ', actionButton({label: t('ui.errors.retry'), action: 'retry-detail-storage'})) : storageName,
             valueHtml: Boolean(storageShelfId) || (state.detailResource?.bottling?.id === state.selected && state.detailStorageStatus === 'error'),
           }) : '',
           entry.volumeMl != null ?
@@ -265,32 +262,24 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
             openPreview: t('detail.documents.openPreview'),
             fileLabel: file.name,
             formatFileSize: formatFileSize(file.size),
-            encodeURIComponent: encodeURIComponent(entry.id),
-            href: encodeURIComponent(file.id),
-            downloadFilename: file.name,
-            downloadNamed: t('detail.documents.downloadNamed', {name: file.name}),
-            arrowDownIcon: arrowDownIcon,
-            download: t('detail.documents.download'),
             evidenceButton: actionButton({
               label: file.purchaseEvidence ? t('insurance.unmarkReceipt') : t('insurance.markReceipt'),
-              action: 'mark-purchase-evidence', size: 'small',
-              data: {id: entry.id, 'file-id': file.id, evidence: !file.purchaseEvidence},
+              action: 'mark-purchase-evidence', data: {id: entry.id, 'file-id': file.id, evidence: !file.purchaseEvidence},
               attributes: {'aria-pressed': String(Boolean(file.purchaseEvidence))},
             }),
             deleteFileButton: actionButton({
               label: t('common.actions.delete'),
               action: 'delete-file',
               variant: 'destructive',
-              size: 'small',
               data: {id: entry.id, 'file-id': file.id},
               ariaLabel: t('detail.documents.deleteNamed', {name: file.name, }),
               icon: deleteIcon,
               wrapLabel: true,
             }),
+            linkButton: actionLink({href: '/api/bottles/' + String(encodeURIComponent(entry.id)) + '/files/' + String(encodeURIComponent(file.id)), className: 'document-download', ariaLabel: t('detail.documents.downloadNamed', {name: file.name}), icon: arrowDownIcon, label: t('detail.documents.download'), wrapLabel: true, attributes: {'download': file.name}}),
           })))) : emptyState({description: t("detail.empty.noAttachments")}),
-        addActionLabel: addActionLabel(t("detail.actions.addAttachments")),
-        fileAccept: fileAccept,
-        bottleFiles: entry.id,
+        uploadDocument: fileAction({label: addActionLabel(t('detail.actions.addAttachments')), className: 'document-add',
+          attributes: {accept: fileAccept, multiple: true, 'data-bottle-files': entry.id}}),
       });
     }));
     shell(renderTemplate('detail', {
@@ -300,10 +289,11 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
         subtitle: bottling.subtitle || '',
         period: false,
         className: 'detail-page-head',
-        preTitle: renderTemplate('detailHeadingMeta', {
-          cardKicker: originLabel ? renderTemplate('cardKicker', {originLabel: originLabel, }) : '',
-          statusText: statusText,
-        }),
+        preTitle: originLabel || statusText ? renderTemplate('detailHeadingMeta', {
+          cardKicker: originLabel ? renderTemplate('cardKicker', {originLabel: originLabel}) : '',
+          separator: originLabel && statusText ? renderTemplate('detailHeadingSeparator') : '',
+          status: statusText ? renderTemplate('detailHeadingStatus', {statusText}) : '',
+        }) : '',
         copyClass: '',
         actions: headerActions(
           composeMarkup(relatedDistilleries.length ?

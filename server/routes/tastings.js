@@ -10,6 +10,7 @@ export const tastingsRoutes = [
   {
     method: 'GET',
     path: /^\/api\/tasting-flights$/,
+    compressible: true,
     /**
      * Lists stored tasting sessions, including planned flights.
      * @return {ReturnType<typeof tastingFlights.list>} Tasting flights.
@@ -32,6 +33,7 @@ export const tastingsRoutes = [
   {
     method: 'GET',
     path: /^\/api\/tasting-flights\/([\w-]+)$/,
+    compressible: true,
     /**
      * Looks up the identified tasting session.
      *
@@ -95,6 +97,7 @@ export const tastingsRoutes = [
   {
     method: 'GET',
     path: /^\/api\/external-tastings$/,
+    compressible: true,
     /**
      * Lists tastings of whiskies not owned as inventory.
      * @return {ReturnType<typeof standaloneTastings.list>} Standalone tastings.
@@ -104,6 +107,7 @@ export const tastingsRoutes = [
   {
     method: 'GET',
     path: /^\/api\/external-tastings\/([\w-]+)$/,
+    compressible: true,
     /**
      * Loads the standalone tasting with its embedded whisky reference.
      *
@@ -166,6 +170,7 @@ export const tastingsRoutes = [
   {
     method: 'GET',
     path: /^\/api\/bottlings\/([\w-]+)\/tastings$/,
+    compressible: true,
     /**
      * Lists recorded tastings of the selected owned release.
      *
@@ -177,6 +182,7 @@ export const tastingsRoutes = [
   {
     method: 'GET',
     path: /^\/api\/bottlings\/([\w-]+)\/tastings\/([\w-]+)$/,
+    compressible: true,
     /**
      * Loads an individual tasting from its owning bottling.
      *

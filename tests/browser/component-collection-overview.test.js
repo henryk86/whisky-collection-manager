@@ -1,4 +1,4 @@
-import {domElements, domText, domIndex, domScope, assertDom, assertDomOrder} from './component-dom.js';
+import {domElements, domText, domIndex, domScope, assertDom, assertDomOrder, visibleComponentPage} from './component-dom.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHomeView} from '../../public/js/views/home.js';
@@ -181,7 +181,7 @@ test(
       await assertDom(html, "option[value=\"sample\"]", {"text": new RegExp("^Samples$")});
       const toolbar = domScope(html, '.toolbar.collection-filters');
       assert.ok(toolbar, 'overview toolbar must exist');
-      for (const id of ['status', 'completion', 'distillery', 'rating', 'volume-type']) {
+      for (const id of ['status', 'completion', 'rating', 'volume-type']) {
         assert.equal((await domElements(toolbar, `select[id="filter-${id}"]`)).length, 1, `existing ${id} selector remains available`);
       }
       assert.equal((await domElements(toolbar, '#collection-tag-filter select')).length, 2);
@@ -194,7 +194,7 @@ test(
       assert.equal((await domElements(results, '[data-act="toggle-view"]')).length, 2);
       assert.equal((await domElements(results, '[data-display-view="cards"][aria-pressed="true"]')).length, 1);
       assert.equal((await domElements(domScope(html, '.collection-heading'), '#collection-saved-views')).length, 1);
-      assert.ok((await domElements(toolbar, 'select[id="filter-distillery"][aria-label="Destillerie filtern"]')).length > 0);
+      assert.ok((await domElements(toolbar, '[data-overview-dropdown="distilleries"][data-collection-picker] > summary#filter-distillery[aria-label^="Destillerie filtern"]')).length > 0);
       assert.ok((await domElements(toolbar, 'select[id="filter-volume-type"][aria-label="Flaschentyp filtern"]')).length > 0);
       assert.ok((await domElements(toolbar, 'select[id="filter-rating"][aria-label="Nach Bewertung filtern"]')).length > 0);
       state.view = 'table';
@@ -292,6 +292,8 @@ test(
          * @return {!Object} Result computed from the supplied inputs.
          */
         querySelector: () => filterElement,
+        // This fixture captures RenderPlans; no live disclosures are mounted.
+        querySelectorAll: () => [],
       };
       const view = createHomeView({
         state, selectors: {
@@ -339,6 +341,31 @@ test(
       view.handleClick(toggle);
       view();
       assert.ok((await domElements(html, '[data-expanded="true"]')).length > 0);
+      const resets = await domElements(html, '[data-act="reset-all-collection-filters"]');
+      assert.equal(resets.length, 2);
+      for (const reset of resets) {
+        assert.equal(reset.tag, 'button');
+        assert.equal(reset.attributes.class, 'collection-filter-panel-reset');
+        assert.equal(reset.text.trim(), 'Alle Filter zurücksetzen');
+      }
+      const page = await visibleComponentPage(html);
+      try {
+        for (const width of [320, 390, 768, 1024, 1440]) {
+          await page.setViewportSize({width, height: 900});
+          for (const theme of ['light', 'dark']) {
+            await page.evaluate(value => {document.documentElement.dataset.theme = value;}, theme);
+            const metrics = await page.locator('#component-layout [data-act="reset-all-collection-filters"]').evaluateAll(nodes => nodes.map(node => ({height: node.getBoundingClientRect().height, border: getComputedStyle(node).borderTopWidth, background: getComputedStyle(node).backgroundColor})));
+            assert.equal(metrics.length, 2);
+            for (const control of metrics) {
+              assert.ok(control.height > 0 && control.height < 44);
+              assert.equal(control.border, '0px');
+              assert.equal(control.background, 'rgba(0, 0, 0, 0)');
+            }
+          }
+        }
+      } finally {
+        await page.locator('#component-layout').evaluate(node => node.remove());
+      }
       view.handleClick({dataset: {resetCollectionFilter: 'status'}});
       assert.equal(state.status, 'all');
       assert.equal((await domElements(html, '[data-reset-collection-filter="status"]')).length, 0);
@@ -384,6 +411,7 @@ test(
          * @return {null} Null to represent a missing element.
          */
         querySelector: () => null,
+        querySelectorAll: () => [],
       };
       globalThis.location = {pathname: '/', search: ''};
       globalThis.history = {

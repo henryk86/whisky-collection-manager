@@ -1,5 +1,6 @@
+import {fileAction} from './buttons.js';
 import {loadTemplates} from './templates.js';
-import {addActionLabel} from './action-icons.js';
+import {addActionLabel, photoCaptureLabel} from './action-icons.js';
 import {photoAccept} from '../domain/labels.js';
 import {t} from '../i18n/index.js';
 
@@ -13,6 +14,11 @@ const renderTemplate = await loadTemplates('components/bottle-photos.html');
  * @return {import('./render-plan.js').RenderPlan} Gallery and upload controls.
  */
 export function renderBottlePhotos(id, photos, disabled = false) {
-  return renderTemplate('bottlePhotos', {id, photos, addActionLabel: addActionLabel(t('detail.actions.addPhotos')),
-    photoAccept, bottlePhotos: id, cameraBottleId: id, fileAttributes: {disabled}, cameraAttributes: {disabled}});
+  return renderTemplate('bottlePhotos', {
+    id, photos,
+    upload: fileAction({label: addActionLabel(t('detail.actions.addPhotos')), className: 'photo-add',
+      attributes: {accept: photoAccept, multiple: true, disabled, 'data-bottle-photos': id}}),
+    capture: fileAction({label: photoCaptureLabel, className: 'photo-add photo-capture',
+      attributes: {accept: 'image/*', capture: 'environment', disabled, 'data-bottle-photos': id}}),
+  });
 }

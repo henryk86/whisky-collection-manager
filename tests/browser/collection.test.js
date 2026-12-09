@@ -33,6 +33,7 @@ test(
       assert.equal(await page.locator('#import-panel input[data-import-field="name"]').count(), 1);
       assert.equal(await page.locator('#import-panel input[data-import-field="whiskybaseId"]').count(), 0);
       await page.locator('#import-panel [data-act="import-apply"]').click();
+      await page.locator('#import-panel #import-status').waitFor({state: 'visible'});
       await page.locator('#bottling-form button[type="submit"]').click();
       await page.locator('.section-head h2').filter({hasText: 'Private import example'}).waitFor();
       const saved = (await requestJson(base, '/api/collection')).data.bottlings.find(item => item.name === 'Private import example');
@@ -74,6 +75,7 @@ test(
       assert.equal(await page.locator('#import-panel input[name="import-distillery"]:checked').count(), 4);
       assert.equal(await page.locator('#import-panel input[name="import-distillery"]:disabled').count(), 0);
       await page.locator('#import-panel [data-act="import-apply"]').click();
+      await page.locator('#import-panel #import-status').waitFor({state: 'visible'});
       await page.locator('#bottling-form input[name="distilleryIds"]:checked').nth(3).waitFor({state: 'attached'});
       const selectedIds =
         await page.locator('#bottling-form input[name="distilleryIds"]:checked').evaluateAll(inputs => inputs.map(input => input.value));
@@ -99,8 +101,10 @@ test('browser: external import retains an optional URL without requiring an ID',
       location.hash = '#wcm-import=' + encodeURIComponent(JSON.stringify({version: 2, source: 'external', fields: {name: 'URL-only import', whiskybaseUrl: url}}));
     }, url);
     await page.locator('#import-panel [data-import-field="whiskybaseUrl"]').waitFor();
+    assert.equal(await page.locator('#import-panel [data-import-field="whiskybaseUrl"]').isChecked(), true);
     assert.equal(await page.locator('#import-panel [data-import-field="whiskybaseId"]').count(), 0);
     await page.locator('#import-panel [data-act="import-apply"]').click();
+    await page.locator('#import-panel #import-status').waitFor({state: 'visible'});
     const form = page.locator('#bottling-form');
     assert.equal(await form.locator('[name="whiskybaseUrl"]').inputValue(), url);
     await form.locator('button[type="submit"]').click();
@@ -108,6 +112,7 @@ test('browser: external import retains an optional URL without requiring an ID',
     const saved = (await requestJson(base, '/api/collection')).data.bottlings.find(item => item.name === 'URL-only import');
     assert.ok(saved);
     assert.equal(saved.whiskybaseUrl, url);
+    assert.ok(!saved.whiskybaseId);
   });
 });
 
@@ -483,6 +488,7 @@ test(
             buttons: buttons.map(button => ({
               visible: getComputedStyle(button).display !== 'none',
               top: button.getBoundingClientRect().top,
+              width: button.getBoundingClientRect().width,
               height: button.getBoundingClientRect().height,
             })),
             overflow: document.body.scrollWidth > document.body.getBoundingClientRect().width + 1,
@@ -490,8 +496,8 @@ test(
         });
         assert.equal(layout.buttons.length, 4, `All four header actions retained at ${width}px`);
         assert.ok(
-          layout.buttons.every(button => button.visible && button.height >= 40),
-          `Buttons are usable at ${width}px`
+          layout.buttons.every(button => button.visible && button.width === 40 && button.height === 40),
+          `All four header actions use the square mobile header size (40 x 40 px) at ${width}px: ${JSON.stringify(layout.buttons)}`
         );
         assert.ok(layout.brandRight + 2 <= layout.actionsLeft, `No brand/button overlap at ${width}px`);
         assert.ok(Math.abs(layout.brandCenter - layout.actionsCenter) < 3, `Brand and actions in same row at ${width}px`);
@@ -1582,6 +1588,7 @@ test(
         assert.equal(await page.locator('.whisky-card').count(), 2);
       }
       await page.locator('[data-act="toggle-collection-filters"]').click();
+      await page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="inventory"]').click();
       await page.locator('#filter-status').selectOption('open');
       assert.equal(await page.locator('.whisky-card').count(), 1);
       assert.match(await page.locator('.whisky-card').innerText(), /000702/);
@@ -1639,10 +1646,12 @@ test(
       await open();
       await page.locator('[data-act="toggle-collection-filters"]').click();
       assert.deepEqual(
-        await page.locator('#filter-distillery option').allTextContents(),
-        ['Alle Destillerien', 'Aberfeldy', 'Kilchoman']
+        await page.locator('[data-overview-dropdown="distilleries"] [data-collection-picker-label]').allTextContents(),
+        ['Aberfeldy', 'Kilchoman']
       );
-      await page.locator('#filter-distillery').selectOption(first.id);
+      await page.locator('#filter-distillery').click();
+      await page.locator(`[data-overview-filter="distilleries"][value="${first.id}"]`).check();
+      await page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="inventory"]').click();
       await page.locator('#filter-volume-type').selectOption('sample');
       assert.equal(await page.locator('.whisky-card').count(), 1);
       assert.match(await page.locator('.whisky-card').innerText(), /Quickfilter Kilchoman/);
@@ -1652,7 +1661,7 @@ test(
       await page.locator('#filter-status').selectOption('open');
       assert.equal(await page.locator('.whisky-card').count(), 1);
       await page.locator('[data-collection-mode="bottles"]').click();
-      assert.equal(await page.locator('#filter-distillery').inputValue(), first.id);
+      assert.equal(await page.locator('[data-overview-filter="distilleries"]:checked').inputValue(), first.id);
       assert.equal(await page.locator('#filter-volume-type').inputValue(), 'sample');
       assert.equal(await page.locator('.whisky-card').count(), 1);
       assert.match(await page.locator('.whisky-card').innerText(), /086003/);
@@ -1663,17 +1672,24 @@ test(
       assert.match(await page.locator('.whisky-card').innerText(), /086001/);
       await page.locator('[data-act="toggle-view"][aria-pressed="false"]').click();
       assert.equal(await page.locator('tbody tr').count(), 1);
-      await page.locator('#filter-distillery').selectOption(second.id);
+      await page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="general"]').click();
+      await page.locator('#filter-distillery').click();
+      await page.locator(`[data-overview-filter="distilleries"][value="${second.id}"]`).check();
+      assert.equal(await page.locator('tbody tr').count(), 2, 'distillery choices are OR-combined');
       assert.match(await page.locator('tbody').innerText(), /086002/);
+      await page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="inventory"]').click();
+      assert.equal(await page.locator('#filter-status').isVisible(), true);
+      assert.equal(await page.locator('#filter-volume-type').isVisible(), true);
+      await page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="general"]').click();
       for (const width of [320, 390, 1366]) {
         await page.setViewportSize({width, height: 850});
         const overflow = await page.evaluate(() => document.body.scrollWidth - document.body.getBoundingClientRect().width);
         assert.ok(overflow <= 1, `${width}px: overview quick filters must not overflow`);
         const layout = await page.locator('.collection-filters').evaluate(toolbar => {
           // Both advanced filter triggers use the same responsive control.
-          const controls = [...toolbar.querySelectorAll('input#search, select, button.btn')];
+          const controls = [...toolbar.querySelectorAll('input#search, select, button.btn, [data-collection-picker] > summary')];
           return controls.filter(element => element.getClientRects().length > 0).map(element => ({
-            id: element.dataset.filterPanel || element.id || element.dataset.act,
+            id: element.dataset.filterPanel || element.id || element.dataset.act || (element.closest('[data-overview-dropdown]') ? `filter-${element.closest('[data-overview-dropdown]').dataset.overviewDropdown}` : ''),
             top: element.getBoundingClientRect().top,
             height: element.getBoundingClientRect().height,
           }));
@@ -1681,9 +1697,9 @@ test(
         // Assert the actual controls, not an exact total: future additions
         // must not invalidate an otherwise accessible filter toolbar.
         for (const id of [
-          'search', 'filter-status', 'filter-completion',
+          'search', 'filter-completion',
           'toggle-collection-filters',
-          'filter-distillery', 'filter-rating', 'filter-volume-type',
+          'filter-distillery', 'filter-rating',
         ]) {
           assert.equal(layout.filter(item => item.id === id).length, 1, `${width}px: ${id} is visible exactly once`);
         }
@@ -1694,11 +1710,11 @@ test(
         );
         assert.equal(layout.filter(item => item.id === 'tags').length, 1);
         const primary = layout.filter(item => ['search', 'toggle-collection-filters'].includes(item.id));
-        const sections = layout.filter(item => ['general', 'flavor', 'tags'].includes(item.id));
+        const sections = layout.filter(item => ['general', 'cask', 'inventory', 'flavor', 'tags'].includes(item.id));
         const fields = layout.filter(item => item.id.startsWith('filter-'));
         assert.ok(primary.every(item => Math.abs(item.height - 44) <= 1));
-        assert.ok(sections.length === 3 && sections.every(item => Math.abs(item.height - 32) <= 1));
-        assert.ok(fields.every(item => Math.abs(item.height - (width <= 767 ? 40 : 36)) <= 1));
+        assert.ok(sections.length === 5 && sections.every(item => Math.abs(item.height - 32) <= 1));
+        assert.ok(fields.every(item => Math.abs(item.height - 44) <= 1));
         assert.equal(await page.locator('.collection-filters #filter-sort, .collection-filters [data-act="toggle-view"]').count(), 0);
         assert.equal(await page.locator('.collection-results-heading #filter-sort').count(), 1);
         assert.equal(await page.locator('.collection-results-heading [data-act="toggle-view"]').count(), 2);
@@ -1946,23 +1962,45 @@ test(
       // the table without ever moving the table down.
       await page.locator('[data-collection-column="tasted"]').check();
       assert.equal(await page.locator('.collection-table-columns[open]').count(), 1);
+      // Selecting a choice may scroll the page. Wait for the shared picker
+      // positioning to settle after that scroll before measuring the overlay.
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const pickerOverlay =
         await page.locator('.collection-table-columns-menu').evaluate(menu => {
           const menuRect = menu.getBoundingClientRect();
-          const triggerRect = menu.closest('details').querySelector('summary').getBoundingClientRect();
+          const picker = menu.closest('details');
+          const triggerRect = picker.querySelector('summary').getBoundingClientRect();
           const tableRect = document.querySelector('.collection-table-wrap').getBoundingClientRect();
+          const viewportTop = window.visualViewport?.offsetTop || 0;
+          const viewportBottom = viewportTop + (window.visualViewport?.height || innerHeight);
+          const above = Math.max(0, triggerRect.top - viewportTop - 13);
+          const below = Math.max(0, viewportBottom - triggerRect.bottom - 13);
+          const naturalHeight = menu.scrollHeight + menu.offsetHeight - menu.clientHeight;
           return {
             menuTop: menuRect.top,
             menuBottom: menuRect.bottom,
             tableTop: tableRect.top,
             tableDocumentTop: tableRect.top + window.scrollY,
+            triggerTop: triggerRect.top,
             triggerBottom: triggerRect.bottom,
+            viewportTop, viewportBottom,
+            openAbove: picker.hasAttribute('data-picker-above'),
+            preferAbove: naturalHeight > below && above > below,
+            naturalHeight, above, below,
+            height: menuRect.height,
+            scrollable: menu.scrollHeight > menu.clientHeight,
+            position: getComputedStyle(menu).position,
           };
         });
-      assert.ok(pickerOverlay.menuTop >= pickerOverlay.triggerBottom,
-        'column picker opens immediately below its trigger');
-      assert.ok(pickerOverlay.menuBottom > pickerOverlay.tableTop,
-        'column picker overlays the table rather than pushing it away');
+      assert.equal(pickerOverlay.position, 'absolute');
+      assert.equal(pickerOverlay.openAbove, pickerOverlay.preferAbove, JSON.stringify(pickerOverlay));
+      const anchorGap = pickerOverlay.openAbove ? pickerOverlay.triggerTop - pickerOverlay.menuBottom : pickerOverlay.menuTop - pickerOverlay.triggerBottom;
+      assert.ok(Math.abs(anchorGap - 5) <= 1, 'column picker stays anchored immediately above or below its trigger');
+      assert.ok(pickerOverlay.menuTop >= pickerOverlay.viewportTop + 7 && pickerOverlay.menuBottom <= pickerOverlay.viewportBottom - 7, 'column picker fits the available viewport');
+      const available = pickerOverlay.openAbove ? pickerOverlay.above : pickerOverlay.below;
+      assert.ok(pickerOverlay.height <= available + 1, JSON.stringify(pickerOverlay));
+      if (pickerOverlay.naturalHeight > available + 1) assert.ok(pickerOverlay.scrollable, 'long menu scrolls internally');
+      if (!pickerOverlay.openAbove) assert.ok(pickerOverlay.menuBottom > pickerOverlay.tableTop, 'downward picker overlays the table');
       assert.equal(pickerOverlay.tableDocumentTop, tableTopBefore, 'checkbox changes also preserve the table position');
       // Reproduce the reported bug: close the picker manually after adding
       // columns, then click the last visible header. It must stay CLOSED.
@@ -2178,7 +2216,7 @@ test('browser: physical collection cards place inventory badges inside the photo
   });
 });
 
-test('browser: column disclosure retains state without accumulating listeners after repeated filtering', async () => {
+test('browser: column disclosure preserves interaction state without accumulating listeners after repeated filtering', async () => {
   await session(async ({page, open, base}) => {
     const created = await requestJson(base, '/api/bottlings', 'POST', {
       name: 'Listener fixture', firstBottle: {inventoryNumber: 'LISTENER-1'},
@@ -2198,10 +2236,18 @@ test('browser: column disclosure retains state without accumulating listeners af
       assert.ok(objectId);
       const count = async () => (await cdp.send('DOMDebugger.getEventListeners', {objectId})).listeners.filter(listener => listener.type === 'toggle').length;
       assert.equal(await count(), 0, 'disclosure has no direct listener; the root owns delegation');
-      for (let i = 0; i < 100; i++) await page.locator('#search').fill(i % 2 ? 'Listener' : 'Listen');
+      await picker.locator('[data-collection-column="editing"]').check();
+      assert.equal(await picker.evaluate(node => node.open), true, 'changing a choice within the disclosure keeps it open');
+      await page.locator('#search').focus();
+      assert.equal(await picker.evaluate(node => node.open), false, 'focus outside closes the disclosure');
+      for (let i = 0; i < 100; i++) {
+        await page.locator('#search').fill(i % 2 ? 'Listener' : 'Listen');
+        assert.equal(await picker.evaluate(node => node.open), false, 'filtering must not restore a closed disclosure');
+      }
       assert.equal(await picker.evaluate((node, previous) => node === previous, initial), true, 'the same details node is retained');
       assert.equal(await count(), 0);
-      assert.equal(await picker.evaluate(node => node.open), true);
+      await picker.locator('summary').click();
+      assert.equal(await picker.evaluate(node => node.open), true, 'the retained disclosure can still be opened');
       await picker.locator('summary').click();
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       await page.locator('#search').fill('');

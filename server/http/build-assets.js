@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import {pipeline} from 'node:stream/promises';
+import {prepareCompression, sendContent} from './compression.js';
 import {ensurePrivateCacheDirectory} from '../storage/derived-cache.js';
 
 const MIME = {
@@ -202,8 +202,8 @@ export function createBuildAssets(web, shared, sharedFiles, vendorFiles, allowed
   }
   for (const name of ['js', 'styles', 'templates', 'locales']) walk(path.join(web, name), `public/${name}`);
   for (const name of ['app.js', 'style.css', 'index.html', 'ai/vendor/ort.wasm.min.mjs', 'ai/vendor/ort-wasm-simd-threaded.mjs', 'ai/vendor/ort-wasm-simd-threaded.wasm', 'ai/models/u2netp.onnx']) add(`public/${name}`, path.join(web, name));
-  // The PDF generator resolves the original logo through the immutable build URL.
-  add('public/assets/logo.svg', path.join(web, 'assets/logo.svg'));
+  // PDF generators resolve their original branding through immutable build URLs.
+  for (const name of ['logo.svg', 'app-icon.svg']) add(`public/assets/${name}`, path.join(web, 'assets', name));
   for (const name of sharedFiles) add(`shared/${name}`, path.join(shared, name));
   for (const [name, file] of Object.entries(vendorFiles)) add(name.slice(1), file);
   const digest = crypto.createHash('sha256');
@@ -237,17 +237,13 @@ export function createBuildAssets(web, shared, sharedFiles, vendorFiles, allowed
  */
 export async function sendBuildAsset(req, res, asset, cacheControl, extra = {}) {
   const headers = {'Content-Type': asset.type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': cacheControl, ETag: asset.etag, ...extra};
+  const size = 'file' in asset ? asset.size : asset.bytes.length;
+  const coding = prepareCompression(req, res, headers, size);
   const validator = req.headers?.['if-none-match'];
-  if (typeof validator === 'string' && (validator.trim() === '*' || validator.split(',').some(value => value.trim().replace(/^W\//, '') === asset.etag))) {
+  if (typeof validator === 'string' && (validator.trim() === '*' || validator.split(',').some(value => value.trim().replace(/^W\//, '') === headers.ETag.replace(/^W\//, '')))) {
     res.writeHead(304, headers);
     res.end();
     return;
   }
-  if ('file' in asset) {
-    res.writeHead(200, {...headers, 'Content-Length': asset.size});
-    await pipeline(fs.createReadStream(asset.file), res);
-    return;
-  }
-  res.writeHead(200, {...headers, 'Content-Length': asset.bytes.length});
-  res.end(asset.bytes);
+  return sendContent(res, {...headers, 'Content-Length': size}, 'file' in asset ? fs.createReadStream(asset.file) : asset.bytes, coding);
 }

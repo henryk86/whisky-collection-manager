@@ -175,3 +175,36 @@ test('browser: pairing QR images remain decodable across payloads and rotated fa
     assert.equal(results.rejected, true);
   });
 });
+
+test('browser: capture session management confirms closure and frees an orphaned guest slot', async () => {
+  await session(async ({page, open, base}) => {
+    const orphan = await api(base, '/api/quick-capture/start', 'POST', {});
+    assert.equal(orphan.status, 201);
+    await open({query: '?view=quick-capture'});
+    await page.locator('[data-act="quick-capture-start"]').click();
+    await page.locator('.quick-capture-qr').waitFor();
+    await page.locator('[data-act="quick-capture-manage"]').click();
+    const dialog = page.locator('#modal-root');
+    await dialog.getByText('Aktuelle Sitzung', {exact: true}).waitFor();
+    const rows = dialog.locator('.quick-capture-management section');
+    assert.equal(await rows.count(), 2);
+    const orphanRow = rows.filter({has: page.getByText('Schnellerfassungssitzung', {exact: true})});
+    await orphanRow.locator('[data-act="quick-capture-manage-end"]').click();
+    await dialog.locator('[data-act="close-modal"]').last().click();
+    assert.equal(await rows.count(), 2);
+    await orphanRow.locator('[data-act="quick-capture-manage-end"]').click();
+    await dialog.locator('[data-act="modal-confirm-accept"]').click();
+    await orphanRow.waitFor({state: 'detached'});
+    assert.equal(await rows.count(), 1);
+    const response = await fetch(base + '/api/quick-capture/status', {headers: {'X-WCM-Capture': orphan.data.token}});
+    assert.equal(response.status, 404);
+    await page.setViewportSize({width: 390, height: 844});
+    const bounds = await dialog.locator('.dialog').boundingBox();
+    assert.ok(bounds && bounds.x >= -1 && bounds.x + bounds.width <= 391);
+    await rows.locator('[data-act="quick-capture-manage-end"]').click();
+    await dialog.locator('[data-act="modal-confirm-accept"]').click();
+    await dialog.getByText('Keine aktiven Schnellerfassungssitzungen.', {exact: true}).waitFor();
+    await dialog.locator('[data-act="close-modal"]').first().click();
+    await page.locator('[data-act="quick-capture-start"]').waitFor();
+  });
+});

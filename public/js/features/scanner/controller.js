@@ -128,10 +128,11 @@ export function createScanner({state, showModal, resolveCode}) {
     showModal(
       t(onPairing ? "quickCapture.scanPairing" : "forms.bottle.scanLabel"),
       onPairing ? renderTemplate('pairingHint', {camera, codeImage, closeModalButton}) : renderTemplate('hint', {
-        camera, codeImage,
+        camera,
+        codeImage,
         manualCodeField: textInput(t("scanner.input.manualInventoryNumber"), 'manualCode', '', {full: true, }),
-        assign: assign ? '1' : '0',
         closeModalButton,
+        submitCodeButton: actionButton({action: 'submit-code', variant: 'primary', label: t('scanner.actions.findAndApplyCode'), data: {'assign': assign ? '1' : '0'}}),
       })
     );
     if (!window.isSecureContext) {

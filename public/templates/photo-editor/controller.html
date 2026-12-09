@@ -196,26 +196,11 @@
   </div>
   <p class="photo-editor-help" data-photo-editor-message role="status">{{text:loading}}</p>
   <div class="photo-editor-actions">
-    <button
-      type="button"
-      class="btn"
-      data-act="photo-editor-auto"
-      data-photo-editor-ready
-      disabled>{{text:auto}}</button>
-    <button
-      type="button"
-      class="btn"
-      data-act="photo-editor-reset"
-      data-photo-editor-ready
-      disabled>{{text:reset}}</button>
+    {{content:autoButton}}
+    {{content:resetButton}}
     <span class="photo-editor-actions-spacer"></span>
     {{content:closeModalButton}}
-    <button
-      type="button"
-      class="btn primary"
-      data-act="photo-editor-save"
-      data-photo-editor-ready
-      disabled>{{text:save}}</button>
+    {{content:saveButton}}
   </div>
 </div>
 <!-- /wcm-template -->

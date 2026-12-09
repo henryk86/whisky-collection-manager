@@ -8,6 +8,8 @@ import {t} from '../../i18n/index.js';
 import {paginate} from '../../domain/pagination.js';
 import {availableOverviewDistilleries, collectionOverviewEntries, purchasePrice, latestUpdate}
   from '../../domain/collection-overview.js';
+import {extraColumnValue, EXTRA_BOTTLING_COLUMNS, EXTRA_BOTTLE_COLUMNS} from '../../domain/collection-extra-fields.js';
+import {activeExtendedFilters} from '../collection-extended-filters.js';
 import {TABLE_COLUMNS} from '../../domain/collection-table-columns.js';
 
 /**
@@ -46,6 +48,7 @@ export function createCollectionViewModel(state, selectors, columnSelection) {
     profileMissing: state.profileMissing,
     profilePresent: state.profilePresent,
     tags: state.tags, tagMatch: state.tagMatch, tagScope: state.tagScope, tagsMissing: state.tagsMissing,
+    overviewFilters: state.overviewFilters, warehouse: state.warehouse,
     distilleryNames,
   });
   const pageSize = state.pageSize;
@@ -60,9 +63,11 @@ export function createCollectionViewModel(state, selectors, columnSelection) {
  * Prepares visible collection entries, photo precedence and summary fields.
  * @param {!Array<!Object>} entries Paginated collection entries.
  * @param {!Object} selectors Inventory and cover-photo selectors.
+ * @param {!Object=} collection Current collection.
+ * @param {?Object=} warehouse Current warehouse snapshot.
  * @return {!Array<!Object>} Presentation records for cards and table rows.
  */
-export function createCollectionEntryModels(entries, selectors) {
+export function createCollectionEntryModels(entries, selectors, collection = {}, warehouse = null) {
   const {bottles, coverPhoto, distilleryNames} = selectors;
   return entries.map(({bottling, bottle}) => {
     const age = hasBottlingDetail(bottling.ageYears) ? t('home.facts.years', {count: bottling.ageYears}) : '';
@@ -74,6 +79,8 @@ export function createCollectionEntryModels(entries, selectors) {
     const physicalBottles = bottle ? [bottle] : bottles(bottling.id);
     const origin = bottlingOriginLabel(bottling, distilleryNames);
     const table = createCollectionTableModel({bottling, bottle}, physicalBottles, origin);
+    table.extraFields = Object.fromEntries([...EXTRA_BOTTLING_COLUMNS, ...EXTRA_BOTTLE_COLUMNS].map(column => [column.id, extraColumnValue(column.id, bottling, bottle, collection, warehouse)]));
+    if (table.extraFields.storage === '__unassigned__') table.extraFields.storage = t('detail.fields.unassigned');
     return {
       bottling, bottle, physicalBottles, origin,
       table,
@@ -139,6 +146,7 @@ export function createActiveCollectionFilters(state, distilleries) {
         t('analytics.inventory.samples') : state.volumeType === 'standard' ? t('home.inventory.standardBottles') : null,
       t('home.filters.filterBottleType'),
     ],
+    ...activeExtendedFilters(state),
     ['tags', state.tagsMissing ? t('tags.without') : null, t('tags.title')],
     ...(state.tags || []).map(name => [`tag:${name}`, name, t('tags.title')]),
     ...((state.flavorCriteria || []).map(item => [

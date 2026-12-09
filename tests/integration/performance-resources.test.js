@@ -52,7 +52,14 @@ test('build assets are immutable, entry point and unversioned files revalidate',
     assert.equal(logo.headers.get('content-type'), 'image/svg+xml');
     assert.match(logo.headers.get('cache-control'), /immutable/);
     assert.deepEqual(Buffer.from(await logo.arrayBuffer()), fs.readFileSync('public/assets/logo.svg'));
-    assert.equal((await fetch(ctx.base + prefix + 'public/assets/app-icon.svg')).status, 404);
+    const appIcon = await fetch(ctx.base + prefix + 'public/assets/app-icon.svg');
+    assert.equal(appIcon.status, 200);
+    assert.equal(appIcon.headers.get('content-type'), 'image/svg+xml');
+    assert.match(appIcon.headers.get('cache-control'), /immutable/);
+    assert.deepEqual(Buffer.from(await appIcon.arrayBuffer()), fs.readFileSync('public/assets/app-icon.svg'));
+    const cachedIcon = await fetch(ctx.base + prefix + 'public/assets/app-icon.svg', {headers: {'If-None-Match': appIcon.headers.get('etag')}});
+    assert.equal(cachedIcon.status, 304);
+    assert.equal((await fetch(ctx.base + prefix + 'public/assets/logo-original.svg')).status, 404);
     assert.equal((await fetch(ctx.base + prefix + 'public/images/private.png')).status, 404);
     assert.equal((await fetch(ctx.base + '/build/' + '0'.repeat(64) + '/public/app.js')).status, 404);
     assert.equal((await fetch(ctx.base + '/app.js')).headers.get('cache-control'), 'no-cache');

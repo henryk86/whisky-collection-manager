@@ -1,3 +1,4 @@
+import {actionLink, actionButton} from '../ui/buttons.js';
 import {composeMarkup} from '../ui/render-plan.js';
 /** Compact results for locating an actual physical bottle, not bulk editing. */
 import {t} from '../i18n/index.js';
@@ -33,11 +34,7 @@ export function renderWarehouseFinderResults({items, total, page, pages}) {
     const type = bottle.volumeType === 'sample' ? t('forms.bottle.sampleBottle') : '';
     const meta = [volume, type, status].filter(Boolean).join(' · ');
     const details = bottle.bottlingId
-      ? renderTemplate('smallButton', {
-        href: String(routeUrl('detail', bottle.bottlingId) ?? ''),
-        id: String(bottle.bottlingId ?? ''),
-        bottleId: String(bottle.id ?? ''),
-      }) : '';
+      ? actionLink({href: String(routeUrl('detail', bottle.bottlingId) ?? ''), action: 'open', label: t('warehouse.bottles.detailsTitle'), data: {'id': String(bottle.bottlingId ?? ''), 'bottle-id': String(bottle.id ?? '')}}) : '';
     return renderTemplate('warehouseFinderCard', {
       bottleId: String(bottle.id ?? ''),
       photo: photo,
@@ -45,18 +42,17 @@ export function renderWarehouseFinderResults({items, total, page, pages}) {
       name: String(bottle.name ?? ''),
       warehouseFinderMeta: meta ? renderTemplate('warehouseFinderMeta', {meta: meta, }) : '',
       span: place ? renderTemplate('cardsSpan', {label: String(place.label ?? ''), }) : t('detail.fields.unassigned'),
-      warehouseFindLocation: place ? renderTemplate('warehouseFindLocation', {id: String(bottle.id ?? ''), }) : '',
-      id: String(bottle.id ?? ''),
-      t: t(place ? 'warehouse.bottles.relocate' : 'warehouse.find.assignLocation'),
+      warehouseFindLocation: place ? actionButton({action: 'warehouse-find-location', variant: 'primary', label: t('warehouse.find.showLocation'), data: {'id': String(bottle.id ?? '')}}) : '',
       details: details,
+      warehouseAssignButton: actionButton({action: 'warehouse-assign', trustedContent: t(place ? 'warehouse.bottles.relocate' : 'warehouse.find.assignLocation'), data: {'id': String(bottle.id ?? '')}}),
     });
   })) || renderTemplate('hint');
   const pagination = pages > 1 ?
     renderTemplate('warehouseFinderPages', {
       ariaLabel: t('warehouse.find.pagination'),
-      disabledAttributes: page <= 1 ? {"disabled": true} : {},
       page: t('warehouse.find.page', {page, pages}),
-      nextDisabled: page >= pages ? {"disabled": true} : {},
+      warehouseFindPrevButton: actionButton({size: 'small', action: 'warehouse-find-prev', label: t('warehouse.find.previous'), disabled: page <= 1}),
+      warehouseFindNextButton: actionButton({size: 'small', action: 'warehouse-find-next', label: t('warehouse.find.next'), disabled: page >= pages}),
     }) : '';
   return renderTemplate('renderWarehouseFinderResults', {
     count: count,

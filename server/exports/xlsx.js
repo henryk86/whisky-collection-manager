@@ -4,6 +4,8 @@ const declaration = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const spreadsheet = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const officeRelations = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const packageRelations = 'http://schemas.openxmlformats.org/package/2006/relationships';
+const maxCellTextLength = 32767;
+const truncatedSuffix = '… [gekürzt]';
 
 /**
  * Encodes a cell as literal SpreadsheetML text, including Excel's escape syntax.
@@ -11,6 +13,12 @@ const packageRelations = 'http://schemas.openxmlformats.org/package/2006/relatio
  * @return {string} XML-safe text with control characters and literal escape sequences preserved.
  */
 function text(value) {
+  if (value.length > maxCellTextLength) {
+    let end = maxCellTextLength - truncatedSuffix.length;
+    // Do not split a UTF-16 surrogate pair at the truncation boundary.
+    if (/[\ud800-\udbff]/.test(value[end - 1])) end--;
+    value = value.slice(0, end) + truncatedSuffix;
+  }
   return value.replace(/_x[\da-f]{4}_/gi, match => `_x005F_${match.slice(1)}`).replace(/[\x00-\x08\x0b\x0c\x0d\x0e-\x1f\ufffe\uffff]/g, character => `_x${character.charCodeAt(0).toString(16).padStart(4, '0')}_`).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 

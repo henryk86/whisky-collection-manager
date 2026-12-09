@@ -1,3 +1,4 @@
+import {actionButton} from '../ui/buttons.js';
 import {replaceContent} from '../ui/dom-renderer.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {loadTemplates} from '../ui/templates.js';
@@ -218,13 +219,16 @@ export function createEditors({
       const wrapper = notice.parentElement;
       wrapper.querySelector('[data-edit-resolution]')?.remove();
       const panel = document.createElement('div');
-      replaceContent(panel, renderTemplate('review', {rows: composeMarkup(changes.map(change => {
+      replaceContent(panel, renderTemplate('review', {
+        rows: composeMarkup(changes.map(change => {
         const field = [...form.querySelectorAll('[name]')].find(input => input.getAttribute('name') === change.key);
         const label = field?.closest('label');
         const text = label?.firstChild?.textContent?.trim() || change.key;
         return renderTemplate('row', {label: text, server: String(change.server ?? '–'), draft: String(change.draft ?? '–'),
           choice: change.conflict ? renderTemplate('choice', {key: change.key}) : ''});
-      }))}));
+      })),
+        actionButton: actionButton({variant: 'primary', label: t('forms.conflict.apply'), attributes: {'data-apply-edit-resolution': ''}}),
+      }));
       wrapper.append(panel.firstElementChild);
       wrapper.querySelector('[data-apply-edit-resolution]').addEventListener('click', () => {
         // If a draft changed while the comparison was open, refresh the review

@@ -15,6 +15,7 @@ services:
       HOST: 0.0.0.0
       WHISKY_DATA_DIR: /srv/whisky
       HTTP_ENABLED: 'false'
+      HTTP_COMPRESSION_ENABLED: ${HTTP_COMPRESSION_ENABLED:-true}
       HTTPS_ENABLED: 'true'
       HTTPS_PORT: '3543'
       HTTPS_CERT_FILE: /run/certs/server-cert.pem

@@ -238,6 +238,8 @@ jobs:
           tags: |
             ${{ steps.image.outputs.name }}:${{ needs.prepare.outputs.tag }}
             ${{ steps.image.outputs.name }}:${{ needs.prepare.outputs.version }}
+          annotations: |
+            index:org.opencontainers.image.description=Self-hosted, open-source whisky collection manager with bottle inventory, tasting notes, 3D storage visualization and encrypted backups.
           labels: |
             org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -270,6 +272,8 @@ jobs:
           EXPECTED_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
+          docker buildx imagetools inspect --raw "$IMAGE:$TAG" |
+            jq -e '.annotations["org.opencontainers.image.description"] | strings | length > 0 and length <= 512' >/dev/null
           for platform in linux/amd64 linux/arm64; do
             docker pull --platform "$platform" "$IMAGE:$TAG"
             actual="$(docker run --rm --platform "$platform" --entrypoint node "$IMAGE:$TAG" -p 'require("/app/package.json").version')"

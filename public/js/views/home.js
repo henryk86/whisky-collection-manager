@@ -1,3 +1,6 @@
+import {OVERVIEW_FILTERS} from '../../../shared/collection-overview-filters.js';
+import {EXTRA_BOTTLING_COLUMNS, EXTRA_BOTTLE_COLUMNS} from '../domain/collection-extra-fields.js';
+import {caskFilterContent, extendedPanelContent, distilleryFilterContent, selectedOverviewValues, changeExtendedFilter, clearExtendedFilter} from './collection-extended-filters.js';
 import {BOTTLING_PROPERTIES} from '../../../shared/bottling-properties.js';
 import {propertyLabel, propertyOptions} from '../domain/bottling-properties.js';
 import {tagList} from '../ui/tags.js';
@@ -9,6 +12,7 @@ import {createCollectionViewModel, createCollectionEntryModels, createActiveColl
 import {composeMarkup} from '../ui/render-plan.js';
 
 import {actionButton} from '../ui/buttons.js';
+import {positionCollectionPickers} from '../ui/collection-picker.js';
 import {pageHeader, headingTitle} from '../ui/headers.js';
 
 import {t} from '../i18n/index.js';
@@ -45,7 +49,7 @@ export function createHomeView({
   showModal,
   closeModal,
   confirm: confirmModal,
-  updateHistory, registerEditor
+  updateHistory, registerEditor, ensureWarehouse
 }) {
   const {bottles, coverPhoto} = selectors;
   let activeList = [];
@@ -53,7 +57,9 @@ export function createHomeView({
   let filtersExpanded = false;
   let activeFilterPanel = 'general';
   let tagSearch = '';
-  let columnPickerOpen = false;
+  let storageRequest = null;
+  let storageError = false;
+  let storageSession = state.auth;
   const personalColumns = loadTableColumns();
   const columnSelection = {bottlings: [...personalColumns.bottlings], bottles: [...personalColumns.bottles]};
   const {openSaveView, saveCurrentView, updateCurrentView, renameCurrentView, confirmRenameView, deleteCurrentView, applySavedView, savedViewsMenuHtml} = createSavedViewsController({state, columnSelection, personalColumns, refresh, home, showModal, closeModal, confirmModal, updatePageUrl, registerEditor});
@@ -112,7 +118,7 @@ export function createHomeView({
     }
     if (button.dataset.act === 'toggle-collection-filter-panel') {
       const panel = button.dataset.filterPanel;
-      if (!filtersExpanded || !['general', 'flavor', 'tags'].includes(panel)) return;
+      if (!filtersExpanded || !['general', 'cask', 'inventory', 'flavor', 'tags'].includes(panel)) return;
       activeFilterPanel = panel;
       tagSearch = '';
       home();
@@ -120,26 +126,14 @@ export function createHomeView({
       return;
     }
     if (button.dataset.act === 'reset-all-collection-filters') {
-      Object.assign(state, {search: '', properties: {}, status: 'all', completion: 'all', distillery: 'all', rating: 'all', volumeType: 'all', flavorCriteria: [], profilePresent: false, profileMissing: false, tags: [], tagMatch: 'all', tagScope: 'both', tagsMissing: false});
+      Object.assign(state, {search: '', properties: {}, overviewFilters: {}, status: 'all', completion: 'all', distillery: 'all', rating: 'all', volumeType: 'all', flavorCriteria: [], profilePresent: false, profileMissing: false, tags: [], tagMatch: 'all', tagScope: 'both', tagsMissing: false});
       tagSearch = '';
-      applyFilters('#search');
+      applyFilters(button.closest?.('.collection-filter-section-bar') ? '.collection-filter-section-bar [data-act="reset-all-collection-filters"]' : '#search');
       return;
     }
-    if (button.dataset.act === 'reset-collection-filter-panel') {
-      if (button.dataset.filterPanel === 'general') {
-        Object.assign(state, {properties: {}, status: 'all', completion: 'all', distillery: 'all', rating: 'all', volumeType: 'all'});
-      } else if (button.dataset.filterPanel === 'flavor') {
-        state.flavorCriteria = [];
-        state.profilePresent = false;
-        state.profileMissing = false;
-      } else if (button.dataset.filterPanel === 'tags') {
-        state.tags = [];
-        state.tagMatch = 'all';
-        state.tagScope = 'both';
-        state.tagsMissing = false;
-        tagSearch = '';
-      } else return;
-      applyFilters();
+    if (button.dataset.act === 'collection-storage-retry') {
+      storageError = false;
+      home();
       return;
     }
     if (button.dataset.act === 'collection-tag-choice') {
@@ -167,9 +161,6 @@ export function createHomeView({
       const column = TABLE_COLUMNS[mode].find(item => item.id === button.dataset.column);
       if (!column?.asc || !column?.desc) return;
       state.sort = sortForColumn(column, state.sort);
-      // A previous checkbox change leaves the picker open in its view
-      // state. Sorting a header must close it instead of reopening it.
-      columnPickerOpen = false;
       state.pageNumber = 1;
       updatePageUrl(true);
       home();
@@ -178,7 +169,6 @@ export function createHomeView({
     if (button.dataset.act === 'collection-columns-default') {
       const mode = state.overviewMode === 'bottles' ? 'bottles' : 'bottlings';
       columnSelection[mode] = [...DEFAULT_TABLE_COLUMNS[mode]];
-      columnPickerOpen = true;
       if (!state.activeSavedViewId) {
         personalColumns[mode] = [...columnSelection[mode]];
         saveTableColumns(personalColumns);
@@ -193,6 +183,12 @@ export function createHomeView({
     }
     if (button.dataset.resetCollectionFilter) {
       const key = button.dataset.resetCollectionFilter;
+      if (key.startsWith('overview:')) {
+        const [, field, index] = key.split(':');
+        clearExtendedFilter(state, field, index === undefined ? undefined : Number(index));
+        applyFilters();
+        return;
+      }
       if (![
         ...BOTTLING_PROPERTIES,
         'search',
@@ -247,12 +243,15 @@ export function createHomeView({
       else if (selected.size > 1) selected.delete(id);
       else {input.checked = true; return;} // Keep at least one visible column.
       columnSelection[mode] = normalizeTableColumns(mode, [...selected]);
-      columnPickerOpen = true;
       if (!state.activeSavedViewId) {
         personalColumns[mode] = [...columnSelection[mode]];
         saveTableColumns(personalColumns);
       }
       home();
+      return;
+    }
+    if (input.dataset?.overviewFilter) {
+      if (changeExtendedFilter(state, input)) applyFilters();
       return;
     }
     if (input.dataset?.flavorProfileStatus != null) {changeFlavorStatus(input.value); return;}
@@ -276,7 +275,6 @@ export function createHomeView({
         'filter-status': 'status',
         'filter-completion': 'completion',
         'filter-sort': 'sort',
-        'filter-distillery': 'distillery',
         'filter-volume-type': 'volumeType',
         'filter-rating': 'rating',
         'filter-tag-match': 'tagMatch',
@@ -367,7 +365,7 @@ export function createHomeView({
    * Wraps each extended filter in the same inline panel layout and actions.
    * @param {string} panel Panel identifier.
    * @param {string} title Localized filter title.
-   * @param {import('../ui/render-plan.js').RenderPlan} content Filter-specific controls.
+   * @param {import('../ui/render-plan.js').RenderContent} content Filter-specific controls.
    * @return {import('../ui/render-plan.js').RenderPlan} Shared panel markup.
    */
   function filterPanel(panel, title, content) {
@@ -400,18 +398,48 @@ export function createHomeView({
   }
 
   /**
+   * Loads warehouse data only when the optional storage column is visible.
+   * The resource manager guards publication across navigation and sessions.
+   */
+  function requestStorage() {
+    if (storageSession !== state.auth) {
+      storageSession = state.auth;
+      storageError = false;
+      storageRequest = null;
+    }
+    if (!ensureWarehouse || !state.collectionStorageRequired || state.warehouse || storageRequest || storageError) return;
+    const session = state.auth;
+    const request = ensureWarehouse();
+    storageRequest = request;
+    void request.catch(error => {if (storageRequest === request && error.name !== 'AbortError') storageError = true;}).finally(() => {
+      if (storageRequest !== request) return;
+      storageRequest = null;
+      if (state.page === 'home' && state.auth === session && state.collection && (state.warehouse || storageError)) home();
+    });
+  }
+
+  /**
    * Selects and transforms the home records.
    */
   function home() {
+    state.collectionStorageRequired = state.overviewMode === 'bottles' && ((state.view === 'table' && columnSelection.bottles.includes('storage')) || ['storageFieldAsc', 'storageFieldDesc'].includes(state.sort));
+    requestStorage();
     const {collection, physical, total, open, closed, establishedYear, mode,
       selectedColumns, label, distilleries, distillery, list, pageSize,
       pageData} = createCollectionViewModel(state, selectors, columnSelection);
     state.distillery = distillery;
+    // Native details are reconciled on refresh. Use the actual DOM state,
+    // including synchronous outside-click closure before a view update.
+    const columnPickerOpen = typeof document !== 'undefined' && Boolean(/** @type {HTMLDetailsElement|null} */ (document.querySelector('.collection-table-columns'))?.open);
+    // Keep the current filter disclosure open while editing, but never reopen
+    // a picker from a different panel.
+    const openKey = filtersExpanded && typeof document !== 'undefined' ? /** @type {HTMLElement|null} */ (document.querySelector('[data-overview-dropdown][open]'))?.dataset.overviewDropdown : '';
+    const openOverviewPicker = OVERVIEW_FILTERS[openKey]?.panel === activeFilterPanel ? openKey : '';
     if (state.pageNumber !== pageData.page) {
       state.pageNumber = pageData.page;
       history.replaceState({...history.state, whiskyRoute: true}, '', homePageUrl(pageData.page, mode));
     }
-    const visibleList = createCollectionEntryModels(pageData.items, selectors);
+    const visibleList = createCollectionEntryModels(pageData.items, selectors, collection, state.warehouse);
     activeList = list;
     activePageSize = pageSize;
     const cards = composeMarkup(visibleList.map(({bottling, bottle, physicalBottles, origin, facts, characteristics, inventoryLabel, bottleAccessibleName, photo}) => {
@@ -471,29 +499,28 @@ export function createHomeView({
         sortDirectionIcon: active ? (descending ? arrowDownIcon : arrowUpIcon) : arrowsUpDownIcon,
       });
     }));
-    const columnPicker =
-      renderTemplate('collectionTableTools', {
-        openAttributes: columnPickerOpen ? {"open": true} : {},
-        columnChoices: composeMarkup(TABLE_COLUMNS[mode].map(column =>
-          renderTemplate('collectionTableColumnChoice', {
-            id: column.id,
-            checkedAttributes: columnSelection[mode].includes(column.id) ? {"checked": true} : {},
-            t: t(column.label),
-          }))),
-        collectionColumnsDefaultButton: actionButton({
-          label: t('home.table.resetColumns'),
-          action: 'collection-columns-default',
-          size: 'small',
-          className: 'collection-table-columns-reset',
+    const columnPicker = renderTemplate('collectionTableTools', {
+      picker: renderTemplate('collectionCheckboxPicker', {
+        pickerAttributes: {class: 'collection-table-columns'},
+        openAttributes: columnPickerOpen ? {open: true} : {},
+        summaryAttributes: {'aria-label': t('home.table.selectColumns')},
+        icon: renderTemplate('collectionColumnsIcon'), summary: t('home.table.columns'),
+        menuClass: 'collection-table-columns-menu', label: t('home.table.selectColumns'),
+        choices: composeMarkup(TABLE_COLUMNS[mode].map(column => renderTemplate('collectionCheckboxChoice', {
+          choiceClass: 'collection-table-column-choice',
+          inputAttributes: {'data-collection-column': column.id, checked: columnSelection[mode].includes(column.id)},
+          label: t(column.label), count: '', countAttributes: {hidden: true},
+        }))),
+        footer: actionButton({
+          label: t('home.table.resetColumns'), action: 'collection-columns-default', className: 'collection-table-columns-reset',
         }),
-      });
+      }),
+    });
     // The original description stays verbatim. CSS keeps the whole copy on
     // one line on desktop and permits natural wrapping on small screens.
     const heroCopy = t('home.hero.description');
     shell(renderTemplate('collectionHero', {
       heroCopy: heroCopy,
-      newBottlingIcon: newBottlingIcon,
-      inventoryScanIcon: inventoryScanIcon,
       establishedYear: establishedYear ? ` · EST. ${establishedYear}` : '',
       pageHeader: pageHeader({
         title: t("home.collection.title"),
@@ -528,19 +555,28 @@ export function createHomeView({
       }))),
       activeFilterSummary: (() => {
         const active = createActiveCollectionFilters(state, distilleries);
-        const generalCount = active.filter(([key]) => ['status', 'completion', 'distillery', 'rating', 'volumeType', ...BOTTLING_PROPERTIES].includes(key)).length;
+        /**
+         * Counts selected extra criteria in a filter panel.
+         * @param {string} panel Panel identifier.
+         * @return {number} Number of active criteria.
+         */
+        const panelCount = panel => active.filter(([key]) => key.startsWith('overview:') && OVERVIEW_FILTERS[key.split(':')[1]]?.panel === panel).length;
+        const generalCount = active.filter(([key]) => ['completion', 'distillery', 'rating', ...BOTTLING_PROPERTIES].includes(key)).length + panelCount('general');
+        const inventoryCount = active.filter(([key]) => ['status', 'volumeType'].includes(key)).length + panelCount('inventory');
+        const caskCount = panelCount('cask');
         const flavorCount = (state.flavorCriteria || []).length + Number(!!(state.profileMissing || state.profilePresent));
         const tagCount = state.tagsMissing ? 1 : (state.tags || []).length;
-        const filterCount = generalCount + flavorCount + tagCount;
+        const filterCount = generalCount + caskCount + inventoryCount + flavorCount + tagCount;
         return renderTemplate('toolbar', {
-          disabledAttributes: list.length ? {} : {"disabled": true},
-          flightPlanIcon: flightPlanIcon,
-          planFlight: t('collection.results.planFlight'),
-          filterButtonLabel: t('home.filters.filters'),
-          filterButtonCount: filterCount ? ` (${filterCount})` : '',
-          activePanel: activeFilterPanel,
           generalHidden: activeFilterPanel === 'general' ? {} : {hidden: true},
           generalFilterButton: filterPanelToggle('general', t('home.filters.general'), generalCount),
+          caskFilterButton: filterPanelToggle('cask', t('home.extended.caskPanel'), caskCount),
+          inventoryFilterButton: filterPanelToggle('inventory', t('home.extended.inventoryPanel'), inventoryCount),
+          caskFilterPanel: filterPanel('cask', t('home.extended.caskPanel'), filtersExpanded && activeFilterPanel === 'cask' ? caskFilterContent(state, openOverviewPicker) : composeMarkup()),
+          inventoryHidden: activeFilterPanel === 'inventory' ? {} : {hidden: true},
+          extendedGeneral: filtersExpanded && activeFilterPanel === 'general' ? extendedPanelContent('general', state, openOverviewPicker) : '',
+          extendedInventory: filtersExpanded && activeFilterPanel === 'inventory' ? extendedPanelContent('inventory', state, openOverviewPicker) : '',
+          distilleryFilter: distilleryFilterContent(state, openOverviewPicker),
           filtersExpanded: filtersExpanded,
           filters: t('home.filters.filters'),
           search: state.search,
@@ -552,13 +588,6 @@ export function createHomeView({
             }))),
           incompleteAttributes: state.completion === 'incomplete' ? {"selected": true} : {},
           completeAttributes: state.completion === 'complete' ? {"selected": true} : {},
-          ariaExpanded: filtersExpanded,
-          distilleries: composeMarkup(distilleries.map(item =>
-            renderTemplate('homeOption3', {
-              id: item.id,
-              selectedAttributes: state.distillery === item.id ? {"selected": true} : {},
-              name: item.name,
-            }))),
           allAttributes: state.rating === 'all' ? {"selected": true} : {},
           ratingOptions: composeMarkup([1, 2, 3, 4, 5].map(level =>
             renderTemplate('homeOption4', {
@@ -575,7 +604,7 @@ export function createHomeView({
           unratedAttributes: state.rating === 'unrated' ? {"selected": true} : {},
           propertyFilters: composeMarkup(BOTTLING_PROPERTIES.map(key => renderTemplate('propertyFilter', {
             id: `filter-${key}`, label: propertyLabel(key),
-            options: composeMarkup([['all', `${propertyLabel(key)}: ${t('bottling.properties.all')}`], ...propertyOptions(key).map(([value, label]) => [value || 'unknown', label])].map(([value, label]) => renderTemplate('propertyFilterOption', {
+            options: composeMarkup([['all', t('bottling.properties.all')], ...propertyOptions(key).map(([value, label]) => [value || 'unknown', label])].map(([value, label]) => renderTemplate('propertyFilterOption', {
               value, label, selected: (state.properties?.[key] || 'all') === value ? {selected: true} : {},
             }))),
           }))),
@@ -599,10 +628,16 @@ export function createHomeView({
                 }))),
             }
           ) : '',
+          toggleCollectionFiltersButton: actionButton({action: 'toggle-collection-filters', className: 'collection-filter-toggle', trustedContent: renderTemplate('toolbar-toggleCollectionFiltersButton-content', {filterButtonLabel: t('home.filters.filters'), filterButtonCount: filterCount ? ` (${filterCount})` : ''}), attributes: {'aria-expanded': filtersExpanded, 'aria-controls': 'collection-filter-extra'}}),
+          collectionFlightPlanButton: actionButton({action: 'collection-flight-plan', className: 'collection-flight-plan', icon: flightPlanIcon, label: t('collection.results.planFlight'), wrapLabel: true, disabled: !(list.length)}),
         });
       })(),
-      count: t('collection.results.count', {count: list.length, label}),
+      count: t(list.length === (mode === 'bottles' ? total : collection.bottlings.length) ? 'collection.results.count' : 'home.extended.filteredCount', {count: list.length, total: mode === 'bottles' ? total : collection.bottlings.length, label}),
       view: state.view === 'table' ? columnPicker : '',
+      storageStatus: state.collectionStorageRequired && !state.warehouse ? renderTemplate('overviewStorageStatus', {
+        message: t(storageError ? 'home.extended.storageError' : 'home.extended.storageLoading'),
+        retry: storageError ? actionButton({action: 'collection-storage-retry', label: t('ui.errors.retry')}) : '',
+      }) : '',
       displayControls: renderTemplate('collectionDisplayControls', {
         options: composeMarkup([
             ['name', 'home.sort.nameAscending'],
@@ -648,7 +683,11 @@ export function createHomeView({
             value: value,
             selectedAttributes: state.sort === value ? {"selected": true} : {},
             t: t(key),
-          }))),
+          })).concat([...EXTRA_BOTTLING_COLUMNS, ...(mode === 'bottles' ? EXTRA_BOTTLE_COLUMNS : [])].flatMap(column => ['Asc', 'Desc'].map(direction => renderTemplate('homeOption', {
+            value: `${column.id}Field${direction}`,
+            selectedAttributes: state.sort === `${column.id}Field${direction}` ? {selected: true} : {},
+            t: t(direction === 'Asc' ? 'home.extended.sortAsc' : 'home.extended.sortDesc', {name: t(column.label)}),
+          }))))),
         cardsPressed: state.view !== 'table',
         tablePressed: state.view === 'table',
         cardsIcon: collectionCardsIcon,
@@ -658,13 +697,9 @@ export function createHomeView({
         'paginationTopline',
         {
           rangeSummary: t("home.pagination.rangeSummary", {from: pageData.from, to: pageData.to, total: pageData.total, label}),
-          max: Math.max(1, pageData.page - 1),
-          disabledAttributes: pageData.page === 1 ? {"disabled": true} : {},
-          chevronLeftIcon: chevronLeftIcon,
           pageOf: t("home.pagination.pageOf", {page: pageData.page, total: pageData.pageCount}),
-          min: Math.min(pageData.pageCount, pageData.page + 1),
-          nextDisabled: pageData.page === pageData.pageCount ? {"disabled": true} : {},
-          chevronRightIcon: chevronRightIcon,
+          previousPageButton: actionButton({size: 'small', ariaLabel: t('home.pagination.previousPageLabel'), icon: chevronLeftIcon, iconOnly: true, data: {'page-to': Math.max(1, pageData.page - 1)}, disabled: pageData.page === 1}),
+          nextPageButton: actionButton({size: 'small', ariaLabel: t('home.pagination.nextPageLabel'), icon: chevronRightIcon, iconOnly: true, data: {'page-to': Math.min(pageData.pageCount, pageData.page + 1)}, disabled: pageData.page === pageData.pageCount}),
         }
       ) : '',
       resultsContent: list.length ? (state.view === 'cards' ?
@@ -686,6 +721,8 @@ export function createHomeView({
             }),
         }),
       total: pageData.total ? pagerHtml(pageData, state.pageSize, mode) : '',
+      newButton: actionButton({action: 'new', variant: 'primary', ariaLabel: t('collection.actions.newBottle'), icon: newBottlingIcon, label: t('collection.actions.newBottle'), wrapLabel: true}),
+      scanButton: actionButton({action: 'scan', className: 'hero-secondary', ariaLabel: t('collection.actions.scanInventory'), icon: inventoryScanIcon, label: t('collection.actions.scanInventory'), wrapLabel: true}),
     }));
 
     // DOM reconciliation preserves form nodes to avoid scroll/focus jumps.
@@ -697,7 +734,6 @@ export function createHomeView({
       'filter-sort': state.sort,
       'filter-status': state.status,
       'filter-completion': state.completion,
-      'filter-distillery': state.distillery,
       'filter-rating': state.rating,
       ...Object.fromEntries(BOTTLING_PROPERTIES.map(key => [`filter-${key}`, state.properties?.[key] || 'all'])),
       'filter-volume-type': state.volumeType,
@@ -711,6 +747,13 @@ export function createHomeView({
 
     // Preserve saved-view and live filter values even when native form nodes are reused.
     if (typeof document !== 'undefined') {
+      for (const field of /** @type {Iterable<HTMLInputElement|HTMLSelectElement>} */ (document.querySelectorAll?.('[data-overview-filter]') || [])) {
+        const values = selectedOverviewValues(state, field.dataset.overviewFilter);
+        if (field instanceof HTMLInputElement && field.type === 'checkbox') field.checked = values.includes(field.value);
+        else if (field.dataset.overviewBound) field.value = values[field.dataset.overviewBound === 'min' ? 0 : 1] || '';
+        else field.value = values[0] || '';
+        field.setCustomValidity('');
+      }
       const status = state.profileMissing ? 'without' : state.profilePresent ? 'with' : 'all';
       for (const field of /** @type {Iterable<HTMLInputElement>} */ (document.querySelectorAll?.('[data-flavor-profile-status]') || [])) field.checked = field.value === status;
       for (const field of /** @type {Iterable<HTMLInputElement>} */ (document.querySelectorAll?.('[data-flavor-axis]') || [])) {
@@ -719,17 +762,10 @@ export function createHomeView({
       }
       const addAxis = /** @type {HTMLSelectElement|null} */ (document.getElementById?.('collection-add-flavor-axis'));
       if (addAxis) addAxis.value = '';
+      positionCollectionPickers(document);
     }
   }
 
-  /**
-   * Tracks native disclosure state from the delegated capture listener.
-   * @param {HTMLDetailsElement} picker Current collection column picker.
-   */
-  function handleColumnToggle(picker) {
-    if (state.page === 'home' && picker.isConnected) columnPickerOpen = picker.open;
-  }
-  home.handleColumnToggle = handleColumnToggle;
   home.handleClick = handleClick;
   home.handleChange = handleChange;
   home.handleInput = handleInput;

@@ -164,8 +164,8 @@ function htmlReport(changes, output, ignored) {
     return `<section><h2>${id} (${kind}, ${percent ?? '-'}%)</h2>` + `${geometry}${color}<article>${images}</article></section>`;
   }).join('');
   const style = 'body{font:16px sans-serif;margin:24px}article{display:grid;' +
-    'grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start;max-height:80vh;overflow:auto}' +
-    'img{width:100%;border:1px solid #aaa}section{margin-bottom:32px}';
+    'grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}' +
+    'img{display:block;width:100%;height:auto;box-sizing:border-box;border:1px solid #aaa}section{margin-bottom:32px}';
   writeFileSync(path.join(output, 'index.html'), '<!doctype html>' + '<meta charset="utf-8"><title>Visual comparison</title>' +
     `<style>${style}</style><h1>${changes.length} visual changes</h1>` +
     `<p>${ignored.length} tolerated rendering differences</p>${rows}`);

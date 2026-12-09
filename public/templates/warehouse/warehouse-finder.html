@@ -15,29 +15,12 @@
 <img src="/assets/photo-placeholder.svg" alt="" aria-hidden="true">
 <!-- /wcm-template -->
 
-<!-- wcm-template:smallButton -->
-<a
-  class="btn small"
-  href="{{attr:href}}"
-  data-act="open"
-  data-id="{{attr:id}}"
-  data-bottle-id="{{attr:bottleId}}">{{t:warehouse.bottles.detailsTitle}}</a>
-<!-- /wcm-template -->
-
 <!-- wcm-template:warehouseFinderMeta -->
 <span class="warehouse-finder-meta">{{content:meta}}</span>
 <!-- /wcm-template -->
 
 <!-- wcm-template:cardsSpan -->
 <span aria-hidden="true">⌖</span> {{content:label}}
-<!-- /wcm-template -->
-
-<!-- wcm-template:warehouseFindLocation -->
-<button
-  type="button"
-  class="btn small primary"
-  data-act="warehouse-find-location"
-  data-id="{{attr:id}}">{{t:warehouse.find.showLocation}}</button>
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseFinderCard -->
@@ -49,11 +32,7 @@
   </div>
   <div class="warehouse-finder-actions">
     {{content:warehouseFindLocation}}
-    <button
-      type="button"
-      class="btn small"
-      data-act="warehouse-assign"
-      data-id="{{attr:id}}">{{content:t}}</button>
+    {{content:warehouseAssignButton}}
     {{content:details}}
   </div>
 </article>
@@ -65,17 +44,9 @@
 
 <!-- wcm-template:warehouseFinderPages -->
 <nav class="warehouse-finder-pages" aria-label="{{attr:ariaLabel}}">
-  <button
-    type="button"
-    class="btn small"
-    data-act="warehouse-find-prev"
-    {{attrs:disabledAttributes}}>{{t:warehouse.find.previous}}</button>
+  {{content:warehouseFindPrevButton}}
   <span>{{content:page}}</span>
-  <button
-    type="button"
-    class="btn small"
-    data-act="warehouse-find-next"
-    {{attrs:nextDisabled}}>{{t:warehouse.find.next}}</button>
+  {{content:warehouseFindNextButton}}
 </nav>
 <!-- /wcm-template -->
 

@@ -11,6 +11,7 @@
  * @property {boolean=} binaryUpload Leave the request stream to the binary upload service.
  * @property {boolean=} inlineImage Send the returned image bytes with their media type.
  * @property {boolean=} inlinePdf Send the returned PDF descriptor with inline disposition.
+ * @property {boolean=} compressible Opt in a read-only response without credentials or reflected request input.
  * @property {boolean=} download Send an in-memory attachment descriptor.
  * @property {boolean=} streamDownload Stream a response directly instead of producing a JSON result.
  * @property {boolean=} downloadFile Stream a file attachment descriptor and honor its cleanup flag.

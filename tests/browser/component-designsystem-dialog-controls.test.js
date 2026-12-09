@@ -2,7 +2,7 @@ import {domElements, domText, assertDom} from './component-dom.js';
 import {fixtureMarkup} from '../helpers/capture-rendering.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {actionButton} from '../../public/js/ui/buttons.js';
+import {actionButton, actionLink, fileAction, splitActionButton} from '../../public/js/ui/buttons.js';
 import {modalFrame, modalFooter} from '../../public/js/ui/modal-layout.js';
 import {textInput, selectInput, areaInput, checkboxInput} from '../../public/js/ui/fields.js';
 
@@ -28,9 +28,14 @@ test(
       label: 'Close',
       icon: fixtureMarkup('<svg aria-hidden="true"></svg>'),
       iconOnly: true,
-      size: 'small',
     });
-    assert.ok((await domElements(icon, '[aria-label="Close"]')).length > 0);
+    assert.equal((await domElements(icon, '.ds-button--icon.small[aria-label="Close"]')).length, 1);
+    assert.equal((await domElements(actionButton({iconOnly: true, size: 'default', ariaLabel: 'Adjacent action'}), '.ds-button--icon:not(.small)')).length, 1);
+    assert.equal((await domElements(actionButton({variant: 'icon', ariaLabel: 'Icon'}), '.ds-button--icon.small')).length, 1);
+    assert.equal((await domElements(actionButton({label: 'Regular action'}), '.ds-button:not(.small)')).length, 1);
+    const split = size => splitActionButton({id: 'size-test', label: 'More', primary: {label: 'Save', ...(size ? {size} : {})}, menu: ''});
+    assert.equal((await domElements(split(), '.ds-split-toggle:not(.small)')).length, 1);
+    assert.equal((await domElements(split('small'), '.ds-split-button > .btn.small')).length, 2);
     assert.equal((await domElements(icon, 'svg')).length, 1);
     assert.throws(() => actionButton({variant: 'unknown'}), RangeError);
     assert.throws(() => actionButton({size: 'massive'}), RangeError);
@@ -121,3 +126,16 @@ test(
     assert.ok((await domElements(checkboxInput('Accept', 'consent', true), '[type="checkbox"][name="consent"][checked]')).length > 0);
   }
 );
+
+
+test('shared action links and native uploads preserve native semantics and safe bindings', async () => {
+  const link = actionLink({href: '/api/files/abc', label: 'Download', attributes: {download: 'Beleg.pdf'}});
+  await assertDom(link, 'a.ds-button[href="/api/files/abc"][download="Beleg.pdf"]');
+  await assertDom(link, 'button', {}, true);
+  await assertDom(actionLink({href: 'javascript:alert(1)', label: 'Invalid'}), 'a[href]', {}, true);
+  await assertDom(actionLink({href: '/file', disabled: true, label: 'Disabled'}), 'a[aria-disabled="true"]:not([href])');
+  const upload = fileAction({label: 'Foto aufnehmen', className: 'photo-capture', attributes: {capture: 'environment', accept: 'image/*', 'data-bottle-photos': 'abc'}});
+  await assertDom(upload, 'label.ds-file-action.photo-capture');
+  await assertDom(upload, 'input[type="file"][capture="environment"][accept="image/*"][data-bottle-photos="abc"]');
+  await assertDom(upload, 'input[hidden]', {}, true);
+});

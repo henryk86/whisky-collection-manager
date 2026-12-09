@@ -23,7 +23,7 @@
         minlength="24"
         required
         placeholder="{{t:backups.password.enterOnce}}"></label>
-    <button type="submit" class="btn primary">{{t:backups.security.openManagement}}</button>
+    {{content:actionButton}}
   </form>
   <p class="hint">{{t:backups.security.adminKeySessionInfo}}</p>
   {{content:warning}}
@@ -69,38 +69,10 @@
 <p class="muted">ZIP · {{text:enabled}} · {{content:retentionSummary}}</p>
 <!-- /wcm-template -->
 
-<!-- wcm-template:backupRun -->
-<button
-  class="btn small primary"
-  data-act="backup-run"
-  data-id="{{text:id}}"
-  {{attrs:disabledAttributes}}>{{t:backups.actions.runNow}}</button>
-<!-- /wcm-template -->
-
-<!-- wcm-template:backupRestore -->
-<button class="btn small" data-act="backup-restore" data-id="{{text:id}}">{{t:backups.legacy.restoreBackup}}</button>
-<!-- /wcm-template -->
-
-<!-- wcm-template:backupRestore2 -->
-<button class="btn small" data-act="backup-restore" data-id="{{text:id}}">{{t:backups.actions.restoreZip}}</button>
-<!-- /wcm-template -->
-
-<!-- wcm-template:backupDownload -->
-<button
-  class="btn small"
-  data-act="backup-download"
-  data-id="{{text:id}}"
-  data-file="{{text:filename}}">{{t:backups.actions.download}}</button>
-<!-- /wcm-template -->
-
 <!-- wcm-template:backupSnapshot -->
 <div class="backup-snapshot"><span>{{text:labelTime}}{{content:size}}</span>
   {{content:backupDownload}}
-  <button
-    class="btn small"
-    data-act="backup-prepare"
-    data-id="{{text:id}}"
-    data-file="{{text:file}}">{{t:backups.actions.applyBackup}}</button>
+  {{content:backupPrepareButton}}
 </div>
 <!-- /wcm-template -->
 
@@ -121,12 +93,12 @@
   <p class="backup-last">{{content:lastJob}}</p>
   <div class="actions backup-card-actions">
     {{content:runAction}}
-    <button class="btn small" data-act="backup-snapshots" data-id="{{text:id}}">{{t:backups.archives.show}}</button>
+    {{content:backupSnapshotsButton}}
     {{content:backupRestore}}
-    <button class="btn small" data-act="backup-test" data-id="{{text:restoreProfileId}}">{{t:backups.targets.test}}</button>
-    <button class="btn small" data-act="backup-check" data-id="{{text:editProfileId}}">{{t:backups.actions.verifyIntegrity}}</button>
-    <button class="btn small" data-act="backup-edit" data-id="{{text:deleteProfileId}}">{{t:common.actions.edit}}</button>
-    <button class="btn small danger" data-act="backup-delete" data-id="{{text:profileActionId}}">{{t:common.actions.delete}}</button>
+    {{content:backupTestButton}}
+    {{content:backupCheckButton}}
+    {{content:backupEditButton}}
+    {{content:backupDeleteButton}}
   </div>
   {{content:backupSnapshotList}}
 </article>
@@ -160,7 +132,7 @@
 <section class="panel section backup-management" id="backup-management">
   <div class="backup-head backup-management-toolbar">
     <div class="actions">
-      <button type="button" class="btn" data-act="backup-lock">{{t:backups.security.lock}}</button>
+      {{content:backupLockButton}}
     </div>
   </div>
   <div class="backup-step backup-encryption">
@@ -194,7 +166,7 @@
         </div>
         {{content:warning}}
         <p class="hint">{{t:backups.password.safeStorageAdvice}}</p>
-        <div class="actions"><button type="submit" class="btn primary">{{content:passwordActionLabel}}</button>
+        <div class="actions">{{content:actionButton}}
         </div>
       </form>
     </details>
@@ -210,12 +182,8 @@
       {{content:worker}}
     </div>
     <p class="muted">{{content:length}}</p>
-    <div class="actions backup-tools"><button
-        type="button"
-        class="btn primary"
-        data-act="backup-new"
-        {{attrs:newProfileAttributes}}>{{content:addActionLabel}}</button>
-      <button type="button" class="btn" data-act="backup-refresh">{{t:backups.actions.refresh}}</button>
+    <div class="actions backup-tools">{{content:backupNewButton}}
+      {{content:backupRefreshButton}}
     </div>
     {{content:workerWarning}}
     <div class="backup-profiles">{{content:profileList}}</div>
@@ -235,7 +203,7 @@
           type="password"
           autocomplete="off"
           placeholder="{{t:backups.password.optionalForLegacy}}"></label>
-      <button class="btn primary" type="submit">{{t:backups.actions.validateZipAndPreview}}</button>
+      {{content:previewBackupButton}}
     </form>
     <p class="hint">{{t:backups.restore.confirmationCreatesSafetyBackup}}</p>
   </div>
@@ -378,10 +346,8 @@
     {{t:backups.schedule.enableAutomatic}}
   </label>
   <div class="actions ds-modal-footer ds-modal-footer--compact">
-    <button class="btn" type="button" data-act="close-modal">
-      {{t:common.actions.cancel}}
-    </button>
-    <button class="btn primary" type="submit">{{t:common.actions.save}}</button>
+    {{content:closeModalButton}}
+    {{content:actionButton}}
   </div>
 </form>
 <!-- /wcm-template -->

@@ -310,7 +310,6 @@
   justify-content: flex-end;
 }
 
-.backup-management .btn,
 .backup-management .backup-encryption summary {
   min-height: var(--ds-control-height);
 }

@@ -16,7 +16,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:closeModal -->
-<div class="actions ds-modal-footer warehouse-form-actions"><button type="button" class="btn" data-act="close-modal">{{t:common.actions.cancel}}</button><button type="submit" class="btn primary">{{t:common.actions.save}}</button>
+<div class="actions ds-modal-footer warehouse-form-actions">{{content:closeModalButton}}{{content:actionButton}}
 </div>
 <!-- /wcm-template -->
 
@@ -34,11 +34,7 @@
       class="warehouse-bottle-check"
       data-id="{{attr:id}}"
       aria-label="{{attr:ariaLabel}}"
-      {{attrs:checkedAttributes}}></label><div class="warehouse-bottle-row-info"><strong>{{content:bottleName}}</strong><small>{{content:place}}</small>{{content:warehouseBottleFacts}}</div><button
-    class="btn small"
-    type="button"
-    data-act="warehouse-assign"
-    data-id="{{attr:locationBottleId}}">{{content:assignmentLabel}}</button>
+      {{attrs:checkedAttributes}}></label><div class="warehouse-bottle-row-info"><strong>{{content:bottleName}}</strong><small>{{content:place}}</small>{{content:warehouseBottleFacts}}</div>{{content:warehouseAssignButton}}
 </div>
 <!-- /wcm-template -->
 
@@ -123,21 +119,8 @@
   aria-label="{{attr:ariaLabel}}">{{content:content}}</button>
 <!-- /wcm-template -->
 
-<!-- wcm-template:primaryButton -->
-<a
-  class="btn primary"
-  href="{{attr:href}}"
-  data-act="open"
-  data-id="{{attr:id}}"
-  data-bottle-id="{{attr:bottleId}}">{{content:t}}</a>
-<!-- /wcm-template -->
-
 <!-- wcm-template:warehouseAssign -->
-<button
-  type="button"
-  class="btn"
-  data-act="warehouse-assign"
-  data-id="{{attr:id}}">{{t:warehouse.bottles.relocate}}</button>{{content:detailsLink}}
+{{content:warehouseAssignButton}}{{content:detailsLink}}
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseShelfView -->
@@ -160,21 +143,7 @@
   data-capacity="{{attr:capacity}}">
   <div class="warehouse-shelf-head"><strong>{{content:name}}</strong>
     <span class="warehouse-shelf-meta">{{content:front}}{{content:doorLabel}} · {{content:num}} cm{{content:heightCm}}{{content:occupancyLabel}}</span>
-    <div class="actions"><button
-        class="btn small"
-        type="button"
-        data-act="warehouse-shelf-up"
-        data-id="{{attr:id}}"
-        {{attrs:disabledAttributes}}
-        title="{{t:warehouse.shelves.moveUp}}"
-        aria-label="{{t:warehouse.shelves.moveUp}}">{{content:arrowUpIcon}}</button><button
-        class="btn small"
-        type="button"
-        data-act="warehouse-shelf-down"
-        data-id="{{attr:moveDownShelfId}}"
-        {{attrs:moveUpDisabled}}
-        title="{{t:warehouse.shelves.moveDown}}"
-        aria-label="{{t:warehouse.shelves.moveDown}}">{{content:arrowDownIcon}}</button><button class="btn small" data-act="warehouse-shelf-copy" data-id="{{attr:copyShelfId}}">{{t:warehouse.furniture.copy}}</button><button class="btn small" data-act="warehouse-shelf-edit" data-id="{{attr:editShelfId}}">{{t:common.actions.edit}}</button><button class="btn small danger" data-act="warehouse-shelf-delete" data-id="{{attr:deleteShelfId}}">{{t:common.actions.remove}}</button>
+    <div class="actions">{{content:warehouseShelfUpButton}}{{content:warehouseShelfDownButton}}{{content:warehouseShelfCopyButton}}{{content:warehouseShelfEditButton}}{{content:warehouseShelfDeleteButton}}
     </div>
   </div>
   <div class="warehouse-bottle-silhouettes">{{content:occupants}}{{content:warehouseShelfView}}{{content:hint}}</div>
@@ -218,17 +187,7 @@
 <section class="warehouse-furniture-photos bottle-entry-gallery">
   <h4>{{t:warehouse.photos.title}}</h4>
   <div class="warehouse-furniture-photo-list bottle-photos">{{content:photos}}</div>
-  <div class="warehouse-furniture-photo-actions bottle-photo-add-actions"><label class="photo-add">{{content:addActionLabel}}<input
-        type="file"
-        data-furniture-photos="{{attr:furniturePhotos}}"
-        accept="image/jpeg,image/png,image/webp,image/gif"
-        multiple
-        hidden></label><label class="photo-add photo-capture">{{t:cutout.takePhoto}}<input
-        type="file"
-        accept="image/*"
-        capture="environment"
-        data-furniture-photos="{{attr:uploadFurnitureId}}"
-        hidden></label>
+  <div class="warehouse-furniture-photo-actions bottle-photo-add-actions">{{content:upload}}{{content:capture}}
   </div>
 </section>
 <!-- /wcm-template -->
@@ -241,19 +200,12 @@
       </h3>
       <p class="hint">{{content:sizeDescription}}</p>
     </div>
-    <div class="actions"><button class="btn small" data-act="warehouse-furniture-copy" data-id="{{attr:id}}">{{t:warehouse.furniture.copy}}</button><button class="btn small" data-act="warehouse-furniture-edit" data-id="{{attr:editFurnitureId}}">{{t:common.actions.edit}}</button><button
-        class="btn small danger"
-        data-act="warehouse-furniture-delete"
-        data-id="{{attr:deleteFurnitureId}}">{{t:common.actions.remove}}</button>
+    <div class="actions">{{content:warehouseFurnitureCopyButton}}{{content:warehouseFurnitureEditButton}}{{content:warehouseFurnitureDeleteButton}}
     </div>
   </div>
   {{content:hint}}
   <div class="warehouse-shelves{{attr:managementOnly}}">{{content:shelves}}</div>
-  <div class="actions warehouse-furniture-actions"><button
-      type="button"
-      class="btn"
-      data-act="warehouse-shelf-new"
-      data-id="{{attr:addShelfFurnitureId}}">{{content:addActionLabel}}</button><button type="button" class="btn" data-act="warehouse-find">{{t:warehouse.bottles.assign}}</button>
+  <div class="actions warehouse-furniture-actions">{{content:warehouseShelfNewButton}}{{content:warehouseFindButton}}
   </div>
   {{content:warehouseFurniturePhotos}}</div>
 <!-- /wcm-template -->

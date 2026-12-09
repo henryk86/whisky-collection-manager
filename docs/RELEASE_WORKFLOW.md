@@ -3,10 +3,23 @@
 ## Commits und Entwicklung
 
 - Normale Änderungen nach `develop`; Conventional Commits (`npm run hooks:install`, CI).
-- Push: Commit-Nachrichten immer prüfen; vollständige Suite nur bei fehlendem/unklarem Release-PR oder abweichendem Head. Ein offener konfliktfrei mergebarer `develop -> main`-PR mit identischem Head übernimmt die vollständige Prüfung des Merge-Kandidaten.
+- Push: Commit-Nachrichten immer prüfen; vollständige Suite nur bei fehlendem/unklarem Release-PR oder abweichendem Head. Ein offener konfliktfrei mergebarer `develop -> main`-PR mit identischem Head und identischem Git-Dateibaum übernimmt die vollständige Prüfung; andernfalls läuft die direkte Suite.
 - Version ausschließlich beim Release: `fix` = Patch, `feat` = Minor, `!` / `BREAKING CHANGE` = Major; reine Wartungsreleases Patch. `docs` für reine Dokumentation.
 - Keine manuellen Versionsänderungen, Changelog-/`Unreleased`-Einträge, generierten Teststatus- oder Quellmanifest-Änderungen. Metadatenreparatur nur ausdrücklich beauftragt und nachweislich korrekt. Normale README-/Dokumentationsinhalte bleiben bearbeitbar.
 - Release nur nach manuell freigegebenem PR `develop -> main` (**Create a merge commit**); keine automatischen Dependabot-Merges.
+
+## Docker-Testkanal `develop`
+- Erfolgreiche Develop-Push-Prüfungen oder erfolgreiche PR-Prüfungen (einschließlich Accessibility) des identischen Git-Dateibaums starten `develop-docker.yml`. Der Workflow baut das reguläre Image (`docker/app.Dockerfile`, AMD64/ARM64). Nach Image-Prüfung beider Plattformen wird `ghcr.io/henryk86/whisky-collection-manager:develop` aktualisiert; kein Release, keine Offline-Archive, keine Versionsanhebung. `latest` und nummerierte Tags bleiben unverändert.
+- Bei fehlenden, fehlgeschlagenen oder veralteten Prüfungen bleibt der bisherige Tag unverändert. PR-Freigaben, Bildvergleich, wöchentliche Soak-/Mutationstests und der verkürzte reine Release-Metadatenabgleich sind keine Vorschau-Build-Auslöser. Der Git-Commit und der geprüfte Image-Digest stehen im Workflow-Report. Der Testkanal ist keine Release-Freigabe.
+- Der Gate-Workflow läuft aus dem Default-Branch `main` und liest ausschließlich kleine JSON-Prüfnachweise der aktuellen Revision. Nach erstmaliger Übernahme nach `main` kann er manuell gestartet werden; fehlen die Nachweise (oder nach Teil-Reruns), die vollständigen Prüfworkflows erneut ausführen.
+- Für eine separate Testinstanz eine `.env.develop` mit eigenem `WCM_DATA_DIR`, freiem `HTTPS_PUBLIC_PORT` und `IMAGE_TAG=develop` vorbereiten (einschließlich der normalen Zertifikate und Backup-Zugangsdaten). Einen eigenen Compose-Projektnamen verwenden:
+
+```bash
+docker compose --env-file .env.develop -p wcm-develop pull app
+docker compose --env-file .env.develop -p wcm-develop up -d app
+```
+
+Für stabile Images `IMAGE_TAG=latest` oder einen Release-Tag verwenden. Nach Entwicklermigrationen nicht ohne kompatibles Backup auf ältere Software zurückwechseln.
 
 ## Geschuetztes main und Versions-PR
 

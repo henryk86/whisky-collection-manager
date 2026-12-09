@@ -1,4 +1,14 @@
 import {getBrowserStorage} from '../browser-storage.js';
+import {EXTRA_BOTTLING_COLUMNS, EXTRA_BOTTLE_COLUMNS} from './collection-extra-fields.js';
+
+/**
+ * Derives sortable column options for the optional metadata fields.
+ * @param {ReadonlyArray<{id: string, label: string}>} columns Metadata column descriptors.
+ * @return {{id: string, label: string, asc: string, desc: string}[]} Table column definitions.
+ */
+function sortableFields(columns) {
+  return columns.map(column => ({...column, asc: `${column.id}FieldAsc`, desc: `${column.id}FieldDesc`}));
+}
 
 /** Browser-only table layout preferences, separately for bottlings and bottles.
  * All columns remain available even when omitted from the initial view. */
@@ -20,6 +30,7 @@ export const TABLE_COLUMNS = Object.freeze({
       first: 'desc',
     },
     {id: 'abv', label: 'home.filters.abv', asc: 'abvAsc', desc: 'abvDesc'},
+    ...sortableFields(EXTRA_BOTTLING_COLUMNS),
     {id: 'characteristics', label: 'home.table.characteristics', asc: null, desc: null},
     {
       id: 'year',
@@ -92,7 +103,9 @@ export const TABLE_COLUMNS = Object.freeze({
       first: 'desc',
     },
     {id: 'abv', label: 'home.filters.abv', asc: 'abvAsc', desc: 'abvDesc'},
+    ...sortableFields(EXTRA_BOTTLING_COLUMNS),
     {id: 'characteristics', label: 'home.table.characteristics', asc: null, desc: null},
+    ...sortableFields(EXTRA_BOTTLE_COLUMNS),
     {
       id: 'status',
       label: 'forms.bottle.statusLabel',
@@ -142,7 +155,7 @@ export const TABLE_COLUMNS = Object.freeze({
 });
 
 export const DEFAULT_TABLE_COLUMNS = Object.freeze({
-  bottlings: Object.freeze(['name', 'distillery', 'age', 'abv', 'characteristics', 'year',
+  bottlings: Object.freeze(['name', 'distillery', 'age', 'abv', 'caskType', 'characteristics', 'year',
     'stock', 'rating']),
   bottles: Object.freeze([
     'name',
@@ -150,6 +163,7 @@ export const DEFAULT_TABLE_COLUMNS = Object.freeze({
     'distillery',
     'age',
     'abv',
+    'caskType',
     'characteristics',
     'status',
     'type',

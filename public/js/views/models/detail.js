@@ -49,7 +49,7 @@ export function createDetailViewModel(state, selectors) {
   const characteristics = confirmedCharacteristics(bottling);
   const originLabel = bottlingOriginLabel(bottling, distilleryNames);
   const relatedDistilleries = bottlingDistilleryIds(bottling);
-  const statusText = bottling.completionStatus === 'complete' ? t("detail.status.complete") : t("detail.status.incomplete");
+  const statusText = bottling.completionStatus === 'complete' ? '' : t("detail.status.incomplete");
   const description = hasBottlingDetail(bottling.description) ? bottling.description : null;
   const whiskybaseUrl = safeWhiskybaseUrl(bottling);
   return {

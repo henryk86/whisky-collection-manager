@@ -37,7 +37,7 @@
 
 .pagination-topactions .btn,
 .pagination-pages .btn {
-  min-width: 34px;
+  min-width: var(--ds-button-height-sm);
 }
 
 .pagination-pages .current {
@@ -65,8 +65,6 @@
 }
 
 .pagination-size select {
-  min-height: 34px;
-  padding: 6px 8px;
   width: auto;
 }
 
@@ -89,7 +87,7 @@
     flex-direction: column;
   }
 
-  .pagination-pages .btn {
+  .pagination-pages .btn:not(.ds-button--icon) {
     padding: 7px 8px;
   }
 }

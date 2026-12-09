@@ -93,6 +93,7 @@ export function renderBackupSection(state) {
   if (!state.backupUnlocked || !dash) {
     return renderTemplate('backupManagement', {
       warning: state.backupError ? renderTemplate('warning', {backupError: state.backupError, }) : '',
+      actionButton: actionButton({variant: 'primary', type: 'submit', label: t('backups.security.openManagement')}),
     });
   }
   const {profiles, targets, jobRows, profileRows} = createBackupDashboardViewModel(dash);
@@ -104,7 +105,6 @@ export function renderBackupSection(state) {
     passwordConfigured: dash.passwordConfigured ? 'muted' : 'warning',
     passwordDisclosureAttributes: dash.passwordConfigured ? {} : {open: true},
     passwordDisclosureLabel: dash.passwordConfigured ? t('backups.password.change') : t('backups.password.configure'),
-    newProfileAttributes: dash.passwordConfigured ? {} : {disabled: true},
     restorePasswordHint: dash.passwordConfigured ? '' : renderTemplate('restorePasswordHint'),
     scheduleTimezone: t('backups.page.scheduleTimezone', {zone: String(dash.timeZone || 'Europe/Berlin')}),
     encryptionStatus: dash.passwordConfigured ? t("backups.password.encryptionEnabled") : t("backups.password.requiredBeforeBackup"),
@@ -115,9 +115,7 @@ export function renderBackupSection(state) {
     passwordToggle: backupPasswordToggle('backup-password-new', passwordFieldLabel),
     confirmToggle: backupPasswordToggle('backup-password-confirm', t('backups.password.repeat')),
     warning: dash.passwordConfigured ? renderTemplate('warning2') : '',
-    passwordActionLabel: dash.passwordConfigured ? t("backups.password.change") : t("backups.password.configure"),
     length: targets.length ? t("backups.targets.preparedLocalTargets", {targets: targets.map(item => item.label).join(', ')}) : renderTemplate('renderBackupSection'),
-    addActionLabel: addActionLabel(t("backups.targets.configure")),
     workerWarning: !dash.worker?.online ? renderTemplate('warning3') : '',
     profileList: profiles.length ?
       composeMarkup(profileRows.map(({profile: p, legacy, snapshots, last}) => {
@@ -150,13 +148,8 @@ export function renderBackupSection(state) {
               summary: last ? `${labelTime(last.startedAt)} (${last.state})` : t("backups.jobs.none"),
             }
           ),
-          runAction: legacy ? '' : renderTemplate('backupRun', {id: p.id, disabledAttributes: dash.passwordConfigured ? {} : {disabled: true}}),
-          id: p.id,
-          backupRestore: legacy ? renderTemplate('backupRestore', {id: p.id, }) : renderTemplate('backupRestore2', {id: p.id, }),
-          restoreProfileId: p.id,
-          editProfileId: p.id,
-          deleteProfileId: p.id,
-          profileActionId: p.id,
+          runAction: legacy ? '' : actionButton({action: 'backup-run', variant: 'primary', label: t('backups.actions.runNow'), data: {'id': p.id}, attributes: {...(dash.passwordConfigured ? {} : {disabled: true})}}),
+          backupRestore: legacy ? actionButton({action: 'backup-restore', label: t('backups.legacy.restoreBackup'), data: {'id': p.id}}) : actionButton({action: 'backup-restore', label: t('backups.actions.restoreZip'), data: {'id': p.id}}),
           backupSnapshotList: snapshots.length ?
             renderTemplate('backupSnapshotList', {
               snapshots: composeMarkup(snapshots.map(s =>
@@ -164,14 +157,15 @@ export function renderBackupSection(state) {
                   labelTime: labelTime(s.time),
                   size: s.size ? ` · ${String(((s.size / 1048576).toFixed(1)) ?? '')} MiB` : '',
                   backupDownload: !legacy && p.provider === 'local' ?
-                    renderTemplate('backupDownload', {
-                      id: p.id,
-                      filename: s.filename,
-                    }) : '',
-                  id: p.id,
-                  file: s.id,
+                    actionButton({action: 'backup-download', label: t('backups.actions.download'), data: {'id': p.id, 'file': s.filename}}) : '',
+                  backupPrepareButton: actionButton({action: 'backup-prepare', label: t('backups.actions.applyBackup'), data: {'id': p.id, 'file': s.id}}),
                 }))),
             }) : renderTemplate('muted2'),
+          backupSnapshotsButton: actionButton({action: 'backup-snapshots', label: t('backups.archives.show'), data: {'id': p.id}}),
+          backupTestButton: actionButton({action: 'backup-test', label: t('backups.targets.test'), data: {'id': p.id}}),
+          backupCheckButton: actionButton({action: 'backup-check', label: t('backups.actions.verifyIntegrity'), data: {'id': p.id}}),
+          backupEditButton: actionButton({action: 'backup-edit', label: t('common.actions.edit'), data: {'id': p.id}}),
+          backupDeleteButton: actionButton({action: 'backup-delete', variant: 'destructive', label: t('common.actions.delete'), data: {'id': p.id}}),
         });
       })) : renderTemplate('muted3'),
     jobList: jobRows.length ? composeMarkup(jobRows.map(({job: j, profileName}) =>
@@ -192,6 +186,11 @@ export function renderBackupSection(state) {
         muted: j.message ? renderTemplate('muted4', {message: j.message, }) : '',
       }))) :
       renderTemplate('muted5'),
+    backupLockButton: actionButton({action: 'backup-lock', label: t('backups.security.lock')}),
+    actionButton: actionButton({variant: 'primary', type: 'submit', trustedContent: dash.passwordConfigured ? t("backups.password.change") : t("backups.password.configure")}),
+    backupNewButton: actionButton({action: 'backup-new', variant: 'primary', trustedContent: addActionLabel(t("backups.targets.configure")), attributes: {...(dash.passwordConfigured ? {} : {disabled: true})}}),
+    backupRefreshButton: actionButton({action: 'backup-refresh', label: t('backups.actions.refresh')}),
+    previewBackupButton: actionButton({variant: 'primary', type: 'submit', label: t('backups.actions.validateZipAndPreview')}),
   });
 }
 
@@ -241,5 +240,7 @@ export function profileForm(profile = {}, remotes = [], targets = []) {
     weeklyRetention: retention.weekly,
     monthlyRetention: retention.monthly,
     checkedAttributes: model.enabled ? {"checked": true} : {},
+    closeModalButton: actionButton({action: 'close-modal', label: t('common.actions.cancel')}),
+    actionButton: actionButton({variant: 'primary', type: 'submit', label: t('common.actions.save')}),
   });
 }

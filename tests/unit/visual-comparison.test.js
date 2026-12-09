@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, rmSync, existsSync, writeFileSync, readFileSync} from 'node:fs';
+import {mkdtempSync, mkdirSync, rmSync, existsSync, writeFileSync, readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {compareCaptures, loadCaptures} from '../../scripts/visual-compare.js';
@@ -380,4 +381,37 @@ test('repeated form corners remain reviewable without a global pixel budget', ()
       if (height === 1850) assert.equal(ignored[0].percent, 0.011);
     }
   } finally {rmSync(output, {recursive: true, force: true});}
+});
+
+test('HTML comparison keeps full screenshots in the document scroll flow', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'wcm-html-report-'));
+  try {
+    const pageId = 'settings__390__light';
+    const width = 390, height = 2200;
+    for (const [name, value] of [['base', 100], ['head', 200]]) {
+      const captureDirectory = path.join(directory, name);
+      mkdirSync(captureDirectory);
+      writeFileSync(path.join(captureDirectory, 'report.json'), JSON.stringify({
+        ...report, failed: 0, results: [{id: pageId}],
+      }));
+      writeFileSync(path.join(captureDirectory, `${pageId}.json`), JSON.stringify({
+        overflow: 0, captureHeight: height, documentHeight: height,
+      }));
+      writeFileSync(path.join(captureDirectory, `${pageId}.png`), encodeRGB(width, height, Buffer.alloc(width * height * 3, value)));
+    }
+    const output = path.join(directory, 'review');
+    execFileSync(process.execPath, ['scripts/visual-compare.js', path.join(directory, 'base'), path.join(directory, 'head'), output]);
+    const html = readFileSync(path.join(output, 'index.html'), 'utf8');
+    const articleStyle = /article\{([^}]+)\}/.exec(html)?.[1];
+    assert.ok(articleStyle);
+    assert.match(articleStyle, /grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+    assert.doesNotMatch(articleStyle, /(?:max-height|overflow|height):/);
+    assert.match(html, /img\{[^}]*height:auto/);
+    for (const label of ['before', 'after', 'diff']) {
+      assert.ok(html.includes(`href="${pageId}-${label}.png"`));
+      assert.ok(existsSync(path.join(output, `${pageId}-${label}.png`)));
+    }
+  } finally {
+    rmSync(directory, {recursive: true, force: true});
+  }
 });

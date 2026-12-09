@@ -57,12 +57,6 @@
 }
 
 .photo-add {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 102px;
-  height: 110px;
-  padding: 8px;
   text-align: center;
   border: 1px dashed var(--ds-bottle-photo-add-border);
   background: var(--ds-bottle-photo-add-background);
@@ -175,8 +169,8 @@
 }
 
 .document-preview-link:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 3px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .document-download {
@@ -240,23 +234,14 @@
 
 .document-add {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  justify-content: flex-start;
   gap: 8px;
-  padding: 12px;
   margin-top: 10px;
   background: var(--cream);
   border: 1px dashed var(--gold);
   font-size: 12px;
   color: var(--ink);
   cursor: pointer;
-}
-
-.document-add input {
-  width: 100%;
-  font-size: 12px;
-  padding: 8px;
-  min-height: 0;
 }
 
 :root[data-theme="dark"] .document-add {
@@ -327,8 +312,8 @@
 
 .photo-drag-handle:focus-visible,
 .photo-move:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 1px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .import-photo {
@@ -520,8 +505,8 @@
 /* Non-destructive bottle photo adjustments. The edit button leaves photo
    sorting untouched. */
 .photo-edit-trigger:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 1px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .photo-editor {
@@ -632,8 +617,8 @@
 }
 
 .photo-editor-zoom button:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .photo-editor-stage-actions [hidden] {
@@ -769,8 +754,8 @@
 }
 
 .photo-editor-tabs button:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: -3px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .photo-editor-tab-panel {
@@ -867,8 +852,8 @@
 
 .photo-editor-group-reset:focus-visible,
 .photo-editor-white-picker:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .photo-editor-white-picker {
@@ -949,8 +934,8 @@
 }
 
 .photo-editor-slider input:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .photo-editor-actions {
@@ -1190,11 +1175,12 @@
 .tasting-glass:hover,
 .tasting-glass:focus-visible {
   border-color: var(--gold);
-  outline-offset: 2px;
+  outline-offset: var(--ds-focus-offset);
 }
 
 .tasting-glass:focus-visible {
-  outline: 2px solid var(--gold);
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 @media (max-width:850px) {
@@ -1361,14 +1347,9 @@
   width: max-content;
   min-height: 46px;
   padding: 0 12px 0 6px;
-  border: 1px solid var(--line);
-  background: var(--paper);
+  border: 1px solid var(--ds-color-control-border);
+  background: var(--ds-color-control-bg);
   cursor: text;
-}
-
-.tasting-score-control:focus-within {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
 }
 
 .tasting-score-control:has([aria-invalid="true"]) {
@@ -1473,10 +1454,14 @@
   font: 700 13px/1 var(--sans);
 }
 
-.whisky-color-choice:hover,
-.whisky-color-choice:focus-visible {
+.whisky-color-choice:hover:not(:focus-visible) {
   outline: 2px solid var(--gold);
   outline-offset: 1px;
+}
+
+.whisky-color-choice:focus-visible {
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 /* Own row below the unchanged 3 x 4 reference colours: Glencairn preview + a
@@ -1546,8 +1531,8 @@
 }
 
 .whisky-custom-area:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .whisky-custom-cursor {
@@ -1896,7 +1881,7 @@
   font-weight: 600;
 }
 
-.tasting-record-fields input {
+.tasting-record-fields input:not([type="date"]) {
   width: 100%;
   min-width: 0;
   background: var(--surface,var(--cream));
@@ -1948,8 +1933,8 @@
 }
 
 .tasting-entry-open:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: -2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
   background: var(--cream);
 }
 
@@ -3088,8 +3073,6 @@
   display: inline-flex;
   min-width: 0;
   width: auto;
-  height: 39px;
-  padding: 8px 12px;
   border: 1px dashed var(--gold);
   background: var(--cream);
   font-size: 12px;

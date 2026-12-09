@@ -213,3 +213,85 @@
     animation: none !important;
   }
 }
+
+/* Printable tasting sheet: export options, not a persisted editor. */
+.flight-sheet-options {
+  display: grid;
+  gap: var(--ds-space-4);
+  min-width: 0;
+}
+
+.flight-sheet-options > .ds-checkbox-field,
+.flight-sheet-density {
+  min-height: 44px;
+  font-size: var(--ds-type-ui-md);
+  font-weight: 400;
+}
+
+.flight-sheet-densities {
+  min-width: 0;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--ds-color-border);
+  border-radius: var(--ds-control-radius);
+}
+
+.flight-sheet-densities legend {
+  font-size: var(--ds-type-ui-sm);
+  font-weight: 700;
+  padding-inline: 4px;
+}
+
+.flight-sheet-density {
+  display: flex;
+}
+
+/* Keep native radio semantics, but avoid the platform's dark selected rim.
+   The shared 18px geometry and keyboard-only focus outline remain in force. */
+.flight-sheet-densities .flight-sheet-density > input[type="radio"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 0 0 auto;
+  border: 1px solid var(--ds-color-text-subtle);
+  border-radius: 50%;
+  background: var(--ds-color-surface);
+}
+
+.flight-sheet-densities .flight-sheet-density > input[type="radio"]:checked {
+  border-color: var(--ds-color-accent);
+  padding: 3px;
+  background: var(--ds-color-accent);
+  background-clip: content-box;
+}
+
+.flight-sheet-densities .flight-sheet-density > input[type="radio"]:disabled {
+  opacity: .5;
+}
+
+@media (forced-colors: active) {
+  .flight-sheet-densities .flight-sheet-density > input[type="radio"] {
+    -webkit-appearance: auto;
+    appearance: auto;
+    border: revert;
+    background: revert;
+  }
+
+  .flight-sheet-densities .flight-sheet-density > input[type="radio"]:checked {
+    padding: 0;
+    background: revert;
+    border-color: revert;
+  }
+}
+
+.flight-sheet-summary {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+  border-top: 1px solid var(--ds-color-border);
+  color: var(--ds-color-text);
+}
+
+.flight-sheet-summary span {
+  font-size: var(--ds-type-ui-sm);
+  color: var(--ds-color-text-subtle);
+}

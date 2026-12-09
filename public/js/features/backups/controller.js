@@ -412,11 +412,12 @@ export function createBackupController({state, render, showModal, closeModal, re
         bottles: result.bottles,
         distilleries: result.distilleries,
         restoredAssets: t("features.backups.restoredAssets", {count: result.files, size: (result.bytes / 1048576).toFixed(1)}),
-        restoreId: result.id,
         closeModalButton: actionButton({
           label: t("common.actions.cancel"),
           action: 'close-modal',
         }),
+        backupDownloadPreparedButton: actionButton({action: 'backup-download-prepared', label: t('backups.actions.downloadZip'), data: {'id': result.id}}),
+        actionButton: actionButton({variant: 'destructive', type: 'submit', label: t('backups.actions.importBackup')}),
       }),
       true
     );
@@ -439,6 +440,7 @@ export function createBackupController({state, render, showModal, closeModal, re
           label: t("common.actions.cancel"),
           action: 'close-modal',
         }),
+        actionButton: actionButton({variant: 'primary', type: 'submit', label: t('backups.actions.validateZip')}),
       }),
       true
     );
@@ -596,7 +598,7 @@ export function createBackupController({state, render, showModal, closeModal, re
           label: t("common.actions.cancel"),
           action: 'close-modal',
         }),
-        id: id,
+        backupConfirmDeleteButton: actionButton({action: 'backup-confirm-delete', variant: 'destructive', label: t('backups.profiles.deleteAction'), data: {'id': id}}),
       })
     );
   }
@@ -643,6 +645,7 @@ export function createBackupController({state, render, showModal, closeModal, re
           label: t("common.actions.cancel"),
           action: 'close-modal',
         }),
+        actionButton: actionButton({variant: 'primary', type: 'submit', label: t('backups.restore.preparePreview')}),
       }),
       true
     );

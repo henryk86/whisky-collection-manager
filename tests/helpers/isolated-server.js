@@ -32,9 +32,21 @@ server.prependListener('request', (req, res) => {
   const writeHead = res.writeHead;
   res.writeHead = function(status, ...args) {
     const headers = args.find(arg => arg && typeof arg === 'object') || {};
-    bodyBytes = status === 200 ? Number(headers['Content-Length']) : 0;
     cacheControl = headers['Cache-Control'] || '';
     return writeHead.call(this, status, ...args);
+  };
+  // Count actual wire body chunks, including compressed/chunked responses.
+  const write = res.write;
+  const end = res.end;
+  res.write = function(chunk, ...args) {
+    bodyBytes += Buffer.byteLength(chunk, typeof args[0] === 'string' ? args[0] : undefined);
+    return write.call(this, chunk, ...args);
+  };
+  res.end = function(chunk, ...args) {
+    if (typeof chunk === 'string' || Buffer.isBuffer(chunk) || ArrayBuffer.isView(chunk)) {
+      bodyBytes += Buffer.byteLength(chunk, typeof args[0] === 'string' ? args[0] : undefined);
+    }
+    return end.call(this, chunk, ...args);
   };
   res.once('finish', () => {
     fs.appendFileSync(transferLog, JSON.stringify({path: req.url, status: res.statusCode, bodyBytes, cacheControl}) + '\n');

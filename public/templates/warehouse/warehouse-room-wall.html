@@ -95,21 +95,9 @@
         title="{{attr:title}}">
         <span class="warehouse-unassigned-toggle-chevron" aria-hidden="true"></span>{{content:unassignedTitle}}
       </button>
-      <button
-        type="button"
-        class="btn small warehouse-bottles-select-clear"
-        data-act="warehouse-bottles-select-clear"
-        {{attrs:disabledAttributes}}>{{t:warehouse.selection.clear}}</button>
-      <button
-        type="button"
-        class="btn small warehouse-bottles-preview-selected"
-        data-act="warehouse-bottles-preview-selected"
-        {{attrs:previewAttributes}}>{{t:warehouse.bottles.detailsTitle}}</button>
-      <button
-        type="button"
-        class="btn small primary warehouse-bottles-assign-selected"
-        data-act="warehouse-bottles-assign-selected"
-        {{attrs:assignAttributes}}>{{t:warehouse.bottles.bulkAssignAction}}</button>
+      {{content:warehouseBottlesSelectClearButton}}
+      {{content:warehouseBottlesPreviewSelectedButton}}
+      {{content:warehouseBottlesAssignSelectedButton}}
     </div>
     {{content:unassignedTray}}
   </div>

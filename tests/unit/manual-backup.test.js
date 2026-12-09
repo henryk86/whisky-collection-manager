@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
+import {randomUUID, randomBytes, scryptSync} from 'node:crypto';
 import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
 import {inspectReadableZip} from '../../shared/backup-zip.js';
@@ -20,7 +21,7 @@ fs.mkdirSync(process.env.BACKUP_CONTROL_DIR);
 const passwordFile = path.join(process.env.BACKUP_CONTROL_DIR, 'backup-zip-password');
 fs.writeFileSync(passwordFile, password + '\n', {mode: 0o600});
 const {initialize} = await import('../../server/storage/collection-store.js');
-const {initializeAuth} = await import('../../server/services/auth.js');
+const {initializeAuth, login, changeUserRole} = await import('../../server/services/auth.js');
 const {initWarehouse} = await import('../../server/storage/warehouse-store.js');
 const {startManualBackup, manualBackupStatus, downloadManualBackup, cleanManualBackups, issueManualBackupTicket, downloadNativeManualBackup} = await import('../../server/services/manual-backup.js');
 const req = {headers: {'x-backup-admin-token': token}};
@@ -166,6 +167,11 @@ test('native backup transfer uses scoped tickets and resumes the verified archiv
     while (manualBackupStatus(req, job.id).state === 'downloading') await delay(10);
     // A successful bounded range does not consume or delete the archive.
     assert.equal(manualBackupStatus(req, job.id).state, 'ready');
+    // The interruption, not the most recent partial response, starts the fixed window.
+    try {
+      Date.now = () => clock() + 15 * 60 * 1000;
+      assert.equal((await fetch(url + first.ticket, {headers: {range: 'bytes=1-'}})).status, 404);
+    } finally {Date.now = clock;}
     const second = issueManualBackupTicket(req, job.id);
     assert.notEqual(second.ticket, first.ticket);
     // Expired tickets cannot be used even if the verified archive still exists.
@@ -197,6 +203,17 @@ test('native backup transfer uses scoped tickets and resumes the verified archiv
     assert.deepEqual(joined, expected, 'resumed bytes reconstruct the exact encrypted archive');
     while (manualBackupStatus(req, job.id).state === 'downloading') await delay(10);
     assert.throws(() => issueManualBackupTicket(req, job.id), {status: 409});
+    // A successful late range must not move the initial transfer's deadline.
+    const completedAt = Date.now();
+    try {
+      Date.now = () => completedAt + 14 * 60 * 1000;
+      const late = await fetch(url + fresh.ticket, {headers: {range: 'bytes=1-'}});
+      assert.equal(late.status, 206);
+      assert.deepEqual(Buffer.from(await late.arrayBuffer()), expected.subarray(1));
+      while (manualBackupStatus(req, job.id).state === 'downloading') await delay(10);
+      Date.now = () => completedAt + 15 * 60 * 1000;
+      assert.equal((await fetch(url + fresh.ticket, {headers: {range: 'bytes=1-'}})).status, 404);
+    } finally {Date.now = clock;}
   } finally {server.close(); await once(server, 'close');}
 });
 
@@ -213,6 +230,61 @@ test('manual backup rejects an archive truncated after verification before sendi
   assert.equal(headersSent, false);
   assert.equal(fs.existsSync(staging), false);
   assert.throws(() => manualBackupStatus(req, job.id), {status: 404});
+});
+
+test('native backup tickets are bound to the issuing administrator when login is required', async () => {
+  const file = path.join(root, 'data', 'user.json');
+  const original = fs.readFileSync(file, 'utf8');
+  const data = JSON.parse(original);
+  const password = 'ManualBackupAdmin-2026';
+  const salt = randomBytes(16).toString('hex');
+  const passwordHash = scryptSync(password, Buffer.from(salt, 'hex'), 64,
+    {N: 131072, r: 8, p: 1, maxmem: 256 * 1024 * 1024}).toString('hex');
+  const first = {...data.users[0], salt, passwordHash, mustChangePassword: false};
+  const second = {...first, id: randomUUID(), username: 'second-admin'};
+  writeDurableFile(file, JSON.stringify({...data, loginRequired: true, users: [first, second]}));
+  try {
+    const requests = [];
+    for (const username of [first.username, second.username]) {
+      let cookie;
+      await login({headers: {}}, {username, password}, {setHeader(_name, values) {cookie = values.split(';')[0];}});
+      requests.push({headers: {...req.headers, cookie}});
+    }
+    const [issuer, other] = requests;
+    const job = startManualBackup(issuer);
+    const deadline = Date.now() + 15000;
+    while (manualBackupStatus(issuer, job.id).state === 'preparing' && Date.now() < deadline) await delay(25);
+    assert.equal(manualBackupStatus(issuer, job.id).state, 'ready');
+    const {ticket} = issueManualBackupTicket(issuer, job.id);
+    await assert.rejects(downloadNativeManualBackup({headers: {}}, job.id, ticket, {}), {status: 401});
+    await assert.rejects(downloadNativeManualBackup(other, job.id, ticket, {}), {status: 404});
+    const server = http.createServer((request, response) => {
+      void downloadNativeManualBackup(request, job.id, ticket, response).catch(error => {
+        if (response.headersSent || response.destroyed) response.destroy();
+        else {response.writeHead(error.status || 500); response.end();}
+      });
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    try {
+      const url = `http://127.0.0.1:${server.address().port}/`;
+      const response = await fetch(url, {headers: {cookie: issuer.headers.cookie}});
+      assert.equal(response.status, 200);
+      await response.arrayBuffer();
+      while (manualBackupStatus(issuer, job.id).state === 'downloading') await delay(10);
+      const resume = {range: 'bytes=1-'};
+      assert.equal((await fetch(url, {headers: {...resume, cookie: other.headers.cookie}})).status, 404);
+      const allowed = await fetch(url, {headers: {...resume, cookie: issuer.headers.cookie}});
+      assert.equal(allowed.status, 206);
+      await allowed.arrayBuffer();
+      while (manualBackupStatus(issuer, job.id).state === 'downloading') await delay(10);
+      await changeUserRole(other, first.id, {role: 'user'}, {setHeader() {}});
+      assert.equal((await fetch(url, {headers: {...resume, cookie: issuer.headers.cookie}})).status, 401);
+      let cookie;
+      await login({headers: {}}, {username: first.username, password}, {setHeader(_name, values) {cookie = values.split(';')[0];}});
+      assert.equal((await fetch(url, {headers: {...resume, cookie}})).status, 403);
+    } finally {server.close(); await once(server, 'close');}
+  } finally {writeDurableFile(file, original);}
 });
 
 test.after(() => fs.rmSync(root, {recursive: true, force: true}));

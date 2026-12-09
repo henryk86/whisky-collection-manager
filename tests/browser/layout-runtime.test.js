@@ -174,14 +174,15 @@ test(
         assert.equal(home.overflow, false, `${width}: no horizontal overflow`);
         await page.locator('[data-act="toggle-collection-filters"]').click();
         const expanded = await page.evaluate(() => ({
-          controls: [...document.querySelectorAll('.collection-filter-extra select,#filter-status,#filter-completion')].filter(el => el.getClientRects().length > 0)
+          controls: [...document.querySelectorAll('.collection-filter-panel:not([hidden]) .collection-overview-field :is(select, input:not([type="checkbox"]), summary)')].filter(el => el.getClientRects().length > 0)
             .map(el => ({
-              name: el.id, height: el.getBoundingClientRect().height,
+              name: el.id || el.dataset.overviewFilter || el.closest('[data-overview-dropdown]')?.dataset.overviewDropdown,
+              height: el.getBoundingClientRect().height,
             })),
           overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
         }));
         assert.ok(expanded.controls.length >= 3, `${width}: advanced filters are visible when opened`);
-        assert.ok(expanded.controls.every(item => Math.abs(item.height - (width <= 767 ? 40 : 36)) <= 1),
+        assert.ok(expanded.controls.every(item => item.height === 44),
           `${width}: expanded filter height (${JSON.stringify(expanded.controls)})`);
         assert.equal(expanded.overflow, false, `${width}: expanded filters do not overflow horizontally`);
         await page.locator('[data-act="toggle-collection-filters"]').click();

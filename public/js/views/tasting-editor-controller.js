@@ -442,18 +442,14 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
         renderTemplate('tastingEditDone', {
           saveButton: actionButton({label: t('common.actions.save'), action: 'tasting-edit-done', variant: 'primary'}),
           cancelButton: actionButton({label: t('common.actions.cancel'), action: 'tasting-edit-cancel'}),
-          id: value.id,
-          delete: t('common.actions.delete'),
+          tastingDeleteButton: actionButton({action: 'tasting-delete', variant: 'destructive', label: t('common.actions.delete'), data: {'tasting-id': value.id}}),
         }),
       colorHeading: sectionHeader({
         title: t('tasting.colorHeading'),
         layout: 'tasting-panel-heading',
         actionsBare: true,
         actions:
-          renderTemplate('tastingColorClear', {
-            disabledAttributes: flavorSession.history.value.whiskyColor ? {} : {"disabled": true},
-            colorClear: t('tasting.colorClear'),
-          }),
+          actionButton({action: 'tasting-color-clear', label: t('tasting.colorClear'), disabled: !(flavorSession.history.value.whiskyColor)}),
       }),
       whiskyColorSelector: whiskyColorSelector(flavorSession.history.value.whiskyColor),
       flavorHeading: sectionHeader({
@@ -461,10 +457,7 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
         layout: 'tasting-panel-heading',
         actionsBare: true,
         actions:
-          renderTemplate('tastingFlavorClear', {
-            disabledAttributes: flavorSession.history.value.flavorProfile ? {} : {"disabled": true},
-            clearRadar: t('tastings.clearRadar'),
-          }),
+          actionButton({action: 'tasting-flavor-clear', label: t('tastings.clearRadar'), disabled: !(flavorSession.history.value.flavorProfile)}),
       }),
       hiddenAttributes: flavorSession.history.value.flavorProfile ? {"hidden": true} : {},
       notRecorded: t('flavor.notRecorded'),
@@ -480,10 +473,7 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
         layout: 'tasting-panel-heading',
         actionsBare: true,
         actions:
-          renderTemplate('tastingRatingClear', {
-            disabledAttributes: flavorSession.history.value.rating == null ? {"disabled": true} : {},
-            clearRating: t('tasting.clearRating'),
-          }),
+          actionButton({action: 'tasting-rating-clear', label: t('tasting.clearRating'), disabled: flavorSession.history.value.rating == null}),
       }),
       glencairnRating: glencairnRating(flavorSession.history.value.rating),
       ratingComment: t('tasting.ratingComment'),

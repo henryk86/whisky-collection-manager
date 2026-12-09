@@ -1,3 +1,4 @@
+import {actionButton} from '../ui/buttons.js';
 import {t} from '../i18n/index.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {eyeIcon, eyeOffIcon} from '../ui/action-icons.js';
@@ -24,9 +25,7 @@ export function renderWarehouseSelectionPanel(model, {isolate = false, compact =
         count: t("warehouse.selection.count", {selected: selectedCount, total: items.length}),
       }),
     warehouseShowAll: isolate ?
-      renderTemplate('warehouseShowAll', {
-        disabledAttributes: hasHidden ? {} : {"disabled": true},
-      }) :
+      actionButton({action: 'warehouse-show-all', className: 'warehouse-show-all', label: t('warehouse.visibility.showAll'), disabled: !(hasHidden)}) :
       '',
     furniture: composeMarkup(items.map(({furniture, occupied, visible, selected, current}) => {
       const actionLabel = t(
@@ -78,11 +77,10 @@ export function renderWarehouseSelectionPanel(model, {isolate = false, compact =
     })),
     selectionControls: layoutOnly ? '' :
       renderTemplate('warehouseBulkSelectAll', {
-        disabledAttributes: selectedCount ? {} : {"disabled": true},
-        clearDisabled: selectedCount ? {} : {"disabled": true},
-        deleteAction: t("warehouse.bulk.deleteAction", {count: selectedCount}),
-        manageDisabled: selectedCount ? {} : {"disabled": true},
-        editAction: t("warehouse.bulk.editAction", {count: selectedCount}),
+        warehouseBulkSelectAllButton: actionButton({action: 'warehouse-bulk-select-all', label: t('warehouse.selection.selectAll')}),
+        warehouseBulkClearButton: actionButton({action: 'warehouse-bulk-clear', className: 'warehouse-bulk-clear-btn', label: t('warehouse.selection.clear'), disabled: !(selectedCount)}),
+        warehouseBulkDeleteButton: actionButton({action: 'warehouse-bulk-delete', variant: 'destructive', className: 'warehouse-bulk-delete-btn', trustedContent: t("warehouse.bulk.deleteAction", {count: selectedCount}), disabled: !(selectedCount)}),
+        warehouseBulkEditButton: actionButton({action: 'warehouse-bulk-edit', variant: 'primary', className: 'warehouse-bulk-edit-btn', trustedContent: t("warehouse.bulk.editAction", {count: selectedCount}), disabled: !(selectedCount)}),
       }),
   });
 }

@@ -28,7 +28,7 @@
     {{content:distilleryChoice}}{{content:fieldChoices}}
   </div>
   <div class="actions import-preview-actions">
-    <button type="button" class="btn primary" data-act="import-apply">{{t:imports.import.applySelectedFields}}</button>
+    {{content:importApplyButton}}
   </div>
 </div>
 <!-- /wcm-template -->
@@ -36,8 +36,8 @@
 <!-- wcm-template:importFromExtensionP -->
 <p>{{content:unsavedDialogNotice}}</p>
 <div class="actions">
-  <button class="btn" type="button" data-act="close-modal">{{t:imports.import.keepCurrentInput}}</button>
-  <button class="btn primary" type="button" data-act="import-continue">{{t:imports.import.discardPreviousDialog}}</button>
+  {{content:closeModalButton}}
+  {{content:importContinueButton}}
 </div>
 <!-- /wcm-template -->
 
@@ -46,7 +46,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:formField -->
-<label class="form-field">{{t:imports.images.attachExistingBottle}}<select id="import-existing-photo-bottle">{{content:bottles}}</select></label><button class="btn small" type="button" data-act="import-existing-photo">{{t:imports.images.copyToSelectedBottle}}</button>
+<label class="form-field">{{t:imports.images.attachExistingBottle}}<select id="import-existing-photo-bottle">{{content:bottles}}</select></label>{{content:importExistingPhotoButton}}
 <!-- /wcm-template -->
 
 <!-- wcm-template:importExistingPhoto -->
@@ -59,9 +59,9 @@
   <p>{{content:existingBottlingPrefix}} <strong>{{text:name}}</strong> {{t:imports.import.existingBottlingSuffix}}</p>
   <p class="hint">{{t:imports.import.existingBottlingOptions}}</p>{{content:importExistingPhoto}}
   <div class="actions">
-    <button class="btn primary" data-act="import-existing-bottle">{{t:imports.bottles.addAnother}}</button>
-    <button class="btn" data-act="import-existing-edit">{{t:imports.import.reviewMasterData}}</button>
-    <button class="btn" data-act="close-modal">{{t:common.actions.cancel}}</button>
+    {{content:importExistingBottleButton}}
+    {{content:importExistingEditButton}}
+    {{content:closeModalButton}}
   </div>
 </div>
 <!-- /wcm-template -->

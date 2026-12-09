@@ -1,7 +1,7 @@
 import {insuranceInventory, insuranceEvidencePaths} from '../../domain/insurance.js';
 import {currentLanguage, t} from '../../i18n/index.js';
 import {httpResponseError} from '../../api.js';
-import {TextPdf, wrapReportText} from './pdf.js';
+import {TextPdf, wrapReportText, renderGlyph} from './pdf.js';
 import {resourceUrl} from '../../ui/resource-url.js';
 
 /**
@@ -48,44 +48,6 @@ function amount(value, currency) {
  */
 function photoImage(canvas) {
   return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(Error(t('insurance.exportFailed'))), 'image/jpeg', 0.92));
-}
-
-/**
- * Renders a missing Base-14 grapheme as a reusable monochrome glyph mask.
- * The PDF maps that glyph back to the original Unicode sequence for text extraction.
- * @param {string} character Unicode grapheme.
- * @param {boolean} bold Font weight.
- * @param {boolean=} serif Use the corresponding serif font for fallback glyphs.
- * @param {boolean=} italic Use the italic serif brand face.
- * @return {{width: number, height: number, left: number, bottom: number, advance: number, units: number, mask: Uint8Array}} Glyph metrics and packed one-bit mask.
- */
-function renderGlyph(character, bold, serif = false, italic = false) {
-  const units = 96;
-  const font = `${italic ? 'italic ' : ''}${bold ? 'bold ' : ''}${units}px ${serif ? 'Times New Roman, serif' : 'Arial, sans-serif'}`;
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d', {willReadFrequently: true});
-  if (!ctx) throw Error(t('insurance.exportFailed'));
-  ctx.font = font;
-  const metrics = ctx.measureText(character);
-  const left = Math.floor(-metrics.actualBoundingBoxLeft) - 2;
-  const bottom = Math.floor(-metrics.actualBoundingBoxDescent) - 2;
-  const top = Math.ceil(metrics.actualBoundingBoxAscent) + 2;
-  const width = Math.max(1, Math.ceil(metrics.actualBoundingBoxRight) - left + 2);
-  const height = Math.max(1, top - bottom);
-  canvas.width = width; canvas.height = height;
-  ctx.font = font;
-  ctx.fillStyle = '#000';
-  ctx.fillText(character, -left, top);
-  const data = ctx.getImageData(0, 0, width, height).data;
-  const stride = Math.ceil(width / 8);
-  const mask = new Uint8Array(stride * height);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      if (data[(y * width + x) * 4 + 3] >= 128) mask[y * stride + (x >> 3)] |= 128 >> (x % 8);
-    }
-  }
-  canvas.width = 1; canvas.height = 1;
-  return {width, height, left, bottom, advance: metrics.width, units, mask};
 }
 
 // Print equivalents of the light :root tokens in public/styles/tokens.css.
@@ -279,7 +241,7 @@ class Report {
    * @param {boolean=} italic Use the italic serif brand face.
    */
   text(text, x, y, size, bold = false, color = PRINT.ink, serif = false, italic = false) {
-    this.pdf.text(text, x, y, size, bold, value => this.measure(value, size, bold, serif, italic), (character, weight) => renderGlyph(character, weight, serif, italic), serif, color, italic);
+    this.pdf.text(text, x, y, size, bold, value => this.measure(value, size, bold, serif, italic), (character, weight) => renderGlyph(character, weight, serif, italic, t('insurance.exportFailed')), serif, color, italic);
   }
 
   /**

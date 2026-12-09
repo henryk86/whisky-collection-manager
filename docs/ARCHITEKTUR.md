@@ -42,6 +42,7 @@ Node.js-Server, native Browser-ES-Module, JSON-Persistenz; kein Frontend-Framewo
 | `recovery.js` | ZIP-Upload, Entsperren, Vorschau, Download und Wiederherstellung |
 
 - Fachrouten: Pfad, Methode, Metadaten, Serviceaufruf (`contract.js`); keine direkten Store-Zugriffe oder Schreibvorgänge.
+- `server/http/compression.js`: zentrale Aushandlung und asynchrone Streaming-Komprimierung (Brotli-Qualität 3, gzip-Level 4); explizite Route-Opt-ins, unveränderte Fach-ETags, `Vary` und getrennte Build-Validatoren. Kein Kompressionscache und kein vollständiges Einlesen statischer Dateien.
 - Dispatcher: JSON-Parsing, direkte Weitergabe binärer Uploads, ETags/State-Deltas, JSON-/Inline-/Download-Antworten; liest Store-Revisionen.
 - Services und tiefere Schichten: Fachvalidierung, administrative Berechtigungen, Persistenz. Keine Routen-Imports.
 
@@ -87,6 +88,7 @@ Zentrale Modal-Verwaltung: Stack, Fokus, Escape, Hintergrund-Scrollposition. Lag
 | `server/services/quick-capture.js` | Kontozuordnung, Rolle, Geräte-Token, Ablauf bei jedem Zugriff |
 
 - Status-/Warteschlangenabfrage und Fristen: [API](API.md#geräteübergreifende-schnellerfassung). Routen-, Kopplungs- und Anmeldewechsel invalidieren ausstehende Antworten. Lokale ausstehende Fotos an Flaschen-ID binden; Original-Upload getrennt von optionaler Bearbeitung.
+- Besitzerkontingente: vier Sitzungen je Konto, 32 für den gemeinsamen Gastbestand; keine globale Konkurrenz zwischen Konten. Verwaltungs-IDs sind von Geräteberechtigungen getrennt; Altsitzungen ohne ID bleiben ohne Datenmigration verwaltbar. Kontenlöschungen werden beim nächsten Zugriff auf den Sitzungsspeicher abgeglichen. Der gemeinsame Dialog verwendet kontobasierte Berechtigungen (Admin kontenübergreifend), keine Geräte-Token als Ersatz für die Anmeldung.
 - Servercache: Sitzungsdaten nach Dateisystemidentität (Gerät, Inode, Größe, Änderungszeiten), isolierte Kopien für Schreibvorgänge; gefilterte Warteschlange nach Sitzung und Sammlungsrevision. Neue Revision/Datei erzwingt erneute Referenzprüfung. Aktive Smartphone-Flasche aktuell aus Sammlung/Lager projizieren.
 - Erreichbarkeit im Prozessspeicher je Geräte-Token; keine dauerhafte Verbindung durch Restore-Gate. [Bedienung](SCHNELLERFASSUNG.md).
 
@@ -146,6 +148,8 @@ Sicherheitsgrenzen: [Anmeldung](ANMELDUNG.md), [Docker/Backup](DOCKER_BACKUP.md)
 
 Der Navigationscontroller (`public/js/navigation/controller.js`) unterscheidet den bewussten Einstieg in die Sammlung über Logo oder Menü (erste Paginierungsseite, Scrollposition oben) von der Rückkehr aus Abfüllungsdetails (zuletzt gewählte Paginierungsseite). Filter, Sortierung, Darstellungsmodus und gespeicherte Ansicht werden dabei nicht zurückgesetzt. Browser-Zurück/-Vorwärts und Direktaufrufe mit Suchparametern übernehmen den Sammlungsmodus und die Seitennummer aus der URL. Ein neuer Einstieg ohne Suchparameter verwendet den persönlichen, lokal gespeicherten Sammlungsmodus. Die abfüllungsbezogene Verkostungsübersicht führt über ihren Rücklink zur allgemeinen Verkostungsübersicht.
 
+Die Sammlungsfilter verwenden fünf Bereiche: Allgemein, Fass & Reifung, Bestand & Kauf, Geschmacksprofil und Tags. Fassgruppen werden mit derselben Freitextklassifikation wie in der Tasting-Planung abgeleitet. Mehrfachauswahlen innerhalb eines Feldes sind ODER-verknüpft; unterschiedliche Kriterien gelten gemeinsam. Bestandskriterien müssen dieselbe physische Flasche treffen. Fassnummer und Lagerort sind nur optionale Tabellenspalten, keine Filter. Die ursprüngliche Fassangabe bleibt unverändert. Erweiterte Kriterien werden optional in `filters.overviewFilters` gespeichert; ältere Ansichten bleiben lesbar. Lagerdaten werden für die Lagerortdarstellung bei Bedarf geladen.
+
 Persönliche Darstellungspräferenzen (Sammlungsmodus, Kachel-/Tabellenansicht, Tabellenspalten) sind von den serverseitig gespeicherten Ansichten getrennt. Das Laden und temporäre Anpassen einer gespeicherten Ansicht verändert die persönlichen Präferenzen nicht. „Standard“ setzt Filter, Sortierung und Seitennummer zurück und stellt die persönlichen Darstellungspräferenzen wieder her. Namensdialoge und aktive Auswahlzustände werden erst nach bestätigter Persistenz geändert. Ein unklarer Schreibausgang wird durch erneutes Lesen der gespeicherten Ansichten geprüft, bevor derselbe Entwurf erneut übermittelt wird.
 
 | Modul | Vertrag |
@@ -154,7 +158,9 @@ Persönliche Darstellungspräferenzen (Sammlungsmodus, Kachel-/Tabellenansicht, 
 | `js/navigation/route-loader.js` | Seitenwechsel: bisherige Ansicht inert bis synchrone Montage des vorbereiteten Ziels |
 | `js/resources/manager.js` | Vollständige Ressourcen/Projektionen mit getrennten Publikationsrevisionen; gleiche GETs zusammenführen |
 | `js/resources/definitions.js` | Routen-Datenanforderungen |
-| `js/events/action-loader.js` | Abhängigkeiten anhand der Handlergruppen |
+| `js/events/action-loader.js` | Explizite Aktionsgruppen; Implementierung und Ressourcen erst bei Benutzung laden |
+
+Die Mehrfachauswahl wird erst mit der Sammlungsansicht geladen. Die Aktionsmodule für Backup, Analyse, Import, Lager, Verkostungen und Fotoeditor werden erst bei einer zugeordneten Aktion geladen und wiederverwendet. Die exakte Registrierung wird mit den tatsächlich geladenen Handlern abgeglichen; nach asynchroner Vorbereitung prüft der Dispatcher weiterhin Route, Sitzung und Modal vor dem Ausführen der Aktion.
 
 Mutationen/Sitzungswechsel brechen Cache-GETs ab; verspätete Antworten auch bei unwirksamem Abbruch verwerfen. Sitzungswechsel verwerfen private Snapshots und ausstehende Deltas. Anmeldung/Passwortansicht suspendiert Ressourcen-/Render-Lebenszyklus bis expliziter Rückkehr, auch ohne Tokenwechsel. Routen-/Sitzungswechsel verhindern verspätete Publikation. Abfüllungsdirektaufruf: eigene Detailressource, separate Lagerorte; fehlgeschlagene Lagerabfrage ist keine fehlende Zuordnung.
 

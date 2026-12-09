@@ -37,10 +37,14 @@ Temporäre Laptop-/Smartphone-Sitzung desselben Kontos (alternativ Gast ohne Log
 | PATCH | `/api/quick-capture/receiver` | Smartphone aktualisiert seinen optionalen Gerätenamen und die erkannte Geräte-/Browserfamilie |
 | DELETE | `/api/quick-capture/receiver` | Smartphone oder Laptop widerruft den Smartphone-Token; Laptop-Sitzung, Kopplungscode und Warteschlange bleiben erhalten |
 | DELETE | `/api/quick-capture` | Laptop beendet die Sitzung; keine Sammlungseinträge oder Fotos werden gelöscht |
+| GET | `/api/quick-capture/sessions` | Liste sichtbarer Sitzungen mit `{id, owner, current, paired, device, producerOnline, expires, pending, completed}`; optionaler Geräte-Token markiert die aktuelle Sitzung |
+| DELETE | `/api/quick-capture/sessions/:id` | Beendet eine sichtbare Sitzung auch ohne Geräte-Token; `{closed: true}` |
 
 `role` ist `producer` (Laptop) oder `receiver` (Smartphone). Vor der Kopplung ist `device` gleich `null`. Die vollständige Antwort enthält am Gerät zusätzlich `browser`, `lastSeen` (Unix-Zeit in Millisekunden oder `null`) und `ageSeconds` (Sekunden oder `null`). `items` enthält `{bottlingId, bottleId, name, inventoryNumber}`; `active` ist beim Laptop oder bei leerer Warteschlange `null`, beim Smartphone ansonsten `{name, subtitle, bottle, settings, storage}`. `storage` ist der Lagerort als Text oder `null`. Die Laptop-Anzeige am Smartphone verwendet die feste Bezeichnung „Laptop“; der individuell vergebene Gerätename bezeichnet das Smartphone.
 
 Unbekannte, abgelaufene, widerrufene oder kontofremde Kopplungsdaten sowie unzulässige Geräte-Rollen liefern 404. Die normale HTTP-Zugriffskontrolle bei aktiver Loginpflicht (401/403) bleibt vorgeschaltet. `start` erzeugt eine Laptop-Berechtigung; `items` und das Beenden der gesamten Sitzung benötigen diese Berechtigung, `complete` und die Namensänderung Smartphone-Operationen; beide Rollen dürfen das Smartphone trennen.
+
+Die Verwaltungsendpunkte sind kontobasiert: normale Konten sehen und beenden nur eigene Sitzungen, angemeldete Administratoren alle Sitzungen, nicht angemeldete Gäste nur den gemeinsamen Gastbestand (sofern keine Loginpflicht besteht). Passwortwechselpflicht bleibt wirksam. `id` ist ein nicht geheimer Verwaltungs-Identifier, kein Kopplungscode oder Geräte-Token. `owner` enthält den Kontonamen oder `null` für Gast; `device` beschreibt das Smartphone oder ist `null`, `expires` ist Unix-Zeit in Millisekunden. `current` markiert bei gültigem `X-WCM-Capture` die Sitzung des anfragenden Geräts. Unbekannte oder nicht sichtbare IDs liefern 404. Beendigung widerruft beide Geräteberechtigungen und entfernt nur die Warteschlange. Im Gastbetrieb kann auch ein anderer Gast die gemeinsame Sitzung verwalten.
 
 **Lebenszyklus und Polling**
 
@@ -51,8 +55,8 @@ Unbekannte, abgelaufene, widerrufene oder kontofremde Kopplungsdaten sowie unzul
 | Timeout | 5 s; Gegenüber nicht erreichbar anzeigen, nächster Zyklus wiederholt; 404 entfernt Header-Anzeige |
 | Login | Beide GETs autorisierte Heartbeats, keine Verlängerung der Inaktivitätsfrist |
 | Erreichbarkeit | Prozessspeicher, 15 s seit letzter Abfrage des Gegenübers |
-| Sitzungsgrenzen | 7 Tage ab Erstellung; max. 32 Sitzungen, 512 Flaschen je Sitzung |
-| Persistenz | `.wcm-quick-capture.json` direkt unter `WHISKY_DATA_DIR`, atomar, außerhalb Sammlungsbackup; Zugangsdaten SHA-256-Hashes; Name und Geräte-/Browserfamilie bleiben bei Neustart erhalten |
+| Sitzungsgrenzen | 7 Tage ab Erstellung; max. 4 Sitzungen je Konto, 32 gemeinsame Gast-Sitzungen, 512 Flaschen je Sitzung; bestehende Sitzungen oberhalb des Kontingents bleiben gültig |
+| Persistenz | `.wcm-quick-capture.json` direkt unter `WHISKY_DATA_DIR`, atomar, außerhalb Sammlungsbackup; Zugangsdaten SHA-256-Hashes; Name und Geräte-/Browserfamilie bleiben bei Neustart erhalten; gelöschte Besitzer werden beim nächsten Speicherzugriff bereinigt |
 | Cache | Sitzungsmetadaten/gefilterte Warteschlange; Dateiersetzung, Ablauf, Sitzungsänderung und Sammlungsrevision vor Wiederverwendung prüfen |
 
 Keine dauerhaft gehaltene Restore-Sperre. Gelöschte Flaschen entfallen; Foto-/Lagerendpunkte unverändert. Originale vor optionaler Browser-Bildbearbeitung speichern; Bearbeitung benötigt geöffneten Browser. Lokal ausgewählte, unbestätigte Fotos nicht persistent. [Bedienung](SCHNELLERFASSUNG.md).
@@ -119,8 +123,13 @@ Einzelne und gemeinsame Lagerzuordnungen akzeptieren `expectedAssignments` als O
 | POST | `/api/distilleries` | Neue Destillerie, Status 201 |
 | PATCH | `/api/distilleries/:id` | Destillerie-Stammdaten (Name, Status, Herkunft, Koordinaten) aktualisieren |
 | GET | `/api/export/csv` | Sammlungslistenexport (UTF-8-CSV mit BOM und Semikolon) |
-| GET | `/api/export/xlsx` | Dieselbe Sammlungslistenprojektion als Excel-Arbeitsmappe |
+| GET | `/api/export/xlsx` | Dieselbe Sammlungslistenprojektion als Excel-Arbeitsmappe; zu lange Textzellen werden markiert gekürzt |
 | GET | `/api/export/zip` | AES-256-verschlüsseltes ZIP mit Sammlung, Lager, Fotos und Dokumenten; Admin-Token erforderlich |
+| POST | `/api/export/zip/jobs` | Manuelle ZIP-Erstellung im Hintergrund starten (202) |
+| GET | `/api/export/zip/jobs/:id` | Status und Fortschritt der ZIP-Erstellung abfragen |
+| POST | `/api/export/zip/jobs/:id/ticket` | Download-Ticket für das geprüfte Archiv ausstellen |
+| GET | `/api/export/zip/jobs/:id/download` | Geprüftes Archiv mit Backup-Administrator-Schlüssel herunterladen |
+| GET | `/api/export/zip/jobs/:id/download/:ticket` | Nativer Browserdownload und zeitlich begrenzte Range-Wiederaufnahme |
 
 ### Versicherungsnachweispaket (ZIP64)
 
@@ -212,6 +221,12 @@ stehen die verfügbaren Angaben **Alter, Fasstyp, Alkoholgehalt** unter dem
 Abfüllungsnamen. Unbekannte Angaben werden ausgelassen. „Profil zurücksetzen“
 speichert `flavorProfile: null`, wiederherstellbar über Rückgängig.
 
+## HTTP-Antwortkomprimierung
+
+Statische Textressourcen (HTML, CSS, JS, JSON, SVG) und ausgewählte lesende Fach-GETs für Sammlung, Lager, Karte, Destillerien, Verkostungen und CSV werden ab 1.024 unkomprimierten Byte über `Accept-Encoding` mit Brotli (`br`) oder gzip ausgeliefert. Die Gewichtung (`q`) und explizite Ausschlüsse werden berücksichtigt; ohne unterstützte Kompression bleibt die bisherige unkomprimierte Antwort verfügbar. `Vary: Accept-Encoding` trennt Cachevarianten; bestehende schwache Sammlungs- und Lagervalidatoren sowie Revisionsheader bleiben unverändert. Komprimierte Build-Assets erhalten kodierungsspezifische schwache ETags, unkomprimierte Build-Assets behalten ihren starken ETag. HTTP 304 hat weiterhin keinen Body; die Revision und `Vary` bleiben erhalten.
+
+Bei komprimierten Antworten beschreibt `Content-Encoding` die Kodierung; eine unkomprimierte `Content-Length` wird nicht mitgesendet. CSV-Dateiname und dekodierter Inhalt bleiben unverändert. Authentifizierung, Kopplung, Backup-/Ticket-Endpunkte, Schreibantworten, Fehler, Fotos, PDF, XLSX, ZIP und Range-Anfragen bleiben unkomprimiert. Reverse-Proxys sollen die Aushandlung an WCM weitergeben und nicht zusätzlich komprimieren.
+
 ## Tasting-Flights
 
 Tasting-Flights sind optionale, nur für die Verkostungsorganisation verwendete
@@ -275,9 +290,26 @@ Die JSON-Datei benutzt `format: "wcm-room-transfer"` und `formatVersion: 1`; die
 
 ## Einheitliche ZIP-Backups
 
-Bei aktiver Loginpflicht setzen sämtliche administrativen Backup-Routen und der manuelle ZIP-Export eine gültige App-Administrator-Sitzung ohne ausstehenden Passwortwechsel und den Backup-Administrator-Schlüssel voraus. Die Rolle `user` erhält HTTP 403, auch mit gültigem Schlüssel. Ohne Loginpflicht bleibt der bisherige Schlüsselzugriff erhalten. Interne Worker-Routen verwenden weiterhin nur ihre separate Token-Prüfung.
+Bei aktiver Loginpflicht setzen die administrativen Backup-Routen und der manuelle ZIP-Export eine gültige App-Administrator-Sitzung ohne ausstehenden Passwortwechsel und den Backup-Administrator-Schlüssel voraus. Die Rolle `user` erhält HTTP 403, auch mit gültigem Schlüssel. Ohne Loginpflicht bleibt der bisherige Schlüsselzugriff erhalten. Ausnahme ist der native Download mit zuvor autorisiertem Ticket (siehe unten). Interne Worker-Routen verwenden weiterhin nur ihre separate Token-Prüfung.
 
 `GET /api/export/zip` erzeugt ein AES-256-geschütztes ZIP und benötigt kein Backup-Profil, aber den Header `X-Backup-Admin-Token` mit dem Schlüssel aus `${WCM_DATA_DIR}/secrets/backup-admin-token`. Zuvor muss über `POST /api/backups/password` das gemeinsame Backup-Passwort konfiguriert werden. Das Passwort wird nie in einer API-Antwort ausgegeben. Die Passwort-Payload enthält `password`, `confirm` und bei einer Änderung `previous`. Alte Archive werden bei der Rotation nicht umgeschlüsselt.
+
+### Manueller Backup-Job und nativer Download
+
+| Methode und Pfad | Antwort / Berechtigung |
+| --- | --- |
+| `POST /api/export/zip/jobs` | 202 mit `{id, state}`; startet die Hintergrund-Erstellung bzw. liefert eine wiederverwendbare geprüfte Momentaufnahme nach einem abgebrochenen oder nicht begonnenen Download. |
+| `GET /api/export/zip/jobs/:id` | 200 mit `{id, state}` und optional `progress: {phase, processed, total}` während der Vorbereitung bzw. `interrupted: true` nach Unterbrechung; Zustände `preparing`, `ready`, `downloading`, `complete`; Fehler bei fehlgeschlagener Vorbereitung. |
+| `POST /api/export/zip/jobs/:id/ticket` | 200 mit `{ticket, name}` für ein Archiv im Zustand `ready`; ersetzt ein früher ausgestelltes Ticket. |
+| `GET /api/export/zip/jobs/:id/download` | 200 (bzw. 206 bei gültigem Range-Header); direkter autorisierter Download. Nach vollständigem Transfer wird das Archiv entfernt. |
+| `GET /api/export/zip/jobs/:id/download/:ticket` | 200 bzw. 206; verwendet das Ticket statt des Backup-Administrator-Schlüssels. |
+
+Die ersten vier Endpunkte benötigen `X-Backup-Admin-Token` und bei Loginpflicht zusätzlich eine gültige Administratorsitzung. Der native Download benötigt bei Loginpflicht weiterhin eine gültige Administratorsitzung **des ausstellenden Kontos**. Ohne Loginpflicht ist das Ticket allein ausreichend. Bei einem Wechsel des Loginmodus passt ein zuvor im anderen Modus ausgestelltes Ticket nicht mehr zur aktuellen Berechtigung.
+
+Tickets gelten 60 Sekunden bis zur ersten Verwendung. Nach Ende oder erster Unterbrechung dieser Übertragung beginnt ein festes Wiederaufnahmefenster von 15 Minuten. Danach sind weitere Range-Abrufe nicht mehr zulässig. Weitere Abrufe innerhalb dieses Fensters verschieben dessen Ende nicht; eine bereits laufende Übertragung wird dadurch nicht abgebrochen. Nach Einlösung sind ausschließlich Bytebereiche mit positivem Startoffset zulässig (`Range: bytes=N-` bzw. `bytes=N-M` mit N > 0). Ein neuer Vollabruf benötigt eine erneute Autorisierung. Der Server liefert bei abgelaufenem, unbekanntem, fremdem oder bereits für einen Vollabruf verwendetem Ticket 404; ungültige Bereiche oder ein unpassender `If-Range`-ETag ergeben 416. Ein bereits laufender Job bzw. eine noch nicht fertige Vorbereitung kann mit 409 abgewiesen werden.
+
+Der Ticketpfad enthält eine vertrauliche Zugangsberechtigung. Die mitgelieferte Nginx-Konfiguration protokolliert diese Pfade nicht im Access-Log. Bei eigenen Reverse-Proxys, Fehlerprotokollen und Tracing muss verhindert werden, dass vollständige Ticket-URLs gespeichert oder weitergegeben werden.
+
 
 | Methode | Pfad | Funktion |
 | --- | --- | --- |
@@ -299,7 +331,7 @@ Bei aktiver Loginpflicht setzen sämtliche administrativen Backup-Routen und der
 | GET | `/api/backups/import-zip/:id/download` | Vorbereitetes ZIP herunterladen (auch aus altem Restic) |
 | POST | `/api/backups/import-zip/:id/apply` | Nach `{ "acknowledge": true, "password": "..." }` geprüft wiederherstellen |
 
-Das AES-256-geschützte ZIP ist mit geeignetem ZIP-Entpacker und Passwort lesbar (Sammlung, `data/warehouse.json`, Bilder und Dokumente). Archivdateien und die Rückfallkopie werden nicht in der Sammlungs-JSON gespeichert. Sammlungslisten (CSV/XLSX) dienen der Auswertung; eine Wiederherstellung erfolgt ausschließlich über die Datensicherung. Neue Sicherungsprofile speichern ausschließlich ZIPs; alte Restic-Profile erzeugen keine neuen Restic-Backups mehr.
+Das AES-256-geschützte ZIP ist mit geeignetem ZIP-Entpacker und Passwort lesbar (Sammlung, `data/warehouse.json`, Bilder und Dokumente). Archivdateien und die Rückfallkopie werden nicht in der Sammlungs-JSON gespeichert. Sammlungslisten (CSV/XLSX) dienen der Auswertung; eine Wiederherstellung erfolgt ausschließlich über die Datensicherung. XLSX begrenzt Textzellen auf 32.767 UTF-16-Codeeinheiten einschließlich des Kürzungshinweises `… [gekürzt]`. CSV und gespeicherte Originaldaten bleiben vollständig erhalten. Neue Sicherungsprofile speichern ausschließlich ZIPs; alte Restic-Profile erzeugen keine neuen Restic-Backups mehr.
 
 Die Vorschau prüft die Sammlung, vorhandene Lager- und Benutzerdateien sowie referenzierte Medien (Bildformat, Dokumentgröße und SHA-256). Die Bestätigung bezieht sich auf das geprüfte ZIP; bei geändertem Archiv oder fehlendem Prüfnachweis ist erneutes Entsperren erforderlich (409). Während einer bestätigten Wiederherstellung werden bestehende Anfragen abgeschlossen und neue mit 503 abgewiesen. Ein persistentes Restore-Protokoll ermöglicht beim Neustart Rollback oder Abschluss des bereits bestätigten Dateiaustauschs. Ein dauerhaft bestätigter Restore liefert `applied: true` auch bei nachgelagerten Bereinigungsfehlern. `cleanupStatus` unterscheidet `complete` (Bereinigung abgeschlossen), `pending` (Commit-Journal noch vorhanden oder nicht überprüfbar) und `syncUnconfirmed` (Journal entfernt, abschließender Verzeichnis-Sync nicht bestätigt). Ein vorhandenes Journal sperrt weitere Anfragen bis zur Wiederherstellung beim Serverneustart. Bei `pending` oder `syncUnconfirmed` Speichermedium prüfen und Server neu starten, nicht erneut anwenden. Alte ZIPs ohne Lagerdatei ergeben ein leeres Lager; ohne Benutzerdatei bleiben die aktuellen Konten und Login-Einstellungen erhalten.
 

@@ -21,7 +21,7 @@ All data is stored locally in versioned JSON files. WCM is especially useful for
 
 ## Why WCM?
 
-- **Inventory management:** bottlings and individual bottles, inventory numbers, purchase data, search, filters and custom tags.
+- **Inventory management:** bottlings and individual bottles, inventory numbers, purchase data, search, combinable filters (including cask groups), configurable table columns and custom tags.
 - **Quick capture:** create bottles on a laptop and take photos of the correct physical bottle directly on the paired smartphone.
 - **Tasting notes:** independent and bottling-linked tastings, ratings, flavour profiles and notes.
 - **Tasting flights:** intelligent flight planning with multiple planning strategies and optimised tasting order.
@@ -38,7 +38,7 @@ All data is stored locally in versioned JSON files. WCM is especially useful for
 | Quick capture | QR pairing of laptop and smartphone, automatic bottle queue, inventory number and shelf suggestions, photo capture without label scanning and global device status |
 | Bottling characteristics | Edit and filter colouring, chill filtration, cask strength and single cask status, including unknown values; confirmed characteristics shown in collection and detail views |
 | Tastings | Independent or bottling-linked; ratings with comments, flavour profile plus nose/palate/finish notes |
-| Tasting flights | Multiple planning strategies, shared flight notes, availability filters and optimised tasting order |
+| Tasting flights | Multiple planning strategies, shared flight notes, availability filters and optimised tasting order, printable PDF tasting sheets (3–6 samples) with optional tasting note pages and QR links to the flight or existing individual tastings |
 | Storage | Rooms, furniture and shelves, bottle moves, bottle finder and 2D/3D room plans |
 | Photos and evidence | Bottle photo editing and ordering, optional local AI cutouts; documents per physical bottle with preview and download |
 | Insurance documentation | Evidence completeness per physical bottle, purchase evidence markers, PDF reports and ZIP package with originals |

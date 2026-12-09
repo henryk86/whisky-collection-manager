@@ -1,3 +1,28 @@
 <!-- wcm-template:confirmInModalP -->
 <p>{{text:message}}</p>{{content:destructiveFooter}}
 <!-- /wcm-template -->
+
+<!-- wcm-template:flightSheetOptions -->
+<div class="flight-sheet-options" data-flight-sheet-options>
+  <label class="form-field ds-checkbox-field"><input type="checkbox" checked disabled><span>{{t:tastingFlights.sheetGlass}}</span></label>
+  <label class="form-field ds-checkbox-field"><input type="checkbox" name="flight-sheet-notes" checked><span>{{t:tastingFlights.sheetIncludeNotes}}</span></label>
+  <fieldset class="flight-sheet-densities" data-flight-sheet-densities>
+    <legend>{{t:tastingFlights.sheetDensity}}</legend>
+    {{content:densities}}
+  </fieldset>
+  <label class="form-field ds-checkbox-field"><input type="checkbox" name="flight-sheet-qr" checked><span>{{t:tastingFlights.sheetIncludeQr}}</span></label>
+  <div class="flight-sheet-summary" aria-live="polite" aria-atomic="true">
+    <strong data-flight-sheet-summary>{{text:summary}}</strong>
+    <span data-flight-sheet-breakdown>{{text:breakdown}}</span>
+  </div>
+  {{content:footer}}
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:flightSheetDensity -->
+<label class="form-field ds-checkbox-field flight-sheet-density"><input
+    type="radio"
+    name="flight-sheet-density"
+    value="{{attr:value}}"
+    {{attrs:checked}}><span>{{text:label}}</span></label>
+<!-- /wcm-template -->

@@ -102,13 +102,9 @@
 }
 
 .warehouse-room-toolbar select {
-  min-height: 43px;
+  min-height: var(--ds-control-height);
   min-width: 170px;
   max-width: 100%;
-  color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--line);
-  padding: 7px;
 }
 
 .warehouse-subtitle {
@@ -672,8 +668,8 @@
 }
 
 .warehouse-bulk-pick:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .warehouse-bulk-visibility {
@@ -790,7 +786,6 @@
 
 .warehouse-bulk-panel--sidebar .warehouse-show-all {
   width: 100%;
-  min-height: 32px;
 }
 
 .warehouse-bulk-panel--sidebar .warehouse-bulk-list {
@@ -987,11 +982,21 @@
 }
 
 .warehouse-plan-tools .btn {
-  min-height: 42px;
-  height: 42px;
+  min-height: var(--ds-control-height);
+  height: var(--ds-control-height);
   padding: 5px 10px;
   font-size: 12px;
   line-height: 1.15;
+}
+
+.warehouse-plan-tools .ds-segmented-control {
+  min-height: var(--ds-control-height);
+}
+
+/* The shared segmented frame has 2 px padding and 1 px border per side.
+   The same inner row height applies when the camera switch wraps. */
+.warehouse-plan-tools .ds-segmented-control > button {
+  min-height: calc(var(--ds-control-height) - 6px);
 }
 
 .warehouse-plan-tools .warehouse-view-switch > button {
@@ -1018,24 +1023,12 @@
 }
 
 .warehouse-plan-tools .warehouse-plan-filter select {
-  border-radius: var(--ds-control-radius);
-  min-height: 42px;
-  height: 42px;
+  min-height: var(--ds-control-height);
+  height: var(--ds-control-height);
   min-width: 80px;
   width: auto;
   max-width: 220px;
   font-size: 12px;
-  padding: 4px 25px 4px 8px;
-  border-radius: 5px;
-}
-
-/* Each bulk action occupies the same height even when its caption wraps. */
-.warehouse-bulk-panel--sidebar .warehouse-bulk-actions .btn {
-  height: 48px;
-  min-height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 /* Wall selection: independent, keyboard-accessible toggles with a spatial
@@ -1092,8 +1085,8 @@
 }
 
 .warehouse-wall-toggle:has(input:focus-visible) {
-  outline: 2px solid var(--ds-color-choice-focus);
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .warehouse-wall-toggle input {
@@ -1382,8 +1375,6 @@
   min-width: 0;
   width: 100%;
   max-width: 100%;
-  color: var(--ink);
-  background: var(--paper);
 }
 
 .warehouse-assignment-selectors.is-disabled {
@@ -1532,8 +1523,8 @@
 }
 
 .warehouse-wall-scroll:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .warehouse-wall-surface {
@@ -1615,8 +1606,8 @@
 }
 
 .warehouse-wall-furniture-edit:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .warehouse-wall-furniture-edit svg {
@@ -1861,8 +1852,8 @@
 }
 
 .warehouse-wall-bottle .warehouse-bottle-symbol:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 3px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 /* A real shelf has a fixed-size bottle slot. Keep its selection border INSIDE
@@ -1893,7 +1884,7 @@
 }
 
 .warehouse-wall-bay .warehouse-bottle-symbol:focus-visible {
-  outline-offset: -3px;
+  outline-offset: var(--ds-focus-offset);
 }
 
 /* Room plans are geometry-only; compartment and bottle actions belong to the
@@ -2231,8 +2222,8 @@
 }
 
 .warehouse-wall-bay:focus-visible {
-  outline: 3px solid var(--gold);
-  outline-offset: -3px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .warehouse-wall-bay .warehouse-bottle-silhouettes {
@@ -2467,8 +2458,8 @@
 }
 
 .warehouse-unassigned-toggle:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .warehouse-unassigned-toggle-chevron {
@@ -2606,11 +2597,6 @@
 .warehouse-finder > input[type="search"] {
   width: min(100%, 560px);
   min-height: 44px;
-  padding: 10px 13px;
-  border: 1px solid var(--line);
-  background: var(--paper);
-  color: var(--ink);
-  border-radius: 5px;
 }
 
 .warehouse-finder-filter {
@@ -2662,8 +2648,8 @@
 }
 
 .warehouse-finder-filter-option input:focus-visible + span {
-  outline: 2px solid var(--ds-color-choice-focus);
-  outline-offset: 2px;
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
 }
 
 .warehouse-finder-summary {
@@ -2814,27 +2800,6 @@
 
 .warehouse-find-clear {
   margin-left: auto;
-  flex: 0 0 36px;
-  width: 36px;
-  height: 36px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  color: var(--ink);
-  background: transparent;
-  border: 0;
-  border-radius: 5px;
-  cursor: pointer;
-}
-
-.warehouse-find-clear:hover {
-  background: color-mix(in srgb, var(--gold) 22%, var(--paper));
-}
-
-.warehouse-find-clear:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
 }
 
 .warehouse-wall-bay.is-find-focus {

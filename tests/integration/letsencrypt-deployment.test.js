@@ -211,6 +211,8 @@ test('NGINX public TLS validates the internal HTTPS upstream', () => {
   const config = fs.readFileSync(path.join(root, 'deploy/nginx-letsencrypt.conf'), 'utf8');
   assert.match(config, /proxy_pass https:\/\/app:3543;/);
   assert.match(config, /proxy_ssl_verify on;/);
+  assert.ok(config.includes('~^/api/export/zip/jobs/[^/]+/download/ 0;'));
+  assert.ok(config.includes('access_log /dev/stdout combined if=$wcm_log_request;'));
   assert.match(config, /proxy_ssl_name localhost;/);
   assert.match(config, /ssl_certificate \/etc\/nginx\/wcm-letsencrypt\/current\/fullchain\.pem;/);
   assert.match(config, /proxy_ssl_trusted_certificate \/etc\/nginx\/wcm-certs\/server-cert\.pem;/);

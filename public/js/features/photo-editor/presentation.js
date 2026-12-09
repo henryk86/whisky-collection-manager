@@ -77,13 +77,13 @@ export function renderPhotoEditor(photo) {
     brushSize: t('photoEditor.brushSize'),
     defaultBrushSize: DEFAULT_MASK_BRUSH_SIZE,
     loading: t('photoEditor.loading'),
-    auto: t('photoEditor.auto'),
-    reset: t('photoEditor.reset'),
+    autoButton: actionButton({label: t('photoEditor.auto'), action: 'photo-editor-auto', disabled: true, attributes: {'data-photo-editor-ready': ''}}),
+    resetButton: actionButton({label: t('photoEditor.reset'), action: 'photo-editor-reset', disabled: true, attributes: {'data-photo-editor-ready': ''}}),
     closeModalButton: actionButton({
       label: t('common.actions.cancel'),
       action: 'close-modal',
     }),
-    save: t('common.actions.save'),
+    saveButton: actionButton({label: t('common.actions.save'), action: 'photo-editor-save', variant: 'primary', disabled: true, attributes: {'data-photo-editor-ready': ''}}),
   });
 }
 

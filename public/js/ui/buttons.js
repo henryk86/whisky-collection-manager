@@ -8,10 +8,11 @@ const renderTemplate = await loadTemplates('components/buttons.html');
  * structured render plans, not HTML strings; scalar labels render as text.
  * @typedef {Object} ButtonOptions
  * @property {string} [label] User-facing action label.
+ * @property {string} [href] Link destination for the shared action-link variant.
  * @property {import('./render-plan.js').RenderContent} [trustedContent] Optional replacement for the icon and label.
  * @property {string} [action] Delegated data-act identifier.
  * @property {'primary'|'secondary'|'destructive'|'text'|'icon'} [variant] Visual emphasis.
- * @property {'default'|'small'|'large'} [size] Button size.
+ * @property {'default'|'small'|'large'} [size] Button size; defaults to small for icon-only actions and default otherwise.
  * @property {'button'|'submit'|'reset'} [type] Native form behavior.
  * @property {import('./render-plan.js').RenderContent} [icon] Optional icon.
  * @property {boolean} [iconOnly] Hide visible label while retaining the accessible name.
@@ -35,13 +36,14 @@ const renderTemplate = await loadTemplates('components/buttons.html');
  */
 export function actionButton({
   label = '',
+  href,
   trustedContent = '',
   action = '',
   variant = 'secondary',
-  size = 'default',
   type = 'button',
   icon = '',
   iconOnly = false,
+  size = iconOnly || variant === 'icon' ? 'small' : 'default',
   wrapLabel = false,
   data = {},
   title = '',
@@ -80,10 +82,11 @@ export function actionButton({
   // Additional attributes are validated by the shared binding contract.
   return renderTemplate('actionButtonButton', {
     classes: classes,
-    type: type,
+    tag: href === undefined ? 'button' : 'a',
+    typeAttributes: href === undefined ? {type} : disabled || loading ? {} : {href},
     dataActAttributes: action ? {"data-act": action} : {},
     ariaLabelAttributes: ariaLabel || iconOnly ? {"aria-label": String(ariaLabel || label)} : {},
-    disabledAttributes: disabled || loading ? {"disabled": true} : {},
+    disabledAttributes: disabled || loading ? (href === undefined ? {disabled: true} : {'aria-disabled': 'true', tabindex: -1}) : {},
     ariaBusyAttributes: loading ? {"aria-busy": "true"} : {},
     dataAttributes: dataAttributes,
     titleAttributes: title ? {"title": String(title)} : {},
@@ -94,16 +97,38 @@ export function actionButton({
 }
 
 /**
+ * Renders a real anchor using the shared action appearance and safe URL binding.
+ * Downloads and navigation retain native link semantics.
+ * @param {ButtonOptions & {href: string}} options Action link configuration.
+ * @return {!import('./render-plan.js').RenderPlan} Styled anchor.
+ */
+export function actionLink(options) {
+  return actionButton(options);
+}
+
+/**
+ * Renders an accessible native file chooser using the standard control height.
+ * Photo and document actions share the same label/input structure; the caller
+ * supplies the existing delegated data attributes and file constraints.
+ * @param {{label: import('./render-plan.js').RenderContent, className: string, attributes: import('./render-plan.js').AttributeMap}} options Visible content and file input attributes.
+ * @return {!import('./render-plan.js').RenderPlan} Native upload control.
+ */
+export function fileAction({label, className, attributes}) {
+  return renderTemplate('fileAction', {classes: `ds-file-action ${className}`, label, attributes});
+}
+
+/**
  * Combines a primary action with an independently opened secondary-action disclosure.
  * The menu content consists of ordinary action buttons in the normal tab order.
  * @param {{id: string, label: string, primary: !ButtonOptions, menu: import('./render-plan.js').RenderContent}} options Unique menu ID, accessible disclosure label and actions.
  * @return {!import('./render-plan.js').RenderPlan} Shared split-button render plan.
  */
 export function splitActionButton({id, label, primary, menu}) {
+  const size = primary.size === undefined ? 'default' : primary.size;
   return renderTemplate('splitActionButton', {
-    primary: actionButton(primary),
+    primary: actionButton({...primary, size}),
     toggle: actionButton({
-      label, size: primary.size, icon: chevronDownIcon(), iconOnly: true, className: 'ds-split-toggle',
+      label, size, icon: chevronDownIcon(), iconOnly: true, className: 'ds-split-toggle',
       attributes: {'aria-expanded': 'false', 'aria-controls': id, 'data-split-toggle': ''},
     }),
     id, menu,

@@ -61,6 +61,7 @@ function portConfig(name, fallback) {
 }
 export const HTTPS_ENABLED = boolConfig('HTTPS_ENABLED', true);
 export const HTTP_ENABLED = boolConfig('HTTP_ENABLED', false);
+export const HTTP_COMPRESSION_ENABLED = boolConfig('HTTP_COMPRESSION_ENABLED', true);
 export const HTTPS_PORT = portConfig('HTTPS_PORT', 3543);
 export const HTTPS_CERT_FILE = path.resolve(process.env.HTTPS_CERT_FILE || 'certs/server-cert.pem');
 export const HTTPS_KEY_FILE = path.resolve(process.env.HTTPS_KEY_FILE || 'certs/server-key.pem');

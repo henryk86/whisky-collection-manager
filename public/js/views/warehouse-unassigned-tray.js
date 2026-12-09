@@ -1,3 +1,4 @@
+import {actionButton} from '../ui/buttons.js';
 import {composeMarkup} from '../ui/render-plan.js';
 /**
  * Global, searchable staging area for bottles not assigned to any physical
@@ -42,9 +43,9 @@ export function renderUnassignedTrayPage(warehouse, selectedIds = [],
     value: String(query ?? ''),
     placeholder: t('warehouse.wall.unassignedSearchPlaceholder'),
     ariaLabel: t('warehouse.wall.unassignedSearch'),
-    disabledAttributes: data.page === 1 ? {"disabled": true} : {},
     pageOf: t('home.pagination.pageOf', {page: data.page, total: data.pages}),
-    nextDisabled: data.page === data.pages ? {"disabled": true} : {},
+    warehouseUnassignedPrevButton: actionButton({size: 'small', action: 'warehouse-unassigned-prev', label: t('home.pagination.previous'), disabled: data.page === 1}),
+    warehouseUnassignedNextButton: actionButton({size: 'small', action: 'warehouse-unassigned-next', label: t('home.pagination.next'), disabled: data.page === data.pages}),
   });
 }
 
