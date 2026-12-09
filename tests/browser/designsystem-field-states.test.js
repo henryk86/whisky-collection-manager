@@ -114,6 +114,10 @@ test('browser: global field states across collection panels, editor, analysis, s
       await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
       if (width < 740) await page.locator('[data-section-switch="analytics"]').selectOption('timeline');
       else await page.locator('.section-nav-item[data-section="timeline"]').click();
+      // The desktop action is loaded asynchronously; main is already visible on the overview.
+      await page.locator('.section-nav-item.active[data-section="timeline"]').waitFor({state: 'attached'});
+      await page.locator('#analytics-start-date').waitFor({state: 'visible'});
+      await page.locator('#analytics-end-date').waitFor({state: 'visible'});
       await checkFields(page, page.locator('main'), `${theme}/${width} analysis`, 2);
       await openSettingsFromMenu(page);
       await openSettingsSection(page, 'distilleries');
