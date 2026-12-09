@@ -129,3 +129,18 @@
 <!-- wcm-template:notice -->
 <p class="hint" role="status">{{text:message}}</p>
 <!-- /wcm-template -->
+
+<!-- wcm-template:management -->
+<div class="quick-capture-management">
+  <p class="hint">{{t:quickCapture.managementHint}}</p>
+  {{content:sessions}}
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:managementSession -->
+<section data-reconcile-key="{{attr:id}}">
+  <h3>{{text:title}}</h3>
+  {{content:facts}}
+  {{content:actions}}
+</section>
+<!-- /wcm-template -->

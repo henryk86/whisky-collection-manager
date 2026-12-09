@@ -1,7 +1,25 @@
-import {startCapture, joinCapture, readCapture, readCaptureStatus, updateCaptureDevice, enqueueCapture, completeCapture, disconnectCapture, closeCapture} from '../services/quick-capture.js';
+import {startCapture, joinCapture, readCapture, readCaptureStatus, updateCaptureDevice, enqueueCapture, completeCapture, disconnectCapture, closeCapture, listCaptureSessions, removeCaptureSession} from '../services/quick-capture.js';
 
 /** @type {import('./contract.js').ApiRoute[]} */
 export const quickCaptureRoutes = [
+  {method: 'GET', path: /^\/api\/quick-capture\/sessions$/,
+    /**
+     * Lists sessions visible to the account or administrator.
+     * @param {string[]} _ Unused captures.
+     * @param {Record<string, unknown>|undefined} body Unused body.
+     * @param {import('node:http').IncomingMessage} request Incoming application request.
+     * @return {ReturnType<typeof listCaptureSessions>} Public session metadata.
+     */
+    run: (_, body, request) => listCaptureSessions(request)},
+  {method: 'DELETE', path: /^\/api\/quick-capture\/sessions\/([a-f0-9-]{32,36})$/,
+    /**
+     * Ends a session within the authorized management scope.
+     * @param {string[]} captures Public session identifier.
+     * @param {Record<string, unknown>|undefined} body Unused body.
+     * @param {import('node:http').IncomingMessage} request Incoming application request.
+     * @return {ReturnType<typeof removeCaptureSession>} Closure confirmation.
+     */
+    run: ([id], body, request) => removeCaptureSession(request, id)},
   {method: 'POST', path: /^\/api\/quick-capture\/start$/, status: 201,
     /**
      * Starts a private capture workflow.

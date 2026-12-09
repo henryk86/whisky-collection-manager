@@ -37,10 +37,14 @@ Temporäre Laptop-/Smartphone-Sitzung desselben Kontos (alternativ Gast ohne Log
 | PATCH | `/api/quick-capture/receiver` | Smartphone aktualisiert seinen optionalen Gerätenamen und die erkannte Geräte-/Browserfamilie |
 | DELETE | `/api/quick-capture/receiver` | Smartphone oder Laptop widerruft den Smartphone-Token; Laptop-Sitzung, Kopplungscode und Warteschlange bleiben erhalten |
 | DELETE | `/api/quick-capture` | Laptop beendet die Sitzung; keine Sammlungseinträge oder Fotos werden gelöscht |
+| GET | `/api/quick-capture/sessions` | Liste sichtbarer Sitzungen mit `{id, owner, current, paired, device, producerOnline, expires, pending, completed}`; optionaler Geräte-Token markiert die aktuelle Sitzung |
+| DELETE | `/api/quick-capture/sessions/:id` | Beendet eine sichtbare Sitzung auch ohne Geräte-Token; `{closed: true}` |
 
 `role` ist `producer` (Laptop) oder `receiver` (Smartphone). Vor der Kopplung ist `device` gleich `null`. Die vollständige Antwort enthält am Gerät zusätzlich `browser`, `lastSeen` (Unix-Zeit in Millisekunden oder `null`) und `ageSeconds` (Sekunden oder `null`). `items` enthält `{bottlingId, bottleId, name, inventoryNumber}`; `active` ist beim Laptop oder bei leerer Warteschlange `null`, beim Smartphone ansonsten `{name, subtitle, bottle, settings, storage}`. `storage` ist der Lagerort als Text oder `null`. Die Laptop-Anzeige am Smartphone verwendet die feste Bezeichnung „Laptop“; der individuell vergebene Gerätename bezeichnet das Smartphone.
 
 Unbekannte, abgelaufene, widerrufene oder kontofremde Kopplungsdaten sowie unzulässige Geräte-Rollen liefern 404. Die normale HTTP-Zugriffskontrolle bei aktiver Loginpflicht (401/403) bleibt vorgeschaltet. `start` erzeugt eine Laptop-Berechtigung; `items` und das Beenden der gesamten Sitzung benötigen diese Berechtigung, `complete` und die Namensänderung Smartphone-Operationen; beide Rollen dürfen das Smartphone trennen.
+
+Die Verwaltungsendpunkte sind kontobasiert: normale Konten sehen und beenden nur eigene Sitzungen, angemeldete Administratoren alle Sitzungen, nicht angemeldete Gäste nur den gemeinsamen Gastbestand (sofern keine Loginpflicht besteht). Passwortwechselpflicht bleibt wirksam. `id` ist ein nicht geheimer Verwaltungs-Identifier, kein Kopplungscode oder Geräte-Token. `owner` enthält den Kontonamen oder `null` für Gast; `device` beschreibt das Smartphone oder ist `null`, `expires` ist Unix-Zeit in Millisekunden. `current` markiert bei gültigem `X-WCM-Capture` die Sitzung des anfragenden Geräts. Unbekannte oder nicht sichtbare IDs liefern 404. Beendigung widerruft beide Geräteberechtigungen und entfernt nur die Warteschlange. Im Gastbetrieb kann auch ein anderer Gast die gemeinsame Sitzung verwalten.
 
 **Lebenszyklus und Polling**
 
@@ -51,8 +55,8 @@ Unbekannte, abgelaufene, widerrufene oder kontofremde Kopplungsdaten sowie unzul
 | Timeout | 5 s; Gegenüber nicht erreichbar anzeigen, nächster Zyklus wiederholt; 404 entfernt Header-Anzeige |
 | Login | Beide GETs autorisierte Heartbeats, keine Verlängerung der Inaktivitätsfrist |
 | Erreichbarkeit | Prozessspeicher, 15 s seit letzter Abfrage des Gegenübers |
-| Sitzungsgrenzen | 7 Tage ab Erstellung; max. 32 Sitzungen, 512 Flaschen je Sitzung |
-| Persistenz | `.wcm-quick-capture.json` direkt unter `WHISKY_DATA_DIR`, atomar, außerhalb Sammlungsbackup; Zugangsdaten SHA-256-Hashes; Name und Geräte-/Browserfamilie bleiben bei Neustart erhalten |
+| Sitzungsgrenzen | 7 Tage ab Erstellung; max. 4 Sitzungen je Konto, 32 gemeinsame Gast-Sitzungen, 512 Flaschen je Sitzung; bestehende Sitzungen oberhalb des Kontingents bleiben gültig |
+| Persistenz | `.wcm-quick-capture.json` direkt unter `WHISKY_DATA_DIR`, atomar, außerhalb Sammlungsbackup; Zugangsdaten SHA-256-Hashes; Name und Geräte-/Browserfamilie bleiben bei Neustart erhalten; gelöschte Besitzer werden beim nächsten Speicherzugriff bereinigt |
 | Cache | Sitzungsmetadaten/gefilterte Warteschlange; Dateiersetzung, Ablauf, Sitzungsänderung und Sammlungsrevision vor Wiederverwendung prüfen |
 
 Keine dauerhaft gehaltene Restore-Sperre. Gelöschte Flaschen entfallen; Foto-/Lagerendpunkte unverändert. Originale vor optionaler Browser-Bildbearbeitung speichern; Bearbeitung benötigt geöffneten Browser. Lokal ausgewählte, unbestätigte Fotos nicht persistent. [Bedienung](SCHNELLERFASSUNG.md).

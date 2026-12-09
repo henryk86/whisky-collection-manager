@@ -272,6 +272,7 @@ console.log('B-5: No application-source-text unit/integration/component assertio
 // Repository-wide Google JavaScript formatting and public API JSDoc contracts.
 // Both are checked in CI via npm run check; no automatic formatting in CI.
 for (const script of [
+  'check-vendor-qrcode.js',
   'check-html-templates.js',
   'check-standard-buttons.js',
   'format-html-templates.js',

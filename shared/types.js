@@ -170,6 +170,7 @@
  * @typedef {{bottleId: string, bottlingId: string, name: string, inventoryNumber: string}} CaptureItem
  * @typedef {{name: string, type: string, browser: string}} CaptureDevice
  * @typedef {{name: string, subtitle: string, bottle: Bottle, settings: {photoAutomation?: {cutout?: boolean, adjustments?: boolean}, photoMaxSide?: number|null, photoDisplayMaxSide?: number}, storage: string|null}} CaptureActive
+ * @typedef {{id: string, owner: string|null, current: boolean, paired: boolean, device: (CaptureDevice & {lastSeen: number|null, ageSeconds: number|null, online: boolean})|null, producerOnline: boolean, expires: number, pending: number, completed: number}} CaptureManagementSession
  * @typedef {{role: 'producer'|'receiver', paired: boolean, device: (CaptureDevice & {lastSeen: number|null, ageSeconds: number|null, online: boolean})|null, completed: number, items: CaptureItem[], active: CaptureActive|null}} CaptureSnapshot
  */
 export {};

@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "package": "qrcode-terminal",
+  "version": "0.12.0",
+  "repository": "https://github.com/gtanner/qrcode-terminal",
+  "sourceArchive": "https://registry.npmjs.org/qrcode-terminal/-/qrcode-terminal-0.12.0.tgz",
+  "licenses": {
+    "distribution": "Apache-2.0",
+    "encoder": "MIT"
+  },
+  "hashAlgorithm": "sha256",
+  "textNormalization": "LF",
+  "upstreamFiles": {
+    "vendor/QRCode/QR8bitByte.js": "a67f0b2239db81b1fc1dfd8e169a879d7075dd79d0ae00dc155e9c3bac595891",
+    "vendor/QRCode/QRBitBuffer.js": "0b5de11b341f5dd92caf3e3a26469f86fa3eb9b3795db6a489e4d53d91ecb67d",
+    "vendor/QRCode/QRErrorCorrectLevel.js": "d11a145632cea07057084190e86243b3054f30fc77256dc5ea0dc0e0cae54608",
+    "vendor/QRCode/QRMaskPattern.js": "b1f5a99876a31fccbfba89b973e11a4eb295f47b4b00e923814215309c0a725e",
+    "vendor/QRCode/QRMath.js": "481fe65cd1a049a3cdd659ff20c45eb4e0cb2db285fa63a42478727e1b051667",
+    "vendor/QRCode/QRMode.js": "6b8ec04257a2d23b01e8189815292dca3651b38ea0a8f9c975b3c1d18dfb1b01",
+    "vendor/QRCode/QRPolynomial.js": "76eb786a451ceee003cb4279b7bc559e8a77321dad19ce11825a4d98d470b422",
+    "vendor/QRCode/QRRSBlock.js": "78281d6a39b575a1078f1f70e7311e4a3c8b67e15e5468c25521b64d6ff6b931",
+    "vendor/QRCode/QRUtil.js": "4191ce852ba66124c4f1fc3bb1a507f667193c0466731339d8c1e66a19aa6bc5",
+    "vendor/QRCode/index.js": "7377be90fc61a40268acf7f30d5bd89c2fca99c57ef5391623de8c151b8da7df",
+    "LICENSE": "b3c7a2fadb2515b8106eae58439a4b9c0581a4eaa88d6a265701f8d4dd7dadb8",
+    "package.json": "25c89a03126b144a0080c0200a25037d0f2fb0a49177506776cfb492210955cd"
+  },
+  "localFiles": {
+    "LICENSE-APACHE.txt": "9f076c1c24b31a20ca52ef5073a8c4d2e6cb1d2d880f8adede60cb67e443e795",
+    "LICENSE-MIT.txt": "3a850fa5f08101db6f40676c2786e10bd2cd5fff7b12ffdf1e0c434d4e49d90c",
+    "encoder.d.mts": "e01168a9b18ee4ef1b0e4b49ac6c3b4171a4517d730cf26eb215bf7fbdbe1d48",
+    "encoder.mjs": "8631cfda0efa8a806c8907b30ad101294a7e678c9362ddc490960e7cd2066721"
+  },
+  "adaptations": [
+    "Remove CommonJS requires and replace module.exports with return values in lexical module wrappers; preserve upstream encoder implementation.",
+    "Export encodeQr(value) as ESM, using automatic version selection, medium error correction and boolean matrix output.",
+    "Add TypeScript declaration and separate MIT license notice; normalize trailing whitespace in Apache distribution license."
+  ]
+}

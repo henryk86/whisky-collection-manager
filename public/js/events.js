@@ -230,6 +230,17 @@ export function bindEvents(
      */
     'quick-capture-switch-role': () => quickCapture.switchRole(),
     /**
+     * Opens the capture session management dialog.
+     * @return {Promise<void>} List loading completion.
+     */
+    'quick-capture-manage': () => quickCapture.manageSessions(),
+    /**
+     * Ends the selected capture workflow after confirmation.
+     * @param {HTMLElement} button Session management action.
+     * @return {Promise<void>} Closure completion.
+     */
+    'quick-capture-manage-end': button => quickCapture.endManagedSession(button.dataset.id),
+    /**
      * Uses the shared scanner to join a same-origin capture session.
      * @return {Promise<void>} Scanner startup completion.
      */

@@ -2,7 +2,7 @@ import {request, sessionRevision} from '../api.js';
 import {t, currentLanguage} from '../i18n/index.js';
 import {loadTemplates} from '../ui/templates.js';
 import {composeMarkup} from '../ui/render-plan.js';
-import {panel, detailGrid, detailField, actionToolbar, emptyState} from '../ui/content.js';
+import {panel, detailGrid, detailField, actionToolbar, emptyState, loadingState} from '../ui/content.js';
 import {pageHeader, headingTitle} from '../ui/headers.js';
 import {actionButton} from '../ui/buttons.js';
 import {inventoryScanIcon, smartphoneIcon, pairedDeviceIcon} from '../ui/action-icons.js';
@@ -37,6 +37,10 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
   let unreachable = false;
   let mounted = false;
   let busy = false;
+  /** @type {import('../../../shared/types.js').CaptureManagementSession[]} */
+  let managedSessions = [];
+  let managementModal = null;
+  let managementBusy = false;
   let pairingLinkUsed = false;
   /** @type {boolean|null} */
   let mobileOverride = null;
@@ -224,8 +228,100 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
         eyebrow: t('quickCapture.eyebrow'),
         intro: t('quickCapture.intro'),
       }),
-      body: composeMarkup(message ? panel({content: renderTemplate('notice', {message})}) : '', body),
+      body: composeMarkup(message ? panel({content: renderTemplate('notice', {message})}) : '', body, actionToolbar(actionButton({label: t('quickCapture.manageSessions'), action: 'quick-capture-manage', disabled: busy || Boolean(uploadTask || uploads.length || failures.length || processing)}))),
     }));
+  }
+
+  /**
+   * Checks that an asynchronous management response still belongs to the visible dialog.
+   * @return {boolean} Whether the management dialog may be updated.
+   */
+  function managementActive() {
+    return active(generation) && Boolean(managementModal) && state.modal === managementModal;
+  }
+
+  /**
+   * Renders account-scoped session metadata with existing detail and action components.
+   * @return {import('../ui/render-plan.js').RenderPlan} Management dialog body.
+   */
+  function managementContent() {
+    return renderTemplate('management', {
+      sessions: managedSessions.length ? composeMarkup(managedSessions.map(session => panel({content: renderTemplate('managementSession', {
+        id: session.id,
+        title: session.current ? t('quickCapture.currentSession') : t('quickCapture.session'),
+        facts: detailGrid(composeMarkup([
+          detailField({label: t('quickCapture.sessionOwner'), value: session.owner || t('quickCapture.guestOwner')}),
+          detailField({label: t('quickCapture.laptop'), value: t(session.producerOnline ? 'quickCapture.deviceOnline' : 'quickCapture.deviceOffline')}),
+          detailField({label: t('quickCapture.phone'), value: session.device ? [session.device.name || captureDeviceLabel(session.device.type), t(session.device.online ? 'quickCapture.deviceOnline' : 'quickCapture.deviceOffline')].join(' · ') : t('quickCapture.notPaired')}),
+          detailField({label: t('quickCapture.sessionExpires'), value: new Intl.DateTimeFormat(currentLanguage(), {dateStyle: 'medium', timeStyle: 'short'}).format(session.expires)}),
+          detailField({label: t('quickCapture.sessionQueue'), value: t('quickCapture.summary', {done: session.completed, pending: session.pending})}),
+        ]), {columns: 2, tag: 'dl'}),
+        actions: actionToolbar(actionButton({label: t('quickCapture.end'), action: 'quick-capture-manage-end', variant: 'destructive', data: {id: session.id}, disabled: managementBusy})),
+      })}))) : emptyState({description: t('quickCapture.noSessions')}),
+    });
+  }
+
+  /**
+   * Refreshes the visible management list without exposing pairing credentials in markup.
+   * @return {Promise<void>} Completion of the guarded list request.
+   */
+  async function loadManagement() {
+    const origin = managementModal;
+    try {
+      const result = await (connection ? captureRequest(connection, '/sessions') : request('/api/quick-capture/sessions', {cache: 'no-store'}));
+      if (!managementActive() || managementModal !== origin) return;
+      managedSessions = result;
+      managementBusy = false;
+      modal.updateContent(managementContent());
+    } catch (error) {
+      if (managementActive() && managementModal === origin) {
+        managementBusy = false;
+        modal.updateContent(emptyState({description: error.message}));
+      }
+    }
+  }
+
+  /**
+   * Opens the shared session management dialog for the current account or guest scope.
+   * @return {Promise<void>} Completion of the initial list request.
+   */
+  async function manageSessions() {
+    if (busy || uploadTask || uploads.length || failures.length || processing) return;
+    managedSessions = []; managementBusy = true;
+    modal.showModal(t('quickCapture.manageSessions'), loadingState(t('quickCapture.loadingSessions')), true);
+    managementModal = state.modal;
+    await loadManagement();
+  }
+
+  /**
+   * Explicitly terminates a selected session after a shared destructive confirmation.
+   * @param {string} id Public management identifier.
+   * @return {Promise<void>} Completion of closure and refresh.
+   */
+  async function endManagedSession(id) {
+    if (!managementActive() || managementBusy) return;
+    const selected = managedSessions.find(session => session.id === id);
+    if (!selected) return;
+    const origin = managementModal, current = connection, version = generation;
+    if (!await modal.confirm(t('quickCapture.end'), t('quickCapture.managementEndConfirm'), t('quickCapture.end'))) return;
+    if (!managementActive() || managementModal !== origin || managementBusy) return;
+    if (selected.current && (busy || uploadTask || uploads.length || failures.length || processing)) return;
+    managementBusy = true;
+    modal.updateContent(managementContent());
+    try {
+      await request(`/api/quick-capture/sessions/${encodeURIComponent(id)}`, {method: 'DELETE'});
+      if (selected.current && active(version) && current === connection) {
+        saveCaptureConnection(state.auth, null); connection = null; snapshot = null; message = ''; qrUrl = ''; qrImage = '';
+        redraw(); captureHeader.refresh();
+      }
+      if (managementActive() && managementModal === origin) await loadManagement();
+    } catch (error) {
+      if (managementActive() && managementModal === origin) {
+        toast(error.message, true);
+        managementBusy = false;
+        modal.updateContent(managementContent());
+      }
+    }
   }
 
   /**
@@ -276,6 +372,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
   function stop() {
     if (!mounted) return;
     mounted = false; generation++; busy = false;
+    managementModal = null; managedSessions = []; managementBusy = false;
   }
 
   /** Cancels all deferred work and removes private in-memory data on authentication transitions. */
@@ -513,5 +610,5 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
     };
   }
 
-  return {render, stop, reset, receivePoll, connect, join, switchRole, saveDeviceName, disconnectReceiver, copyLink, end, handleUploadChange, retryPhotos, discardPhotos, finish, openDetail, activeEditor};
+  return {render, stop, reset, receivePoll, connect, join, switchRole, manageSessions, endManagedSession, saveDeviceName, disconnectReceiver, copyLink, end, handleUploadChange, retryPhotos, discardPhotos, finish, openDetail, activeEditor};
 }

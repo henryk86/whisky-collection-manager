@@ -87,6 +87,7 @@ Zentrale Modal-Verwaltung: Stack, Fokus, Escape, Hintergrund-Scrollposition. Lag
 | `server/services/quick-capture.js` | Kontozuordnung, Rolle, Geräte-Token, Ablauf bei jedem Zugriff |
 
 - Status-/Warteschlangenabfrage und Fristen: [API](API.md#geräteübergreifende-schnellerfassung). Routen-, Kopplungs- und Anmeldewechsel invalidieren ausstehende Antworten. Lokale ausstehende Fotos an Flaschen-ID binden; Original-Upload getrennt von optionaler Bearbeitung.
+- Besitzerkontingente: vier Sitzungen je Konto, 32 für den gemeinsamen Gastbestand; keine globale Konkurrenz zwischen Konten. Verwaltungs-IDs sind von Geräteberechtigungen getrennt; Altsitzungen ohne ID bleiben ohne Datenmigration verwaltbar. Kontenlöschungen werden beim nächsten Zugriff auf den Sitzungsspeicher abgeglichen. Der gemeinsame Dialog verwendet kontobasierte Berechtigungen (Admin kontenübergreifend), keine Geräte-Token als Ersatz für die Anmeldung.
 - Servercache: Sitzungsdaten nach Dateisystemidentität (Gerät, Inode, Größe, Änderungszeiten), isolierte Kopien für Schreibvorgänge; gefilterte Warteschlange nach Sitzung und Sammlungsrevision. Neue Revision/Datei erzwingt erneute Referenzprüfung. Aktive Smartphone-Flasche aktuell aus Sammlung/Lager projizieren.
 - Erreichbarkeit im Prozessspeicher je Geräte-Token; keine dauerhafte Verbindung durch Restore-Gate. [Bedienung](SCHNELLERFASSUNG.md).
 

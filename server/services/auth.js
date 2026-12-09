@@ -437,6 +437,12 @@ export async function changePassword(req, body, response) {
 }
 
 /**
+ * Supplies current public account identities to account-scoped workflow services.
+ * @return {PublicUser[]} Account metadata without password credentials.
+ */
+export function captureAccounts() {return store().users.map(publicUser);}
+
+/**
  * Lists safe public account metadata and the login requirement for an administrator.
  *
  * @param {AuthRequest} req Request requiring administrator permission.

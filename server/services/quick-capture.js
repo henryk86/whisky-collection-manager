@@ -4,14 +4,15 @@ import path from 'node:path';
 import {ROOT} from '../storage/paths.js';
 import {writeDurableFile} from '../../shared/durable-files.js';
 import {readBottlingProjection, readBottlingBottleIds, collectionETag} from '../storage/collection-store.js';
-import {sessionInfo} from './auth.js';
+import {sessionInfo, captureAccounts} from './auth.js';
 import {getBottlingStorage} from './warehouse.js';
 import {bottlingMetadata} from '../domain/bottling-metadata.js';
 import {fail} from '../domain/errors.js';
 
 const filename = path.join(ROOT, '.wcm-quick-capture.json');
 const lifetime = 7 * 24 * 60 * 60 * 1000;
-const maxSessions = 32;
+const maxGuestSessions = 32;
+const maxAccountSessions = 4;
 const maxItems = 512;
 const onlineWindow = 15000;
 /** @type {Map<string, number>} */
@@ -19,7 +20,7 @@ const deviceActivity = new Map();
 
 /** @typedef {import('../../shared/types.js').CaptureItem} CaptureItem */
 /** @typedef {import('../../shared/types.js').CaptureDevice} CaptureDevice */
-/** @typedef {{owner: string, producer: string, receiver: string, receiverDevice?: CaptureDevice, code: string, expires: number, done: string[], items: CaptureItem[]}} CaptureSession */
+/** @typedef {{id?: string, owner: string, producer: string, receiver: string, receiverDevice?: CaptureDevice, code: string, expires: number, done: string[], items: CaptureItem[]}} CaptureSession */
 /** @typedef {import('node:http').IncomingMessage} CaptureRequest */
 /** @typedef {import('../../shared/types.js').CaptureSnapshot} CaptureSnapshot */
 /** @type {CaptureSession[]|null} */
@@ -44,7 +45,10 @@ function sessions(writable = false) {
       cachedSessions = stored;
       cachedIdentity = identity;
     }
-    const data = cachedSessions.filter(session => session.expires > Date.now());
+    const accounts = new Set(captureAccounts().map(account => account.id));
+    const data = cachedSessions.filter(session => session.expires > Date.now() && (session.owner === 'guest' || accounts.has(session.owner)));
+    // Account deletion or replacement revokes orphaned workflows on the next access.
+    if (cachedSessions.some(session => session.owner !== 'guest' && !accounts.has(session.owner))) persist(data);
     const devices = new Set(data.flatMap(session => [session.producer, session.receiver]));
     for (const token of deviceActivity.keys()) if (!devices.has(token)) deviceActivity.delete(token);
     return writable ? structuredClone(data) : data;
@@ -177,11 +181,11 @@ function snapshot(session, role, items = pendingItems(session)) {
  * @return {{token: string, code: string}} Device credential and separate pairing code.
  */
 export function startCapture(request) {
-  const data = sessions(true);
-  if (data.length >= maxSessions) throw fail('Too many capture sessions', 409, 'api.errors.quickCaptureLimit');
+  const data = sessions(true), scope = owner(request);
+  if (data.filter(session => session.owner === scope).length >= (scope === 'guest' ? maxGuestSessions : maxAccountSessions)) throw fail('Too many capture sessions', 409, 'api.errors.quickCaptureLimit');
   const token = crypto.randomBytes(16).toString('hex');
   const code = crypto.randomBytes(8).toString('hex');
-  data.push({owner: owner(request), producer: digest(token), receiver: '', code: digest(code), expires: Date.now() + lifetime, done: [], items: []});
+  data.push({id: crypto.randomUUID(), owner: scope, producer: digest(token), receiver: '', code: digest(code), expires: Date.now() + lifetime, done: [], items: []});
   persist(data);
   deviceActivity.set(digest(token), Date.now());
   return {token, code};
@@ -322,14 +326,74 @@ export function disconnectCapture(request) {
 }
 
 /**
+ * Removes a workflow and both activity records only after durable publication.
+ * @param {CaptureSession[]} data Current writable sessions.
+ * @param {CaptureSession} session Authorized target session.
+ * @return {{closed: boolean}} Closure confirmation.
+ */
+function terminateCapture(data, session) {
+  persist(data.filter(item => item !== session));
+  deviceActivity.delete(session.receiver);
+  deviceActivity.delete(session.producer);
+  return {closed: true};
+}
+
+/**
  * Explicitly closes a session from its producer; queued bottles themselves are never deleted.
  * @param {CaptureRequest} request Producer request.
  * @return {{closed: boolean}} Closure confirmation.
  */
 export function closeCapture(request) {
   const data = sessions(true), {session} = access(data, request, 'producer');
-  persist(data.filter(item => item !== session));
-  deviceActivity.delete(session.receiver);
-  deviceActivity.delete(session.producer);
-  return {closed: true};
+  return terminateCapture(data, session);
+}
+
+/**
+ * Provides a stable non-credential identifier for legacy sessions without rewriting their pairing data.
+ * @param {CaptureSession} session Stored session.
+ * @return {string} Public management identifier, never a stored credential digest.
+ */
+function managementId(session) {return session.id || digest(`capture-management:${session.producer}`).slice(0, 32);}
+
+/**
+ * Determines the account scope and whether cross-account management is authorized.
+ * @param {CaptureRequest} request Incoming application request.
+ * @return {{scope: string, admin: boolean}} Management scope.
+ */
+function managementScope(request) {
+  const scope = owner(request);
+  return {scope, admin: sessionInfo(request).canManageUsers};
+}
+
+/**
+ * Lists only safe session metadata. The optional device credential identifies this browser's session.
+ * @param {CaptureRequest} request Incoming application request.
+ * @return {import('../../shared/types.js').CaptureManagementSession[]} Visible workflow sessions.
+ */
+export function listCaptureSessions(request) {
+  const {scope, admin} = managementScope(request);
+  const accounts = new Map(captureAccounts().map(account => [account.id, account.username]));
+  const token = request.headers['x-wcm-capture'];
+  const hash = typeof token === 'string' && /^[a-f0-9]{32}$/.test(token) ? digest(token) : null;
+  return sessions().filter(session => admin || session.owner === scope).map(session => ({
+    id: managementId(session), owner: session.owner === 'guest' ? null : accounts.get(session.owner) || null,
+    current: session.owner === scope && (session.producer === hash || session.receiver === hash),
+    paired: Boolean(session.receiver), device: peerDevice(session, 'producer'),
+    producerOnline: Date.now() - (deviceActivity.get(session.producer) ?? 0) <= onlineWindow,
+    expires: session.expires, pending: cachedPendingItems(session).length, completed: session.done.length,
+  }));
+}
+
+/**
+ * Ends an authorized workflow even when its original device token is lost.
+ * @param {CaptureRequest} request Incoming application request.
+ * @param {string} id Public management identifier, not a bearer credential.
+ * @return {{closed: boolean}} Closure confirmation.
+ */
+export function removeCaptureSession(request, id) {
+  const {scope, admin} = managementScope(request);
+  const data = sessions(true);
+  const session = data.find(item => managementId(item) === id && (admin || item.owner === scope));
+  if (!session) throw unavailable();
+  return terminateCapture(data, session);
 }
