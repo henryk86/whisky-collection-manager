@@ -41,6 +41,7 @@ test('browser: direct detail renders before storage and without full collection 
       await assertPayloadBudget(payloads, detailBytes, cpu, t);
       await page.locator('[data-act="edit-bottling"]').click();
       await page.locator('#bottling-form').waitFor();
+      assert.equal(requests.filter(path => path === '/js/features/forms/media-selection.js').length, 1, 'Editor media selection loads on demand');
       assert.equal(requests.includes('/api/collection'), true);
       assert.equal(requests.includes('/api/warehouse'), false);
     } finally {release();}
@@ -62,6 +63,7 @@ function assertNoInsuranceResources(requests) {
 // These implementations belong to user actions, not the initial page render.
 function assertNoActionOnlyResources(requests, collection = false) {
   assert.ok(!requests.some(path => /\/js\/events\/(?:backup|analytics|import|warehouse|tasting|photo-editor)-actions\.js$/.test(path)), 'Action-only modules must not be fetched before an action');
+  assert.ok(!requests.includes('/js/features/forms/media-selection.js'), 'Editor media selection must not load before opening an editor');
   if (!collection) assert.ok(!requests.includes('/js/ui/collection-picker.js'), 'Collection picker must not be fetched on unrelated routes');
 }
 

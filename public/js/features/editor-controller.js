@@ -9,7 +9,7 @@ import {toast} from '../ui/notifications.js';
 import {formValues, compareEditFields, applyEditFields} from './forms/values.js';
 import {startPhotoUploadStatus, uploadPhotos} from './photos.js';
 import {uploadFiles} from './files.js';
-import {draftBottlePhotos} from './forms/media-selection.js';
+import {clearDraftMediaSelection, draftBottlePhotos, updateDraftMediaSelection} from './forms/media-selection.js';
 import {captureConnection, publishCaptureBottle, suggestCaptureNumber} from './quick-capture-client.js';
 import {bottlingChoiceDialog, bottlingChoiceOptions, matchingBottlings}
   from './forms/bottling-choice.js';
@@ -429,5 +429,7 @@ export function createEditors({
     newBottle,
     editBottle,
     handleForm,
+    clearDraftMediaSelection,
+    updateDraftMediaSelection,
   };
 }
