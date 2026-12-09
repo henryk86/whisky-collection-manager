@@ -33,6 +33,7 @@ test(
       assert.equal(await page.locator('#import-panel input[data-import-field="name"]').count(), 1);
       assert.equal(await page.locator('#import-panel input[data-import-field="whiskybaseId"]').count(), 0);
       await page.locator('#import-panel [data-act="import-apply"]').click();
+      await page.locator('#import-panel #import-status').waitFor({state: 'visible'});
       await page.locator('#bottling-form button[type="submit"]').click();
       await page.locator('.section-head h2').filter({hasText: 'Private import example'}).waitFor();
       const saved = (await requestJson(base, '/api/collection')).data.bottlings.find(item => item.name === 'Private import example');
@@ -74,6 +75,7 @@ test(
       assert.equal(await page.locator('#import-panel input[name="import-distillery"]:checked').count(), 4);
       assert.equal(await page.locator('#import-panel input[name="import-distillery"]:disabled').count(), 0);
       await page.locator('#import-panel [data-act="import-apply"]').click();
+      await page.locator('#import-panel #import-status').waitFor({state: 'visible'});
       await page.locator('#bottling-form input[name="distilleryIds"]:checked').nth(3).waitFor({state: 'attached'});
       const selectedIds =
         await page.locator('#bottling-form input[name="distilleryIds"]:checked').evaluateAll(inputs => inputs.map(input => input.value));
@@ -99,8 +101,10 @@ test('browser: external import retains an optional URL without requiring an ID',
       location.hash = '#wcm-import=' + encodeURIComponent(JSON.stringify({version: 2, source: 'external', fields: {name: 'URL-only import', whiskybaseUrl: url}}));
     }, url);
     await page.locator('#import-panel [data-import-field="whiskybaseUrl"]').waitFor();
+    assert.equal(await page.locator('#import-panel [data-import-field="whiskybaseUrl"]').isChecked(), true);
     assert.equal(await page.locator('#import-panel [data-import-field="whiskybaseId"]').count(), 0);
     await page.locator('#import-panel [data-act="import-apply"]').click();
+    await page.locator('#import-panel #import-status').waitFor({state: 'visible'});
     const form = page.locator('#bottling-form');
     assert.equal(await form.locator('[name="whiskybaseUrl"]').inputValue(), url);
     await form.locator('button[type="submit"]').click();
@@ -108,6 +112,7 @@ test('browser: external import retains an optional URL without requiring an ID',
     const saved = (await requestJson(base, '/api/collection')).data.bottlings.find(item => item.name === 'URL-only import');
     assert.ok(saved);
     assert.equal(saved.whiskybaseUrl, url);
+    assert.ok(!saved.whiskybaseId);
   });
 });
 
