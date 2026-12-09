@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.27.0 - 2026-12-09
+
+- fix(ui): increase mobile header buttons to 40px
+- fix(ui): default icon-only buttons and pagination select to compact size
+- test(ui): align mobile header geometry assertions with small button size
+- fix(ui): use compact header and close buttons and remove nested visual report scrolling
+- test(ui): await analytics timeline rendering before checking field states
+- ci: publish develop Docker images only after successful application checks
+- fix(ui): use warm off-white input backgrounds in light mode
+- fix(ui): improve dark mode input contrast across surfaces
+- fix(ui): unify date field styles and restore square icon buttons
+- test(import): await completion of asynchronous external import actions
+- fix(ci): handle large visual regression reports and approval artifacts
+- fix(auth): clarify password recovery error when no administrator exists
+- perf(http): enable selective Brotli and gzip response compression
+- feat: add capture session management, per-account quotas and QR encoder integrity checks
+- fix: harden backup download tickets, enforce XLSX cell limits, support targeted admin password recovery and restore soak test coverage
+- test(map): align location edit button assertions with 44px standard
+- refactor: remove action-specific compact button allowlist
+- fix: restore compact navigation, shelf actions and inline filter reset
+- refactor: standardize action buttons on shared 44px controls
+- fix: use consistent camera icon for photo capture controls
+- test: align control background assertion with shared surface token
+- fix: vertically center native select labels and chevrons
+- fix: unify application select controls and hide complete bottling status
+- fix: unify collection filter field appearance across themes
+- fix: reset collection filters across all tabs
+- feat: add optional QR links to printable tasting flights
+- fix: align tasting flight header buttons and omit missing inventory numbers
+- fix: align flight and room plan controls and update browser regression tests
+- fix: register deferred tasting flight export actions
+- fix: preserve selected tasting notes layout and resolve undefined CSS token
+- fix: defer feature actions and restore startup resource budgets
+- feat: add printable tasting flight sheets
+- feat: extend collection columns and filters with cask groups
+- fix: add OCI image description to multi-arch Docker images
+- ci: publish multi-architecture develop Docker images
+
 ## 1.26.4 - 2026-12-07
 
 - ci: skip redundant checks for verified release synchronization
