@@ -453,9 +453,12 @@ test(
           nameTop: name.top,
           buttonTop: button.top,
           buttonWidth: button.width,
+          buttonHeight: button.height,
         };
       });
-      assert.ok(editRect.buttonLeft > editRect.nameRight - 1 && editRect.buttonWidth <= 36);
+      assert.ok(editRect.buttonLeft > editRect.nameRight - 1, JSON.stringify(editRect));
+      assert.equal(editRect.buttonWidth, 44, 'location edit uses the standard icon button width');
+      assert.equal(editRect.buttonHeight, 44, 'location edit uses the standard control height');
       assert.ok(Math.abs(editRect.buttonTop - editRect.nameTop) < 15);
       assert.equal(
         await page.locator('.map-missing').count(),
