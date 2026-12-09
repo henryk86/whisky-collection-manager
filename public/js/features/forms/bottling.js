@@ -5,9 +5,9 @@ import {actionButton} from '../../ui/buttons.js';
 import {t} from '../../i18n/index.js';
 import {addActionLabel} from '../../ui/action-icons.js';
 import {textInput, selectInput, areaInput} from '../../ui/fields.js';
-import {bottleStatusLabels, whiskyTypeLabels, photoAccept}
+import {bottleStatusLabels, whiskyTypeLabels}
   from '../../domain/labels.js';
-import {fileAccept} from '../files.js';
+import {renderBottleMediaFields} from '../../ui/bottle-photos.js';
 import {loadTemplates} from '../../ui/templates.js';
 
 const renderTemplate = await loadTemplates('forms/bottling.html');
@@ -177,8 +177,7 @@ export function createBottlingForm({state, selectors}) {
           ]),
           'closed'
         ),
-        photoAccept: photoAccept,
-        fileAccept: fileAccept,
+        mediaFields: renderBottleMediaFields(true),
       }),
       closeModalButton: actionButton({
         label: t("common.actions.cancel"),

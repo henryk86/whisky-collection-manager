@@ -7,6 +7,7 @@ import {chooseLanguage, t} from './i18n/index.js';
 import {request, sessionRevision, editCondition} from './api.js';
 import {toast, reportLoadFailure} from './ui/notifications.js';
 import {bindSplitButtons} from './ui/buttons.js';
+import {clearDraftMediaSelection, updateDraftMediaSelection} from './features/forms/media-selection.js';
 import {bindDualRanges} from './ui/dual-range.js';
 import {preserveManualComposition, suggestSingleDistilleryComposition} from './features/forms/composition.js';
 import {routeUrl} from './navigation/routes.js';
@@ -689,6 +690,7 @@ export function bindEvents(
     // Flaschen im Moebelmanager besitzen einen eigenen Einzel-Detail-Button;
     // nur Doppelklick auf die Fachflaeche oeffnet den Fachinhalt.
     if (button.dataset.act === 'warehouse-shelf-view' && button.classList?.contains('warehouse-wall-bay')) return;
+    if (button.dataset.act === 'clear-draft-media') {clearDraftMediaSelection(button); return;}
     if (button.tagName === 'A') {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
@@ -870,6 +872,11 @@ export function bindEvents(
     }
     if (state.page === 'home' && target.matches?.(
       '#pagination-size, [id^=filter-], [data-collection-column], #collection-add-flavor-axis, [data-flavor-profile-status], [data-flavor-axis], [data-overview-filter]')) {home.handleChange(target); return;}
+    if (target.matches?.('[data-draft-media] input[type="file"]')) {
+      const field = target.closest('[data-draft-media]');
+      if (field) updateDraftMediaSelection(field);
+      return;
+    }
     if (target.matches?.('input[data-bottle-files], input[data-bottle-photos]')) {
       if (state.page === 'quick-capture') quickCapture.handleUploadChange(event);
       else void detail.handleUploadChange(event);

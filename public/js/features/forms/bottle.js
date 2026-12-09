@@ -3,9 +3,9 @@ import {actionButton} from '../../ui/buttons.js';
 import {t} from '../../i18n/index.js';
 import {inventoryScanIcon} from '../../ui/action-icons.js';
 import {textInput, selectInput, areaInput} from '../../ui/fields.js';
-import {bottleStatusLabels, whiskyTypeName, photoAccept}
+import {bottleStatusLabels, whiskyTypeName}
   from '../../domain/labels.js';
-import {fileAccept} from '../files.js';
+import {renderBottleMediaFields} from '../../ui/bottle-photos.js';
 import {loadTemplates} from '../../ui/templates.js';
 
 const renderTemplate = await loadTemplates('forms/bottle.html');
@@ -120,8 +120,7 @@ export function createBottleForm({state, selectors}) {
       openedAtField: textInput(t("forms.bottle.openingDate"), 'openedAt', bottle.openedAt, {type: 'date', }),
       emptiedAtField: textInput(t("forms.bottle.emptyDate"), 'emptiedAt', bottle.emptiedAt, {type: 'date', }),
       commentField: areaInput(t("forms.bottle.personalComment"), 'comment', bottle.comment),
-      photoAccept: photoAccept,
-      fileAccept: fileAccept,
+      mediaFields: renderBottleMediaFields(),
       closeModalButton: actionButton({
         label: t("common.actions.cancel"),
         action: 'close-modal',

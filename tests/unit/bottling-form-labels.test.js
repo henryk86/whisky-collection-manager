@@ -13,6 +13,7 @@ const visibleBottlingLabelKeys = [
   'forms.bottle.attachments',
   'forms.bottle.autoInventoryNumber',
   'forms.bottle.initialPhotos',
+  'forms.bottle.initialAttachments',
   'forms.bottle.initialSize',
   'forms.bottle.inventoryNumberOptional',
   'forms.bottle.rating',
@@ -28,6 +29,7 @@ for (const language of ['de', 'en']) {
       for (const key of visibleBottlingLabelKeys) {
         assert.equal(typeof catalog[key], 'string', `${key} must remain translated`);
         assert.doesNotMatch(catalog[key], /\([^)]*\)/u, `${key} must have a concise visible label`);
+        assert.doesNotMatch(catalog[key], /&(?:amp|lt|gt|quot|apos);/u, `${key} must be plain text, not HTML-encoded`);
       }
       // Counts on the read-only page are actual data, not explanatory label
       // suffixes.

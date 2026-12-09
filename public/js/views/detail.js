@@ -1,7 +1,7 @@
 import {hasBottlingDetail} from '../domain/bottling-details.js';
 import {createDetailViewModel} from './models/detail.js';
 import {composeMarkup} from '../ui/render-plan.js';
-import {actionButton, splitActionButton, actionLink, fileAction} from '../ui/buttons.js';
+import {actionButton, splitActionButton, actionLink} from '../ui/buttons.js';
 import {directTagList} from '../ui/tags.js';
 import {headingTitle, headerActions, sectionHeader, pageHeader, backNavigation}
   from '../ui/headers.js';
@@ -11,7 +11,7 @@ import {
 } from '../ui/content.js';
 import {displayPhotoPath, isReferencePhoto} from '../../../shared/photo-images.js';
 import {t} from '../i18n/index.js';
-import {renderBottlePhotos} from '../ui/bottle-photos.js';
+import {renderBottlePhotos, renderBottleDocumentAction} from '../ui/bottle-photos.js';
 import {loadTemplates} from '../ui/templates.js';
 
 const renderTemplate = await loadTemplates('detail/detail.html');
@@ -55,7 +55,7 @@ const FACT_KEYS = Object.freeze({
 const factLabel = label => FACT_KEYS[label] ? t(FACT_KEYS[label]) : label;
 import {
   editIcon, deleteIcon, arrowDownIcon, locationIcon, newBottlingIcon,
-  addActionLabel, closeIcon, arrowLeftIcon, arrowRightIcon, gripIcon,
+  closeIcon, arrowLeftIcon, arrowRightIcon, gripIcon,
   sparkleIcon, successIcon, minusIcon, tagIcon, externalLinkIcon, bottlingCharacteristicIcons
 } from '../ui/action-icons.js';
 import {glencairnRatingSymbol} from '../ui/glencairn-icon.js';
@@ -64,7 +64,7 @@ import {displayImageUrl, formatValue, formatDate} from '../ui/format.js';
 import {bottleStatusLabels} from '../domain/labels.js';
 
 import {startPhotoUploadStatus, uploadPhotos} from '../features/photos.js';
-import {uploadFiles, fileAccept, formatFileSize} from '../features/files.js';
+import {uploadFiles, formatFileSize} from '../features/files.js';
 import {toast} from '../ui/notifications.js';
 import {attachPhotoSorting} from '../features/photo-order.js';
 import {captureConnection} from '../features/quick-capture-client.js';
@@ -278,8 +278,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
             }),
             linkButton: actionLink({href: '/api/bottles/' + String(encodeURIComponent(entry.id)) + '/files/' + String(encodeURIComponent(file.id)), className: 'document-download', ariaLabel: t('detail.documents.downloadNamed', {name: file.name}), icon: arrowDownIcon, label: t('detail.documents.download'), wrapLabel: true, attributes: {'download': file.name}}),
           })))) : emptyState({description: t("detail.empty.noAttachments")}),
-        uploadDocument: fileAction({label: addActionLabel(t('detail.actions.addAttachments')), className: 'document-add',
-          attributes: {accept: fileAccept, multiple: true, 'data-bottle-files': entry.id}}),
+        uploadDocument: renderBottleDocumentAction({'data-bottle-files': entry.id}),
       });
     }));
     shell(renderTemplate('detail', {

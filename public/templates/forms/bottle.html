@@ -21,20 +21,7 @@
   data-bottling-id="{{text:bottlingId}}">{{content:context}}<div class="forms">{{content:inventoryNumberField}}<div class="form-field">
       <span>{{t:forms.bottle.autoInventoryNumber}}</span>
       {{content:suggestBottleButton}}
-    </div>{{content:volumeTypeField}}{{content:volumeMlField}}{{content:statusField}}{{content:purchaseDateField}}{{content:purchasePriceField}}{{content:currencyField}}{{content:merchantField}}{{content:openedAtField}}{{content:emptiedAtField}}{{content:commentField}}<label class="form-field full">{{t:forms.bottle.additionalPhotos}}<input
-        type="file"
-        name="photos"
-        accept="{{attr:photoAccept}}"
-        multiple>
-    </label>
-    <label class="form-field full">{{t:forms.bottle.attachments}}
-      <input
-        type="file"
-        name="documents"
-        accept="{{attr:fileAccept}}"
-        multiple>
-      <small class="hint">{{t:forms.bottle.attachmentSizeLimit}}</small>
-    </label>
+    </div>{{content:volumeTypeField}}{{content:volumeMlField}}{{content:statusField}}{{content:purchaseDateField}}{{content:purchasePriceField}}{{content:currencyField}}{{content:merchantField}}{{content:openedAtField}}{{content:emptiedAtField}}{{content:commentField}}{{content:mediaFields}}
   </div>
   <div class="form-field full" data-edit-conflict-wrapper hidden><span
       class="ds-field-error"

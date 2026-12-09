@@ -26,7 +26,7 @@ textarea {
 
 /* Native entry fields and disclosure triggers share one accent treatment.
    Composite fields paint only their visible wrapper, not the inner input. */
-:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"], .analytics-date-control input, .tasting-score-control input), select, textarea, summary):focus,
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"], .ds-file-action-input, .analytics-date-control input, .tasting-score-control input), select, textarea, summary):focus,
 :where(.analytics-date-control, .tasting-score-control):focus-within {
   outline: var(--ds-field-focus-ring);
   outline-offset: var(--ds-field-focus-offset);
@@ -41,7 +41,7 @@ textarea {
 }
 
 @media (hover: hover) {
-  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"], .analytics-date-control input, .tasting-score-control input), select, textarea, [data-collection-picker] > summary, .collection-saved-menu > summary, .flight-plan-cask-refinement > summary):hover:not(:focus, :disabled, [aria-invalid="true"]),
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"], .ds-file-action-input, .analytics-date-control input, .tasting-score-control input), select, textarea, [data-collection-picker] > summary, .collection-saved-menu > summary, .flight-plan-cask-refinement > summary):hover:not(:focus, :disabled, [aria-invalid="true"]),
   :where(.analytics-date-control, .tasting-score-control):hover:not(:focus-within, :has(input:disabled, input[aria-invalid="true"])) {
     outline: var(--ds-field-hover-ring);
     outline-offset: var(--ds-field-hover-offset);
@@ -185,8 +185,25 @@ textarea {
   justify-content: center;
   box-sizing: border-box;
   min-height: var(--ds-control-height);
+  min-width: 0;
+  max-width: 100%;
   padding: 8px 12px;
+  border: 1px dashed var(--ds-color-file-action-border);
+  border-radius: var(--ds-control-radius);
+  background: var(--ds-color-file-action-bg);
+  color: var(--ds-color-file-action-text);
+  font-size: var(--ds-type-ui-sm);
+  font-weight: 400;
+  text-align: center;
   cursor: pointer;
+}
+
+.ds-file-action:hover:not(:has(.ds-file-action-input:disabled)) {
+  background: var(--ds-color-file-action-hover-bg);
+}
+
+.ds-file-action .add-action-label {
+  flex-wrap: wrap;
 }
 
 .ds-file-action-input {
@@ -198,6 +215,7 @@ textarea {
   border: 0;
   clip-path: inset(50%);
   overflow: hidden;
+  outline: none;
 }
 
 .ds-file-action:has(.ds-file-action-input:focus-visible) {
@@ -903,4 +921,21 @@ input:is([type="checkbox"], [type="radio"]):focus-visible {
 .dual-range[data-dual-range] input[type="range"]:focus-visible::-moz-range-thumb {
   outline: var(--ds-focus-ring);
   outline-offset: var(--ds-focus-choice-offset);
+}
+
+.draft-media-selection {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  font-weight: 400;
+}
+
+.draft-media-selection [hidden] {
+  display: none;
+}
+
+[data-draft-media] > .document-add {
+  align-self: flex-start;
 }

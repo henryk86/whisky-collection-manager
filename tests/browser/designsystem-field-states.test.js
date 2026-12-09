@@ -54,7 +54,7 @@ async function assertDateSurface(field, label) {
 
 async function checkFields(page, scope, label, expectedDates = 0) {
   await scope.waitFor({state: 'visible'});
-  const fields = scope.locator('input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"], .analytics-date-control input, .tasting-score-control input), select, textarea, .analytics-date-control, .tasting-score-control, [data-collection-picker] > summary, .collection-saved-menu > summary, .flight-plan-cask-refinement > summary');
+  const fields = scope.locator('input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"], .ds-file-action-input, .analytics-date-control input, .tasting-score-control input), select, textarea, .analytics-date-control, .tasting-score-control, [data-collection-picker] > summary, .collection-saved-menu > summary, .flight-plan-cask-refinement > summary');
   let checked = 0;
   let dates = 0;
   for (const field of await fields.all()) {

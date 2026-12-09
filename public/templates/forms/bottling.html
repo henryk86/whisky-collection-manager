@@ -27,20 +27,7 @@
 <div class="forms">{{content:firstInventoryNumberField}}<div class="form-field">
     <span>{{t:forms.bottle.autoInventoryNumber}}</span>
     {{content:suggestFirstButton}}
-  </div>{{content:firstVolumeTypeField}}{{content:firstVolumeMlField}}{{content:firstStatusField}}<label class="form-field full">{{t:forms.bottle.initialPhotos}}<input
-      name="firstPhotos"
-      type="file"
-      accept="{{attr:photoAccept}}"
-      multiple>
-  </label>
-  <label class="form-field full">{{t:forms.bottle.initialAttachments}}
-    <input
-      name="firstFiles"
-      type="file"
-      accept="{{attr:fileAccept}}"
-      multiple>
-    <small class="hint">{{t:forms.bottle.attachmentTypesAndLimit}}</small>
-  </label>
+  </div>{{content:firstVolumeTypeField}}{{content:firstVolumeMlField}}{{content:firstStatusField}}{{content:mediaFields}}
 </div>
 <p class="hint">{{t:forms.bottle.addToExistingBottlingHint}}</p>
 <!-- /wcm-template -->
