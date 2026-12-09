@@ -33,6 +33,7 @@ export const distilleriesRoutes = [
   },
   {
     method: 'GET', path: /^\/api\/distilleries\/([\w-]+)$/,
+    compressible: true,
     revisionDomains: ['collection'],
     /**
      * Loads a single editable catalog entry, rather than validators for the whole catalog.

@@ -15,6 +15,12 @@ npm run test:visual
 
 `npm run hooks:install` installiert optional die lokale Commit-Nachrichtenprüfung. npm-Abhängigkeiten und Modelldateien können beim erstmaligen Setup Internetzugang benötigen. Die Anwendung nutzt native Browser-ES-Module ohne Frontend-Build.
 
+### HTTP-Komprimierung
+
+Standardmäßig aktiv (auch ohne Reverse-Proxy). Mit `HTTP_COMPRESSION_ENABLED=false` in der nativen `.env` bzw. in der Compose-`.env` abschalten; Container danach neu erstellen, den nativen Server neu starten. Die mitgelieferte Nginx-Konfiguration überlässt die Komprimierung der Anwendung. Eigene Proxys sollen insbesondere keine Authentifizierungs-, Kopplungs- oder Backup-Antworten nachträglich komprimieren.
+
+Brotli und gzip werden asynchron mit moderaten Stufen verarbeitet; auf schwacher Hardware sind Antwortzeit, CPU- und Speicherbedarf gegen die eingesparte Übertragungsmenge abzuwägen. Zum Vergleich `Accept-Encoding: identity`, `gzip` und `br` mit derselben Sammlung anfordern. Details zu Cache- und Download-Verträgen siehe [API](API.md#http-antwortkomprimierung).
+
 ## Entwicklungsserver
 
 Nach dem einmaligen Setup (`npm start`, anschließend beenden) genügt für die laufende Entwicklung `npm run dev`. Die Frontend-Dateien (HTML, CSS, JavaScript, Templates und Sprachdateien) werden direkt aus dem Arbeitsverzeichnis ohne Browser-Cache ausgeliefert. Nach einer Änderung reicht ein Neuladen im Browser (F5); die laufende Serversitzung bleibt dabei erhalten. Änderungen an serverseitig importierten JavaScript-Modulen (einschließlich gemeinsam genutzter Module) lösen weiterhin einen automatischen Node-Watch-Neustart aus. Dabei gehen die prozesslokalen Anmeldesitzungen verloren.

@@ -233,6 +233,7 @@ test('browser: immutable build resources are reused on warm navigation and reloa
     const cold = transfers();
     const coldTiming = await versionedTransfers(page);
     assert.ok(coldTiming.transfer > 0 && coldTiming.transfer <= 1400000, `Cold build transfer: ${coldTiming.transfer}`);
+    assert.ok(coldTiming.decoded > 0 && coldTiming.decoded <= 1400000, `Cold decoded build bytes: ${coldTiming.decoded}`);
     assert.ok(cold.bodyBytes > 0 && cold.bodyBytes <= 1400000, `Cold build response bytes: ${cold.bodyBytes}`);
     assert.ok(cold.responses.some(response => response.path === buildEntry && response.status === 200));
     assert.ok(cold.responses.some(response => response.path.includes('/templates/') && response.status === 200));

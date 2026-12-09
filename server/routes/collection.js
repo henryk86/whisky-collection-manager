@@ -12,12 +12,14 @@ import {updateTags} from '../services/tags.js';
 export const collectionRoutes = [
   {
     method: 'GET', path: /^\/api\/collection\/settings$/,
+    compressible: true,
     revisionDomains: ['collection'],
     /** Returns the settings projection. @return {!Object} Settings data. */
     run: () => collection.getSettingsProjection(),
   },
   {
     method: 'GET', path: /^\/api\/collection\/map$/,
+    compressible: true,
     revisionDomains: ['collection'],
     /** Returns the map projection. @return {!Object} Geographic data. */
     run: () => collection.getMapProjection(),
@@ -47,6 +49,7 @@ export const collectionRoutes = [
   {
     method: 'GET',
     path: /^\/api\/collection$/,
+    compressible: true,
     cacheResource: 'collection',
     /**
      * Loads the collection with its nested physical inventory.
@@ -57,6 +60,7 @@ export const collectionRoutes = [
   {
     method: 'GET',
     path: /^\/api\/bottlings\/([\w-]+)$/,
+    compressible: true,
     revisionDomains: ['collection'],
     /**
      * Reads the targeted detail resource without exposing unrelated inventory.
@@ -68,6 +72,7 @@ export const collectionRoutes = [
   {
     method: 'GET',
     path: /^\/api\/bottlings\/([\w-]+)\/storage$/,
+    compressible: true,
     revisionDomains: ['collection', 'warehouse'],
     /**
      * Reads the release's physical bottle locations.
@@ -324,6 +329,7 @@ export const collectionRoutes = [
   {
     method: 'GET',
     path: /^\/api\/export\/csv$/,
+    compressible: true,
     download: true,
     /**
      * Exports physical inventory and release metadata as CSV.

@@ -9,6 +9,7 @@ export const warehouseRoutes = [
   {
     method: 'GET',
     path: /^\/api\/warehouse$/,
+    compressible: true,
     cacheResource: 'warehouse',
     /**
      * Loads the current warehouse, including its projected inventory.
@@ -19,6 +20,7 @@ export const warehouseRoutes = [
   {
     method: 'GET',
     path: /^\/api\/warehouse\/rooms\/([\w-]+)\/contours$/,
+    compressible: true,
     /**
      * Loads compact derived bottle silhouettes for one room.
      * @param {string[]} items Captured room identifier.

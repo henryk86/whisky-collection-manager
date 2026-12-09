@@ -42,6 +42,7 @@ Node.js-Server, native Browser-ES-Module, JSON-Persistenz; kein Frontend-Framewo
 | `recovery.js` | ZIP-Upload, Entsperren, Vorschau, Download und Wiederherstellung |
 
 - Fachrouten: Pfad, Methode, Metadaten, Serviceaufruf (`contract.js`); keine direkten Store-Zugriffe oder Schreibvorgänge.
+- `server/http/compression.js`: zentrale Aushandlung und asynchrone Streaming-Komprimierung (Brotli-Qualität 3, gzip-Level 4); explizite Route-Opt-ins, unveränderte Fach-ETags, `Vary` und getrennte Build-Validatoren. Kein Kompressionscache und kein vollständiges Einlesen statischer Dateien.
 - Dispatcher: JSON-Parsing, direkte Weitergabe binärer Uploads, ETags/State-Deltas, JSON-/Inline-/Download-Antworten; liest Store-Revisionen.
 - Services und tiefere Schichten: Fachvalidierung, administrative Berechtigungen, Persistenz. Keine Routen-Imports.
 

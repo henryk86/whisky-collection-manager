@@ -221,6 +221,12 @@ stehen die verfügbaren Angaben **Alter, Fasstyp, Alkoholgehalt** unter dem
 Abfüllungsnamen. Unbekannte Angaben werden ausgelassen. „Profil zurücksetzen“
 speichert `flavorProfile: null`, wiederherstellbar über Rückgängig.
 
+## HTTP-Antwortkomprimierung
+
+Statische Textressourcen (HTML, CSS, JS, JSON, SVG) und ausgewählte lesende Fach-GETs für Sammlung, Lager, Karte, Destillerien, Verkostungen und CSV werden ab 1.024 unkomprimierten Byte über `Accept-Encoding` mit Brotli (`br`) oder gzip ausgeliefert. Die Gewichtung (`q`) und explizite Ausschlüsse werden berücksichtigt; ohne unterstützte Kompression bleibt die bisherige unkomprimierte Antwort verfügbar. `Vary: Accept-Encoding` trennt Cachevarianten; bestehende schwache Sammlungs- und Lagervalidatoren sowie Revisionsheader bleiben unverändert. Komprimierte Build-Assets erhalten kodierungsspezifische schwache ETags, unkomprimierte Build-Assets behalten ihren starken ETag. HTTP 304 hat weiterhin keinen Body; die Revision und `Vary` bleiben erhalten.
+
+Bei komprimierten Antworten beschreibt `Content-Encoding` die Kodierung; eine unkomprimierte `Content-Length` wird nicht mitgesendet. CSV-Dateiname und dekodierter Inhalt bleiben unverändert. Authentifizierung, Kopplung, Backup-/Ticket-Endpunkte, Schreibantworten, Fehler, Fotos, PDF, XLSX, ZIP und Range-Anfragen bleiben unkomprimiert. Reverse-Proxys sollen die Aushandlung an WCM weitergeben und nicht zusätzlich komprimieren.
+
 ## Tasting-Flights
 
 Tasting-Flights sind optionale, nur für die Verkostungsorganisation verwendete

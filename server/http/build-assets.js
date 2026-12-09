@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import {pipeline} from 'node:stream/promises';
+import {prepareCompression, sendContent} from './compression.js';
 import {ensurePrivateCacheDirectory} from '../storage/derived-cache.js';
 
 const MIME = {
@@ -237,17 +237,13 @@ export function createBuildAssets(web, shared, sharedFiles, vendorFiles, allowed
  */
 export async function sendBuildAsset(req, res, asset, cacheControl, extra = {}) {
   const headers = {'Content-Type': asset.type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': cacheControl, ETag: asset.etag, ...extra};
+  const size = 'file' in asset ? asset.size : asset.bytes.length;
+  const coding = prepareCompression(req, res, headers, size);
   const validator = req.headers?.['if-none-match'];
-  if (typeof validator === 'string' && (validator.trim() === '*' || validator.split(',').some(value => value.trim().replace(/^W\//, '') === asset.etag))) {
+  if (typeof validator === 'string' && (validator.trim() === '*' || validator.split(',').some(value => value.trim().replace(/^W\//, '') === headers.ETag.replace(/^W\//, '')))) {
     res.writeHead(304, headers);
     res.end();
     return;
   }
-  if ('file' in asset) {
-    res.writeHead(200, {...headers, 'Content-Length': asset.size});
-    await pipeline(fs.createReadStream(asset.file), res);
-    return;
-  }
-  res.writeHead(200, {...headers, 'Content-Length': asset.bytes.length});
-  res.end(asset.bytes);
+  return sendContent(res, {...headers, 'Content-Length': size}, 'file' in asset ? fs.createReadStream(asset.file) : asset.bytes, coding);
 }

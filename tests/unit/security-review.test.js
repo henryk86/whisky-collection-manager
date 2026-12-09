@@ -68,11 +68,14 @@ test(
       write(_chunk, _encoding, callback) {callback();},
     });
     response.writeHead = () => response;
+    response.getHeader = () => undefined;
+    response.hasHeader = () => false;
+    response.removeHeader = () => {};
     try {
       await assert.rejects(
         // The entry point is now snapshotted in memory; the unversioned
         // stylesheet still exercises the actual streaming failure path.
-        serveStatic({}, response, new URL('http://localhost/style.css')),
+        serveStatic({method: 'GET', headers: {}}, response, new URL('http://localhost/style.css')),
         /Simulated file removed during read/
       );
       assert.equal(response.destroyed, true);

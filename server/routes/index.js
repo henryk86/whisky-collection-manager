@@ -112,14 +112,14 @@ export async function handleApi(request, response, url) {
       return attachment(response, result, {inline: true});
     }
     if (route.download) {
-      return attachment(response, result);
+      return attachment(response, result, {request: route.compressible ? request : undefined});
     }
     if (route.downloadFile) {
       return await fileAttachment(response, result);
     }
     return send(response, route.status || 200,
       wantsDelta && tracked.updates.length ? {__wcmStateDelta: 1, result, updates: tracked.updates} : result,
-      'application/json; charset=utf-8', cacheHeaders || {});
+      'application/json; charset=utf-8', cacheHeaders || {}, route.compressible ? request : undefined);
   }
   throw fail('API-Endpunkt nicht gefunden', 404, "api.errors.apiEndpointNotFound");
 }

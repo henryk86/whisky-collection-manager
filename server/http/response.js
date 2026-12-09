@@ -1,3 +1,5 @@
+import {prepareCompression, sendContent} from './compression.js';
+
 /**
  * Consistent JSON responses and downloadable files.
  *
@@ -6,21 +8,30 @@
  * @param {!Object} data Input data for the operation.
  * @param {string=} type Response media type; determines whether the body is JSON-encoded.
  * @param {!Object=} extraHeaders Additional response headers, merged with the defaults.
+ * @param {import('node:http').IncomingMessage=} request Opt-in request for compression of successful read-only responses.
+ * @return {void|Promise<void>} Streaming completion when compression is enabled.
  */
 export function send(
   res,
   status,
   data,
   type = 'application/json; charset=utf-8',
-  extraHeaders = {}
+  extraHeaders = {},
+  request = undefined
 ) {
-  res.writeHead(status, {
+  const headers = {
     'Content-Type': type,
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': 'no-store',
     ...extraHeaders,
-  });
-  res.end(type.startsWith('application/json') ? JSON.stringify(data) : data);
+  };
+  const body = type.startsWith('application/json') ? JSON.stringify(data) : data;
+  if (request && status === 200 && (typeof body === 'string' || Buffer.isBuffer(body))) {
+    const coding = prepareCompression(request, res, headers, Buffer.byteLength(body));
+    return sendContent(res, headers, body, coding);
+  }
+  res.writeHead(status, headers);
+  res.end(body);
 }
 
 /**
@@ -28,20 +39,26 @@ export function send(
  *
  * @param {!Object} response Outgoing response.
  * @param {!Object} options2 Destructured options for this operation.
- * @param {!Object=} options3 Destructured options for this operation.
+ * @param {{inline?: boolean, request?: import('node:http').IncomingMessage}=} options3 Inline disposition or explicitly opted-in compressible download.
+ * @return {void|Promise<void>} Streaming completion for negotiated downloads.
  */
 export function attachment(response, {filename, type, bytes},
-  {inline = false} = {}) {
+  {inline = false, request} = {}) {
   // HTTP response headers must stay ASCII; the RFC 5987 name preserves umlauts.
   const fallback = filename.replace(/[^\x20-\x7e]/g, '_').replace(/[\\";\r\n]/g, '_');
   const disposition = `${inline ? 'inline' : 'attachment'}; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
-  response.writeHead(200, {
+  const headers = {
     'Content-Type': type,
     'Content-Disposition': disposition,
     'Content-Length': Buffer.byteLength(bytes),
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': 'no-store',
-  });
+  };
+  if (request) {
+    const coding = prepareCompression(request, response, headers, Buffer.byteLength(bytes));
+    return sendContent(response, headers, bytes, coding);
+  }
+  response.writeHead(200, headers);
   response.end(bytes);
 }
 
