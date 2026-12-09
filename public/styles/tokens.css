@@ -41,8 +41,8 @@
   --ds-color-button-dark-text: var(--ds-color-on-strong);
   --ds-color-button-danger-text: #9d4338;
   --ds-color-button-danger-border: #cfb9af;
-  --ds-color-control-bg: var(--ds-color-surface);
-  --ds-color-control-border: var(--ds-color-border);
+  --ds-color-control-bg: #fcfaf6;
+  --ds-color-control-border: #b8b2a7;
   --ds-color-control-text: var(--ds-color-text);
   --ds-color-focus: var(--ds-color-accent);
   --ds-focus-ring: 2px var(--ds-focus-style, solid) var(--ds-color-focus);

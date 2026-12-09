@@ -79,8 +79,8 @@ test('contrast and interaction colours keep distinct dark-theme roles', () => {
   const dark = themeVariables(true);
   assert.equal(resolvedValue('--ds-color-link', light), resolvedValue('--ds-color-link-hover', light));
   assert.notEqual(resolvedValue('--ds-color-link', dark), resolvedValue('--ds-color-link-hover', dark));
-  assert.equal(resolvedValue('--ds-color-control-bg', light), resolvedValue('--ds-color-surface', light));
-  assert.equal(resolvedValue('--ds-color-control-border', light), resolvedValue('--ds-color-border', light));
+  assert.equal(resolvedValue('--ds-color-control-bg', light), '#fcfaf6');
+  assert.equal(resolvedValue('--ds-color-control-border', light), '#b8b2a7');
   assert.equal(resolvedValue('--ds-color-control-bg', dark), '#111e2b');
   assert.equal(resolvedValue('--ds-color-control-border', dark), '#627487');
   for (const values of [light, dark]) {
@@ -144,4 +144,14 @@ test('dark field borders remain distinguishable on page, panel and filter surfac
     assert.ok(contrastRatio(border, resolvedValue(token, dark)) >= 3, token);
   }
   assert.ok(contrastRatio(resolvedValue('--ds-color-control-text', dark), background) >= 4.5);
+});
+
+test('light fields use a distinct warm surface with readable text', () => {
+  const light = themeVariables(false);
+  const background = resolvedValue('--ds-color-control-bg', light);
+  for (const token of ['--ds-color-page', '--ds-color-filter-surface-background']) {
+    assert.ok(relativeLuminance(background) > relativeLuminance(resolvedValue(token, light)), token);
+  }
+  assert.ok(relativeLuminance(background) < relativeLuminance(resolvedValue('--ds-color-surface', light)));
+  assert.ok(contrastRatio(resolvedValue('--ds-color-control-text', light), background) >= 4.5);
 });

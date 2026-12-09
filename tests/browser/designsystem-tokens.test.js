@@ -71,9 +71,9 @@ test(
           assert.equal(result.spacing, '20px', label);
           assert.equal(result.radius, '0px', label);
           assert.ok(result.font.includes('Georgia'), label);
-          // Dark fields use a recessed surface and a distinct, readable border.
-          assert.equal(result.controlBackground, theme === 'dark' ? 'rgb(17, 30, 43)' : result.panelBackground, `${label}: control surface`);
-          assert.equal(result.controlBorder, theme === 'dark' ? 'rgb(98, 116, 135)' : result.border, `${label}: control border`);
+          // Both themes have their own field background and border.
+          assert.equal(result.controlBackground, theme === 'dark' ? 'rgb(17, 30, 43)' : 'rgb(252, 250, 246)', `${label}: control surface`);
+          assert.equal(result.controlBorder, theme === 'dark' ? 'rgb(98, 116, 135)' : 'rgb(184, 178, 167)', `${label}: control border`);
           assert.equal(result.buttonBackground, theme === 'dark' ? 'rgb(35, 53, 71)' : 'rgb(255, 254, 250)', label);
           assert.equal(result.panelBackground, theme === 'dark' ? 'rgb(24, 37, 50)' : 'rgb(255, 254, 250)', label);
           assert.equal(result.panelRadius, '0px', label);
