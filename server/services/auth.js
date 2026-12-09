@@ -588,7 +588,7 @@ export function setLoginRequired(req, body) {
 export async function resetAdminPassword(username) {
   const data = structuredClone(store());
   const admins = data.users.filter(user => user.role === 'admin');
-  if (username === undefined && admins.length !== 1) {
+  if (username === undefined && admins.length > 1) {
     throw Error(`Mehrere Administratorkonten vorhanden: ${admins.map(user => user.username).join(', ')}. Bitte --user <username> angeben.`);
   }
   const admin = username === undefined ? admins[0] : admins.find(user => user.username === username);

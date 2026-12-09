@@ -273,6 +273,29 @@ test(
 );
 
 
+test('offline admin recovery rejects a store without administrators without modifying it', async () => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'wcm-auth-reset-no-admin-'));
+  try {
+    fs.mkdirSync(path.join(data, 'data'));
+    const file = path.join(data, 'data/user.json');
+    const collector = {
+      id: 'collector-id', username: 'collector', role: 'user', salt: 'a'.repeat(32),
+      passwordHash: 'b'.repeat(128), mustChangePassword: false,
+    };
+    for (const users of [[], [collector]]) {
+      const before = JSON.stringify({schemaVersion: 1, loginRequired: true, users});
+      fs.writeFileSync(file, before);
+      for (const args of [[], ['--user', 'collector']]) {
+        assert.throws(() => execFileSync(process.execPath, ['scripts/reset-admin-password.js', ...args], {
+          cwd: root, env: {...process.env, WHISKY_DATA_DIR: data}, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+        }), error => error.status === 1 && /Kein Administratorkonto vorhanden/.test(error.stderr) &&
+          !/Mehrere Administratorkonten vorhanden/.test(error.stderr) && !error.stdout);
+        assert.equal(fs.readFileSync(file, 'utf8'), before);
+      }
+    }
+  } finally {fs.rmSync(data, {recursive: true, force: true});}
+});
+
 test('concurrent failed HTTP logins reserve the last account slot before scrypt', async () => {
   const context = await startTestServer();
   try {
