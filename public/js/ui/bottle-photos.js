@@ -1,5 +1,5 @@
 import {loadTemplates} from './templates.js';
-import {addActionLabel} from './action-icons.js';
+import {addActionLabel, photoCaptureLabel} from './action-icons.js';
 import {photoAccept} from '../domain/labels.js';
 import {t} from '../i18n/index.js';
 
@@ -14,5 +14,5 @@ const renderTemplate = await loadTemplates('components/bottle-photos.html');
  */
 export function renderBottlePhotos(id, photos, disabled = false) {
   return renderTemplate('bottlePhotos', {id, photos, addActionLabel: addActionLabel(t('detail.actions.addPhotos')),
-    photoAccept, bottlePhotos: id, cameraBottleId: id, fileAttributes: {disabled}, cameraAttributes: {disabled}});
+    photoCaptureLabel, photoAccept, bottlePhotos: id, cameraBottleId: id, fileAttributes: {disabled}, cameraAttributes: {disabled}});
 }

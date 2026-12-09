@@ -5,7 +5,7 @@ import {createRoomDiagramModel, createShelfPanelModel, warehouseBottleLabel, cre
 /** Warehouse presentation helpers: pure HTML/SVG fragments and display labels.
  * No API writes, navigation or modal state. The controller is in warehouse.js.
  */
-import {addActionLabel, arrowUpIcon, arrowDownIcon, closeIcon}
+import {addActionLabel, arrowUpIcon, arrowDownIcon, closeIcon, photoCaptureLabel}
   from '../ui/action-icons.js';
 import {displayImageUrl} from '../ui/format.js';
 import {bottlePreviewLayout} from '../ui/bottle-preview.js';
@@ -441,6 +441,7 @@ function shelfPanel(w, room, furniture, {managementOnly = false} = {}) {
             closeIcon: closeIcon,
           }))),
         addActionLabel: addActionLabel(t('warehouse.photos.add')),
+        photoCaptureLabel,
         furniturePhotos: String(furniture.id ?? ''),
         uploadFurnitureId: String(furniture.id ?? ''),
       }) : '',

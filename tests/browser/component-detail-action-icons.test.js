@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createDetailView} from '../../public/js/views/detail.js';
 import {createBottleForm} from '../../public/js/features/forms/bottle.js';
-import {inventoryScanIcon, editIcon, deleteIcon} from '../../public/js/ui/action-icons.js';
+import {inventoryScanIcon, editIcon, deleteIcon, cameraIcon} from '../../public/js/ui/action-icons.js';
 
 /**
  * Selects the rendered action button for native DOM assertions.
@@ -214,6 +214,13 @@ test(
     assert.equal((await domElements(card, '[data-photo-drag]')).length, 2);
     assert.equal((await domElements(card, '[data-act="move-photo"]')).length, 4);
     assert.equal((await domElements(card, '[data-bottle-photos="physical-a"]')).length, 2);
+    const camera = domScope(card, 'label.photo-capture');
+    const [icon] = await domElements(camera, 'svg.ui-symbol');
+    assert.equal(icon.attributes['aria-hidden'], 'true');
+    assert.deepEqual((await domElements(camera, 'svg path, svg circle')).map(node => node.attributes),
+      (await domElements(cameraIcon, 'svg path, svg circle')).map(node => node.attributes));
+    await assertDom(camera, '.add-action-label', {text: /Foto aufnehmen/});
+    assert.equal((await domElements(camera, 'input[type="file"][capture="environment"][data-bottle-photos="physical-a"]')).length, 1);
     assert.equal((await domElements(card, '[data-bottle-files="physical-a"]')).length, 1);
     await assertDom(card, ".bottle-main-source", {text: /WB/});
     await assertDom(card, ".photo-source", {text: /REF/});

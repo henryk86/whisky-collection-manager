@@ -1499,5 +1499,11 @@ test(
     assert.equal((await domMatches(html, ".photo-edit-trigger, [data-photo-drag]")), false);
     assert.ok((await domElements(html, '[class="warehouse-furniture-photo-actions bottle-photo-add-actions"]')).length > 0);
     assert.equal((await domElements(html, '[data-furniture-photos="f"]')).length, 2);
+    const {cameraIcon} = await import('../../public/js/ui/action-icons.js');
+    const camera = domScope(html, 'label.photo-capture');
+    assert.deepEqual((await domElements(camera, 'svg path, svg circle')).map(node => node.attributes),
+      (await domElements(cameraIcon, 'svg path, svg circle')).map(node => node.attributes));
+    await assertDom(camera, '.add-action-label', {text: /Foto aufnehmen/});
+    assert.equal((await domElements(camera, 'input[type="file"][capture="environment"][data-furniture-photos="f"]')).length, 1);
   }
 );
