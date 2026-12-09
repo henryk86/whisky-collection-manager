@@ -242,6 +242,32 @@ test(
       assert.equal(after.users[0].username, 'admin');
       assert.equal(after.users[0].mustChangePassword, true);
       assert.notEqual(after.users[0].passwordHash, originalHash);
+      const second = {...after.users[0], id: randomUUID(), username: 'second-admin', mustChangePassword: false};
+      const collector = {...second, id: randomUUID(), username: 'collector', role: 'user'};
+      const multiple = {...after, users: [after.users[0], second, collector]};
+      const file = path.join(data, 'data/user.json');
+      fs.writeFileSync(file, JSON.stringify(multiple));
+      const before = fs.readFileSync(file, 'utf8');
+      const run = (...args) => execFileSync(process.execPath, ['scripts/reset-admin-password.js', ...args], {
+        cwd: root, env: {...process.env, WHISKY_DATA_DIR: data}, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      assert.throws(() => run(), error => error.status === 1 && /admin, second-admin/.test(error.stderr));
+      for (const args of [['--user', 'collector'], ['--user', 'unknown'], ['--user'], ['--invalid'], ['--user', 'second-admin', 'extra']]) {
+        assert.throws(() => run(...args), error => error.status === 1);
+        assert.equal(fs.readFileSync(file, 'utf8'), before);
+      }
+      const targeted = run('--user', 'second-admin');
+      const temporary = targeted.match(/Neues Startpasswort fuer second-admin: ([A-Za-z0-9_-]+)/)?.[1];
+      assert.ok(temporary);
+      const recovered = JSON.parse(fs.readFileSync(file, 'utf8'));
+      assert.equal(recovered.loginRequired, true);
+      assert.deepEqual(recovered.users[0], multiple.users[0]);
+      assert.deepEqual(recovered.users[2], collector);
+      assert.equal(recovered.users[1].id, second.id);
+      assert.equal(recovered.users[1].mustChangePassword, true);
+      assert.notEqual(recovered.users[1].passwordHash, second.passwordHash);
+      assert.equal(scryptSync(temporary, Buffer.from(recovered.users[1].salt, 'hex'), 64,
+        {N: 131072, r: 8, p: 1, maxmem: 256 * 1024 * 1024}).toString('hex'), recovered.users[1].passwordHash);
     } finally {fs.rmSync(data, {recursive: true, force: true});}
   }
 );

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {inflateRawSync, crc32} from 'node:zlib';
+import {xlsx} from '../../server/exports/xlsx.js';
 import {startTestServer, requestJson} from '../helpers/server.js';
 
 // Read local ZIP entries independently of the workbook writer and check their CRCs.
@@ -68,5 +69,44 @@ test('CSV and Excel share physical inventory rows; old JSON transfer routes are 
     const before = (await requestJson(base, '/api/collection')).data;
     assert.equal((await requestJson(base, '/api/import/json', 'POST', before)).status, 404);
     assert.deepEqual((await requestJson(base, '/api/collection')).data, before);
+  } finally {await ctx.stop();}
+});
+
+
+test('Excel text cells are limited before XML escaping without splitting Unicode pairs', () => {
+  const suffix = '… [gekürzt]';
+  const limit = 32767;
+  const boundary = 'x'.repeat(limit - suffix.length - 1) + '🥃' + 'y'.repeat(20);
+  const values = ['x'.repeat(limit - 1), 'x'.repeat(limit), 'x'.repeat(limit + 1), 'x'.repeat(40000), boundary,
+    '&'.repeat(limit), '_x0001_' + String.fromCharCode(1) + '<>', 42, true, '=1+1'];
+  const sheet = unzipWorkbook(xlsx([values])).get('xl/worksheets/sheet1.xml');
+  const texts = [...sheet.matchAll(/<t xml:space="preserve">(.*?)<\/t>/g)].map(match => match[1]);
+  assert.deepEqual(texts.slice(0, 5), [values[0], values[1], 'x'.repeat(limit - suffix.length) + suffix,
+    'x'.repeat(limit - suffix.length) + suffix, 'x'.repeat(limit - suffix.length - 1) + suffix]);
+  assert.equal(texts[5], '&amp;'.repeat(limit));
+  assert.equal(texts[6], '_x005F_x0001__x0001_&lt;&gt;');
+  assert.equal(texts[7], '=1+1');
+  assert.match(sheet, /<c r="H1"><v>42<\/v><\/c>/);
+  assert.match(sheet, /<c r="I1" t="b"><v>1<\/v><\/c>/);
+  assert.doesNotMatch(sheet, /<f[ >]/);
+});
+
+
+test('oversized Excel comment is marked without changing CSV or stored data', async () => {
+  const ctx = await startTestServer();
+  try {
+    const comment = 'x'.repeat(40000);
+    const created = await requestJson(ctx.base, '/api/bottlings', 'POST', {name: 'Long comment', firstBottle: {inventoryNumber: 'LONG-1', comment}});
+    assert.equal(created.status, 201);
+    const excel = await fetch(ctx.base + '/api/export/xlsx');
+    assert.equal(excel.status, 200);
+    const sheet = unzipWorkbook(Buffer.from(await excel.arrayBuffer())).get('xl/worksheets/sheet1.xml');
+    const suffix = '… [gekürzt]';
+    assert.equal(sheet.match(/<c r="U2" t="inlineStr"><is><t xml:space="preserve">(.*?)<\/t>/)?.[1], 'x'.repeat(32767 - suffix.length) + suffix);
+    const csv = await fetch(ctx.base + '/api/export/csv');
+    assert.equal(csv.status, 200);
+    assert.ok((await csv.text()).includes(`"${comment}"`));
+    const stored = await requestJson(ctx.base, `/api/bottlings/${created.data.bottling.id}`);
+    assert.equal(stored.data.bottling.bottles[0].comment, comment);
   } finally {await ctx.stop();}
 });

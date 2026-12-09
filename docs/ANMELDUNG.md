@@ -53,7 +53,7 @@ Verschlüsselte ZIP-Sicherungen enthalten `data/user.json` (inkl. Hashes); Resto
 
 ## Administrator-Passwort vergessen
 
-Voraussetzung: Schreibzugriff auf das Datenverzeichnis. Reset betrifft das erste Administratorkonto, erzeugt ein nur im Terminal sichtbares Passwort und erzwingt Passwortwechsel. Andere Konten, Sammlung und Login-Schalter bleiben unverändert.
+Voraussetzung: Schreibzugriff auf das Datenverzeichnis. Der Reset betrifft genau ein Administratorkonto, erzeugt ein nur im Terminal sichtbares Passwort und erzwingt Passwortwechsel. Existiert nur ein Administrator, ist kein Benutzername nötig. Bei mehreren Administratoren listet der Aufruf ohne Parameter die Konten auf und bricht ohne Änderung ab; das Ziel muss dann mit `--user <username>` angegeben werden. Nicht vorhandene Konten, normale Benutzer und ungültige Aufrufparameter werden ohne Änderung abgewiesen. Andere Konten, Sammlung und Login-Schalter bleiben unverändert.
 
 Vor dem Zurücksetzen die Anwendung vollständig stoppen, damit kein laufender Schreibvorgang oder Restore den Kontenbestand gleichzeitig verändert. Ein unterbrochener Restore muss zuerst durch einen normalen Anwendungsstart abgeschlossen werden.
 
@@ -61,6 +61,8 @@ Lokal im Projektverzeichnis (bei gestopptem Server):
 
 ```bash
 npm run auth:reset-admin
+# Gezielt ein Administratorkonto zuruecksetzen:
+npm run auth:reset-admin -- --user collector
 ```
 
 Im Docker-Setup im Verzeichnis der `docker-compose.yml`:
@@ -68,10 +70,12 @@ Im Docker-Setup im Verzeichnis der `docker-compose.yml`:
 ```bash
 docker compose stop app
 docker compose run --rm --no-deps app node scripts/reset-admin-password.js
+# Bei mehreren Administratoren stattdessen gezielt auswaehlen:
+# docker compose run --rm --no-deps app node scripts/reset-admin-password.js --user collector
 docker compose start app
 ```
 
-Reset widerruft Admin-Sitzungen beim nächsten Zugriff. `user.json` weder löschen noch manuell ändern: beschädigte Datei blockiert Start, fehlende Datei im laufenden Betrieb sperrt Zugriffe; Neustart ohne Datei startet Ersteinrichtung ohne Loginpflicht. Reset-Skript verwenden.
+Der Reset erzwingt den Passwortwechsel des ausgewählten Kontos und widerruft dessen Sitzungen; nach einem Serverneustart sind ohnehin alle bisherigen In-Memory-Sitzungen ungültig. `user.json` weder löschen noch manuell ändern: beschädigte Datei blockiert Start, fehlende Datei im laufenden Betrieb sperrt Zugriffe; Neustart ohne Datei startet Ersteinrichtung ohne Loginpflicht. Reset-Skript verwenden.
 
 ## Ressourcenbedarf der Passwortprüfung messen
 

@@ -285,10 +285,11 @@ function requireUser(req, admin = false, allowChange = false, touch = true) {
  * Requires the application administrator role for privileged backup operations
  * when login is mandatory. The independent backup token remains required.
  * @param {AuthRequest} req Request carrying the session cookie.
+ * @return {string|null} Authorized account ID, or null when login is optional.
  * @throws {import('../domain/errors.js').HttpError} When authentication or administrator authorization is missing.
  */
 export function authorizeBackupAdministrator(req) {
-  if (store().loginRequired) requireUser(req, true);
+  return store().loginRequired ? requireUser(req, true).id : null;
 }
 
 /**
@@ -575,11 +576,17 @@ export function setLoginRequired(req, body) {
 /**
  * Generates a new temporary admin password for local operator recovery, persists its hash and revokes the admin’s sessions. Never expose this function through HTTP.
  *
+ * @param {string=} username Explicit administrator name when multiple accounts exist.
  * @return {Promise<{username: string, password: string}>} Administrator name and newly generated plaintext password for the local operator.
  */
-export async function resetAdminPassword() {
+export async function resetAdminPassword(username) {
   const data = structuredClone(store());
-  const admin = data.users.find(user => user.role === 'admin');
+  const admins = data.users.filter(user => user.role === 'admin');
+  if (username === undefined && admins.length !== 1) {
+    throw Error(`Mehrere Administratorkonten vorhanden: ${admins.map(user => user.username).join(', ')}. Bitte --user <username> angeben.`);
+  }
+  const admin = username === undefined ? admins[0] : admins.find(user => user.username === username);
+  if (!admin) throw Error('Administratorkonto nicht gefunden. Bitte einen gueltigen Administrator mit --user <username> angeben.');
   const password = crypto.randomBytes(18).toString('base64url');
   Object.assign(admin, await hashPassword(password), {mustChangePassword: true});
   save(data);

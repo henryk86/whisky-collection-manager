@@ -16,7 +16,7 @@ import {requireBackupSpace} from '../../shared/backup-zip.js';
 const EXPIRY_MS = 15 * 60 * 1000;
 const TICKET_EXPIRY_MS = 60 * 1000;
 const WORKER_STALL_MS = 10 * 60 * 1000;
-/** @typedef {{id: string, directory: string, filename: string, destination: string, state: 'preparing'|'ready'|'failed'|'downloading'|'complete', size?: number, progress?: {phase: string, processed: number, total: number}, failure?: string, redeemed?: boolean, ticket?: string, ticketExpires?: number, interrupted?: boolean, timer?: ReturnType<typeof setTimeout>}} ManualJob */
+/** @typedef {{id: string, directory: string, filename: string, destination: string, state: 'preparing'|'ready'|'failed'|'downloading'|'complete', size?: number, progress?: {phase: string, processed: number, total: number}, failure?: string, redeemed?: boolean, ticket?: string, ticketExpires?: number, ticketOwner?: string|null, resumeExpires?: number, interrupted?: boolean, timer?: ReturnType<typeof setTimeout>}} ManualJob */
 /** @type {ManualJob|null} */
 let current = null;
 
@@ -44,7 +44,7 @@ function discard(job) {
  */
 function expire(job) {
   clearTimeout(job.timer);
-  job.timer = setTimeout(() => discard(job), EXPIRY_MS);
+  job.timer = setTimeout(() => discard(job), job.resumeExpires === undefined ? EXPIRY_MS : Math.max(0, job.resumeExpires - Date.now()));
   job.timer.unref();
 }
 
@@ -188,8 +188,11 @@ export function manualBackupStatus(req, id) {
 export function issueManualBackupTicket(req, id) {
   const job = find(req, id);
   if (job.state !== 'ready') throw fail('Manual backup not ready', 409, 'api.errors.manualBackupBusy');
+  const owner = authorizeBackupAdministrator(req);
   job.ticket = crypto.randomBytes(32).toString('hex');
   job.ticketExpires = Date.now() + TICKET_EXPIRY_MS;
+  job.ticketOwner = owner;
+  job.resumeExpires = undefined;
   job.redeemed = false;
   expire(job);
   job.interrupted = false;
@@ -198,7 +201,8 @@ export function issueManualBackupTicket(req, id) {
 
 /**
  * Streams a verified encrypted archive. Native range retries can use the same
- * capability after initial redemption; its idle lifetime is the archive's.
+ * capability after initial redemption within a fixed window beginning when
+ * the initial transfer ends or is interrupted.
  * @param {ManualJob} job Authorized archive job.
  * @param {import('node:http').IncomingMessage} req Request carrying optional range headers.
  * @param {import('node:http').ServerResponse} response Native HTTP response.
@@ -216,7 +220,7 @@ async function transfer(job, req, response, native) {
   }
   clearTimeout(job.timer);
   if (native) job.redeemed = true;
-  else {job.ticket = undefined; job.ticketExpires = undefined; job.redeemed = false;}
+  else {job.ticket = undefined; job.ticketExpires = undefined; job.ticketOwner = undefined; job.resumeExpires = undefined; job.redeemed = false;}
   job.interrupted = false;
   job.state = 'downloading';
   try {
@@ -227,10 +231,12 @@ async function transfer(job, req, response, native) {
     else {
       job.state = 'ready';
       job.interrupted = true;
+      if (native) job.resumeExpires ??= Date.now() + EXPIRY_MS;
       expire(job);
     }
     throw error;
   }
+  if (native) job.resumeExpires ??= Date.now() + EXPIRY_MS;
   if (range && range.end < job.size - 1) {
     job.state = 'ready';
     job.interrupted = true;
@@ -269,10 +275,11 @@ export async function downloadManualBackup(req, id, response) {
  * @return {Promise<void>} Transfer completion and cleanup.
  */
 export async function downloadNativeManualBackup(req, id, ticket, response) {
-  authorizeBackupAdministrator(req);
+  const owner = authorizeBackupAdministrator(req);
   const job = current;
   if (!job || job.id !== id || !['ready', 'complete'].includes(job.state) || !job.ticket ||
-      (!job.redeemed && Date.now() >= job.ticketExpires) ||
+      job.ticketOwner !== owner ||
+      (job.redeemed ? Date.now() >= job.resumeExpires : Date.now() >= job.ticketExpires) ||
       !/^[a-f0-9]{64}$/.test(ticket) || !crypto.timingSafeEqual(Buffer.from(ticket, 'hex'), Buffer.from(job.ticket, 'hex'))) {
     throw fail('Manual backup download ticket expired', 404, 'api.errors.preparedBackupNotFound');
   }

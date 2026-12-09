@@ -119,8 +119,13 @@ Einzelne und gemeinsame Lagerzuordnungen akzeptieren `expectedAssignments` als O
 | POST | `/api/distilleries` | Neue Destillerie, Status 201 |
 | PATCH | `/api/distilleries/:id` | Destillerie-Stammdaten (Name, Status, Herkunft, Koordinaten) aktualisieren |
 | GET | `/api/export/csv` | Sammlungslistenexport (UTF-8-CSV mit BOM und Semikolon) |
-| GET | `/api/export/xlsx` | Dieselbe Sammlungslistenprojektion als Excel-Arbeitsmappe |
+| GET | `/api/export/xlsx` | Dieselbe Sammlungslistenprojektion als Excel-Arbeitsmappe; zu lange Textzellen werden markiert gekürzt |
 | GET | `/api/export/zip` | AES-256-verschlüsseltes ZIP mit Sammlung, Lager, Fotos und Dokumenten; Admin-Token erforderlich |
+| POST | `/api/export/zip/jobs` | Manuelle ZIP-Erstellung im Hintergrund starten (202) |
+| GET | `/api/export/zip/jobs/:id` | Status und Fortschritt der ZIP-Erstellung abfragen |
+| POST | `/api/export/zip/jobs/:id/ticket` | Download-Ticket für das geprüfte Archiv ausstellen |
+| GET | `/api/export/zip/jobs/:id/download` | Geprüftes Archiv mit Backup-Administrator-Schlüssel herunterladen |
+| GET | `/api/export/zip/jobs/:id/download/:ticket` | Nativer Browserdownload und zeitlich begrenzte Range-Wiederaufnahme |
 
 ### Versicherungsnachweispaket (ZIP64)
 
@@ -275,9 +280,26 @@ Die JSON-Datei benutzt `format: "wcm-room-transfer"` und `formatVersion: 1`; die
 
 ## Einheitliche ZIP-Backups
 
-Bei aktiver Loginpflicht setzen sämtliche administrativen Backup-Routen und der manuelle ZIP-Export eine gültige App-Administrator-Sitzung ohne ausstehenden Passwortwechsel und den Backup-Administrator-Schlüssel voraus. Die Rolle `user` erhält HTTP 403, auch mit gültigem Schlüssel. Ohne Loginpflicht bleibt der bisherige Schlüsselzugriff erhalten. Interne Worker-Routen verwenden weiterhin nur ihre separate Token-Prüfung.
+Bei aktiver Loginpflicht setzen die administrativen Backup-Routen und der manuelle ZIP-Export eine gültige App-Administrator-Sitzung ohne ausstehenden Passwortwechsel und den Backup-Administrator-Schlüssel voraus. Die Rolle `user` erhält HTTP 403, auch mit gültigem Schlüssel. Ohne Loginpflicht bleibt der bisherige Schlüsselzugriff erhalten. Ausnahme ist der native Download mit zuvor autorisiertem Ticket (siehe unten). Interne Worker-Routen verwenden weiterhin nur ihre separate Token-Prüfung.
 
 `GET /api/export/zip` erzeugt ein AES-256-geschütztes ZIP und benötigt kein Backup-Profil, aber den Header `X-Backup-Admin-Token` mit dem Schlüssel aus `${WCM_DATA_DIR}/secrets/backup-admin-token`. Zuvor muss über `POST /api/backups/password` das gemeinsame Backup-Passwort konfiguriert werden. Das Passwort wird nie in einer API-Antwort ausgegeben. Die Passwort-Payload enthält `password`, `confirm` und bei einer Änderung `previous`. Alte Archive werden bei der Rotation nicht umgeschlüsselt.
+
+### Manueller Backup-Job und nativer Download
+
+| Methode und Pfad | Antwort / Berechtigung |
+| --- | --- |
+| `POST /api/export/zip/jobs` | 202 mit `{id, state}`; startet die Hintergrund-Erstellung bzw. liefert eine wiederverwendbare geprüfte Momentaufnahme nach einem abgebrochenen oder nicht begonnenen Download. |
+| `GET /api/export/zip/jobs/:id` | 200 mit `{id, state}` und optional `progress: {phase, processed, total}` während der Vorbereitung bzw. `interrupted: true` nach Unterbrechung; Zustände `preparing`, `ready`, `downloading`, `complete`; Fehler bei fehlgeschlagener Vorbereitung. |
+| `POST /api/export/zip/jobs/:id/ticket` | 200 mit `{ticket, name}` für ein Archiv im Zustand `ready`; ersetzt ein früher ausgestelltes Ticket. |
+| `GET /api/export/zip/jobs/:id/download` | 200 (bzw. 206 bei gültigem Range-Header); direkter autorisierter Download. Nach vollständigem Transfer wird das Archiv entfernt. |
+| `GET /api/export/zip/jobs/:id/download/:ticket` | 200 bzw. 206; verwendet das Ticket statt des Backup-Administrator-Schlüssels. |
+
+Die ersten vier Endpunkte benötigen `X-Backup-Admin-Token` und bei Loginpflicht zusätzlich eine gültige Administratorsitzung. Der native Download benötigt bei Loginpflicht weiterhin eine gültige Administratorsitzung **des ausstellenden Kontos**. Ohne Loginpflicht ist das Ticket allein ausreichend. Bei einem Wechsel des Loginmodus passt ein zuvor im anderen Modus ausgestelltes Ticket nicht mehr zur aktuellen Berechtigung.
+
+Tickets gelten 60 Sekunden bis zur ersten Verwendung. Nach Ende oder erster Unterbrechung dieser Übertragung beginnt ein festes Wiederaufnahmefenster von 15 Minuten. Danach sind weitere Range-Abrufe nicht mehr zulässig. Weitere Abrufe innerhalb dieses Fensters verschieben dessen Ende nicht; eine bereits laufende Übertragung wird dadurch nicht abgebrochen. Nach Einlösung sind ausschließlich Bytebereiche mit positivem Startoffset zulässig (`Range: bytes=N-` bzw. `bytes=N-M` mit N > 0). Ein neuer Vollabruf benötigt eine erneute Autorisierung. Der Server liefert bei abgelaufenem, unbekanntem, fremdem oder bereits für einen Vollabruf verwendetem Ticket 404; ungültige Bereiche oder ein unpassender `If-Range`-ETag ergeben 416. Ein bereits laufender Job bzw. eine noch nicht fertige Vorbereitung kann mit 409 abgewiesen werden.
+
+Der Ticketpfad enthält eine vertrauliche Zugangsberechtigung. Die mitgelieferte Nginx-Konfiguration protokolliert diese Pfade nicht im Access-Log. Bei eigenen Reverse-Proxys, Fehlerprotokollen und Tracing muss verhindert werden, dass vollständige Ticket-URLs gespeichert oder weitergegeben werden.
+
 
 | Methode | Pfad | Funktion |
 | --- | --- | --- |
@@ -299,7 +321,7 @@ Bei aktiver Loginpflicht setzen sämtliche administrativen Backup-Routen und der
 | GET | `/api/backups/import-zip/:id/download` | Vorbereitetes ZIP herunterladen (auch aus altem Restic) |
 | POST | `/api/backups/import-zip/:id/apply` | Nach `{ "acknowledge": true, "password": "..." }` geprüft wiederherstellen |
 
-Das AES-256-geschützte ZIP ist mit geeignetem ZIP-Entpacker und Passwort lesbar (Sammlung, `data/warehouse.json`, Bilder und Dokumente). Archivdateien und die Rückfallkopie werden nicht in der Sammlungs-JSON gespeichert. Sammlungslisten (CSV/XLSX) dienen der Auswertung; eine Wiederherstellung erfolgt ausschließlich über die Datensicherung. Neue Sicherungsprofile speichern ausschließlich ZIPs; alte Restic-Profile erzeugen keine neuen Restic-Backups mehr.
+Das AES-256-geschützte ZIP ist mit geeignetem ZIP-Entpacker und Passwort lesbar (Sammlung, `data/warehouse.json`, Bilder und Dokumente). Archivdateien und die Rückfallkopie werden nicht in der Sammlungs-JSON gespeichert. Sammlungslisten (CSV/XLSX) dienen der Auswertung; eine Wiederherstellung erfolgt ausschließlich über die Datensicherung. XLSX begrenzt Textzellen auf 32.767 UTF-16-Codeeinheiten einschließlich des Kürzungshinweises `… [gekürzt]`. CSV und gespeicherte Originaldaten bleiben vollständig erhalten. Neue Sicherungsprofile speichern ausschließlich ZIPs; alte Restic-Profile erzeugen keine neuen Restic-Backups mehr.
 
 Die Vorschau prüft die Sammlung, vorhandene Lager- und Benutzerdateien sowie referenzierte Medien (Bildformat, Dokumentgröße und SHA-256). Die Bestätigung bezieht sich auf das geprüfte ZIP; bei geändertem Archiv oder fehlendem Prüfnachweis ist erneutes Entsperren erforderlich (409). Während einer bestätigten Wiederherstellung werden bestehende Anfragen abgeschlossen und neue mit 503 abgewiesen. Ein persistentes Restore-Protokoll ermöglicht beim Neustart Rollback oder Abschluss des bereits bestätigten Dateiaustauschs. Ein dauerhaft bestätigter Restore liefert `applied: true` auch bei nachgelagerten Bereinigungsfehlern. `cleanupStatus` unterscheidet `complete` (Bereinigung abgeschlossen), `pending` (Commit-Journal noch vorhanden oder nicht überprüfbar) und `syncUnconfirmed` (Journal entfernt, abschließender Verzeichnis-Sync nicht bestätigt). Ein vorhandenes Journal sperrt weitere Anfragen bis zur Wiederherstellung beim Serverneustart. Bei `pending` oder `syncUnconfirmed` Speichermedium prüfen und Server neu starten, nicht erneut anwenden. Alte ZIPs ohne Lagerdatei ergeben ein leeres Lager; ohne Benutzerdatei bleiben die aktuellen Konten und Login-Einstellungen erhalten.
 

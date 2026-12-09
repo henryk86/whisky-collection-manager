@@ -25,11 +25,33 @@ test('repeated navigation, modal edits and durable writes do not retain unbounde
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const {result: {objectId}} = await cdp.send('Runtime.evaluate', {expression: 'document.querySelector(".collection-table-columns")'});
       assert.ok(objectId);
-      for (let i = 0; i < cycles; i++) await page.locator('#search').fill(i % 2 ? 'Soak' : 'So');
-      assert.equal((await cdp.send('DOMDebugger.getEventListeners', {objectId})).listeners.filter(item => item.type === 'toggle').length, 0);
-      assert.equal(await picker.evaluate(node => node.open), true);
-      await cdp.send('Runtime.releaseObject', {objectId});
-      await picker.locator('summary').click();
+      const initial = await picker.elementHandle();
+      const choice = picker.locator('[data-collection-column="editing"]');
+      const originallyChecked = await choice.isChecked();
+      try {
+        assert.equal((await cdp.send('DOMDebugger.getEventListeners', {objectId})).listeners.filter(item => item.type === 'toggle').length, 0);
+        // Changing a column exercises the real render path without focusing outside the disclosure.
+        for (let i = 0; i < cycles; i++) {
+          const checked = i % 2 === 0 ? !originallyChecked : originallyChecked;
+          await choice.setChecked(checked);
+          assert.equal(await page.locator('thead [data-column="editing"]').count(), Number(checked));
+          assert.equal(await picker.evaluate(node => node.open), true);
+          assert.equal(await picker.evaluate((node, previous) => node === previous, initial), true);
+          assert.equal((await cdp.send('DOMDebugger.getEventListeners', {objectId})).listeners.filter(item => item.type === 'toggle').length, 0);
+        }
+        await choice.setChecked(originallyChecked);
+        await page.locator('#search').focus();
+        assert.equal(await picker.evaluate(node => node.open), false);
+        for (let i = 0; i < cycles; i++) {
+          await page.locator('#search').fill(i % 2 ? 'Soak' : 'So');
+          assert.equal(await picker.evaluate(node => node.open), false);
+        }
+        assert.equal(await picker.evaluate((node, previous) => node === previous, initial), true);
+        assert.equal((await cdp.send('DOMDebugger.getEventListeners', {objectId})).listeners.filter(item => item.type === 'toggle').length, 0);
+      } finally {
+        await initial.dispose();
+        await cdp.send('Runtime.releaseObject', {objectId});
+      }
       await page.locator('#search').fill('');
       await page.locator('[data-act="toggle-view"][aria-pressed="false"]').click();
       for (let i = 0; i < cycles; i++) {
