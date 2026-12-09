@@ -293,6 +293,7 @@ select:disabled {
   @supports (appearance: base-select) and selector(select::picker(select)) and (position-try-order: most-height) and (width: anchor-size(width)) {
     select:not([multiple], [size]:not([size="1"])) {
       appearance: base-select;
+      display: inline-flex;
       align-items: center;
       gap: var(--ds-space-3);
       background-image: none;
@@ -402,8 +403,14 @@ textarea {
   color: var(--ds-color-form-label);
 }
 
-.form-field > :is(input:not([type="checkbox"]):not([type="radio"]):not([type="date"]), select, textarea) {
+/* Form fields define the outer width, not the internal select layout.
+   Overriding a customizable select with display:block can place the selected
+   value and picker icon on separate lines instead of centering both. */
+.form-field > :is(input:not([type="checkbox"]):not([type="radio"]):not([type="date"]), select[multiple], select[size]:not([size="1"]), textarea) {
   display: block;
+}
+
+.form-field > :is(input:not([type="checkbox"]):not([type="radio"]):not([type="date"]), select, textarea) {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;

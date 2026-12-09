@@ -1,6 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
 import {session, seed} from './support.js';
+
+// Inspect the painted glyphs rather than the pseudo-element's declared size.
+// A block-level customizable select can report the correct height, padding
+// and align-items while its selected text and chevron sit on different lines.
+async function paintedCenters(locator) {
+  const {data, info} = await sharp(await locator.screenshot({animations: 'disabled'})).removeAlpha().raw().toBuffer({resolveWithObject: true});
+  const {width, height, channels} = info;
+  const background = [...data.subarray((Math.floor(height / 2) * width + 3) * channels, (Math.floor(height / 2) * width + 3) * channels + 3)];
+  const ranges = {text: [4, width - 34], arrow: [width - 34, width - 4]};
+  const centers = {};
+  for (const [part, [left, right]] of Object.entries(ranges)) {
+    const rows = [];
+    for (let y = 3; y < height - 3; y++) {
+      for (let x = left; x < right; x++) {
+        const offset = (y * width + x) * channels;
+        if (background.some((value, i) => Math.abs(data[offset + i] - value) > 65)) {
+          rows.push(y);
+          break;
+        }
+      }
+    }
+    assert.ok(rows.length, `visible ${part} in select`);
+    centers[part] = (rows[0] + rows.at(-1) + 1 - height) / 2;
+  }
+  return centers;
+}
 
 test('browser: filter fields match the checkbox picker surface and single selects share its chevron', async () => {
   await session(async ({page, open, base}) => {
@@ -40,9 +67,13 @@ test('browser: filter fields match the checkbox picker surface and single select
               const styled = css.appearance === 'base-select';
               const size = parseFloat(styled ? icon.width : css.backgroundSize);
               const inset = parseFloat(css.borderInlineEndWidth) + (styled ? parseFloat(css.paddingInlineEnd) : parseFloat(css.backgroundPositionX.match(/calc\(100% - ([\d.]+)px\)/)?.[1] || css.getPropertyValue('--ds-field-padding-inline')));
-              return {appearance: css.appearance, size, inset, height: select.getBoundingClientRect().height, glyph: styled ? icon.maskImage : css.backgroundImage, color: styled ? icon.backgroundColor : css.color};
+              return {appearance: css.appearance, display: css.display, alignItems: css.alignItems, size, inset, height: select.getBoundingClientRect().height, glyph: styled ? icon.maskImage : css.backgroundImage, color: styled ? icon.backgroundColor : css.color};
             });
             assert.ok(['base-select', 'none'].includes(geometry.appearance));
+            if (geometry.appearance === 'base-select') {
+              assert.ok(['flex', 'inline-flex'].includes(geometry.display), `${theme}/${width}/${panel}: styled select must lay out its label and chevron in one flex row (${geometry.display})`);
+              assert.equal(geometry.alignItems, 'center');
+            }
             assert.equal(geometry.height, 44);
             assert.equal(geometry.size, arrow.width);
             assert.ok(Math.abs(geometry.inset - arrow.inset) < 0.6, `${theme}/${width}/${panel}: arrow inset`);
@@ -50,6 +81,20 @@ test('browser: filter fields match the checkbox picker surface and single select
             assert.equal(geometry.color, arrow.color);
           }
           assert.ok(await visible.evaluate(element => element.scrollWidth <= element.clientWidth + 1), `${theme}/${width}/${panel}: no overflow`);
+          if (panel === 'general' && [390, 1440].includes(width)) {
+            // Measure the real native trigger and the multi-select reference,
+            // with identical short text to eliminate differences in glyphs.
+            const referenceLabel = picker.locator('[data-collection-picker-trigger-label]');
+            const original = await referenceLabel.textContent();
+            const selected = await native.evaluate(element => element.selectedOptions[0].textContent);
+            await referenceLabel.evaluate((element, value) => {element.textContent = value;}, selected);
+            const referenceCenters = await paintedCenters(picker);
+            const nativeCenters = await paintedCenters(native);
+            await referenceLabel.evaluate((element, value) => {element.textContent = value;}, original);
+            for (const part of ['text', 'arrow']) {
+              assert.ok(Math.abs(nativeCenters[part] - referenceCenters[part]) <= 2, `${theme}/${width}: ${part} alignment: ${JSON.stringify({nativeCenters, referenceCenters})}`);
+            }
+          }
           if (width === 1440 && panel === 'general') await page.locator('.collection-filter-extra').screenshot({path: `test-artifacts/collection-filter-controls-${theme}.png`, animations: 'disabled'});
         }
       }
