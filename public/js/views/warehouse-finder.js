@@ -51,8 +51,8 @@ export function renderWarehouseFinderResults({items, total, page, pages}) {
     renderTemplate('warehouseFinderPages', {
       ariaLabel: t('warehouse.find.pagination'),
       page: t('warehouse.find.page', {page, pages}),
-      warehouseFindPrevButton: actionButton({action: 'warehouse-find-prev', label: t('warehouse.find.previous'), disabled: page <= 1}),
-      warehouseFindNextButton: actionButton({action: 'warehouse-find-next', label: t('warehouse.find.next'), disabled: page >= pages}),
+      warehouseFindPrevButton: actionButton({size: 'small', action: 'warehouse-find-prev', label: t('warehouse.find.previous'), disabled: page <= 1}),
+      warehouseFindNextButton: actionButton({size: 'small', action: 'warehouse-find-next', label: t('warehouse.find.next'), disabled: page >= pages}),
     }) : '';
   return renderTemplate('renderWarehouseFinderResults', {
     count: count,

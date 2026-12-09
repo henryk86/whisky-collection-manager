@@ -178,7 +178,7 @@ export function renderWarehouseWorkspace(model) {
                 highlighted: t('warehouse.find.highlighted', {name: bottleLabel(focusBottle), location: focusPlace.label}),
               }) :
               '',
-            warehouseReturnFindButton: actionButton({action: 'warehouse-return-find', trustedContent: t(returnLabelKey)}),
+            warehouseReturnFindButton: actionButton({size: 'small', action: 'warehouse-return-find', trustedContent: t(returnLabelKey)}),
             warehouseFindClearButton: actionButton({action: 'warehouse-find-clear', variant: 'text', className: 'warehouse-find-clear', title: t('warehouse.find.clearHighlight'), ariaLabel: t('warehouse.find.clearHighlight'), trustedContent: renderTemplate('warehouseReturnFind-warehouseFindClearButton-content'), iconOnly: true}),
           }) : '';
         // The physical wall intentionally omits furniture without shelves.

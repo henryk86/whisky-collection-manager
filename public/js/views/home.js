@@ -626,12 +626,10 @@ export function createHomeView({
                   value: value,
                   closeIcon: closeIcon,
                 }))),
-              resetAllCollectionFiltersButton: actionButton({action: 'reset-all-collection-filters', variant: 'text', className: 'collection-filter-panel-reset', label: t('home.filters.resetAll')}),
             }
           ) : '',
           toggleCollectionFiltersButton: actionButton({action: 'toggle-collection-filters', className: 'collection-filter-toggle', trustedContent: renderTemplate('toolbar-toggleCollectionFiltersButton-content', {filterButtonLabel: t('home.filters.filters'), filterButtonCount: filterCount ? ` (${filterCount})` : ''}), attributes: {'aria-expanded': filtersExpanded, 'aria-controls': 'collection-filter-extra'}}),
           collectionFlightPlanButton: actionButton({action: 'collection-flight-plan', className: 'collection-flight-plan', icon: flightPlanIcon, label: t('collection.results.planFlight'), wrapLabel: true, disabled: !(list.length)}),
-          resetAllCollectionFiltersButton: actionButton({action: 'reset-all-collection-filters', variant: 'text', className: 'collection-filter-panel-reset', title: t('home.filters.resetAll'), trustedContent: renderTemplate('toolbar-resetAllCollectionFiltersButton-content')}),
         });
       })(),
       count: t(list.length === (mode === 'bottles' ? total : collection.bottlings.length) ? 'collection.results.count' : 'home.extended.filteredCount', {count: list.length, total: mode === 'bottles' ? total : collection.bottlings.length, label}),
@@ -700,8 +698,8 @@ export function createHomeView({
         {
           rangeSummary: t("home.pagination.rangeSummary", {from: pageData.from, to: pageData.to, total: pageData.total, label}),
           pageOf: t("home.pagination.pageOf", {page: pageData.page, total: pageData.pageCount}),
-          previousPageButton: actionButton({ariaLabel: t('home.pagination.previousPageLabel'), icon: chevronLeftIcon, iconOnly: true, data: {'page-to': Math.max(1, pageData.page - 1)}, disabled: pageData.page === 1}),
-          nextPageButton: actionButton({ariaLabel: t('home.pagination.nextPageLabel'), icon: chevronRightIcon, iconOnly: true, data: {'page-to': Math.min(pageData.pageCount, pageData.page + 1)}, disabled: pageData.page === pageData.pageCount}),
+          previousPageButton: actionButton({size: 'small', ariaLabel: t('home.pagination.previousPageLabel'), icon: chevronLeftIcon, iconOnly: true, data: {'page-to': Math.max(1, pageData.page - 1)}, disabled: pageData.page === 1}),
+          nextPageButton: actionButton({size: 'small', ariaLabel: t('home.pagination.nextPageLabel'), icon: chevronRightIcon, iconOnly: true, data: {'page-to': Math.min(pageData.pageCount, pageData.page + 1)}, disabled: pageData.page === pageData.pageCount}),
         }
       ) : '',
       resultsContent: list.length ? (state.view === 'cards' ?

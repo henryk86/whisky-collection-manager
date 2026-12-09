@@ -394,11 +394,11 @@ function shelfPanel(w, room, furniture, {managementOnly = false} = {}) {
           length: overflow,
         }) : '',
       hint: !occupied && shelf.capacity !== 0 ? renderTemplate('hint') : '',
-      warehouseShelfUpButton: actionButton({action: 'warehouse-shelf-up', title: t('warehouse.shelves.moveUp'), ariaLabel: t('warehouse.shelves.moveUp'), icon: arrowUpIcon, iconOnly: true, data: {'id': String(shelf.id ?? '')}, disabled: !(canMoveUp)}),
-      warehouseShelfDownButton: actionButton({action: 'warehouse-shelf-down', title: t('warehouse.shelves.moveDown'), ariaLabel: t('warehouse.shelves.moveDown'), icon: arrowDownIcon, iconOnly: true, data: {'id': String(shelf.id ?? '')}, disabled: !(canMoveDown)}),
-      warehouseShelfCopyButton: actionButton({action: 'warehouse-shelf-copy', label: t('warehouse.furniture.copy'), data: {'id': String(shelf.id ?? '')}}),
-      warehouseShelfEditButton: actionButton({action: 'warehouse-shelf-edit', label: t('common.actions.edit'), data: {'id': String(shelf.id ?? '')}}),
-      warehouseShelfDeleteButton: actionButton({action: 'warehouse-shelf-delete', variant: 'destructive', label: t('common.actions.remove'), data: {'id': String(shelf.id ?? '')}}),
+      warehouseShelfUpButton: actionButton({size: 'small', action: 'warehouse-shelf-up', title: t('warehouse.shelves.moveUp'), ariaLabel: t('warehouse.shelves.moveUp'), icon: arrowUpIcon, iconOnly: true, data: {'id': String(shelf.id ?? '')}, disabled: !(canMoveUp)}),
+      warehouseShelfDownButton: actionButton({size: 'small', action: 'warehouse-shelf-down', title: t('warehouse.shelves.moveDown'), ariaLabel: t('warehouse.shelves.moveDown'), icon: arrowDownIcon, iconOnly: true, data: {'id': String(shelf.id ?? '')}, disabled: !(canMoveDown)}),
+      warehouseShelfCopyButton: actionButton({size: 'small', action: 'warehouse-shelf-copy', label: t('warehouse.furniture.copy'), data: {'id': String(shelf.id ?? '')}}),
+      warehouseShelfEditButton: actionButton({size: 'small', action: 'warehouse-shelf-edit', label: t('common.actions.edit'), data: {'id': String(shelf.id ?? '')}}),
+      warehouseShelfDeleteButton: actionButton({size: 'small', action: 'warehouse-shelf-delete', variant: 'destructive', label: t('common.actions.remove'), data: {'id': String(shelf.id ?? '')}}),
     });
   }));
   return renderTemplate('panel', {

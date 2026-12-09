@@ -192,11 +192,11 @@ export function pagerHtml({page, pageCount, total, from, to}, selectedSize,
    * @return {!import('../ui/render-plan.js').RenderPlan} Pagination button with target page and disabled state.
    */
   const button = (target, label, title, disabled = false) =>
-    actionButton({className: 'pagination-button', ariaLabel: title, trustedContent: label, data: {'page-to': target}, disabled: disabled});
+    actionButton({size: 'small', className: 'pagination-button', ariaLabel: title, trustedContent: label, data: {'page-to': target}, disabled: disabled});
   const pages = composeMarkup(visiblePages(page, pageCount).map(number =>
     number === '…'
       ? renderTemplate('paginationEllipsis')
-      : actionButton({className: 'pagination-button' + String(number === page ? ' current' : ''), ariaLabel: t("home.pagination.pageLabel", {page: number}), trustedContent: number, data: {'page-to': number}, attributes: {...(number === page ? {"aria-current": "page"} : {})}})));
+      : actionButton({size: 'small', className: 'pagination-button' + String(number === page ? ' current' : ''), ariaLabel: t("home.pagination.pageLabel", {page: number}), trustedContent: number, data: {'page-to': number}, attributes: {...(number === page ? {"aria-current": "page"} : {})}})));
   return renderTemplate('collectionPagination', {
     rangeSummary: t("home.pagination.rangeSummary", {from, to, total, label}),
     button: button(1, chevronsLeftIcon, t('home.pagination.first'), page === 1),

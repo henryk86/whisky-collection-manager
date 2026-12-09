@@ -239,8 +239,8 @@ export function createWarehouseFormController({w, currentRoom, selectedFurniture
         shelfNavigation =
           renderTemplate('warehouseShelfEditorNavigation', {
             position: t('warehouse.shelves.position', {current: index + 1, total: order.length}),
-            previousShelfButton: actionButton({action: 'warehouse-shelf-switch', icon: arrowLeftIcon, label: t('warehouse.shelves.previous'), wrapLabel: true, data: {'target': String((order[index - 1]?.id || '') ?? '')}, disabled: index === 0}),
-            nextShelfButton: actionButton({action: 'warehouse-shelf-switch', trustedContent: renderTemplate('warehouseShelfEditorNavigation-nextShelfButton-content', {arrowRightIcon: arrowRightIcon}), data: {'target': String((order[index + 1]?.id || '') ?? '')}, disabled: index === order.length - 1}),
+            previousShelfButton: actionButton({size: 'small', action: 'warehouse-shelf-switch', icon: arrowLeftIcon, label: t('warehouse.shelves.previous'), wrapLabel: true, data: {'target': String((order[index - 1]?.id || '') ?? '')}, disabled: index === 0}),
+            nextShelfButton: actionButton({size: 'small', action: 'warehouse-shelf-switch', trustedContent: renderTemplate('warehouseShelfEditorNavigation-nextShelfButton-content', {arrowRightIcon: arrowRightIcon}), data: {'target': String((order[index + 1]?.id || '') ?? '')}, disabled: index === order.length - 1}),
           });
       }
       title = item ? t("warehouse.shelves.edit") : t("warehouse.shelves.add");

@@ -2123,6 +2123,7 @@ tr.clickable:hover {
   color: var(--ds-color-action-danger);
 }
 
+.collection-filter-panel-reset,
 .collection-flavor-remove {
   background: transparent;
   border: 0;
@@ -2133,6 +2134,7 @@ tr.clickable:hover {
   cursor: pointer;
 }
 
+.collection-filter-panel-reset:hover,
 .collection-flavor-remove:hover {
   color: var(--ink);
 }
@@ -2143,10 +2145,7 @@ tr.clickable:hover {
 }
 
 .collection-filter-panel-reset {
-  color: var(--muted);
-  font-size: var(--ds-type-ui-sm);
-  font-weight: 400;
-  letter-spacing: normal;
+  font-size: 13px;
 }
 
 .collection-filter-reset-icon {
@@ -2599,9 +2598,10 @@ tr.clickable:hover {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    flex: 0 0 var(--ds-control-height);
+    flex: 0 0 32px;
     margin-inline-start: auto;
-    width: var(--ds-control-height);
+    width: 32px;
+    height: 32px;
     padding: 0;
   }
 

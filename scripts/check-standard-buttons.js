@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {parseTemplates} from '../public/js/ui/templates.js';
+import {parseJavaScript, forEachChild} from './javascript-ast.js';
 
 // Specialty controls have their own interaction geometry. Keep this list
 // action-specific: a new regular action in the same template is not exempt.
@@ -62,11 +63,56 @@ function files(root, extension) {
   assert.deepEqual([...found].sort(), [...rawButtons].sort(), 'keep the exception list current');
 }
 
+// Only navigation and the five compartment-row actions use compact shared
+// buttons. Other actions in the same view retain the standard geometry.
+const compactButtons = new Set([
+  'views/collection-presentation.js:data-page-to',
+  'views/home.js:data-page-to',
+  'views/map.js:data-map-page',
+  ...['prev', 'next'].map(action => `views/warehouse-finder.js:warehouse-find-${action}`),
+  ...['prev', 'next'].map(action => `views/warehouse-unassigned-tray.js:warehouse-unassigned-${action}`),
+  'views/warehouse-form-controller.js:warehouse-shelf-switch',
+  'views/warehouse-workspace.js:warehouse-return-find',
+  ...['up', 'down', 'copy', 'edit', 'delete'].map(action => `views/warehouse-presentation.js:warehouse-shelf-${action}`),
+]);
+
+/**
+ * Reads a statically named property from a renderer options object.
+ * @param {*} object ESTree object expression.
+ * @param {string} name Property name.
+ * @return {*} Property value expression, if present.
+ */
+function option(object, name) {
+  return object?.type === 'ObjectExpression' ? object.properties.find(property =>
+    property.type === 'Property' && !property.computed && (property.key.name ?? property.key.value) === name)?.value : undefined;
+}
+
 {
-  for (const filename of files(path.join('public', 'js'), '.js')) {
+  const root = path.join('public', 'js');
+  const found = new Set();
+  for (const filename of files(root, '.js')) {
     const source = fs.readFileSync(filename, 'utf8');
-    assert.doesNotMatch(source, /\bsize\s*:\s*['"]small['"]/g, `Use the standard size in ${filename}`);
+    const relative = path.relative(root, filename).split(path.sep).join('/');
+    /**
+     * Enforces action-specific compact sizes without relying on line breaks.
+     * @param {*} node Current syntax node.
+     * @param {*=} parent Parent expression.
+     */
+    function visit(node, parent) {
+      if (option(node, 'size')?.value === 'small') {
+        assert.ok(parent?.type === 'CallExpression' && parent.callee.name === 'actionButton' && parent.arguments[0] === node,
+          `Use the standard size in ${relative}:${node.loc.start.line}`);
+        const action = option(node, 'action')?.value;
+        const data = option(node, 'data');
+        const identity = `${relative}:${action || (option(data, 'page-to') ? 'data-page-to' : option(data, 'map-page') ? 'data-map-page' : 'unknown')}`;
+        assert.ok(compactButtons.has(identity), `Use the standard size: ${identity}`);
+        found.add(identity);
+      }
+      forEachChild(node, child => visit(child, node));
+    }
+    visit(parseJavaScript(filename, source).program);
   }
+  assert.deepEqual([...found].sort(), [...compactButtons].sort(), 'keep the compact action exceptions current');
 }
 
 console.log('Standard button ownership and compact-control exceptions OK.');

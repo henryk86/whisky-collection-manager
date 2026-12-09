@@ -1,4 +1,4 @@
-import {domElements, domText, domIndex, domScope, assertDom, assertDomOrder} from './component-dom.js';
+import {domElements, domText, domIndex, domScope, assertDom, assertDomOrder, visibleComponentPage} from './component-dom.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHomeView} from '../../public/js/views/home.js';
@@ -341,6 +341,31 @@ test(
       view.handleClick(toggle);
       view();
       assert.ok((await domElements(html, '[data-expanded="true"]')).length > 0);
+      const resets = await domElements(html, '[data-act="reset-all-collection-filters"]');
+      assert.equal(resets.length, 2);
+      for (const reset of resets) {
+        assert.equal(reset.tag, 'button');
+        assert.equal(reset.attributes.class, 'collection-filter-panel-reset');
+        assert.equal(reset.text.trim(), 'Alle Filter zurücksetzen');
+      }
+      const page = await visibleComponentPage(html);
+      try {
+        for (const width of [320, 390, 768, 1024, 1440]) {
+          await page.setViewportSize({width, height: 900});
+          for (const theme of ['light', 'dark']) {
+            await page.evaluate(value => {document.documentElement.dataset.theme = value;}, theme);
+            const metrics = await page.locator('#component-layout [data-act="reset-all-collection-filters"]').evaluateAll(nodes => nodes.map(node => ({height: node.getBoundingClientRect().height, border: getComputedStyle(node).borderTopWidth, background: getComputedStyle(node).backgroundColor})));
+            assert.equal(metrics.length, 2);
+            for (const control of metrics) {
+              assert.ok(control.height > 0 && control.height < 44);
+              assert.equal(control.border, '0px');
+              assert.equal(control.background, 'rgba(0, 0, 0, 0)');
+            }
+          }
+        }
+      } finally {
+        await page.locator('#component-layout').evaluate(node => node.remove());
+      }
       view.handleClick({dataset: {resetCollectionFilter: 'status'}});
       assert.equal(state.status, 'all');
       assert.equal((await domElements(html, '[data-reset-collection-filter="status"]')).length, 0);

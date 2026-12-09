@@ -174,8 +174,8 @@ export function createMapView({state, shell, modal, settings}) {
               mapListPager: totalPages > 1 ?
                 renderTemplate('mapListPager', {
                   pageOf: t("map.pagination.pageOf", {page, total: totalPages}),
-                  prevButton: actionButton({ariaLabel: t('map.pagination.previousBottlings'), icon: chevronLeftIcon, iconOnly: true, data: {'map-page': 'prev'}, disabled: page === 1}),
-                  nextButton: actionButton({ariaLabel: t('map.pagination.moreBottlings'), icon: chevronRightIcon, iconOnly: true, data: {'map-page': 'next'}, disabled: page === totalPages}),
+                  prevButton: actionButton({size: 'small', ariaLabel: t('map.pagination.previousBottlings'), icon: chevronLeftIcon, iconOnly: true, data: {'map-page': 'prev'}, disabled: page === 1}),
+                  nextButton: actionButton({size: 'small', ariaLabel: t('map.pagination.moreBottlings'), icon: chevronRightIcon, iconOnly: true, data: {'map-page': 'next'}, disabled: page === totalPages}),
                 }) : '',
             }) : renderTemplate('hint3'),
           mapEditButton: actionButton({className: 'map-position-edit', title: t('map.actions.correctLocation'), ariaLabel: t("map.actions.correctLocationFor", {name: String(selected.name ?? '')}), icon: editIcon, iconOnly: true, data: {'map-edit': selected.id}}),

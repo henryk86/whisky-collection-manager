@@ -44,8 +44,8 @@ export function renderUnassignedTrayPage(warehouse, selectedIds = [],
     placeholder: t('warehouse.wall.unassignedSearchPlaceholder'),
     ariaLabel: t('warehouse.wall.unassignedSearch'),
     pageOf: t('home.pagination.pageOf', {page: data.page, total: data.pages}),
-    warehouseUnassignedPrevButton: actionButton({action: 'warehouse-unassigned-prev', label: t('home.pagination.previous'), disabled: data.page === 1}),
-    warehouseUnassignedNextButton: actionButton({action: 'warehouse-unassigned-next', label: t('home.pagination.next'), disabled: data.page === data.pages}),
+    warehouseUnassignedPrevButton: actionButton({size: 'small', action: 'warehouse-unassigned-prev', label: t('home.pagination.previous'), disabled: data.page === 1}),
+    warehouseUnassignedNextButton: actionButton({size: 'small', action: 'warehouse-unassigned-next', label: t('home.pagination.next'), disabled: data.page === data.pages}),
   });
 }
 
