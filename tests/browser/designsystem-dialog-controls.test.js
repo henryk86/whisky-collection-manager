@@ -17,7 +17,7 @@ async function goTastings(page) {
 test('browser: header icon actions stay square at every responsive breakpoint', async () => {
   await session(async ({page, open}) => {
     await open();
-    for (const width of [320, 390, 450, 740, 768, 960, 1024, 1440]) {
+    for (const width of [320, 390, 450, 740, 768, 960, 961, 1024, 1440]) {
       await page.setViewportSize({width, height: 900});
       for (const theme of ['light', 'dark']) {
         await page.evaluate(value => {document.documentElement.dataset.theme = value;}, theme);
@@ -28,11 +28,20 @@ test('browser: header icon actions stay square at every responsive breakpoint', 
         }));
         assert.equal(boxes.length, width <= 960 ? 4 : 2);
         for (const box of boxes) {
-          assert.equal(box.width, 44, `${theme}/${width}: ${box.action} width`);
+          assert.equal(box.width, width <= 960 ? 34 : 44, `${theme}/${width}: ${box.action} width`);
           assert.equal(box.height, box.width, `${theme}/${width}: ${box.action} square`);
           assert.ok(box.left >= 0 && box.right <= width, `${theme}/${width}: ${box.action} fits`);
         }
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${theme}/${width}: no overflow`);
+        await page.locator('#menu-button').click();
+        const drawerClose = page.locator('#site-drawer [data-act="close-menu"]');
+        await drawerClose.waitFor({state: 'visible'});
+        assert.equal(await drawerClose.evaluate(node => node.classList.contains('small')), true);
+        const drawerRect = await drawerClose.boundingBox();
+        assert.equal(drawerRect.width, 34, `${theme}/${width}: drawer close width`);
+        assert.equal(drawerRect.height, 34, `${theme}/${width}: drawer close height`);
+        await drawerClose.click();
+        await drawerClose.waitFor({state: 'hidden'});
       }
     }
   });
@@ -78,8 +87,9 @@ test(
           assert.ok(current.overflow <= 1, `${width}/${theme}: no horizontal overflow`);
           // Focus stays in the application dialog when trying to Tab out.
           const close = page.locator('#modal-root .ds-modal-close');
+          assert.equal(await close.evaluate(node => node.classList.contains('small')), true);
           const closeRect = await close.boundingBox();
-          assert.equal(closeRect.width, 44, `${width}/${theme}: square close button width`);
+          assert.equal(closeRect.width, 34, `${width}/${theme}: square close button width`);
           assert.equal(closeRect.height, closeRect.width, `${width}/${theme}: square close button height`);
           await close.focus();
           await page.keyboard.press('Tab');

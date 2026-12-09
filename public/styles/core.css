@@ -967,13 +967,17 @@ tr.clickable:hover {
     margin-left: 0;
   }
 
-  /* Scan and add also become icon-only at this breakpoint. */
+  /* Scan and add also become icon-only at this breakpoint. All four
+     actions use the shared small icon-button size. */
   .top-actions > .btn {
-    flex: 0 0 var(--ds-button-height);
-    width: var(--ds-button-height);
-    min-width: var(--ds-button-height);
-    height: var(--ds-button-height);
-    min-height: var(--ds-button-height);
+    --ds-icon-button-size: var(--ds-button-height-sm);
+    flex: none;
+    width: var(--ds-icon-button-size);
+    min-width: var(--ds-icon-button-size);
+    max-width: var(--ds-icon-button-size);
+    height: var(--ds-icon-button-size);
+    min-height: var(--ds-icon-button-size);
+    max-height: var(--ds-icon-button-size);
     padding: 0;
     font-size: 17px;
     letter-spacing: 0;
