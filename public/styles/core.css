@@ -968,9 +968,9 @@ tr.clickable:hover {
   }
 
   /* Scan and add also become icon-only at this breakpoint. All four
-     actions use the shared small icon-button size. */
+     actions use the dedicated mobile header size. */
   .top-actions > .btn {
-    --ds-icon-button-size: var(--ds-button-height-sm);
+    --ds-icon-button-size: var(--ds-mobile-header-button-size);
     flex: none;
     width: var(--ds-icon-button-size);
     min-width: var(--ds-icon-button-size);

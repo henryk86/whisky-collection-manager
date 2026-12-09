@@ -202,6 +202,7 @@
   --ds-control-height: 44px;
   --ds-button-height: var(--ds-control-height);
   --ds-button-height-sm: 34px;
+  --ds-mobile-header-button-size: 40px;
   --ds-button-height-lg: 48px;
   --ds-button-lg-padding-block: 13px;
   --ds-button-lg-padding-inline: 20px;

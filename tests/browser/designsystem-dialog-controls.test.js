@@ -28,7 +28,7 @@ test('browser: header icon actions stay square at every responsive breakpoint', 
         }));
         assert.equal(boxes.length, width <= 960 ? 4 : 2);
         for (const box of boxes) {
-          assert.equal(box.width, width <= 960 ? 34 : 44, `${theme}/${width}: ${box.action} width`);
+          assert.equal(box.width, width <= 960 ? 40 : 44, `${theme}/${width}: ${box.action} width`);
           assert.equal(box.height, box.width, `${theme}/${width}: ${box.action} square`);
           assert.ok(box.left >= 0 && box.right <= width, `${theme}/${width}: ${box.action} fits`);
         }
