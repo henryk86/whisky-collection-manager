@@ -260,7 +260,7 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
     await page.locator('#filter-status').selectOption('open');
     assert.equal(await cards.count(), 0);
     assert.equal(await more.innerText(), 'Filter (1)');
-    await page.locator('[data-act="reset-collection-filter-panel"][data-filter-panel="inventory"]').click();
+    await page.locator('.collection-filter-section-bar [data-act="reset-all-collection-filters"]').click();
     assert.equal(await cards.count(), 3);
     assert.equal(await more.innerText(), 'Filter');
     await page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="general"]').click();
@@ -484,12 +484,11 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
     await page.locator('[data-view-name]').fill('Live filters');
     await page.locator('[data-act="collection-view-save-confirm"]').click();
     await saved.locator('summary', {hasText: 'Live filters'}).waitFor();
-    await page.locator('[data-act="reset-collection-filter-panel"][data-filter-panel="flavor"]').click();
-    assert.equal(await cards.count(), 2, 'reset flavor only, tag remains');
+    await page.locator('.collection-filter-section-bar [data-act="reset-all-collection-filters"]').click();
+    assert.equal(await cards.count(), 3, 'reset clears both flavor and tag filters');
     assert.equal(await min.count(), 0);
     await tagToggle.click();
-    await page.locator('[data-act="reset-collection-filter-panel"][data-filter-panel="tags"]').click();
-    assert.equal(await cards.count(), 3);
+    assert.equal(await tags.locator('[data-tag-filter-choice][value="Rarität"]').getAttribute('aria-pressed'), 'false');
     await saved.locator('summary').click();
     await saved.locator('[data-act="collection-view-apply"]', {hasText: 'Live filters'}).click();
     assert.equal(await cards.count(), 1);
@@ -520,7 +519,7 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
     assert.equal(await page.locator('[data-display-view="table"]').getAttribute('aria-pressed'), 'true');
     await page.locator('[data-display-view="table"]').click();
     assert.equal(await page.locator('tbody tr').count(), 1, 'reselecting the active display leaves it unchanged');
-    await page.locator('[data-act="reset-all-collection-filters"]').click();
+    await page.locator('.collection-filter-active [data-act="reset-all-collection-filters"]').click();
     assert.equal(await page.locator('tbody tr').count(), 3);
     assert.equal(await page.locator('#filter-sort').inputValue(), 'nameDesc', 'reset does not change sorting');
     assert.equal(await page.locator('[data-display-view="table"]').getAttribute('aria-pressed'), 'true');
@@ -528,6 +527,62 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
     await saved.locator('summary').click();
     await saved.locator('[data-act="collection-view-apply"]', {hasText: 'Live filters'}).click();
     assert.equal(await cards.count(), 1, 'saved view restores display and filters after reset');
+  });
+});
+
+test('browser: reset in every filter tab clears all live criteria without changing display preferences', async () => {
+  await session(async ({page, open, base}) => {
+    await seed(base);
+    await seed(base, '000124');
+    const preset = {
+      id: 'all-filter-tabs', name: 'All filter tabs',
+      filters: {
+        search: 'no-such-whisky', status: 'open', completion: 'complete', distillery: 'all', rating: 'unrated', volumeType: 'sample',
+        properties: {coloured: 'true'}, overviewFilters: {abv: ['50', '60'], caskGroups: ['bourbon'], age: ['12', ''], currency: ['EUR'], purchasePrice: ['50', '100']},
+        flavorCriteria: [{axis: 'smoky', min: 6, max: 10}], profileMissing: false, profilePresent: true,
+        tags: ['Rarität'], tagMatch: 'any', tagScope: 'bottle', tagsMissing: false,
+      },
+      display: {sort: 'nameDesc', view: 'table', mode: 'bottles', columns: {bottlings: ['name'], bottles: ['name', 'abv']}},
+    };
+    assert.equal((await requestJson(base, '/api/settings/saved-views', 'PUT', {views: [preset]})).status, 200);
+    await open();
+    await page.locator('[data-act="toggle-collection-filters"]').click();
+    const saved = page.locator('#collection-saved-views');
+    const apply = saved.locator('[data-act="collection-view-apply"]', {hasText: preset.name});
+    const reset = page.locator('.collection-filter-section-bar .collection-filter-panel-reset');
+    const triggers = page.locator('[data-act="toggle-collection-filter-panel"]');
+    for (const [panel, width] of [['general', 1440], ['cask', 1024], ['inventory', 768], ['flavor', 390], ['tags', 320]]) {
+      await page.setViewportSize({width, height: 900});
+      await saved.locator('summary').click();
+      await apply.click();
+      const trigger = triggers.and(page.locator(`[data-filter-panel="${panel}"]`));
+      await trigger.click();
+      assert.equal(await page.locator('tbody tr').count(), 0);
+      assert.equal(await triggers.evaluateAll(buttons => buttons.filter(button => /\(\d+\)/.test(button.textContent)).length), 5, 'all tabs have active criteria');
+      assert.equal(await page.locator('#search').inputValue(), 'no-such-whisky');
+      if (panel === 'tags') await page.locator('#filter-tag-search').fill('Rar');
+      await reset.click();
+      assert.equal(await page.locator('#search').inputValue(), '', `search cleared from ${panel}`);
+      assert.equal(await page.locator('.collection-filter-active').count(), 0, `all filter chips cleared from ${panel}`);
+      assert.equal(await triggers.evaluateAll(buttons => buttons.filter(button => /\(\d+\)/.test(button.textContent)).length), 0);
+      assert.equal(await page.locator('tbody tr').count(), 2);
+      assert.equal(await trigger.getAttribute('aria-pressed'), 'true', 'the active tab stays open');
+      assert.equal(await page.locator('.collection-filters').getAttribute('data-expanded'), 'true');
+      assert.equal(await page.locator('#filter-sort').inputValue(), 'nameDesc');
+      assert.equal(await page.locator('[data-display-view="table"]').getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.locator('[data-collection-mode="bottles"]').getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.locator('thead [data-column="abv"]').count(), 1);
+      if (panel === 'tags') {
+        assert.equal(await page.locator('#filter-tag-search').inputValue(), '');
+        assert.equal(await page.locator('#filter-tag-match').inputValue(), 'all');
+        assert.equal(await page.locator('#filter-tag-scope').inputValue(), 'both');
+      }
+    }
+    // Resetting live filters must not overwrite the persisted preset.
+    await saved.locator('summary').click();
+    await apply.click();
+    assert.equal(await page.locator('#search').inputValue(), 'no-such-whisky');
+    assert.equal(await page.locator('tbody tr').count(), 0);
   });
 });
 
@@ -872,7 +927,7 @@ test('browser: purchase date bounds remain readable and currency precedes price'
       assert.ok(await hint.isVisible());
       assert.equal(await toPrice.inputValue(), '');
       assert.equal(await page.locator('.whisky-card').count(), 1, 'clearing currency preserves the independent date bounds');
-      await page.locator('[data-act="reset-collection-filter-panel"]').click();
+      await page.locator('.collection-filter-section-bar [data-act="reset-all-collection-filters"]').click();
     }
   });
 });

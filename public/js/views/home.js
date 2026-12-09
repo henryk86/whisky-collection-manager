@@ -128,27 +128,7 @@ export function createHomeView({
     if (button.dataset.act === 'reset-all-collection-filters') {
       Object.assign(state, {search: '', properties: {}, overviewFilters: {}, status: 'all', completion: 'all', distillery: 'all', rating: 'all', volumeType: 'all', flavorCriteria: [], profilePresent: false, profileMissing: false, tags: [], tagMatch: 'all', tagScope: 'both', tagsMissing: false});
       tagSearch = '';
-      applyFilters('#search');
-      return;
-    }
-    if (button.dataset.act === 'reset-collection-filter-panel') {
-      const panel = button.dataset.filterPanel;
-      if (['general', 'cask', 'inventory'].includes(panel)) {
-        state.overviewFilters = Object.fromEntries(Object.entries(state.overviewFilters || {}).filter(([key]) => OVERVIEW_FILTERS[key]?.panel !== panel));
-        if (panel === 'general') Object.assign(state, {properties: {}, completion: 'all', distillery: 'all', rating: 'all'});
-        if (panel === 'inventory') Object.assign(state, {status: 'all', volumeType: 'all'});
-      } else if (button.dataset.filterPanel === 'flavor') {
-        state.flavorCriteria = [];
-        state.profilePresent = false;
-        state.profileMissing = false;
-      } else if (button.dataset.filterPanel === 'tags') {
-        state.tags = [];
-        state.tagMatch = 'all';
-        state.tagScope = 'both';
-        state.tagsMissing = false;
-        tagSearch = '';
-      } else return;
-      applyFilters();
+      applyFilters(button.closest?.('.collection-filter-section-bar') ? '.collection-filter-section-bar [data-act="reset-all-collection-filters"]' : '#search');
       return;
     }
     if (button.dataset.act === 'collection-storage-retry') {
@@ -595,7 +575,6 @@ export function createHomeView({
           planFlight: t('collection.results.planFlight'),
           filterButtonLabel: t('home.filters.filters'),
           filterButtonCount: filterCount ? ` (${filterCount})` : '',
-          activePanel: activeFilterPanel,
           generalHidden: activeFilterPanel === 'general' ? {} : {hidden: true},
           generalFilterButton: filterPanelToggle('general', t('home.filters.general'), generalCount),
           caskFilterButton: filterPanelToggle('cask', t('home.extended.caskPanel'), caskCount),
