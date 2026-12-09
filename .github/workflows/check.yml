@@ -38,6 +38,8 @@ jobs:
       - run: npm test
       - name: Test visual approval controller
         run: python3 -B -m unittest discover -s tests/unit -p visual_approval_test.py
+      - name: Test develop preview gate
+        run: python3 -B -m unittest discover -s tests/unit -p develop_image_gate_test.py
       - name: Validate future pull requests to develop
         if: github.event_name == 'pull_request' && github.base_ref == 'develop'
         run: node scripts/release-automation.js validate --range "HEAD^1..HEAD^2"
@@ -138,6 +140,32 @@ jobs:
             test "$VERSION_ONLY" = false
             test "$CHECKS_RESULT" = success && test "$BROWSERS_RESULT" = success && test "$WINDOWS_RESULT" = success
           fi
+
+      - uses: actions/checkout@v7
+        if: success() && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.head_ref == 'develop' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository))
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Record tested develop tree
+        if: success() && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.head_ref == 'develop' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository))
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export TESTED_COMMIT="$(git rev-parse HEAD)"
+          export TESTED_TREE="$(git rev-parse HEAD^{tree})"
+          node -e 'const e = process.env; console.log(JSON.stringify({head:e.PR_HEAD || e.GITHUB_SHA,commit:e.TESTED_COMMIT,tree:e.TESTED_TREE,event:e.GITHUB_EVENT_NAME,kind:"checks",pr:e.PR_NUMBER ? Number(e.PR_NUMBER) : null}))' \
+            > "$RUNNER_TEMP/checked-tree.json"
+      - uses: actions/upload-artifact@v7
+        if: success() && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.head_ref == 'develop' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository))
+        with:
+          name: develop-checks-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/checked-tree.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
 
   windows-persistence:
     needs: release-scope
