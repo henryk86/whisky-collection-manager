@@ -122,14 +122,9 @@ jobs:
         run: |
           set -euo pipefail
           node candidate/scripts/visual-compare.js "$RUNNER_TEMP/visual/base" "$RUNNER_TEMP/visual/head" "$RUNNER_TEMP/visual/report"
-          python3 - <<'PY'
-          import json, os, pathlib
-          report = pathlib.Path(os.environ['RUNNER_TEMP']) / 'visual/report/changes.json'
-          result = json.loads(report.read_text())
-          result.update(pr=int(os.environ['PR_NUMBER']), base=os.environ['BASE_SHA'],
-                        head=os.environ['HEAD_SHA'], merge=os.environ['MERGE_SHA'])
-          report.write_text(json.dumps(result))
-          PY
+          python3 candidate/scripts/visual-approval-data.py \
+            "$RUNNER_TEMP/visual/report/changes.json" \
+            "$RUNNER_TEMP/visual/approval/changes.json"
       - uses: actions/upload-artifact@v7
         with:
           name: visual-review-${{ github.run_attempt }}
@@ -140,7 +135,8 @@ jobs:
         if: success()
         with:
           name: visual-approval-data-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/visual/report/changes.json
+          path: ${{ runner.temp }}/visual/approval/changes.json
+          archive: true
           if-no-files-found: error
           retention-days: 14
 
@@ -169,6 +165,7 @@ jobs:
         with:
           name: visual-approval-data-${{ github.run_attempt }}
           path: ${{ runner.temp }}/visual-release/changes.json
+          archive: true
           if-no-files-found: error
           retention-days: 14
 

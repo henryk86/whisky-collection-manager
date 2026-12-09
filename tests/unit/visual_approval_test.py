@@ -3,6 +3,7 @@ import importlib.util
 import io
 import json
 import unittest
+from tempfile import TemporaryDirectory
 import urllib.error
 from unittest.mock import Mock, patch
 import zipfile
@@ -12,6 +13,11 @@ spec = importlib.util.spec_from_file_location(
     'visual_approval', Path(__file__).resolve().parents[2] / 'scripts/visual-approval.py')
 controller = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(controller)
+
+producer_spec = importlib.util.spec_from_file_location(
+    'visual_approval_data', Path(__file__).resolve().parents[2] / 'scripts/visual-approval-data.py')
+producer = importlib.util.module_from_spec(producer_spec)
+producer_spec.loader.exec_module(producer)
 
 FIRST = 'modal-edit__390__dark'
 SECOND = 'modal-edit__768__light'
@@ -83,6 +89,62 @@ class ApprovalTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             controller.read_artifact(raw.getvalue())
 
+
+    def test_large_comparison_uses_compact_approval_data(self):
+        # A broad UI change can affect every capture in the current matrix.
+        changes = [dict(id=f'long-scenario-name-{i}__1440__dark', kind='changed',
+                        digest=f'{i:064x}', percent=12.345, geometryChanged=True,
+                        rgbDelta=dict(maximum=255, one=12345, two=12345,
+                                      aboveTwo=123456, outsideImage=123456))
+                   for i in range(478)]
+        full = dict(total=478, changes=changes, ignored=[])
+        identity = dict(pr=7, base='1' * 40, head='2' * 40, merge='3' * 40)
+        original = json.dumps(dict(full, **identity)).encode()
+        self.assertGreater(len(original), controller.MAX_DATA)
+        raw = io.BytesIO()
+        with zipfile.ZipFile(raw, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr('changes.json', original)
+        self.assertLess(len(raw.getvalue()), controller.MAX_DATA)
+        with self.assertRaisesRegex(ValueError, 'Oversized approval JSON'):
+            controller.read_artifact(raw.getvalue())
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / 'report' / 'changes.json'
+            source.parent.mkdir()
+            source.write_text(json.dumps(full))
+            destination = Path(directory) / 'approval' / 'changes.json'
+            producer.prepare(source, destination, identity)
+            self.assertEqual(json.loads(source.read_text()), dict(full, **identity))
+            compact = json.loads(destination.read_bytes())
+            self.assertNotIn('ignored', compact)
+            self.assertEqual(len(compact['changes']), 478)
+            self.assertEqual(compact['changes'], [{k: c[k] for k in producer.FIELDS} for c in changes])
+            raw = io.BytesIO()
+            with zipfile.ZipFile(raw, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.write(destination, 'changes.json')
+            self.assertEqual(controller.read_artifact(raw.getvalue()), compact)
+            run = {'id': 42, 'run_attempt': 1, 'html_url': 'https://github.com/run/42'}
+            body = controller.report_body(compact, run, set())
+            self.assertLessEqual(len(body), controller.MAX_COMMENT)
+            self.assertIn('478 pending', body)
+            self.assertIn('/visual-approve 42.1 all', body)
+            record = comment(controller.BOT, body)
+            self.assertEqual(controller.parse_record(record), controller.report_record(compact, run))
+            self.assertEqual(controller.approved_fingerprints(
+                [record, comment('maintainer', '/visual-approve 42.1 all')], permitted),
+                {c['digest'] for c in changes})
+
+    def test_archive_rejects_bad_structure_and_oversized_json(self):
+        cases = [([('changes.json', '{}'), ('extra.json', '{}')], '2 ZIP members'),
+                 ([('nested/changes.json', '{}')], 'expected changes.json'),
+                 ([('changes.json', ' ' * (controller.MAX_DATA + 1))], 'Oversized approval JSON')]
+        for entries, error in cases:
+            with self.subTest(error=error):
+                raw = io.BytesIO()
+                with zipfile.ZipFile(raw, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
+                    for name, value in entries:
+                        archive.writestr(name, value)
+                with self.assertRaisesRegex(ValueError, error):
+                    controller.read_artifact(raw.getvalue())
 
     def test_release_exemption_has_explicit_zero_captures(self):
         data = {'pr': 7, 'base': '1' * 40, 'head': '2' * 40, 'merge': '3' * 40,

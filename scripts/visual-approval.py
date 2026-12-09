@@ -19,8 +19,9 @@ SHA = re.compile(r'[a-f0-9]{40}\Z')
 DIGEST = re.compile(r'[a-f0-9]{64}\Z')
 REPORT_ID = re.compile(r'\d+\.\d+\Z')
 BOT = 'github-actions[bot]'
-MAX_CHANGES = 300
+MAX_CHANGES = 600
 MAX_DATA = 128 * 1024
+MAX_COMMENT = 65536
 VERIFIED_RELEASE = 'verified-release'
 
 
@@ -61,9 +62,12 @@ def read_artifact(raw):
         raise ValueError('Oversized archive')
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
         members = archive.infolist()
-        if (len(members) != 1 or members[0].filename != 'changes.json' or
-                members[0].file_size > MAX_DATA):
-            raise ValueError('Unexpected approval artifact')
+        if len(members) != 1:
+            raise ValueError(f'Unexpected approval artifact: {len(members)} ZIP members (expected 1)')
+        if members[0].filename != 'changes.json':
+            raise ValueError(f'Unexpected approval artifact: member {members[0].filename[:200]!r} (expected changes.json)')
+        if members[0].file_size > MAX_DATA:
+            raise ValueError(f'Oversized approval JSON: {members[0].file_size} bytes (limit {MAX_DATA})')
         return validate_report(json.loads(archive.read(members[0])))
 
 
@@ -147,22 +151,34 @@ def report_body(report, run, approved, release=False):
              '(open Artifacts, extract ZIP, open `index.html`).', '']
     if release:
         lines += ['Verified immutable release-metadata PR: automatic visual approval.', '']
-    lines += ['| Screenshot | Change | Pixels | Approval |', '|---|---|---:|---|']
+    rows = ['| Screenshot | Change | Pixels | Approval |', '|---|---|---:|---|']
     for change in report['changes']:
         percent = '-' if change['percent'] is None else f"{change['percent']:.3f}%"
         state = 'Approved' if release or change['digest'] in approved else 'Pending'
-        lines.append(f"| `{change['id']}` | {change['kind']} | {percent} | {state} |")
+        rows.append(f"| `{change['id']}` | {change['kind']} | {percent} | {state} |")
     pending = [c for c in report['changes'] if c['digest'] not in approved]
+    footer = []
     if pending and not release:
-        lines += ['', 'After reviewing the images, comment with one or more exact IDs',
+        footer += ['', 'After reviewing the images, comment with one or more exact IDs',
                   'or scenario names (all widths/themes of that scenario):', '',
                   f"`/visual-approve {key} {pending[0]['id']}`", '',
                   f"Approve every difference in this report: `/visual-approve {key} all`.",
                   'Approval requires repository write access. New differences require review.']
     else:
-        lines += ['', '**Visual approval complete.**']
-    lines += ['', MARKER + json.dumps(record, separators=(',', ':')) + ' -->']
-    return '\n'.join(lines)
+        footer += ['', '**Visual approval complete.**']
+    footer += ['', MARKER + json.dumps(record, separators=(',', ':')) + ' -->']
+    body = '\n'.join(lines + rows + footer)
+    if len(body) > MAX_COMMENT:
+        # Preserve every fingerprint and the report-scoped approval commands.
+        # The full image/ID list is available in the linked review artifact.
+        count = 0 if release else len(pending)
+        body = '\n'.join(lines + [
+            f'{len(report["changes"]) - count} approved; {count} pending.',
+            'The screenshot table is too large for a GitHub comment. '
+            'See the linked review artifact for all screenshot IDs and differences.'] + footer)
+        if len(body) > MAX_COMMENT:
+            raise ValueError('Visual approval fingerprint record exceeds comment size limit')
+    return body
 
 
 class GitHub:
