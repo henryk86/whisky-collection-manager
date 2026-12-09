@@ -967,11 +967,13 @@ tr.clickable:hover {
     margin-left: 0;
   }
 
-  .top-actions .btn {
-    flex: 0 0 42px;
-    width: 42px;
-    min-width: 42px;
-    min-height: var(--ds-control-height);
+  /* Scan and add also become icon-only at this breakpoint. */
+  .top-actions > .btn {
+    flex: 0 0 var(--ds-button-height);
+    width: var(--ds-button-height);
+    min-width: var(--ds-button-height);
+    height: var(--ds-button-height);
+    min-height: var(--ds-button-height);
     padding: 0;
     font-size: 17px;
     letter-spacing: 0;
@@ -1034,14 +1036,6 @@ tr.clickable:hover {
 
   .top-actions {
     gap: 4px;
-  }
-
-  .top-actions .btn {
-    flex-basis: 40px;
-    width: 40px;
-    min-width: 40px;
-    min-height: var(--ds-control-height);
-    font-size: 17px;
   }
 
   main {
@@ -1324,14 +1318,6 @@ tr.clickable:hover {
 
   .top-actions {
     gap: 3px;
-  }
-
-  .top-actions .btn {
-    flex-basis: 37px;
-    width: 37px;
-    min-width: 37px;
-    min-height: var(--ds-control-height);
-    font-size: 16px;
   }
 
   .collection-hero h2 {

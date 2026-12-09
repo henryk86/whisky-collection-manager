@@ -14,6 +14,30 @@ async function goTastings(page) {
   await page.locator('.tasting-flight-home').waitFor({state: 'visible'});
 }
 
+test('browser: header icon actions stay square at every responsive breakpoint', async () => {
+  await session(async ({page, open}) => {
+    await open();
+    for (const width of [320, 390, 450, 740, 768, 960, 1024, 1440]) {
+      await page.setViewportSize({width, height: 900});
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate(value => {document.documentElement.dataset.theme = value;}, theme);
+        const actions = page.locator(width <= 960 ? '.top-actions > .btn:visible' : '.top-actions > .ds-button--icon:visible');
+        const boxes = await actions.evaluateAll(nodes => nodes.map(node => {
+          const rect = node.getBoundingClientRect();
+          return {action: node.dataset.act, width: rect.width, height: rect.height, left: rect.left, right: rect.right};
+        }));
+        assert.equal(boxes.length, width <= 960 ? 4 : 2);
+        for (const box of boxes) {
+          assert.equal(box.width, 44, `${theme}/${width}: ${box.action} width`);
+          assert.equal(box.height, box.width, `${theme}/${width}: ${box.action} square`);
+          assert.ok(box.left >= 0 && box.right <= width, `${theme}/${width}: ${box.action} fits`);
+        }
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${theme}/${width}: no overflow`);
+      }
+    }
+  });
+});
+
 // Check real positions with computed boxes rather than just source rules.
 test(
   'browser: modal lock preserves background layout/scroll, focus and Escape at four widths in both themes',
@@ -53,7 +77,11 @@ test(
           assert.equal(current.disabled, true);
           assert.ok(current.overflow <= 1, `${width}/${theme}: no horizontal overflow`);
           // Focus stays in the application dialog when trying to Tab out.
-          await page.locator('#modal-root .ds-modal-close').focus();
+          const close = page.locator('#modal-root .ds-modal-close');
+          const closeRect = await close.boundingBox();
+          assert.equal(closeRect.width, 44, `${width}/${theme}: square close button width`);
+          assert.equal(closeRect.height, closeRect.width, `${width}/${theme}: square close button height`);
+          await close.focus();
           await page.keyboard.press('Tab');
           assert.equal(await page.evaluate(() => Boolean(document.activeElement.closest('#modal-root'))), true);
           await page.keyboard.press('Escape');

@@ -40,7 +40,7 @@ test('navigation and only the five compartment actions use compact shared button
             await page.evaluate(value => {document.documentElement.dataset.theme = value;}, theme);
             const controls = await page.locator('#component-layout').evaluate((root, {compact, regular}) => {
               /** @param {string} selector Controls to measure. @return {Array<*>} Actual dimensions and component ownership. */
-              const measure = selector => [...root.querySelectorAll(selector)].map(node => ({action: node.dataset.act || node.dataset.pageTo, height: node.getBoundingClientRect().height, shared: node.matches('.ds-button'), small: node.matches('.small')}));
+              const measure = selector => [...root.querySelectorAll(selector)].map(node => ({action: node.dataset.act || node.dataset.pageTo, height: node.getBoundingClientRect().height, width: node.getBoundingClientRect().width, iconOnly: node.matches('.ds-button--icon'), shared: node.matches('.ds-button'), small: node.matches('.small')}));
               return {compact: measure(compact), regular: measure(regular)};
             }, {compact, regular});
             assert.ok(controls.compact.length >= 19);
@@ -48,10 +48,18 @@ test('navigation and only the five compartment actions use compact shared button
             for (const control of controls.compact) {
               assert.ok(control.shared && control.small, control.action);
               assert.ok(control.height >= 33.9 && control.height < 44, `${language}/${theme}/${width}: ${control.action} = ${control.height}px`);
+              if (control.iconOnly) {
+                assert.equal(control.height, 34, control.action);
+                assert.equal(control.width, control.height, `${control.action}: square compact icon action`);
+              }
             }
             for (const control of controls.regular) {
               assert.ok(control.shared && !control.small, control.action);
               assert.ok(control.height >= 43.9, `${language}/${theme}/${width}: ${control.action} = ${control.height}px`);
+              if (control.iconOnly) {
+                assert.equal(control.height, 44, control.action);
+                assert.equal(control.width, control.height, `${control.action}: square standard icon action`);
+              }
             }
           }
         }

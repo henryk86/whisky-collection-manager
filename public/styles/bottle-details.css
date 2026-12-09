@@ -1881,7 +1881,7 @@
   font-weight: 600;
 }
 
-.tasting-record-fields input {
+.tasting-record-fields input:not([type="date"]) {
   width: 100%;
   min-width: 0;
   background: var(--surface,var(--cream));

@@ -24,10 +24,39 @@ function assertFrame(metrics, thickness, label) {
   assert.equal(metrics.offset, `-${thickness}px`, label);
 }
 
-async function checkFields(page, scope, label) {
+// Compare the visible date control (including the analytics wrapper) with
+// the shared native select, not with duplicated hard-coded theme colors.
+async function assertDateSurface(field, label) {
+  const metrics = await field.evaluate(element => {
+    const inner = element.querySelector('input[type="date"]');
+    if (!element.matches('input[type="date"]') && !inner) return null;
+    const reference = document.createElement('select');
+    reference.style.position = 'absolute';
+    reference.style.visibility = 'hidden';
+    document.body.append(reference);
+    const surface = node => {
+      const css = getComputedStyle(node);
+      return {background: css.backgroundColor, border: css.border, radius: css.borderRadius, text: css.color, height: node.getBoundingClientRect().height};
+    };
+    const result = {actual: surface(element), expected: surface(reference), inner: inner ? surface(inner) : null};
+    reference.remove();
+    return result;
+  });
+  if (!metrics) return false;
+  assert.deepEqual(metrics.actual, metrics.expected, `${label}: date field surface matches select`);
+  assert.equal(metrics.actual.height, 44, `${label}: standard control height`);
+  if (metrics.inner) {
+    assert.equal(metrics.inner.background, 'rgba(0, 0, 0, 0)', `${label}: only date wrapper paints a surface`);
+    assert.equal(metrics.inner.radius, metrics.actual.radius, `${label}: date inner radius`);
+  }
+  return true;
+}
+
+async function checkFields(page, scope, label, expectedDates = 0) {
   await scope.waitFor({state: 'visible'});
   const fields = scope.locator('input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"], .analytics-date-control input, .tasting-score-control input), select, textarea, .analytics-date-control, .tasting-score-control, [data-collection-picker] > summary, .collection-saved-menu > summary, .flight-plan-cask-refinement > summary');
   let checked = 0;
+  let dates = 0;
   for (const field of await fields.all()) {
     if (!await field.isVisible()) continue;
     const skip = await field.evaluate(el => Boolean(el.closest('[inert]') || el.matches('[aria-invalid="true"]') || el.querySelector('[aria-invalid="true"]')));
@@ -36,6 +65,7 @@ async function checkFields(page, scope, label) {
     await page.mouse.move(0, 0);
     const before = await fieldMetrics(field);
     const name = await field.evaluate(el => el.id || el.getAttribute('name') || el.className || el.tagName);
+    if (await assertDateSurface(field, `${label}: ${name}`)) dates++;
     await field.hover();
     const hover = await fieldMetrics(field);
     const disabled = await field.evaluate(el => el.matches(':disabled') || Boolean(el.querySelector('input:disabled')));
@@ -57,6 +87,7 @@ async function checkFields(page, scope, label) {
     checked++;
   }
   assert.ok(checked > 0, `${label}: rendered fields actually checked`);
+  assert.ok(dates >= expectedDates, `${label}: expected at least ${expectedDates} date fields, checked ${dates}`);
 }
 
 test('browser: global field states across collection panels, editor, analysis, settings and warehouse', async () => {
@@ -70,20 +101,20 @@ test('browser: global field states across collection panels, editor, analysis, s
       await page.locator('[data-act="toggle-collection-filters"]').click();
       for (const panel of ['general', 'cask', 'inventory', 'flavor', 'tags']) {
         await page.locator(`[data-act="toggle-collection-filter-panel"][data-filter-panel="${panel}"]`).click();
-        await checkFields(page, page.locator('.toolbar'), `${theme}/${width} collection ${panel}`);
+        await checkFields(page, page.locator('.toolbar'), `${theme}/${width} collection ${panel}`, panel === 'inventory' ? 2 : 0);
       }
       await open({query: `?bottling=${bottling.id}`});
       await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
       await page.locator('[data-act="edit-bottling"]').click();
-      await checkFields(page, page.locator('#bottling-form'), `${theme}/${width} bottling editor`);
+      await checkFields(page, page.locator('#bottling-form'), `${theme}/${width} bottling editor`, 2);
       await page.locator('#modal-root .ds-modal-close').click();
       await page.locator('[data-act="tastings-new"]').click();
-      await checkFields(page, page.locator('[data-flavor-detail]'), `${theme}/${width} tasting editor`);
+      await checkFields(page, page.locator('[data-flavor-detail]'), `${theme}/${width} tasting editor`, 1);
       await open({query: '?view=analysis'});
       await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
       if (width < 740) await page.locator('[data-section-switch="analytics"]').selectOption('timeline');
       else await page.locator('.section-nav-item[data-section="timeline"]').click();
-      await checkFields(page, page.locator('main'), `${theme}/${width} analysis`);
+      await checkFields(page, page.locator('main'), `${theme}/${width} analysis`, 2);
       await openSettingsFromMenu(page);
       await openSettingsSection(page, 'distilleries');
       await checkFields(page, page.locator('[data-settings-panel="distilleries"]'), `${theme}/${width} settings`);

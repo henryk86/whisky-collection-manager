@@ -223,25 +223,36 @@ textarea {
   border-color: transparent;
 }
 
+/* Icon-only actions use one square outer size, even in a stretching flex/grid
+   container. Text buttons retain their minimum height and intrinsic width. */
+.btn.ds-button--large {
+  min-height: var(--ds-button-height-lg);
+  padding: var(--ds-button-lg-padding-block) var(--ds-button-lg-padding-inline);
+}
+
 .btn.ds-button--icon {
-  width: var(--ds-button-height);
-  min-width: var(--ds-button-height);
+  --ds-icon-button-size: var(--ds-button-height);
+  flex: none;
+  width: var(--ds-icon-button-size);
+  min-width: var(--ds-icon-button-size);
+  max-width: var(--ds-icon-button-size);
+  height: var(--ds-icon-button-size);
+  min-height: var(--ds-icon-button-size);
+  max-height: var(--ds-icon-button-size);
   padding: 0;
   line-height: 1;
 }
 
 .btn.small.ds-button--icon {
-  width: var(--ds-button-height-sm);
-  min-width: var(--ds-button-height-sm);
+  --ds-icon-button-size: var(--ds-button-height-sm);
+}
+
+.btn.ds-button--large.ds-button--icon {
+  --ds-icon-button-size: var(--ds-button-height-lg);
 }
 
 .btn.ds-button--icon > :is(svg,.ui-symbol,.action-icon) {
   flex-shrink: 0;
-}
-
-.btn.ds-button--large {
-  min-height: var(--ds-button-height-lg);
-  padding: var(--ds-button-lg-padding-block) var(--ds-button-lg-padding-inline);
 }
 
 .btn:is([aria-busy="true"],[data-loading="true"]) {
@@ -283,6 +294,7 @@ textarea {
 }
 
 .field,
+.analytics-date-control,
 input,
 select,
 textarea {
@@ -466,7 +478,10 @@ input[type="date"] {
   max-width: 100%;
   min-width: 0;
   min-inline-size: 0;
-  min-height: 44px;
+  height: var(--ds-control-height);
+  min-height: var(--ds-control-height);
+  padding-block: 0;
+  font-weight: 400;
   text-align: left;
   line-height: 1.25;
   color-scheme: inherit;
@@ -550,9 +565,6 @@ input:is([type="checkbox"], [type="radio"]):focus-visible {
 @media (max-width: 740px) {
   .form-field > input[type="date"] {
     display: inline-flex;
-    height: 44px;
-    min-height: 44px;
-    padding: 0 12px;
     font-size: 16px;
   }
 }

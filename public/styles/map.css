@@ -703,12 +703,6 @@
   .top-actions {
     gap: 3px;
   }
-
-  .top-actions .btn {
-    flex-basis: 37px;
-    width: 37px;
-    min-width: 37px;
-  }
 }
 
 @media (max-width: 380px) {
@@ -718,13 +712,6 @@
 
   .top-actions {
     gap: 2px;
-  }
-
-  .top-actions .btn {
-    flex-basis: 35px;
-    width: 35px;
-    min-width: 35px;
-    min-height: var(--ds-control-height);
   }
 
   .brand h1 {
