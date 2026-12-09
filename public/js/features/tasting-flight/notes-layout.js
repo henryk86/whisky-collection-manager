@@ -2,6 +2,7 @@ import {FLAVOR_AXES} from '../../../../shared/flavor-profile.js';
 import {wrapReportText} from '../insurance/pdf.js';
 import {MM, PRINT, textBounds} from './layout.js';
 import {notePageGroups} from './notes-options.js';
+import {QR_SIZE} from './qr.js';
 
 // A4 portrait. Dimensions in millimeters, font sizes/strokes in points.
 export const NOTES_WIDTH = 210 * MM;
@@ -17,7 +18,7 @@ const LINE = '#c8c8c2', GRID = '#b3b6b8';
 /** @typedef {{x1: number, y1: number, x2: number, y2: number, color: string, width: number}} Stroke */
 /** @typedef {{texts: TextLine[], strokes: Stroke[]}} Drawing */
 /** @typedef {{axes: string[], categories: string[], rating: string, comment: string}} NoteLabels */
-/** @typedef {{sampleIndex: number, bounds: import('./layout.js').Bounds, radarRadius: number, radarBounds: import('./layout.js').Bounds, writingRows: number, firstWritingTop: number, lastWritingLine: number, ratingTop: number, texts: TextLine[], strokes: Stroke[]}} NoteBlock */
+/** @typedef {{sampleIndex: number, bounds: import('./layout.js').Bounds, radarRadius: number, radarBounds: import('./layout.js').Bounds, writingRows: number, firstWritingTop: number, lastWritingLine: number, ratingTop: number, qrBounds?: import('./layout.js').Bounds, texts: TextLine[], strokes: Stroke[]}} NoteBlock */
 /** @typedef {{blocks: NoteBlock[], dividers: Stroke[]}} NotePage */
 
 /**
@@ -206,13 +207,14 @@ function fits(block, measure) {
  * @param {boolean} compact Whether the card is half width.
  * @param {Measure} measure Print font measurement.
  * @param {NoteLabels} labels Localized labels.
+ * @param {boolean} includeQr Reserve the top-right heading area for the QR code.
  * @return {NoteBlock|null} Complete card or a safe overflow failure.
  */
-function blockLayout(sample, index, x, y, w, h, density, compact, measure, labels) {
+function blockLayout(sample, index, x, y, w, h, density, compact, measure, labels, includeQr) {
   const mode = density;
   const preferredRadius = {1: 29.5, 2: 26, 3: 20, 4: 23, 6: 15.8}[mode];
   const rows = {1: 6, 2: 4, 3: 2, 4: 2, 6: 1}[mode];
-  const startSize = {1: 16, 2: 14.5, 3: 14.5, 4: 13, 6: 11.6}[mode];
+  const startSize = {1: 16, 2: 14.5, 3: 14.5, 4: includeQr ? 12 : 13, 6: 11.6}[mode];
   const sizes = [startSize, ...[13, 12, 11, 10.5].filter(size => size < startSize)];
   // Preserve handwriting space and measured clearance. The densest layouts
   // may need a slightly smaller radar for multi-line identities.
@@ -221,7 +223,14 @@ function blockLayout(sample, index, x, y, w, h, density, compact, measure, label
     for (const radius of radii) {
       /** @type {NoteBlock} */
       const block = {sampleIndex: index, bounds: {left: x * MM, top: y * MM, right: (x + w) * MM, bottom: (y + h) * MM}, radarRadius: radius * MM, radarBounds: null, writingRows: rows, firstWritingTop: 0, lastWritingLine: 0, ratingTop: 0, texts: [], strokes: []};
-      const bottom = identity(block, measure, sample, index, x, y, w, size, size >= 13 ? 9.4 : 8.2);
+      const headingWidth = includeQr ? w - QR_SIZE / MM - 2 : w;
+      const bottom = identity(block, measure, sample, index, x, y, headingWidth, size, size >= 13 || (mode === 4 && includeQr) ? 9.4 : 8.2);
+      if (includeQr) {
+        // Align the visible QR modules approximately with the cap height of
+        // the sample number; the quiet zone extends slightly above the ink.
+        const top = y * MM + Math.max(0, size * 0.338 - MM);
+        block.qrBounds = {left: block.bounds.right - QR_SIZE, top, right: block.bounds.right, bottom: top + QR_SIZE};
+      }
       if (compact) {
         const top = Math.max(y + (mode === 4 ? 17 : 13), bottom + 3.2);
         const cy = top + radius + 4.5;
@@ -255,6 +264,15 @@ function blockLayout(sample, index, x, y, w, h, density, compact, measure, label
           for (let rule = commentY + 8; rule < y + h - 2; rule += 7) line(block.strokes, x, rule, x + w, rule, LINE, 0.5);
         }
       }
+      if (block.qrBounds) {
+        const qr = block.qrBounds;
+        if (block.texts.some(value => {
+          const box = textBounds(value, measure);
+          return box.left < qr.right && box.right > qr.left && box.top < qr.bottom && box.bottom > qr.top;
+        }) || block.strokes.some(stroke =>
+          Math.min(stroke.x1, stroke.x2) < qr.right && Math.max(stroke.x1, stroke.x2) > qr.left &&
+          Math.min(stroke.y1, stroke.y2) < qr.bottom && Math.max(stroke.y1, stroke.y2) > qr.top)) continue;
+      }
       if (block.radarBounds.bottom + NOTE_CLEARANCE <= block.bounds.bottom + 0.01 && fits(block, measure)) return block;
     }
   }
@@ -268,9 +286,10 @@ function blockLayout(sample, index, x, y, w, h, density, compact, measure, label
  * @param {number} density Fixed number of slots per note sheet, zero for none.
  * @param {Measure} measure Print font measurement.
  * @param {NoteLabels} labels Localized annotation and axis labels.
+ * @param {boolean=} includeQr Reserve a 12 mm QR area in each occupied slot.
  * @return {NotePage[]|null} Ordered note page layouts, or null on overflow.
  */
-export function layoutNotePages(samples, density, measure, labels) {
+export function layoutNotePages(samples, density, measure, labels, includeQr = false) {
   if (labels.axes.length !== FLAVOR_AXES.length || labels.categories.length !== 3) throw new RangeError('Invalid note labels');
   const pages = [];
   for (const indices of notePageGroups(samples.length, density)) {
@@ -287,7 +306,7 @@ export function layoutNotePages(samples, density, measure, labels) {
       const rowIndices = indices.slice(row * columns, (row + 1) * columns);
       if (rowIndices.length === 2) line(page.dividers, 105, y, 105, y + height, PRINT.goldLight, 0.45);
       for (const [col, index] of rowIndices.entries()) {
-        const block = blockLayout(samples[index], index, 10 + col * 99, y, compact ? 91 : 190, height, density, compact, measure, labels);
+        const block = blockLayout(samples[index], index, 10 + col * 99, y, compact ? 91 : 190, height, density, compact, measure, labels, includeQr);
         if (!block) return null;
         page.blocks.push(block);
       }

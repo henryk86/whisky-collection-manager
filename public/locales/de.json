@@ -1926,6 +1926,8 @@
   "tastingFlights.sheetExport": "PDF herunterladen",
   "tastingFlights.sheetGlass": "Glasunterlage",
   "tastingFlights.sheetIncludeNotes": "Verkostungsnotizen hinzufügen",
+  "tastingFlights.sheetIncludeQr": "QR-Codes anzeigen",
+  "tastingFlights.sheetQrFlight": "Zum Flight",
   "tastingFlights.sheetNotesTooLong": "Die Angaben sind zu umfangreich für die gewählte Notizseitendichte. Wähle weniger Proben pro Blatt.",
   "tastingFlights.sheetOnlyGlass": "1 Glasunterlage",
   "tastingFlights.sheetPageSummary": "{count, plural, one {# PDF-Seite} other {# PDF-Seiten}}",

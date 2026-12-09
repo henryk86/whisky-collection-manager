@@ -84,6 +84,8 @@ test('tasting sheet export dialog offers optional blank note pages with five sup
   assert.deepEqual(choices.filter(choice => choice.checked).map(choice => choice.value), ['2']);
   const [include] = await domElements(content, 'input[name="flight-sheet-notes"]');
   assert.ok(include.checked && !include.disabled);
+  const [qr] = await domElements(content, 'input[name="flight-sheet-qr"]');
+  assert.ok(qr.checked && !qr.disabled);
   const [glass] = await domElements(content, 'input[type="checkbox"]:disabled');
   assert.ok(glass.checked);
   const [summary] = await domElements(content, '[data-flight-sheet-summary]');

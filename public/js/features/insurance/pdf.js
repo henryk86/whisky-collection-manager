@@ -87,6 +87,8 @@ export class TextPdf {
     this.length = 0;
     this.commands = [];
     this.images = [];
+    /** @type {number[]} */
+    this.pageLinks = [];
     this.glyphFonts = new Map();
     this.pageFonts = new Map();
     this.write('%PDF-1.4\n');
@@ -255,6 +257,38 @@ export class TextPdf {
   }
 
   /**
+   * Fills contiguous rectangles as one vector path, avoiding hairline seams
+   * caused by antialiasing individually painted neighboring rectangles.
+   * @param {{x: number, y: number, w: number, h: number}[]} rectangles Top-origin rectangles.
+   * @param {string} color Trusted six-digit fill color.
+   */
+  fillRectangles(rectangles, color) {
+    if (!rectangles.length) return;
+    const path = rectangles.map(({x, y, w, h}) => [x, this.height - y - h, w, h].map(value => value.toFixed(5)).join(' ') + ' re').join(' ');
+    this.commands.push(`q ${rgb(color)} rg ${path} f Q`);
+  }
+
+  /**
+   * Adds a borderless clickable HTTP(S) URI annotation to the current page.
+   * Coordinates use the same top-origin logical units as the drawing methods.
+   * @param {string} url Absolute web URL (no active-content schemes).
+   * @param {number} x Left edge.
+   * @param {number} y Top edge.
+   * @param {number} w Width.
+   * @param {number} h Height.
+   * @throws {Error} For non-HTTP(S) URLs.
+   */
+  link(url, x, y, w, h) {
+    const target = new URL(url);
+    if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password) throw Error('Invalid PDF link');
+    const rect = [x, this.height - y - h, x + w, this.height - y].map(value => (value * this.scale).toFixed(3));
+    const id = this.offsets.length;
+    this.start(id);
+    this.write(`<< /Type /Annot /Subtype /Link /Rect [${rect.join(' ')}] /Border [0 0 0] /A << /S /URI /URI ${pdfHex(hex(encoder.encode(target.href)))} >> >>\nendobj\n`);
+    this.pageLinks.push(id);
+  }
+
+  /**
    * Draws a native vector circle using four cubic Bezier segments.
    * @param {number} x Center x in logical page units.
    * @param {number} y Center y from the top.
@@ -275,7 +309,7 @@ export class TextPdf {
    * @param {'portrait'|'landscape'} orientation Format of the next page.
    */
   setPointPage(orientation) {
-    if (this.commands.length || this.images.length || this.pageFonts.size) throw Error('Finish the current PDF page before changing format');
+    if (this.commands.length || this.images.length || this.pageFonts.size || this.pageLinks.length) throw Error('Finish the current PDF page before changing format');
     if (!['portrait', 'landscape'].includes(orientation)) throw new RangeError('Invalid PDF page orientation');
     this.height = orientation === 'landscape' ? 595.28 : 841.89;
     this.scale = 1;
@@ -302,9 +336,10 @@ export class TextPdf {
     const page = this.offsets.length;
     this.start(page);
     const fonts = Array.from(this.pageFonts, ([name, id]) => `/${name} ${id} 0 R`).join(' ');
-    this.write(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${this.mediaBox}] /Resources << /Font << ${fonts} >> /XObject << ${this.images.join(' ')} >> >> /Contents ${stream} 0 R >>\nendobj\n`);
+    const annotations = this.pageLinks.length ? ` /Annots [${this.pageLinks.map(id => `${id} 0 R`).join(' ')}]` : '';
+    this.write(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${this.mediaBox}] /Resources << /Font << ${fonts} >> /XObject << ${this.images.join(' ')} >> >> /Contents ${stream} 0 R${annotations} >>\nendobj\n`);
     this.pages.push(page);
-    this.commands = []; this.images = []; this.pageFonts.clear();
+    this.commands = []; this.images = []; this.pageLinks = []; this.pageFonts.clear();
   }
 
   /**

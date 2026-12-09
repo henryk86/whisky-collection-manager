@@ -38,7 +38,7 @@ Alle Daten werden lokal in versionierten JSON-Dateien gespeichert. WCM eignet si
 | Schnellerfassung | QR-Kopplung von Laptop und Smartphone, automatische Flaschenwarteschlange, Inventarnummern- und Lagerfachvorschläge, Fotoerfassung ohne Etikettenscan und globaler Gerätestatus |
 | Abfüllungseigenschaften | Farbstoff, Kühlfiltrierung, Fassstärke und Einzelfassabfüllung erfassen und filtern, auch mit unbekanntem Zustand; bestätigte Merkmale in Sammlungs- und Detailansichten |
 | Verkostungen | Unabhängig oder einer Abfüllung zugeordnet; Bewertungen mit Kommentar, Geschmacksprofil sowie Notizen zu Nase, Geschmack und Abgang |
-| Tasting-Flights | Mehrere Planungsstrategien, gemeinsame Flight-Notiz, Verfügbarkeitsfilter und optimierte Verkostungsreihenfolge, druckbare Tasting-Unterlagen als PDF (3–6 Proben) mit optionalen Verkostungsnotizseiten |
+| Tasting-Flights | Mehrere Planungsstrategien, gemeinsame Flight-Notiz, Verfügbarkeitsfilter und optimierte Verkostungsreihenfolge, druckbare Tasting-Unterlagen als PDF (3–6 Proben) mit optionalen Verkostungsnotizseiten und QR-Links zum Flight bzw. zu vorhandenen Einzelverkostungen |
 | Lager | Räume, Möbel und Fächer, Umlagerungen, Flaschensuche und Raumpläne in 2D und 3D |
 | Fotos und Nachweise | Flaschenfotos bearbeiten und sortieren, optionale lokale KI-Freistellung; Dokumente je physischer Flasche mit Vorschau und Download |
 | Versicherungsdokumentation | Nachweisvollständigkeit pro physischer Flasche, Kaufnachweis-Markierungen, PDF-Berichte und ZIP-Paket mit Originalen |

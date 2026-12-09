@@ -44,6 +44,15 @@ export function selectedNotesDensity(root) {
 }
 
 /**
+ * Reads the export-only QR checkbox, without persisting a preference.
+ * @param {Element} root Active dialog controls.
+ * @return {boolean} Whether the flight and sample QR codes are included.
+ */
+export function selectedQrEnabled(root) {
+  return Boolean(/** @type {HTMLInputElement} */ (root.querySelector('[name="flight-sheet-qr"]'))?.checked);
+}
+
+/**
  * Updates visibility and the page-count preview when the options change.
  * The listener lives only on the dialog subtree, which is removed on close.
  * @param {Element|null} root Mounted options container.

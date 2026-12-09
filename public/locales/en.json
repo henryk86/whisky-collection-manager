@@ -1926,6 +1926,8 @@
   "tastingFlights.sheetExport": "Download PDF",
   "tastingFlights.sheetGlass": "Glass placement sheet",
   "tastingFlights.sheetIncludeNotes": "Include tasting notes",
+  "tastingFlights.sheetIncludeQr": "Include QR codes",
+  "tastingFlights.sheetQrFlight": "Open flight",
   "tastingFlights.sheetNotesTooLong": "The details are too long for the selected notes layout. Choose fewer samples per page.",
   "tastingFlights.sheetOnlyGlass": "1 glass placement sheet",
   "tastingFlights.sheetPageSummary": "{count, plural, one {# PDF page} other {# PDF pages}}",

@@ -2,7 +2,7 @@ import {t} from '../i18n/index.js';
 import {request, editCondition} from '../api.js';
 import {flightSheetModel} from '../features/tasting-flight/model.js';
 import {toast, reportLoadFailure} from '../ui/notifications.js';
-import {flightSheetDialog, bindFlightSheetOptions, selectedNotesDensity} from '../features/tasting-flight/notes-dialog.js';
+import {flightSheetDialog, bindFlightSheetOptions, selectedNotesDensity, selectedQrEnabled} from '../features/tasting-flight/notes-dialog.js';
 
 /**
  * Builds the tasting actions for delegated application events.
@@ -105,8 +105,10 @@ export function createTastingActions({tastingsView, warehouseView, state, naviga
         const model = flightSheetModel(state.collection, current);
         if (!model) {toast(t('tastingFlights.sheetUnavailable'), true); return;}
         const density = selectedNotesDensity(options);
+        const includeQr = selectedQrEnabled(options);
         const {buildFlightSheet} = await import('../features/tasting-flight/export.js');
-        const file = await buildFlightSheet(model, density);
+        const links = includeQr ? (await import('../features/tasting-flight/qr.js')).flightSheetLinks(state.collection, current, window.location.href) : null;
+        const file = await buildFlightSheet(model, density, links);
         if (state.modal !== origin || state.selected !== current.id) return;
         const url = URL.createObjectURL(file);
         setTimeout(() => URL.revokeObjectURL(url), 60000);

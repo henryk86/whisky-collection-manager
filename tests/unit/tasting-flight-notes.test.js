@@ -6,6 +6,7 @@ import {FLAVOR_AXES} from '../../shared/flavor-profile.js';
 import {notePageGroups, NOTES_DENSITIES} from '../../public/js/features/tasting-flight/notes-options.js';
 import {layoutNotePages, NOTE_CLEARANCE, NOTES_HEADER_RULE, NOTES_FOOTER_RULE} from '../../public/js/features/tasting-flight/notes-layout.js';
 import {MM, textBounds} from '../../public/js/features/tasting-flight/layout.js';
+import {QR_SIZE} from '../../public/js/features/tasting-flight/qr.js';
 import {TextPdf} from '../../public/js/features/insurance/pdf.js';
 
 const samples = [
@@ -130,4 +131,35 @@ test('PDF page writer mixes exact A4 orientations and native ruled lines without
   assert.equal((result.match(/\/MediaBox \[0 0 595\.28 841\.89\]/g) || []).length, 2);
   assert.match(result, /\/Count 3\b/);
   assert.match(result, /30\.000 801\.890 m 100\.000 801\.890 l S/);
+});
+
+
+test('optional QR squares fit the note headings without consuming the writing or radar areas', () => {
+  for (const messages of [german, english]) {
+    const labels = labelsFor(messages);
+    for (let count = 1; count <= 6; count++) {
+      for (const density of NOTES_DENSITIES) {
+        const pages = layoutNotePages(samples.slice(0, count), density, measure, labels, true);
+        assert.ok(pages, `QR layout for ${count} samples at density ${density}`);
+        assert.deepEqual(pages.map(page => page.blocks.map(block => block.sampleIndex)), notePageGroups(count, density));
+        for (const page of pages) for (const block of page.blocks) {
+          const qr = block.qrBounds;
+          assert.ok(Math.abs(qr.right - qr.left - QR_SIZE) < 0.001);
+          assert.ok(Math.abs(qr.bottom - qr.top - QR_SIZE) < 0.001);
+          assert.equal(qr.right, block.bounds.right);
+          assert.ok(qr.top >= block.bounds.top && qr.bottom <= block.bounds.bottom);
+          assert.ok(qr.bottom < block.radarBounds.top || qr.left > block.radarBounds.right);
+          for (const value of block.texts) {
+            const box = textBounds(value, measure);
+            assert.ok(box.right <= qr.left || box.left >= qr.right || box.bottom <= qr.top || box.top >= qr.bottom);
+          }
+          assert.equal(block.writingRows, {1: 6, 2: 4, 3: 2, 4: 2, 6: 1}[density]);
+          assert.ok(block.ratingTop - block.lastWritingLine >= NOTE_CLEARANCE - 0.001);
+          assert.ok(block.radarRadius >= 14 * MM);
+        }
+        const without = layoutNotePages(samples.slice(0, count), density, measure, labels);
+        assert.ok(without.every(page => page.blocks.every(block => !block.qrBounds)));
+      }
+    }
+  }
 });
