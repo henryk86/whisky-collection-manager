@@ -429,8 +429,8 @@ export function createTastingFlightController({state, selectors, shell, navigate
           flightPlanMove: editable ? renderTemplate('flightPlanMove', {
             flightReplace: index,
             choices: choices(item.bottlingId),
-            flightPlanMoveUpButton: actionButton({action: 'flight-plan-move', ariaLabel: t('tastingFlights.moveUp'), icon: arrowUpIcon, iconOnly: true, data: {'index': index, 'step': '-1'}, disabled: index === 0}),
-            flightPlanMoveDownButton: actionButton({action: 'flight-plan-move', ariaLabel: t('tastingFlights.moveDown'), icon: arrowDownIcon, iconOnly: true, data: {'index': index, 'step': '1'}, disabled: index === current.planItems.length - 1}),
+            flightPlanMoveUpButton: actionButton({size: 'default', action: 'flight-plan-move', ariaLabel: t('tastingFlights.moveUp'), icon: arrowUpIcon, iconOnly: true, data: {'index': index, 'step': '-1'}, disabled: index === 0}),
+            flightPlanMoveDownButton: actionButton({size: 'default', action: 'flight-plan-move', ariaLabel: t('tastingFlights.moveDown'), icon: arrowDownIcon, iconOnly: true, data: {'index': index, 'step': '1'}, disabled: index === current.planItems.length - 1}),
             flightPlanReplaceButton: actionButton({action: 'flight-plan-replace', label: t('flightPlan.replace'), data: {'index': index}}),
             flightPlanRemoveButton: actionButton({action: 'flight-plan-remove', variant: 'destructive', label: t('flightPlan.remove'), data: {'index': index}}),
           }) : current.phase === 'inProgress' && !unavailable ?
@@ -662,8 +662,8 @@ export function createTastingFlightController({state, selectors, shell, navigate
         title: item.record.title || formatDate(item.record.tastedOn),
         tastingListGlasses: tastingListGlasses(item.record) || renderTemplate('tastingListGlasses2'),
         tastingRating: tastingRating(item.record),
-        tastingFlightMoveUpButton: actionButton({action: 'tasting-flight-move', ariaLabel: t('tastingFlights.moveUp'), icon: arrowUpIcon, iconOnly: true, data: {'index': i, 'direction': '-1'}, disabled: i === 0}),
-        tastingFlightMoveDownButton: actionButton({action: 'tasting-flight-move', ariaLabel: t('tastingFlights.moveDown'), icon: arrowDownIcon, iconOnly: true, data: {'index': i, 'direction': '1'}, disabled: i === refs.length - 1}),
+        tastingFlightMoveUpButton: actionButton({size: 'default', action: 'tasting-flight-move', ariaLabel: t('tastingFlights.moveUp'), icon: arrowUpIcon, iconOnly: true, data: {'index': i, 'direction': '-1'}, disabled: i === 0}),
+        tastingFlightMoveDownButton: actionButton({size: 'default', action: 'tasting-flight-move', ariaLabel: t('tastingFlights.moveDown'), icon: arrowDownIcon, iconOnly: true, data: {'index': i, 'direction': '1'}, disabled: i === refs.length - 1}),
         tastingFlightRemoveNoteButton: actionButton({action: 'tasting-flight-remove-note', label: t('tastingFlights.detach'), data: {'tasting-id': item.record.id}}),
       });
     shell(renderTemplate('analyticsPage2', {

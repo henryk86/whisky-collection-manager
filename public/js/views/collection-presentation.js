@@ -192,7 +192,7 @@ export function pagerHtml({page, pageCount, total, from, to}, selectedSize,
    * @return {!import('../ui/render-plan.js').RenderPlan} Pagination button with target page and disabled state.
    */
   const button = (target, label, title, disabled = false) =>
-    actionButton({size: 'small', className: 'pagination-button', ariaLabel: title, trustedContent: label, data: {'page-to': target}, disabled: disabled});
+    actionButton({size: 'small', className: 'pagination-button', ariaLabel: title, icon: label, iconOnly: true, data: {'page-to': target}, disabled: disabled});
   const pages = composeMarkup(visiblePages(page, pageCount).map(number =>
     number === '…'
       ? renderTemplate('paginationEllipsis')

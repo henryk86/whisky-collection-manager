@@ -2800,7 +2800,6 @@
 
 .warehouse-find-clear {
   margin-left: auto;
-  flex: 0 0 var(--ds-control-height);
 }
 
 .warehouse-wall-bay.is-find-focus {

@@ -457,8 +457,8 @@ test(
         };
       });
       assert.ok(editRect.buttonLeft > editRect.nameRight - 1, JSON.stringify(editRect));
-      assert.equal(editRect.buttonWidth, 44, 'location edit uses the standard icon button width');
-      assert.equal(editRect.buttonHeight, 44, 'location edit uses the standard control height');
+      assert.equal(editRect.buttonWidth, 34, 'standalone location edit uses the small icon button width');
+      assert.equal(editRect.buttonHeight, 34, 'standalone location edit uses the small icon button height');
       assert.ok(Math.abs(editRect.buttonTop - editRect.nameTop) < 15);
       assert.equal(
         await page.locator('.map-missing').count(),

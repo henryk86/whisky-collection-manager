@@ -12,7 +12,7 @@ const renderTemplate = await loadTemplates('components/buttons.html');
  * @property {import('./render-plan.js').RenderContent} [trustedContent] Optional replacement for the icon and label.
  * @property {string} [action] Delegated data-act identifier.
  * @property {'primary'|'secondary'|'destructive'|'text'|'icon'} [variant] Visual emphasis.
- * @property {'default'|'small'|'large'} [size] Button size.
+ * @property {'default'|'small'|'large'} [size] Button size; defaults to small for icon-only actions and default otherwise.
  * @property {'button'|'submit'|'reset'} [type] Native form behavior.
  * @property {import('./render-plan.js').RenderContent} [icon] Optional icon.
  * @property {boolean} [iconOnly] Hide visible label while retaining the accessible name.
@@ -40,10 +40,10 @@ export function actionButton({
   trustedContent = '',
   action = '',
   variant = 'secondary',
-  size = 'default',
   type = 'button',
   icon = '',
   iconOnly = false,
+  size = iconOnly || variant === 'icon' ? 'small' : 'default',
   wrapLabel = false,
   data = {},
   title = '',
@@ -124,10 +124,11 @@ export function fileAction({label, className, attributes}) {
  * @return {!import('./render-plan.js').RenderPlan} Shared split-button render plan.
  */
 export function splitActionButton({id, label, primary, menu}) {
+  const size = primary.size === undefined ? 'default' : primary.size;
   return renderTemplate('splitActionButton', {
-    primary: actionButton(primary),
+    primary: actionButton({...primary, size}),
     toggle: actionButton({
-      label, size: primary.size, icon: chevronDownIcon(), iconOnly: true, className: 'ds-split-toggle',
+      label, size, icon: chevronDownIcon(), iconOnly: true, className: 'ds-split-toggle',
       attributes: {'aria-expanded': 'false', 'aria-controls': id, 'data-split-toggle': ''},
     }),
     id, menu,

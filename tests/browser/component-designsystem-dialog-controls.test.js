@@ -2,7 +2,7 @@ import {domElements, domText, assertDom} from './component-dom.js';
 import {fixtureMarkup} from '../helpers/capture-rendering.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {actionButton, actionLink, fileAction} from '../../public/js/ui/buttons.js';
+import {actionButton, actionLink, fileAction, splitActionButton} from '../../public/js/ui/buttons.js';
 import {modalFrame, modalFooter} from '../../public/js/ui/modal-layout.js';
 import {textInput, selectInput, areaInput, checkboxInput} from '../../public/js/ui/fields.js';
 
@@ -28,9 +28,14 @@ test(
       label: 'Close',
       icon: fixtureMarkup('<svg aria-hidden="true"></svg>'),
       iconOnly: true,
-      size: 'small',
     });
-    assert.ok((await domElements(icon, '[aria-label="Close"]')).length > 0);
+    assert.equal((await domElements(icon, '.ds-button--icon.small[aria-label="Close"]')).length, 1);
+    assert.equal((await domElements(actionButton({iconOnly: true, size: 'default', ariaLabel: 'Adjacent action'}), '.ds-button--icon:not(.small)')).length, 1);
+    assert.equal((await domElements(actionButton({variant: 'icon', ariaLabel: 'Icon'}), '.ds-button--icon.small')).length, 1);
+    assert.equal((await domElements(actionButton({label: 'Regular action'}), '.ds-button:not(.small)')).length, 1);
+    const split = size => splitActionButton({id: 'size-test', label: 'More', primary: {label: 'Save', ...(size ? {size} : {})}, menu: ''});
+    assert.equal((await domElements(split(), '.ds-split-toggle:not(.small)')).length, 1);
+    assert.equal((await domElements(split('small'), '.ds-split-button > .btn.small')).length, 2);
     assert.equal((await domElements(icon, 'svg')).length, 1);
     assert.throws(() => actionButton({variant: 'unknown'}), RangeError);
     assert.throws(() => actionButton({size: 'massive'}), RangeError);

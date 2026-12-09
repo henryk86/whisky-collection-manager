@@ -331,6 +331,12 @@ select:not([multiple], [size]:not([size="1"])) {
   cursor: pointer;
 }
 
+/* Compact single-select triggers share the small button height without
+   changing the native menu, field colors or interaction states. */
+select.ds-field--small {
+  --ds-control-height: var(--ds-button-height-sm);
+}
+
 select:disabled {
   opacity: .5;
   cursor: not-allowed;

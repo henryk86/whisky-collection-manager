@@ -111,10 +111,10 @@ export function createShell({root, state, applyTheme, renderModal, mountContent 
         actionButton({label: t('auth.signIn'), action: 'auth-open-login'}),
       content: content,
       footer: t('ui.shell.footer', {version: state.version ? `v${state.version}` : t('ui.status.unknownVersion'), }),
-      toggleThemeButton: actionButton({action: 'toggle-theme', className: 'header-btn theme-toggle', title: t('ui.theme.toggle'), ariaLabel: t('ui.theme.toggle'), icon: themeMoonIcon, iconOnly: true}),
+      toggleThemeButton: actionButton({size: 'default', action: 'toggle-theme', className: 'header-btn theme-toggle', title: t('ui.theme.toggle'), ariaLabel: t('ui.theme.toggle'), icon: themeMoonIcon, iconOnly: true}),
       scanButton: actionButton({action: 'scan', className: 'header-btn', title: t('collection.actions.scanInventory'), ariaLabel: t('collection.actions.scanInventory'), icon: inventoryScanIcon, label: t('collection.actions.scanInventory'), wrapLabel: true}),
       newButton: actionButton({action: 'new', variant: 'primary', title: t('collection.actions.newBottle'), ariaLabel: t('collection.actions.newBottle'), icon: newBottlingIcon, label: t('collection.actions.newBottle'), wrapLabel: true}),
-      toggleMenuButton: actionButton({action: 'toggle-menu', className: 'header-btn menu-button', title: t('ui.navigation.menu'), ariaLabel: t('ui.navigation.openSideMenu'), trustedContent: renderTemplate('back-toggleMenuButton-content'), iconOnly: true, attributes: {'id': 'menu-button', 'aria-expanded': 'false', 'aria-controls': 'site-drawer'}}),
+      toggleMenuButton: actionButton({size: 'default', action: 'toggle-menu', className: 'header-btn menu-button', title: t('ui.navigation.menu'), ariaLabel: t('ui.navigation.openSideMenu'), trustedContent: renderTemplate('back-toggleMenuButton-content'), iconOnly: true, attributes: {'id': 'menu-button', 'aria-expanded': 'false', 'aria-controls': 'site-drawer'}}),
       closeMenuButton: actionButton({action: 'close-menu', ariaLabel: t('ui.navigation.closeMenu'), icon: closeIcon, iconOnly: true, size: 'small'}),
     }));
     applyTheme();

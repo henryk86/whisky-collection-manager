@@ -530,10 +530,6 @@
   padding: 8px 0 2px;
 }
 
-.map-position-edit {
-  flex: 0 0 var(--ds-control-height);
-}
-
 .map-position-edit .action-icon {
   width: 17px;
   height: 17px;
