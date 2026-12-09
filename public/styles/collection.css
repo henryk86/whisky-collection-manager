@@ -661,7 +661,7 @@ tr.clickable:focus-visible {
   font-weight: 400;
 }
 
-.collection-overview-field > span:not(.ds-field-description) {
+.collection-overview-field > span:not(.ds-field-description, .collection-filter-select) {
   color: var(--ds-color-form-label);
   font-weight: 700;
   font-size: 12px;
@@ -687,6 +687,49 @@ tr.clickable:focus-visible {
   font-size: var(--ds-type-ui-md);
   font-weight: 400;
   line-height: normal;
+}
+
+/* Match the existing checkbox picker, not the platform's native select chrome.
+   Native selects keep their popup, keyboard semantics and inner focus outline. */
+.collection-filters .collection-filter-panel :is(select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"])) {
+  --ds-color-control-bg: var(--ds-color-surface);
+  --ds-color-control-border: var(--ds-color-border);
+  --ds-color-control-text: var(--ds-color-text);
+}
+
+.collection-filter-select {
+  position: relative;
+  display: block;
+  min-width: 0;
+  color: var(--ds-color-text);
+}
+
+.collection-filters .collection-filter-panel .collection-filter-select > select:not([multiple]) {
+  appearance: none;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding-inline-end: calc(2 * var(--ds-field-padding-inline) + 15px);
+  cursor: pointer;
+}
+
+.collection-filter-select-chevron {
+  position: absolute;
+  inset-inline-end: calc(1px + var(--ds-field-padding-inline));
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .collection-filters .collection-filter-panel .collection-filter-select > select:not([multiple]) {
+    appearance: auto;
+    padding-inline-end: var(--ds-field-padding-inline);
+  }
+
+  .collection-filter-select-chevron {
+    display: none;
+  }
 }
 
 /* Keep the purchase dates as two complete native fields, with the currency

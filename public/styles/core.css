@@ -2304,7 +2304,7 @@ tr.clickable:hover {
   max-width: 100%;
 }
 
-.collection-flavor-add > select {
+.collection-flavor-add > .collection-filter-select {
   flex: 1 1 145px;
   min-width: 0;
 }

@@ -142,7 +142,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:collectionAddFlavorAxis -->
-<div class="collection-flavor-add"><select id="collection-add-flavor-axis" aria-label="{{text:axis}}"><option value="" selected disabled>{{text:selectAxis}}</option>{{content:available}}</select>
+<div class="collection-flavor-add"><span class="collection-filter-select"><select id="collection-add-flavor-axis" aria-label="{{text:axis}}"><option value="" selected disabled>{{text:selectAxis}}</option>{{content:available}}</select><svg class="collection-filter-select-chevron collection-table-columns-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
 </div>
 <!-- /wcm-template -->
 
@@ -452,19 +452,19 @@
       aria-label="{{t:home.filters.general}}"
       {{attrs:generalHidden}}>
       <label class="form-field collection-overview-field"><span>{{t:home.filters.completeness}}</span>
-        <select id="filter-completion" aria-label="{{t:home.filters.completeness}}">
-          <option value="all">{{t:home.filters.allEntries}}</option>
-          <option value="incomplete" {{attrs:incompleteAttributes}}>{{t:detail.status.incomplete}}</option>
-          <option value="complete" {{attrs:completeAttributes}}>{{t:detail.status.complete}}</option>
-        </select>
+        <span class="collection-filter-select"><select id="filter-completion" aria-label="{{t:home.filters.completeness}}">
+            <option value="all">{{t:home.filters.allEntries}}</option>
+            <option value="incomplete" {{attrs:incompleteAttributes}}>{{t:detail.status.incomplete}}</option>
+            <option value="complete" {{attrs:completeAttributes}}>{{t:detail.status.complete}}</option>
+          </select><svg class="collection-filter-select-chevron collection-table-columns-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
       </label>
       {{content:distilleryFilter}}
       <label class="form-field collection-overview-field"><span>{{t:home.table.rating}}</span>
-        <select id="filter-rating" aria-label="{{t:home.filters.filterRating}}">
-          <option value="all" {{attrs:allAttributes}}>{{t:home.filters.allRatings}}</option>
-          {{content:ratingOptions}}
-          <option value="unrated" {{attrs:unratedAttributes}}>{{t:home.filters.unrated}}</option>
-        </select>
+        <span class="collection-filter-select"><select id="filter-rating" aria-label="{{t:home.filters.filterRating}}">
+            <option value="all" {{attrs:allAttributes}}>{{t:home.filters.allRatings}}</option>
+            {{content:ratingOptions}}
+            <option value="unrated" {{attrs:unratedAttributes}}>{{t:home.filters.unrated}}</option>
+          </select><svg class="collection-filter-select-chevron collection-table-columns-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
       </label>
       {{content:propertyFilters}}
       {{content:extendedGeneral}}
@@ -477,15 +477,15 @@
       aria-label="{{t:home.extended.inventoryPanel}}"
       {{attrs:inventoryHidden}}>
       <label class="form-field collection-overview-field"><span>{{t:forms.bottle.status}}</span>
-        <select id="filter-status" aria-label="{{t:forms.bottle.status}}">
-          <option value="all">{{t:home.filters.allStatuses}}</option>{{content:entries}}</select>
+        <span class="collection-filter-select"><select id="filter-status" aria-label="{{t:forms.bottle.status}}">
+            <option value="all">{{t:home.filters.allStatuses}}</option>{{content:entries}}</select><svg class="collection-filter-select-chevron collection-table-columns-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
       </label>
       <label class="form-field collection-overview-field"><span>{{t:analytics.filters.bottleType}}</span>
-        <select id="filter-volume-type" aria-label="{{t:home.filters.filterBottleType}}">
-          <option value="all" {{attrs:allVolumesSelected}}>{{t:home.filters.allBottleTypes}}</option>
-          <option value="standard" {{attrs:standardAttributes}}>{{t:home.inventory.standardBottles}}</option>
-          <option value="sample" {{attrs:sampleAttributes}}>{{t:analytics.inventory.samples}}</option>
-        </select>
+        <span class="collection-filter-select"><select id="filter-volume-type" aria-label="{{t:home.filters.filterBottleType}}">
+            <option value="all" {{attrs:allVolumesSelected}}>{{t:home.filters.allBottleTypes}}</option>
+            <option value="standard" {{attrs:standardAttributes}}>{{t:home.inventory.standardBottles}}</option>
+            <option value="sample" {{attrs:sampleAttributes}}>{{t:analytics.inventory.samples}}</option>
+          </select><svg class="collection-filter-select-chevron collection-table-columns-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
       </label>
       {{content:extendedInventory}}
     </div>
@@ -599,18 +599,18 @@
   <div class="collection-tag-controls">
     <div class="form-field">
       <label for="filter-tag-match">{{t:tags.match}}</label>
-      <select id="filter-tag-match">
-        <option value="all" {{attrs:all}}>{{t:tags.all}}</option>
-        <option value="any" {{attrs:any}}>{{t:tags.any}}</option>
-      </select>
+      <span class="collection-filter-select"><select id="filter-tag-match">
+          <option value="all" {{attrs:all}}>{{t:tags.all}}</option>
+          <option value="any" {{attrs:any}}>{{t:tags.any}}</option>
+        </select><svg class="collection-filter-select-chevron collection-table-columns-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
     </div>
     <div class="form-field">
       <label for="filter-tag-scope">{{t:tags.scope}}</label>
-      <select id="filter-tag-scope">
-        <option value="both" {{attrs:both}}>{{t:tags.allScopes}}</option>
-        <option value="bottling" {{attrs:bottling}}>{{t:tags.onlyBottling}}</option>
-        <option value="bottle" {{attrs:bottle}}>{{t:tags.onlyBottle}}</option>
-      </select>
+      <span class="collection-filter-select"><select id="filter-tag-scope">
+          <option value="both" {{attrs:both}}>{{t:tags.allScopes}}</option>
+          <option value="bottling" {{attrs:bottling}}>{{t:tags.onlyBottling}}</option>
+          <option value="bottle" {{attrs:bottle}}>{{t:tags.onlyBottle}}</option>
+        </select><svg class="collection-filter-select-chevron collection-table-columns-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
     </div>
     <div class="form-field">
       <label for="filter-tag-search">{{t:tags.choose}}</label>
@@ -652,7 +652,7 @@
 
 <!-- wcm-template:propertyFilter -->
 <label class="form-field collection-overview-field"><span>{{text:label}}</span>
-  <select id="{{attr:id}}" aria-label="{{attr:label}}">{{content:options}}</select>
+  <span class="collection-filter-select"><select id="{{attr:id}}" aria-label="{{attr:label}}">{{content:options}}</select><svg class="collection-filter-select-chevron collection-table-columns-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
 </label>
 <!-- /wcm-template -->
 
@@ -700,7 +700,7 @@
 
 <!-- wcm-template:overviewFilterSelect -->
 <label class="form-field collection-overview-field"><span>{{text:label}}</span>
-  <select data-overview-filter="{{attr:key}}">{{content:options}}</select>
+  <span class="collection-filter-select"><select data-overview-filter="{{attr:key}}">{{content:options}}</select><svg class="collection-filter-select-chevron collection-table-columns-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
 </label>
 <!-- /wcm-template -->
 
