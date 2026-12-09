@@ -273,6 +273,7 @@ console.log('B-5: No application-source-text unit/integration/component assertio
 // Both are checked in CI via npm run check; no automatic formatting in CI.
 for (const script of [
   'check-html-templates.js',
+  'check-standard-buttons.js',
   'format-html-templates.js',
   'check-css-colors.js',
   'format-js.js',

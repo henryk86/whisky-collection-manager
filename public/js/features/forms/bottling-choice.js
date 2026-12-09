@@ -70,5 +70,6 @@ export function bottlingChoiceDialog(collection) {
       label: t("collection.actions.newBottling"),
       action: 'new-bottling-direct',
     }),
+    actionButton: actionButton({variant: 'primary', type: 'submit', label: t('forms.bottle.addToBottling')}),
   });
 }

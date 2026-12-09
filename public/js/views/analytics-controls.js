@@ -115,7 +115,6 @@ export function filterControls(state, options) {
     analyticsResetButton: actionButton({
       label: t("analytics.filters.reset"),
       action: 'analytics-reset',
-      size: 'small',
     }),
   });
 }

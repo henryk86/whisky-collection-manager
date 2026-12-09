@@ -626,7 +626,7 @@ test(
 );
 
 test(
-  'bulk furniture edit uses the same small button size as the other warehouse bulk actions',
+  'bulk furniture edit uses the same standard button size as the other warehouse bulk actions',
   async () => {
     const state = {
       warehouse: {
@@ -706,7 +706,10 @@ test(
     }
     const actionButtons = await domElements(manager, 'button[data-act="warehouse-bulk-select-all"], button[data-act="warehouse-bulk-clear"], button[data-act="warehouse-bulk-delete"], button[data-act="warehouse-bulk-edit"]');
     assert.equal(actionButtons.length, 4);
-    for (const button of actionButtons) assert.ok(['btn', 'small'].every(name => button.attributes.class.split(/\s+/).includes(name)));
+    for (const button of actionButtons) {
+      const classes = button.attributes.class.split(/\s+/);
+      assert.ok(classes.includes('btn') && classes.includes('ds-button') && !classes.includes('small'));
+    }
   }
 );
 

@@ -98,15 +98,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:mapListPager -->
-<div class="map-list-pager"><button
-    type="button"
-    data-map-page="prev"
-    {{attrs:disabledAttributes}}
-    aria-label="{{t:map.pagination.previousBottlings}}">{{content:chevronLeftIcon}}</button><span>{{content:pageOf}}</span><button
-    type="button"
-    data-map-page="next"
-    {{attrs:nextDisabled}}
-    aria-label="{{t:map.pagination.moreBottlings}}">{{content:chevronRightIcon}}</button>
+<div class="map-list-pager">{{content:prevButton}}<span>{{content:pageOf}}</span>{{content:nextButton}}
 </div>
 <!-- /wcm-template -->
 
@@ -131,12 +123,7 @@
 <!-- wcm-template:mapSiteHeading -->
 <div class="map-site-heading">
   <div class="map-site-title"><strong>{{text:name}}</strong>
-    <button
-      class="btn small map-position-edit"
-      type="button"
-      data-map-edit="{{text:id}}"
-      aria-label="{{attr:correctLocationFor}}"
-      title="{{t:map.actions.correctLocation}}">{{content:editIcon}}</button>
+    {{content:mapEditButton}}
   </div>
   <span>{{content:plural}} · {{content:bottleCountLabel}} · {{content:status}}{{content:approximate}}</span>
 </div>
@@ -175,7 +162,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:mapMissingRow -->
-<div class="map-missing-row"><span>{{text:name}}</span><button type="button" class="btn small" data-map-edit="{{text:id}}">{{t:map.actions.setLocation}}</button>
+<div class="map-missing-row"><span>{{text:name}}</span>{{content:mapEditButton}}
 </div>
 <!-- /wcm-template -->
 

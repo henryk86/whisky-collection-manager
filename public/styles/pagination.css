@@ -37,7 +37,7 @@
 
 .pagination-topactions .btn,
 .pagination-pages .btn {
-  min-width: 34px;
+  min-width: var(--ds-control-height);
 }
 
 .pagination-pages .current {

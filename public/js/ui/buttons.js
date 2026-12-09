@@ -8,6 +8,7 @@ const renderTemplate = await loadTemplates('components/buttons.html');
  * structured render plans, not HTML strings; scalar labels render as text.
  * @typedef {Object} ButtonOptions
  * @property {string} [label] User-facing action label.
+ * @property {string} [href] Link destination for the shared action-link variant.
  * @property {import('./render-plan.js').RenderContent} [trustedContent] Optional replacement for the icon and label.
  * @property {string} [action] Delegated data-act identifier.
  * @property {'primary'|'secondary'|'destructive'|'text'|'icon'} [variant] Visual emphasis.
@@ -35,6 +36,7 @@ const renderTemplate = await loadTemplates('components/buttons.html');
  */
 export function actionButton({
   label = '',
+  href,
   trustedContent = '',
   action = '',
   variant = 'secondary',
@@ -80,10 +82,11 @@ export function actionButton({
   // Additional attributes are validated by the shared binding contract.
   return renderTemplate('actionButtonButton', {
     classes: classes,
-    type: type,
+    tag: href === undefined ? 'button' : 'a',
+    typeAttributes: href === undefined ? {type} : disabled || loading ? {} : {href},
     dataActAttributes: action ? {"data-act": action} : {},
     ariaLabelAttributes: ariaLabel || iconOnly ? {"aria-label": String(ariaLabel || label)} : {},
-    disabledAttributes: disabled || loading ? {"disabled": true} : {},
+    disabledAttributes: disabled || loading ? (href === undefined ? {disabled: true} : {'aria-disabled': 'true', tabindex: -1}) : {},
     ariaBusyAttributes: loading ? {"aria-busy": "true"} : {},
     dataAttributes: dataAttributes,
     titleAttributes: title ? {"title": String(title)} : {},
@@ -91,6 +94,27 @@ export function actionButton({
     trustedContent: trustedContent || icon,
     buttonLabel: trustedContent ? '' : iconOnly ? '' : wrapLabel ? renderTemplate('actionButtonSpan', {label: safe, }) : safe,
   });
+}
+
+/**
+ * Renders a real anchor using the shared action appearance and safe URL binding.
+ * Downloads and navigation retain native link semantics.
+ * @param {ButtonOptions & {href: string}} options Action link configuration.
+ * @return {!import('./render-plan.js').RenderPlan} Styled anchor.
+ */
+export function actionLink(options) {
+  return actionButton(options);
+}
+
+/**
+ * Renders an accessible native file chooser using the standard control height.
+ * Photo and document actions share the same label/input structure; the caller
+ * supplies the existing delegated data attributes and file constraints.
+ * @param {{label: import('./render-plan.js').RenderContent, className: string, attributes: import('./render-plan.js').AttributeMap}} options Visible content and file input attributes.
+ * @return {!import('./render-plan.js').RenderPlan} Native upload control.
+ */
+export function fileAction({label, className, attributes}) {
+  return renderTemplate('fileAction', {classes: `ds-file-action ${className}`, label, attributes});
 }
 
 /**

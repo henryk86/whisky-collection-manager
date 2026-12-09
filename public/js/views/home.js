@@ -512,7 +512,7 @@ export function createHomeView({
           label: t(column.label), count: '', countAttributes: {hidden: true},
         }))),
         footer: actionButton({
-          label: t('home.table.resetColumns'), action: 'collection-columns-default', size: 'small', className: 'collection-table-columns-reset',
+          label: t('home.table.resetColumns'), action: 'collection-columns-default', className: 'collection-table-columns-reset',
         }),
       }),
     });
@@ -521,8 +521,6 @@ export function createHomeView({
     const heroCopy = t('home.hero.description');
     shell(renderTemplate('collectionHero', {
       heroCopy: heroCopy,
-      newBottlingIcon: newBottlingIcon,
-      inventoryScanIcon: inventoryScanIcon,
       establishedYear: establishedYear ? ` · EST. ${establishedYear}` : '',
       pageHeader: pageHeader({
         title: t("home.collection.title"),
@@ -570,11 +568,6 @@ export function createHomeView({
         const tagCount = state.tagsMissing ? 1 : (state.tags || []).length;
         const filterCount = generalCount + caskCount + inventoryCount + flavorCount + tagCount;
         return renderTemplate('toolbar', {
-          disabledAttributes: list.length ? {} : {"disabled": true},
-          flightPlanIcon: flightPlanIcon,
-          planFlight: t('collection.results.planFlight'),
-          filterButtonLabel: t('home.filters.filters'),
-          filterButtonCount: filterCount ? ` (${filterCount})` : '',
           generalHidden: activeFilterPanel === 'general' ? {} : {hidden: true},
           generalFilterButton: filterPanelToggle('general', t('home.filters.general'), generalCount),
           caskFilterButton: filterPanelToggle('cask', t('home.extended.caskPanel'), caskCount),
@@ -595,7 +588,6 @@ export function createHomeView({
             }))),
           incompleteAttributes: state.completion === 'incomplete' ? {"selected": true} : {},
           completeAttributes: state.completion === 'complete' ? {"selected": true} : {},
-          ariaExpanded: filtersExpanded,
           allAttributes: state.rating === 'all' ? {"selected": true} : {},
           ratingOptions: composeMarkup([1, 2, 3, 4, 5].map(level =>
             renderTemplate('homeOption4', {
@@ -634,17 +626,20 @@ export function createHomeView({
                   value: value,
                   closeIcon: closeIcon,
                 }))),
+              resetAllCollectionFiltersButton: actionButton({action: 'reset-all-collection-filters', variant: 'text', className: 'collection-filter-panel-reset', label: t('home.filters.resetAll')}),
             }
           ) : '',
+          toggleCollectionFiltersButton: actionButton({action: 'toggle-collection-filters', className: 'collection-filter-toggle', trustedContent: renderTemplate('toolbar-toggleCollectionFiltersButton-content', {filterButtonLabel: t('home.filters.filters'), filterButtonCount: filterCount ? ` (${filterCount})` : ''}), attributes: {'aria-expanded': filtersExpanded, 'aria-controls': 'collection-filter-extra'}}),
+          collectionFlightPlanButton: actionButton({action: 'collection-flight-plan', className: 'collection-flight-plan', icon: flightPlanIcon, label: t('collection.results.planFlight'), wrapLabel: true, disabled: !(list.length)}),
+          resetAllCollectionFiltersButton: actionButton({action: 'reset-all-collection-filters', variant: 'text', className: 'collection-filter-panel-reset', title: t('home.filters.resetAll'), trustedContent: renderTemplate('toolbar-resetAllCollectionFiltersButton-content')}),
         });
       })(),
       count: t(list.length === (mode === 'bottles' ? total : collection.bottlings.length) ? 'collection.results.count' : 'home.extended.filteredCount', {count: list.length, total: mode === 'bottles' ? total : collection.bottlings.length, label}),
       view: state.view === 'table' ? columnPicker : '',
       storageStatus: state.collectionStorageRequired && !state.warehouse ? renderTemplate('overviewStorageStatus', {
         message: t(storageError ? 'home.extended.storageError' : 'home.extended.storageLoading'),
-        retry: storageError ? actionButton({action: 'collection-storage-retry', label: t('ui.errors.retry'), size: 'small'}) : '',
+        retry: storageError ? actionButton({action: 'collection-storage-retry', label: t('ui.errors.retry')}) : '',
       }) : '',
-
       displayControls: renderTemplate('collectionDisplayControls', {
         options: composeMarkup([
             ['name', 'home.sort.nameAscending'],
@@ -704,13 +699,9 @@ export function createHomeView({
         'paginationTopline',
         {
           rangeSummary: t("home.pagination.rangeSummary", {from: pageData.from, to: pageData.to, total: pageData.total, label}),
-          max: Math.max(1, pageData.page - 1),
-          disabledAttributes: pageData.page === 1 ? {"disabled": true} : {},
-          chevronLeftIcon: chevronLeftIcon,
           pageOf: t("home.pagination.pageOf", {page: pageData.page, total: pageData.pageCount}),
-          min: Math.min(pageData.pageCount, pageData.page + 1),
-          nextDisabled: pageData.page === pageData.pageCount ? {"disabled": true} : {},
-          chevronRightIcon: chevronRightIcon,
+          previousPageButton: actionButton({ariaLabel: t('home.pagination.previousPageLabel'), icon: chevronLeftIcon, iconOnly: true, data: {'page-to': Math.max(1, pageData.page - 1)}, disabled: pageData.page === 1}),
+          nextPageButton: actionButton({ariaLabel: t('home.pagination.nextPageLabel'), icon: chevronRightIcon, iconOnly: true, data: {'page-to': Math.min(pageData.pageCount, pageData.page + 1)}, disabled: pageData.page === pageData.pageCount}),
         }
       ) : '',
       resultsContent: list.length ? (state.view === 'cards' ?
@@ -732,6 +723,8 @@ export function createHomeView({
             }),
         }),
       total: pageData.total ? pagerHtml(pageData, state.pageSize, mode) : '',
+      newButton: actionButton({action: 'new', variant: 'primary', ariaLabel: t('collection.actions.newBottle'), icon: newBottlingIcon, label: t('collection.actions.newBottle'), wrapLabel: true}),
+      scanButton: actionButton({action: 'scan', className: 'hero-secondary', ariaLabel: t('collection.actions.scanInventory'), icon: inventoryScanIcon, label: t('collection.actions.scanInventory'), wrapLabel: true}),
     }));
 
     // DOM reconciliation preserves form nodes to avoid scroll/focus jumps.

@@ -65,6 +65,9 @@ export function roomTransferMarkup(rooms, selectedRoomId, initialMode =
     importAttributes: mode !== 'import' ? {"hidden": true} : {},
     importFormId: FORM_IMPORT,
     footerActions: actions,
+    downloadTransferButton: actionButton({variant: 'primary', type: 'submit', label: t('warehouse.transfer.download')}),
+    previewTransferButton: actionButton({variant: 'primary', type: 'submit', label: t('warehouse.transfer.preview')}),
+    warehouseTransferApplyButton: actionButton({variant: 'primary', label: t('warehouse.transfer.confirm'), disabled: true, attributes: {'id': 'warehouse-transfer-apply'}}),
   });
 }
 

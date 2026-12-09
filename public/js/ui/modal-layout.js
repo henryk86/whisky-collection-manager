@@ -38,7 +38,6 @@ export function modalFrame({title, content, wide = false, variant = '',
       actions: actionButton({
         label: closeLabel,
         action: 'close-modal',
-        size: 'small',
         icon: closeIcon,
         iconOnly: true,
         className: 'ds-modal-close',

@@ -60,13 +60,12 @@ export function createSettingsController({state, action, closeModal,
         findDistilleryLocationButton: actionButton({
           label: t("features.map.searchOpenStreetMap"),
           action: 'find-distillery-location',
-          size: 'small',
         }),
         closeModalButton: actionButton({
           label: t("common.actions.cancel"),
           action: 'close-modal',
         }),
-        submitLabel: id ? t("common.actions.save") : t("features.common.create"),
+        actionButton: actionButton({variant: 'primary', type: 'submit', trustedContent: id ? t("common.actions.save") : t("features.common.create")}),
       }),
       false,
       nested

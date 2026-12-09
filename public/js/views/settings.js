@@ -2,7 +2,7 @@ import {DEFAULT_PHOTO_DISPLAY_MAX_SIDE, MIN_PHOTO_DISPLAY_MAX_SIDE, MAX_PHOTO_DI
 import {getWarehouseRenderPreferences, WAREHOUSE_TEXTURE_LIMITS, WAREHOUSE_TEXTURE_SIDES} from '../domain/warehouse-render-preferences.js';
 import {createSettingsViewModel} from './models/settings.js';
 import {composeMarkup} from '../ui/render-plan.js';
-import {actionButton} from '../ui/buttons.js';
+import {actionButton, actionLink} from '../ui/buttons.js';
 import {checkboxInput} from '../ui/fields.js';
 import {tagManagement} from '../ui/tags.js';
 import {headingTitle, pageHeader} from '../ui/headers.js';
@@ -82,9 +82,13 @@ export function createSettingsView(state, auth = {
       }))),
       warehouseDynamic: checkboxInput(t('settings.warehouseRendering.dynamic'), 'warehouse-texture-dynamic', warehouseRender.dynamic),
       photoAdjustments: checkboxInput(t('settings.photoAutomation.adjustments'), 'adjustments', preferences?.photoAutomation?.adjustments === true),
+      saveFoundingYearButton: actionButton({variant: 'primary', type: 'submit', label: t('settings.collection.saveFoundingYear')}),
+      savePhotoSettingsButton: actionButton({variant: 'primary', type: 'submit', label: t('common.actions.save')}),
     });
     const transfer = renderTemplate('exports', {
       headingTitle: headingTitle({title: t('settings.exports.collectionLists')}),
+      downloadCsv: actionLink({href: '/api/export/csv', variant: 'primary', label: t('settings.exports.downloadCsv'), attributes: {download: ''}}),
+      downloadXlsx: actionLink({href: '/api/export/xlsx', label: t('settings.exports.downloadXlsx'), attributes: {download: ''}}),
       insuranceHeading: headingTitle({title: t('insurance.export')}),
       insuranceControls: settingsInsuranceControls(state),
     });
@@ -98,7 +102,8 @@ export function createSettingsView(state, auth = {
       sort: composeMarkup(distilleries.map(distillery =>
         renderTemplate('distilleryRow', {
           hiddenAttributes: distillery.visible ? {} : {"hidden": true},
-          name: distillery.name, id: distillery.id, ariaLabel: distillery.name,
+          name: distillery.name,
+          renameDistilleryButton: actionButton({action: 'rename-distillery', ariaLabel: String(distillery.name) + ' umbenennen', label: t('common.actions.edit'), data: {'id': distillery.id}}),
         }))),
       hiddenAttributes: matchCount ? {"hidden": true} : {},
 

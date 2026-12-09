@@ -1,3 +1,4 @@
+import {actionButton} from '../ui/buttons.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {appendContent} from '../ui/dom-renderer.js';
 import {t} from '../i18n/index.js';
@@ -49,6 +50,7 @@ export function createWarehouseFormController({w, currentRoom, selectedFurniture
       defaultFrameSelected: range.glassFrame == null ? {"selected": true} : {},
       withFrameSelected: range.glassFrame === true ? {"selected": true} : {},
       withoutFrameSelected: range.glassFrame === false ? {"selected": true} : {},
+      actionButton: actionButton({variant: 'destructive', className: 'warehouse-door-range-remove', label: t('common.actions.remove')}),
     });
   }
 
@@ -124,7 +126,7 @@ export function createWarehouseFormController({w, currentRoom, selectedFurniture
       ), (item?.shelves.length ?
         renderTemplate('warehouseDoorRanges', {
           doorRanges: composeMarkup((item.doorRanges || []).map(range => doorRangeRow(range, item.shelves.length))),
-          addActionLabel: addActionLabel(t("warehouse.shelves.addDoorRange")),
+          actionButton: actionButton({className: 'warehouse-door-range-add', trustedContent: addActionLabel(t("warehouse.shelves.addDoorRange"))}),
         }) : ''), renderTemplate('warehouseWallOptions', {
           content: composeMarkup([
             ['leftSidePanel', t('warehouse.walls.leftPanel'), 'left'],
@@ -236,13 +238,9 @@ export function createWarehouseFormController({w, currentRoom, selectedFurniture
         const index = order.findIndex(shelf => shelf.id === id);
         shelfNavigation =
           renderTemplate('warehouseShelfEditorNavigation', {
-            target: String((order[index - 1]?.id || '') ?? ''),
-            disabledAttributes: index === 0 ? {"disabled": true} : {},
-            arrowLeftIcon: arrowLeftIcon,
             position: t('warehouse.shelves.position', {current: index + 1, total: order.length}),
-            nextShelfId: String((order[index + 1]?.id || '') ?? ''),
-            nextDisabled: index === order.length - 1 ? {"disabled": true} : {},
-            arrowRightIcon: arrowRightIcon,
+            previousShelfButton: actionButton({action: 'warehouse-shelf-switch', icon: arrowLeftIcon, label: t('warehouse.shelves.previous'), wrapLabel: true, data: {'target': String((order[index - 1]?.id || '') ?? '')}, disabled: index === 0}),
+            nextShelfButton: actionButton({action: 'warehouse-shelf-switch', trustedContent: renderTemplate('warehouseShelfEditorNavigation-nextShelfButton-content', {arrowRightIcon: arrowRightIcon}), data: {'target': String((order[index + 1]?.id || '') ?? '')}, disabled: index === order.length - 1}),
           });
       }
       title = item ? t("warehouse.shelves.edit") : t("warehouse.shelves.add");

@@ -76,15 +76,13 @@ export function createTastingPresentation({state, selectors}) {
         draft: draft ? '' :
           renderTemplate('tastingBottlingSummary', {
             name: bottling.fullName ?? bottling.name,
-            editIcon: editIcon,
-            edit: t('common.actions.edit'),
             tastingExternalAssignButton: actionButton({
               label: t('tastings.assignToCollection'),
               action: 'tasting-external-assign',
-              size: 'small',
             }),
             muted: distilleryMeta(bottling, false) ?
               renderTemplate('muted', {distilleryMeta: distilleryMeta(bottling, false), }) : '',
+            tastingExternalEditButton: actionButton({action: 'tasting-external-edit', icon: editIcon, label: t('common.actions.edit'), wrapLabel: true}),
           }),
         hiddenAttributes: draft ? {} : {"hidden": true},
         externalFields: externalFields(bottling),
@@ -110,7 +108,6 @@ export function createTastingPresentation({state, selectors}) {
           tastingOpenBottlingButton: actionButton({
             label: t('tastings.openBottlingDetails'),
             action: 'tasting-open-bottling',
-            size: 'small',
           }),
           muted: distilleryMeta(bottling) ? renderTemplate('muted2', {distilleryMeta: distilleryMeta(bottling), }) : '',
         }),
@@ -197,10 +194,7 @@ export function createTastingPresentation({state, selectors}) {
       tastedOn: formatDate(value.tastedOn || ''),
       flightHint: flightHint(value),
       actionToolbar: actionToolbar(
-        renderTemplate('tastingEditStart', {
-          editIcon: editIcon,
-          edit: t('common.actions.edit'),
-        }),
+        actionButton({action: 'tasting-edit-start', icon: editIcon, label: t('common.actions.edit'), wrapLabel: true}),
         {className: 'tasting-readonly-meta-actions'}
       ),
       headingTitle: headingTitle({title: t('tasting.colorHeading')}),
@@ -275,8 +269,7 @@ export function createTastingPresentation({state, selectors}) {
       chevronRightIcon: chevronRightIcon,
       deleteAction: home ? '' :
         renderTemplate('tastingDelete', {
-          id: record.id,
-          delete: t('common.actions.delete'),
+          tastingDeleteButton: actionButton({action: 'tasting-delete', variant: 'destructive', label: t('common.actions.delete'), data: {'tasting-id': record.id}}),
         }),
     });
 

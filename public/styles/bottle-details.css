@@ -57,12 +57,6 @@
 }
 
 .photo-add {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 102px;
-  height: 110px;
-  padding: 8px;
   text-align: center;
   border: 1px dashed var(--ds-bottle-photo-add-border);
   background: var(--ds-bottle-photo-add-background);
@@ -240,23 +234,14 @@
 
 .document-add {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  justify-content: flex-start;
   gap: 8px;
-  padding: 12px;
   margin-top: 10px;
   background: var(--cream);
   border: 1px dashed var(--gold);
   font-size: 12px;
   color: var(--ink);
   cursor: pointer;
-}
-
-.document-add input {
-  width: 100%;
-  font-size: 12px;
-  padding: 8px;
-  min-height: 0;
 }
 
 :root[data-theme="dark"] .document-add {
@@ -3088,8 +3073,6 @@
   display: inline-flex;
   min-width: 0;
   width: auto;
-  height: 39px;
-  padding: 8px 12px;
   border: 1px dashed var(--gold);
   background: var(--cream);
   font-size: 12px;

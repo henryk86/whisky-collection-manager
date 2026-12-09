@@ -184,6 +184,7 @@ export function createBottlingForm({state, selectors}) {
         label: t("common.actions.cancel"),
         action: 'close-modal',
       }),
+      actionButton: actionButton({variant: 'primary', type: 'submit', label: t('common.actions.save')}),
     });
   }
   return bottlingForm;

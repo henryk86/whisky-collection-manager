@@ -234,6 +234,7 @@ export function createTastingFlightController({state, selectors, shell, navigate
           label: t('common.actions.cancel'),
           action: 'close-modal',
         }),
+        flightPlanCreateButton: actionButton({action: 'flight-plan-create', variant: 'primary', label: t('flightPlan.save'), disabled: true}),
       }),
       true,
       false,
@@ -424,20 +425,16 @@ export function createTastingFlightController({state, selectors, shell, navigate
               bottleId: item.bottleId,
               label: place.label,
             }) : '',
-          flightPlanOpenBottling: b ? renderTemplate('flightPlanOpenBottling', {id: b.id, }) : '',
+          flightPlanOpenBottling: b ? actionButton({action: 'flight-plan-open-bottling', label: t('tastings.openBottlingDetails'), data: {'bottling-id': b.id}}) : '',
           flightPlanMove: editable ? renderTemplate('flightPlanMove', {
-            index: index,
-            disabledAttributes: index === 0 ? {"disabled": true} : {},
-            arrowUpIcon: arrowUpIcon,
-            moveDownIndex: index,
-            moveDownDisabled: index === current.planItems.length - 1 ? {"disabled": true} : {},
-            arrowDownIcon: arrowDownIcon,
             flightReplace: index,
             choices: choices(item.bottlingId),
-            replaceIndex: index,
-            removeIndex: index,
+            flightPlanMoveUpButton: actionButton({action: 'flight-plan-move', ariaLabel: t('tastingFlights.moveUp'), icon: arrowUpIcon, iconOnly: true, data: {'index': index, 'step': '-1'}, disabled: index === 0}),
+            flightPlanMoveDownButton: actionButton({action: 'flight-plan-move', ariaLabel: t('tastingFlights.moveDown'), icon: arrowDownIcon, iconOnly: true, data: {'index': index, 'step': '1'}, disabled: index === current.planItems.length - 1}),
+            flightPlanReplaceButton: actionButton({action: 'flight-plan-replace', label: t('flightPlan.replace'), data: {'index': index}}),
+            flightPlanRemoveButton: actionButton({action: 'flight-plan-remove', variant: 'destructive', label: t('flightPlan.remove'), data: {'index': index}}),
           }) : current.phase === 'inProgress' && !unavailable ?
-            renderTemplate('flightPlanRecord', {bottlingId: item.bottlingId, }) : '',
+            actionButton({action: 'flight-plan-record', variant: 'primary', label: t('flightPlan.addTasting'), data: {'bottling-id': item.bottlingId}}) : '',
         });
       })),
       flightPlanAdd: canAdd ?
@@ -450,7 +447,7 @@ export function createTastingFlightController({state, selectors, shell, navigate
         }) : '',
       flightPlanStart: editable ?
         renderTemplate('flightPlanStart', {
-          disabledAttributes: !canStart ? {"disabled": true} : {},
+          flightPlanStartButton: actionButton({action: 'flight-plan-start', variant: 'primary', label: t('flightPlan.start'), disabled: !canStart}),
         }) : '',
     });
   }
@@ -665,16 +662,9 @@ export function createTastingFlightController({state, selectors, shell, navigate
         title: item.record.title || formatDate(item.record.tastedOn),
         tastingListGlasses: tastingListGlasses(item.record) || renderTemplate('tastingListGlasses2'),
         tastingRating: tastingRating(item.record),
-        index: i,
-        disabledAttributes: i === 0 ? {"disabled": true} : {},
-        moveUp: t('tastingFlights.moveUp'),
-        arrowUpIcon: arrowUpIcon,
-        moveDownIndex: i,
-        moveDownDisabled: i === refs.length - 1 ? {"disabled": true} : {},
-        moveDown: t('tastingFlights.moveDown'),
-        arrowDownIcon: arrowDownIcon,
-        detachTastingId: item.record.id,
-        detach: t('tastingFlights.detach'),
+        tastingFlightMoveUpButton: actionButton({action: 'tasting-flight-move', ariaLabel: t('tastingFlights.moveUp'), icon: arrowUpIcon, iconOnly: true, data: {'index': i, 'direction': '-1'}, disabled: i === 0}),
+        tastingFlightMoveDownButton: actionButton({action: 'tasting-flight-move', ariaLabel: t('tastingFlights.moveDown'), icon: arrowDownIcon, iconOnly: true, data: {'index': i, 'direction': '1'}, disabled: i === refs.length - 1}),
+        tastingFlightRemoveNoteButton: actionButton({action: 'tasting-flight-remove-note', label: t('tastingFlights.detach'), data: {'tasting-id': item.record.id}}),
       });
     shell(renderTemplate('analyticsPage2', {
       backLink: backLink('tasting-flight-back', 'tastingFlights.back'),
@@ -713,16 +703,14 @@ export function createTastingFlightController({state, selectors, shell, navigate
         }),
       length: current.planItems?.length ? plannedFlightDetail(current) : '',
       flightPlanFinish: current.phase === 'inProgress' ?
-        renderTemplate('flightPlanFinish', {disabledAttributes: refs.length ? {} : {"disabled": true}, }) : '',
+        renderTemplate('flightPlanFinish', {
+          flightPlanFinishButton: actionButton({action: 'flight-plan-finish', label: t('flightPlan.finish'), disabled: !(refs.length)}),
+        }) : '',
       headingTitle: headingTitle({
         title: t(refs.length === 1 ? 'tastingFlights.oneEntry' : 'tastingFlights.entriesCount', {count: refs.length}),
       }),
       phase: current.phase === 'inProgress' ? '' :
-        renderTemplate('tastingFlightToggleAdd', {
-          completedAttributes: current.phase === 'completed' ? {"disabled": true} : {},
-          newBottlingIcon: newBottlingIcon,
-          add: t('tastingFlights.add'),
-        }),
+        actionButton({action: 'tasting-flight-toggle-add', variant: 'primary', icon: newBottlingIcon, label: t('tastingFlights.add'), wrapLabel: true, disabled: current.phase === 'completed'}),
       tastingFlightAdd: flightAdding && current.phase !== 'inProgress' ?
         renderTemplate('tastingFlightAdd', {
           selectExisting: t('tastingFlights.selectExisting'),
@@ -732,20 +720,18 @@ export function createTastingFlightController({state, selectors, shell, navigate
               id: item.record.id,
               flightEntryLabel: flightEntryLabel(item),
             }))),
-          attachDisabled: available.length ? {} : {"disabled": true},
-          addExisting: t('tastingFlights.addExisting'),
           chooseBottling: t('tastings.chooseBottling'),
           bottlings: composeMarkup((state.collection?.bottlings || []).map(b =>
             renderTemplate('flightOption2', {
               id: b.id,
               name: b.fullName ?? b.name,
             }))),
-          ownedDisabled: (state.collection?.bottlings || []).length ? {} : {"disabled": true},
-          fromCollection: t('tastings.fromCollection'),
           tastingFlightNewExternalButton: actionButton({
             label: t('tastings.outsideCollection'),
             action: 'tasting-flight-new-external',
           }),
+          tastingFlightAttachButton: actionButton({action: 'tasting-flight-attach', label: t('tastingFlights.addExisting'), disabled: !(available.length)}),
+          tastingFlightNewOwnedButton: actionButton({action: 'tasting-flight-new-owned', label: t('tastings.fromCollection'), disabled: !((state.collection?.bottlings || []).length)}),
         }) : '',
       warehouseBottleList: refs.length ?
         renderTemplate('warehouseBottleList2', {refs: composeMarkup(refs.map(entryRow)), }) : renderTemplate('hint7', {noEntries: t('tastingFlights.noEntries'), }),

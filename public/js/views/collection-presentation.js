@@ -1,3 +1,4 @@
+import {actionButton} from '../ui/buttons.js';
 import {tagList} from '../ui/tags.js';
 import {entryTags} from '../../../shared/collection-tags.js';
 import {BOTTLING_PROPERTIES} from '../../../shared/bottling-properties.js';
@@ -191,22 +192,11 @@ export function pagerHtml({page, pageCount, total, from, to}, selectedSize,
    * @return {!import('../ui/render-plan.js').RenderPlan} Pagination button with target page and disabled state.
    */
   const button = (target, label, title, disabled = false) =>
-    renderTemplate('smallButton', {
-      target: target,
-      title: title,
-      disabledAttributes: disabled ? {"disabled": true} : {},
-      label: label,
-    });
+    actionButton({className: 'pagination-button', ariaLabel: title, trustedContent: label, data: {'page-to': target}, disabled: disabled});
   const pages = composeMarkup(visiblePages(page, pageCount).map(number =>
     number === '…'
       ? renderTemplate('paginationEllipsis')
-      : renderTemplate('smallButton2', {
-        number: number === page ? ' current' : '',
-        pageTo: number,
-        pageLabel: t("home.pagination.pageLabel", {page: number}),
-        ariaCurrentAttributes: number === page ? {"aria-current": "page"} : {},
-        pageNumberLabel: number,
-      })));
+      : actionButton({className: 'pagination-button' + String(number === page ? ' current' : ''), ariaLabel: t("home.pagination.pageLabel", {page: number}), trustedContent: number, data: {'page-to': number}, attributes: {...(number === page ? {"aria-current": "page"} : {})}})));
   return renderTemplate('collectionPagination', {
     rangeSummary: t("home.pagination.rangeSummary", {from, to, total, label}),
     button: button(1, chevronsLeftIcon, t('home.pagination.first'), page === 1),

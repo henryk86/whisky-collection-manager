@@ -7,13 +7,9 @@
   <p class="warning">{{t:backups.restore.replaceIncludesAttachments}}</p>
   <label class="backup-checkbox"><input type="checkbox" name="acknowledge" required> {{t:backups.restore.confirmReplaceCollection}}</label>
   <div class="actions ds-modal-footer ds-modal-footer--compact">
-    <button
-      class="btn"
-      type="button"
-      data-act="backup-download-prepared"
-      data-id="{{text:restoreId}}">{{t:backups.actions.downloadZip}}</button>
+    {{content:backupDownloadPreparedButton}}
     {{content:closeModalButton}}
-    <button class="btn danger" type="submit">{{t:backups.actions.importBackup}}</button>
+    {{content:actionButton}}
   </div>
 </form>
 <!-- /wcm-template -->
@@ -27,7 +23,7 @@
       autocomplete="off"
       placeholder="{{t:backups.password.optionalForLegacy}}"></label>
   <div class="actions">{{content:closeModalButton}}
-    <button type="submit" class="btn primary">{{t:backups.actions.validateZip}}</button>
+    {{content:actionButton}}
   </div>
 </form>
 <!-- /wcm-template -->
@@ -37,11 +33,7 @@
 <p class="warning">{{t:backups.profiles.deleteDoesNotDeleteArchives}}</p>
 <div class="actions ds-modal-footer ds-modal-footer--spaced">
   {{content:closeModalButton}}
-  <button
-    type="button"
-    class="btn danger"
-    data-act="backup-confirm-delete"
-    data-id="{{text:id}}">{{t:backups.profiles.deleteAction}}</button>
+  {{content:backupConfirmDeleteButton}}
 </div>
 <!-- /wcm-template -->
 
@@ -63,7 +55,7 @@
   <label class="backup-checkbox"><input type="checkbox" name="acknowledge" required> {{t:backups.restore.confirmInspectBackup}}</label>
   <div class="actions ds-modal-footer ds-modal-footer--spaced">
     {{content:closeModalButton}}
-    <button type="submit" class="btn primary">{{t:backups.restore.preparePreview}}</button>
+    {{content:actionButton}}
   </div>
 </form>
 <!-- /wcm-template -->

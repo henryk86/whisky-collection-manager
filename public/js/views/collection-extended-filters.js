@@ -199,7 +199,7 @@ function field(key, state, openKey = '') {
       menuClass: 'collection-filter-picker-menu',
       choices: composeMarkup(ordered.map(([value, count]) => choice(key, value, count, state))),
       footer: key === 'caskGroups' ? actionButton({
-        label: t('home.extended.clearSelection'), size: 'small', disabled: !values.length,
+        label: t('home.extended.clearSelection'), disabled: !values.length,
         className: 'collection-table-columns-reset', attributes: {'data-reset-collection-filter': 'overview:caskGroups'},
       }) : '',
     }),

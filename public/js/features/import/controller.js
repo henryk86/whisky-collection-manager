@@ -1,3 +1,4 @@
+import {actionButton} from '../../ui/buttons.js';
 import {controlSnapshot} from '../../ui/edit-guard.js';
 import {BOTTLING_PROPERTIES} from '../../../../shared/bottling-properties.js';
 import {composeMarkup} from '../../ui/render-plan.js';
@@ -134,6 +135,7 @@ export function createExternalImport({
         }) : '',
       distilleryChoice: distilleryChoice,
       fieldChoices: composeMarkup(fieldChoices, propertyChoices),
+      importApplyButton: actionButton({action: 'import-apply', variant: 'primary', label: t('imports.import.applySelectedFields')}),
     }));
     const participant = currentEditor?.();
     if (participant) {
@@ -165,6 +167,8 @@ export function createExternalImport({
         t("imports.import.ready"),
         renderTemplate('importFromExtensionP', {
           unsavedDialogNotice: t("imports.import.unsavedDialogNotice"),
+          closeModalButton: actionButton({action: 'close-modal', label: t('imports.import.keepCurrentInput')}),
+          importContinueButton: actionButton({action: 'import-continue', variant: 'primary', label: t('imports.import.discardPreviousDialog')}),
         }),
         false,
         true
@@ -220,8 +224,12 @@ export function createExternalImport({
                 inventoryNumber: b.inventoryNumber || t("imports.bottles.noInventoryNumber"),
                 volumeType: b.volumeType === 'sample' ? t("imports.bottles.sample") : t("imports.bottles.standard"),
               }))),
+              importExistingPhotoButton: actionButton({action: 'import-existing-photo', label: t('imports.images.copyToSelectedBottle')}),
             }) : '',
           }) : '',
+          importExistingBottleButton: actionButton({action: 'import-existing-bottle', variant: 'primary', label: t('imports.bottles.addAnother')}),
+          importExistingEditButton: actionButton({action: 'import-existing-edit', label: t('imports.import.reviewMasterData')}),
+          closeModalButton: actionButton({action: 'close-modal', label: t('common.actions.cancel')}),
         }), true);
         importDetails = data;
       }

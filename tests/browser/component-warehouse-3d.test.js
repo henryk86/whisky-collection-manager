@@ -409,7 +409,7 @@ test(
       assert.ok((await domElements(html, '[class="warehouse-bulk-panel warehouse-bulk-panel--sidebar"]')).length > 0);
       assert.ok((await domElements(html, '[data-act="warehouse-show-all"]')).length > 0);
       assert.equal((await domElements(html, '[data-act="warehouse-show-all"]')).length, 1);
-      assert.equal((await domElements(html, 'button.btn.small.warehouse-show-all[data-act="warehouse-show-all"]'))[0].text.trim(), 'Alle einblenden');
+      assert.equal((await domElements(html, 'button.btn.ds-button:not(.small).warehouse-show-all[data-act="warehouse-show-all"]'))[0].text.trim(), 'Alle einblenden');
       assert.ok(await domIndex(html, '.warehouse-plan-stage') < await domIndex(html, '.warehouse-bulk-panel--sidebar'));
       assert.equal((await domElements(html, '.warehouse-bulk-item')).length, 3);
       const previousSelection = state.warehouseFurnitureId;
@@ -420,7 +420,7 @@ test(
       assert.deepEqual(state.warehouseSelectedFurnitureIds, selectedIds);
       assert.equal(view.showAllFurniture(), 0, 'show all is idempotent');
       view.render();
-      assert.equal((await domElements(html, 'button.btn.small.warehouse-show-all[data-act="warehouse-show-all"][disabled]'))[0].text.trim(), 'Alle einblenden');
+      assert.equal((await domElements(html, 'button.btn.ds-button:not(.small).warehouse-show-all[data-act="warehouse-show-all"][disabled]'))[0].text.trim(), 'Alle einblenden');
       state.warehousePlanMode = '2d'; view.render();
       assert.equal((await domMatches(html, ".warehouse-plan-workspace, .warehouse-show-all, [data-act=\"warehouse-show-all\"]")), false);
     } finally {

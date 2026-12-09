@@ -164,7 +164,8 @@ textarea {
   border-color: var(--ds-color-button-danger-border);
 }
 
-.btn:disabled {
+.btn:disabled,
+.btn[aria-disabled="true"] {
   opacity: .5;
   cursor: not-allowed;
 }
@@ -173,6 +174,40 @@ textarea {
   min-height: var(--ds-button-height-sm);
   padding: var(--ds-button-small-padding-block) var(--ds-button-small-padding-inline);
   font-size: var(--ds-type-ui-xs);
+}
+
+/* Native file controls keep the label clickable and the input in the tab
+   order. The visible label owns the standard geometry and keyboard ring. */
+.ds-file-action {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: var(--ds-control-height);
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.ds-file-action-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+
+.ds-file-action:has(.ds-file-action-input:focus-visible) {
+  outline: var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-offset);
+}
+
+.ds-file-action:has(.ds-file-action-input:disabled) {
+  opacity: .5;
+  cursor: not-allowed;
 }
 
 /* Variant aliases keep the original visual language. Primary/destructive styles

@@ -971,7 +971,7 @@ tr.clickable:hover {
     flex: 0 0 42px;
     width: 42px;
     min-width: 42px;
-    min-height: 42px;
+    min-height: var(--ds-control-height);
     padding: 0;
     font-size: 17px;
     letter-spacing: 0;
@@ -1040,7 +1040,7 @@ tr.clickable:hover {
     flex-basis: 40px;
     width: 40px;
     min-width: 40px;
-    min-height: 40px;
+    min-height: var(--ds-control-height);
     font-size: 17px;
   }
 
@@ -1330,7 +1330,7 @@ tr.clickable:hover {
     flex-basis: 37px;
     width: 37px;
     min-width: 37px;
-    min-height: 40px;
+    min-height: var(--ds-control-height);
     font-size: 16px;
   }
 
@@ -2123,7 +2123,6 @@ tr.clickable:hover {
   color: var(--ds-color-action-danger);
 }
 
-.collection-filter-panel-reset,
 .collection-flavor-remove {
   background: transparent;
   border: 0;
@@ -2134,7 +2133,6 @@ tr.clickable:hover {
   cursor: pointer;
 }
 
-.collection-filter-panel-reset:hover,
 .collection-flavor-remove:hover {
   color: var(--ink);
 }
@@ -2145,7 +2143,10 @@ tr.clickable:hover {
 }
 
 .collection-filter-panel-reset {
-  font-size: 13px;
+  color: var(--muted);
+  font-size: var(--ds-type-ui-sm);
+  font-weight: 400;
+  letter-spacing: normal;
 }
 
 .collection-filter-reset-icon {
@@ -2598,10 +2599,9 @@ tr.clickable:hover {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    flex: 0 0 32px;
+    flex: 0 0 var(--ds-control-height);
     margin-inline-start: auto;
-    width: 32px;
-    height: 32px;
+    width: var(--ds-control-height);
     padding: 0;
   }
 

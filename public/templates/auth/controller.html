@@ -57,7 +57,7 @@
   {{content:newPasswordField}}
   {{content:confirmPasswordField}}
   <p class="muted auth-note">{{content:passwordHint}}</p>{{content:errorText}}
-  <div class="actions auth-actions auth-actions--stacked"><button class="btn primary auth-submit" type="submit">{{content:savePassword}}</button>
+  <div class="actions auth-actions auth-actions--stacked">{{content:actionButton}}
     {{content:canCancel}}</div>
 </form>
 <!-- /wcm-template -->
@@ -67,7 +67,7 @@
   {{content:field}}
   {{content:passwordField}}
   {{content:errorText}}
-  <div class="actions auth-actions auth-actions--stacked"><button class="btn primary auth-submit" type="submit">{{content:signIn}}</button>
+  <div class="actions auth-actions auth-actions--stacked">{{content:actionButton}}
     {{content:content}}</div>
 </form>
 <!-- /wcm-template -->
@@ -105,7 +105,7 @@
   <form id="auth-create-form" class="auth-form auth-create-form">
     {{content:field}}
     {{content:temporaryPasswordField}}
-    <p class="muted">{{content:newUserHint}}</p><button class="btn primary" type="submit">{{content:createUserButtonLabel}}</button>
+    <p class="muted">{{content:newUserHint}}</p>{{content:actionButton}}
   </form>
 </div>
 <!-- /wcm-template -->
@@ -116,7 +116,7 @@
   {{content:field}}
   <p class="muted">{{content:newUserHint}}</p>
   <div class="actions">{{content:closeModalButton}}
-    <button class="btn primary" type="submit">{{content:apply}}</button>
+    {{content:actionButton}}
   </div>
 </form>
 <!-- /wcm-template -->

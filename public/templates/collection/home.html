@@ -26,26 +26,8 @@
   title="{{text:title}}">{{content:glasses}}</span>
 <!-- /wcm-template -->
 
-<!-- wcm-template:smallButton -->
-<button
-  type="button"
-  class="btn small pagination-button"
-  data-page-to="{{attr:target}}"
-  aria-label="{{attr:title}}"
-  {{attrs:disabledAttributes}}>{{content:label}}</button>
-<!-- /wcm-template -->
-
 <!-- wcm-template:paginationEllipsis -->
 <span class="pagination-ellipsis" aria-hidden="true">…</span>
-<!-- /wcm-template -->
-
-<!-- wcm-template:smallButton2 -->
-<button
-  type="button"
-  class="btn small pagination-button{{attr:number}}"
-  data-page-to="{{attr:pageTo}}"
-  aria-label="{{attr:pageLabel}}"
-  {{attrs:ariaCurrentAttributes}}>{{content:pageNumberLabel}}</button>
 <!-- /wcm-template -->
 
 <!-- wcm-template:pagerHtmlOption -->
@@ -403,7 +385,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:collectionFilterActive -->
-<div class="collection-filter-active" aria-label="{{t:home.filters.activeFilters}}"><span class="collection-filter-active-label">{{t:home.filters.activeFilters}}:</span>{{content:active}}<button type="button" class="collection-filter-panel-reset" data-act="reset-all-collection-filters">{{t:home.filters.resetAll}}</button>
+<div class="collection-filter-active" aria-label="{{t:home.filters.activeFilters}}"><span class="collection-filter-active-label">{{t:home.filters.activeFilters}}:</span>{{content:active}}{{content:resetAllCollectionFiltersButton}}
 </div>
 <!-- /wcm-template -->
 
@@ -419,17 +401,8 @@
       aria-label="{{t:home.filters.searchCollection}}"
       placeholder="{{t:home.filters.searchPlaceholder}}"
       value="{{text:search}}">
-    <button
-      type="button"
-      class="btn collection-filter-toggle"
-      data-act="toggle-collection-filters"
-      aria-expanded="{{attr:ariaExpanded}}"
-      aria-controls="collection-filter-extra"><svg class="collection-filter-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg><span>{{text:filterButtonLabel}}<span class="collection-filter-count">{{text:filterButtonCount}}</span></span><svg class="collection-filter-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-    <button
-      type="button"
-      class="btn small collection-flight-plan"
-      data-act="collection-flight-plan"
-      {{attrs:disabledAttributes}}>{{content:flightPlanIcon}}<span>{{text:planFlight}}</span></button>
+    {{content:toggleCollectionFiltersButton}}
+    {{content:collectionFlightPlanButton}}
   </div>
   <div
     class="collection-filter-extra"
@@ -438,11 +411,7 @@
     aria-label="{{t:home.filters.filters}}">
     <div class="collection-filter-section-bar">
       <div class="collection-filter-sections" role="group" aria-label="{{t:home.filters.filters}}">{{content:generalFilterButton}}{{content:caskFilterButton}}{{content:inventoryFilterButton}}{{content:flavorFilterButton}}{{content:tagFilterButton}}</div>
-      <button
-        type="button"
-        class="collection-filter-panel-reset"
-        data-act="reset-all-collection-filters"
-        title="{{t:home.filters.resetAll}}"><svg class="collection-filter-reset-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 6.7M3 12V5m0 7h7"/></svg><span>{{t:home.filters.resetAll}}</span></button>
+      {{content:resetAllCollectionFiltersButton}}
     </div>
     <div
       id="collection-general-filter"
@@ -495,23 +464,21 @@
 </div>
 <!-- /wcm-template -->
 
+<!-- wcm-template:toolbar-toggleCollectionFiltersButton-content -->
+<svg class="collection-filter-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg><span>{{text:filterButtonLabel}}<span class="collection-filter-count">{{text:filterButtonCount}}</span></span><svg class="collection-filter-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+<!-- /wcm-template -->
+
+<!-- wcm-template:toolbar-resetAllCollectionFiltersButton-content -->
+<svg class="collection-filter-reset-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 6.7M3 12V5m0 7h7"/></svg><span>{{t:home.filters.resetAll}}</span>
+<!-- /wcm-template -->
+
 <!-- wcm-template:paginationTopline -->
 <div class="pagination-topline">
   <span>{{content:rangeSummary}}</span>
   <div class="pagination-topactions">
-    <button
-      type="button"
-      class="btn small"
-      data-page-to="{{attr:max}}"
-      {{attrs:disabledAttributes}}
-      aria-label="{{t:home.pagination.previousPageLabel}}">{{content:chevronLeftIcon}}</button>
+    {{content:previousPageButton}}
     <span>{{content:pageOf}}</span>
-    <button
-      type="button"
-      class="btn small"
-      data-page-to="{{attr:min}}"
-      {{attrs:nextDisabled}}
-      aria-label="{{t:home.pagination.nextPageLabel}}">{{content:chevronRightIcon}}</button>
+    {{content:nextPageButton}}
   </div>
 </div>
 <!-- /wcm-template -->
@@ -548,16 +515,8 @@
     </h2>
     <p class="hero-description">{{content:heroCopy}}</p>
     <div class="hero-actions">
-      <button
-        class="btn primary"
-        type="button"
-        data-act="new"
-        aria-label="{{t:collection.actions.newBottle}}">{{content:newBottlingIcon}}<span>{{t:collection.actions.newBottle}}</span></button>
-      <button
-        class="btn hero-secondary"
-        type="button"
-        data-act="scan"
-        aria-label="{{t:collection.actions.scanInventory}}">{{content:inventoryScanIcon}}<span>{{t:collection.actions.scanInventory}}</span></button>
+      {{content:newButton}}
+      {{content:scanButton}}
     </div>
   </div>
   <span class="hero-footnote">COLLECTION{{content:establishedYear}}</span>

@@ -75,7 +75,7 @@ export function flightCaskOptionsHtml(t) {
   }));
   const reset = actionButton({
     label: t(`${prefix}reset`),
-    action: 'flight-plan-cask-reset', size: 'small', variant: 'text',
+    action: 'flight-plan-cask-reset', variant: 'text',
   });
   return renderTemplate('flightPlanCaskFilter', {
     label: label,

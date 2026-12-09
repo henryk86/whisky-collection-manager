@@ -531,11 +531,7 @@
 }
 
 .map-position-edit {
-  flex: 0 0 34px;
-  width: 34px;
-  height: 34px;
-  padding: 7px;
-  min-height: 34px;
+  flex: 0 0 var(--ds-control-height);
 }
 
 .map-position-edit .action-icon {
@@ -588,16 +584,6 @@
   align-items: center;
   margin-top: 12px;
   font-size: 12px;
-}
-
-.map-list-pager button {
-  display: inline-grid;
-  place-items: center;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  color: var(--ink);
-  min-width: 36px;
-  min-height: 32px;
 }
 
 .map-missing {
@@ -738,7 +724,7 @@
     flex-basis: 35px;
     width: 35px;
     min-width: 35px;
-    min-height: 40px;
+    min-height: var(--ds-control-height);
   }
 
   .brand h1 {

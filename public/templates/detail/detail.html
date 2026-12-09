@@ -123,11 +123,7 @@
   data-file-name="{{text:name}}"
   title="{{text:openPreview}}">{{text:fileLabel}}</button>
 <span class="muted document-size">{{content:formatFileSize}}</span>
-<a
-  class="btn small document-download"
-  href="/api/bottles/{{attr:encodeURIComponent}}/files/{{attr:href}}"
-  download="{{text:downloadFilename}}"
-  aria-label="{{text:downloadNamed}}">{{content:arrowDownIcon}}<span>{{text:download}}</span></a>
+{{content:linkButton}}
     {{content:evidenceButton}}
     {{content:deleteFileButton}}
 
@@ -157,13 +153,7 @@
   <section class="bottle-documents" aria-label="{{t:detail.sections.attachments}}">
     <h4>{{content:replace}}</h4>
     {{content:length}}
-    <label class="document-add">{{content:addActionLabel}}
-      <input
-        type="file"
-        accept="{{attr:fileAccept}}"
-        multiple
-        data-bottle-files="{{text:bottleFiles}}">
-    </label>
+    {{content:uploadDocument}}
   </section>
 </div>
 <!-- /wcm-template -->

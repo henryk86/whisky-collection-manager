@@ -1,3 +1,4 @@
+import {actionLink} from '../ui/buttons.js';
 import {t} from '../i18n/index.js';
 import {modalFooter} from '../ui/modal-layout.js';
 import {query} from '../ui/dom.js';
@@ -66,11 +67,7 @@ export function createFilePreview({modal, state}) {
       renderTemplate('documentPreviewStage', {
         t: t(preview.kind === 'unsupported' ? 'detail.documents.previewUnavailable' : 'detail.documents.previewLoading'),
         modalFooter: modalFooter(
-          renderTemplate('primaryButton', {
-            url: url,
-            name: name,
-            download: t('detail.documents.download'),
-          }),
+          actionLink({href: url, variant: 'primary', label: t('detail.documents.download'), attributes: {download: name}}),
           {className: 'document-preview-actions'}
         ),
       }),

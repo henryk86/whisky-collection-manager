@@ -48,6 +48,12 @@ Vor der Umsetzung die konkrete Zielkomponente und ihre Geschwister, Zustände un
 
 Die aktuellen Anzeigeverträge für Abfüllungsmerkmale, Tags, Glencairns und Sammlungskopf stehen im [Designsystem](DESIGNSYSTEM.md). Bei einer Änderung ausschließlich der SVG-Geometrie bleiben Farben, Tag-Stile und Layout unverändert. Bei einem Layout-Fix nicht gleichzeitig fachliche Symbolformen umgestalten.
 
+## Reguläre Aktionen und kompakte Spezialcontrols
+
+Reguläre Buttons werden mit `actionButton()` bzw. `splitActionButton()` in der Standardgröße gerendert. Das gilt auch für sekundäre Aktionen in Listen, Tabellen und Dialogen. Keine `small`-Variante aus Platzgründen, keine fachlokalen Höhen-Overrides für Standardbuttons. Zeilen dürfen responsiv umbrechen; lange Labels dürfen den Button höher als 44 px machen. Für native Links und Downloads `actionLink({href, ...})`, für Dateien und Fotos `fileAction({label, className, attributes})` verwenden. Der gemeinsame Datei-Button erhält den nativen, fokussierbaren Input; seine Beschriftung ist die sichtbare Aktivierungsfläche.
+
+Die verbleibenden kompakten und direkt gerenderten Spezialcontrols sind im Designsystem dokumentiert und durch `scripts/check-standard-buttons.js` (über `npm run check`) abgegrenzt. Neue Ausnahmen erfordern eine fachliche Begründung und einen Geometrietest.
+
 ## Numerische Eingabefelder
 
 Zahlenfelder verwenden fachlich passende native `min`-/`max`- und `step`-Attribute, bei gemeinsamen Eingaben über `textInput()`. Negative Werte sind nur zulässig, wenn die Fachsemantik sie erlaubt (z. B. geografische Koordinaten oder Bildkorrekturen). Ungültige Eingaben bleiben zur Korrektur im Editor; weder Vorzeichen entfernen noch Werte stillschweigend auf die Grenze setzen. Direkte Formularspeicherung und Speichern über den Bearbeitungsschutz müssen dieselben nativen Einschränkungen prüfen. Die API validiert unabhängig vom Browser; bestehende Altbestände bleiben zugänglich.

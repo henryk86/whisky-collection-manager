@@ -26,9 +26,9 @@ async function componentPage() {
   page = await browser.newPage();
   lifecycle = createRouteLifecycle(async (request, signal) => {
     const url = new URL(request.url());
-    if (url.origin !== origin || !/^\/(?:js\/|locales\/)[\w./-]+$/.test(url.pathname) || url.pathname.includes('..')) return null;
+    if (url.origin !== origin || !/^\/(?:style\.css|(?:js\/|locales\/|styles\/)[\w./-]+)$/.test(url.pathname) || url.pathname.includes('..')) return null;
     const body = await readFile(new URL(`../../public${url.pathname}`, import.meta.url), {signal});
-    return {body, headers: {'Access-Control-Allow-Origin': '*'}, contentType: url.pathname.endsWith('.json') ? 'application/json' : 'text/javascript'};
+    return {body, headers: {'Access-Control-Allow-Origin': '*'}, contentType: url.pathname.endsWith('.css') ? 'text/css' : url.pathname.endsWith('.json') ? 'application/json' : 'text/javascript'};
   });
   await page.context().route('**/*', lifecycle.handle);
   await page.setContent(`<head><base href="${origin}/"></head><body></body>`);
@@ -246,4 +246,28 @@ export async function domTextIndex(value, text) {
   const position = (await domText(value)).indexOf(text);
   assert.ok(position >= 0, `Missing text for order assertion: ${text}`);
   return position;
+}
+
+/**
+ * Mounts the production styles with a real, visible component fixture.
+ * @param {import('../../public/js/ui/render-plan.js').RenderContent} value Page content.
+ * @return {!Promise<!Object>} Browser page for layout and interaction assertions.
+ */
+export async function visibleComponentPage(value) {
+  const active = await componentPage();
+  await active.evaluate(async () => {
+    if (!document.querySelector('#component-styles')) {
+      const link = document.createElement('link');
+      link.id = 'component-styles';
+      link.rel = 'stylesheet';
+      link.href = new URL('/style.css', document.baseURI).href;
+      await new Promise((resolve, reject) => {
+        link.onload = resolve;
+        link.onerror = reject;
+        document.head.append(link);
+      });
+    }
+  });
+  await mountRenderFixture(active, value, {id: 'component-layout', tag: 'main', parent: 'body', localize: true});
+  return active;
 }
