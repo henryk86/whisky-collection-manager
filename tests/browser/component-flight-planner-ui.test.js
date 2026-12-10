@@ -221,27 +221,27 @@ test('planner distinguishes unavailable sherry casks from cask mismatches',
         showModal() {},
       });
       view.startPlannedFlight();
-      view.generateFlightPlan();
+      await view.generateFlightPlan();
       assert.match(await domText(preview.renderedContent), /Keine passenden Flaschen/);
       assert.match(await domText(preview.renderedContent), /0 von 0 verfügbaren/);
       assert.match(await domText(preview.renderedContent), /gewählten Verfügbarkeit: 1/);
       assert.equal(save.disabled, true);
       availability.value = 'all';
-      view.generateFlightPlan();
+      await view.generateFlightPlan();
       assert.match(await domText(preview.renderedContent), /Numbered Oloroso/);
       assert.match(await domText(preview.renderedContent), /1 von 1 verfügbaren/);
       assert.doesNotMatch(await domText(preview.renderedContent), /gewählten Verfügbarkeit/);
       assert.equal(save.disabled, false);
       state.flightCandidateIds = [];
       view.startPlannedFlight();
-      view.generateFlightPlan();
+      await view.generateFlightPlan();
       assert.match(await domText(preview.renderedContent), /gefilterten Sammlung: 1/);
       assert.doesNotMatch(await domText(preview.renderedContent), /Numbered Oloroso/);
       assert.equal(save.disabled, true);
       view.startPlannedFlight();
       availability.value = 'open';
       bottling.bottles[0].status = 'open';
-      view.generateFlightPlan();
+      await view.generateFlightPlan();
       assert.match(await domText(preview.renderedContent), /Numbered Oloroso/);
       assert.equal(save.disabled, false);
     } finally {

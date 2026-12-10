@@ -217,13 +217,13 @@ export function orderFlightItems(items) {
  * @param {!Array<!Object>} candidates Available, eligible flight candidates.
  * @param {number} count Requested number of distinct bottlings.
  * @param {!Object} options3 Strategy, scoring preferences and tasting history.
- * @return {!Array<!Object>} Highest-scoring set found by the bounded search.
+ * @return {Generator<void, !Array<!Object>, void>} Cooperative search steps and the highest-scoring unseen set found.
  */
-function selectFlight(
+function* selectFlight(
   candidates,
   count,
   {style, focus, preferUnfamiliar, today, history,
-    caskMode, caskFilters, caskPhase, ageMode, ageMin, ageMax}
+    caskMode, caskFilters, caskPhase, ageMode, ageMin, ageMax, previousProposals}
 ) {
   const distanceCache = new Map();
   /**
@@ -420,6 +420,7 @@ function selectFlight(
       (ageMode === 'auto' ? novelAges.size * 3 : 0) + preferences;
   };
 
+  const individualScores = new Map(candidates.map(item => [item, score([item])]));
   /**
    * Orders candidates by descending individual set score, with deterministic
    * identity ordering for ties.
@@ -428,7 +429,7 @@ function selectFlight(
    * @param {!Object} b Second candidate.
    * @return {number} Comparison result for sorting candidates.
    */
-  const rank = (a, b) => score([b]) - score([a]) || compareItems(a, b);
+  const rank = (a, b) => individualScores.get(b) - individualScores.get(a) || compareItems(a, b);
   // Include representatives of every aroma family even when their individual
   // rank is low.
   const ranked = [...candidates].sort(rank);
@@ -462,12 +463,43 @@ function selectFlight(
     const first = pool.find(item => item.cask.groups[group]);
     if (first && !seeds.includes(first)) seeds.push(first);
   }
+  const excluded = new Set(previousProposals.map(ids => JSON.stringify([...ids].sort())));
   let best = null, bestScore = -Infinity, bestTie = '';
+  /**
+   * Considers an unseen set using the unchanged strategy score and tie-breaker.
+   * @param {!Array<!Object>} chosen Candidate set of the requested size.
+   */
+  function consider(chosen) {
+    if (excluded.has(JSON.stringify(chosen.map(item => item.bottling.id).sort()))) return;
+    const value = score(chosen);
+    const tie = chosen.map(item => item.bottling.id).sort().join('|');
+    if (value > bestScore + 1e-8 || (Math.abs(value - bestScore) < 1e-8 && (!best || tie < bestTie))) {
+      best = [...chosen]; bestScore = value; bestTie = tie;
+    }
+  }
+
+  /**
+   * Finds the best unused candidate without recalculating each trial score in a sort comparator.
+   * @param {!Array<!Object>} chosen Current candidates, excluded from the trial pool.
+   * @param {number=} replaceIndex Position to replace; otherwise append.
+   * @return {!Object|undefined} Best replacement or addition, if available.
+   */
+  function bestAddition(chosen, replaceIndex = chosen.length) {
+    let next, nextScore = -Infinity;
+    for (const item of pool) {
+      if (chosen.includes(item)) continue;
+      const value = score([...chosen.slice(0, replaceIndex), item, ...chosen.slice(replaceIndex + 1)]);
+      if (!next || value > nextScore || (value === nextScore && compareItems(item, next) < 0)) {
+        next = item; nextScore = value;
+      }
+    }
+    return next;
+  }
   for (const seed of seeds) {
     let chosen = [seed];
     while (chosen.length < count) {
-      const next = pool.filter(item => !chosen.includes(item)).sort((a, b) =>
-        score([...chosen, b]) - score([...chosen, a]) || compareItems(a, b))[0];
+      const next = bestAddition(chosen);
+      yield;
       if (!next) break;
       chosen.push(next);
     }
@@ -476,10 +508,8 @@ function selectFlight(
       let improved = false;
       for (let i = 0; i < chosen.length; i++) {
         const previous = score(chosen);
-        const replacement = pool.filter(item => !chosen.includes(item)).sort((a, b) =>
-          score([...chosen.slice(0, i), b, ...chosen.slice(i + 1)]) -
-          score([...chosen.slice(0, i), a, ...chosen.slice(i + 1)]) ||
-          compareItems(a, b))[0];
+        const replacement = bestAddition(chosen, i);
+        yield;
         if (replacement &&
           score([...chosen.slice(0, i), replacement, ...chosen.slice(i + 1)]) > previous + 1e-8) {
           chosen[i] = replacement; improved = true;
@@ -487,10 +517,37 @@ function selectFlight(
       }
       if (!improved) break;
     }
-    const value = score(chosen);
-    const tie = chosen.map(item => item.bottling.id).sort().join('|');
-    if (value > bestScore + 1e-8 || (Math.abs(value - bestScore) < 1e-8 && (!best || tie < bestTie))) {
-      best = chosen; bestScore = value; bestTie = tie;
+    consider(chosen);
+  }
+  if (previousProposals.length) {
+    // Search neighbours of the last proposal across all eligible candidates,
+    // not only the shortlist, so ties and narrow filters still allow variety.
+    const lastIds = new Set(previousProposals.at(-1));
+    const last = ranked.filter(item => lastIds.has(item.bottling.id));
+    if (last.length === count) {
+      for (let i = 0; i < last.length; i++) {
+        for (const candidate of ranked) {
+          if (lastIds.has(candidate.bottling.id)) continue;
+          consider([...last.slice(0, i), candidate, ...last.slice(i + 1)]);
+          yield;
+        }
+      }
+    }
+    // If all heuristic results have already been shown, find an unseen set
+    // in deterministic rank order. At most excluded.size + 1 sets are needed
+    // to find one (or exhaust all combinations). Never relax eligibility.
+    if (!best) {
+      const indices = Array.from({length: count}, (_, i) => i);
+      while (true) {
+        consider(indices.map(index => ranked[index]));
+        if (best) break;
+        let i = count - 1;
+        while (i >= 0 && indices[i] === ranked.length - count + i) i--;
+        if (i < 0) break;
+        indices[i]++;
+        for (let j = i + 1; j < count; j++) indices[j] = indices[j - 1] + 1;
+        yield;
+      }
     }
   }
   return best || [];
@@ -545,11 +602,11 @@ export function flightCandidateDiagnostics(collection, options, proposal) {
  * @param {!Object=} options2 Strategy, size (one to six), availability,
  *     collection scope, sensory focus, cask and age criteria, and reference
  *     time.
- * @return {!Array<!Object>} Ordered bottlingId, bottleId and reason records;
- *     empty if no candidates qualify.
+ * @return {Generator<void, !Array<!Object>, void>} Search steps and ordered bottlingId, bottleId and reason records;
+ *     empty if no unseen eligible set exists.
  * @throws {Error} If a planning option is outside its supported range.
  */
-export function suggestFlight(
+function* buildFlight(
   collection,
   {
     style = 'balanced',
@@ -565,7 +622,8 @@ export function suggestFlight(
     ageMode = 'auto',
     ageMin = null,
     ageMax = null,
-    strictMatches = false
+    strictMatches = false,
+    previousProposals = []
   } = {}
 ) {
   if (!FLIGHT_STYLES.includes(style) || !FLIGHT_AVAILABILITY.includes(availability) || !FLIGHT_FOCUSES.includes(focus) || typeof preferUnfamiliar !== 'boolean' ||
@@ -573,6 +631,7 @@ export function suggestFlight(
     !CASK_PHASES.includes(caskPhase) ||
     !AGE_MODES.includes(ageMode) ||
     typeof strictMatches !== 'boolean' ||
+    !Array.isArray(previousProposals) || previousProposals.some(ids => !Array.isArray(ids) || ids.some(id => typeof id !== 'string')) ||
     (ageMin !== null && (!Number.isInteger(ageMin) || ageMin < 0 || ageMin > 200)) ||
     (ageMax !== null && (!Number.isInteger(ageMax) || ageMax < 0 || ageMax > 200)) ||
     (ageMin !== null && ageMax !== null && ageMin > ageMax) ||
@@ -602,13 +661,50 @@ export function suggestFlight(
       tasted: true,
     })),
   ].filter(item => item.tasted) : [];
-  const picked = selectFlight(candidates, Math.min(count, candidates.length), {
+  const picked = yield* selectFlight(candidates, Math.min(count, candidates.length), {
     style, focus, preferUnfamiliar, today, history,
-    caskMode, caskFilters, caskPhase, ageMode, ageMin, ageMax,
+    caskMode, caskFilters, caskPhase, ageMode, ageMin, ageMax, previousProposals,
   });
   return orderFlightItems(picked).map(item => ({
     bottlingId: item.bottling.id, bottleId: item.bottle.id,
     reason: !item.assessed.length ? 'noProfile' : style === 'discover' && !item.lastTasted ? 'untried'
       : style === 'contrast' ? 'contrast' : style === 'similar' ? 'similar' : 'intensity',
   }));
+}
+
+/**
+ * Returns the deterministic best eligible proposal, excluding previously shown sets if requested.
+ * @param {!Object} collection Current collection.
+ * @param {!Object=} options Strategy, eligibility, preferences and optional previousProposals (arrays of bottling IDs).
+ * @return {!Array<!Object>} Ordered proposal, or an empty array when exhausted.
+ */
+export function suggestFlight(collection, options = {}) {
+  const search = buildFlight(collection, options);
+  for (let step = search.next(); ; step = search.next()) {
+    if (step.done === true) return step.value;
+  }
+}
+
+/**
+ * Runs the same deterministic search in short cooperative slices. Gives the
+ * browser an opportunity to paint and process input before and during scoring.
+ * @param {!Object} collection Current collection.
+ * @param {!Object} options Same options as suggestFlight.
+ * @param {() => boolean} isCancelled Whether the originating draft was invalidated.
+ * @return {Promise<!Array<!Object>|null>} Proposal, or null if cancelled.
+ */
+export async function suggestFlightAsync(collection, options, isCancelled) {
+  const search = buildFlight(collection, options);
+  await new Promise(resolve => setTimeout(resolve, 16));
+  let started = performance.now();
+  while (!isCancelled()) {
+    const step = search.next();
+    if (step.done === true) return step.value;
+    if (performance.now() - started >= 12) {
+      await new Promise(resolve => setTimeout(resolve, 0));
+      started = performance.now();
+    }
+  }
+  search.return([]);
+  return null;
 }

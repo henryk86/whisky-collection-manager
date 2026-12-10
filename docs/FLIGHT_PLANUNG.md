@@ -20,6 +20,7 @@ Planung: Strategie, Flaschenwahl, optionales Thema, **Fassart & Alter**.
 - Gruppen und Merkmale derselben Dimension: ODER; verschiedene Dimensionen und Reifungsphase müssen dieselbe Fassbelegung erfüllen (UND). Ohne Untertyp auch unbekannte Untertypen, ohne Auswahl keine Fasseinschränkung. Sauternes = Weiß-/Süßwein, Colheita auch Tawny.
 - Harte Filter schließen Nichttreffer aus; weiche Präferenzen bewerten Treffer (Bonus nur bei passender Phase). Mehrere Gruppen garantieren keine vollständige Abdeckung im Flight.
 - Auswahl/Detailbereiche zeigen Merkmale und Zusammenfassung. Reset löscht Fassauswahl inkl. Phase, nicht andere Planungswerte. Vorschläge begründet und umsortierbar; verschachtelte Hilfe erhält ungespeicherte Eingaben.
+- Während der Vorschlagssuche ist der Erstellen-Button gesperrt und zeigt den Ladezustand; der Planer berechnet in kurzen Abschnitten, damit die Oberfläche bedienbar bleibt. Auch das Speichern ist währenddessen gesperrt. **Neuen Vorschlag erstellen** schließt alle bereits angezeigten Abfüllungskombinationen für dieselben Kriterien aus. Die Strategie bewertet alternative Kandidaten unverändert; harte Filter bleiben verbindlich. Sind alle Kombinationen erschöpft, bleibt der letzte Vorschlag speicherbar. Änderungen an den Planungskriterien beginnen eine neue Suche.
 - Geplante Flights ohne `tastingIds`; dokumentierte Flights mit konkreten Verkostungen und Reihenfolge.
 
 ## Tasting-Unterlagen drucken
