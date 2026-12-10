@@ -6,7 +6,7 @@ import {pageHeader} from '../ui/headers.js';
 import {t} from '../i18n/index.js';
 import {markerDiameter} from '../domain/distillery-map.js';
 import {
-  editIcon, pagodaRoofIcon, closedDistilleryIcon, chevronLeftIcon,
+  editIcon, locationIcon, pagodaRoofIcon, closedDistilleryIcon, chevronLeftIcon,
   chevronRightIcon
 } from '../ui/action-icons.js';
 import {createTileMap, mapCanvasHtml} from '../features/map/tile-map.js';
@@ -178,6 +178,7 @@ export function createMapView({state, shell, modal, settings}) {
                   nextButton: actionButton({size: 'small', ariaLabel: t('map.pagination.moreBottlings'), icon: chevronRightIcon, iconOnly: true, data: {'map-page': 'next'}, disabled: page === totalPages}),
                 }) : '',
             }) : renderTemplate('hint3'),
+          mapFocusButton: actionButton({className: 'map-position-focus', title: t('map.actions.focusLocation'), ariaLabel: t('map.actions.focusLocationFor', {name: String(selected.name ?? '')}), icon: locationIcon, iconOnly: true, data: {'map-refocus': selected.id}}),
           mapEditButton: actionButton({className: 'map-position-edit', title: t('map.actions.correctLocation'), ariaLabel: t("map.actions.correctLocationFor", {name: String(selected.name ?? '')}), icon: editIcon, iconOnly: true, data: {'map-edit': selected.id}}),
         }) : renderTemplate('hint4'),
     });
@@ -377,7 +378,19 @@ export function createMapView({state, shell, modal, settings}) {
    * @param {*} target Target of the operation.
    */
   function handleClick(target) {
-    if (target.dataset.mapFocus) select(target.dataset.mapFocus, true);
+    if (target.dataset.mapRefocus) {
+      const site = sites.find(entry => entry.id === selectedId && entry.id === target.dataset.mapRefocus);
+      if (!site || !tileMap) return;
+      tileMap.focus(site);
+      // On narrow layouts the sidebar sits below the map. Reveal the focused
+      // marker if the center of the map is outside the visible viewport.
+      const viewport = document.querySelector('#distillery-map .map-viewport');
+      if (viewport) {
+        const rect = viewport.getBoundingClientRect();
+        const center = rect.top + rect.height / 2;
+        if (center < 0 || center > window.innerHeight) viewport.scrollIntoView({block: 'center', inline: 'nearest'});
+      }
+    } else if (target.dataset.mapFocus) select(target.dataset.mapFocus, true);
     else if (target.dataset.mapPage) {
       page += target.dataset.mapPage === 'next' ? 1 : -1;
       renderSidebar();
