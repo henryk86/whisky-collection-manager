@@ -34,9 +34,9 @@ All data is stored locally in versioned JSON files. WCM is especially useful for
 
 | Area | Highlights |
 | --- | --- |
-| Collection and bottles | Card and table views for bottlings, standard and sample bottles, inventory numbers, purchase and storage data, search, filters, custom bottling and bottle tags, inventory scanner |
+| Collection and bottles | Card and table views for bottlings, standard and sample bottles, inventory numbers, individual bottle numbers, label, bottled for, market, purchase and storage data, search, filters, custom bottling and bottle tags, inventory scanner |
 | Quick capture | QR pairing of laptop and smartphone, automatic bottle queue, inventory number and shelf suggestions, photo capture without label scanning and global device status |
-| Bottling characteristics | Edit and filter colouring, chill filtration, cask strength and single cask status, including unknown values; confirmed characteristics shown in collection and detail views |
+| Bottling characteristics | Edit and filter colouring, chill filtration, cask strength, single cask and core range status, including unknown values; confirmed characteristics shown in collection and detail views | Multiple distillation years and exact distillation dates are stored as structured metadata; unknown days remain unknown.
 | Tastings | Independent or bottling-linked; ratings with comments, flavour profile plus nose/palate/finish notes |
 | Tasting flights | Multiple planning strategies, shared flight notes, availability filters and optimised tasting order, printable PDF tasting sheets (3–6 samples) with optional tasting note pages and QR links to the flight or existing individual tastings |
 | Storage | Rooms, furniture and shelves, bottle moves, bottle finder and 2D/3D room plans |

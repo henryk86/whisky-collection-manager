@@ -23,7 +23,7 @@ const seedFile = new URL('../../seed/distillery.json', import.meta.url);
  * the seed catalog is loaded from disk.
  */
 export const empty = () => ({
-  schemaVersion: 10,
+  schemaVersion: 12,
   nextInventoryNumber: 1,
   reservedInventoryNumbers: [],
   settings: {establishedYear: null, },
@@ -119,7 +119,7 @@ export function initialize() {
   const migration = loadCollectionFiles(DATA_DIR);
   if (migration.changed) {
     // No modifications until the migration is valid and a complete original snapshot is safe.
-    const backup = path.join(BACKUP_DIR, `pre-schema10-${Date.now()}-${crypto.randomUUID()}.json`);
+    const backup = path.join(BACKUP_DIR, `pre-schema12-${Date.now()}-${crypto.randomUUID()}.json`);
     if (migration.legacySnapshot !== undefined) {
       writeDurableFile(backup, migration.legacySnapshot, {exclusive: true});
     } else {
@@ -283,7 +283,7 @@ export function readMapProjection() {
   loadCurrent();
   return structuredClone({distilleries: cached.distilleries, bottlings: cached.bottlings.map(b => ({
     id: b.id, name: b.name, subtitle: b.subtitle, distilleryIds: b.distilleryIds,
-    ageYears: b.ageYears, abv: b.abv, distillationYear: b.distillationYear,
+    ageYears: b.ageYears, abv: b.abv, distillationYear: b.distillationYear, distillationYears: b.distillationYears, distillationDates: b.distillationDates,
     bottlingYear: b.bottlingYear, releaseYear: b.releaseYear, bottleCount: b.bottles.length,
   }))});
 }

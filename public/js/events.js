@@ -474,6 +474,24 @@ export function bindEvents(
      */
     'edit-bottle': button => editors.editBottle(button.dataset.id),
     /**
+     * Clears a pending media selection in the already mounted editor.
+     * @param {!HTMLElement} button Clear action inside the draft media field.
+     * @return {void} Clears the current selection without saving.
+     */
+    'clear-draft-media': button => editors.clearDraftMediaSelection(button),
+    /**
+     * Adds a native distillation field.
+     * @param {!HTMLElement} button Action in the date or year group.
+     * @return {*} Delegated result.
+     */
+    'distillation-add': button => editors.editDistillationRows(button),
+    /**
+     * Removes an additional native distillation field.
+     * @param {!HTMLElement} button Action in the row to remove.
+     * @return {*} Delegated result.
+     */
+    'distillation-remove': button => editors.editDistillationRows(button),
+    /**
      * Closes the active modal.
      * @return {*} Delegated completion or result; the event dispatcher does not consume the value.
      */
@@ -675,7 +693,7 @@ export function bindEvents(
   const preparing = new WeakSet();
   root.addEventListener('click', async (/** @type {MouseEvent} */ event) => {
     const target = /** @type {Element} */ (event.target);
-    const mapButton = target.closest?.('[data-map-focus], [data-map-page], [data-map-bottling], [data-map-edit]');
+    const mapButton = target.closest?.('[data-map-focus], [data-map-refocus], [data-map-page], [data-map-bottling], [data-map-edit]');
     if (state.page === 'map' && mapButton) {mapView.handleClick(mapButton); return;}
     const overviewButton = target.closest?.(
       '[data-collection-mode], [data-page-to], [data-act="toggle-collection-filters"], [data-act="toggle-collection-filter-panel"], [data-act="reset-all-collection-filters"], [data-reset-collection-tag], [data-act="collection-tag-choice"], [data-act="collection-tag-without"], [data-act="collection-storage-retry"], [data-act="collection-sort-column"], [data-act="collection-columns-default"], [data-reset-collection-filter], [data-reset-collection-flavor-axis]');
@@ -870,6 +888,11 @@ export function bindEvents(
     }
     if (state.page === 'home' && target.matches?.(
       '#pagination-size, [id^=filter-], [data-collection-column], #collection-add-flavor-axis, [data-flavor-profile-status], [data-flavor-axis], [data-overview-filter]')) {home.handleChange(target); return;}
+    if (target.matches?.('[data-draft-media] input[type="file"]')) {
+      const field = target.closest('[data-draft-media]');
+      if (field) editors.updateDraftMediaSelection(field);
+      return;
+    }
     if (target.matches?.('input[data-bottle-files], input[data-bottle-photos]')) {
       if (state.page === 'quick-capture') quickCapture.handleUploadChange(event);
       else void detail.handleUploadChange(event);

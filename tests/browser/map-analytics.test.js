@@ -446,7 +446,8 @@ test(
       assert.equal(await page.locator('.map-position-edit .action-icon').count(), 1);
       const editRect = await page.locator('.map-site-title').evaluate(el => {
         const name = el.querySelector('strong').getBoundingClientRect();
-        const button = el.querySelector('button').getBoundingClientRect();
+        const button = el.querySelector('.map-position-edit').getBoundingClientRect();
+        const focus = el.querySelector('.map-position-focus').getBoundingClientRect();
         return {
           nameRight: name.right,
           buttonLeft: button.left,
@@ -454,9 +455,15 @@ test(
           buttonTop: button.top,
           buttonWidth: button.width,
           buttonHeight: button.height,
+          focusLeft: focus.left,
+          focusRight: focus.right,
+          focusWidth: focus.width,
+          focusHeight: focus.height,
         };
       });
-      assert.ok(editRect.buttonLeft > editRect.nameRight - 1, JSON.stringify(editRect));
+      assert.ok(editRect.focusLeft > editRect.nameRight - 1 && editRect.buttonLeft >= editRect.focusRight, JSON.stringify(editRect));
+      assert.equal(editRect.focusWidth, editRect.buttonWidth);
+      assert.equal(editRect.focusHeight, editRect.buttonHeight);
       assert.equal(editRect.buttonWidth, 34, 'standalone location edit uses the small icon button width');
       assert.equal(editRect.buttonHeight, 34, 'standalone location edit uses the small icon button height');
       assert.ok(Math.abs(editRect.buttonTop - editRect.nameTop) < 15);
@@ -568,6 +575,63 @@ test(
 );
 
 
+
+
+test(
+  'browser: refocus selected distillery without resetting the bottling search',
+  async () => {
+    await session(async ({page, open, base}) => {
+      const distilleries = (await requestJson(base, '/api/collection')).data.distilleries;
+      const ardbeg = distilleries.find(site => site.name === 'Ardbeg');
+      assert.ok(ardbeg);
+      const created = await requestJson(base, '/api/bottlings', 'POST', {
+        name: 'Ardbeg refocus test',
+        distilleryIds: [ardbeg.id],
+        firstBottle: {inventoryNumber: '071413', status: 'closed'},
+      });
+      assert.equal(created.status, 201);
+      await open();
+      await page.locator('[data-act="toggle-menu"]').click();
+      await page.locator('#site-drawer [data-act="goto-map"]').click();
+      await page.locator('#map-site-select').selectOption(ardbeg.id);
+      await page.locator('#map-bottling-search').fill('refocus');
+      const focus = page.getByRole('button', {name: 'Standort von Ardbeg fokussieren'});
+      const zoom = page.locator('.map-zoom-level');
+      const marker = page.locator('.map-marker.selected[aria-label^="Ardbeg:"]');
+      const map = page.locator('#distillery-map');
+      await map.evaluate(element => {element.dataset.cameraIdentity = 'keep';});
+      for (const width of [1366, 390]) {
+        await page.setViewportSize({width, height: 820});
+        for (let i = 0; i < 4; i++) await page.locator('[data-map-control="out"]').click();
+        assert.ok(Number((await zoom.innerText()).replace('Zoom ', '')) < 10);
+        await focus.click();
+        assert.equal(await zoom.innerText(), 'Zoom 10');
+        assert.equal(await page.locator('#map-site-select').inputValue(), ardbeg.id);
+        assert.equal(await page.locator('#map-bottling-search').inputValue(), 'refocus');
+        assert.equal(await page.locator('.map-bottling-link').count(), 1);
+        assert.equal(await map.getAttribute('data-camera-identity'), 'keep');
+        const position = await marker.evaluate(element => {
+          const rect = element.getBoundingClientRect();
+          const view = document.querySelector('.map-viewport').getBoundingClientRect();
+          return {
+            x: rect.left + rect.width / 2 - view.left - view.width / 2,
+            y: rect.top + rect.height / 2 - view.top - view.height / 2,
+            center: rect.top + rect.height / 2,
+            height: window.innerHeight,
+          };
+        });
+        assert.ok(Math.abs(position.x) < 3 && Math.abs(position.y) < 3, JSON.stringify(position));
+        assert.ok(position.center >= 0 && position.center <= position.height, 'the focused marker is visible on screen');
+      }
+      await page.locator('[data-map-control="in"]').click();
+      const zoomBefore = await zoom.innerText();
+      await focus.click();
+      assert.equal(await zoom.innerText(), zoomBefore, 'refocusing must not zoom out from a closer view');
+      await page.locator('.map-position-edit').click();
+      await page.locator('#distillery-latitude').waitFor({state: 'visible'});
+    });
+  }
+);
 
 
 test(

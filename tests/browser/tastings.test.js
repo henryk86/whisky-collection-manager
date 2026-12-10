@@ -1357,3 +1357,83 @@ test('browser: tasting metadata card keeps title, date, editing and flight posit
     assert.match(await page.locator('.tasting-flight-summary').innerText(), /Islay Vergleich/);
   });
 });
+
+
+test('browser: flight suggestion shows a busy state, offers new combinations and retains the last valid proposal', async () => {
+  await session(async ({page, base, open}) => {
+    for (let i = 0; i < 4; i++) {
+      const created = await requestJson(base, '/api/bottlings', 'POST', {
+        name: `Planner candidate ${i}`, whiskyType: 'blended_malt', abv: 46, volumeMl: 700,
+        firstBottle: {inventoryNumber: `00012${i}`, status: 'open'},
+      });
+      assert.equal(created.status, 201);
+    }
+    await open({query: '?view=tastings'});
+    await page.locator('.tasting-flight-home [data-act="flight-plan-new"]').click();
+    const form = page.locator('#modal-root .flight-plan-form');
+    const generate = form.locator('[data-act="flight-plan-generate"]');
+    const save = form.locator('[data-act="flight-plan-create"]');
+    const status = form.locator('[data-flight-plan-status]');
+    const members = form.locator('.flight-plan-proposal li strong');
+    await form.locator('[data-flight-plan-count]').selectOption('3');
+    await generate.evaluate(button => {
+      const form = button.closest('.flight-plan-form');
+      window.__plannerBusy = [];
+      new MutationObserver(() => {
+        if (button.getAttribute('aria-busy') === 'true') {
+          window.__plannerBusy.push({generate: button.disabled, save: form.querySelector('[data-act="flight-plan-create"]').disabled, text: button.textContent, spinner: getComputedStyle(button, '::after').animationName});
+          button.click(); // A second activation must not start another calculation.
+        }
+      }).observe(button, {attributes: true, attributeFilter: ['aria-busy']});
+    });
+    const seen = new Set();
+    for (let i = 0; i < 4; i++) {
+      await generate.click();
+      await page.waitForFunction(count => window.__plannerBusy.length >= count, i + 1);
+      await page.waitForFunction(() => document.querySelector('[data-act="flight-plan-generate"]')?.textContent === 'Neuen Vorschlag erstellen' && !document.querySelector('[data-act="flight-plan-generate"]')?.disabled);
+      const names = (await members.allTextContents()).sort();
+      assert.equal(names.length, 3);
+      assert.ok(!seen.has(JSON.stringify(names)), 'a different combination is required');
+      seen.add(JSON.stringify(names));
+      assert.ok(await save.isEnabled());
+    }
+    const last = await members.allTextContents();
+    await generate.click();
+    await status.filter({hasText: 'Keine weitere Kombination'}).waitFor({state: 'visible'});
+    assert.ok(await generate.isDisabled());
+    assert.ok(await save.isEnabled());
+    assert.deepEqual(await members.allTextContents(), last);
+    const busy = await page.evaluate(() => window.__plannerBusy);
+    assert.equal(busy.length, 5);
+    assert.ok(busy.every(item => item.generate && item.save && item.text.includes('berechnet') && item.spinner !== 'none'));
+    await form.locator('[data-flight-plan-count]').selectOption('4');
+    assert.equal(await generate.textContent(), 'Vorschläge erstellen');
+    assert.ok(await generate.isEnabled());
+    assert.ok(await save.isDisabled());
+    assert.equal(await members.count(), 0);
+    // Invalidate a running search before its first scoring slice. No stale
+    // result may replace the cleared preview or re-enable saving.
+    await generate.evaluate(button => {
+      const observer = new MutationObserver(() => {
+        if (button.getAttribute('aria-busy') !== 'true') return;
+        observer.disconnect();
+        const count = button.closest('.flight-plan-form').querySelector('[data-flight-plan-count]');
+        count.value = '3';
+        count.dispatchEvent(new Event('change', {bubbles: true}));
+      });
+      observer.observe(button, {attributes: true, attributeFilter: ['aria-busy']});
+    });
+    await generate.click();
+    await page.waitForFunction(() => window.__plannerBusy.length === 6 && !document.querySelector('[data-act="flight-plan-generate"]').disabled);
+    assert.equal(await members.count(), 0);
+    assert.ok(await save.isDisabled());
+    await generate.click();
+    await members.first().waitFor();
+    assert.equal(await members.count(), 3);
+    await form.locator('[data-flight-name]').fill('Alternative flight');
+    await save.click();
+    await page.getByRole('heading', {name: 'Alternative flight', exact: true}).first().waitFor();
+    const response = await requestJson(base, '/api/collection');
+    assert.equal(response.data.tastingFlights.find(item => item.name === 'Alternative flight').planItems.length, 3);
+  });
+});

@@ -728,7 +728,7 @@ test(
       tastings: [],
     };
     const collection = {
-      schemaVersion: 10,
+      schemaVersion: 12,
       bottlings: [bottling],
       distilleries: [],
       externalTastings: [],

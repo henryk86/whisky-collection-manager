@@ -29,4 +29,8 @@ Implementierter Funktionsumfang; technische Verträge: [Architektur](ARCHITEKTUR
 
 Details: [Lager](LAGER.md), [Geschmacksprofil](GESCHMACKSPROFIL.md), [Flight-Planung](FLIGHT_PLANUNG.md), [Analysen](ANALYSE.md), [Karte](KARTE.md), [API](API.md).
 
-**Abfüllungsmerkmale:** `coloured`, `chillFiltered`, `caskStrength`, `singleCask` (Farbstoff, Kühlfiltrierung, Fassstärke, Einzelfass). Unabhängige optionale Werte: `true`, `false`, `null`/fehlend (unbekannt). Import und Filter unterstützen alle vier; fehlende Importwerte überschreiben keine bekannten. CSV: `true`, `false` oder leer; XLSX: Boolean oder leer. JSON/ZIP erhalten die Werte ohne Schemawechsel.
+**Abfüllungsmerkmale:** `coloured`, `chillFiltered`, `caskStrength`, `singleCask`, `coreRange` (Farbstoff, Kühlfiltrierung, Fassstärke, Einzelfass, Standardsortiment). Unabhängige optionale Werte: `true`, `false`, `null`/fehlend (unbekannt). Import und Filter unterstützen alle fünf; fehlende Importwerte überschreiben keine bekannten. CSV: `true`, `false` oder leer; XLSX: Boolean oder leer. JSON/ZIP erhalten die Werte in Collection-Schema 12.
+
+**Ergänzende Stammdaten:** Label, Abgefüllt für und Zielmarkt sind optionale Freitexte an der Abfüllung. Die Abfüllungsserie bleibt die Zusatzbezeichnung. Die individuelle Flaschennummer ist ein optionaler Text an der physischen Flasche, kein Ersatz für die Inventarnummer und nicht Teil des externen Imports.
+
+**Destillationsangaben:** Abfüllungen unterstützen mehrere bekannte Destillationsjahre und exakte ISO-Kalenderdaten; ein unbekannter Tag wird niemals ergänzt. Der Editor bietet wiederholbare native Datums- und Jahreseingaben mit Hinzufügen- und Entfernen-Aktionen; zusätzliche Daten werden im gleichen lokalisierten Kalenderfeld erfasst. Jahresfilter treffen auf mindestens ein bekanntes Jahr zu; die Statistik zählt Jahrgangskombinationen einmal. Collection-Schema 12.

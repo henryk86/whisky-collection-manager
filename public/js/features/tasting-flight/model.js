@@ -1,10 +1,12 @@
+import {distillationYearsOf} from '../../../../shared/bottling-properties.js';
 import {flightEntries, PLAN_LIMIT} from '../../../../shared/tasting-flights.js';
 import {currentLanguage, t} from '../../i18n/index.js';
+import {bottlingDistilleryIds} from '../../domain/distillery-origin.js';
 
 /** @typedef {import('../../../../shared/types.js').Collection} Collection */
 /** @typedef {import('../../../../shared/types.js').TastingFlight} TastingFlight */
-/** @typedef {{name: string, subtitle?: string|null, caskType?: string|null, ageYears?: number|null, abv?: number|null, distillationYear?: number|null, bottlingYear?: number|null, distillationDate?: string|null, bottlingDate?: string|null}} PrintSubject */
-/** @typedef {{title: string, subtitle: string, cask: string, facts: string, years: string}} FlightSample */
+/** @typedef {{name: string, distilleryIds?: string[], distilleryId?: string|null, distillery?: string, subtitle?: string|null, caskType?: string|null, ageYears?: number|null, abv?: number|null, distillationYear?: number|null, distillationYears?: number[], distillationDates?: string[], bottlingYear?: number|null, distillationDate?: string|null, bottlingDate?: string|null}} PrintSubject */
+/** @typedef {{title: string, distillery: string, circleTitle: string, subtitle: string, cask: string, facts: string, years: string}} FlightSample */
 /** @typedef {{title: string, date: string, samples: FlightSample[], count: string, brand: string}} FlightSheet */
 
 /**
@@ -38,22 +40,45 @@ function recordedYear(year, date) {
 }
 
 /**
- * Creates the three optional metadata levels from the actual release data.
+ * Resolves a single named distillery without mistaking multiple contributors
+ * or an unresolved free-text external subject for an identified distillery.
+ * @param {PrintSubject} subject Release or external tasting subject.
+ * @param {Collection['distilleries']} distilleries Current distillery catalog.
+ * @return {string} Known single distillery name, or empty text.
+ */
+function singleDistillery(subject, distilleries) {
+  const ids = bottlingDistilleryIds(subject);
+  if (Array.isArray(subject.distilleryIds) || subject.distilleryId) {
+    return ids.length === 1 ? distilleries.find(d => d.id === ids[0])?.name.trim() || '' : '';
+  }
+  const name = subject.distillery?.trim();
+  if (!name) return '';
+  const matches = distilleries.filter(d => d.name.trim().toLowerCase() === name.toLowerCase());
+  return matches.length === 1 ? matches[0].name.trim() : '';
+}
+
+/**
+ * Creates the glass identity and optional metadata from the actual release data.
  * @param {PrintSubject} subject Release data, including partial external subjects.
  * @param {(key: string, params?: Record<string, *>) => string} translate Locale lookup.
  * @param {string} language Locale for number formatting.
+ * @param {Collection['distilleries']=} distilleries Catalog for resolving single distillery names.
  * @return {FlightSample} Plain text for a single printed glass position.
  */
-export function flightSheetSample(subject, translate, language) {
+export function flightSheetSample(subject, translate, language, distilleries = []) {
   const format = new Intl.NumberFormat(language, {maximumFractionDigits: 3, useGrouping: false});
   const age = Number.isFinite(subject.ageYears) && subject.ageYears >= 0 ? translate('tastingFlights.sheetAge', {count: subject.ageYears}) : '';
   const abv = Number.isFinite(subject.abv) && subject.abv >= 0 ? translate('tastingFlights.sheetAbv', {value: format.format(subject.abv)}) : '';
-  const distillation = recordedYear(subject.distillationYear, subject.distillationDate);
+  const distillation = distillationYearsOf(subject).join('/');
   const bottling = recordedYear(subject.bottlingYear, subject.bottlingDate);
   const years = distillation && bottling ? translate('tastingFlights.sheetBothYears', {distillation, bottling}) :
     distillation ? translate('tastingFlights.sheetDistilled', {year: distillation}) : bottling ? translate('tastingFlights.sheetBottled', {year: bottling}) : '';
+  const title = subject.name.trim();
+  const distillery = singleDistillery(subject, distilleries);
+  const prefix = `${distillery} `;
+  const circleTitle = distillery && title.toLowerCase().startsWith(prefix.toLowerCase()) ? title.slice(prefix.length).trim() || title : title;
   return {
-    title: subject.name.trim(), subtitle: subject.subtitle?.trim() || '', cask: subject.caskType?.trim() || '',
+    title, distillery: distillery.toUpperCase(), circleTitle, subtitle: subject.subtitle?.trim() || '', cask: subject.caskType?.trim() || '',
     facts: [age, abv].filter(Boolean).join(' - '), years,
   };
 }
@@ -71,7 +96,7 @@ export function flightSheetModel(collection, flight) {
   return {
     title: flight.name,
     date: new Intl.DateTimeFormat(language, {day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC'}).format(new Date(`${flight.date}T00:00:00Z`)),
-    samples: subjects.map(subject => flightSheetSample(subject, t, language)),
+    samples: subjects.map(subject => flightSheetSample(subject, t, language, collection.distilleries || [])),
     count: t('tastingFlights.sheetCount', {count: subjects.length}),
     brand: t('ui.branding.whiskyCollectionManager'),
   };

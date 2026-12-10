@@ -1,19 +1,27 @@
 import {BOTTLING_PROPERTIES} from '../../../../shared/bottling-properties.js';
+import {setDistillationFormList} from './bottling.js';
 import {queryAll} from '../../ui/dom.js';
 /**
  * Reads and normalizes current form-control values for saving.
  *
  * @param {HTMLFormElement} form Editor form whose controls are converted to an API payload.
- * @return {Record<string, string|number|boolean|string[]|null>} Normalized editor values; files are excluded.
+ * @return {Record<string, string|number|boolean|string[]|number[]|null>} Normalized editor values; files are excluded.
  */
 export function formValues(form) {
-  const entries = Object.entries(Object.fromEntries(new FormData(form).entries()));
-  /** @type {Record<string, string|number|boolean|string[]|null>} */
+  const formData = new FormData(form);
+  const entries = Object.entries(Object.fromEntries(formData.entries()));
+  /** @type {Record<string, string|number|boolean|string[]|number[]|null>} */
   const data = Object.fromEntries(entries.flatMap(([key, value]) =>
     value instanceof File ? [] : [[key, value === '' ? null : value]]));
   if (form.id === 'bottling-form') {
     data.distilleryIds = queryAll('input[name=distilleryIds]:checked', form).map((/** @type {HTMLInputElement} */ x) => x.value);
     data.compositionComplete = data.compositionComplete === 'true';
+    if (form.querySelector('[data-distillation-list]')) {
+      data.distillationYears = [...new Set(readDistillationFormList(formData, 'distillationYears').map(Number))].sort((a, b) => a - b);
+      data.distillationDates = [...new Set(readDistillationFormList(formData, 'distillationDates'))].sort();
+      delete data.distillationYear;
+      delete data.distillationDate;
+    }
     for (const key of BOTTLING_PROPERTIES) {
       if (!Object.hasOwn(data, key)) continue;
       if (data[key] === 'true') data[key] = true;
@@ -88,9 +96,24 @@ export function applyEditFields(form, values) {
     const input = /** @type {HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement} */ (control);
     if (!Object.hasOwn(values, input.name) || input.type === 'file') continue;
     const value = values[input.name];
+    if (['distillationYears', 'distillationDates'].includes(input.name)) continue;
     if (input instanceof HTMLInputElement && input.type === 'checkbox') {
       input.checked = Array.isArray(value) ? value.includes(input.value) : Boolean(value);
     } else input.value = String(value ?? '');
   }
+  for (const key of ['distillationYears', 'distillationDates']) {
+    if (Array.isArray(values[key])) setDistillationFormList(form, key, values[key]);
+  }
   return true;
+}
+
+/**
+ * Reads all native controls in a distillation group, including its initial row.
+ * @param {FormData} data Editor form data.
+ * @param {string} key Plural list name.
+ * @return {string[]} Nonempty entered values.
+ */
+export function readDistillationFormList(data, key) {
+  const primary = key === 'distillationYears' ? 'distillationYear' : 'distillationDate';
+  return [...data.getAll(primary), ...data.getAll(key)].filter(value => typeof value === 'string' && value !== '').map(String);
 }

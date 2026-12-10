@@ -53,9 +53,13 @@ function reconcileNode(current, next) {
   const priorHeight = container?.getBoundingClientRect().height || 0;
   const priorMinHeight = container?.style.minHeight || '';
   if (container && priorHeight) container.style.minHeight = `${priorHeight}px`;
-  for (const attr of [...current.attributes]) if (!next.hasAttribute(attr.name)
+  // Opted-in native disclosures own their open state until they are unmounted.
+  // Controlled disclosures elsewhere still follow the incoming render plan.
+  const preserveOpen = current.tagName === 'DETAILS' && current.getAttribute('data-reconcile') === 'preserve-open' &&
+    next.getAttribute('data-reconcile') === 'preserve-open';
+  for (const attr of [...current.attributes]) if ((!preserveOpen || attr.name !== 'open') && !next.hasAttribute(attr.name)
   ) current.removeAttribute(attr.name);
-  for (const attr of [...next.attributes]) if (current.getAttribute(attr.name) !== attr.value) current.setAttribute(attr.name, attr.value);
+  for (const attr of [...next.attributes]) if ((!preserveOpen || attr.name !== 'open') && current.getAttribute(attr.name) !== attr.value) current.setAttribute(attr.name, attr.value);
   if (changingImage && container && priorHeight) {
     /**
      * Restores the container's original minimum height after reconciliation.

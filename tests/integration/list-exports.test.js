@@ -30,7 +30,7 @@ test('CSV and Excel share physical inventory rows; old JSON transfer routes are 
   try {
     const {base} = ctx;
     const created = await requestJson(base, '/api/bottlings', 'POST', {
-      name: 'Whisky & 山崎', subtitle: 'Release <1>', firstBottle: {inventoryNumber: '000123', purchasePrice: 42.5, currency: 'EUR', comment: '=1+1'},
+      name: 'Whisky & 山崎', subtitle: 'Release <1>', label: 'Red Label', bottledFor: 'Club', market: 'DE', coreRange: true, distillationYears: [2011, 2012], distillationDates: ['2012-02-29', '2012-06-08'], firstBottle: {bottleNumber: '0042', inventoryNumber: '000123', purchasePrice: 42.5, currency: 'EUR', comment: '=1+1'},
     });
     assert.equal(created.status, 201);
     const bottlingId = created.data.bottling.id;
@@ -43,6 +43,7 @@ test('CSV and Excel share physical inventory rows; old JSON transfer routes are 
     assert.equal(rows.length, 4);
     assert.match(rows[1], /"000123";"Geschlossen"/);
     assert.match(rows[1], /"42\.5";"EUR"/);
+    assert.match(rows[1], /"2011, 2012-02-29, 2012-06-08"/);
     assert.match(rows[1], /"'=1\+1"/);
     assert.match(rows[2], /"000124"/);
     assert.match(rows[3], /"000125";"Leer"/);
@@ -58,11 +59,15 @@ test('CSV and Excel share physical inventory rows; old JSON transfer routes are 
     assert.match(sheet, /<c r="A2" t="inlineStr"><is><t xml:space="preserve">000123<\/t>/);
     assert.match(sheet, /<c r="R2"><v>42\.5<\/v><\/c>/);
     assert.match(sheet, /Whisky &amp; 山崎/);
+    assert.match(sheet, /2011, 2012-02-29, 2012-06-08/);
     assert.match(sheet, /Release &lt;1&gt;/);
     assert.match(sheet, />=1\+1<\/t>/);
     assert.doesNotMatch(sheet, /<f[ >]/);
     assert.match(sheet, /state="frozen"/);
-    assert.match(sheet, /<autoFilter ref="A1:AF4"/);
+    assert.match(sheet, /<c r="AJ2" t="inlineStr"><is><t xml:space="preserve">0042<\/t>/);
+    assert.match(sheet, /Red Label/);
+    assert.match(sheet, /<c r="AK2" t="b"><v>1<\/v><\/c>/);
+    assert.match(sheet, /<autoFilter ref="A1:AK4"/);
     const settings = (await requestJson(base, '/api/collection/settings')).data;
     assert.deepEqual(settings.insuranceCounts, {standard: 1, all: 2});
     assert.equal((await fetch(base + '/api/export/json')).status, 404);

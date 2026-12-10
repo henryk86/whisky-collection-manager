@@ -7,6 +7,8 @@ export const apiErrorFieldLabels = Object.freeze({
   "ageYears": "Age (years)",
   "releaseYear": "Release year",
   "distillationYear": "Distillation year",
+  "distillationYears": "Distillation years",
+  "distillationDates": "Distillation dates",
   "bottlingYear": "Bottling year",
   "distillationDate": "Distillation date",
   "bottlingDate": "Bottling date",

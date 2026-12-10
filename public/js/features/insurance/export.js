@@ -510,6 +510,11 @@ export async function buildInsuranceExport(state, format, progress = () => {}) {
           {label: t('insurance.date'), value: row.checks.date ? new Intl.DateTimeFormat(currentLanguage(), {dateStyle: 'medium', timeZone: 'UTC'}).format(new Date(`${bottle.purchaseDate}T00:00:00Z`)) : ''},
           {label: t('forms.bottle.seller'), value: bottle.merchant},
           {label: t('insurance.location'), value: row.place?.label},
+          {label: t('forms.bottling.label'), value: row.label},
+          {label: t('forms.bottling.bottledFor'), value: row.bottledFor},
+          {label: t('forms.bottling.market'), value: row.market},
+          {label: t('forms.bottle.bottleNumber'), value: bottle.bottleNumber},
+          {label: t('bottling.properties.coreRange.label'), value: row.coreRange == null ? '' : t(`bottling.properties.coreRange.${row.coreRange}`)},
         ];
         for (const field of fields) {
           if (!String(field.value ?? '').trim()) continue;

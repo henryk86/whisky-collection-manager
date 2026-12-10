@@ -109,6 +109,43 @@ test('browser: QR pairing opens the phone capture view with the exact bottle and
   });
 });
 
+test('browser: capture device settings stay open during queue refresh and keep the edited name', async () => {
+  await session(async ({page, open, base}) => {
+    const producer = await api(base, '/api/quick-capture/start', 'POST', {});
+    assert.equal(producer.status, 201);
+    await page.setViewportSize({width: 390, height: 844});
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'userAgent', {configurable: true, value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'});
+    });
+    await open({query: `?view=quick-capture#wcm-capture=${producer.data.code}`});
+    await page.locator('[data-act="quick-capture-end"]').waitFor();
+    await page.locator('.capture-header-mobile .capture-header-button').waitFor();
+    const settings = page.locator('details').filter({has: page.locator('[name="captureDeviceName"]')});
+    const field = settings.locator('[name="captureDeviceName"]');
+    await settings.locator('summary').click();
+    await field.fill('Mein neues iPhone');
+    // Enqueue a real bottle so the next receiver poll must reconcile the page.
+    const created = await api(base, '/api/bottlings', 'POST', {name: 'Capture refresh fixture', firstBottle: {inventoryNumber: '0001'}});
+    assert.equal(created.status, 201);
+    const response = await fetch(`${base}/api/quick-capture/items`, {
+      method: 'POST', headers: {'Content-Type': 'application/json', 'X-WCM-Capture': producer.data.token},
+      body: JSON.stringify({bottlingId: created.data.bottling.id, bottleId: created.data.bottle.id}),
+    });
+    assert.ok(response.ok);
+    await page.locator('.quick-capture-active h3').filter({hasText: 'Capture refresh fixture'}).waitFor();
+    assert.equal(await settings.evaluate(node => node.open), true, 'polling must not close device settings');
+    assert.equal(await field.isVisible(), true);
+    assert.equal(await field.inputValue(), 'Mein neues iPhone');
+    await settings.locator('[data-act="quick-capture-save-device"]').click();
+    await page.waitForFunction(() => document.querySelector('[data-act="quick-capture-save-device"]')?.disabled === false);
+    const status = await fetch(`${base}/api/quick-capture/status`, {headers: {'X-WCM-Capture': producer.data.token}});
+    assert.equal((await status.json()).device.name, 'Mein neues iPhone');
+    assert.equal(await settings.evaluate(node => node.open), true);
+    await settings.locator('summary').click();
+    assert.equal(await settings.evaluate(node => node.open), false);
+  });
+});
+
 test('browser: pairing QR images remain decodable across payloads and rotated fallback', async () => {
   await session(async ({page, open}) => {
     await open({query: '?view=quick-capture'});

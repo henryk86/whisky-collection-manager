@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {suggestFlight, flightCandidates, orderFlightItems, FLIGHT_FOCUSES} from '../../public/js/domain/flight-planner.js';
+import {readFileSync} from 'node:fs';
+import {suggestFlight, suggestFlightAsync, flightCandidates, orderFlightItems, FLIGHT_FOCUSES} from '../../public/js/domain/flight-planner.js';
 
 const axes = {
   woody: 0,
@@ -146,3 +147,52 @@ test(
     assert.throws(() => suggestFlight(base, {count: 7}));
   }
 );
+
+
+test('alternative proposals exclude every previously shown combination and preserve hard criteria', async () => {
+  const collection = {bottlings: [
+    ...Array.from({length: 4}, (_, i) => ({...entry(`eligible-${i}`), caskType: 'Oloroso Sherry', ageYears: 12})),
+    {...entry('wrong-cask'), caskType: 'Bourbon', ageYears: 12},
+    {...entry('wrong-age'), caskType: 'Oloroso Sherry', ageYears: 20},
+    {...entry('closed'), caskType: 'Oloroso Sherry', ageYears: 12, bottles: [{id: 'closed-bottle', status: 'closed'}]},
+  ]};
+  const options = {count: 3, today: Date.parse('2026-11-23'), caskMode: 'specific', caskFilters: {sherry: {}}, ageMode: 'range', ageMin: 10, ageMax: 15, strictMatches: true};
+  const previousProposals = [];
+  for (let i = 0; i < 4; i++) {
+    const proposal = suggestFlight(collection, {...options, previousProposals});
+    const ids = proposal.map(item => item.bottlingId).sort();
+    assert.equal(ids.length, 3);
+    assert.ok(ids.every(id => id.startsWith('eligible-')));
+    assert.ok(previousProposals.every(old => JSON.stringify(old) !== JSON.stringify(ids)));
+    if (i === 0) assert.deepEqual(await suggestFlightAsync(collection, options, () => false), proposal);
+    previousProposals.push(ids);
+  }
+  assert.deepEqual(suggestFlight(collection, {...options, previousProposals}), []);
+  assert.deepEqual(suggestFlight(collection, {...options, previousProposals: []}).map(item => item.bottlingId).sort(), previousProposals[0]);
+});
+
+test('cooperative proposal search can be cancelled before or during scoring', async () => {
+  let cancelled = false;
+  const task = suggestFlightAsync(base, {count: 3}, () => cancelled);
+  cancelled = true;
+  assert.equal(await task, null);
+  let checks = 0;
+  assert.equal(await suggestFlightAsync(base, {count: 3}, () => ++checks > 2), null);
+  assert.ok(checks > 2);
+});
+
+test('TP-002 reproduces first and alternative proposals for every strategy', async () => {
+  const {collection, options, expected, expectedAlternatives} = JSON.parse(readFileSync(new URL('../../docs/papers/source/data/tp002-flight-example.json', import.meta.url), 'utf8'));
+  for (const [style, first] of Object.entries(expected)) {
+    const previousProposals = [];
+    for (const ids of [first.map(item => item.bottlingId), ...expectedAlternatives[style]]) {
+      const request = {...options, style, previousProposals};
+      const actual = suggestFlight(collection, request);
+      if (!previousProposals.length) assert.deepEqual(actual, first);
+      assert.deepEqual(await suggestFlightAsync(collection, request, () => false), actual);
+      assert.deepEqual(actual.map(item => item.bottlingId), ids);
+      assert.ok(previousProposals.every(previous => JSON.stringify([...previous].sort()) !== JSON.stringify([...ids].sort())));
+      previousProposals.push(ids);
+    }
+  }
+});

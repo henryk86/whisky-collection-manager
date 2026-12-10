@@ -1,3 +1,4 @@
+import {distillationPeriodText} from '../../../shared/bottling-properties.js';
 import {whiskyTypeLabels} from './labels.js';
 import {bottlingOrigins} from './distillery-origin.js';
 
@@ -60,12 +61,15 @@ export function bottlingDetails(bottling, distilleryNames, distilleries = []) {
     ['Erscheinungsjahr', bottling.releaseYear],
     ['Nennfüllmenge laut Abfüllung', bottling.volumeMl, 'ml'],
     ['Abfüller', bottling.bottler],
+    ['Label', bottling.label],
+    ['Abgefüllt für', bottling.bottledFor],
+    ['Zielmarkt', bottling.market],
     ['Region', origin.regions.join(', ')],
     ['Land', origin.countries.join(', ')],
     ['Fasstyp', bottling.caskType],
     [
       'Destilliert am',
-      humanDate(bottling.distillationDate, bottling.distillationYear),
+      distillationPeriodText(bottling, true),
     ],
     ['Abgefüllt am', humanDate(bottling.bottlingDate, bottling.bottlingYear)],
     ['Fassnummer', bottling.caskNumber],

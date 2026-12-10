@@ -3,6 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createDetailView} from '../../public/js/views/detail.js';
 import {createBottleForm} from '../../public/js/features/forms/bottle.js';
+import {createBottlingForm} from '../../public/js/features/forms/bottling.js';
+import {createSelectors} from '../../public/js/domain/selectors.js';
+import {composeMarkup} from '../../public/js/ui/render-plan.js';
+import {collectionFixture} from '../helpers/fixtures.js';
 import {inventoryScanIcon, editIcon, deleteIcon, cameraIcon} from '../../public/js/ui/action-icons.js';
 
 /**
@@ -282,6 +286,65 @@ test('bottle actions, split controls and uploads keep the common 44px geometry',
     assert.equal(await input.evaluate(node => document.activeElement === node), true);
     if (process.env.WCM_BUTTON_SCREENSHOT) {
       await page.locator('#bottle-physical-a').screenshot({path: process.env.WCM_BUTTON_SCREENSHOT, animations: 'disabled'});
+    }
+  } finally {
+    await page.locator('#component-layout').evaluate(node => node.remove());
+  }
+});
+
+
+test('photo, camera and document controls share one surface in detail and both bottle editors', async () => {
+  const state = {collection: collectionFixture()};
+  const selectors = createSelectors(state);
+  const owner = state.collection.bottlings[0];
+  const bottle = createBottleForm({state, selectors})(owner.bottles[0], owner.id);
+  const first = createBottlingForm({state, selectors})();
+  const page = await visibleComponentPage(composeMarkup(detailMarkup(), bottle, first));
+  try {
+    assert.equal(await page.locator('#bottle-form [data-draft-media]').count(), 2);
+    assert.equal(await page.locator('#bottling-form [data-draft-media]').count(), 2);
+    assert.equal(await page.locator('#bottle-form [data-draft-media]').nth(1).getAttribute('aria-label'), 'Dateien & Nachweise');
+    assert.equal(await page.locator('#bottling-form [data-draft-media]').nth(1).getAttribute('aria-label'), 'Dateien & Nachweise dieser ersten Flasche');
+    assert.equal(await page.locator('#bottle-form input[name="photos"][multiple]').count(), 1);
+    assert.equal(await page.locator('#bottle-form input[name="photoCapture"][capture="environment"][accept="image/*"]').count(), 1);
+    assert.equal(await page.locator('#bottle-form input[name="documents"][multiple]').count(), 1);
+    assert.equal(await page.locator('#bottling-form input[name="firstPhotos"][multiple]').count(), 1);
+    assert.equal(await page.locator('#bottling-form input[name="firstPhotoCapture"][capture="environment"][accept="image/*"]').count(), 1);
+    assert.equal(await page.locator('#bottling-form input[name="firstFiles"][multiple]').count(), 1);
+    assert.equal(await page.locator('form input[data-bottle-photos], form input[data-bottle-files]').count(), 0, 'editor selection must not trigger immediate detail upload');
+    assert.equal(await page.locator('form [data-act="clear-draft-media"]:visible').count(), 0);
+    for (const width of [320, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({width, height: 900});
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate(value => {document.documentElement.dataset.theme = value;}, theme);
+        const controls = page.locator('#component-layout .ds-file-action');
+        const surfaces = await controls.evaluateAll(nodes => nodes.map(node => {
+          const css = getComputedStyle(node);
+          return {border: css.border, radius: css.borderRadius, background: css.backgroundColor, color: css.color, fontWeight: css.fontWeight, height: node.getBoundingClientRect().height};
+        }));
+        assert.equal(surfaces.length, 9);
+        for (const surface of surfaces) {
+          assert.match(surface.border, /^1px dashed /);
+          assert.equal(surface.height, 44);
+          assert.deepEqual(surface, surfaces[0], `${width}/${theme}: uniform upload control surface`);
+        }
+        // Both pointer hover and native keyboard focus must target the visible label.
+        const hoverSurfaces = [];
+        for (const control of await controls.all()) {
+          await control.hover();
+          hoverSurfaces.push(await control.evaluate(node => getComputedStyle(node).backgroundColor));
+        }
+        assert.ok(hoverSurfaces.every(color => color === hoverSurfaces[0]));
+        assert.notEqual(hoverSurfaces[0], surfaces[0].background);
+        await page.keyboard.press('Tab');
+        for (const control of await controls.all()) {
+          await control.locator('input').focus();
+          const focus = await control.evaluate(node => ({style: getComputedStyle(node).outlineStyle, width: getComputedStyle(node).outlineWidth}));
+          assert.deepEqual(focus, {style: 'solid', width: '2px'});
+        }
+        await page.evaluate(() => document.activeElement?.blur());
+        await page.mouse.move(0, 0);
+      }
     }
   } finally {
     await page.locator('#component-layout').evaluate(node => node.remove());

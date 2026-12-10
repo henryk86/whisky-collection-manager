@@ -1,3 +1,4 @@
+import {distillationDatesOf, distillationYearsOf, validDistillationDate, validDistillationYear} from '../../shared/bottling-properties.js';
 import fs from 'node:fs';
 /**
  * Legacy migrations are isolated from normal CRUD. Each step is safe to run
@@ -330,10 +331,28 @@ export function migrateCollection(collection) {
 }
 
 /**
+ * Add plural metadata without fabricating precision or modifying unrelated records.
+ * @param {!Object} collection Historical logical collection.
+ */
+function migrateDistillationPeriods(collection) {
+  for (const bottling of collection.bottlings) {
+    if (bottling.distillationDate != null && !validDistillationDate(bottling.distillationDate)) continue;
+    if (bottling.distillationYear != null && !validDistillationYear(bottling.distillationYear)) continue;
+    if (bottling.distillationDate && bottling.distillationYear != null && Number(bottling.distillationDate.slice(0, 4)) !== bottling.distillationYear) continue;
+    const years = distillationYearsOf(bottling), dates = distillationDatesOf(bottling);
+    if (!years.length && !dates.length) continue;
+    bottling.distillationYears = years;
+    bottling.distillationDates = dates;
+    bottling.distillationYear = years.length === 1 ? years[0] : null;
+    bottling.distillationDate = dates.length === 1 && years.length === 1 ? dates[0] : null;
+  }
+}
+
+/**
  * Upgrade historical collections without discarding inventory, distilleries,
  * physical bottles, media references, settings or any warehouse data. Only
- * pre-schema-5 sensory data is intentionally not carried forward. Schemas 5 through 9
- * are upgraded losslessly to schema 10. The input is never changed; validation runs
+ * pre-schema-5 sensory data is intentionally not carried forward. Schemas 5 through 11
+ * are upgraded losslessly to schema 12. The input is never changed; validation runs
  * before any file is replaced.
  *
  * @param {*} source Untrusted collection document, validated for a supported schema before migration.
@@ -341,22 +360,24 @@ export function migrateCollection(collection) {
  */
 export function migrateCollectionToCurrent(source) {
   assert(
-    source && typeof source === 'object' && !Array.isArray(source) && Number.isSafeInteger(source.schemaVersion) && source.schemaVersion >= 1 && source.schemaVersion <= 10,
+    source && typeof source === 'object' && !Array.isArray(source) && Number.isSafeInteger(source.schemaVersion) && source.schemaVersion >= 1 && source.schemaVersion <= 12,
     'Unbekannte oder neuere Sammlungsversion: vorhandene Daten bleiben unverändert',
     400,
     "api.errors.unsupportedCollectionVersion"
   );
   const collection = structuredClone(source);
-  if (collection.schemaVersion === 10) {
+  if (collection.schemaVersion === 12) {
     validate(collection);
     return {collection, changed: false, conflicts: []};
   }
   if (collection.schemaVersion >= 5) {
     // v5 -> v6 adds optional ratingComment; v6 -> v7 adds optional
     // purchaseEvidence; v7 -> v8 separates three stores; v8 -> v9
-    // separates distilleries; v9 -> v10 adds optional subtitles. Preserve
+    // separates distilleries; v9 -> v10 adds optional subtitles;
+    // v10 -> v11 adds optional label, bottledFor, market, coreRange and bottleNumber. Preserve
     // metadata, including explicit flags from transitional installations.
-    collection.schemaVersion = 10;
+    migrateDistillationPeriods(collection);
+    collection.schemaVersion = 12;
     validate(collection);
     return {collection, changed: true, conflicts: []};
   }
@@ -381,7 +402,8 @@ export function migrateCollectionToCurrent(source) {
   }
   collection.externalTastings = [];
   collection.tastingFlights = [];
-  collection.schemaVersion = 10;
+  migrateDistillationPeriods(collection);
+  collection.schemaVersion = 12;
   validate(collection);
   return {collection, changed: true, conflicts: previous.conflicts};
 }

@@ -195,3 +195,26 @@ test(
     assert.equal(current.firstChild.childNodes[1], originalEdit, 'photo editor button survives refresh');
   }
 );
+
+
+test('native disclosure preservation is opt-in and does not block content updates', () => {
+  const attrs = {'data-reconcile': 'preserve-open', 'data-reconcile-key': 'settings'};
+  const disclosure = (open, value, attributes = attrs) => el('details', {...attributes, ...(open ? {open: ''} : {})}, [el('input', {value})]);
+  const current = el('div', {}, [disclosure(true, 'old'), disclosure(true, 'old', {id: 'controlled'})]);
+  globalThis.document = {activeElement: null};
+  try {
+    const settings = current.firstChild;
+    reconcileChildren(current, el('div', {}, [disclosure(false, 'new'), disclosure(false, 'new', {id: 'controlled'})]));
+    assert.equal(current.firstChild, settings);
+    assert.equal(settings.hasAttribute('open'), true);
+    assert.equal(settings.firstChild.getAttribute('value'), 'new');
+    assert.equal(current.childNodes[1].hasAttribute('open'), false);
+    settings.removeAttribute('open');
+    reconcileChildren(current, el('div', {}, [disclosure(false, 'next'), disclosure(true, 'next', {id: 'controlled'})]));
+    assert.equal(settings.hasAttribute('open'), false);
+    assert.equal(settings.firstChild.getAttribute('value'), 'next');
+    assert.equal(current.childNodes[1].hasAttribute('open'), true);
+  } finally {
+    delete globalThis.document;
+  }
+});

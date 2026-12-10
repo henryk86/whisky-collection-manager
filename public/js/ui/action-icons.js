@@ -8,6 +8,7 @@ export const bottlingCharacteristicIcons = Object.freeze({
   chillFiltered: renderTemplate('nonChillFilteredIcon'),
   caskStrength: renderTemplate('caskStrengthIcon'),
   singleCask: renderTemplate('singleCaskIcon'),
+  coreRange: renderTemplate('coreRangeIcon'),
 });
 
 /** Shared accessible action icons: the header and hero reuse the same SVGs. */

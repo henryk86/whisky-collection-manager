@@ -10,10 +10,6 @@
   --ds-bottle-cutout-checker-background-color: #f4f4f4;
   --ds-bottle-cutout-checker-background-image-1: #d7d7d7;
   --ds-bottle-document-preview-pdf-background: var(--ds-bottle-white);
-  --ds-bottle-photo-add-background: #f5f1e8;
-  --ds-bottle-photo-add-border: #bda981;
-  --ds-bottle-photo-add-color: #806137;
-  --ds-bottle-photo-add-hover-background: #ebe2d0;
   --ds-bottle-photo-control-shadow: #0003;
   --ds-bottle-photo-remove-background: #102b40;
   --ds-bottle-photo-remove-color: var(--ds-bottle-white);
@@ -37,5 +33,4 @@
   --ds-bottle-entry-scanned-bottle-background: #3c3529;
   --ds-bottle-entry-scanned-bottle-box-shadow: rgba(201,164,107,.25);
   --ds-bottle-bottling-context-background: #172638;
-  --ds-bottle-document-add-background: #1b2c3e;
 }

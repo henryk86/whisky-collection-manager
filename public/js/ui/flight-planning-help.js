@@ -156,7 +156,7 @@ export function flightPlanningHelpHtml(t) {
     strategyCards: composeMarkup(['balanced', 'similar', 'contrast', 'discover'].map(strategy)),
     searchHeading: heading('search.title'),
     searchSteps: composeMarkup(['shortlist', 'seeds',
-      'improve'].map(key => renderTemplate('li', {tx: tx(`search.${key}`), }))),
+      'improve', 'alternatives', 'progress'].map(key => renderTemplate('li', {tx: tx(`search.${key}`), }))),
     sequenceHeading: heading('sequence'),
     sequenceIntro: p('sequenceIntro'),
     transitionFormula: formula('transition'),

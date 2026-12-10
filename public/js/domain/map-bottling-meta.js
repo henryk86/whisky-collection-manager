@@ -1,3 +1,4 @@
+import {distillationYearsOf} from '../../../shared/bottling-properties.js';
 import {hasBottlingDetail} from './bottling-details.js';
 
 /**
@@ -17,8 +18,8 @@ export function mapBottlingFacts(bottling) {
     const abv = String(bottling.abv).replace('.', ',');
     facts.push(`${abv} % Vol.`);
   }
-  if (hasBottlingDetail(bottling.distillationYear)) {
-    facts.push(`Dest. ${bottling.distillationYear}`);
+  if (distillationYearsOf(bottling).length) {
+    facts.push(`Dest. ${distillationYearsOf(bottling).join(', ')}`);
   }
   if (hasBottlingDetail(bottling.bottlingYear)) {
     facts.push(`Abgef. ${bottling.bottlingYear}`);

@@ -1,3 +1,4 @@
+import {distillationYearsOf} from '../../../../shared/bottling-properties.js';
 import {buildDistilleryMap} from '../../domain/distillery-map.js';
 import {matchingBottlingSites} from '../../domain/bottling-map-focus.js';
 import {mapBottlingFacts} from '../../domain/map-bottling-meta.js';
@@ -76,7 +77,7 @@ export function createMapBottlingPreviewModel(resource) {
     ['forms.bottling.participatingDistilleries', names],
     ['forms.bottling.ageYears', bottling.ageYears == null ? null : t('home.facts.years', {count: bottling.ageYears})],
     ['forms.bottling.abv', bottling.abv == null ? null : `${formatNumber(bottling.abv)} % Vol.`],
-    ['forms.bottling.distillationYear', bottling.distillationYear],
+    ['forms.bottling.distillationYears', distillationYearsOf(bottling).join(', ')],
     ['forms.bottling.bottlingYear', bottling.bottlingYear],
     ['forms.bottling.releaseYear', bottling.releaseYear],
     ['forms.bottling.caskType', bottling.caskType],

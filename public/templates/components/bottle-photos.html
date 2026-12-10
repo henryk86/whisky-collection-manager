@@ -1,4 +1,28 @@
 <!-- wcm-template:bottlePhotos -->
 <div class="bottle-photos" data-photo-list="{{text:id}}">{{content:photos}}</div>
+{{content:actions}}
+<!-- /wcm-template -->
+
+<!-- wcm-template:bottlePhotoActions -->
 <div class="bottle-photo-add-actions">{{content:upload}}{{content:capture}}</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:draftMediaField -->
+<div
+  class="form-field full"
+  data-draft-media
+  role="group"
+  aria-label="{{attr:label}}">
+  <span>{{text:label}}</span>
+  {{content:actions}}
+  <div class="draft-media-selection">
+    <span data-draft-media-selection aria-live="polite">{{t:forms.bottle.noFilesSelected}}</span>
+    {{content:clear}}
+  </div>
+  {{content:hint}}
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:draftMediaHint -->
+<small class="hint">{{text:hint}}</small>
 <!-- /wcm-template -->

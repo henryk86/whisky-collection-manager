@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {session, seed, openSettingsFromMenu, openSettingsSection} from './support.js';
+import {browserEngine, session, seed, openSettingsFromMenu, openSettingsSection} from './support.js';
 import {requestJson} from '../helpers/server.js';
 
 // Verify actual pointer interactions in production UI, not CSS source text.
@@ -54,7 +54,7 @@ async function assertDateSurface(field, label) {
 
 async function checkFields(page, scope, label, expectedDates = 0) {
   await scope.waitFor({state: 'visible'});
-  const fields = scope.locator('input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"], .analytics-date-control input, .tasting-score-control input), select, textarea, .analytics-date-control, .tasting-score-control, [data-collection-picker] > summary, .collection-saved-menu > summary, .flight-plan-cask-refinement > summary');
+  const fields = scope.locator('input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"], .ds-file-action-input, .analytics-date-control input, .tasting-score-control input), select, textarea, .analytics-date-control, .tasting-score-control, [data-collection-picker] > summary, .collection-saved-menu > summary, .flight-plan-cask-refinement > summary');
   let checked = 0;
   let dates = 0;
   for (const field of await fields.all()) {
@@ -128,6 +128,56 @@ test('browser: global field states across collection panels, editor, analysis, s
       else await page.locator('.warehouse-tabs [data-section="find"]').click();
       await page.locator('#warehouse-search').waitFor({state: 'visible'});
       await checkFields(page, page.locator('main'), `${theme}/${width} warehouse finder`);
+    }
+  });
+});
+
+// Chromium exposes the real native date parts through CDP, not page selectors.
+function findDatePart(node, pseudo) {
+  const attributes = node.attributes ?? [];
+  if (attributes.includes('pseudo') && attributes[attributes.indexOf('pseudo') + 1] === pseudo) return node;
+  for (const child of [...(node.children ?? []), ...(node.shadowRoots ?? [])]) {
+    const part = findDatePart(child, pseudo);
+    if (part) return part;
+  }
+  return null;
+}
+
+test('browser: native tasting calendar is centered at the right field edge', {skip: browserEngine !== 'chromium'}, async () => {
+  await session(async ({page, open, base}) => {
+    const {bottling} = await seed(base);
+    await open({query: `?bottling=${bottling.id}`});
+    await page.locator('[data-act="tastings-new"]').click();
+    const selector = 'input[data-tasting-date]';
+    const field = page.locator(selector);
+    await field.waitFor({state: 'visible'});
+    await field.fill('2026-11-16');
+    const cdp = await page.context().newCDPSession(page);
+    try {
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+        for (const width of [320, 390, 1440]) {
+          await page.setViewportSize({width, height: 900});
+          const {root} = await cdp.send('DOM.getDocument', {depth: 0});
+          const {nodeId} = await cdp.send('DOM.querySelector', {nodeId: root.nodeId, selector});
+          const {node} = await cdp.send('DOM.describeNode', {nodeId, depth: -1, pierce: true});
+          const indicator = findDatePart(node, '-webkit-calendar-picker-indicator');
+          const text = findDatePart(node, '-webkit-datetime-edit-fields-wrapper');
+          assert.ok(indicator && text, 'native calendar and editable date must remain present');
+          const box = (await cdp.send('DOM.getBoxModel', {nodeId})).model.border;
+          const icon = (await cdp.send('DOM.getBoxModel', {backendNodeId: indicator.backendNodeId})).model.border;
+          const value = (await cdp.send('DOM.getBoxModel', {backendNodeId: text.backendNodeId})).model.border;
+          const inset = await field.evaluate(el => parseFloat(getComputedStyle(el).paddingRight) + parseFloat(getComputedStyle(el).borderRightWidth));
+          const label = `${theme}/${width}`;
+          assert.ok(Math.abs(box[2] - icon[2] - inset) <= 1, `${label}: calendar aligned to right padding`);
+          assert.ok(Math.abs((box[1] + box[5]) / 2 - (icon[1] + icon[5]) / 2) <= 1, `${label}: calendar vertically centered`);
+          assert.ok(icon[0] > value[2], `${label}: calendar does not overlap date text`);
+          assert.equal(await field.inputValue(), '2026-11-16');
+        }
+      }
+    }
+    finally {
+      await cdp.detach();
     }
   });
 });

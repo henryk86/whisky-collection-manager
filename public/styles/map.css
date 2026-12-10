@@ -530,6 +530,7 @@
   padding: 8px 0 2px;
 }
 
+.map-position-focus .action-icon,
 .map-position-edit .action-icon {
   width: 17px;
   height: 17px;

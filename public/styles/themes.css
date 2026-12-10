@@ -29,10 +29,6 @@
   min-width: 0;
 }
 
-.photo-add .add-action-label {
-  flex-wrap: wrap;
-}
-
 .action-icon {
   display: block;
   width: 17px;
@@ -164,10 +160,6 @@
   color: var(--ds-color-link-hover);
 }
 
-:root[data-theme="dark"] .photo-add {
-  color: var(--ds-color-button-text);
-}
-
 :root[data-theme="dark"] .hero-actions .btn.primary {
   color: var(--ds-color-button-primary-text);
 }
@@ -175,15 +167,6 @@
 :root[data-theme="dark"] .photo-tile,
 :root[data-theme="dark"] .preview {
   background: var(--ds-color-preview-background);
-}
-
-:root[data-theme="dark"] .photo-add {
-  background: var(--ds-color-photo-add-background);
-  border-color: var(--ds-color-photo-add-border-color);
-}
-
-:root[data-theme="dark"] .photo-add:hover {
-  background: var(--ds-color-photo-add-hover-background);
 }
 
 :root[data-theme="dark"] .distillery-option:hover {

@@ -6,9 +6,11 @@ import {t} from '../i18n/index.js';
 import {query} from '../ui/dom.js';
 import {request} from '../api.js';
 import {toast} from '../ui/notifications.js';
+import {editDistillationRows} from './forms/bottling.js';
 import {formValues, compareEditFields, applyEditFields} from './forms/values.js';
 import {startPhotoUploadStatus, uploadPhotos} from './photos.js';
 import {uploadFiles} from './files.js';
+import {clearDraftMediaSelection, draftBottlePhotos, updateDraftMediaSelection} from './forms/media-selection.js';
 import {captureConnection, publishCaptureBottle, suggestCaptureNumber} from './quick-capture-client.js';
 import {bottlingChoiceDialog, bottlingChoiceOptions, matchingBottlings}
   from './forms/bottling-choice.js';
@@ -157,11 +159,10 @@ export function createEditors({
     if (form.dataset.saving === '1' || form.querySelector('[data-edit-resolution]')) return;
     form.dataset.saving = '1';
     form.setAttribute('aria-busy', 'true');
-    const buttons = [...form.querySelectorAll('button[type="submit"],input[type="submit"]')];
+    const buttons = [...form.querySelectorAll('button[type="submit"],input[type="submit"], [data-draft-media] input[type="file"], [data-act="clear-draft-media"]')];
     const previouslyDisabled = buttons.map(button => button.disabled);
     buttons.forEach(button => {button.disabled = true;});
-    const photoInput = form.id === 'bottling-form' ? form.elements.firstPhotos : form.elements.photos;
-    const photoCount = photoInput?.files?.length || 0;
+    const photoCount = draftBottlePhotos(form).length;
     const progress = photoCount ? startPhotoUploadStatus(photoCount) : null;
     try {
       return await submitForm(ev, progress?.report, leave);
@@ -284,6 +285,7 @@ export function createEditors({
         else {
           const firstBottle = {
             inventoryNumber: data.firstInventoryNumber || '',
+            bottleNumber: data.firstBottleNumber,
             status: data.firstStatus || 'closed',
             volumeType: data.firstVolumeType || 'standard',
             volumeMl: data.firstVolumeMl,
@@ -294,7 +296,7 @@ export function createEditors({
           id = result.bottling.id;
           firstBottleId = result.bottle.id;
           captureError = await publishCaptureBottle(state.auth, id, firstBottleId);
-          const files = [...(form.elements.firstPhotos?.files || [])];
+          const files = draftBottlePhotos(form);
           if (files.length) {
             try {
               photoAutomationFailures = await uploadPhotos(firstBottleId, files, {...state.collection.settings?.photoAutomation, maxSide: state.collection.settings?.photoMaxSide, displayMaxSide: state.collection.settings?.photoDisplayMaxSide}, report);
@@ -369,7 +371,7 @@ export function createEditors({
           bottleId = created.id;
           captureError = await publishCaptureBottle(state.auth, form.dataset.bottlingId, bottleId);
         }
-        const files = [...(form.elements.photos?.files || [])];
+        const files = draftBottlePhotos(form);
         if (files.length) {
           try {
             photoAutomationFailures = await uploadPhotos(bottleId, files, {...state.collection.settings?.photoAutomation, maxSide: state.collection.settings?.photoMaxSide, displayMaxSide: state.collection.settings?.photoDisplayMaxSide}, report);
@@ -429,5 +431,8 @@ export function createEditors({
     newBottle,
     editBottle,
     handleForm,
+    editDistillationRows,
+    clearDraftMediaSelection,
+    updateDraftMediaSelection,
   };
 }

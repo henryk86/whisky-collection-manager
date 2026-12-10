@@ -4,7 +4,7 @@ import german from '../../public/locales/de.json' with {type: 'json'};
 import english from '../../public/locales/en.json' with {type: 'json'};
 import {createTranslator} from '../../public/js/i18n/index.js';
 import {flightSheetSample, flightSheetSubjects, flightSheetModel} from '../../public/js/features/tasting-flight/model.js';
-import {glassCenters, layoutFlightSheet, MM, PAGE_WIDTH, RADIUS, CLEARANCE, HEADER_RULE, FOOTER_RULE, textBounds} from '../../public/js/features/tasting-flight/layout.js';
+import {glassCenters, layoutFlightSheet, MM, PAGE_WIDTH, RADIUS, CLEARANCE, HEADER_RULE, FOOTER_RULE, PRINT, textBounds} from '../../public/js/features/tasting-flight/layout.js';
 import {TextPdf} from '../../public/js/features/insurance/pdf.js';
 
 const subjects = [
@@ -77,11 +77,12 @@ test('approved 1–6 glass arcs stay symmetric with constant spacing and a cente
   assert.throws(() => glassCenters(7), RangeError);
 });
 
-test('long identities wrap without truncation; completely missing metadata leaves the circle empty', () => {
+test('long identities wrap without truncation; names remain visible without optional metadata', () => {
   const sample = {title: 'A Very Long Single Cask Limited Edition Bottling from an Independent Bottler', subtitle: 'Selected for the twentieth anniversary release of the Whisky Collection', cask: '', facts: '', years: ''};
   const layout = layoutFlightSheet([sample, ...samples.slice(1)], measure);
   assert.ok(layout);
-  assert.deepEqual(layout.glasses[0].lines, []);
+  assert.equal(layout.glasses[0].lines.map(line => line.text).join(' '), sample.title);
+  assert.ok(layout.glasses[0].lines.every(line => line.serif && line.color === PRINT.navy));
   const lines = layout.list.filter(line => line.color === '#092039');
   assert.ok(lines.length > 6);
   assert.ok(lines.map(line => line.text).join(' ').startsWith(sample.title));
@@ -99,4 +100,38 @@ test('shared PDF writer supports exact landscape A4 without modifying the existi
   const portrait = new TextPdf();
   portrait.addPage();
   assert.match(await portrait.finish().text(), /\/MediaBox \[0 0 595\.28 841\.89\]/);
+});
+
+
+test('glass identity resolves only a single distillery and removes only a leading name prefix', () => {
+  const distilleries = [{id: 'kil', name: 'Kilchoman'}, {id: 'ard', name: 'Ardbeg'}];
+  const cases = [
+    [{name: 'Kilchoman Sanaig', distilleryIds: ['kil']}, 'KILCHOMAN', 'Sanaig'],
+    [{name: 'KILCHOMAN Sanaig', distilleryIds: ['kil']}, 'KILCHOMAN', 'Sanaig'],
+    [{name: 'Special Kilchoman Release', distilleryIds: ['kil']}, 'KILCHOMAN', 'Special Kilchoman Release'],
+    [{name: 'Kilchoman', distilleryIds: ['kil']}, 'KILCHOMAN', 'Kilchoman'],
+    [{name: 'Kilchoman Sanaig', distilleryId: 'kil'}, 'KILCHOMAN', 'Sanaig'],
+    [{name: 'Kilchoman Blend', distilleryIds: ['kil', 'ard']}, '', 'Kilchoman Blend'],
+    [{name: 'Kilchoman Blend', distilleryIds: ['kil', 'missing']}, '', 'Kilchoman Blend'],
+    [{name: 'Kilchoman Blend', distilleryIds: []}, '', 'Kilchoman Blend'],
+    [{name: 'Unknown', distilleryIds: ['missing']}, '', 'Unknown'],
+    [{name: 'Kilchoman Sanaig', distillery: 'Kilchoman'}, 'KILCHOMAN', 'Sanaig'],
+    [{name: 'Mixed', distillery: 'Kilchoman, Ardbeg'}, '', 'Mixed'],
+    [{name: 'Unknown Release', distillery: 'Unknown'}, '', 'Unknown Release'],
+  ];
+  for (const [subject, expectedDistillery, expectedTitle] of cases) {
+    const sample = flightSheetSample(subject, de, 'de', distilleries);
+    assert.equal(sample.distillery, expectedDistillery);
+    assert.equal(sample.circleTitle, expectedTitle);
+    assert.equal(sample.title, subject.name);
+  }
+  const collection = {distilleries, bottlings: [{...cases[0][0], id: 'b1'}]};
+  const flight = {name: 'Flight', date: '2026-12-10', planItems: [{bottlingId: 'b1'}], tastingIds: []};
+  const model = flightSheetModel(collection, flight);
+  const layout = layoutFlightSheet(model.samples, measure);
+  assert.deepEqual(layout.glasses[0].lines.map(({text, size, serif, color}) => ({text, size, serif, color})), [
+    {text: 'KILCHOMAN', size: 10.5, serif: false, color: PRINT.kicker},
+    {text: 'Sanaig', size: 15, serif: true, color: PRINT.navy},
+  ]);
+  assert.ok(layout.list.some(line => line.text === 'Kilchoman Sanaig'));
 });

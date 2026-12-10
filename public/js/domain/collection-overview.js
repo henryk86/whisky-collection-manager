@@ -68,6 +68,9 @@ function matchingBottlingText(bottling, distilleryNames) {
   return [
     bottling.name,
     bottling.subtitle,
+    bottling.label,
+    bottling.bottledFor,
+    bottling.market,
     bottling.fullName,
     distilleryNames(bottling),
     bottling.bottler,
@@ -87,6 +90,7 @@ function matchingBottlingText(bottling, distilleryNames) {
 function matchingBottleText(bottle) {
   return [
     bottle.inventoryNumber,
+    bottle.bottleNumber,
     bottle.volumeType === 'sample' ? 'Sample Probeflasche' : 'Standardflasche',
     bottleStatusLabels[bottle.status],
     bottle.volumeMl,

@@ -1,7 +1,8 @@
+import {distillationYearsOf} from '../../../shared/bottling-properties.js';
 import {displayedTastingRating, latestTasting}
   from '../../../shared/tasting-records.js';
 /**
- * Pure analytics over the current schema-9 collection. No storage writes, no
+ * Pure analytics over the current collection. No storage writes, no
  * inferred market values.
  */
 import {whiskyTypeName} from './labels.js';
@@ -289,7 +290,7 @@ export function analyzeCollection(collection, filters = {}) {
   );
   const abvClasses = grouped(bottlings, b => !isNumber(b.abv) ? 'Unbekannt' :
     b.abv < 40 ? 'Unter 40 %' : b.abv <= 46 ? '40–46 %' : b.abv <= 50 ? 'Über 46–50 %' : b.abv <= 60 ? 'Über 50–60 %' : 'Über 60 %');
-  const distillationYears = grouped(bottlings, b => String(yearOf(b.distillationDate, b.distillationYear) || 'Unbekannt'));
+  const distillationYears = grouped(bottlings, b => distillationYearsOf(b).filter(usableYear).join(', ') || 'Unbekannt');
   const bottlingYears = grouped(bottlings, b => String(yearOf(b.bottlingDate, b.bottlingYear) || 'Unbekannt'));
   const edition = bottlings.filter(b => isNumber(b.limitedEditionCount) && b.limitedEditionCount > 0).map(b => ({id: b.id, name: b.fullName ?? b.name, value: b.limitedEditionCount}))
     .sort((a, b) => a.value - b.value);
@@ -356,7 +357,7 @@ export function analyzeCollection(collection, filters = {}) {
     ['Alkoholgehalt', b => isNumber(b.abv)],
     [
       'Destillationsjahr',
-      b => !!yearOf(b.distillationDate, b.distillationYear),
+      b => distillationYearsOf(b).some(usableYear),
     ],
     ['Abfülljahr', b => !!yearOf(b.bottlingDate, b.bottlingYear)],
     ['Herkunft nicht zuordenbar', b => originFor(b).countries.length > 0],

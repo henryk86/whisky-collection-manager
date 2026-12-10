@@ -14,7 +14,10 @@ function fakeForm(id) {
   const button = {disabled: false};
   return {
     id, dataset: id === 'bottle-form' ? {bottlingId: 'parent'} : {},
-    elements: {},
+    elements: {
+      // HTMLFormControlsCollection returns null for an absent named control.
+      namedItem: () => null,
+    },
     button,
     attributes: new Map(),
     /**

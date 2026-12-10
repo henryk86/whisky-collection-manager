@@ -22,7 +22,7 @@ import {
   resetFlightCaskOptions,
 } from '../ui/flight-cask-options.js';
 import {reorderFlightIds} from '../features/flight-order.js';
-import {suggestFlight, flightCandidateDiagnostics, FLIGHT_STYLES, FLIGHT_AVAILABILITY, FLIGHT_FOCUSES, CASK_MODES, AGE_MODES} from '../domain/flight-planner.js';
+import {suggestFlightAsync, flightCandidateDiagnostics, FLIGHT_STYLES, FLIGHT_AVAILABILITY, FLIGHT_FOCUSES, CASK_MODES, AGE_MODES} from '../domain/flight-planner.js';
 import {loadTemplates} from '../ui/templates.js';
 import {localToday, createRecordedFlightViewModel} from './models/tastings.js';
 
@@ -68,13 +68,53 @@ export function createTastingFlightController({state, selectors, shell, navigate
        * A plan must exist before its persistence action is meaningful.
        * @return {boolean} Whether the user can save the current draft.
        */
-      canSave: () => !planned || Boolean(flightPlanDraft?.items?.length),
+      canSave: () => !planned || (!flightPlanGenerating && Boolean(flightPlanDraft?.items?.length)),
       /** Drops the planner draft without mutating the collection. */
-      discard: () => {if (planned) {flightPlanDraft = null; flightPlanSourceIds = null;}},
+      discard: () => {if (planned) {resetFlightSuggestions(); flightPlanSourceIds = null;}},
     });
   }
 
   let flightPlanDraft = null;
+  /** @type {string[][]} */
+  let previousProposals = [];
+  let flightPlanCriteria = '';
+  let flightPlanCollection = null;
+  let flightPlanGenerating = false;
+  let flightPlanGeneration = 0;
+
+  /** Invalidates pending work and the proposal history for the current criteria. */
+  function resetFlightSuggestions() {
+    flightPlanGeneration++;
+    flightPlanGenerating = false;
+    flightPlanDraft = null;
+    flightPlanCriteria = '';
+    flightPlanCollection = null;
+    previousProposals = [];
+  }
+
+  /**
+   * Updates the existing shared action button and its accessible status text.
+   * @param {Element} box Planner form or modal container.
+   * @param {boolean} busy Whether a search is pending.
+   * @param {string=} message Inline status message.
+   * @param {boolean=} exhausted Whether every eligible combination has been shown.
+   */
+  function updateFlightSuggestionControls(box, busy, message = '', exhausted = false) {
+    const generate = /** @type {HTMLButtonElement} */ (box?.querySelector('[data-act="flight-plan-generate"]'));
+    const save = /** @type {HTMLButtonElement} */ (box?.querySelector('[data-act="flight-plan-create"]'));
+    const status = /** @type {HTMLElement} */ (box?.querySelector('[data-flight-plan-status]'));
+    if (generate) {
+      generate.disabled = busy || exhausted;
+      generate.textContent = t(busy ? 'flightPlan.generating' : previousProposals.length ? 'flightPlan.suggestAgain' : 'flightPlan.suggest');
+      if (busy) generate.setAttribute('aria-busy', 'true');
+      else generate.removeAttribute('aria-busy');
+    }
+    if (save) save.disabled = busy || !flightPlanDraft?.items.length;
+    if (status) {
+      status.hidden = !message;
+      status.textContent = message;
+    }
+  }
 
   let lastFlightId = null;
 
@@ -174,7 +214,7 @@ export function createTastingFlightController({state, selectors, shell, navigate
    * Opens the flight-planning dialog with a fresh draft and any collection candidates.
    */
   function startPlannedFlight() {
-    flightPlanDraft = null;
+    resetFlightSuggestions();
     const fromCollection = Array.isArray(state.flightCandidateIds);
     const candidateText = fromCollection ? renderTemplate('hint3', {length: state.flightCandidateIds.length, }) : '';
     showModal(
@@ -250,10 +290,9 @@ export function createTastingFlightController({state, selectors, shell, navigate
    */
   function invalidateFlightPlan() {
     syncFlightPlanOptions();
-    flightPlanDraft = null;
+    resetFlightSuggestions();
     const box = globalThis.document?.querySelector?.('#modal-root');
-    const button = /** @type {HTMLButtonElement} */ (box?.querySelector('[data-act="flight-plan-create"]'));
-    if (button) button.disabled = true;
+    updateFlightSuggestionControls(box, false);
     const view = box?.querySelector('.flight-plan-preview');
     if (view) view.replaceChildren();
   }
@@ -267,10 +306,15 @@ export function createTastingFlightController({state, selectors, shell, navigate
   }
 
   /**
-   * Updates the DOM elements managed by generate flight plan.
+   * Generates one proposal while keeping the modal responsive. Criteria changes
+   * or a replaced dialog invalidate pending results; previous combinations are
+   * excluded only for the same criteria.
+   * @return {Promise<void>} Completion or cancellation of the current search.
    */
-  function generateFlightPlan() {
-    const box = document.querySelector('#modal-root');
+  async function generateFlightPlan() {
+    if (flightPlanGenerating || flightCreating) return;
+    const box = document.querySelector('#modal-root .flight-plan-form');
+    if (!box) return;
     const style = /** @type {HTMLSelectElement} */ (box?.querySelector('[data-flight-plan-style]'))?.value || 'balanced';
     const count = Number(/** @type {HTMLSelectElement} */(box?.querySelector('[data-flight-plan-count]'))?.value || 5);
     const availability = /** @type {HTMLSelectElement} */ (box?.querySelector('[data-flight-plan-availability]'))?.value || 'open';
@@ -316,37 +360,72 @@ export function createTastingFlightController({state, selectors, shell, navigate
       ageMax,
       strictMatches,
     };
-    const draft = suggestFlight(state.collection, {...options, bottlingIds: flightPlanSourceIds});
-    flightPlanDraft = {
-      items: draft, ...options, sourceIds: flightPlanSourceIds,
-    };
-    const view = box?.querySelector('.flight-plan-preview');
-    if (view) mountContent(view, draft.length ?
-      renderTemplate('hint4', {
-        description: t('flightPlan.description'),
-        draft: composeMarkup(draft.map(item => {
-          const b = state.collection.bottlings.find(b => b.id === item.bottlingId);
-          const metadata = [
-            b?.caskType?.trim() ? `${t('forms.bottling.caskType')}: ${b.caskType.trim()}` : '',
-            b?.ageYears !== null && b?.ageYears !== undefined && b?.ageYears !== '' ?
-              `${t('forms.bottling.ageYears')}: ${t('home.facts.years', {count: b.ageYears})}` : '',
-          ].filter(Boolean);
-          return renderTemplate('li', {
-            name: b.fullName ?? b.name,
-            t: t(`flightPlan.reason.${item.reason}`),
-            small: metadata.length ? renderTemplate('small', {metadata: metadata.join(' · '), }) : '',
-          });
-        })),
-      }) : renderTemplate('hint5'));
-    if (view && (caskMode === 'specific' || ageMode === 'range')) {
-      const counts = flightCandidateDiagnostics(state.collection, {...options, bottlingIds: flightPlanSourceIds}, draft);
-      const messages = [t('flightPlan.matches', counts)];
-      if (counts.excludedAvailability) messages.push(t('flightPlan.excludedAvailability', counts));
-      if (counts.excludedScope) messages.push(t('flightPlan.excludedScope', counts));
-      mountAppend(view, composeMarkup(messages.map(message => renderTemplate('hint6', {message: message, }))));
+    const criteria = JSON.stringify([options, flightPlanSourceIds]);
+    if (flightPlanCriteria !== criteria || flightPlanCollection !== state.collection) {
+      resetFlightSuggestions();
+      flightPlanCriteria = criteria;
+      flightPlanCollection = state.collection;
+      box.querySelector('.flight-plan-preview')?.replaceChildren?.();
     }
-    const button = /** @type {HTMLButtonElement} */ (box?.querySelector('[data-act="flight-plan-create"]'));
-    if (button) button.disabled = !draft.length;
+    const generation = ++flightPlanGeneration;
+    flightPlanGenerating = true;
+    const collection = state.collection;
+    updateFlightSuggestionControls(box, true, t('flightPlan.generatingHint'));
+    let message = '', exhausted = false;
+    try {
+      const draft = await suggestFlightAsync(collection, {...options, bottlingIds: flightPlanSourceIds, previousProposals: [...previousProposals]}, () => generation !== flightPlanGeneration || box.isConnected === false);
+      if (generation !== flightPlanGeneration || box.isConnected === false || draft === null) return;
+      if (collection !== state.collection) {
+        resetFlightSuggestions();
+        box.querySelector('.flight-plan-preview')?.replaceChildren?.();
+        updateFlightSuggestionControls(box, false, t('flightPlan.collectionChanged'));
+        return;
+      }
+      if (!draft.length && previousProposals.length) {
+        message = t('flightPlan.noAlternative');
+        exhausted = true;
+        return;
+      }
+      if (draft.length) previousProposals.push(draft.map(item => item.bottlingId));
+      flightPlanDraft = {
+        items: draft, ...options, sourceIds: flightPlanSourceIds,
+      };
+      const view = box?.querySelector('.flight-plan-preview');
+      if (view) mountContent(view, draft.length ?
+        renderTemplate('hint4', {
+          description: t('flightPlan.description'),
+          draft: composeMarkup(draft.map(item => {
+            const b = state.collection.bottlings.find(b => b.id === item.bottlingId);
+            const metadata = [
+              b?.caskType?.trim() ? `${t('forms.bottling.caskType')}: ${b.caskType.trim()}` : '',
+              b?.ageYears !== null && b?.ageYears !== undefined && b?.ageYears !== '' ?
+                `${t('forms.bottling.ageYears')}: ${t('home.facts.years', {count: b.ageYears})}` : '',
+            ].filter(Boolean);
+            return renderTemplate('li', {
+              name: b.fullName ?? b.name,
+              t: t(`flightPlan.reason.${item.reason}`),
+              small: metadata.length ? renderTemplate('small', {metadata: metadata.join(' · '), }) : '',
+            });
+          })),
+        }) : renderTemplate('hint5'));
+      if (view && (caskMode === 'specific' || ageMode === 'range')) {
+        const counts = flightCandidateDiagnostics(state.collection, {...options, bottlingIds: flightPlanSourceIds}, draft);
+        const messages = [t('flightPlan.matches', counts)];
+        if (counts.excludedAvailability) messages.push(t('flightPlan.excludedAvailability', counts));
+        if (counts.excludedScope) messages.push(t('flightPlan.excludedScope', counts));
+        mountAppend(view, composeMarkup(messages.map(message => renderTemplate('hint6', {message: message, }))));
+      }
+    } catch (error) {
+      if (generation === flightPlanGeneration && box.isConnected !== false) {
+        message = t('flightPlan.generationFailed');
+        console.error('Flight proposal generation failed', error);
+      }
+    } finally {
+      if (generation === flightPlanGeneration) {
+        flightPlanGenerating = false;
+        updateFlightSuggestionControls(box, false, message, exhausted);
+      }
+    }
   }
 
   // Keep the filtered collection candidates when opening the planner modal.
@@ -368,7 +447,7 @@ export function createTastingFlightController({state, selectors, shell, navigate
     const box = document.querySelector('#modal-root');
     const name = /** @type {HTMLInputElement} */ (box?.querySelector('[data-flight-name]'));
     const date = /** @type {HTMLInputElement} */ (box?.querySelector('[data-flight-date]'));
-    if (!name?.reportValidity() || !date?.reportValidity() || !flightPlanDraft?.items.length || flightCreating) return false;
+    if (!name?.reportValidity() || !date?.reportValidity() || !flightPlanDraft?.items.length || flightCreating || flightPlanGenerating) return false;
     flightCreating = true;
     try {
       const result = await request('/api/tasting-flights', {
@@ -380,7 +459,7 @@ export function createTastingFlightController({state, selectors, shell, navigate
           planItems: flightPlanDraft.items,
         }),
       });
-      flightPlanDraft = null; flightPlanSourceIds = null;
+      resetFlightSuggestions(); flightPlanSourceIds = null;
       closeModal();
       try {
         await refresh('collection');

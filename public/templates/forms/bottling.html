@@ -27,29 +27,16 @@
 <div class="forms">{{content:firstInventoryNumberField}}<div class="form-field">
     <span>{{t:forms.bottle.autoInventoryNumber}}</span>
     {{content:suggestFirstButton}}
-  </div>{{content:firstVolumeTypeField}}{{content:firstVolumeMlField}}{{content:firstStatusField}}<label class="form-field full">{{t:forms.bottle.initialPhotos}}<input
-      name="firstPhotos"
-      type="file"
-      accept="{{attr:photoAccept}}"
-      multiple>
-  </label>
-  <label class="form-field full">{{t:forms.bottle.initialAttachments}}
-    <input
-      name="firstFiles"
-      type="file"
-      accept="{{attr:fileAccept}}"
-      multiple>
-    <small class="hint">{{t:forms.bottle.attachmentTypesAndLimit}}</small>
-  </label>
+  </div>{{content:firstBottleNumberField}}{{content:firstVolumeTypeField}}{{content:firstVolumeMlField}}{{content:firstStatusField}}{{content:mediaFields}}
 </div>
 <p class="hint">{{t:forms.bottle.addToExistingBottlingHint}}</p>
 <!-- /wcm-template -->
 
 <!-- wcm-template:bottlingForm -->
 <form id="bottling-form" data-id="{{text:id}}">
-  <div class="forms">{{content:nameField}}{{content:subtitleField}}{{content:whiskyTypeField}}{{content:brandField}}{{content:distilleryPicker}}{{content:compositionCompleteField}}<div class="form-field">{{t:forms.bottling.newDistillery}}
+  <div class="forms">{{content:nameField}}{{content:subtitleField}}{{content:labelField}}{{content:whiskyTypeField}}{{content:brandField}}{{content:distilleryPicker}}{{content:compositionCompleteField}}<div class="form-field">{{t:forms.bottling.newDistillery}}
     {{content:addDistilleryButton}}
-    </div>{{content:bottlerField}}{{content:ageYearsField}}{{content:abvField}}{{content:volumeMlField}}{{content:releaseYearField}}{{content:distillationDateField}}{{content:distillationYearField}}{{content:bottlingDateField}}{{content:bottlingYearField}}{{content:caskTypeField}}{{content:caskNumberField}}{{content:propertyFields}}{{content:limitedEditionCountField}}{{content:whiskybaseUrlField}}{{content:whiskybaseIdField}}{{content:completionStatusField}}{{content:descriptionField}}</div>{{content:firstInventoryFields}}<div class="form-field full" data-edit-conflict-wrapper hidden><span
+    </div>{{content:bottlerField}}{{content:bottledForField}}{{content:marketField}}{{content:ageYearsField}}{{content:abvField}}{{content:volumeMlField}}{{content:releaseYearField}}{{content:distillationDatesField}}{{content:distillationYearsField}}{{content:bottlingDateField}}{{content:bottlingYearField}}{{content:caskTypeField}}{{content:caskNumberField}}{{content:propertyFields}}{{content:limitedEditionCountField}}{{content:whiskybaseUrlField}}{{content:whiskybaseIdField}}{{content:completionStatusField}}{{content:descriptionField}}</div>{{content:firstInventoryFields}}<div class="form-field full" data-edit-conflict-wrapper hidden><span
       class="ds-field-error"
       data-edit-conflict
       role="alert"
@@ -61,4 +48,14 @@
     {{content:actionButton}}
   </div>
 </form>
+<!-- /wcm-template -->
+
+<!-- wcm-template:distillationList -->
+<div class="form-field distillation-list" data-distillation-list="{{attr:key}}">
+  <div class="distillation-rows" data-distillation-rows>{{content:rows}}</div>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:distillationRow -->
+<div class="distillation-row" data-distillation-row>{{content:field}}{{content:rowButton}}</div>
 <!-- /wcm-template -->

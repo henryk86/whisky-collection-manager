@@ -951,7 +951,7 @@ async function seedFixtures() {
     whiskyType: 'single_malt',
     distilleryIds: [distillery.data.id],
     subtitle: 'Visual reference release', tags: ['Favorit'],
-    coloured: false, chillFiltered: false, caskStrength: true, singleCask: true,
+    coloured: false, chillFiltered: false, caskStrength: true, singleCask: true, coreRange: true,
     whiskybaseUrl: 'https://www.whiskybase.com/whiskies/whisky/12345', whiskybaseId: '12345',
     abv: 46,
     volumeMl: 700,

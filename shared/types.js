@@ -1,5 +1,5 @@
 /**
- * Documentation contracts for the JSON format (schemaVersion 10).
+ * Documentation contracts for the JSON format (schemaVersion 12).
  * These JSDoc types do not add runtime validation or a build step.
  * Runtime validation lives in server/domain/validation.js.
  * Optional metadata is intentionally omitted from minimal examples.
@@ -28,6 +28,7 @@
  * @property {string} [editRevision] Read-only strong validator for metadata edits.
  * @property {string[]} [tags] User labels assigned to this physical bottle.
  * @property {string} id Stable UUID, independent of the inventory number.
+ * @property {string|null} [bottleNumber] Individual manufacturer-assigned bottle number, up to 180 characters.
  * @property {string} inventoryNumber Printed/scanned identifier; preserve
  * leading zeros.
  * @property {'standard'|'sample'} volumeType Type of this exact physical
@@ -71,6 +72,9 @@
  * @property {string} id
  * @property {string} name
  * @property {string|null} [subtitle] Optional release subtitle, up to 180 characters.
+ * @property {string|null} [label] Optional descriptive label, up to 180 characters.
+ * @property {string|null} [bottledFor] Commissioning customer, up to 180 characters.
+ * @property {string|null} [market] Intended market, up to 180 characters.
  * @property {string} [fullName] Derived read-only API metadata; not persisted.
  * @property {string|null} [distilleryId] Legacy single-distillery reference.
  * @property {string|null} [whiskybaseId] Optional numeric external catalogue identifier.
@@ -84,6 +88,7 @@
  * @property {boolean|null} [chillFiltered] Unknown when null or absent.
  * @property {boolean|null} [caskStrength] Unknown when null or absent.
  * @property {boolean|null} [singleCask] Unknown when null or absent.
+ * @property {boolean|null} [coreRange] Unknown when null or absent.
  * @property {number|null} [ageYears]
  * @property {number|null} [abv]
  * @property {number|null} [volumeMl] Optional nominal size stated for the
@@ -92,7 +97,9 @@
  * is known.
  * @property {string|null} [bottlingDate] YYYY-MM-DD when the full date is
  * known.
- * @property {number|null} [distillationYear]
+ * @property {number[]} [distillationYears] All known years, including years of exact dates.
+ * @property {string[]} [distillationDates] Known exact ISO calendar dates.
+ * @property {number|null} [distillationYear] Legacy singleton projection.
  * @property {number|null} [bottlingYear]
  * @property {number|null} [releaseYear] Calendar year the release was issued.
  * @property {'complete'|'incomplete'} [completionStatus]
@@ -148,7 +155,7 @@
  * @property {string} updatedAt
  *
  * @typedef {Object} Collection
- * @property {10} schemaVersion
+ * @property {12} schemaVersion
  * @property {number} nextInventoryNumber
  * @property {string[]} reservedInventoryNumbers Historical numbers skipped
  * by automatic suggestions; may be manually reassigned once free.

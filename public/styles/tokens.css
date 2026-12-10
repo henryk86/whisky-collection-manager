@@ -41,6 +41,10 @@
   --ds-color-button-dark-text: var(--ds-color-on-strong);
   --ds-color-button-danger-text: #9d4338;
   --ds-color-button-danger-border: #cfb9af;
+  --ds-color-file-action-bg: var(--cream);
+  --ds-color-file-action-border: var(--gold);
+  --ds-color-file-action-text: #806137;
+  --ds-color-file-action-hover-bg: #ebe2d0;
   --ds-color-control-bg: #fcfaf6;
   --ds-color-control-border: #b8b2a7;
   --ds-color-control-text: var(--ds-color-text);
@@ -309,9 +313,10 @@
   --ds-color-input-placeholder-color: #a3b1bd;
   --ds-color-input-type-checkbox-accent-color: #c9a46b;
   --ds-color-inline-link-text: #986f38;
-  --ds-color-photo-add-background: var(--ds-color-preview-background);
-  --ds-color-photo-add-border-color: #8a7557;
-  --ds-color-photo-add-hover-background: #334758;
+  --ds-color-file-action-bg: var(--ds-color-preview-background);
+  --ds-color-file-action-border: #8a7557;
+  --ds-color-file-action-text: var(--ds-color-button-text);
+  --ds-color-file-action-hover-bg: #334758;
   --ds-color-photo-lightbox-stage-background: #1a2e40;
   --ds-color-photo-remove-background: #31495e;
   --ds-color-photo-remove-color: var(--ds-color-on-strong);

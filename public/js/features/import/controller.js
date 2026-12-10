@@ -1,3 +1,6 @@
+import {setDistillationFormList} from '../forms/bottling.js';
+import {readDistillationFormList} from '../forms/values.js';
+import {formatDate} from '../../ui/format.js';
 import {actionButton} from '../../ui/buttons.js';
 import {controlSnapshot} from '../../ui/edit-guard.js';
 import {BOTTLING_PROPERTIES} from '../../../../shared/bottling-properties.js';
@@ -33,9 +36,14 @@ export function createExternalImport({
     brand: t('forms.bottling.brandOrProductLine'),
     name: t('imports.preview.name'),
     subtitle: t('forms.bottling.subtitle'),
+    label: t('forms.bottling.label'),
+    bottledFor: t('forms.bottling.bottledFor'),
+    market: t('forms.bottling.market'),
     bottler: t('forms.bottling.bottler'),
     ageYears: t('imports.preview.ageYears'),
     distillationYear: t('forms.bottling.distillationYear'),
+    distillationYears: t('forms.bottling.distillationYears'),
+    distillationDates: t('forms.bottling.distillationDates'),
     bottlingYear: t('forms.bottling.bottlingYear'),
     distillationDate: t('forms.bottling.distillationDate'),
     bottlingDate: t('forms.bottling.bottlingDate'),
@@ -112,10 +120,14 @@ export function createExternalImport({
         disabled: !distillery.id,
       })));
     const fieldChoices = composeMarkup(values.map(([key, value]) => {
-      const old = form.elements[key]?.value;
+      const plural = ['distillationYears', 'distillationDates'].includes(key);
+      const formData = plural ? new FormData(form) : null;
+      const dateValues = key === 'distillationYears' ? readDistillationFormList(formData, 'distillationDates').map(date => date.slice(0, 4)) : [];
+      const existing = plural ? [...new Set(readDistillationFormList(formData, key).concat(dateValues))].sort() : [];
+      const old = plural ? (key === 'distillationDates' ? existing.map(date => formatDate(`${date}T00:00:00`)) : existing).join(', ') : form.elements[key]?.value;
       return importChoice({
         field: key, label: IMPORT_FIELD_LABELS[key] || key,
-        value: key === 'whiskyType' ? (whiskyTypeLabels[value] || value) : value,
+        value: key === 'whiskyType' ? (whiskyTypeLabels[value] || value) : Array.isArray(value) ? (key === 'distillationDates' ? value.map(date => formatDate(`${date}T00:00:00`)) : value).join(', ') : value,
         currentValue: old, checked: !old,
       });
     }));
@@ -252,12 +264,17 @@ export function createExternalImport({
     if (!form || !importDetails) {
       return;
     }
-    for (const checkbox of /** @type {Iterable<HTMLElement>} */ (queryAll('[data-import-field]:checked', query('#import-panel')))) {
+    const checkedFields = /** @type {HTMLElement[]} */ (queryAll('[data-import-field]:checked', query('#import-panel')));
+    const selectedFields = new Set(checkedFields.map(checkbox => checkbox.dataset.importField));
+    for (const checkbox of checkedFields) {
       const k = checkbox.dataset.importField;
-      if (!form.elements[k]) continue;
+      if (!form.elements[k] && !form.querySelector(`[data-distillation-list="${k}"]`)) continue;
       if (BOTTLING_PROPERTIES.includes(k)) {
         const choice = /** @type {HTMLSelectElement|null} */ (query(`[data-import-property="${k}"]`, query('#import-panel')));
         if (choice && ['', 'true', 'false'].includes(choice.value)) form.elements[k].value = choice.value;
+      } else if (Array.isArray(importDetails.fields[k]) && ['distillationYears', 'distillationDates'].includes(k)) {
+        const values = k === 'distillationYears' && selectedFields.has('distillationDates') ? importDetails.fields[k].filter(year => !importDetails.fields.distillationDates.some(date => Number(date.slice(0, 4)) === year)) : importDetails.fields[k];
+        setDistillationFormList(form, k, values);
       } else if (importDetails.fields[k] != null) {
         form.elements[k].value = importDetails.fields[k];
       }

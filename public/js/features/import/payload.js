@@ -1,4 +1,4 @@
-import {BOTTLING_PROPERTIES, validBottlingProperty} from '../../../../shared/bottling-properties.js';
+import {BOTTLING_PROPERTIES, validBottlingProperty, distillationDatesOf, distillationYearsOf, validDistillationDate, validDistillationYear} from '../../../../shared/bottling-properties.js';
 import {t} from '../../i18n/index.js';
 import {normalizeBottlingReferences} from '../../domain/bottling-references.js';
 
@@ -8,6 +8,9 @@ import {normalizeBottlingReferences} from '../../domain/bottling-references.js';
 const IMPORT_FIELDS = Object.freeze([
   'name',
   'subtitle',
+  'label',
+  'bottledFor',
+  'market',
   'whiskyType',
   'brand',
   'bottler',
@@ -15,6 +18,8 @@ const IMPORT_FIELDS = Object.freeze([
   'abv',
   'volumeMl',
   'distillationYear',
+  'distillationYears',
+  'distillationDates',
   'bottlingYear',
   'distillationDate',
   'bottlingDate',
@@ -51,9 +56,22 @@ export function normalizeImportPayload(data) {
   for (const key of BOTTLING_PROPERTIES) {
     if (!validBottlingProperty(data.fields[key])) throw Error(t('api.errors.invalidBottlingProperty'));
   }
+  for (const key of ['label', 'bottledFor', 'market']) {
+    const value = data.fields[key];
+    if (value != null && (typeof value !== 'string' || value.length > 180)) throw Error(t('api.errors.invalidReleaseText'));
+  }
   const allowed = new Set(IMPORT_FIELDS);
   const fields = Object.fromEntries(Object.entries(normalizeBottlingReferences(data.fields)).filter(([key, value]) =>
     allowed.has(key) && (value === null || typeof value === 'string' || typeof value === 'number' || (BOTTLING_PROPERTIES.includes(key) && typeof value === 'boolean'))));
+  for (const {key, valid} of [{key: 'distillationYears', valid: validDistillationYear}, {key: 'distillationDates', valid: validDistillationDate}]) {
+    if (data.fields[key] != null && (!Array.isArray(data.fields[key]) || data.fields[key].length > 100 || !data.fields[key].every(valid))) throw Error(t('api.errors.invalidDistillationPeriods'));
+  }
+  const years = distillationYearsOf(data.fields), dates = distillationDatesOf(data.fields);
+  if (years.length > 100) throw Error(t('api.errors.invalidDistillationPeriods'));
+  delete fields.distillationYear;
+  delete fields.distillationDate;
+  if (years.length) fields.distillationYears = years;
+  if (dates.length) fields.distillationDates = dates;
   const token = data.imageToken;
   if (token != null && (typeof token !== 'string' || !/^[a-f0-9-]{36}$/i.test(token))) {
     throw Error(t('imports.errors.invalidImageToken'));
