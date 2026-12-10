@@ -74,11 +74,11 @@
   gap: 6px;
 }
 
-/* The four positions match the established characteristic order on cards.
+/* The five positions match the established characteristic order on cards.
    Missing or opposite values leave their slot empty, without a placeholder. */
 .table-characteristics {
   display: inline-grid;
-  grid-template-columns: repeat(4,14px);
+  grid-template-columns: repeat(5,14px);
   gap: var(--ds-space-1);
   vertical-align: middle;
 }

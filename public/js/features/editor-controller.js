@@ -284,6 +284,7 @@ export function createEditors({
         else {
           const firstBottle = {
             inventoryNumber: data.firstInventoryNumber || '',
+            bottleNumber: data.firstBottleNumber,
             status: data.firstStatus || 'closed',
             volumeType: data.firstVolumeType || 'standard',
             volumeMl: data.firstVolumeMl,

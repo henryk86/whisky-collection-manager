@@ -55,6 +55,11 @@ function collectionRows() {
     'Kühlfiltrierung',
     'Fassstärke',
     'Einzelfassabfüllung',
+    'Label',
+    'Abgefüllt für',
+    'Zielmarkt',
+    'Individuelle Flaschennummer',
+    'Standardsortiment',
   ]];
   for (const b of db.bottlings) {
     for (const bottle of b.bottles) {
@@ -96,6 +101,11 @@ function collectionRows() {
         b.chillFiltered,
         b.caskStrength,
         b.singleCask,
+        b.label,
+        b.bottledFor,
+        b.market,
+        bottle.bottleNumber,
+        b.coreRange,
       ]);
     }
   }

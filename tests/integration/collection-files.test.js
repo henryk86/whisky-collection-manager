@@ -34,7 +34,7 @@ test('schema 7 startup migration preserves all records and produces independentl
       assert.deepEqual(JSON.parse(fs.readFileSync(path.join(directory, `${key}.json`))), {schemaVersion: key === 'externalTastings' ? 2 : 1, [key]: snapshot[key]});
     }
     const backupDir = path.join(ctx.dir, 'backups');
-    const backups = fs.readdirSync(backupDir).filter(name => name.startsWith('pre-schema10-'));
+    const backups = fs.readdirSync(backupDir).filter(name => name.startsWith('pre-schema11-'));
     assert.equal(backups.length, 1);
     assert.deepEqual(fs.readFileSync(path.join(backupDir, backups[0])), original);
     // ZIP work is synchronous. Run it while the server is stopped, so no
@@ -59,7 +59,7 @@ test('schema 7 startup migration preserves all records and produces independentl
       assert.equal(validatePreview(legacyExtracted, {writeMigrated: true}).bottlings, 1);
       assert.deepEqual(loadCollectionFiles(path.join(legacyExtracted, 'data')).collection, snapshot);
     });
-    assert.deepEqual(fs.readdirSync(backupDir).filter(name => name.startsWith('pre-schema10-')), backups);
+    assert.deepEqual(fs.readdirSync(backupDir).filter(name => name.startsWith('pre-schema11-')), backups);
     const download = await fetch(ctx.base + '/api/test-fixtures/collection');
     assert.equal(download.status, 200);
     assert.deepEqual(await download.json(), snapshot);
@@ -71,7 +71,7 @@ test('schema 7 startup migration preserves all records and produces independentl
 });
 
 
-test('schema 8 split storage and unfinished schema 8 journal migrate losslessly to schema 10', async () => {
+test('schema 8 split storage and unfinished schema 8 journal migrate losslessly to schema 11', async () => {
   const ctx = await startTestServer();
   try {
     const directory = path.join(ctx.dir, 'data');
@@ -90,7 +90,7 @@ test('schema 8 split storage and unfinished schema 8 journal migrate losslessly 
     assert.equal(exported.status, 200);
     assert.deepEqual(exported.data, updated);
     const backupDir = path.join(ctx.dir, 'backups');
-    const backups = fs.readdirSync(backupDir).filter(name => name.startsWith('pre-schema10-'));
+    const backups = fs.readdirSync(backupDir).filter(name => name.startsWith('pre-schema11-'));
     assert.equal(backups.length, 1);
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(backupDir, backups[0]))), {...updated, schemaVersion: 8});
     assert.equal(Object.hasOwn(JSON.parse(fs.readFileSync(path.join(directory, 'collection.json'))), 'distilleries'), false);
@@ -126,11 +126,11 @@ test('schema 9 migration, subtitle persistence and ZIP restore preserve release 
     });
     assert.deepEqual(loadCollectionFiles(directory).collection, snapshot);
     const backupDir = path.join(ctx.dir, 'backups');
-    const backups = fs.readdirSync(backupDir).filter(name => name.startsWith('pre-schema10-'));
+    const backups = fs.readdirSync(backupDir).filter(name => name.startsWith('pre-schema11-'));
     assert.equal(backups.length, 1);
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(backupDir, backups[0]))), {...snapshot, schemaVersion: 9});
     await ctx.restart();
-    assert.deepEqual(fs.readdirSync(backupDir).filter(name => name.startsWith('pre-schema10-')), backups);
+    assert.deepEqual(fs.readdirSync(backupDir).filter(name => name.startsWith('pre-schema11-')), backups);
     const ownedPath = `/api/bottlings/${id}`;
     const externalPath = `/api/external-tastings/${external.data.id}`;
     const subtitle = 'Fermenting – Stage 5';

@@ -24,13 +24,13 @@ test(
       },
     };
     let panel = null;
-    const choices = [{dataset: {importField: 'name'}}, {dataset: {importField: 'abv'}}, {dataset: {importField: 'coloured'}}];
-    const propertyChoices = {coloured: {value: 'false'}, chillFiltered: {value: ''}};
+    const choices = [{dataset: {importField: 'name'}}, {dataset: {importField: 'abv'}}, {dataset: {importField: 'coloured'}}, {dataset: {importField: 'label'}}, {dataset: {importField: 'bottledFor'}}, {dataset: {importField: 'market'}}];
+    const propertyChoices = {coloured: {value: 'false'}, chillFiltered: {value: ''}, coreRange: {value: 'true'}};
     const distilleryChoice = {value: 'local-d', checked: false};
     const form = {
       dataset: {},
       elements: {
-        name: {value: ''}, abv: {value: ''}, coloured: {value: ''}, chillFiltered: {value: 'false'}, caskStrength: {value: 'true'}, singleCask: {value: ''},
+        name: {value: ''}, label: {value: ''}, bottledFor: {value: ''}, market: {value: ''}, coreRange: {value: 'false'}, bottleNumber: {value: '001'}, abv: {value: ''}, coloured: {value: ''}, chillFiltered: {value: 'false'}, caskStrength: {value: 'true'}, singleCask: {value: ''},
         whiskyType: {value: ''}, compositionComplete: {value: 'false'},
         namedItem(name) {return this[name] ?? null;},
       },
@@ -135,7 +135,7 @@ test(
         version: 2, source: 'external', referenceId: 'LC-12',
         distilleryName: 'Test Distillery',
         imageToken: null,
-        fields: {name: 'Example', abv: 48, coloured: false, chillFiltered: null, caskStrength: false},
+        fields: {name: 'Example', abv: 48, coloured: false, chillFiltered: null, caskStrength: false, label: 'Red Label', bottledFor: 'Club', market: 'DE', coreRange: true, bottleNumber: '999'},
       });
       assert.equal(panel.id, 'import-panel');
       assert.ok((await domElements(panel.renderedContent, '[data-import-field="name"]')).length > 0);
@@ -144,7 +144,15 @@ test(
       assert.equal((await domElements(panel.renderedContent, '[data-import-field="chillFiltered"]'))[0].checked, false);
       assert.equal((await domElements(panel.renderedContent, '[data-import-field="caskStrength"]'))[0].checked, false);
       assert.equal((await domElements(panel.renderedContent, '[data-import-field="singleCask"]'))[0].checked, false);
+      assert.equal((await domElements(panel.renderedContent, '[data-import-field="coreRange"]'))[0].checked, false);
+      choices.push({dataset: {importField: 'coreRange'}});
+      assert.equal((await domElements(panel.renderedContent, '[data-import-field="bottleNumber"]')).length, 0);
       controller.applyImport();
+      assert.equal(form.elements.label.value, 'Red Label');
+      assert.equal(form.elements.bottledFor.value, 'Club');
+      assert.equal(form.elements.market.value, 'DE');
+      assert.equal(form.elements.coreRange.value, 'true');
+      assert.equal(form.elements.bottleNumber.value, '001');
       assert.equal(form.elements.coloured.value, 'false');
       assert.equal(form.elements.chillFiltered.value, 'false');
       assert.equal(form.elements.caskStrength.value, 'true');

@@ -16,22 +16,42 @@ test('browser: create and edit independent three-state properties on desktop and
       }
       const form = page.locator('#bottling-form');
       await form.waitFor({state: 'visible'});
-      const values = {coloured: 'false', chillFiltered: 'true', caskStrength: 'false', singleCask: 'true'};
+      const values = {coloured: 'false', chillFiltered: 'true', caskStrength: 'false', singleCask: 'true', coreRange: 'true'};
       const name = `Property creation ${index}`;
       await form.locator('[name="name"]').fill(name);
+      await form.locator('[name="label"]').fill('Red Label');
+      await form.locator('[name="bottledFor"]').fill('Example importer');
+      await form.locator('[name="market"]').fill('Germany');
+      await form.locator('[name="firstBottleNumber"]').fill('0042/A');
       for (const [key, value] of Object.entries(values)) await form.locator(`[name="${key}"]`).selectOption(value);
       await form.locator('button[type="submit"]').click();
       await page.locator('[data-act="edit-bottling"]').waitFor();
       const saved = (await requestJson(base, '/api/collection')).data.bottlings.find(item => item.name === name);
       for (const [key, value] of Object.entries(values)) assert.equal(saved[key], value === 'true');
+      assert.equal(saved.label, 'Red Label');
+      assert.equal(saved.bottledFor, 'Example importer');
+      assert.equal(saved.market, 'Germany');
+      assert.equal(saved.bottles[0].bottleNumber, '0042/A');
       await page.locator('[data-act="edit-bottling"]').click();
       for (const [key, value] of Object.entries(values)) assert.equal(await form.locator(`[name="${key}"]`).inputValue(), value);
       await form.locator('[name="coloured"]').selectOption('');
+      await form.locator('[name="coreRange"]').selectOption('false');
+      await form.locator('[name="market"]').fill('Japan');
       await form.locator('button[type="submit"]').click();
       await form.waitFor({state: 'hidden'});
       const edited = (await requestJson(base, '/api/collection')).data.bottlings.find(item => item.name === name);
       assert.equal(edited.coloured, null);
       assert.equal(edited.singleCask, true);
+      assert.equal(edited.coreRange, false);
+      assert.equal(edited.market, 'Japan');
+      await page.locator('[data-act="edit-bottle"]').click();
+      const bottleForm = page.locator('#bottle-form');
+      assert.equal(await bottleForm.locator('[name="bottleNumber"]').inputValue(), '0042/A');
+      await bottleForm.locator('[name="bottleNumber"]').fill('0007');
+      await bottleForm.locator('button[type="submit"]').click();
+      await bottleForm.waitFor({state: 'hidden'});
+      const updated = (await requestJson(base, '/api/collection')).data.bottlings.find(item => item.name === name);
+      assert.equal(updated.bottles[0].bottleNumber, '0007');
     }
   });
 });
@@ -45,17 +65,17 @@ test('browser: confirmed characteristics use gold outlined system tags in the ex
       image: `data:image/png;base64,${png.toString('base64')}`,
     })).status, 201);
     assert.equal((await requestJson(base, `/api/bottlings/${bottling.id}`, 'PATCH', {
-      coloured: false, chillFiltered: false, caskStrength: true, singleCask: true, tags: ['Favorit', 'Sammlung'],
+      coloured: false, chillFiltered: false, caskStrength: true, singleCask: true, coreRange: true, tags: ['Favorit', 'Sammlung'],
     })).status, 200);
     for (const language of ['de', 'en']) {
       await open({query: `?bottling=${bottling.id}&lang=${language}`});
       const row = page.locator('.detail-bottling-facts > .tag-list:last-child');
       await row.waitFor();
       const expected = language === 'de' ?
-        ['Ohne Farbstoff', 'Nicht kühlfiltriert', 'Fassstärke', 'Einzelfassabfüllung'] :
-        ['Natural Colour', 'Non-chill-filtered', 'Cask Strength', 'Single Cask Whisky'];
+        ['Ohne Farbstoff', 'Nicht kühlfiltriert', 'Fassstärke', 'Einzelfassabfüllung', 'Standardsortiment'] :
+        ['Natural Colour', 'Non-chill-filtered', 'Cask Strength', 'Single Cask Whisky', 'Core range'];
       assert.deepEqual(await row.locator('.tag-chip .tag-name').allTextContents(), [...expected, 'Favorit', 'Sammlung']);
-      assert.equal(await row.locator('.tag-chip-system').count(), 4);
+      assert.equal(await row.locator('.tag-chip-system').count(), 5);
       assert.equal(await page.locator('.hero-photo .tag-chip, .detail-bottling-section > .tag-list').count(), 0);
       for (const width of [320, 390, 768, 1440]) {
         await page.setViewportSize({width, height: 900});
@@ -103,7 +123,7 @@ test('browser: confirmed characteristics use gold outlined system tags in the ex
           });
           assert.ok(geometry.fits, JSON.stringify({language, width, theme, geometry}));
           if (width === 1440) assert.ok(geometry.sameHeight, 'desktop panels retain equal heights');
-          assert.equal(geometry.icons.length, 4);
+          assert.equal(geometry.icons.length, 5);
           assert.deepEqual(geometry.icons.filter(icon => icon.inset < 1.5), [],
               'all stroked paths must have a safe inset from the SVG viewport');
           for (const icon of geometry.icons) {
@@ -135,10 +155,10 @@ test('browser: confirmed characteristics use gold outlined system tags in the ex
     await open({query: `?bottling=${bottling.id}`});
     const row = page.locator('.detail-bottling-facts > .tag-list:last-child');
     await row.waitFor();
-    assert.equal(await row.locator('.tag-chip-system').count(), 4);
+    assert.equal(await row.locator('.tag-chip-system').count(), 5);
     assert.equal(await row.locator('.tag-chip:not(.tag-chip-system)').count(), 0);
     assert.equal((await requestJson(base, `/api/bottlings/${bottling.id}`, 'PATCH', {
-      coloured: null, chillFiltered: null, caskStrength: null, singleCask: null,
+      coloured: null, chillFiltered: null, caskStrength: null, singleCask: null, coreRange: null,
     })).status, 200);
     await open({query: `?bottling=${bottling.id}`});
     await page.locator('.detail-bottling-facts').waitFor();
@@ -149,9 +169,9 @@ test('browser: confirmed characteristics use gold outlined system tags in the ex
 
 test('browser: card characteristics follow metadata with a conditional separator and inherit its colour', async () => {
   await session(async ({page, open, base}) => {
-    const confirmed = {coloured: false, chillFiltered: false, caskStrength: true, singleCask: true};
-    const opposite = {coloured: true, chillFiltered: true, caskStrength: false, singleCask: false};
-    const unknown = {coloured: null, chillFiltered: null, caskStrength: null, singleCask: null};
+    const confirmed = {coloured: false, chillFiltered: false, caskStrength: true, singleCask: true, coreRange: true};
+    const opposite = {coloured: true, chillFiltered: true, caskStrength: false, singleCask: false, coreRange: false};
+    const unknown = {coloured: null, chillFiltered: null, caskStrength: null, singleCask: null, coreRange: null};
     const cases = [
       {name: 'A all', fields: confirmed, keys: Object.keys(confirmed), abv: 50, ageYears: 5},
       {name: 'B one', fields: {...unknown, singleCask: true}, keys: ['singleCask'], abv: 46},
@@ -193,8 +213,8 @@ test('browser: card characteristics follow metadata with a conditional separator
       const all = page.locator(`.whisky-card[data-id="${cases[0].id}"] .card-facts`);
       assert.match(await all.textContent(), /50 % Vol\.\s*·\s*$/);
       assert.deepEqual(await all.locator('[data-bottling-characteristic]').evaluateAll(nodes => nodes.map(node => node.getAttribute('title'))), language === 'de' ?
-        ['Ohne Farbstoff', 'Nicht kühlfiltriert', 'Fassstärke', 'Einzelfassabfüllung'] :
-        ['Natural Colour', 'Non-chill-filtered', 'Cask Strength', 'Single Cask Whisky']);
+        ['Ohne Farbstoff', 'Nicht kühlfiltriert', 'Fassstärke', 'Einzelfassabfüllung', 'Standardsortiment'] :
+        ['Natural Colour', 'Non-chill-filtered', 'Cask Strength', 'Single Cask Whisky', 'Core range']);
       for (const width of [320, 390, 768, 1440]) {
         await page.setViewportSize({width, height: 900});
         for (const theme of ['light', 'dark']) {
@@ -212,7 +232,7 @@ test('browser: card characteristics follow metadata with a conditional separator
             };
           });
           assert.ok(geometry.fits && geometry.inheritsColor && geometry.unframed, JSON.stringify({language, width, theme, geometry}));
-          assert.deepEqual(geometry.sizes, Array(4).fill([14, 14]));
+          assert.deepEqual(geometry.sizes, Array(5).fill([14, 14]));
         }
       }
     }
@@ -222,9 +242,9 @@ test('browser: card characteristics follow metadata with a conditional separator
 
 test('browser: characteristic column aligns confirmed icons and results controls use the 44px token', async () => {
   await session(async ({page, open, base}) => {
-    const keys = ['coloured', 'chillFiltered', 'caskStrength', 'singleCask'];
+    const keys = ['coloured', 'chillFiltered', 'caskStrength', 'singleCask', 'coreRange'];
     const cases = [
-      {name: 'A all', fields: {coloured: false, chillFiltered: false, caskStrength: true, singleCask: true}, present: keys},
+      {name: 'A all', fields: {coloured: false, chillFiltered: false, caskStrength: true, singleCask: true, coreRange: true}, present: keys},
       {name: 'B sparse', fields: {coloured: true, chillFiltered: false, caskStrength: null, singleCask: true}, present: ['chillFiltered', 'singleCask']},
       {name: 'C opposite', fields: {coloured: true, chillFiltered: true, caskStrength: false, singleCask: false}, present: []},
       {name: 'D missing', fields: {}, present: []},
@@ -252,7 +272,7 @@ test('browser: characteristic column aligns confirmed icons and results controls
       await header.waitFor();
       for (const entry of cases) {
         const slots = page.locator(`tbody tr[data-id="${entry.id}"] .table-characteristic-slot`);
-        assert.equal(await slots.count(), 4);
+        assert.equal(await slots.count(), 5);
         assert.deepEqual(await slots.evaluateAll(nodes => nodes.map(node => node.querySelector('[data-bottling-characteristic]')?.dataset.bottlingCharacteristic || null)), keys.map(key => entry.present.includes(key) ? key : null));
         for (const icon of await slots.locator('[data-bottling-characteristic]').all()) {
           assert.ok(await icon.getAttribute('aria-label'));
@@ -317,6 +337,6 @@ test('browser: characteristic column aligns confirmed icons and results controls
     assert.equal(await header.textContent(), 'Characteristics');
     const all = page.locator(`tbody tr[data-id="${cases[0].id}"] .table-characteristics`);
     assert.deepEqual(await all.locator('[data-bottling-characteristic]').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label'))),
-      ['Natural Colour', 'Non-chill-filtered', 'Cask Strength', 'Single Cask Whisky']);
+      ['Natural Colour', 'Non-chill-filtered', 'Cask Strength', 'Single Cask Whisky', 'Core range']);
   });
 });

@@ -1,6 +1,6 @@
 # Analysen und Statistiken
 
-Route: `/?view=analysis`; Überblick und sieben Themenbereiche. Mobil: Abschnittsauswahl statt Seitennavigation. Datenbasis: Collection (Schema 10), für Versicherungsdokumentation zusätzlich Lager.
+Route: `/?view=analysis`; Überblick und sieben Themenbereiche. Mobil: Abschnittsauswahl statt Seitennavigation. Datenbasis: Collection (Schema 11), für Versicherungsdokumentation zusätzlich Lager.
 
 | Abschnitt (`section`) | Inhalt |
 |---|---|

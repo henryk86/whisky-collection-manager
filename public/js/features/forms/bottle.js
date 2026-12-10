@@ -62,6 +62,7 @@ export function createBottleForm({state, selectors}) {
       id: bottle.id || '',
       bottlingId: bottlingId,
       context: context,
+      bottleNumberField: textInput(t('forms.bottle.bottleNumber'), 'bottleNumber', bottle.bottleNumber, {maxlength: 180}),
       inventoryNumberField: textInput(
         t("forms.bottle.inventoryNumber"),
         'inventoryNumber',

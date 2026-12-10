@@ -11,6 +11,9 @@ import {normalizeBottlingReferences} from '../../shared/bottling-references.js';
 const fields = [
   'name',
   'subtitle',
+  'label',
+  'bottledFor',
+  'market',
   'distilleryIds',
   'distilleryId',
   'whiskyType',
@@ -39,6 +42,7 @@ const fields = [
 ];
 const bottleFields = [
   'inventoryNumber',
+  'bottleNumber',
   'volumeType',
   'volumeMl',
   'status',
@@ -109,6 +113,13 @@ export function normalizeBottling(input, old = {}, collection) {
   const referenceFields = ['whiskybaseId', 'whiskybaseUrl'];
   if (referenceFields.some(key => Object.hasOwn(input, key) && (input[key] ?? '') !== (old[key] ?? ''))) {
     validateBottlingReferences(value);
+  }
+  for (const key of ['label', 'bottledFor', 'market']) {
+    if (!Object.hasOwn(value, key)) continue;
+    if (value[key] != null && (typeof value[key] !== 'string' || value[key].length > 180)) {
+      throw fail('Ungültige Abfüllungsangabe', 400, 'api.errors.invalidReleaseText');
+    }
+    value[key] = value[key]?.trim() || null;
   }
   if (Object.hasOwn(value, 'subtitle')) {
     if (value.subtitle != null && (typeof value.subtitle !== 'string' || value.subtitle.length > 180)) {
@@ -234,6 +245,12 @@ export function normalizeBottle(input, old = {}, collection) {
       throw fail('Ungültige Flaschengröße (ml)', 400, "api.errors.invalidBottleSizeMl");
     }
     val.volumeMl = Number(val.volumeMl);
+  }
+  if (Object.hasOwn(val, 'bottleNumber')) {
+    if (val.bottleNumber != null && (typeof val.bottleNumber !== 'string' || val.bottleNumber.length > 180)) {
+      throw fail('Ungültige Flaschennummer', 400, 'api.errors.invalidBottleNumber');
+    }
+    val.bottleNumber = val.bottleNumber?.trim() || null;
   }
   val.inventoryNumber = String(val.inventoryNumber ?? '').trim();
   delete val.labelType;

@@ -62,6 +62,9 @@ export function createBottlingForm({state, selectors}) {
       subtitleField: textInput(t('forms.bottling.subtitle'), 'subtitle', bottling.subtitle, {
         full: true, maxlength: 180, placeholder: t('forms.bottling.exampleSubtitle'),
       }),
+      labelField: textInput(t('forms.bottling.label'), 'label', bottling.label, {full: true, maxlength: 180}),
+      bottledForField: textInput(t('forms.bottling.bottledFor'), 'bottledFor', bottling.bottledFor, {maxlength: 180}),
+      marketField: textInput(t('forms.bottling.market'), 'market', bottling.market, {maxlength: 180}),
       whiskyTypeField: selectInput(
         t("forms.bottling.whiskyCategory"),
         'whiskyType',
@@ -154,6 +157,7 @@ export function createBottlingForm({state, selectors}) {
           label: t("forms.bottle.suggestInventoryNumber"),
           action: 'suggest-first',
         }),
+        firstBottleNumberField: textInput(t('forms.bottle.bottleNumber'), 'firstBottleNumber', '', {maxlength: 180}),
         firstVolumeTypeField: selectInput(
           t("forms.bottle.initialType"),
           'firstVolumeType',

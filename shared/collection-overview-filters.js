@@ -4,6 +4,9 @@ export const CASK_GROUPS = Object.freeze(['bourbon', 'sherry', 'port', 'madeira'
 /** Filter descriptors shared with persisted view validation. */
 export const OVERVIEW_FILTERS = Object.freeze({
   distilleries: {panel: 'general', kind: 'choice', label: 'home.filters.filterDistillery'},
+  label: {panel: 'general', kind: 'choice', label: 'forms.bottling.label'},
+  bottledFor: {panel: 'general', kind: 'choice', label: 'forms.bottling.bottledFor'},
+  market: {panel: 'general', kind: 'choice', label: 'forms.bottling.market'},
   bottler: {panel: 'general', kind: 'choice', label: 'forms.bottling.bottler'},
   whiskyType: {panel: 'general', kind: 'choice', label: 'forms.bottling.whiskyCategory'},
   country: {panel: 'general', kind: 'choice', label: 'home.extended.country'},

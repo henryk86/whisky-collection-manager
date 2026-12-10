@@ -2,6 +2,7 @@ import {classifyCask} from './flight-casks.js';
 import {bottlingOrigins, bottlingDistilleryIds} from './distillery-origin.js';
 import {whiskyTypeLabels} from './labels.js';
 import {storagePath} from './warehouse-storage-path.js';
+import {propertyValueLabel} from './bottling-properties.js';
 import {OVERVIEW_FILTERS} from '../../../shared/collection-overview-filters.js';
 
 export const EXTRA_BOTTLING_COLUMNS = Object.freeze([
@@ -11,6 +12,10 @@ export const EXTRA_BOTTLING_COLUMNS = Object.freeze([
   {id: 'region', label: 'home.extended.region'},
   {id: 'distillationYear', label: 'forms.bottling.distillationYear'},
   {id: 'bottlingYear', label: 'forms.bottling.bottlingYear'},
+  {id: 'label', label: 'forms.bottling.label'},
+  {id: 'bottledFor', label: 'forms.bottling.bottledFor'},
+  {id: 'market', label: 'forms.bottling.market'},
+  {id: 'coreRange', label: 'bottling.properties.coreRange.label'},
   {id: 'bottler', label: 'forms.bottling.bottler'},
   {id: 'caskNumber', label: 'forms.bottling.caskNumber'},
   {id: 'limitedEditionCount', label: 'home.extended.editionCount'},
@@ -18,6 +23,7 @@ export const EXTRA_BOTTLING_COLUMNS = Object.freeze([
 ]);
 export const EXTRA_BOTTLE_COLUMNS = Object.freeze([
   {id: 'year', label: 'home.filters.year'},
+  {id: 'bottleNumber', label: 'forms.bottle.bottleNumber'},
   {id: 'storage', label: 'detail.fields.storageLocation'},
   {id: 'purchaseDate', label: 'forms.bottle.purchaseDate'},
   {id: 'merchant', label: 'forms.bottle.seller'},
@@ -53,7 +59,7 @@ export function overviewValues(key, bottling, bottle, collection, warehouse = nu
     case 'storage': return warehouse && bottle ? [warehouse.assignments?.[bottle.id] || '__unassigned__'] : [];
     case 'currency': return bottle ? [String(bottle.currency || 'EUR').toUpperCase()] : [];
   }
-  const value = ['volumeMl', 'merchant', 'purchaseDate', 'purchasePrice', 'currency', 'openedAt', 'emptiedAt'].includes(key) ? bottle?.[key] : bottling[({age: 'ageYears', year: 'releaseYear'})[key] || key];
+  const value = ['bottleNumber', 'volumeMl', 'merchant', 'purchaseDate', 'purchasePrice', 'currency', 'openedAt', 'emptiedAt'].includes(key) ? bottle?.[key] : bottling[({age: 'ageYears', year: 'releaseYear'})[key] || key];
   return value == null || String(value).trim() === '' ? [] : [String(value).trim()];
 }
 
@@ -70,6 +76,7 @@ export function overviewValueLabel(key, value, collection, warehouse = null) {
   if (key === 'storage') return storagePath(warehouse || {}, value)?.label || value;
   if (key === 'whiskyType') return whiskyTypeLabels[value] || value;
   if (key === 'volumeMl') return `${value} ml`;
+  if (key === 'coreRange') return propertyValueLabel(key, value === 'true' ? true : value === 'false' ? false : null);
   return value;
 }
 

@@ -33,7 +33,7 @@ export function propertyOptions(key) {
 /**
  * Returns only explicitly confirmed characteristics in display order.
  * Unknown values and the opposite states must not produce icons or system tags.
- * @param {Pick<import('../../../shared/types.js').Bottling, 'coloured'|'chillFiltered'|'caskStrength'|'singleCask'>} bottling Release attributes.
+ * @param {Pick<import('../../../shared/types.js').Bottling, 'coloured'|'chillFiltered'|'caskStrength'|'singleCask'|'coreRange'>} bottling Release attributes.
  * @return {Array<{key: string, label: string}>} Confirmed properties with localized labels.
  */
 export function confirmedCharacteristics(bottling) {
@@ -42,6 +42,7 @@ export function confirmedCharacteristics(bottling) {
     {key: 'chillFiltered', value: false},
     {key: 'caskStrength', value: true},
     {key: 'singleCask', value: true},
+    {key: 'coreRange', value: true},
   ].filter(({key, value}) => bottling[key] === value)
       .map(({key, value}) => ({key, label: propertyValueLabel(key, value)}));
 }

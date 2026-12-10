@@ -10,7 +10,7 @@ import {COLLECTION_FILES, CollectionCommitError, writeCollectionFiles, recoverCo
 import {normalizeStandaloneTasting} from '../../shared/standalone-tastings.js';
 
 const seeds = [1, 0x1234, 0xdecafbad, 0x7fffffff];
-const base = () => ({schemaVersion: 10, nextInventoryNumber: 1, reservedInventoryNumbers: [], distilleries: [], bottlings: [], settings: {establishedYear: null}, externalTastings: [], tastingFlights: []});
+const base = () => ({schemaVersion: 11, nextInventoryNumber: 1, reservedInventoryNumbers: [], distilleries: [], bottlings: [], settings: {establishedYear: null}, externalTastings: [], tastingFlights: []});
 
 for (const seed of seeds) test(`generated resource deltas and validators round-trip (seed ${seed})`, () => {
   const random = seeded(seed);

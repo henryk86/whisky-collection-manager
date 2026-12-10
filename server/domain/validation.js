@@ -95,7 +95,7 @@ export function validPhotoMaxSide(value) {
  */
 export function validate(collection) {
   assert(
-    isObject(collection) && collection.schemaVersion === 10,
+    isObject(collection) && collection.schemaVersion === 11,
     'Ungültige oder nicht unterstützte JSON-Schemaversion',
     400,
     "api.errors.invalidOrUnsupportedJSONSchemaVersion"
@@ -235,6 +235,9 @@ export function validate(collection) {
       "api.errors.invalidWhiskyCategory"
     );
     assert(bottling.subtitle == null || (typeof bottling.subtitle === 'string' && bottling.subtitle.length <= 180), 'Ungültige Zusatzbezeichnung', 400, 'api.errors.invalidSubtitle');
+    for (const key of ['label', 'bottledFor', 'market']) {
+      assert(bottling[key] == null || (typeof bottling[key] === 'string' && bottling[key].length <= 180), 'Ungültige Abfüllungsangabe', 400, 'api.errors.invalidReleaseText');
+    }
     assert(optionalString(bottling.brand), 'Ungültige Marke', 400, "api.errors.invalidBrand");
     assert(
       !Object.hasOwn(bottling, 'volumeType'),
@@ -492,6 +495,7 @@ export function validate(collection) {
       400,
       "api.errors.invalidInventoryNumber"
     );
+    assert(bottle.bottleNumber == null || (typeof bottle.bottleNumber === 'string' && bottle.bottleNumber.length <= 180), 'Ungültige Flaschennummer', 400, 'api.errors.invalidBottleNumber');
     if (bottle.emptiedAt != null && bottle.emptiedAt !== '') {
       assert(validDay(bottle.emptiedAt), 'Ungültiges Leerdatum', 400, 'api.errors.invalidBottleEmptyDate');
       // A same-day opening/emptying is valid (0 days). An impossible order is

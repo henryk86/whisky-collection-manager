@@ -8,6 +8,9 @@ import {normalizeBottlingReferences} from '../../domain/bottling-references.js';
 const IMPORT_FIELDS = Object.freeze([
   'name',
   'subtitle',
+  'label',
+  'bottledFor',
+  'market',
   'whiskyType',
   'brand',
   'bottler',
@@ -50,6 +53,10 @@ export function normalizeImportPayload(data) {
   const referenceId = data.referenceId?.trim() || null;
   for (const key of BOTTLING_PROPERTIES) {
     if (!validBottlingProperty(data.fields[key])) throw Error(t('api.errors.invalidBottlingProperty'));
+  }
+  for (const key of ['label', 'bottledFor', 'market']) {
+    const value = data.fields[key];
+    if (value != null && (typeof value !== 'string' || value.length > 180)) throw Error(t('api.errors.invalidReleaseText'));
   }
   const allowed = new Set(IMPORT_FIELDS);
   const fields = Object.fromEntries(Object.entries(normalizeBottlingReferences(data.fields)).filter(([key, value]) =>

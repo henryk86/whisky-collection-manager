@@ -60,7 +60,7 @@ test(
       });
       assert.equal(sibling.status, 201);
       const current = (await requestJson(ctx.base, '/api/collection')).data;
-      assert.equal(current.schemaVersion, 10);
+      assert.equal(current.schemaVersion, 11);
       assert.equal(current.bottlings[0].bottles[0].files.length, 2);
       assert.deepEqual(current.bottlings[0].bottles[1].files, []);
       assert.ok(!Object.hasOwn(current.bottlings[0], 'files'));
@@ -177,7 +177,7 @@ test(
       const result = await requestJson(ctx.base, '/api/test-fixtures/collection', 'POST', old);
       assert.equal(result.status, 200);
       const after = (await requestJson(ctx.base, '/api/collection')).data;
-      assert.equal(after.schemaVersion, 10);
+      assert.equal(after.schemaVersion, 11);
       assert.equal(after.bottlings[0].id, created.data.bottling.id);
       assert.equal(after.bottlings[0].bottles[0].id, created.data.bottle.id);
       assert.equal(after.bottlings[0].bottles[0].inventoryNumber, '009009');
@@ -205,7 +205,7 @@ test('schema 6 startup and fixture migration preserve original attachments and e
     files[0].purchaseEvidence = true;
     files[1].purchaseEvidence = false;
     assert.equal(files[2].purchaseEvidence, undefined);
-    const expected = {...legacy, schemaVersion: 10};
+    const expected = {...legacy, schemaVersion: 11};
     const stored = path.join(ctx.dir, 'data/collection.json');
     const warehouse = path.join(ctx.dir, 'data/warehouse.json');
     const warehouseBytes = fs.readFileSync(warehouse);
@@ -220,12 +220,12 @@ test('schema 6 startup and fixture migration preserve original attachments and e
     const {loadCollectionFiles} = await import('../../server/storage/collection-files.js');
     assert.deepEqual(loadCollectionFiles(path.dirname(stored)).collection, expected);
     const backupDir = path.join(ctx.dir, 'backups');
-    const backups = fs.readdirSync(backupDir).filter(name => name.startsWith('pre-schema10-'));
+    const backups = fs.readdirSync(backupDir).filter(name => name.startsWith('pre-schema11-'));
     assert.equal(backups.length, 1);
     assert.deepEqual(fs.readFileSync(path.join(backupDir, backups[0])), bytes);
     const second = spawnSync(process.execPath, args, options);
     assert.equal(second.status, 0, second.stderr);
-    assert.deepEqual(fs.readdirSync(backupDir).filter(name => name.startsWith('pre-schema10-')), backups);
+    assert.deepEqual(fs.readdirSync(backupDir).filter(name => name.startsWith('pre-schema11-')), backups);
     assert.equal((await requestJson(ctx.base, '/api/test-fixtures/collection', 'POST', legacy)).status, 200);
     assert.deepEqual((await requestJson(ctx.base, '/api/test-fixtures/collection')).data, expected);
     for (const attachment of attachments) assert.deepEqual(fs.readFileSync(path.join(ctx.dir, attachment.path)), pdf);
@@ -233,7 +233,7 @@ test('schema 6 startup and fixture migration preserve original attachments and e
     const invalid = structuredClone(legacy);
     invalid.bottlings[0].bottles[0].files[0].purchaseEvidence = 'true';
     assert.equal((await requestJson(ctx.base, '/api/test-fixtures/collection', 'POST', invalid)).status, 400);
-    assert.equal((await requestJson(ctx.base, '/api/test-fixtures/collection', 'POST', {...expected, schemaVersion: 11})).status, 400);
+    assert.equal((await requestJson(ctx.base, '/api/test-fixtures/collection', 'POST', {...expected, schemaVersion: 12})).status, 400);
     assert.deepEqual((await requestJson(ctx.base, '/api/test-fixtures/collection')).data, expected);
   } finally {await ctx.stop();}
 });

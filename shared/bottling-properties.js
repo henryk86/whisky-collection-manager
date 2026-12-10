@@ -1,5 +1,5 @@
 /** Independent release-level attributes; missing values are equivalent to null. */
-export const BOTTLING_PROPERTIES = Object.freeze(['coloured', 'chillFiltered', 'caskStrength', 'singleCask']);
+export const BOTTLING_PROPERTIES = Object.freeze(['coloured', 'chillFiltered', 'caskStrength', 'singleCask', 'coreRange']);
 
 /**
  * Accepts only actual boolean values, null or a missing optional field.

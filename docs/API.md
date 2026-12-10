@@ -1,6 +1,6 @@
 # Lokale HTTP-API
 
-Basisadresse: `https://<SERVER-IP>:3543`; Collection `schemaVersion: 10`. Betrieb nur im privaten LAN/VPN. Bei Loginpflicht erfordern Sammlung, Bilder und Downloads eine gültige Sitzung; administrative Backups zusätzlich App-Administratorrolle und Backup-Administrator-Schlüssel. [Anmeldung](ANMELDUNG.md).
+Basisadresse: `https://<SERVER-IP>:3543`; Collection `schemaVersion: 11`. Betrieb nur im privaten LAN/VPN. Bei Loginpflicht erfordern Sammlung, Bilder und Downloads eine gültige Sitzung; administrative Backups zusätzlich App-Administratorrolle und Backup-Administrator-Schlüssel. [Anmeldung](ANMELDUNG.md).
 
 - JSON-POST/PATCH: `Content-Type: application/json`, JSON-Objekt, maximal 26 MiB; ungültiges JSON/Nicht-Objekt: 400.
 - Bekannte Fehler: `{ "error": "Invalid path.", "errorCode": "api.errors.invalidPath" }`, optional `errorParams` (z. B. `{ "field": "abv" }`). Sicherer englischer Fallback, Übersetzung über `public/locales/de.json` / `en.json`.
@@ -93,7 +93,7 @@ Einzelne und gemeinsame Lagerzuordnungen akzeptieren `expectedAssignments` als O
 
 | Methode | Pfad | Ergebnis |
 | --- | --- | --- |
-| GET | `/api/collection` | Vollständige Sammlung, Schema 10, einschließlich optionaler `settings.establishedYear`; `ETag`, `If-None-Match` → HTTP 304 |
+| GET | `/api/collection` | Vollständige Sammlung, Schema 11, einschließlich optionaler `settings.establishedYear`; `ETag`, `If-None-Match` → HTTP 304 |
 | GET | `/api/collection/settings` | Einstellungen, Destilleriekatalog und aggregierte Tag-Verwendung (`tags` mit `name`, `bottlings`, `bottles`); keine einzelnen Abfüllungen oder Flaschen |
 | GET | `/api/collection/map` | Destilleriekatalog und Abfüllungsprojektion mit Namen, Herkunft, Alter, Jahrgängen, Alkoholgehalt und `bottleCount`; keine physischen Flaschendatensätze |
 | GET | `/api/bottles/lookup?number=000001` | Exakte Inventarnummer einschließlich führender Nullen; `{match: {bottlingId, bottleId}}` oder `{match: null}` |
@@ -144,7 +144,7 @@ Abfüllungen und physische Flaschen unterstützen optional `tags: ["Rarität", "
 `PATCH /api/tags` mit `{ "oldName": "Geschenk", "newName": "Geschenkidee" }` benennt alle Zuordnungen und gespeicherten Filter gemeinsam um; ein vorhandener Zielname führt die Tags zusammen. `newName: null` entfernt die Zuordnungen und den Namen aus gespeicherten Filtern. Die Änderung erfolgt in einer Collection-Transaktion und unterstützt Resource-Deltas.
 
 Eine Abfüllung kann 0–n unabhängige Verkostungen in `bottlings[].tastings[]`
-führen (`schemaVersion: 10`). Dieses Array ist Pflicht; historische
+führen (`schemaVersion: 11`). Dieses Array ist Pflicht; historische
 Verkostungsformate werden weder angenommen noch migriert.
 
 | Methode | Endpunkt | Funktion |
@@ -191,7 +191,7 @@ Verkostungsübersicht: `/?view=tastings`, nach Datum sortiert. Neue Verkostung e
 
 Die zweite Variante erzeugt **keine externe Abfüllung** und erlaubt keine
 Mehrfachverkostungen zu einem externen Whisky. Alle Informationen stehen in
-**einem** `externalTastings[]`-Eintrag (weiterhin `schemaVersion: 10`):
+**einem** `externalTastings[]`-Eintrag (weiterhin `schemaVersion: 11`):
 Tasting-Felder (Datum, Titel, Farbe, Profil, Nase, Geschmack, Abgang, Bewertung),
 `id`, `createdAt`, `updatedAt` und ein eingebettetes `bottling`-Objekt mit
 `name` (Pflicht), optional `subtitle`, `distillery`, `bottler`, `ageYears`, `abv`,
@@ -231,7 +231,7 @@ Bei komprimierten Antworten beschreibt `Content-Encoding` die Kodierung; eine un
 
 Tasting-Flights sind optionale, nur für die Verkostungsorganisation verwendete
 Gruppen in `tastingFlights.json`. Sie verändern weder Sammlungsbestand noch
-Bewertungszusammenfassungen. Die Flight-Datei nutzt Schema 1; die zusammengesetzte API-Sammlung nutzt Schema 10.
+Bewertungszusammenfassungen. Die Flight-Datei nutzt Schema 1; die zusammengesetzte API-Sammlung nutzt Schema 11.
 
 | Methode | Endpunkt | Wirkung |
 | --- | --- | --- |
@@ -379,7 +379,7 @@ Nur Dateien, die genau dieser physischen Flasche zugeordnet sind, können über 
 
 ## Kompatibilität
 
-Inventarnummern sind Strings, nicht Zahlen. Veraltetes `labelCode` wird bei neuen API-Anfragen abgewiesen. `labelType` gehört nicht zu den beschreibbaren Feldern. Alte Sammlungen werden beim Import/Start einschließlich Schema 3 durch den Migrationspfad auf Schema 10 angehoben; neue Daten verwenden ausschließlich `inventoryNumber`.
+Inventarnummern sind Strings, nicht Zahlen. Veraltetes `labelCode` wird bei neuen API-Anfragen abgewiesen. `labelType` gehört nicht zu den beschreibbaren Feldern. Alte Sammlungen werden beim Import/Start einschließlich Schema 3 durch den Migrationspfad auf Schema 11 angehoben; neue Daten verwenden ausschließlich `inventoryNumber`.
 
 ## Kartenseite und Destilleriestandorte
 
@@ -445,11 +445,11 @@ Alle drei Endpunkte sind normale schreibende JSON-/Origin-geschützte APIs. Die 
 Der historische Upgrade-Schritt von Schema 5 auf Schema 6 ergänzt das Feld `ratingComment`.
 Dabei bleiben alle Verkostungen, externen Verkostungen, Flights und bereits gespeicherten `ratingComment`-Felder erhalten.
 Das optionale Textfeld `ratingComment` darf bei eigenen und externen Verkostungen bis zu 10.000 Zeichen enthalten.
-Beim direkten Upgrade auf das aktuelle Schema 10 wird dieser Schritt verlustfrei mit den folgenden Upgrades kombiniert.
+Beim direkten Upgrade auf das aktuelle Schema 11 wird dieser Schritt verlustfrei mit den folgenden Upgrades kombiniert.
 
 ### Schema-Upgrade 6 → 7
 
-Schema 7 ergänzt das optionale boolesche Feld `bottles[].files[].purchaseEvidence`. Beim Start sowie bei der ZIP-Wiederherstellung wird Schema 6 verlustfrei angehoben. Nicht gekennzeichnete Anhänge bleiben unklassifiziert; bereits vorhandene explizite Kennzeichnungen bleiben erhalten. Fotos, Originaldokumente, Prüfsummen, Verkostungen und Lagerzuordnungen werden nicht verändert. Vor einer automatischen Migration beim Start wird die Originaldatei unter `backups/pre-schema10-…json` gesichert; unbekannte neuere Schemata werden abgewiesen.
+Schema 7 ergänzt das optionale boolesche Feld `bottles[].files[].purchaseEvidence`. Beim Start sowie bei der ZIP-Wiederherstellung wird Schema 6 verlustfrei angehoben. Nicht gekennzeichnete Anhänge bleiben unklassifiziert; bereits vorhandene explizite Kennzeichnungen bleiben erhalten. Fotos, Originaldokumente, Prüfsummen, Verkostungen und Lagerzuordnungen werden nicht verändert. Vor einer automatischen Migration beim Start wird die Originaldatei unter `backups/pre-schema11-…json` gesichert; unbekannte neuere Schemata werden abgewiesen.
 
 ### Schema-Upgrade 7 → 8
 
@@ -457,13 +457,13 @@ Die physische Sammlung wird auf vier Dateien aufgeteilt: `collection.json` (Sche
 
 ### Schema-Upgrade 8 → 9
 
-`distilleries.json` (Schema 1) ergänzt die vier bisherigen Dateien; die Destillerien einschließlich IDs und individuellen Metadaten werden verlustfrei übernommen. Die Sammlungs-API liefert eine vollständige Sammlung. Schema-8-ZIPs mit vier Dateien können migriert werden. Vor einer automatischen Migration der vier Schema-8-Dateien wird eine vollständige logische Schema-8-Sammlung als JSON unter `backups/pre-schema10-…json` gesichert. Unterbrochene Schema-8-Journale werden vor dem Upgrade wiederholt.
+`distilleries.json` (Schema 1) ergänzt die vier bisherigen Dateien; die Destillerien einschließlich IDs und individuellen Metadaten werden verlustfrei übernommen. Die Sammlungs-API liefert eine vollständige Sammlung. Schema-8-ZIPs mit vier Dateien können migriert werden. Vor einer automatischen Migration der vier Schema-8-Dateien wird eine vollständige logische Schema-8-Sammlung als JSON unter `backups/pre-schema11-…json` gesichert. Unterbrochene Schema-8-Journale werden vor dem Upgrade wiederholt.
 
 Bei dateiübergreifenden Änderungen bestätigt ein erfolgreicher HTTP-Status den dauerhaft geschriebenen Datenbestand, auch wenn das Entfernen des Journals noch aussteht. Weitere Zugriffe prüfen die Recovery. HTTP 503 mit `api.errors.collectionCommitPending` bezeichnet eine dauerhaft vorgemerkte Änderung mit ausstehender Veröffentlichung; `api.errors.collectionCommitUnconfirmed` bezeichnet eine sichtbare Änderung, deren Dauerhaftigkeit nicht bestätigt werden konnte. In beiden Fällen die Änderung nicht blind wiederholen. Wenn eine frühere Änderung den nächsten Zugriff blockiert, meldet HTTP 503 `api.errors.collectionRecoveryRequired`; die neue Anfrage hat dann keine Änderung durchgeführt.
 
 ### Schema-Upgrade 9 → 10
 
-Das optionale Feld `subtitle` (maximal 180 Zeichen) ergänzt Abfüllungen und `externalTastings[].bottling`. Die Felder `name` und `brand` bleiben unverändert. API-Antworten und State-Deltas liefern für eigene und externe Abfüllungen das schreibgeschützte Metadatum `fullName` (`name` mit optionaler Zusatzbezeichnung, getrennt durch ` · `). Die UI verwendet dieses Feld direkt; es wird nicht in JSON-Dateien oder Backups gespeichert. `POST` und `PATCH` akzeptieren die Zusatzbezeichnung als Text; ein leerer String löscht sie, bei Abfüllungen auch `null`. Nicht übermittelte Felder bleiben beim Bearbeiten erhalten. Die physische Sammlung nutzt Schema 10 und `externalTastings.json` Schema 2. Alle anderen Teildateien behalten Schema 1. Ältere Datenstände und ZIP-Backups werden migriert; alte Journale werden im ursprünglichen Format wiederhergestellt, bevor das Upgrade beginnt. Beim Start wird der vollständige alte Bestand unter `backups/pre-schema10-…json` gesichert. Die Suche berücksichtigt die Zusatzbezeichnung, CSV exportiert sie separat, der Versicherungsreport enthält sie im Flaschennamen.
+Das optionale Feld `subtitle` (maximal 180 Zeichen) ergänzt Abfüllungen und `externalTastings[].bottling`. Die Felder `name` und `brand` bleiben unverändert. API-Antworten und State-Deltas liefern für eigene und externe Abfüllungen das schreibgeschützte Metadatum `fullName` (`name` mit optionaler Zusatzbezeichnung, getrennt durch ` · `). Die UI verwendet dieses Feld direkt; es wird nicht in JSON-Dateien oder Backups gespeichert. `POST` und `PATCH` akzeptieren die Zusatzbezeichnung als Text; ein leerer String löscht sie, bei Abfüllungen auch `null`. Nicht übermittelte Felder bleiben beim Bearbeiten erhalten. Dieser Schritt führte Collection-Schema 10 und `externalTastings.json` Schema 2 ein. Im aktuellen Collection-Schema 11 bleibt das Sidecar-Schema 2 erhalten. Alle anderen Teildateien behalten Schema 1. Ältere Datenstände und ZIP-Backups werden migriert; alte Journale werden im ursprünglichen Format wiederhergestellt, bevor das Upgrade beginnt. Beim Start wird der vollständige alte Bestand unter `backups/pre-schema11-…json` gesichert. Die Suche berücksichtigt die Zusatzbezeichnung, CSV exportiert sie separat, der Versicherungsreport enthält sie im Flaschennamen.
 
 ### Anbieterunabhängiger externer Import
 
@@ -471,4 +471,8 @@ Der URL-Fragment-Import `#wcm-import=` akzeptiert URL-kodiertes JSON mit `versio
 
 Über `/api/import-image/stage` übertragene Bilder werden erst nach ausdrücklicher Zuordnung gespeichert und als Referenzfoto gekennzeichnet. Die optionale Quellenangabe `source: "whiskybase"` beim Staging bleibt erhalten (WB-Kennzeichnung); fehlende oder andere Quellen werden als `source: "external"` gespeichert (REF-Kennzeichnung). Eine Whiskybase-URL an der Abfüllung allein belegt nicht die Herkunft des Bildes. Beide Quellen zählen nicht als eigenes Versicherungsfoto. Backups mit neuen externen Referenzbildern benötigen einen Stand, der diese Quellenkennzeichnung unterstützt.
 
-Abfüllungen unterstützen vier unabhängige optionale Eigenschaften: Farbstoff, Kühlfiltrierung, Fassstärke und Einzelfassabfüllung. Die generische Importvorschau und die Sammlungsfilter unterstützen alle vier. Im JSON-Schema 10 stehen `coloured`, `chillFiltered`, `caskStrength` und `singleCask` jeweils für `true` (zutreffend), `false` (nicht zutreffend) oder `null` bzw. fehlend (unbekannt). Fehlende Importwerte überschreiben keine bekannten Angaben. CSV exportiert diese Eigenschaften als `true`, `false` oder leere Zelle; XLSX verwendet boolesche Werte oder leere Zellen. Die interne JSON-Speicherung und ZIP-Sicherungen erhalten sie ohne Schemawechsel.
+Abfüllungen unterstützen fünf unabhängige optionale Eigenschaften: Farbstoff, Kühlfiltrierung, Fassstärke, Einzelfassabfüllung und Standardsortiment. Die generische Importvorschau und die Sammlungsfilter unterstützen alle fünf. Im JSON-Schema 11 stehen `coloured`, `chillFiltered`, `caskStrength`, `singleCask` und `coreRange` jeweils für `true` (zutreffend), `false` (nicht zutreffend) oder `null` bzw. fehlend (unbekannt). Fehlende Importwerte überschreiben keine bekannten Angaben. CSV exportiert diese Eigenschaften als `true`, `false` oder leere Zelle; XLSX verwendet boolesche Werte oder leere Zellen. Die interne JSON-Speicherung und ZIP-Sicherungen erhalten die Werte in Schema 11.
+
+### Schema-Upgrade 10 → 11: Ergänzende Abfüllungs- und Flaschenmetadaten
+
+Collection-Schema 11 ergänzt die optionalen Abfüllungsfelder `label`, `bottledFor`, `market` (Strings bis 180 Zeichen oder `null`) und `coreRange` (Boolean oder `null`). `bottles[].bottleNumber` ist eine individuelle, nicht global eindeutige Flaschennummer (String bis 180 Zeichen oder `null`), unabhängig von der Inventarnummer. Fehlende Werte bleiben beim Upgrade unbekannt. Die Sidecar-Schemas und der externe Importvertrag Version 2 bleiben unverändert. Der externe Import akzeptiert die vier Abfüllungsfelder, niemals die individuelle Flaschennummer.

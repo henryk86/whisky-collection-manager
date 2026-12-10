@@ -25,7 +25,7 @@ test('direct tags persist, preserve unrelated fields, merge globally, and surviv
     assert.equal(rename.status, 200);
     assert.deepEqual(rename.data, {name: 'Geschenk', bottlings: 1, bottles: 1});
     let collection = (await requestJson(base, '/api/collection')).data;
-    assert.equal(collection.schemaVersion, 10);
+    assert.equal(collection.schemaVersion, 11);
     assert.deepEqual(collection.bottlings[0].tags, ['Geschenk']);
     assert.deepEqual(collection.bottlings[0].bottles[0].tags, ['Geschenk']);
     assert.deepEqual(collection.settings.savedViews[0].filters.tags, ['Geschenk']);

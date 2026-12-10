@@ -36,6 +36,9 @@ const FACT_KEYS = Object.freeze({
   'Alkoholgehalt': 'forms.bottling.abv',
   'Erscheinungsjahr': 'forms.bottling.releaseYear',
   'Nennfüllmenge laut Abfüllung': 'forms.bottling.nominalVolume',
+  'Label': 'forms.bottling.label',
+  'Abgefüllt für': 'forms.bottling.bottledFor',
+  'Zielmarkt': 'forms.bottling.market',
   'Abfüller': 'forms.bottling.bottler',
   'Region': 'detail.facts.labelRegion',
   'Land': 'detail.facts.labelCountry',
@@ -207,6 +210,9 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
             label: t('forms.bottle.type'),
             value: t(entry.volumeType === 'sample' ? 'forms.bottle.sampleBottle' : 'forms.bottle.normalBottle'),
           }),
+          entry.bottleNumber ? detailField({
+            label: t('forms.bottle.bottleNumber'), value: entry.bottleNumber,
+          }) : '',
           entry.purchaseDate ? detailField({
             label: t('detail.meta.purchaseLabel'),
             value: formatDate(entry.purchaseDate),
