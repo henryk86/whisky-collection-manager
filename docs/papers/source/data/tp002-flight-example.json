@@ -368,5 +368,55 @@
         "reason": "intensity"
       }
     ]
+  },
+  "expectedAlternatives": {
+    "balanced": [
+      [
+        "wine",
+        "malt",
+        "fruit2"
+      ],
+      [
+        "other",
+        "malt",
+        "fruit2"
+      ]
+    ],
+    "similar": [
+      [
+        "other",
+        "fruit1",
+        "fruit2"
+      ],
+      [
+        "wine",
+        "fruit1",
+        "fruit2"
+      ]
+    ],
+    "contrast": [
+      [
+        "malt",
+        "fruit2",
+        "smoke2"
+      ],
+      [
+        "wine",
+        "malt",
+        "fruit2"
+      ]
+    ],
+    "discover": [
+      [
+        "untasted",
+        "wine",
+        "malt"
+      ],
+      [
+        "untasted",
+        "other",
+        "wine"
+      ]
+    ]
   }
 }

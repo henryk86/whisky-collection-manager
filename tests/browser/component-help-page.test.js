@@ -67,12 +67,14 @@ test(
     assert.equal(ids.indexOf('flights'), ids.indexOf('tastings') + 1);
     for (const catalog of [de, en]) {
       const tasting = Array.from({length: 8}, (_, i) => catalog[`help.tastings.${i + 1}`]).join(' ');
-      const flight = Array.from({length: 5}, (_, i) => catalog[`help.flights.${i + 1}`]).join(' ');
+      const flight = Array.from({length: 6}, (_, i) => catalog[`help.flights.${i + 1}`]).join(' ');
       assert.match(tasting, /100/);
       assert.match(tasting, /20/);
       assert.match(flight, /[Dd]rag|Ziehgriff/);
       assert.match(flight, /[Oo]ne flight|einem Flight/);
       assert.match(flight, /[Dd]elet|Löschen/);
+      assert.ok(flight.includes(catalog['flightPlan.suggestAgain']));
+      assert.match(catalog['help.flights.6'], /gesperrt|disabled/);
       assert.doesNotMatch(catalog['help.bottlings.6'], /directly in the second|direkt im zweiten/);
     }
     const html = helpView('tastings');
@@ -80,6 +82,7 @@ test(
     assert.ok((await domElements(html, '[data-help-topic="tastings"][aria-current="page"]')).length > 0);
     assert.ok((await domElements(helpView('flights'), '[data-help-topic="flights"][aria-current="page"]')).length > 0);
     assert.match(await domText(html), /Glencairn/);
+    assert.ok((await domText(helpView('flights'))).includes(de['help.flights.6']));
   }
 );
 

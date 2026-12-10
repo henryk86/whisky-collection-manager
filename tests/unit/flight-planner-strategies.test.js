@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {suggestFlight, suggestFlightAsync, flightCandidates, orderFlightItems, FLIGHT_FOCUSES} from '../../public/js/domain/flight-planner.js';
 
 const axes = {
@@ -178,4 +179,20 @@ test('cooperative proposal search can be cancelled before or during scoring', as
   let checks = 0;
   assert.equal(await suggestFlightAsync(base, {count: 3}, () => ++checks > 2), null);
   assert.ok(checks > 2);
+});
+
+test('TP-002 reproduces first and alternative proposals for every strategy', async () => {
+  const {collection, options, expected, expectedAlternatives} = JSON.parse(readFileSync(new URL('../../docs/papers/source/data/tp002-flight-example.json', import.meta.url), 'utf8'));
+  for (const [style, first] of Object.entries(expected)) {
+    const previousProposals = [];
+    for (const ids of [first.map(item => item.bottlingId), ...expectedAlternatives[style]]) {
+      const request = {...options, style, previousProposals};
+      const actual = suggestFlight(collection, request);
+      if (!previousProposals.length) assert.deepEqual(actual, first);
+      assert.deepEqual(await suggestFlightAsync(collection, request, () => false), actual);
+      assert.deepEqual(actual.map(item => item.bottlingId), ids);
+      assert.ok(previousProposals.every(previous => JSON.stringify([...previous].sort()) !== JSON.stringify([...ids].sort())));
+      previousProposals.push(ids);
+    }
+  }
 });

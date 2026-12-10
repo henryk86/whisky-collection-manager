@@ -1,6 +1,8 @@
 import {domElements, domText, assertDom} from './component-dom.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {flightPlanningHelpHtml} from '../../public/js/ui/flight-planning-help.js';
 import {createTastingsView} from '../../public/js/views/tastings.js';
 
 const axes = {
@@ -152,3 +154,16 @@ test(
       await assertDom(modal, `[${field}]`);
   }
 );
+
+test('planning help explains alternative suggestions and calculation state in both languages', async () => {
+  for (const language of ['de', 'en']) {
+    const catalog = JSON.parse(readFileSync(`public/locales/${language}.json`, 'utf8'));
+    const help = flightPlanningHelpHtml(key => catalog[key] || key);
+    const text = await domText(help);
+    assert.ok(text.includes(catalog['flightPlan.help.search.alternatives']));
+    assert.ok(text.includes(catalog['flightPlan.help.search.progress']));
+    assert.ok(text.includes(catalog['flightPlan.suggestAgain']));
+    assert.match(text, /Harte Filter|Strict filters/);
+    assert.match(text, /gesperrt|disabled/);
+  }
+});
