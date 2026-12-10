@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.28.0 - 2026-12-10
+
+- fix(ui): ensure safe SVG inset for core range system tag icon
+- fix(ui): replace core range icon with circled bottle
+- feat(map): add button to refocus selected distillery
+- fix(ui): replace comma-separated distillation inputs with repeatable native fields
+- feat(collection): support multiple distillation years and exact dates in schema 12
+- fix(capture): preserve expanded device settings during polling
+- feat(collection): extend bottling and physical bottle metadata with schema 11
+- docs(tastings): update technical paper and bilingual help for alternative flight planning
+- fix(tastings): show flight planning progress and generate distinct alternative proposals
+- fix(pdf): add distillery and bottling names inside glass placement circles
+- fix(ui): align native calendar indicators to the right edge of date fields
+- fix(ui): defer editor media selection and correct form submission tests
+- fix(ui): unify photo and document upload controls across bottle forms and detail views
+
 ## 1.27.0 - 2026-12-09
 
 - fix(ui): increase mobile header buttons to 40px
