@@ -93,37 +93,38 @@ function wrap(text, width, measure, balance = false) {
 }
 
 /**
- * Centers optional cask, age/ABV and year blocks as a single unit. Long cask
- * descriptions wrap; exceptionally dense metadata can use a smaller font.
- * @param {FlightSample} sample Optional, already localized sample metadata.
+ * Centers the distillery, release name and optional metadata as one unit.
+ * Long text wraps; exceptionally dense blocks can use a smaller font.
+ * @param {FlightSample} sample Already localized sample identity and metadata.
  * @param {Center} center Glass center.
  * @param {Measure} measure Text width measurement.
  * @return {TextLine[]|null} Lines contained in the inner ring, or null if too long.
  */
 function glassText(sample, center, measure) {
-  for (const scale of [1, 0.95, 0.9, 0.85, 0.8]) {
+  for (const scale of [1, 0.96, 0.92, 0.88, 0.84, 0.8, 0.76, 0.72]) {
     const blocks = [
-      {text: sample.cask, size: 11, lead: 12.6, color: PRINT.navy},
-      {text: sample.facts, size: 9.5, lead: 11.4, color: PRINT.muted},
-      {text: sample.years, size: 9, lead: 10.8, color: PRINT.muted},
-    ].filter(b => b.text.trim()).map(b => ({...b, size: b.size * scale, lead: b.lead * scale}));
-    if (!blocks.length) return [];
-    const lines = [];
-    let y = 0;
-    for (const [i, block] of blocks.entries()) {
-      const wrapped = wrap(block.text, 132, text => measure(text, block.size, false));
-      for (const [j, text] of wrapped.entries()) {
-        lines.push({text, x: center.x - measure(text, block.size, false) / 2, y: y + block.size + j * block.lead, size: block.size, serif: false, color: block.color});
+      {text: sample.distillery || '', size: 10.5, lead: 11.97, color: PRINT.kicker, serif: false, gap: 5},
+      {text: sample.circleTitle || sample.title, size: 15, lead: 16.2, color: PRINT.navy, serif: true, gap: 7},
+      {text: sample.cask, size: 10.5, lead: 11.97, color: PRINT.navy, serif: false, gap: 4},
+      {text: sample.facts, size: 9.5, lead: 10.83, color: PRINT.muted, serif: false, gap: 3},
+      {text: sample.years, size: 9, lead: 10.26, color: PRINT.muted, serif: false, gap: 0},
+    ].filter(b => b.text.trim()).map(b => ({...b, size: b.size * scale, lead: b.lead * scale, gap: b.gap * scale}));
+    for (const width of [132, 124, 116, 108]) {
+      const lines = [];
+      let y = 0;
+      for (const block of blocks) {
+        const wrapped = wrap(block.text, width, text => measure(text, block.size, block.serif), block.serif);
+        for (const [j, text] of wrapped.entries()) lines.push({text, x: center.x - measure(text, block.size, block.serif) / 2, y: y + block.size + j * block.lead, size: block.size, serif: block.serif, color: block.color});
+        y += block.size * 1.24 + (wrapped.length - 1) * block.lead + block.gap;
       }
-      y += block.size * 1.24 + (wrapped.length - 1) * block.lead + (i === 0 ? 7.5 : 4);
+      const box = boundsOf(lines, measure);
+      const offset = center.y - (box.top + box.bottom) / 2;
+      for (const line of lines) line.y += offset;
+      if (lines.every(line => {
+        const b = textBounds(line, measure);
+        return [b.left, b.right].every(x => [b.top, b.bottom].every(y => Math.hypot(x - center.x, y - center.y) <= RADIUS - 9));
+      })) return lines;
     }
-    const box = boundsOf(lines, measure);
-    const offset = center.y - (box.top + box.bottom) / 2;
-    for (const line of lines) line.y += offset;
-    if (lines.every(line => {
-      const b = textBounds(line, measure);
-      return [b.left, b.right].every(x => [b.top, b.bottom].every(y => Math.hypot(x - center.x, y - center.y) <= RADIUS - 9));
-    })) return lines;
   }
   return null;
 }
