@@ -6,6 +6,7 @@ import {t} from '../i18n/index.js';
 import {query} from '../ui/dom.js';
 import {request} from '../api.js';
 import {toast} from '../ui/notifications.js';
+import {editDistillationRows} from './forms/bottling.js';
 import {formValues, compareEditFields, applyEditFields} from './forms/values.js';
 import {startPhotoUploadStatus, uploadPhotos} from './photos.js';
 import {uploadFiles} from './files.js';
@@ -430,6 +431,7 @@ export function createEditors({
     newBottle,
     editBottle,
     handleForm,
+    editDistillationRows,
     clearDraftMediaSelection,
     updateDraftMediaSelection,
   };

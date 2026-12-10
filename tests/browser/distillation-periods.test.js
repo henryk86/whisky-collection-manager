@@ -10,15 +10,26 @@ test('browser: multiple distillation years and dates survive editor save and reo
     const form = page.locator('#bottling-form');
     await form.locator('[name="name"]').fill('Multi-vintage example');
     await form.locator('[name="distillationYear"]').fill('2011');
-    await form.locator('[name="distillationYears"]').fill('2014, 2011');
+    const yearGroup = form.locator('[data-distillation-list="distillationYears"]');
+    const dateGroup = form.locator('[data-distillation-list="distillationDates"]');
+    await yearGroup.locator('[data-act="distillation-add"]').click();
+    await form.locator('[name="distillationYears"]').fill('2014');
+    await yearGroup.locator('[data-act="distillation-add"]').click();
+    await form.locator('[name="distillationYears"]').last().fill('2011');
     await form.locator('[name="distillationDate"]').fill('2012-02-29');
+    await dateGroup.locator('[data-act="distillation-add"]').click();
     await form.locator('[name="distillationDates"]').fill('2012-06-08');
+    await dateGroup.locator('[data-act="distillation-add"]').click();
+    await form.locator('[name="distillationDates"]').last().fill('2010-03-04');
+    await dateGroup.locator('[data-act="distillation-remove"]').last().click();
+    assert.equal(await form.locator('[name="distillationDates"]').count(), 1);
+    assert.equal(await form.locator('[name="distillationDates"]').inputValue(), '2012-06-08');
     await page.setViewportSize({width: 390, height: 844});
     for (const name of ['distillationYear', 'distillationYears', 'distillationDate', 'distillationDates']) {
-      const metrics = await form.locator(`[name="${name}"]`).evaluate(el => ({width: el.getBoundingClientRect().width, parent: el.parentElement.getBoundingClientRect().width, height: el.getBoundingClientRect().height}));
-      assert.ok(metrics.width <= metrics.parent + 2 && metrics.height >= 40, name);
+      const metrics = await form.locator(`[name="${name}"]`).evaluateAll(inputs => inputs.map(el => ({type: el.type, width: el.getBoundingClientRect().width, parent: el.parentElement.getBoundingClientRect().width, height: el.getBoundingClientRect().height})));
+      assert.ok(metrics.every(m => m.width <= m.parent + 2 && m.height === 44 && m.type === (name.startsWith('distillationDate') ? 'date' : 'number')), name);
     }
-    await form.locator('[name="distillationYears"]').scrollIntoViewIfNeeded();
+    await form.locator('[name="distillationYears"]').first().scrollIntoViewIfNeeded();
     await page.screenshot({path: 'test-artifacts/distillation-periods-mobile.png'});
     await form.locator('button[type="submit"]').click();
     await page.locator('[data-act="edit-bottling"]').waitFor();
@@ -30,13 +41,15 @@ test('browser: multiple distillation years and dates survive editor save and reo
     assert.equal(await form.locator('[name="distillationYears"]').inputValue(), '2014');
     assert.equal(await form.locator('[name="distillationDate"]').inputValue(), '2012-02-29');
     assert.equal(await form.locator('[name="distillationDates"]').inputValue(), '2012-06-08');
-    await form.locator('[name="distillationDates"]').fill('2013-02-29');
+    await form.locator('[name="distillationYears"]').fill('10000');
+    assert.equal(await form.evaluate(node => node.checkValidity()), false);
     await form.locator('button[type="submit"]').click();
     await page.waitForTimeout(300);
     assert.equal(await form.isVisible(), true);
     assert.deepEqual((await requestJson(base, '/api/collection')).data.bottlings[0].distillationDates, release.distillationDates);
     await form.locator('[name="distillationDate"]').fill('2015-03-01');
-    await form.locator('[name="distillationDates"]').fill('');
+    await form.locator('[name="distillationYears"]').fill('2014');
+    await dateGroup.locator('[data-act="distillation-remove"]').click();
     await form.locator('button[type="submit"]').click();
     await form.waitFor({state: 'detached'});
     assert.deepEqual((await requestJson(base, '/api/collection')).data.bottlings[0].distillationYears, [2011, 2014, 2015]);

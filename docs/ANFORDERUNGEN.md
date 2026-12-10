@@ -33,4 +33,4 @@ Details: [Lager](LAGER.md), [Geschmacksprofil](GESCHMACKSPROFIL.md), [Flight-Pla
 
 **Ergänzende Stammdaten:** Label, Abgefüllt für und Zielmarkt sind optionale Freitexte an der Abfüllung. Die Abfüllungsserie bleibt die Zusatzbezeichnung. Die individuelle Flaschennummer ist ein optionaler Text an der physischen Flasche, kein Ersatz für die Inventarnummer und nicht Teil des externen Imports.
 
-**Destillationsangaben:** Abfüllungen unterstützen mehrere bekannte Destillationsjahre und exakte ISO-Kalenderdaten; ein unbekannter Tag wird niemals ergänzt. Jahresfilter treffen auf mindestens ein bekanntes Jahr zu; die Statistik zählt Jahrgangskombinationen einmal. Collection-Schema 12.
+**Destillationsangaben:** Abfüllungen unterstützen mehrere bekannte Destillationsjahre und exakte ISO-Kalenderdaten; ein unbekannter Tag wird niemals ergänzt. Der Editor bietet wiederholbare native Datums- und Jahreseingaben mit Hinzufügen- und Entfernen-Aktionen; zusätzliche Daten werden im gleichen lokalisierten Kalenderfeld erfasst. Jahresfilter treffen auf mindestens ein bekanntes Jahr zu; die Statistik zählt Jahrgangskombinationen einmal. Collection-Schema 12.

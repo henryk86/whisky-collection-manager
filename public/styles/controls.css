@@ -492,6 +492,19 @@ textarea {
   grid-column: 1/-1;
 }
 
+.distillation-rows {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.distillation-row {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: end;
+  gap: 7px;
+}
+
 input[type="date"] {
   position: relative;
   -webkit-appearance: none;

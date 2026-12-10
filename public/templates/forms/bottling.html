@@ -36,7 +36,7 @@
 <form id="bottling-form" data-id="{{text:id}}">
   <div class="forms">{{content:nameField}}{{content:subtitleField}}{{content:labelField}}{{content:whiskyTypeField}}{{content:brandField}}{{content:distilleryPicker}}{{content:compositionCompleteField}}<div class="form-field">{{t:forms.bottling.newDistillery}}
     {{content:addDistilleryButton}}
-    </div>{{content:bottlerField}}{{content:bottledForField}}{{content:marketField}}{{content:ageYearsField}}{{content:abvField}}{{content:volumeMlField}}{{content:releaseYearField}}{{content:distillationDateField}}{{content:distillationYearField}}{{content:distillationDatesField}}{{content:distillationYearsField}}{{content:bottlingDateField}}{{content:bottlingYearField}}{{content:caskTypeField}}{{content:caskNumberField}}{{content:propertyFields}}{{content:limitedEditionCountField}}{{content:whiskybaseUrlField}}{{content:whiskybaseIdField}}{{content:completionStatusField}}{{content:descriptionField}}</div>{{content:firstInventoryFields}}<div class="form-field full" data-edit-conflict-wrapper hidden><span
+    </div>{{content:bottlerField}}{{content:bottledForField}}{{content:marketField}}{{content:ageYearsField}}{{content:abvField}}{{content:volumeMlField}}{{content:releaseYearField}}{{content:distillationDatesField}}{{content:distillationYearsField}}{{content:bottlingDateField}}{{content:bottlingYearField}}{{content:caskTypeField}}{{content:caskNumberField}}{{content:propertyFields}}{{content:limitedEditionCountField}}{{content:whiskybaseUrlField}}{{content:whiskybaseIdField}}{{content:completionStatusField}}{{content:descriptionField}}</div>{{content:firstInventoryFields}}<div class="form-field full" data-edit-conflict-wrapper hidden><span
       class="ds-field-error"
       data-edit-conflict
       role="alert"
@@ -48,4 +48,14 @@
     {{content:actionButton}}
   </div>
 </form>
+<!-- /wcm-template -->
+
+<!-- wcm-template:distillationList -->
+<div class="form-field distillation-list" data-distillation-list="{{attr:key}}">
+  <div class="distillation-rows" data-distillation-rows>{{content:rows}}</div>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:distillationRow -->
+<div class="distillation-row" data-distillation-row>{{content:field}}{{content:rowButton}}</div>
 <!-- /wcm-template -->

@@ -480,6 +480,18 @@ export function bindEvents(
      */
     'clear-draft-media': button => editors.clearDraftMediaSelection(button),
     /**
+     * Adds a native distillation field.
+     * @param {!HTMLElement} button Action in the date or year group.
+     * @return {*} Delegated result.
+     */
+    'distillation-add': button => editors.editDistillationRows(button),
+    /**
+     * Removes an additional native distillation field.
+     * @param {!HTMLElement} button Action in the row to remove.
+     * @return {*} Delegated result.
+     */
+    'distillation-remove': button => editors.editDistillationRows(button),
+    /**
      * Closes the active modal.
      * @return {*} Delegated completion or result; the event dispatcher does not consume the value.
      */

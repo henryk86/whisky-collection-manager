@@ -625,8 +625,8 @@
   "backups.empty.noSnapshots": "Noch keine Sicherungsstände geladen.",
   "backups.empty.noTargets": "Noch kein Backup-Ziel angelegt. Für USB oder Cloud ein Ziel hinzufügen, dann „Jetzt sichern“ verwenden.",
   "backups.export.aes256Protection": "ZIP mit AES-256-Passwortschutz",
-  "backups.export.encryptingProgress": "Backup wird verschlüsselt\n{percent}\u00a0% ({processed} / {total}\u00a0MiB)",
-  "backups.export.verifyingProgress": "Backup wird geprüft\n{percent}\u00a0% ({processed} / {total}\u00a0MiB)",
+  "backups.export.encryptingProgress": "Backup wird verschlüsselt\n{percent} % ({processed} / {total} MiB)",
+  "backups.export.verifyingProgress": "Backup wird geprüft\n{percent} % ({processed} / {total} MiB)",
   "backups.export.preparing": "Backup wird erstellt und geprüft …",
   "backups.export.downloading": "Backup wird heruntergeladen …",
   "backups.export.downloadProtected": "Backup herunterladen",
@@ -2610,12 +2610,12 @@
   "quickCapture.waiting": "Bereit für die nächste Flasche",
   "quickCapture.waitingHint": "Lege am Laptop eine Flasche an. Sie erscheint hier automatisch.",
   "api.errors.invalidDistillationPeriods": "Ungültige oder widersprüchliche Destillationsangaben. Bitte Jahre und Daten prüfen.",
-  "forms.bottling.additionalDistillationDates": "Weitere Destillationsdaten",
-  "forms.bottling.additionalDistillationYears": "Weitere Destillationsjahre",
   "forms.bottling.distillationDates": "Destillationsdaten",
   "forms.bottling.distillationYears": "Destillationsjahre",
-  "help.bottlings.10": "Mehrere Destillationsjahre und exakte Daten können erfasst werden. Weitere Jahre und ISO-Daten (JJJJ-MM-TT) mit Komma trennen. Aus exakten Daten werden die Jahre automatisch abgeleitet. Unbekannte Tage bleiben unbekannt. Die Jahresfilter finden jede passende Abfüllung; in der Analyse zählt eine Kombination bekannter Jahre als eine Gruppe.",
+  "help.bottlings.10": "Mehrere Destillationsjahre und exakte Daten können erfasst werden. Weitere Daten und Jahre über die jeweiligen Hinzufügen-Aktionen erfassen. Jedes Datum verwendet den gleichen Kalender wie das erste; zusätzliche Einträge können einzeln entfernt werden. Aus exakten Daten werden die Jahre automatisch abgeleitet. Unbekannte Tage bleiben unbekannt. Die Jahresfilter finden jede passende Abfüllung; in der Analyse zählt eine Kombination bekannter Jahre als eine Gruppe.",
   "analytics.notes.distillationYearCombinations": "Zählbasis: unterschiedliche Abfüllungen; mehrere Jahre werden als gemeinsame Kombination gezählt.",
-  "forms.bottling.additionalDatesHint": "Weitere exakte Daten im Format JJJJ-MM-TT, durch Kommas getrennt.",
-  "forms.bottling.additionalYearsHint": "Weitere Jahre durch Kommas trennen."
+  "forms.bottling.addDistillationDate": "Datum hinzufügen",
+  "forms.bottling.addDistillationYear": "Jahr hinzufügen",
+  "forms.bottling.removeDistillationDate": "Destillationsdatum entfernen",
+  "forms.bottling.removeDistillationYear": "Destillationsjahr entfernen"
 }
