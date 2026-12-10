@@ -43,7 +43,7 @@ const FACT_KEYS = Object.freeze({
   'Region': 'detail.facts.labelRegion',
   'Land': 'detail.facts.labelCountry',
   'Fasstyp': 'forms.bottling.caskType',
-  'Destilliert am': 'forms.bottling.distillationDate',
+  'Destilliert am': 'forms.bottling.distillationDates',
   'Abgefüllt am': 'forms.bottling.bottlingDate',
   'Fassnummer': 'forms.bottling.caskNumber',
   'Limitierte Auflage': 'detail.facts.labelLimitedEdition',

@@ -4,16 +4,22 @@ import {queryAll} from '../../ui/dom.js';
  * Reads and normalizes current form-control values for saving.
  *
  * @param {HTMLFormElement} form Editor form whose controls are converted to an API payload.
- * @return {Record<string, string|number|boolean|string[]|null>} Normalized editor values; files are excluded.
+ * @return {Record<string, string|number|boolean|string[]|number[]|null>} Normalized editor values; files are excluded.
  */
 export function formValues(form) {
   const entries = Object.entries(Object.fromEntries(new FormData(form).entries()));
-  /** @type {Record<string, string|number|boolean|string[]|null>} */
+  /** @type {Record<string, string|number|boolean|string[]|number[]|null>} */
   const data = Object.fromEntries(entries.flatMap(([key, value]) =>
     value instanceof File ? [] : [[key, value === '' ? null : value]]));
   if (form.id === 'bottling-form') {
     data.distilleryIds = queryAll('input[name=distilleryIds]:checked', form).map((/** @type {HTMLInputElement} */ x) => x.value);
     data.compositionComplete = data.compositionComplete === 'true';
+    if (Object.hasOwn(data, 'distillationYears')) {
+      data.distillationYears = [...new Set([data.distillationYear, ...String(data.distillationYears ?? '').split(/[,;\s]+/)].filter(Boolean).map(value => /^\d{1,4}$/.test(String(value)) ? Number(value) : NaN))].sort((a, b) => a - b);
+      data.distillationDates = [...new Set([data.distillationDate, ...String(data.distillationDates ?? '').split(/[,;\s]+/)].filter(Boolean).map(String))].sort();
+      delete data.distillationYear;
+      delete data.distillationDate;
+    }
     for (const key of BOTTLING_PROPERTIES) {
       if (!Object.hasOwn(data, key)) continue;
       if (data[key] === 'true') data[key] = true;
@@ -88,9 +94,28 @@ export function applyEditFields(form, values) {
     const input = /** @type {HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement} */ (control);
     if (!Object.hasOwn(values, input.name) || input.type === 'file') continue;
     const value = values[input.name];
+    if (['distillationYears', 'distillationDates'].includes(input.name) && Array.isArray(value)) {
+      setDistillationFormList(form, input.name, value);
+      continue;
+    }
     if (input instanceof HTMLInputElement && input.type === 'checkbox') {
       input.checked = Array.isArray(value) ? value.includes(input.value) : Boolean(value);
     } else input.value = String(value ?? '');
   }
   return true;
+}
+
+/**
+ * Put an entire plural value into the native primary field and additional text control.
+ * @param {HTMLFormElement} form Bottling editor.
+ * @param {string} key Plural field name.
+ * @param {Array<string|number>} values Full imported or rebased list.
+ */
+export function setDistillationFormList(form, key, values) {
+  const primary = form.elements.namedItem(key === 'distillationYears' ? 'distillationYear' : 'distillationDate');
+  const extra = form.elements.namedItem(key);
+  if (primary instanceof HTMLInputElement && extra instanceof HTMLInputElement) {
+    primary.value = String(values[0] ?? '');
+    extra.value = values.slice(1).join(', ');
+  }
 }

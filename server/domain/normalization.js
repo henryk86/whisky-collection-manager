@@ -1,4 +1,4 @@
-import {BOTTLING_PROPERTIES, validBottlingProperty} from '../../shared/bottling-properties.js';
+import {BOTTLING_PROPERTIES, validBottlingProperty, distillationDatesOf, distillationYearsOf, validDistillationDate, validDistillationYear} from '../../shared/bottling-properties.js';
 /**
  * Only explicitly writable fields reach the collection; IDs and photos cannot
  * be patched.
@@ -24,6 +24,8 @@ const fields = [
   'ageYears',
   'releaseYear',
   'distillationYear',
+  'distillationYears',
+  'distillationDates',
   'bottlingYear',
   'distillationDate',
   'bottlingDate',
@@ -184,7 +186,6 @@ export function normalizeBottling(input, old = {}, collection) {
     }
   }
   for (const [dateField, yearField] of [
-    ['distillationDate', 'distillationYear'],
     ['bottlingDate', 'bottlingYear'],
   ]) {
     if (value[dateField] === '') {
@@ -193,6 +194,32 @@ export function normalizeBottling(input, old = {}, collection) {
     if (value[dateField]) {
       value[yearField] = Number(value[dateField].slice(0, 4));
     }
+  }
+  if (['distillationYears', 'distillationDates', 'distillationYear', 'distillationDate'].some(key => Object.hasOwn(input, key))) {
+    for (const {plural, singular, valid} of [
+      {plural: 'distillationYears', singular: 'distillationYear', valid: validDistillationYear},
+      {plural: 'distillationDates', singular: 'distillationDate', valid: validDistillationDate},
+    ]) {
+      if (Object.hasOwn(input, plural)) {
+        if (!Array.isArray(input[plural]) || input[plural].length > 100 || !input[plural].every(valid)) {
+          throw fail('Ungültige Destillationsangaben', 400, 'api.errors.invalidDistillationPeriods');
+        }
+      } else if (Object.hasOwn(input, singular)) {
+        const entry = input[singular];
+        if (entry != null && entry !== '' && !valid(entry)) throw fail('Ungültige Destillationsangaben', 400, 'api.errors.invalidDistillationPeriods');
+        // Legacy clients must not silently overwrite a multi-valued record.
+        if ((old[plural]?.length || 0) > 1) throw fail('Mehrere Destillationsangaben vorhanden', 400, 'api.errors.invalidDistillationPeriods');
+        value[plural] = entry == null || entry === '' ? [] : [entry];
+      }
+    }
+    if (!Object.hasOwn(input, 'distillationYears') && !Object.hasOwn(input, 'distillationYear') && Object.hasOwn(input, 'distillationDate') && (distillationYearsOf(old).length <= 1) && input.distillationDate) {
+      value.distillationYears = [];
+    }
+    value.distillationDates = distillationDatesOf(value);
+    value.distillationYears = distillationYearsOf(value);
+    if (value.distillationYears.length > 100 || value.distillationDates.length > 100) throw fail('Ungültige Destillationsangaben', 400, 'api.errors.invalidDistillationPeriods');
+    value.distillationYear = value.distillationYears.length === 1 ? value.distillationYears[0] : null;
+    value.distillationDate = value.distillationDates.length === 1 && value.distillationYears.length === 1 ? value.distillationDates[0] : null;
   }
   if ([
     'flavorProfile',

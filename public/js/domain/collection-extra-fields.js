@@ -1,3 +1,4 @@
+import {distillationYearsOf} from '../../../shared/bottling-properties.js';
 import {classifyCask} from './flight-casks.js';
 import {bottlingOrigins, bottlingDistilleryIds} from './distillery-origin.js';
 import {whiskyTypeLabels} from './labels.js';
@@ -10,7 +11,7 @@ export const EXTRA_BOTTLING_COLUMNS = Object.freeze([
   {id: 'whiskyType', label: 'forms.bottling.whiskyCategory'},
   {id: 'country', label: 'home.extended.country'},
   {id: 'region', label: 'home.extended.region'},
-  {id: 'distillationYear', label: 'forms.bottling.distillationYear'},
+  {id: 'distillationYear', label: 'forms.bottling.distillationYears'},
   {id: 'bottlingYear', label: 'forms.bottling.bottlingYear'},
   {id: 'label', label: 'forms.bottling.label'},
   {id: 'bottledFor', label: 'forms.bottling.bottledFor'},
@@ -52,6 +53,7 @@ export function overviewCaskGroups(description) {
  */
 export function overviewValues(key, bottling, bottle, collection, warehouse = null) {
   switch (key) {
+    case 'distillationYear': return distillationYearsOf(bottling).map(String);
     case 'caskGroups': return overviewCaskGroups(bottling.caskType);
     case 'distilleries': return bottlingDistilleryIds(bottling);
     case 'country': return bottlingOrigins(bottling, collection.distilleries || []).countries;

@@ -492,6 +492,8 @@
   "api.fields.bottlingYear": "Abfülljahr",
   "api.fields.depth": "Tiefe",
   "api.fields.distillationDate": "Destillationsdatum",
+  "api.fields.distillationYears": "Destillationsjahre",
+  "api.fields.distillationDates": "Destillationsdaten",
   "api.fields.distillationYear": "Destillationsjahr",
   "api.fields.distilleryName": "Destilleriename",
   "api.fields.elevation": "Unterkante über Boden",
@@ -2606,5 +2608,14 @@
   "quickCapture.summary": "{done} abgeschlossen · {pending} ausstehend",
   "quickCapture.title": "Schnellerfassung",
   "quickCapture.waiting": "Bereit für die nächste Flasche",
-  "quickCapture.waitingHint": "Lege am Laptop eine Flasche an. Sie erscheint hier automatisch."
+  "quickCapture.waitingHint": "Lege am Laptop eine Flasche an. Sie erscheint hier automatisch.",
+  "api.errors.invalidDistillationPeriods": "Ungültige oder widersprüchliche Destillationsangaben. Bitte Jahre und Daten prüfen.",
+  "forms.bottling.additionalDistillationDates": "Weitere Destillationsdaten",
+  "forms.bottling.additionalDistillationYears": "Weitere Destillationsjahre",
+  "forms.bottling.distillationDates": "Destillationsdaten",
+  "forms.bottling.distillationYears": "Destillationsjahre",
+  "help.bottlings.10": "Mehrere Destillationsjahre und exakte Daten können erfasst werden. Weitere Jahre und ISO-Daten (JJJJ-MM-TT) mit Komma trennen. Aus exakten Daten werden die Jahre automatisch abgeleitet. Unbekannte Tage bleiben unbekannt. Die Jahresfilter finden jede passende Abfüllung; in der Analyse zählt eine Kombination bekannter Jahre als eine Gruppe.",
+  "analytics.notes.distillationYearCombinations": "Zählbasis: unterschiedliche Abfüllungen; mehrere Jahre werden als gemeinsame Kombination gezählt.",
+  "forms.bottling.additionalDatesHint": "Weitere exakte Daten im Format JJJJ-MM-TT, durch Kommas getrennt.",
+  "forms.bottling.additionalYearsHint": "Weitere Jahre durch Kommas trennen."
 }

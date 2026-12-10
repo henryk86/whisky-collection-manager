@@ -36,7 +36,7 @@ Alle Daten werden lokal in versionierten JSON-Dateien gespeichert. WCM eignet si
 | --- | --- |
 | Sammlung und Flaschen | Kachel- und Tabellenansicht für Abfüllungen, Standard- und Sample-Flaschen, Inventarnummern, individuelle Flaschennummern, Label, Abgefüllt für, Zielmarkt, Kauf- und Lagerdaten, Suche, Filter, frei definierbare Abfüllungs- und Flaschentags, Inventarscanner |
 | Schnellerfassung | QR-Kopplung von Laptop und Smartphone, automatische Flaschenwarteschlange, Inventarnummern- und Lagerfachvorschläge, Fotoerfassung ohne Etikettenscan und globaler Gerätestatus |
-| Abfüllungseigenschaften | Farbstoff, Kühlfiltrierung, Fassstärke, Einzelfassabfüllung und Standardsortiment erfassen und filtern, auch mit unbekanntem Zustand; bestätigte Merkmale in Sammlungs- und Detailansichten |
+| Abfüllungseigenschaften | Farbstoff, Kühlfiltrierung, Fassstärke, Einzelfassabfüllung und Standardsortiment erfassen und filtern, auch mit unbekanntem Zustand; bestätigte Merkmale in Sammlungs- und Detailansichten | Mehrere Destillationsjahre und exakte Destillationsdaten werden strukturiert erfasst; unbekannte Tage bleiben unbekannt.
 | Verkostungen | Unabhängig oder einer Abfüllung zugeordnet; Bewertungen mit Kommentar, Geschmacksprofil sowie Notizen zu Nase, Geschmack und Abgang |
 | Tasting-Flights | Mehrere Planungsstrategien, gemeinsame Flight-Notiz, Verfügbarkeitsfilter und optimierte Verkostungsreihenfolge, druckbare Tasting-Unterlagen als PDF (3–6 Proben) mit optionalen Verkostungsnotizseiten und QR-Links zum Flight bzw. zu vorhandenen Einzelverkostungen |
 | Lager | Räume, Möbel und Fächer, Umlagerungen, Flaschensuche und Raumpläne in 2D und 3D |

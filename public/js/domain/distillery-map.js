@@ -100,7 +100,7 @@ export function buildDistilleryMap(collection, {includeAllDistilleries =
         bottleCount: bottleCount,
         ageYears: bottling.ageYears,
         abv: bottling.abv,
-        distillationYear: bottling.distillationYear,
+        distillationYear: bottling.distillationYear, distillationYears: bottling.distillationYears, distillationDates: bottling.distillationDates,
         bottlingYear: bottling.bottlingYear,
         releaseYear: bottling.releaseYear,
       });

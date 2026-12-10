@@ -1,5 +1,5 @@
 /**
- * Documentation contracts for the JSON format (schemaVersion 11).
+ * Documentation contracts for the JSON format (schemaVersion 12).
  * These JSDoc types do not add runtime validation or a build step.
  * Runtime validation lives in server/domain/validation.js.
  * Optional metadata is intentionally omitted from minimal examples.
@@ -97,7 +97,9 @@
  * is known.
  * @property {string|null} [bottlingDate] YYYY-MM-DD when the full date is
  * known.
- * @property {number|null} [distillationYear]
+ * @property {number[]} [distillationYears] All known years, including years of exact dates.
+ * @property {string[]} [distillationDates] Known exact ISO calendar dates.
+ * @property {number|null} [distillationYear] Legacy singleton projection.
  * @property {number|null} [bottlingYear]
  * @property {number|null} [releaseYear] Calendar year the release was issued.
  * @property {'complete'|'incomplete'} [completionStatus]
@@ -153,7 +155,7 @@
  * @property {string} updatedAt
  *
  * @typedef {Object} Collection
- * @property {11} schemaVersion
+ * @property {12} schemaVersion
  * @property {number} nextInventoryNumber
  * @property {string[]} reservedInventoryNumbers Historical numbers skipped
  * by automatic suggestions; may be manually reassigned once free.

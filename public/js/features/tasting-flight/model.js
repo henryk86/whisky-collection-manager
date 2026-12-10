@@ -1,10 +1,11 @@
+import {distillationYearsOf} from '../../../../shared/bottling-properties.js';
 import {flightEntries, PLAN_LIMIT} from '../../../../shared/tasting-flights.js';
 import {currentLanguage, t} from '../../i18n/index.js';
 import {bottlingDistilleryIds} from '../../domain/distillery-origin.js';
 
 /** @typedef {import('../../../../shared/types.js').Collection} Collection */
 /** @typedef {import('../../../../shared/types.js').TastingFlight} TastingFlight */
-/** @typedef {{name: string, distilleryIds?: string[], distilleryId?: string|null, distillery?: string, subtitle?: string|null, caskType?: string|null, ageYears?: number|null, abv?: number|null, distillationYear?: number|null, bottlingYear?: number|null, distillationDate?: string|null, bottlingDate?: string|null}} PrintSubject */
+/** @typedef {{name: string, distilleryIds?: string[], distilleryId?: string|null, distillery?: string, subtitle?: string|null, caskType?: string|null, ageYears?: number|null, abv?: number|null, distillationYear?: number|null, distillationYears?: number[], distillationDates?: string[], bottlingYear?: number|null, distillationDate?: string|null, bottlingDate?: string|null}} PrintSubject */
 /** @typedef {{title: string, distillery: string, circleTitle: string, subtitle: string, cask: string, facts: string, years: string}} FlightSample */
 /** @typedef {{title: string, date: string, samples: FlightSample[], count: string, brand: string}} FlightSheet */
 
@@ -68,7 +69,7 @@ export function flightSheetSample(subject, translate, language, distilleries = [
   const format = new Intl.NumberFormat(language, {maximumFractionDigits: 3, useGrouping: false});
   const age = Number.isFinite(subject.ageYears) && subject.ageYears >= 0 ? translate('tastingFlights.sheetAge', {count: subject.ageYears}) : '';
   const abv = Number.isFinite(subject.abv) && subject.abv >= 0 ? translate('tastingFlights.sheetAbv', {value: format.format(subject.abv)}) : '';
-  const distillation = recordedYear(subject.distillationYear, subject.distillationDate);
+  const distillation = distillationYearsOf(subject).join('/');
   const bottling = recordedYear(subject.bottlingYear, subject.bottlingDate);
   const years = distillation && bottling ? translate('tastingFlights.sheetBothYears', {distillation, bottling}) :
     distillation ? translate('tastingFlights.sheetDistilled', {year: distillation}) : bottling ? translate('tastingFlights.sheetBottled', {year: bottling}) : '';

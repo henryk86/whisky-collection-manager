@@ -1,4 +1,4 @@
-import {BOTTLING_PROPERTIES} from '../../../../shared/bottling-properties.js';
+import {BOTTLING_PROPERTIES, distillationDatesOf, distillationYearOnlyOf} from '../../../../shared/bottling-properties.js';
 import {propertyLabel, propertyOptions} from '../../domain/bottling-properties.js';
 import {composeMarkup} from '../../ui/render-plan.js';
 import {actionButton} from '../../ui/buttons.js';
@@ -103,15 +103,17 @@ export function createBottlingForm({state, selectors}) {
       }),
       volumeMlField: textInput(t("forms.bottling.nominalVolume"), 'volumeMl', bottling.volumeMl, {type: 'number', min: 1}),
       releaseYearField: textInput(t("forms.bottling.releaseYear"), 'releaseYear', bottling.releaseYear, {type: 'number', min: 1}),
-      distillationDateField: textInput(t("forms.bottling.distillationDate"), 'distillationDate', bottling.distillationDate, {type: 'date', }),
+      distillationDateField: textInput(t("forms.bottling.distillationDate"), 'distillationDate', distillationDatesOf(bottling)[0], {type: 'date', }),
       distillationYearField: textInput(
         t("forms.bottling.distillationYear"),
         'distillationYear',
-        bottling.distillationYear,
+        distillationYearOnlyOf(bottling)[0],
         {
           type: 'number', min: 1,
         }
       ),
+      distillationDatesField: textInput(t('forms.bottling.additionalDistillationDates'), 'distillationDates', distillationDatesOf(bottling).slice(1).join(', '), {placeholder: '2012-05-04, 2012-06-08', description: t('forms.bottling.additionalDatesHint')}),
+      distillationYearsField: textInput(t('forms.bottling.additionalDistillationYears'), 'distillationYears', distillationYearOnlyOf(bottling).slice(1).join(', '), {placeholder: '2012, 2014', description: t('forms.bottling.additionalYearsHint')}),
       bottlingDateField: textInput(t("forms.bottling.bottlingDate"), 'bottlingDate', bottling.bottlingDate, {type: 'date', }),
       bottlingYearField: textInput(t("forms.bottling.bottlingYear"), 'bottlingYear', bottling.bottlingYear, {type: 'number', min: 1}),
       propertyFields: composeMarkup(BOTTLING_PROPERTIES.map(key => selectInput(propertyLabel(key), key, propertyOptions(key), String(bottling[key] ?? '')))),

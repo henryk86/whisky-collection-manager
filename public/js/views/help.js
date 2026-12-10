@@ -12,7 +12,7 @@ const renderTemplate = await loadTemplates('help/help.html');
 
 export const HELP_TOPICS = Object.freeze([
   {id: 'basics', items: 4},
-  {id: 'bottlings', items: 9},
+  {id: 'bottlings', items: 10},
   {id: 'tastings', items: 8},
   {id: 'flights', items: 6},
   {id: 'storage', items: 7},

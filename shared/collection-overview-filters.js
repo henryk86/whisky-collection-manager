@@ -14,7 +14,7 @@ export const OVERVIEW_FILTERS = Object.freeze({
   abv: {panel: 'general', kind: 'number', label: 'forms.bottling.abv'},
   caskGroups: {panel: 'cask', kind: 'choice', label: 'home.extended.caskGroups'},
   age: {panel: 'cask', kind: 'number', label: 'home.extended.age'},
-  distillationYear: {panel: 'cask', kind: 'year', label: 'forms.bottling.distillationYear'},
+  distillationYear: {panel: 'cask', kind: 'year', label: 'forms.bottling.distillationYears'},
   bottlingYear: {panel: 'cask', kind: 'year', label: 'forms.bottling.bottlingYear'},
   volumeMl: {panel: 'inventory', kind: 'choice', label: 'forms.bottle.size'},
   merchant: {panel: 'inventory', kind: 'choice', label: 'forms.bottle.seller'},

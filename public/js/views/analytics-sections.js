@@ -135,7 +135,7 @@ export function profile(analytics) {
       panel(
         t("analytics.production.distillationYears"),
         rankBars(sortAnalyticsPeriods(d.distillationYears), {limit: 40}),
-        t("analytics.notes.distinctBottlingCount")
+        t("analytics.notes.distillationYearCombinations")
       ),
       panel(
         t("analytics.production.bottlingYears"),

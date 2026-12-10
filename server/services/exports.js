@@ -1,3 +1,4 @@
+import {distillationPeriodText} from '../../shared/bottling-properties.js';
 import {safeWhiskybaseUrl} from '../../shared/bottling-references.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -75,7 +76,7 @@ function collectionRows() {
         b.subtitle,
         b.ageYears,
         b.releaseYear,
-        b.distillationDate || b.distillationYear,
+        b.distillationYear != null && !b.distillationDate && !b.distillationDates?.length ? b.distillationYear : distillationPeriodText(b) || null,
         b.bottlingDate || b.bottlingYear,
         b.abv,
         bottle.volumeType === 'sample' ? 'Sample' : 'Normal',

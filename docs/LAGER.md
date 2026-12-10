@@ -1,6 +1,6 @@
 # Lagerverwaltung
 
-`warehouse.json` (Schema 1): Räume → Möbel → Fächer. Zuweisungen referenzieren physische Flaschen über stabile IDs, getrennt von `collection.json` (Schema 11). Nur vollständige ZIP-Backups enthalten Lager und Fotos.
+`warehouse.json` (Schema 1): Räume → Möbel → Fächer. Zuweisungen referenzieren physische Flaschen über stabile IDs, getrennt von `collection.json` (Schema 12). Nur vollständige ZIP-Backups enthalten Lager und Fotos.
 
 ## Räume und Raumplan
 

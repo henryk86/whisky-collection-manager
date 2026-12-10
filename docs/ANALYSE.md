@@ -1,6 +1,6 @@
 # Analysen und Statistiken
 
-Route: `/?view=analysis`; Überblick und sieben Themenbereiche. Mobil: Abschnittsauswahl statt Seitennavigation. Datenbasis: Collection (Schema 11), für Versicherungsdokumentation zusätzlich Lager.
+Route: `/?view=analysis`; Überblick und sieben Themenbereiche. Mobil: Abschnittsauswahl statt Seitennavigation. Datenbasis: Collection (Schema 12), für Versicherungsdokumentation zusätzlich Lager.
 
 | Abschnitt (`section`) | Inhalt |
 |---|---|
@@ -21,6 +21,7 @@ Filter: Destillerie, Land, Flaschentyp und Status müssen auf dieselbe physische
 - Länder und Regionen stammen aus den beteiligten Destillerien. Bei Blends kann eine Abfüllung in mehreren Herkunftsgruppen erscheinen; Summen müssen deshalb nicht der Zahl unterschiedlicher Flaschen entsprechen.
 - Originalabfüllungen werden anhand der Abfüllerbezeichnung bzw. der zugeordneten Destillerie bestimmt; uneindeutige Angaben werden nicht als unabhängige Abfüllung geraten.
 - Finanzen zeigen dokumentierte **Anschaffungspreise**, keine Marktwerte. Unbekannte Beträge sind nicht null; unterschiedliche Währungen werden nie ohne Kurs konvertiert oder summiert. Literpreis nur bei bekanntem Preis **und** Volumen.
+- Mehrere Destillationsjahre werden als eine gemeinsame Jahrgangskombination ausgewertet, damit jede Abfüllung in diesem Diagramm nur einmal zählt.
 - Zeitreihen verwenden gültige Datumsfelder. Bewertungsstatistiken nutzen die **letzte datierte Verkostung je Abfüllung**; ist diese unbewertet, wird keine ältere Bewertung übernommen.
 - Leere/fehlende Angaben erscheinen als Unbekannt/Empty State, nicht als `NaN` oder erfundener Durchschnitt. Qualitätskategorien können sich überlappen.
 

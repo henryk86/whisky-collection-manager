@@ -104,6 +104,7 @@ export const apiErrorFallbacks = Object.freeze({
   "api.errors.invalidBottling": "Invalid bottling.",
   "api.errors.invalidBottlingAssignment": "Invalid bottling assignment.",
   "api.errors.invalidBrand": "Invalid brand.",
+  "api.errors.invalidDistillationPeriods": "Invalid or conflicting distillation details. Check the years and dates.",
   "api.errors.invalidReleaseText": "Invalid release metadata.",
   "api.errors.invalidBottleNumber": "Invalid individual bottle number.",
   "api.errors.invalidSubtitle": "Invalid subtitle.",

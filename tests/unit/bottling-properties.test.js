@@ -15,7 +15,7 @@ const attributes = record => Object.fromEntries(BOTTLING_PROPERTIES.map(key => [
 
 const payload = fields => ({version: 2, source: 'external', fields: {name: 'Example', ...fields}});
 
-const collection = bottlings => ({schemaVersion: 11, nextInventoryNumber: 1, distilleries: [], reservedInventoryNumbers: [], externalTastings: [], tastingFlights: [], bottlings});
+const collection = bottlings => ({schemaVersion: 12, nextInventoryNumber: 1, distilleries: [], reservedInventoryNumbers: [], externalTastings: [], tastingFlights: [], bottlings});
 
 const release = (id, fields = {}) => ({id, name: id, distilleryIds: [], bottles: [], tastings: [], ...fields});
 
@@ -89,7 +89,7 @@ test('saved property filters are optional and reject invalid keys or states', ()
 });
 
 
-test('schema 10 split files and unfinished journal preserve metadata during migration to 11', () => {
+test('schema 10 split files and unfinished journal preserve metadata during migration to 12', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wcm-schema11-'));
   try {
     const snapshot = collection([release('old', {subtitle: 'Series', bottles: [{id: 'b', inventoryNumber: '0123', status: 'closed', volumeType: 'standard'}]})]);
@@ -101,8 +101,8 @@ test('schema 10 split files and unfinished journal preserve metadata during migr
     assert.equal(migrated.changed, true);
     assert.deepEqual(migrated.collection, snapshot);
     assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'externalTastings.json'))).schemaVersion, 2);
-    assert.equal(migrateCollectionToCurrent({...snapshot, schemaVersion: 11}).changed, false);
-    assert.throws(() => migrateCollectionToCurrent({...snapshot, schemaVersion: 12}));
+    assert.equal(migrateCollectionToCurrent({...snapshot, schemaVersion: 12}).changed, false);
+    assert.throws(() => migrateCollectionToCurrent({...snapshot, schemaVersion: 13}));
   } finally {fs.rmSync(dir, {recursive: true, force: true});}
 });
 

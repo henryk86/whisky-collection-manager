@@ -88,7 +88,7 @@ test(
 
 test('delta validation rejects malformed arrays and unsafe fields', () => {
   const source = {
-    schemaVersion: 11,
+    schemaVersion: 12,
     bottlings: [],
     distilleries: [],
     externalTastings: [],

@@ -492,6 +492,8 @@
   "api.fields.bottlingYear": "Bottling year",
   "api.fields.depth": "Depth",
   "api.fields.distillationDate": "Distillation date",
+  "api.fields.distillationYears": "Distillation years",
+  "api.fields.distillationDates": "Distillation dates",
   "api.fields.distillationYear": "Distillation year",
   "api.fields.distilleryName": "Distillery name",
   "api.fields.elevation": "Elevation above floor",
@@ -2606,5 +2608,14 @@
   "quickCapture.summary": "{done} completed · {pending} pending",
   "quickCapture.title": "Quick capture",
   "quickCapture.waiting": "Ready for the next bottle",
-  "quickCapture.waitingHint": "Add a bottle on the laptop. It will appear here automatically."
+  "quickCapture.waitingHint": "Add a bottle on the laptop. It will appear here automatically.",
+  "api.errors.invalidDistillationPeriods": "Invalid or conflicting distillation details. Check the years and dates.",
+  "forms.bottling.additionalDistillationDates": "Additional distillation dates",
+  "forms.bottling.additionalDistillationYears": "Additional distillation years",
+  "forms.bottling.distillationDates": "Distillation dates",
+  "forms.bottling.distillationYears": "Distillation years",
+  "help.bottlings.10": "Record multiple distillation years and exact dates. Separate additional years and ISO dates (YYYY-MM-DD) with commas. Years are derived from exact dates; unknown days remain unknown. Year filters match any known year; analytics group each unique combination of years once.",
+  "analytics.notes.distillationYearCombinations": "Counting basis: distinct bottlings; multiple years are counted as one combination.",
+  "forms.bottling.additionalDatesHint": "Additional exact dates in YYYY-MM-DD format, separated by commas.",
+  "forms.bottling.additionalYearsHint": "Separate additional years with commas."
 }
