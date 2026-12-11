@@ -651,11 +651,6 @@ button.analytics-pie-item {
     grid-template-columns: minmax(0,1fr);
   }
 
-  .analytics-filters .btn {
-    width: 100%;
-    justify-content: center;
-  }
-
   .analytics-composition {
     gap: 17px;
   }
@@ -712,9 +707,10 @@ button.analytics-pie-item {
 }
 
 @media (max-width: 740px) {
-  .analytics-filters .btn.ds-button--responsive {
-    width: var(--ds-button-height);
-    justify-self: end;
+  .analytics-filters > .ds-action--labelled {
+    justify-self: stretch;
+    width: 100%;
+    justify-content: center;
   }
 
   .insurance-section-title {

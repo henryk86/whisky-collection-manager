@@ -3103,7 +3103,9 @@ html.warehouse-fullscreen-active {
   }
 
   .warehouse-plan-tools:not(:has(.warehouse-camera-select)) > [data-act="warehouse-furniture-new"] {
-    grid-column: 2;
+    grid-column: 1 / -1;
+    width: 100%;
+    margin-inline-start: 0;
   }
 }
 

@@ -114,7 +114,7 @@ export function filterControls(state, options) {
       filters.status || 'all'
     ),
     analyticsResetButton: actionButton({
-      icon: resetIcon, responsive: true,
+      icon: resetIcon,
       label: t("analytics.filters.reset"),
       action: 'analytics-reset',
     }),

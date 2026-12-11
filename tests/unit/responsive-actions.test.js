@@ -35,3 +35,19 @@ test('export groups retain a single native action set and disabled trigger', () 
   assert.match(downloadIcon.source, /M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4/);
   assert.match(copyIcon.source, /M16 8V5\.5A1\.5 1\.5 0 0 0 14\.5 4/);
 });
+
+
+test('only standard icon-and-text actions participate in mobile row sizing', () => {
+  const options = {label: 'Save', icon: editIcon};
+  const participates = plan => String(plan.values.classes).split(' ').includes('ds-action--labelled');
+  for (const extra of [{}, {mobileLabel: 'Save'}, {disabled: true}, {loading: true}, {variant: 'primary'}, {variant: 'destructive'}]) {
+    assert.equal(participates(actionButton({...options, ...extra})), true);
+  }
+  for (const extra of [{responsive: true}, {iconOnly: true}, {size: 'small'}, {size: 'large'}, {variant: 'icon'}, {variant: 'text'}, {icon: ''}, {label: ''}]) {
+    assert.equal(participates(actionButton({...options, ...extra})), false);
+  }
+  assert.equal(participates(actionLink({...options, href: '/api/export/csv'})), true);
+  const file = {label: 'Photos', icon: newBottlingIcon, className: 'photo-add', attributes: {accept: 'image/*', multiple: true}};
+  assert.equal(participates(fileAction(file)), true);
+  assert.equal(participates(fileAction({...file, responsive: true})), false);
+});

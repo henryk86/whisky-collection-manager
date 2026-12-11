@@ -62,5 +62,25 @@ test('browser: backup password fields can be revealed independently without subm
     assert.equal(await confirm.getAttribute('type'), 'password');
     assert.equal(await password.inputValue(), '');
     assert.equal(await confirm.inputValue(), '');
+    const change = form.locator('button[type="submit"]');
+    assert.equal(await change.innerText(), 'Backup-Passwort ändern');
+    assert.equal(await change.locator('svg').isVisible(), true);
+    for (const width of [320, 390, 600, 740, 741, 1360]) {
+      await page.setViewportSize({width, height: 900});
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate(value => {document.documentElement.dataset.theme = value;}, theme);
+        const geometry = await change.evaluate(button => ({
+          width: button.getBoundingClientRect().width,
+          height: button.getBoundingClientRect().height,
+          available: button.parentElement.clientWidth,
+        }));
+        const context = `${theme}/${width}: ${JSON.stringify(geometry)}`;
+        assert.equal(geometry.height, 44, context);
+        if (width <= 740) assert.ok(Math.abs(geometry.width - geometry.available) <= 1, context);
+        else assert.ok(geometry.width < geometry.available, context);
+      }
+    }
+    assert.equal(submitted.length, 1, 'resizing must not submit or clear the password form');
+    assert.equal(await previous.inputValue(), 'Test-Backup-Password-123');
   });
 });

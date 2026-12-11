@@ -185,6 +185,10 @@
     font-size: var(--ds-type-page-heading-mobile);
   }
 
+  .tasting-panel-heading > .ds-header-actions:has(> .ds-action--labelled) {
+    flex-grow: 1;
+  }
+
   .dialog-head h2 {
     font-size: 21px;
   }

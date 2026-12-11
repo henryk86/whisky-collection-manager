@@ -773,6 +773,11 @@
 }
 
 @media (max-width: 740px) {
+  .collection-settings > .ds-action--labelled,
+  .backup-management-toolbar > .actions {
+    width: 100%;
+  }
+
   .backup-card-actions,
   .backup-snapshot,
   .auth-user-row .actions {

@@ -78,6 +78,8 @@ export function actionButton({
     iconOnly || variant === 'icon' ? 'ds-button--icon' : '',
     responsive && mobileLabel === undefined ? 'ds-button--responsive' : '',
     mobileLabel !== undefined ? 'ds-button--mobile-label' : '',
+    size === 'default' && !iconOnly && variant !== 'icon' && variant !== 'text' &&
+      (!responsive || mobileLabel !== undefined) && icon && safe && !trustedContent ? 'ds-action--labelled' : '',
     className,
   ].filter(Boolean).join(' ');
   const dataAttributes = Object.fromEntries(Object.entries(data).map(([key, value]) => {
@@ -125,7 +127,8 @@ export function actionLink(options) {
  */
 export function fileAction({label, className, attributes, icon = '', responsive = false, mobileLabel}) {
   const adapt = responsive || mobileLabel !== undefined;
-  const classes = ['ds-file-action', className, responsive ? 'ds-file-action--responsive' : '', mobileLabel !== undefined ? 'ds-button--mobile-label' : ''].filter(Boolean).join(' ');
+  const classes = ['ds-file-action', className, responsive ? 'ds-file-action--responsive' : '', mobileLabel !== undefined ? 'ds-button--mobile-label' : '',
+    icon && label && !responsive ? 'ds-action--labelled' : ''].filter(Boolean).join(' ');
   return renderTemplate('fileAction', {
     classes,
     label: icon ? renderTemplate('fileActionLabel', {icon, label: mobileLabel !== undefined ? renderTemplate('responsiveButtonLabels', {label, mobileLabel}) :

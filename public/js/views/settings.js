@@ -6,7 +6,7 @@ import {actionButton, actionLink, exportActionGroup} from '../ui/buttons.js';
 import {checkboxInput} from '../ui/fields.js';
 import {tagManagement} from '../ui/tags.js';
 import {headingTitle, pageHeader} from '../ui/headers.js';
-import {addActionLabel, downloadIcon, editIcon, successIcon, transferIcon} from '../ui/action-icons.js';
+import {newBottlingIcon, downloadIcon, editIcon, successIcon, transferIcon} from '../ui/action-icons.js';
 import {t} from '../i18n/index.js';
 import {settingsInsuranceControls} from './insurance-export-controls.js';
 import {renderBackupSection} from './backups.js';
@@ -102,7 +102,7 @@ export function createSettingsView(state, auth = {
       distillerySearch,
       resultCount: t('settings.distilleries.resultCount', {count: matchCount, total: distilleries.length}),
       addDistilleryButton: actionButton({
-        trustedContent: addActionLabel(t("settings.distilleries.add")),
+        icon: newBottlingIcon, label: t("settings.distilleries.add").replace(/^\+\s*/, ''),
         action: 'add-distillery',
       }),
       sort: composeMarkup(distilleries.map(distillery =>

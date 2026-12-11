@@ -3174,8 +3174,10 @@
     width: 100%;
   }
 
-  .bottle-entry .document-add.ds-button--mobile-label {
-    display: inline-flex;
+  .bottle-entry .document-add.ds-button--mobile-label,
+  [data-draft-media] > .document-add,
+  .tasting-create-chooser > .ds-action--labelled {
+    width: 100%;
   }
 }
 

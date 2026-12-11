@@ -171,14 +171,15 @@
   }
 
   .quick-capture-device-status > .btn {
-    grid-column: 2;
-    justify-self: start;
+    grid-column: 1 / -1;
+    justify-self: stretch;
   }
 }
 
 @media (max-width: 740px) {
   .quick-capture-page [data-ds-action-toolbar],
   .quick-capture-page .bottle-photo-add-actions {
+    width: 100%;
     display: flex;
     flex-direction: column;
     align-items: stretch;

@@ -5,7 +5,7 @@
 <!-- wcm-template:tastingBottlingSummary -->
 <div class="tasting-bottling-summary" data-external-read>
   <div class="tasting-bottling-summary-head"><strong>{{text:name}}</strong>
-    <div class="tasting-external-summary-actions">{{content:tastingExternalEditButton}}
+    <div class="tasting-external-summary-actions" data-ds-action-row>{{content:tastingExternalEditButton}}
       {{content:tastingExternalAssignButton}}</div>
   </div>
   {{content:muted}}
@@ -329,7 +329,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:flightPlanMove -->
-<div class="flight-plan-member-actions">
+<div class="flight-plan-member-actions" data-ds-action-row>
   {{content:flightPlanMoveUpButton}}
   {{content:flightPlanMoveDownButton}}
   <select data-flight-replace="{{attr:flightReplace}}" aria-label="{{t:flightPlan.replace}}"><option value="">{{t:flightPlan.replace}}</option>{{content:choices}}</select>
@@ -348,7 +348,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:flightPlanAdd -->
-<div class="flight-plan-add">
+<div class="flight-plan-add" data-ds-action-row>
   <select data-flight-manual-add aria-label="{{t:flightPlan.selectBottle}}">
     {{content:choices}}</select>
   {{content:flightPlanAddButton}}</div>
@@ -501,11 +501,11 @@
 
 <!-- wcm-template:tastingFlightAdd -->
 <div class="tasting-flight-add">
-  <div class="tasting-flight-add-existing"><label>{{text:selectExisting}}
+  <div class="tasting-flight-add-existing" data-ds-action-row><label>{{text:selectExisting}}
       <select data-flight-tasting-option {{attrs:disabledAttributes}}>{{content:available}}</select></label>
     {{content:tastingFlightAttachButton}}
   </div>
-  <div class="tasting-flight-add-new"><label>{{text:chooseBottling}}
+  <div class="tasting-flight-add-new" data-ds-action-row><label>{{text:chooseBottling}}
       <select data-flight-owned-bottling>{{content:bottlings}}</select></label>
     {{content:tastingFlightNewOwnedButton}}
     {{content:tastingFlightNewExternalButton}}</div>
@@ -544,7 +544,7 @@
 
 <!-- wcm-template:tastingCreateChooser -->
 <div class="tasting-create-chooser">
-  <div class="tasting-choose-owned">
+  <div class="tasting-choose-owned" data-ds-action-row>
     <label>{{text:chooseBottling}}<select data-owned-tasting-bottling>
         {{content:owned}}</select></label>
     {{content:tastingsStartOwnedButton}}

@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {visibleComponentPage} from './component-dom.js';
-import {actionButton, actionLink, exportActionGroup} from '../../public/js/ui/buttons.js';
+import {actionButton, actionLink, exportActionGroup, fileAction} from '../../public/js/ui/buttons.js';
 import {archiveIcon, backupIcon, copyIcon, downloadIcon, editIcon, lockIcon, resetIcon, searchIcon, transferIcon, unlockIcon, uploadIcon, verifyIcon, warehouseIcon} from '../../public/js/ui/action-icons.js';
 import {composeMarkup} from '../../public/js/ui/render-plan.js';
+import {actionToolbar} from '../../public/js/ui/content.js';
 import {insuranceExportActions} from '../../public/js/views/insurance-export-controls.js';
 import {createWarehouseWorkspaceModel} from '../../public/js/views/models/warehouse.js';
 import {renderWarehouseWorkspace} from '../../public/js/views/warehouse-workspace.js';
@@ -104,5 +105,72 @@ test('mobile room camera select retains the shared native select alignment', asy
     }
   } finally {
     await page.locator('#component-layout').evaluate(node => node.remove());
+  }
+});
+
+
+test('mobile action rows fill their available width without stretching compact or icon-only controls', async () => {
+  for (const [language, labels] of [['de', ['Speichern', 'Abbrechen', 'Backup-Passwort ändern', 'Wiederherstellung vorbereiten', 'Fotos hinzufügen']], ['en', ['Save', 'Cancel', 'Change backup password', 'Prepare backup restoration', 'Add photos']]]) {
+    const button = (action, label, options = {}) => actionButton({action, label, icon: editIcon, ...options});
+
+    const row = (className, ...controls) => actionToolbar(composeMarkup(controls), {className});
+    const page = await visibleComponentPage(composeMarkup(
+      row('single-row', button('single', labels[2])),
+      row('pair-row', button('first', labels[0]), button('second', labels[1])),
+      row('wrapping-row', button('long-first', labels[2]), button('long-second', labels[3])),
+      row('mixed-row', button('with-icon', labels[0]), button('icon', labels[1], {iconOnly: true, size: 'default'})),
+      row('small-row', button('small', labels[0], {size: 'small'})),
+      row('responsive-row', button('responsive', labels[1], {responsive: true})),
+      row('text-row', button('text', labels[1], {variant: 'text'})),
+      row('file-row', fileAction({label: labels[4], icon: editIcon, className: 'example-file', attributes: {multiple: true}})),
+      row('link-row', actionLink({href: '/api/export/csv', icon: downloadIcon, label: 'CSV', attributes: {download: ''}})),
+    ));
+    try {
+      for (const width of [320, 390, 600, 740, 741, 1360]) {
+        await page.setViewportSize({width, height: 900});
+        for (const theme of ['light', 'dark']) {
+          await page.evaluate(value => {document.documentElement.dataset.theme = value;}, theme);
+          const layout = await page.locator('#component-layout').evaluate(root => ({
+            rows: [...root.querySelectorAll('.actions')].map(row => ({
+              name: row.className, width: row.clientWidth,
+              controls: [...row.children].map(node => {
+                const rect = node.getBoundingClientRect();
+                return {width: rect.width, height: rect.height, top: rect.top, left: rect.left, right: rect.right};
+              }),
+              overflow: row.scrollWidth - row.clientWidth,
+            })),
+            overflow: document.documentElement.scrollWidth - innerWidth,
+          }));
+          const context = `${language}/${theme}/${width}`;
+          const [single, pair, wrapping, mixed, small, responsive, text, file, link] = layout.rows;
+          const mobile = width <= 740;
+          for (const row of layout.rows) assert.ok(row.overflow <= 1, `${context}: ${row.name} overflows`);
+          assert.ok(layout.overflow <= 1, context);
+          for (const row of [single, file, link]) {
+            assert.equal(row.controls[0].height, 44, context);
+            if (mobile) assert.ok(Math.abs(row.controls[0].width - row.width) <= 1, context);
+            else assert.ok(row.controls[0].width < row.width, context);
+          }
+          assert.ok(Math.abs(pair.controls[0].top - pair.controls[1].top) <= 1, `${context}: short actions remain side by side`);
+          if (mobile) {
+            assert.ok(Math.abs(pair.controls[1].right - pair.controls[0].left - pair.width) <= 1, context);
+            assert.equal(responsive.controls[0].width, 44, context);
+            assert.ok(Math.abs(mixed.controls[1].right - mixed.controls[0].left - mixed.width) <= 1, context);
+            if (width === 320) assert.ok(wrapping.controls[1].top > wrapping.controls[0].top, `${context}: long actions must wrap`);
+            if (wrapping.controls[1].top > wrapping.controls[0].top) {
+              for (const control of wrapping.controls) assert.ok(Math.abs(control.width - wrapping.width) <= 1, context);
+            }
+          }
+          assert.equal(mixed.controls[1].width, 44, context);
+          assert.equal(mixed.controls[1].height, 44, context);
+          assert.equal(small.controls[0].height, 34, context);
+          assert.ok(small.controls[0].width < small.width && text.controls[0].width < text.width, context);
+        }
+      }
+      assert.equal(await page.locator('.example-file input[type="file"][multiple]').count(), 1);
+      assert.equal(await page.locator('.link-row a[download]').getAttribute('href'), '/api/export/csv');
+    } finally {
+      await page.locator('#component-layout').evaluate(node => node.remove());
+    }
   }
 });

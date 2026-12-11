@@ -14,7 +14,7 @@
 <section class="panel section backup-management" id="backup-management">
   <h3>{{t:backups.security.unlockTitle}}</h3>
   <p class="muted">{{t:backups.security.unlockDescription}}</p>
-  <form id="backup-unlock-form" class="backup-unlock">
+  <form id="backup-unlock-form" class="backup-unlock" data-ds-action-row>
     <label class="form-field">{{t:backups.security.adminKey}}<input
         id="backup-admin-key"
         name="token"
@@ -192,7 +192,7 @@
     <h3>{{t:backups.sections.restoreBackup}}</h3>
     <p class="muted">{{t:backups.restore.uploadInstructions}}</p>
     {{content:restorePasswordHint}}
-    <form id="backup-import-zip-form" class="backup-unlock"><label class="form-field">{{t:backups.export.zipFilenameLabel}}
+    <form id="backup-import-zip-form" class="backup-unlock" data-ds-action-row><label class="form-field">{{t:backups.export.zipFilenameLabel}}
         <input
           name="archive"
           type="file"
