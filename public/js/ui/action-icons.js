@@ -124,3 +124,19 @@ export const analysisProfileIcon = uiSymbol(renderTemplate('analysisProfileIconP
 export const analysisFinanceIcon = uiSymbol(renderTemplate('analysisFinanceIconPath'));
 export const analysisTimelineIcon = uiSymbol(renderTemplate('analysisTimelineIconPath'));
 export const analysisQualityIcon = uiSymbol(renderTemplate('analysisQualityIconRect'));
+
+/** Shared regular action symbols from the approved WCM UI standard. */
+export const downloadIcon = renderTemplate('downloadIcon');
+export const copyIcon = renderTemplate('copyIcon');
+export const searchIcon = renderTemplate('searchIcon');
+export const warehouseIcon = renderTemplate('warehouseIcon');
+export const resetIcon = renderTemplate('resetIcon');
+export const transferIcon = renderTemplate('transferIcon');
+export const lockIcon = renderTemplate('lockIcon');
+export const unlockIcon = renderTemplate('unlockIcon');
+export const uploadIcon = renderTemplate('uploadIcon');
+export const archiveIcon = renderTemplate('archiveIcon');
+export const backupIcon = renderTemplate('backupIcon');
+export const verifyIcon = renderTemplate('verifyIcon');
+export const notesIcon = renderTemplate('notesIcon');
+export const receiptIcon = renderTemplate('receiptIcon');

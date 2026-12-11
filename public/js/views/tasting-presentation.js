@@ -8,7 +8,7 @@ import {flavorChart} from '../ui/flavor-profile.js';
 import {glencairnRatingSymbol} from '../ui/glencairn-icon.js';
 import {whiskyColorDisplay} from '../ui/whisky-color-selector.js';
 import {flightForTasting} from '../../../shared/tasting-flights.js';
-import {editIcon, chevronRightIcon, flightPlanIcon, calendarIcon} from '../ui/action-icons.js';
+import {editIcon, chevronRightIcon, flightPlanIcon, calendarIcon, arrowRightIcon, closeIcon, deleteIcon, successIcon, warehouseIcon} from '../ui/action-icons.js';
 
 import {loadTemplates} from '../ui/templates.js';
 
@@ -77,22 +77,25 @@ export function createTastingPresentation({state, selectors}) {
           renderTemplate('tastingBottlingSummary', {
             name: bottling.fullName ?? bottling.name,
             tastingExternalAssignButton: actionButton({
+              icon: warehouseIcon,
               label: t('tastings.assignToCollection'),
               action: 'tasting-external-assign',
             }),
             muted: distilleryMeta(bottling, false) ?
               renderTemplate('muted', {distilleryMeta: distilleryMeta(bottling, false), }) : '',
-            tastingExternalEditButton: actionButton({action: 'tasting-external-edit', icon: editIcon, label: t('common.actions.edit'), wrapLabel: true}),
+            tastingExternalEditButton: actionButton({responsive: true, action: 'tasting-external-edit', icon: editIcon, label: t('common.actions.edit'), wrapLabel: true}),
           }),
         hiddenAttributes: draft ? {} : {"hidden": true},
         externalFields: externalFields(bottling),
         existingRecordActions: draft ? '' :
           renderTemplate('actions', {
             tastingExternalCancelButton: actionButton({
+              icon: closeIcon,
               label: t('common.actions.cancel'),
               action: 'tasting-external-cancel',
             }),
             tastingExternalSaveButton: actionButton({
+              icon: successIcon,
               label: t('common.actions.save'),
               action: 'tasting-external-save',
               variant: 'primary',
@@ -106,6 +109,7 @@ export function createTastingPresentation({state, selectors}) {
           }) : '',
           name: bottling.fullName ?? bottling.name,
           tastingOpenBottlingButton: actionButton({
+            icon: arrowRightIcon, responsive: true,
             label: t('tastings.openBottlingDetails'),
             action: 'tasting-open-bottling',
           }),
@@ -194,7 +198,7 @@ export function createTastingPresentation({state, selectors}) {
       tastedOn: formatDate(value.tastedOn || ''),
       flightHint: flightHint(value),
       actionToolbar: actionToolbar(
-        actionButton({action: 'tasting-edit-start', icon: editIcon, label: t('common.actions.edit'), wrapLabel: true}),
+        actionButton({responsive: true, action: 'tasting-edit-start', icon: editIcon, label: t('common.actions.edit'), wrapLabel: true}),
         {className: 'tasting-readonly-meta-actions'}
       ),
       headingTitle: headingTitle({title: t('tasting.colorHeading')}),
@@ -269,7 +273,7 @@ export function createTastingPresentation({state, selectors}) {
       chevronRightIcon: chevronRightIcon,
       deleteAction: home ? '' :
         renderTemplate('tastingDelete', {
-          tastingDeleteButton: actionButton({action: 'tasting-delete', variant: 'destructive', label: t('common.actions.delete'), data: {'tasting-id': record.id}}),
+          tastingDeleteButton: actionButton({icon: deleteIcon, action: 'tasting-delete', variant: 'destructive', label: t('common.actions.delete'), data: {'tasting-id': record.id}}),
         }),
     });
 

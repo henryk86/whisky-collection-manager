@@ -5,7 +5,7 @@
 <!-- wcm-template:tastingBottlingSummary -->
 <div class="tasting-bottling-summary" data-external-read>
   <div class="tasting-bottling-summary-head"><strong>{{text:name}}</strong>
-    <div class="tasting-external-summary-actions">{{content:tastingExternalEditButton}}
+    <div class="tasting-external-summary-actions" data-ds-action-row>{{content:tastingExternalEditButton}}
       {{content:tastingExternalAssignButton}}</div>
   </div>
   {{content:muted}}
@@ -13,7 +13,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:actions -->
-<div class="actions tasting-external-actions">{{content:tastingExternalCancelButton}}
+<div class="actions tasting-external-actions ds-action-stack-mobile">{{content:tastingExternalCancelButton}}
                 {{content:tastingExternalSaveButton}}</div>
 <!-- /wcm-template -->
 
@@ -129,7 +129,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:tastingDelete -->
-<div class="tasting-entry-actions">{{content:tastingDeleteButton}}
+<div class="tasting-entry-actions" data-ds-action-row>{{content:tastingDeleteButton}}
 </div>
 <!-- /wcm-template -->
 
@@ -270,7 +270,7 @@
     </div>
     <div class="flight-plan-conditional" data-flight-plan-strict-wrap hidden>{{content:strictCheckbox}}</div>
   </details>
-  <div class="actions">{{content:flightPlanGenerateButton}}</div>
+  <div class="actions ds-action-stack-mobile">{{content:flightPlanGenerateButton}}</div>
   <p
     class="hint"
     role="status"
@@ -279,7 +279,7 @@
   </p>
   <div class="flight-plan-preview" aria-live="polite">
   </div>
-  <div class="actions">{{content:closeModalButton}}
+  <div class="actions ds-action-stack-mobile">{{content:closeModalButton}}
     {{content:flightPlanCreateButton}}
   </div>
 </div>
@@ -329,7 +329,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:flightPlanMove -->
-<div class="flight-plan-member-actions">
+<div class="flight-plan-member-actions" data-ds-action-row>
   {{content:flightPlanMoveUpButton}}
   {{content:flightPlanMoveDownButton}}
   <select data-flight-replace="{{attr:flightReplace}}" aria-label="{{t:flightPlan.replace}}"><option value="">{{t:flightPlan.replace}}</option>{{content:choices}}</select>
@@ -339,7 +339,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:flightPlanMember -->
-<li class="flight-plan-member"><span class="flight-plan-number" aria-hidden="true">{{content:index}}</span>{{content:flightPlanMemberPhoto}}<div class="flight-plan-member-copy"><strong>{{text:label}}</strong>
+<li class="flight-plan-member{{attr:inProgressClass}}"><span class="flight-plan-number" aria-hidden="true">{{content:index}}</span>{{content:flightPlanMemberPhoto}}<div class="flight-plan-member-copy"><strong>{{text:label}}</strong>
     <small>{{content:unavailable}}{{content:bottle}}</small>
     {{content:flightPlanLocation}}</div>
   {{content:flightPlanOpenBottling}}
@@ -348,7 +348,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:flightPlanAdd -->
-<div class="flight-plan-add">
+<div class="flight-plan-add" data-ds-action-row>
   <select data-flight-manual-add aria-label="{{t:flightPlan.selectBottle}}">
     {{content:choices}}</select>
   {{content:flightPlanAddButton}}</div>
@@ -381,7 +381,7 @@
       required
       value="{{attr:localToday}}"></label>
   <label>{{text:notes}}<textarea data-flight-notes maxlength="10000" rows="3"></textarea></label>
-  <div class="actions">{{content:closeModalButton}}
+  <div class="actions ds-action-stack-mobile">{{content:closeModalButton}}
             {{content:tastingFlightCreateConfirmButton}}</div>
 </div>
 <!-- /wcm-template -->
@@ -395,7 +395,7 @@
       value="{{text:name}}"></label>
   <label>{{t:tastingFlights.date}}<input type="date" data-flight-date value="{{text:date}}"></label>
   <label>{{t:tastingFlights.notes}}<textarea data-flight-notes rows="3">{{text:notes}}</textarea></label>
-  <div class="actions">{{content:tastingFlightCancelEditButton}}{{content:tastingFlightSaveButton}}</div>
+  <div class="actions ds-action-stack-mobile">{{content:tastingFlightCancelEditButton}}{{content:tastingFlightSaveButton}}</div>
 </div>
 <!-- /wcm-template -->
 
@@ -467,7 +467,7 @@
       required
       value="{{text:flightDate}}"></label>
   <label>{{text:notes}}<textarea data-flight-notes maxlength="10000" rows="4">{{text:flightNotes}}</textarea></label>
-  <div class="actions">{{content:tastingFlightCancelEditButton}}
+  <div class="actions ds-action-stack-mobile">{{content:tastingFlightCancelEditButton}}
                     {{content:tastingFlightSaveButton}}</div>
 </div>
 <!-- /wcm-template -->
@@ -501,11 +501,11 @@
 
 <!-- wcm-template:tastingFlightAdd -->
 <div class="tasting-flight-add">
-  <div class="tasting-flight-add-existing"><label>{{text:selectExisting}}
+  <div class="tasting-flight-add-existing" data-ds-action-row><label>{{text:selectExisting}}
       <select data-flight-tasting-option {{attrs:disabledAttributes}}>{{content:available}}</select></label>
     {{content:tastingFlightAttachButton}}
   </div>
-  <div class="tasting-flight-add-new"><label>{{text:chooseBottling}}
+  <div class="tasting-flight-add-new" data-ds-action-row><label>{{text:chooseBottling}}
       <select data-flight-owned-bottling>{{content:bottlings}}</select></label>
     {{content:tastingFlightNewOwnedButton}}
     {{content:tastingFlightNewExternalButton}}</div>
@@ -530,7 +530,7 @@
   {{content:length}}
   {{content:flightPlanFinish}}
   <section class="analytics-panel tasting-flight-members">
-    <div class="tasting-panel-heading">{{content:headingTitle}}
+    <div class="tasting-panel-heading ds-heading-actions-stack-mobile">{{content:headingTitle}}
                 {{content:phase}}</div>
     {{content:tastingFlightAdd}}
     {{content:warehouseBottleList}}
@@ -544,7 +544,7 @@
 
 <!-- wcm-template:tastingCreateChooser -->
 <div class="tasting-create-chooser">
-  <div class="tasting-choose-owned">
+  <div class="tasting-choose-owned" data-ds-action-row>
     <label>{{text:chooseBottling}}<select data-owned-tasting-bottling>
         {{content:owned}}</select></label>
     {{content:tastingsStartOwnedButton}}
@@ -618,7 +618,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:actions2 -->
-<div class="actions tasting-create-actions">{{content:cancelButton}}{{content:tastingCreateButton}}</div>
+<div class="actions tasting-create-actions ds-action-stack-mobile">{{content:cancelButton}}{{content:tastingCreateButton}}</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:analyticsPage6 -->
@@ -644,7 +644,7 @@
             data-tasting-title
             value="{{text:value}}"
             placeholder="{{text:titlePlaceholder}}"></label>
-        <div class="actions tasting-editor-actions">
+        <div class="actions tasting-editor-actions ds-action-stack-mobile">
           <div class="actions flavor-history-actions">
             <button
               type="button"
@@ -700,7 +700,7 @@
 <p>{{text:assignExplanation}}</p>
 <label class="tasting-assign-field">{{text:chooseBottling}}
   <select data-tasting-assign-target required>{{content:options}}</select>
-</label><div class="actions tasting-assign-actions">
+</label><div class="actions tasting-assign-actions ds-action-stack-mobile">
   {{content:closeModalButton}}
   {{content:tastingExternalAssignConfirmButton}}
 </div>

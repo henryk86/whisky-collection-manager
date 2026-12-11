@@ -54,6 +54,8 @@ test(
     await assertDom(exports, '[data-settings-panel="transfer"]:not([hidden]) a[href="/api/export/xlsx"][download]');
     assert.equal((await domElements(exports, '[data-settings-panel="transfer"] [data-act="insurance-export"]')).length, 3);
     assert.equal((await domElements(exports, '[data-settings-panel="transfer"] [data-act="insurance-samples"]')).length, 1);
+    assert.equal((await domElements(exports, '[data-act="warehouse-rooms-transfer"]')).length, 1);
+    await assertDom(exports, '[data-settings-panel="transfer"] [data-act="warehouse-rooms-transfer"]');
     assert.equal((await domElements(exports, '#import-file, [data-act="import"], a[href="/api/export/json"]')).length, 0);
   }
 );

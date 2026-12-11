@@ -1,7 +1,6 @@
 <!-- wcm-template:warehouseTransferTabButton -->
 <button
   type="button"
-  class="btn warehouse-transfer-tab{{attr:mode}}"
   role="tab"
   id="warehouse-transfer-tab-{{attr:name}}"
   aria-selected="{{attr:ariaSelected}}"
@@ -21,7 +20,7 @@
 
 <!-- wcm-template:warehouseRoomTransfer -->
 <div id="warehouse-room-transfer" class="warehouse-room-transfer">
-  <div class="warehouse-transfer-tabs" role="tablist" aria-label="{{t:warehouse.transfer.action}}">
+  <div class="warehouse-transfer-tabs collection-mode-toggle ds-segmented-control" role="tablist" aria-label="{{t:warehouse.transfer.action}}">
     {{content:tab}}
     {{content:importTab}}
   </div>

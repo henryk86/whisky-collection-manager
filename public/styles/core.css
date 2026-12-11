@@ -1218,41 +1218,13 @@ tr.clickable:hover {
   }
 
   .detail-head-actions {
-    display: grid;
+    display: flex;
     width: 100%;
+    justify-content: flex-end;
     margin-left: 0;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-    align-items: stretch;
-  }
-
-  .detail-head-actions .btn {
-    width: 100%;
-    min-width: 0;
-    min-height: 44px;
-    padding: 9px 8px;
-    font-size: 12px;
-    letter-spacing: .2px;
-  }
-
-  .detail-head-actions .ds-split-button > .btn:first-child {
-    width: auto;
-    flex: 1 1 0;
-  }
-
-  .detail-head-actions .ds-split-button > .ds-split-toggle {
-    width: 44px;
-    min-width: 44px;
-    padding: 0;
-  }
-
-  .detail-head-actions .ds-split-menu {
-    inset-inline-start: 0;
-    inset-inline-end: auto;
-  }
-
-  .detail-head-actions [data-act="bottling-map"] {
-    grid-column: 1 / -1;
+    align-items: center;
+    flex-wrap: wrap;
   }
 
   /* Native iOS search/select controls share one height. */
@@ -1753,10 +1725,15 @@ tr.clickable:hover {
 [data-collection-picker] {
   position: relative;
   font-size: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 [data-collection-picker] > summary {
   display: inline-flex;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   justify-content: center;
   gap: 9px;
@@ -1770,6 +1747,17 @@ tr.clickable:hover {
   cursor: pointer;
   font-weight: 650;
   list-style: none;
+}
+
+[data-collection-picker-trigger-label] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-collection-picker] > summary > svg {
+  flex-shrink: 0;
 }
 
 [data-collection-picker][open] {

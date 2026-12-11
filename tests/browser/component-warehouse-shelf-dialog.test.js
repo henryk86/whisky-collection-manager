@@ -125,7 +125,7 @@ test(
 );
 
 test(
-  'warehouse room actions expose one transfer entry on overview and floor plan; shelf opens all bottles',
+  'warehouse views no longer expose the settings-only room transfer; shelf opens all bottles',
   async () => {
     const w = warehouse(), state = {
       warehouse: w,
@@ -178,12 +178,10 @@ test(
          */
         refresh: async () => {},
       });
-      view.render();
-      assert.ok((await domElements(html, '[data-act="warehouse-rooms-transfer"]')).length > 0);
-      assert.equal((await domElements(html, '[data-act="warehouse-rooms-transfer"]')).length, 1);
-      state.selected = 'rooms'; view.render();
-      assert.ok((await domElements(html, '[data-act="warehouse-rooms-transfer"]')).length > 0);
-      assert.equal((await domElements(html, '[data-act="warehouse-rooms-transfer"]')).length, 1);
+      for (const section of ['overview', 'rooms', 'shelves', 'find']) {
+        state.selected = section; view.render();
+        assert.equal((await domElements(html, '[data-act="warehouse-rooms-transfer"]')).length, 0, `no room transfer in ${section}`);
+      }
       state.selected = 'shelves'; view.render();
       assert.ok((await domElements(html, '[data-act="warehouse-shelf-view"]')).length > 0);
       view.openShelfDetails('s');

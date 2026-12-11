@@ -3,7 +3,7 @@ import {bottlingMetadata} from '../domain/bottling-metadata.js';
 import {change} from '../storage/collection-store.js';
 import {normalizeBottle, normalizeBottling} from '../domain/normalization.js';
 import {markNumber} from '../domain/inventory.js';
-import {now, uid} from '../domain/collection.js';
+import {now, creationId, findBottle} from '../domain/collection.js';
 import {fail} from '../domain/errors.js';
 import {detachTastings} from '../../shared/tasting-flights.js';
 /**
@@ -27,10 +27,19 @@ function checkDistilleries(collection, bottling) {
  */
 export function createBottling(input) {
   return change(collection => {
+    const id = creationId(input.creationId);
+    const bottleId = creationId(input.firstBottle?.creationId);
+    const existing = collection.bottlings.find(entry => entry.id === id);
+    if (existing) {
+      const bottle = existing.bottles.find(entry => entry.id === bottleId);
+      if (!bottle) throw fail('Creation identifier does not match the first bottle', 409, 'api.errors.duplicateBottlingID');
+      return {bottling: bottlingMetadata(existing), bottle};
+    }
+    if (findBottle(collection, bottleId)) throw fail('Duplicate bottle identity', 409, 'api.errors.duplicateBottleID');
     const timestamp = now();
     const bottling = {
       ...normalizeBottling(input, {}, collection),
-      id: uid(),
+      id,
       bottles: [],
       tastings: [],
       createdAt: timestamp,
@@ -40,7 +49,7 @@ export function createBottling(input) {
     collection.bottlings.push(bottling);
     const bottle = {
       ...normalizeBottle(input.firstBottle || {}, {}, collection),
-      id: uid(),
+      id: bottleId,
       photos: [],
       files: [],
       createdAt: timestamp,

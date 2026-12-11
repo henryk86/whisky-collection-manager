@@ -27,6 +27,8 @@ test(
              * Ignores listener registration in this DOM-free test double.
              */
             addEventListener() {},
+            /** This fixture has no parsed form elements. @return {null} No matching element. */
+            querySelector() {return null;},
           } : null;
       },
       /**

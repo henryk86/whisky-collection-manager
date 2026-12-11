@@ -196,7 +196,10 @@ test(
         ),
       });
       await page.locator('#bottle-form button[type="submit"]').click();
-      await page.waitForSelector('.photo-tile');
+      // A draft gallery already contains photo tiles before persistence. Wait
+      // for the editor to close and the persisted detail gallery to render.
+      await page.locator('#bottle-form').waitFor({state: 'detached'});
+      await page.locator('.bottle-entry .photo-tile').waitFor();
       const facts = await page.locator('.bottle-entry-facts').innerText();
       assert.match(facts, /Öffnungsdatum/);
       assert.match(facts, /18\.10\.2026/);
@@ -1461,20 +1464,26 @@ test(
 test(
   'browser: adding a distillery within a bottling form restores unsaved fields and selected files',
   async () => {
-    await session(async ({page, open}) => {
+    await session(async ({page, open, base}) => {
       await open();
       await page.locator('[data-act="new"]').first().click();
       await page.locator('#bottling-form [name="name"]').fill('My unfinished bottling');
       await page.locator('#bottling-form [name="brand"]').fill('My unfinished brand');
       await page.locator('#bottling-form [name="whiskyType"]').selectOption('single_malt');
       assert.equal(await page.locator('#bottling-form [name="compositionComplete"]').inputValue(), 'false');
-      await page.locator('#bottling-form [name="firstPhotos"]').setInputFiles({
-        name: 'snapshot.png', mimeType: 'image/png',
-        buffer: Buffer.from(
-          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/fG8AAAAASUVORK5CYII=',
-          'base64'
-        ),
-      });
+      const form = page.locator('#bottling-form');
+      const png = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/fG8AAAAASUVORK5CYII=',
+        'base64'
+      );
+      await form.locator('[name="firstPhotos"]').setInputFiles({name: 'snapshot.png', mimeType: 'image/png', buffer: png});
+      await form.locator('[name="firstPhotoCapture"]').setInputFiles({name: 'capture.png', mimeType: 'image/png', buffer: png});
+      await form.locator('[name="firstFiles"]').setInputFiles({name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Draft notes')});
+      const photoTiles = form.locator('[data-draft-photo-list] [data-photo-tile]');
+      const photoIds = await photoTiles.evaluateAll(tiles => tiles.map(tile => tile.dataset.photoId));
+      assert.equal(photoIds.length, 2);
+      const documentId = await form.locator('[data-act="preview-file"]').getAttribute('data-file-id');
+      assert.ok(documentId);
       await page.locator('#bottling-form [data-act="add-distillery"]').click();
       await page.waitForSelector('#distillery-form');
       assert.equal(await page.locator('#bottling-form').count(), 0, 'parent form must be temporarily suspended');
@@ -1483,13 +1492,24 @@ test(
       await page.waitForSelector('#bottling-form');
       assert.equal(await page.locator('#bottling-form [name="name"]').inputValue(), 'My unfinished bottling');
       assert.equal(await page.locator('#bottling-form [name="brand"]').inputValue(), 'My unfinished brand');
-      assert.equal(
-        await page.locator('#bottling-form [name="firstPhotos"]').evaluate(el => el.files[0]?.name),
-        'snapshot.png'
-      );
+      // File inputs are cleared after each selection so repeated captures can
+      // accumulate in the draft. Assert the retained draft, not the FileList.
+      assert.deepEqual(await form.locator('[data-draft-media-selection]').allTextContents(), ['snapshot.png, capture.png', 'notes.txt']);
+      assert.deepEqual(await photoTiles.evaluateAll(tiles => tiles.map(tile => tile.dataset.photoId)), photoIds);
+      assert.equal(await form.locator('[data-act="preview-file"]').getAttribute('data-file-id'), documentId);
       const selection = page.locator('#bottling-form .distillery-option').filter({hasText: 'New Distillery in Draft'});
       assert.equal(await selection.locator('input:checked').count(), 1);
       assert.equal(await page.locator('#bottling-form [name="compositionComplete"]').inputValue(), 'true');
+      assert.equal((await requestJson(base, '/api/collection')).data.bottlings.length, 0, 'nested dialog must not persist the bottle');
+      await form.locator('button[type="submit"]').click();
+      await form.waitFor({state: 'detached'});
+      const saved = (await requestJson(base, '/api/collection')).data.bottlings;
+      assert.equal(saved.length, 1);
+      assert.equal(saved[0].name, 'My unfinished bottling');
+      assert.equal(saved[0].brand, 'My unfinished brand');
+      assert.equal(saved[0].bottles.length, 1);
+      assert.deepEqual(saved[0].bottles[0].photos.map(photo => photo.id), photoIds);
+      assert.deepEqual(saved[0].bottles[0].files.map(file => [file.id, file.name]), [[documentId, 'notes.txt']]);
     });
   }
 );

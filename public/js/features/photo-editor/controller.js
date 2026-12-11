@@ -1,11 +1,13 @@
 import {singleEditorSave} from '../../ui/edit-guard.js';
+import {request} from '../../api.js';
+import {draftAttachment, applyDraftPhotoEdit, refreshDraftMedia, assertDraftActive} from '../forms/media-selection.js';
 import {renderPhotoEditor, syncPhotoEditorControls} from './presentation.js';
 import {createPhotoEditorSession, createPhotoDraft, createPhotoControlsModel} from './view-model.js';
 import {createPhotoTools} from './tools-controller.js';
 import {createPhotoPreview} from './preview-controller.js';
 import {createPhotoSources} from './source-controller.js';
 import {createPhotoSave} from './save-controller.js';
-import {MAX_PREVIEW_SIDE, canvasFromImage, imageDataFromCanvas, clonePixels, loadSourceImage} from './image-io.js';
+import {MAX_PREVIEW_SIDE, canvasFromImage, imageDataFromCanvas, clonePixels, loadSourceImageUrl} from './image-io.js';
 
 import {t} from '../../i18n/index.js';
 
@@ -33,8 +35,11 @@ const root = () => document.querySelector('[data-photo-editor]');
  * @param {!Object} options Optional configuration for the operation.
  * @return {!Object} Photo-editor lifecycle, preview, adjustment, brush and save operations.
  */
-export function createPhotoEditor({state, showModal, closeModal, action, registerEditor}) {
+export function createPhotoEditor({state, showModal, closeModal, action, registerEditor, registerCleanup}) {
   const session = createPhotoEditorSession();
+  /** @type {{draft: Object, entry: Object}|null} */
+  let local = null;
+  let openIdentity = null;
   const {zoom, attachViewport, resetViewport} = createPhotoViewport({
     root,
     /**
@@ -60,8 +65,54 @@ export function createPhotoEditor({state, showModal, closeModal, action, registe
    * @param {string} photoId Identifier of the photo within that bottle.
    * @return {*} Matching photo of the specified physical bottle, or undefined if absent.
    */
-  const findPhoto = (bottleId, photoId) => state.collection?.bottlings.flatMap(bottling => bottling.bottles || []).find(bottle => bottle.id === bottleId)?.photos?.find(photo =>
+  const findPhoto = (bottleId, photoId) => local ? local.entry : state.collection?.bottlings.flatMap(bottling => bottling.bottles || []).find(bottle => bottle.id === bottleId)?.photos?.find(photo =>
     photo.id === photoId);
+
+  /**
+   * Resolves paths only from the selected photo model; local URLs never reach an API.
+   * @param {string} path Stored image path or form-owned local URL.
+   * @return {string} Browser image source.
+   */
+  const sourceUrl = path => local ? path : imageUrl(path);
+
+  /**
+   * The same editor operations target local metadata or the existing API.
+   * @param {string} url Existing photo editor endpoint.
+   * @param {RequestInit} options Editor mutation.
+   * @return {Promise<*>} Updated photo state.
+   */
+  async function persistRequest(url, options) {
+    if (!local) return request(url, options);
+    assertDraftActive(local.draft);
+    applyDraftPhotoEdit(local.entry, url.split('/').at(-1), options.method, options.body ? JSON.parse(String(options.body)) : {});
+    return local.entry;
+  }
+
+  /**
+   * Runs the editor's existing mutation sequence without refreshing the server for local edits.
+   * @param {Function} task Editor persistence task.
+   * @return {Promise<Object>} Action outcome.
+   */
+  async function commitAction(task) {
+    if (!local) return action(task);
+    try {return {ok: true, value: await task()};}
+    catch (error) {return {ok: false, error};}
+  }
+
+  /**
+   * Successful local saves restore their owning editor, not the underlying page.
+   * @param {boolean=} all Existing stored-photo close behavior.
+   */
+  function closeAfterSave(all) {
+    if (local) {
+      const {draft, entry} = local;
+      entry.automationDone = true;
+      entry.error = null;
+      entry.editVersion = (entry.editVersion || 0) + 1;
+      refreshDraftMedia(draft);
+      closeModal(false);
+    } else closeModal(all);
+  }
 
   /**
    * Produces the endpoint text used by the caller.
@@ -84,8 +135,8 @@ export function createPhotoEditor({state, showModal, closeModal, action, registe
 
   const {schedulePreview, showPreviewNow} = createPhotoPreview({session, root});
   const {stopPicking, stopBrush, toggleWhitePicker, toggleBrush, undoBrush, attachWhitePicker, attachMaskBrush} = createPhotoTools({session, root, setValues, syncSliders, schedulePreview});
-  const {cutout, toggleCutout, removeCutout} = createPhotoSources({session, root, findPhoto, syncSliders, stopPicking, stopBrush, resetViewport, showPreviewNow, schedulePreview, action, closeModal, displayMaxSide});
-  const mutation = singleEditorSave(createPhotoSave({session, root, findPhoto, endpoint, syncSliders, action, closeModal, displayMaxSide}));
+  const {cutout, toggleCutout, removeCutout} = createPhotoSources({session, root, findPhoto, syncSliders, stopPicking, stopBrush, resetViewport, showPreviewNow, schedulePreview, action: commitAction, closeModal: closeAfterSave, displayMaxSide, persistRequest, sourceUrl});
+  const mutation = singleEditorSave(createPhotoSave({session, root, findPhoto, endpoint, syncSliders, action: commitAction, closeModal: closeAfterSave, displayMaxSide, persistRequest}));
   const save = mutation.save;
 
 
@@ -108,6 +159,10 @@ export function createPhotoEditor({state, showModal, closeModal, action, registe
    * @param {*} button Photo action control carrying the bottle and photo identifiers.
    */
   async function open(button) {
+    local = draftAttachment(button);
+    if (button?.closest?.('[data-draft-media]') && (!local || local.entry.locked || !local.entry.ready)) {local = null; return;}
+    const identity = {};
+    openIdentity = identity;
     const bottleId = button?.dataset.id;
     const photoId = button?.dataset.photoId;
     const photo = findPhoto(bottleId, photoId);
@@ -139,6 +194,13 @@ export function createPhotoEditor({state, showModal, closeModal, action, registe
       'editor'
     );
     const host = root();
+    registerCleanup?.(() => {
+      if (openIdentity !== identity) return;
+      if (session.renderId) cancelAnimationFrame(session.renderId);
+      Object.assign(session, createPhotoEditorSession(), {generation: session.generation + 1});
+      local = null;
+      openIdentity = null;
+    });
     const originalSelection = session.previewCutout;
     registerEditor?.({
       /**
@@ -195,8 +257,8 @@ export function createPhotoEditor({state, showModal, closeModal, action, registe
       // Preload *both* saved sources. Source selection is a purely local
       // preview operation and must be immediate once the editor is ready.
       const [originalImage, cutoutImage] = await Promise.all([
-        loadSourceImage(photo.path),
-        photo.cutout?.path ? loadSourceImage(photo.cutout.path) : Promise.resolve(null),
+        loadSourceImageUrl(sourceUrl(photo.path)),
+        photo.cutout?.path ? loadSourceImageUrl(sourceUrl(photo.cutout.path)) : Promise.resolve(null),
       ]);
       if (currentGeneration !== session.generation || !root()) return;
       session.sourceImages = {original: originalImage, cutout: cutoutImage};
@@ -282,7 +344,7 @@ export function createPhotoEditor({state, showModal, closeModal, action, registe
         const original = new Image();
         original.decoding = 'async';
         original.crossOrigin = 'anonymous';
-        original.src = imageUrl(photo.path);
+        original.src = sourceUrl(photo.path);
         if (typeof original.decode === 'function') await original.decode();
         else await new Promise((resolve, reject) => {
           original.onload = resolve; original.onerror = reject;

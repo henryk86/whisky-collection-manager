@@ -3,7 +3,7 @@ import {composeMarkup} from '../ui/render-plan.js';
 import {appendContent} from '../ui/dom-renderer.js';
 import {t} from '../i18n/index.js';
 import {toast} from '../ui/notifications.js';
-import {addActionLabel, arrowLeftIcon, arrowRightIcon} from '../ui/action-icons.js';
+import {newBottlingIcon, arrowLeftIcon, arrowRightIcon, minusIcon} from '../ui/action-icons.js';
 import {renderWarehouseAssignment, mountWarehouseAssignment} from '../ui/warehouse-assignment.js';
 import {FRONT_KEYS, typeChoices, typeName, count, field, choices, footer, findFurniture} from './warehouse-presentation.js';
 import {loadTemplates} from '../ui/templates.js';
@@ -50,7 +50,7 @@ export function createWarehouseFormController({w, currentRoom, selectedFurniture
       defaultFrameSelected: range.glassFrame == null ? {"selected": true} : {},
       withFrameSelected: range.glassFrame === true ? {"selected": true} : {},
       withoutFrameSelected: range.glassFrame === false ? {"selected": true} : {},
-      actionButton: actionButton({variant: 'destructive', className: 'warehouse-door-range-remove', label: t('common.actions.remove')}),
+      actionButton: actionButton({icon: minusIcon, variant: 'destructive', className: 'warehouse-door-range-remove', label: t('common.actions.remove')}),
     });
   }
 
@@ -126,7 +126,7 @@ export function createWarehouseFormController({w, currentRoom, selectedFurniture
       ), (item?.shelves.length ?
         renderTemplate('warehouseDoorRanges', {
           doorRanges: composeMarkup((item.doorRanges || []).map(range => doorRangeRow(range, item.shelves.length))),
-          actionButton: actionButton({className: 'warehouse-door-range-add', trustedContent: addActionLabel(t("warehouse.shelves.addDoorRange"))}),
+          actionButton: actionButton({className: 'warehouse-door-range-add', icon: newBottlingIcon, label: t("warehouse.shelves.addDoorRange").replace(/^\+\s*/, '')}),
         }) : ''), renderTemplate('warehouseWallOptions', {
           content: composeMarkup([
             ['leftSidePanel', t('warehouse.walls.leftPanel'), 'left'],

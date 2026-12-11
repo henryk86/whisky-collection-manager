@@ -1,3 +1,4 @@
+import {closeIcon} from './action-icons.js';
 import {composeMarkup} from './render-plan.js';
 import {actionButton} from './buttons.js';
 import {headingTitle} from './headers.js';
@@ -166,6 +167,7 @@ export function flightPlanningHelpHtml(t) {
     limitsIntro: p('limits'),
     limitationsDetails: p('limitationsDetails'),
     closeModalButton: actionButton({
+      icon: closeIcon,
       label: t('common.actions.close'),
       action: 'close-modal',
       variant: 'primary',

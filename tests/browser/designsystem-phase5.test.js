@@ -49,20 +49,47 @@ test(
 test(
   'browser: export actions use the standard button geometry on mobile and desktop',
   async () => {
-    await session(async ({page, open}) => {
+    await session(async ({page, open, base}) => {
+      await seed(base, '005502');
       await open({query: '?view=settings'});
       await openSettingsSection(page, 'transfer');
       const panel = page.locator('[data-settings-panel="transfer"]');
       await panel.waitFor({state: 'visible'});
-      for (const width of [390, 1440]) {
-        await page.setViewportSize({width, height: 900});
+      const groups = [['settings-collection-export-formats', 2], ['settings-insurance-export-formats', 3]];
+      const checkGeometry = async expectedCount => {
         const result = await panel.evaluate(element => ({
-          heights: [...element.querySelectorAll('a.btn, button')].map(button => button.getBoundingClientRect().height),
+          heights: [...element.querySelectorAll('a.btn, button')].filter(button => button.getClientRects().length > 0).map(button => button.getBoundingClientRect().height),
           overflow: document.documentElement.scrollWidth - innerWidth,
         }));
-        assert.ok(result.heights.length >= 5);
+        assert.equal(result.heights.length, expectedCount, JSON.stringify(result));
         assert.ok(result.heights.every(height => height >= 44), JSON.stringify(result));
         assert.ok(result.overflow <= 1);
+      };
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate(value => {document.documentElement.dataset.theme = value;}, theme);
+        for (const width of [320, 390, 740, 741, 1440]) {
+          await page.setViewportSize({width, height: 900});
+          const mobile = width <= 740;
+          await checkGeometry(mobile ? 4 : 7);
+          for (const [id, count] of groups) {
+            const toggle = panel.locator(`[aria-controls="${id}"]`);
+            const items = panel.locator(`#${id}`);
+            assert.equal(await items.locator('a.btn, button').count(), count);
+            assert.equal(await toggle.isVisible(), mobile);
+            assert.equal(await items.isVisible(), !mobile);
+            if (!mobile) continue;
+            assert.equal(await toggle.isEnabled(), true);
+            await toggle.click();
+            assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+            assert.equal(await items.isVisible(), true);
+            await checkGeometry(4 + count);
+            await items.locator('a.btn, button').first().focus();
+            await page.keyboard.press('Escape');
+            assert.equal(await items.isVisible(), false);
+            assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+            assert.equal(await toggle.evaluate(node => document.activeElement === node), true);
+          }
+        }
       }
     });
   }

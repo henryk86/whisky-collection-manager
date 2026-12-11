@@ -9,7 +9,7 @@ import {encodePhotoExport} from './export-image.js';
  * @param {!Object} options Session, API action and modal callbacks.
  * @return {() => Promise<boolean>} Confirmed save operation.
  */
-export function createPhotoSave({session, root, findPhoto, endpoint, syncSliders, action, closeModal, displayMaxSide}) {
+export function createPhotoSave({session, root, findPhoto, endpoint, syncSliders, action, closeModal, displayMaxSide, persistRequest = request}) {
   /**
    * Validates and persists the current photo draft.
    * @return {Promise<boolean>} Confirmed save outcome.
@@ -34,7 +34,7 @@ export function createPhotoSave({session, root, findPhoto, endpoint, syncSliders
        * Selects for save matching the input.
        * @return {!Promise<*>} API response after selecting the intended original or cutout source.
        */
-      const selectForSave = () => request(cutoutEndpoint, {
+      const selectForSave = () => persistRequest(cutoutEndpoint, {
         method: 'PATCH', body: JSON.stringify({selected: session.previewCutout}),
       });
 
@@ -78,7 +78,7 @@ export function createPhotoSave({session, root, findPhoto, endpoint, syncSliders
         return finishSave(result);
       }
       if (!savingCutout && Object.values(storedSettings).every(value => value === 0)) {
-        const result = await commit(() => request(endpoint(), {method: 'DELETE'}));
+        const result = await commit(() => persistRequest(endpoint(), {method: 'DELETE'}));
         return finishSave(result);
       }
       const {hasEdits, cutoutDataUrl, imageDataUrl} = await encodePhotoExport(session, storedSettings, displayMaxSide());
@@ -90,7 +90,7 @@ export function createPhotoSave({session, root, findPhoto, endpoint, syncSliders
         }
         : {image: imageDataUrl, settings: storedSettings};
       const target = savingCutout ? endpoint().replace(/\/adjustments$/, '/cutout') : endpoint();
-      const result = await commit(() => request(target, {
+      const result = await commit(() => persistRequest(target, {
         method: 'PUT', body: JSON.stringify(payload),
       }));
       return finishSave(result);

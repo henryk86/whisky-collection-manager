@@ -1,3 +1,4 @@
+import {successIcon} from '../ui/action-icons.js';
 import {actionButton} from '../ui/buttons.js';
 import {replaceContent} from '../ui/dom-renderer.js';
 import {composeMarkup} from '../ui/render-plan.js';
@@ -8,9 +9,8 @@ import {request} from '../api.js';
 import {toast} from '../ui/notifications.js';
 import {editDistillationRows} from './forms/bottling.js';
 import {formValues, compareEditFields, applyEditFields} from './forms/values.js';
-import {startPhotoUploadStatus, uploadPhotos} from './photos.js';
-import {uploadFiles} from './files.js';
-import {clearDraftMediaSelection, draftBottlePhotos, updateDraftMediaSelection} from './forms/media-selection.js';
+import {startPhotoUploadStatus} from './photos.js';
+import {clearDraftMediaSelection, draftMedia, updateDraftMediaSelection, prepareDraftMedia, persistDraftMedia, refreshDraftMedia, assertDraftActive, handleDraftAttachmentAction} from './forms/media-selection.js';
 import {captureConnection, publishCaptureBottle, suggestCaptureNumber} from './quick-capture-client.js';
 import {bottlingChoiceDialog, bottlingChoiceOptions, matchingBottlings}
   from './forms/bottling-choice.js';
@@ -154,25 +154,36 @@ export function createEditors({
     const form = ev.target;
     if (form.id !== 'bottling-form' && form.id !== 'bottle-form') return;
     ev.preventDefault();
-    // Set the lock synchronously, before the first await. Duplicated clicks,
-    // Enter presses and scripted submit events must all be ignored.
-    if (form.dataset.saving === '1' || form.querySelector('[data-edit-resolution]')) return;
+    // Lock before the first await, including preparation of asynchronous photos.
+    if (form.dataset.saving === '1' || form.querySelector('[data-edit-resolution]') || !form.reportValidity()) return false;
+    const draft = draftMedia(form);
+    const data = draft.creationPayload || formValues(form);
     form.dataset.saving = '1';
     form.setAttribute('aria-busy', 'true');
-    const buttons = [...form.querySelectorAll('button[type="submit"],input[type="submit"], [data-draft-media] input[type="file"], [data-act="clear-draft-media"]')];
-    const previouslyDisabled = buttons.map(button => button.disabled);
-    buttons.forEach(button => {button.disabled = true;});
-    const photoCount = draftBottlePhotos(form).length;
-    const progress = photoCount ? startPhotoUploadStatus(photoCount) : null;
+    const controls = [...form.querySelectorAll('button, input, select, textarea')].filter(control => control.dataset.act !== 'close-modal');
+    const previouslyDisabled = controls.map(control => control.disabled);
+    controls.forEach(control => {control.disabled = true;});
+    const progress = draft.photos.some(entry => !entry.done) ? startPhotoUploadStatus(draft.photos.length) : null;
     try {
-      return await submitForm(ev, progress?.report, leave);
+      await prepareDraftMedia(draft);
+      return await submitForm(form, data, draft, progress?.report, leave);
+    } catch (error) {
+      if (!draft.disposed) {showMediaFailure(form, draft, error); toast(error.message, true);}
+      return false;
     } finally {
       progress?.close();
       delete form.dataset.saving;
       form.removeAttribute('aria-busy');
-      buttons.forEach((button, index) => {
-        button.disabled = previouslyDisabled[index];
-      });
+      controls.forEach((control, index) => {control.disabled = previouslyDisabled[index];});
+      if (!draft.disposed) {
+        refreshDraftMedia(draft);
+        if (draft.lockedMetadata) lockCommittedMetadata(form);
+        if (draft.conflictError) {
+          const error = draft.conflictError;
+          draft.conflictError = null;
+          await showEditConflict(form, error);
+        }
+      }
     }
   }
 
@@ -228,7 +239,7 @@ export function createEditors({
         return renderTemplate('row', {label: text, server: String(change.server ?? '–'), draft: String(change.draft ?? '–'),
           choice: change.conflict ? renderTemplate('choice', {key: change.key}) : ''});
       })),
-        actionButton: actionButton({variant: 'primary', label: t('forms.conflict.apply'), attributes: {'data-apply-edit-resolution': ''}}),
+        actionButton: actionButton({icon: successIcon, variant: 'primary', label: t('forms.conflict.apply'), attributes: {'data-apply-edit-resolution': ''}}),
       }));
       wrapper.append(panel.firstElementChild);
       wrapper.querySelector('[data-apply-edit-resolution]').addEventListener('click', () => {
@@ -258,169 +269,139 @@ export function createEditors({
   }
 
   /**
-   * Persists edited or newly created bottlings and physical bottles, then updates the view.
-   *
-   * @param {*} ev Submit event from the validated editor form.
-   * @param {(stage: string, index: number) => void=} report Photo processing stage feedback, if files were selected.
-   * @param {boolean=} leave Whether a guard owns the subsequent navigation.
-   * @return {Promise<boolean|void>} Confirmed save or failed validation.
+   * Shows the failure persistently inside the mounted form. A committed
+   * record is not a successful editor save until its attachments are saved.
+   * @param {HTMLFormElement} form Mounted editor.
+   * @param {!Object} draft Current retry state.
+   * @param {Error} error Failed stage.
    */
-  async function submitForm(ev, report, leave = false) {
-    if (ev.target.id === 'bottling-form') {
-      ev.preventDefault();
-      const form = ev.target;
-      const data = formValues(form);
-      const editedId = form.dataset.id;
-      const result = await action(async () => {
-        let id, firstBottleId;
-        let importPhotoError = null;
-        let photoAutomationFailures = 0;
-        let captureError = null;
-        if (editedId) {
-          await request(`/api/bottlings/${encodeURIComponent(editedId)}`, {
-            method: 'PATCH', body: JSON.stringify(data), headers: editHeaders(form),
-          });
-          id = editedId;
-        }
-        else {
-          const firstBottle = {
-            inventoryNumber: data.firstInventoryNumber || '',
-            bottleNumber: data.firstBottleNumber,
-            status: data.firstStatus || 'closed',
-            volumeType: data.firstVolumeType || 'standard',
-            volumeMl: data.firstVolumeMl,
-          };
-          const result = await request('/api/bottlings', {
-            method: 'POST', body: JSON.stringify({...data, firstBottle}),
-          });
-          id = result.bottling.id;
-          firstBottleId = result.bottle.id;
-          captureError = await publishCaptureBottle(state.auth, id, firstBottleId);
-          const files = draftBottlePhotos(form);
-          if (files.length) {
-            try {
-              photoAutomationFailures = await uploadPhotos(firstBottleId, files, {...state.collection.settings?.photoAutomation, maxSide: state.collection.settings?.photoMaxSide, displayMaxSide: state.collection.settings?.photoDisplayMaxSide}, report);
-            }
-            catch (err) {
-              toast(t("features.bottlings.photoUploadFailed", {error: err.message}), true);
-            }
-          }
-          if (getPendingImageToken() && form.querySelector('#import-image:checked')) {
-            try {
-              await request(
-                `/api/bottles/${encodeURIComponent(firstBottleId)}/photos/from-stage`,
-                {
-                  method: 'POST',
-                  body: JSON.stringify({token: getPendingImageToken()}),
-                }
-              );
-              markImageAttached();
-            } catch (error) {
-              importPhotoError = error.message;
-            }
-          }
-          const documents = [...(form.elements.firstFiles?.files || [])];
-          if (documents.length) {
-            try {
-              await uploadFiles(firstBottleId, documents);
-            }
-            catch (err) {
-              toast(t('errors.files.bottlingSavedUploadFailed', {error: err.message}), true);
-            }
-          }
-        }
-        return {id, firstBottleId, importPhotoError, photoAutomationFailures, captureError};
-      });
-      if (!result.ok) {await showEditConflict(form, result.error); return;}
-      const {id, firstBottleId, importPhotoError, photoAutomationFailures, captureError} = result.value;
-      closeModal();
-      if (!leave && !editGuard?.isLeaving()) {
-        if (firstBottleId && captureConnection(state.auth)?.role === 'producer') {
-          await navigate('detail', id, {highlightBottleId: firstBottleId});
-          await openCaptureAssignment?.(firstBottleId);
-        } else navigate('detail', id);
-      }
-      toast(
-        captureError || (importPhotoError ? t("imports.errors.bottlingSavedImageFailed", {error: importPhotoError}) :
-          photoAutomationFailures ? t('settings.photoAutomation.failed', {count: photoAutomationFailures}) : t("features.bottlings.saved")),
-        Boolean(captureError || importPhotoError || photoAutomationFailures)
-      );
-      return true;
+  function showMediaFailure(form, draft, error) {
+    const message = draft.metadata ? t('forms.media.partialSave', {error: error.message}) :
+      draft.lockedMetadata ? t('forms.media.uncertainSave', {error: error.message}) : error.message;
+    const notice = /** @type {HTMLElement|null} */ (form.querySelector('[data-draft-save-status]'));
+    if (notice) {notice.textContent = message; notice.hidden = false;}
+  }
+
+  /**
+   * Metadata already sent to a possibly committed creation must not be silently
+   * changed on retry. Only the unsaved media groups and save/cancel remain editable.
+   * @param {HTMLFormElement} form Editor with a confirmed or uncertain creation.
+   */
+  function lockCommittedMetadata(form) {
+    form.dataset.draftMetadataLocked = '1';
+    for (const control of form.querySelectorAll('input, select, textarea, button')) {
+      if (control.closest('[data-draft-media]') || control.matches('button[type="submit"], [data-act="close-modal"], #import-image, [name="importReferencePhoto"]')) continue;
+      /** @type {HTMLInputElement} */ (control).disabled = true;
     }
-    else if (ev.target.id === 'bottle-form') {
-      ev.preventDefault();
-      const form = ev.target;
-      const data = formValues(form);
-      const result = await action(async () => {
-        let bottleId;
-        let importPhotoError = null;
-        let photoAutomationFailures = 0;
-        let captureError = null;
-        if (form.dataset.id) {
-          await request(`/api/bottles/${encodeURIComponent(form.dataset.id)}`, {
-            method: 'PATCH', body: JSON.stringify(data), headers: editHeaders(form),
-          });
-          bottleId = form.dataset.id;
-        }
-        else {
-          const created = await request('/api/bottles', {
-            method: 'POST', body: JSON.stringify({
-              ...data, bottlingId: form.dataset.bottlingId,
-            }),
-          });
-          bottleId = created.id;
-          captureError = await publishCaptureBottle(state.auth, form.dataset.bottlingId, bottleId);
-        }
-        const files = draftBottlePhotos(form);
-        if (files.length) {
-          try {
-            photoAutomationFailures = await uploadPhotos(bottleId, files, {...state.collection.settings?.photoAutomation, maxSide: state.collection.settings?.photoMaxSide, displayMaxSide: state.collection.settings?.photoDisplayMaxSide}, report);
-          }
-          catch (err) {
-            toast(t('errors.files.bottleSavedPhotoFailed', {error: err.message}), true);
-          }
-        }
-        if (form.elements.importReferencePhoto?.checked && getPendingImageToken()) {
-          try {
-            await request(
-              `/api/bottles/${encodeURIComponent(bottleId)}/photos/from-stage`,
-              {
-                method: 'POST',
-                body: JSON.stringify({token: getPendingImageToken()}),
-              }
-            );
+  }
+
+  /**
+   * Performs the one-time metadata mutation, reusing stable creation IDs when
+   * the server may have committed but the client did not receive its response.
+   * @param {HTMLFormElement} form Mounted editor.
+   * @param {!Object} data Validated normalized values captured before disabling controls.
+   * @param {!Object} draft Retry state.
+   * @return {Promise<{id: string, bottleId?: string}>} Confirmed record identities.
+   */
+  async function saveMetadata(form, data, draft) {
+    if (draft.metadata) return draft.metadata;
+    const first = form.id === 'bottling-form';
+    const editedId = form.dataset.id;
+    const signal = draft.controller.signal;
+    assertDraftActive(draft);
+    if (editedId) {
+      await request(`/api/${first ? 'bottlings' : 'bottles'}/${encodeURIComponent(editedId)}`, {
+        method: 'PATCH', body: JSON.stringify(data), headers: editHeaders(form), signal,
+      });
+      return {id: first ? editedId : form.dataset.bottlingId, ...(first ? {} : {bottleId: editedId})};
+    }
+    draft.creationPayload = data;
+    try {
+      if (first) {
+        const firstBottle = {
+          inventoryNumber: data.firstInventoryNumber || '', bottleNumber: data.firstBottleNumber,
+          status: data.firstStatus || 'closed', volumeType: data.firstVolumeType || 'standard', volumeMl: data.firstVolumeMl,
+          creationId: draft.bottleId,
+        };
+        const created = await request('/api/bottlings', {method: 'POST', signal, body: JSON.stringify({...data, creationId: draft.id, firstBottle})});
+        if (created?.bottling?.id !== draft.id || created?.bottle?.id !== draft.bottleId) throw Error(t('forms.media.unconfirmedCreation'));
+        return {id: created.bottling.id, bottleId: created.bottle.id};
+      }
+      const created = await request('/api/bottles', {method: 'POST', signal, body: JSON.stringify({...data, bottlingId: form.dataset.bottlingId, creationId: draft.bottleId})});
+      if (created?.id !== draft.bottleId) throw Error(t('forms.media.unconfirmedCreation'));
+      return {id: form.dataset.bottlingId, bottleId: created.id};
+    } catch (error) {
+      if (!draft.lockedMetadata && [400, 404, 409, 413, 415, 422].includes(error.status)) draft.creationPayload = null;
+      else draft.lockedMetadata = true;
+      throw error;
+    }
+  }
+
+  /**
+   * Persists both kinds of editor through the same resumable attachment flow.
+   * Partial commits refresh the background but retain the form and all pending
+   * attachments. Retrying never issues a second confirmed metadata mutation.
+   * @param {HTMLFormElement} form Mounted editor.
+   * @param {!Object} data Validated form values.
+   * @param {!Object} draft Form-local persistence state.
+   * @param {(stage: string, index: number) => void=} report Shared photo progress.
+   * @param {boolean=} leave Whether the edit guard owns subsequent navigation.
+   * @return {Promise<boolean>} Confirmed save of metadata and all attachments.
+   */
+  async function submitForm(form, data, draft, report, leave = false) {
+    const first = form.id === 'bottling-form';
+    const editedId = form.dataset.id;
+    const result = await action(async () => {
+      draft.metadata = await saveMetadata(form, data, draft);
+      draft.lockedMetadata = true;
+      draft.creationPayload = data;
+      const {id, bottleId} = draft.metadata;
+      let captureError = null;
+      try {
+        assertDraftActive(draft);
+        if (bottleId) {
+          await persistDraftMedia(draft, bottleId, report);
+          const wantsReference = first ? form.querySelector('#import-image:checked') : form.querySelector('[name="importReferencePhoto"]:checked');
+          const token = draft.referenceToken || getPendingImageToken();
+          if (!draft.referenceSaved && wantsReference && token) {
+            draft.referenceToken = token;
+            const reference = await request(`/api/bottles/${encodeURIComponent(bottleId)}/photos/from-stage`, {
+              method: 'POST', signal: draft.controller.signal, body: JSON.stringify({token, creationId: draft.referenceId}),
+            });
+            if (reference?.id !== draft.referenceId) throw Error(t('forms.media.unconfirmedCreation'));
+            draft.referenceSaved = true;
             markImageAttached();
-          } catch (error) {
-            importPhotoError = error.message;
           }
+          assertDraftActive(draft);
+          if (!editedId) captureError = await publishCaptureBottle(state.auth, id, bottleId);
         }
-        const documents = [...(form.elements.documents?.files || [])];
-        if (documents.length) {
-          try {
-            await uploadFiles(bottleId, documents);
-          }
-          catch (err) {
-            toast(t('errors.files.bottleSavedUploadFailed', {error: err.message}), true);
-          }
-        }
-        return {bottleId, importPhotoError, photoAutomationFailures, captureError};
-      });
-      if (!result.ok) {await showEditConflict(form, result.error); return;}
-      closeModal();
-      const {bottleId, importPhotoError, photoAutomationFailures, captureError} = result.value;
-      toast(
-        captureError || (importPhotoError ?
-          t('imports.errors.bottleSavedImageFailed', {error: importPhotoError}) :
-          photoAutomationFailures ? t('settings.photoAutomation.failed', {count: photoAutomationFailures}) : t("features.notifications.bottleSaved")),
-        Boolean(captureError || importPhotoError || photoAutomationFailures)
-      );
-      if (!leave && !editGuard?.isLeaving() && !form.dataset.id) {
-        const capture = captureConnection(state.auth)?.role === 'producer';
-        if (form.dataset.fromOverview === '1' || capture) await navigate('detail', form.dataset.bottlingId, {highlightBottleId: bottleId});
-        if (capture) await openCaptureAssignment?.(bottleId);
+      } catch (error) {
+        return {id, bottleId, error};
       }
-      return true;
+      return {id, bottleId, captureError};
+    });
+    if (draft.disposed) return false;
+    if (!result.ok) {
+      showMediaFailure(form, draft, result.error);
+      draft.conflictError = result.error;
+      return false;
     }
+    const {id, bottleId, error, captureError} = result.value;
+    if (error) {
+      showMediaFailure(form, draft, error);
+      toast(t('forms.media.partialSave', {error: error.message}), true);
+      return false;
+    }
+    closeModal();
+    toast(captureError || t(first ? 'features.bottlings.saved' : 'features.notifications.bottleSaved'), Boolean(captureError));
+    if (!leave && !editGuard?.isLeaving()) {
+      const capture = !editedId && captureConnection(state.auth)?.role === 'producer';
+      if (first || (!editedId && (form.dataset.fromOverview === '1' || capture))) {
+        await navigate('detail', id, capture || (!first && bottleId) ? {highlightBottleId: bottleId} : undefined);
+      }
+      if (capture && bottleId) await openCaptureAssignment?.(bottleId);
+    }
+    return true;
   }
   return {
     newBottling,
@@ -433,6 +414,14 @@ export function createEditors({
     handleForm,
     editDistillationRows,
     clearDraftMediaSelection,
-    updateDraftMediaSelection,
+    /**
+     * Adds a native input batch using the current shared photo preferences.
+     * @param {HTMLInputElement} input Changed upload input.
+     */
+    updateDraftMediaSelection(input) {
+      const settings = state.collection?.settings;
+      updateDraftMediaSelection(input, {...settings?.photoAutomation, maxSide: settings?.photoMaxSide, displayMaxSide: settings?.photoDisplayMaxSide});
+    },
+    handleDraftAttachmentAction,
   };
 }

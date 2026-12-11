@@ -1,3 +1,4 @@
+import {resetIcon} from '../ui/action-icons.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {actionButton} from '../ui/buttons.js';
 import {t} from '../i18n/index.js';
@@ -113,6 +114,7 @@ export function filterControls(state, options) {
       filters.status || 'all'
     ),
     analyticsResetButton: actionButton({
+      icon: resetIcon,
       label: t("analytics.filters.reset"),
       action: 'analytics-reset',
     }),

@@ -6,7 +6,7 @@ import {createRoomDiagramModel, createShelfPanelModel, warehouseBottleLabel, cre
 /** Warehouse presentation helpers: pure HTML/SVG fragments and display labels.
  * No API writes, navigation or modal state. The controller is in warehouse.js.
  */
-import {addActionLabel, arrowUpIcon, arrowDownIcon, closeIcon, photoCaptureLabel}
+import {cameraIcon, arrowUpIcon, arrowDownIcon, closeIcon, arrowRightIcon, copyIcon, deleteIcon, editIcon, newBottlingIcon, successIcon, warehouseIcon}
   from '../ui/action-icons.js';
 import {displayImageUrl} from '../ui/format.js';
 import {bottlePreviewLayout} from '../ui/bottle-preview.js';
@@ -133,8 +133,8 @@ function choices(name, label, options, chosen = '') {
  */
 function footer() {
   return renderTemplate('closeModal', {
-    closeModalButton: actionButton({action: 'close-modal', label: t('common.actions.cancel')}),
-    actionButton: actionButton({variant: 'primary', type: 'submit', label: t('common.actions.save')}),
+    closeModalButton: actionButton({icon: closeIcon, action: 'close-modal', label: t('common.actions.cancel')}),
+    actionButton: actionButton({icon: successIcon, variant: 'primary', type: 'submit', label: t('common.actions.save')}),
   });
 }
 
@@ -203,7 +203,7 @@ function bottleRow(w, bottle, selected = false) {
     bottleName: String((bottleLabel(bottle)) ?? ''),
     place: place ? String(place.label ?? '') : t("detail.fields.unassigned"),
     warehouseBottleFacts: facts ? renderTemplate('warehouseBottleFacts', {facts: facts, }) : '',
-    warehouseAssignButton: actionButton({action: 'warehouse-assign', trustedContent: place ? t("warehouse.bottles.relocate") : t("warehouse.bottles.assignAction"), data: {'id': String(bottle.id ?? '')}}),
+    warehouseAssignButton: actionButton({icon: warehouseIcon, action: 'warehouse-assign', label: place ? t("warehouse.bottles.relocate") : t("warehouse.bottles.assignAction"), data: {'id': String(bottle.id ?? '')}}),
   });
 }
 
@@ -332,12 +332,12 @@ function bottleSymbol(
 function bottleActionButtons(bottle, {detailLabelKey =
   'warehouse.bottles.goToDetails'} = {}) {
   const detailsLink = bottle.bottlingId
-    ? actionLink({href: routeUrl('detail', bottle.bottlingId), variant: 'primary', action: 'open', label: t(detailLabelKey),
+    ? actionLink({icon: arrowRightIcon, href: routeUrl('detail', bottle.bottlingId), variant: 'primary', action: 'open', label: t(detailLabelKey),
       data: {id: bottle.bottlingId, 'bottle-id': bottle.id}})
     : '';
   return renderTemplate('warehouseAssign', {
     detailsLink: detailsLink,
-    warehouseAssignButton: actionButton({action: 'warehouse-assign', label: t('warehouse.bottles.relocate'), data: {'id': String(bottle.id ?? '')}}),
+    warehouseAssignButton: actionButton({icon: warehouseIcon, action: 'warehouse-assign', label: t('warehouse.bottles.relocate'), data: {'id': String(bottle.id ?? '')}}),
   });
 }
 
@@ -396,9 +396,9 @@ function shelfPanel(w, room, furniture, {managementOnly = false} = {}) {
       hint: !occupied && shelf.capacity !== 0 ? renderTemplate('hint') : '',
       warehouseShelfUpButton: actionButton({size: 'small', action: 'warehouse-shelf-up', title: t('warehouse.shelves.moveUp'), ariaLabel: t('warehouse.shelves.moveUp'), icon: arrowUpIcon, iconOnly: true, data: {'id': String(shelf.id ?? '')}, disabled: !(canMoveUp)}),
       warehouseShelfDownButton: actionButton({size: 'small', action: 'warehouse-shelf-down', title: t('warehouse.shelves.moveDown'), ariaLabel: t('warehouse.shelves.moveDown'), icon: arrowDownIcon, iconOnly: true, data: {'id': String(shelf.id ?? '')}, disabled: !(canMoveDown)}),
-      warehouseShelfCopyButton: actionButton({size: 'small', action: 'warehouse-shelf-copy', label: t('warehouse.furniture.copy'), data: {'id': String(shelf.id ?? '')}}),
-      warehouseShelfEditButton: actionButton({size: 'small', action: 'warehouse-shelf-edit', label: t('common.actions.edit'), data: {'id': String(shelf.id ?? '')}}),
-      warehouseShelfDeleteButton: actionButton({size: 'small', action: 'warehouse-shelf-delete', variant: 'destructive', label: t('common.actions.remove'), data: {'id': String(shelf.id ?? '')}}),
+      warehouseShelfCopyButton: actionButton({icon: copyIcon, responsive: true, size: 'small', action: 'warehouse-shelf-copy', label: t('warehouse.furniture.copy'), data: {'id': String(shelf.id ?? '')}}),
+      warehouseShelfEditButton: actionButton({icon: editIcon, responsive: true, size: 'small', action: 'warehouse-shelf-edit', label: t('common.actions.edit'), data: {'id': String(shelf.id ?? '')}}),
+      warehouseShelfDeleteButton: actionButton({icon: deleteIcon, responsive: true, size: 'small', action: 'warehouse-shelf-delete', variant: 'destructive', label: t('common.actions.remove'), data: {'id': String(shelf.id ?? '')}}),
     });
   }));
   return renderTemplate('panel', {
@@ -430,16 +430,16 @@ function shelfPanel(w, room, furniture, {managementOnly = false} = {}) {
             photoId: String(photo.id ?? ''),
             closeIcon: closeIcon,
           }))),
-        upload: fileAction({label: addActionLabel(t('warehouse.photos.add')), className: 'photo-add',
+        upload: fileAction({label: t('warehouse.photos.add').replace(/^\+\s*/, ''), icon: newBottlingIcon, mobileLabel: t('detail.actions.addPhotosShort'), className: 'photo-add',
           attributes: {accept: 'image/jpeg,image/png,image/webp,image/gif', multiple: true, 'data-furniture-photos': String(furniture.id ?? '')}}),
-        capture: fileAction({label: photoCaptureLabel, className: 'photo-add photo-capture',
-          attributes: {accept: 'image/*', capture: 'environment', 'data-furniture-photos': String(furniture.id ?? '')}}),
+        capture: fileAction({label: t('cutout.takePhoto'), icon: cameraIcon, className: 'photo-add photo-capture',
+          attributes: {accept: 'image/*', capture: 'environment', 'aria-label': t('cutout.takePhoto'), 'data-furniture-photos': String(furniture.id ?? '')}}),
       }) : '',
-    warehouseFurnitureCopyButton: actionButton({action: 'warehouse-furniture-copy', label: t('warehouse.furniture.copy'), data: {'id': String(furniture.id ?? '')}}),
-    warehouseFurnitureEditButton: actionButton({action: 'warehouse-furniture-edit', label: t('common.actions.edit'), data: {'id': String(furniture.id ?? '')}}),
-    warehouseFurnitureDeleteButton: actionButton({action: 'warehouse-furniture-delete', variant: 'destructive', label: t('common.actions.remove'), data: {'id': String(furniture.id ?? '')}}),
-    warehouseShelfNewButton: actionButton({action: 'warehouse-shelf-new', trustedContent: addActionLabel(t("warehouse.shelves.addWithPlus")), data: {'id': String(furniture.id ?? '')}}),
-    warehouseFindButton: actionButton({action: 'warehouse-find', label: t('warehouse.bottles.assign')}),
+    warehouseFurnitureCopyButton: actionButton({icon: copyIcon, responsive: true, action: 'warehouse-furniture-copy', label: t('warehouse.furniture.copy'), data: {'id': String(furniture.id ?? '')}}),
+    warehouseFurnitureEditButton: actionButton({icon: editIcon, responsive: true, action: 'warehouse-furniture-edit', label: t('common.actions.edit'), data: {'id': String(furniture.id ?? '')}}),
+    warehouseFurnitureDeleteButton: actionButton({icon: deleteIcon, responsive: true, action: 'warehouse-furniture-delete', variant: 'destructive', label: t('common.actions.remove'), data: {'id': String(furniture.id ?? '')}}),
+    warehouseShelfNewButton: actionButton({icon: newBottlingIcon, action: 'warehouse-shelf-new', label: t("warehouse.shelves.addWithPlus").replace(/^\+\s*/, ''), data: {'id': String(furniture.id ?? '')}}),
+    warehouseFindButton: actionButton({icon: warehouseIcon, action: 'warehouse-find', label: t('warehouse.bottles.assign')}),
   });
 }
 

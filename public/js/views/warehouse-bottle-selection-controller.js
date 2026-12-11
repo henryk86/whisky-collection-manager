@@ -38,7 +38,6 @@ export function createWarehouseBottleSelection({state, w, attachBottlePhotos, op
     });
     document.querySelectorAll('.warehouse-bottles-preview-selected').forEach((/** @type {HTMLButtonElement} */ button) => {
       button.disabled = selected.size !== 1;
-      button.textContent = t('warehouse.bottles.detailsTitle');
     });
     document.querySelectorAll('.warehouse-bottle-selection-count').forEach(label => {
       label.textContent = t('warehouse.bottles.bulkSelected', {count: selected.size});

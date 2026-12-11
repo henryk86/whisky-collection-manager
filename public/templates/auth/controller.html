@@ -57,7 +57,7 @@
   {{content:newPasswordField}}
   {{content:confirmPasswordField}}
   <p class="muted auth-note">{{content:passwordHint}}</p>{{content:errorText}}
-  <div class="actions auth-actions auth-actions--stacked">{{content:actionButton}}
+  <div class="actions auth-actions auth-actions--stacked" data-ds-action-toolbar="end">{{content:actionButton}}
     {{content:canCancel}}</div>
 </form>
 <!-- /wcm-template -->
@@ -67,7 +67,7 @@
   {{content:field}}
   {{content:passwordField}}
   {{content:errorText}}
-  <div class="actions auth-actions auth-actions--stacked">{{content:actionButton}}
+  <div class="actions auth-actions auth-actions--stacked" data-ds-action-toolbar="end">{{content:actionButton}}
     {{content:content}}</div>
 </form>
 <!-- /wcm-template -->
@@ -115,7 +115,7 @@
 <form id="auth-reset-form" class="auth-form" data-user-id="{{text:id}}">
   {{content:field}}
   <p class="muted">{{content:newUserHint}}</p>
-  <div class="actions">{{content:closeModalButton}}
+  <div class="actions ds-modal-footer ds-modal-footer--flush">{{content:closeModalButton}}
     {{content:actionButton}}
   </div>
 </form>
@@ -123,7 +123,7 @@
 
 <!-- wcm-template:handleActionP2 -->
 <p>{{content:deleteConfirm}} <strong>{{text:username}}</strong>?</p>
-<div class="actions">{{content:closeModalButton}}
+<div class="actions ds-modal-footer ds-modal-footer--flush">{{content:closeModalButton}}
             {{content:authConfirmDeleteButton}}</div>
 <!-- /wcm-template -->
 

@@ -4,10 +4,10 @@ import {session, seed} from './support.js';
 import {requestJson} from '../helpers/server.js';
 
 // Check the real rendered controls, not CSS source or duplicated fixture styles.
-async function checkGroups(page, groups) {
+async function checkGroups(page, groups, widths = [320, 390, 768, 1440]) {
   for (const theme of ['light', 'dark']) {
     await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
-    for (const width of [320, 390, 768, 1440]) {
+    for (const width of widths) {
       await page.setViewportSize({width, height: 900});
       for (const [selector, attribute, order] of groups) {
         const group = page.locator(selector);
@@ -15,6 +15,7 @@ async function checkGroups(page, groups) {
         assert.equal(await group.getAttribute('role'), 'group');
         assert.ok(await group.getAttribute('aria-label'));
         assert.deepEqual(await group.locator('button').evaluateAll((buttons, name) => buttons.map(button => button.getAttribute(name)), attribute), order);
+        assert.equal(await group.isVisible(), true, `${selector} visible at ${width}px`);
         const bounds = await group.boundingBox();
         assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width + 1, `${selector} fits at ${width}px`);
         const geometry = await group.evaluate(element => {
@@ -23,8 +24,7 @@ async function checkGroups(page, groups) {
           const insets = parseFloat(css.paddingTop) + parseFloat(css.paddingBottom) + parseFloat(css.borderTopWidth) + parseFloat(css.borderBottomWidth);
           const roomPlan = Boolean(element.closest('.warehouse-plan-tools'));
           const segmentHeight = roomPlan ? height - insets : 36;
-          const rows = css.display === 'grid' ? css.gridTemplateRows.split(' ').length : 1;
-          return {height: element.getBoundingClientRect().height, expected: rows === 1 ? height : rows * segmentHeight + insets, segmentHeight};
+          return {height: element.getBoundingClientRect().height, expected: height, segmentHeight};
         });
         assert.ok(Math.abs(geometry.height - geometry.expected) <= 1, `${selector} uses the shared outer control height`);
         const buttons = await group.locator('button').evaluateAll(elements => elements.map(element => {
@@ -75,7 +75,40 @@ test('browser: collection and warehouse segmented controls share geometry, selec
     await page.locator('.warehouse-tabs [data-section="rooms"]').click();
     await page.locator('#warehouse-room-select').selectOption(room.data.id);
     await page.locator('[data-act="warehouse-plan-mode"][data-mode="3d"]').click();
-    await checkGroups(page, [['.warehouse-camera-toolbar.ds-segmented-control', 'data-corner', ['nw', 'ne', 'se', 'sw']]]);
+    const cameras = page.locator('.warehouse-camera-toolbar.ds-segmented-control');
+    const select = page.locator('#warehouse-plan-corner');
+    await checkGroups(page, [['.warehouse-camera-toolbar.ds-segmented-control', 'data-corner', ['nw', 'ne', 'se', 'sw']]], [741, 768, 1440]);
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      for (const width of [320, 390, 740]) {
+        await page.setViewportSize({width, height: 900});
+        assert.equal(await cameras.isVisible(), false);
+        assert.equal(await select.isVisible(), true);
+        assert.ok(await select.getAttribute('aria-label'));
+        assert.deepEqual(await select.locator('option').evaluateAll(options => options.map(option => option.value)), ['nw', 'ne', 'se', 'sw']);
+        const rect = await select.boundingBox();
+        assert.equal(rect.height, 44);
+        assert.ok(rect.x >= 0 && rect.x + rect.width <= width + 1);
+        const corner = await cameras.locator('[aria-pressed="true"]').getAttribute('data-corner');
+        assert.equal(await select.inputValue(), corner);
+        const next = corner === 'sw' ? 'nw' : 'sw';
+        await select.selectOption(next);
+        await cameras.locator(`[data-corner="${next}"][aria-pressed="true"]`).waitFor({state: 'attached'});
+        await page.setViewportSize({width: 1440, height: 900});
+        assert.equal(await select.isVisible(), false);
+        assert.equal(await cameras.isVisible(), true);
+        assert.equal(await cameras.locator('[aria-pressed="true"]').getAttribute('data-corner'), next);
+        await cameras.locator('[data-corner="ne"]').click();
+        await cameras.locator('[data-corner="ne"][aria-pressed="true"]').waitFor();
+        await page.setViewportSize({width, height: 900});
+        assert.equal(await select.inputValue(), 'ne');
+      }
+    }
+    await page.locator('[data-act="warehouse-plan-mode"][data-mode="2d"]').click();
+    await page.locator('#warehouse-plan-layer').waitFor();
+    assert.equal(await cameras.count(), 0);
+    assert.equal(await select.count(), 0);
+    assert.equal(await page.locator('#warehouse-plan-zoom').count(), 0);
     await checkGroups(page, [['.warehouse-view-switch.ds-segmented-control', 'data-mode', ['2d', '3d']]]);
   });
 });

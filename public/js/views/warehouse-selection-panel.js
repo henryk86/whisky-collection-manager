@@ -1,7 +1,7 @@
 import {actionButton} from '../ui/buttons.js';
 import {t} from '../i18n/index.js';
 import {composeMarkup} from '../ui/render-plan.js';
-import {eyeIcon, eyeOffIcon} from '../ui/action-icons.js';
+import {eyeIcon, eyeOffIcon, closeIcon, deleteIcon, editIcon, successIcon} from '../ui/action-icons.js';
 import {typeName} from './warehouse-presentation.js';
 import {loadTemplates} from '../ui/templates.js';
 const renderTemplate = await loadTemplates('warehouse/warehouse.html');
@@ -16,6 +16,10 @@ const renderTemplate = await loadTemplates('warehouse/warehouse.html');
 export function renderWarehouseSelectionPanel(model, {isolate = false, compact = false, layoutOnly = false} = {}) {
   const {items, selectedCount, hasHidden} = model;
   if (!items.length) return renderTemplate('hint');
+  const selectAllLabel = t('warehouse.selection.selectAll');
+  const clearLabel = t('warehouse.selection.clear');
+  const deleteLabel = t('warehouse.bulk.deleteAction', {count: selectedCount});
+  const editLabel = t('warehouse.bulk.editAction', {count: selectedCount});
   return renderTemplate('warehouseBulkPanel', {
     compact: compact ? ' warehouse-bulk-panel--sidebar' : '',
     layoutOnly: layoutOnly ? t("warehouse.furniture.plural") : t("warehouse.selection.instructions"),
@@ -25,7 +29,7 @@ export function renderWarehouseSelectionPanel(model, {isolate = false, compact =
         count: t("warehouse.selection.count", {selected: selectedCount, total: items.length}),
       }),
     warehouseShowAll: isolate ?
-      actionButton({action: 'warehouse-show-all', className: 'warehouse-show-all', label: t('warehouse.visibility.showAll'), disabled: !(hasHidden)}) :
+      actionButton({icon: eyeIcon, responsive: true, action: 'warehouse-show-all', className: 'warehouse-show-all', label: t('warehouse.visibility.showAll'), disabled: !(hasHidden)}) :
       '',
     furniture: composeMarkup(items.map(({furniture, occupied, visible, selected, current}) => {
       const actionLabel = t(
@@ -77,10 +81,10 @@ export function renderWarehouseSelectionPanel(model, {isolate = false, compact =
     })),
     selectionControls: layoutOnly ? '' :
       renderTemplate('warehouseBulkSelectAll', {
-        warehouseBulkSelectAllButton: actionButton({action: 'warehouse-bulk-select-all', label: t('warehouse.selection.selectAll')}),
-        warehouseBulkClearButton: actionButton({action: 'warehouse-bulk-clear', className: 'warehouse-bulk-clear-btn', label: t('warehouse.selection.clear'), disabled: !(selectedCount)}),
-        warehouseBulkDeleteButton: actionButton({action: 'warehouse-bulk-delete', variant: 'destructive', className: 'warehouse-bulk-delete-btn', trustedContent: t("warehouse.bulk.deleteAction", {count: selectedCount}), disabled: !(selectedCount)}),
-        warehouseBulkEditButton: actionButton({action: 'warehouse-bulk-edit', variant: 'primary', className: 'warehouse-bulk-edit-btn', trustedContent: t("warehouse.bulk.editAction", {count: selectedCount}), disabled: !(selectedCount)}),
+        warehouseBulkSelectAllButton: actionButton({icon: successIcon, action: 'warehouse-bulk-select-all', label: selectAllLabel, title: selectAllLabel}),
+        warehouseBulkClearButton: actionButton({icon: closeIcon, action: 'warehouse-bulk-clear', className: 'warehouse-bulk-clear-btn', label: clearLabel, title: clearLabel, disabled: !(selectedCount)}),
+        warehouseBulkDeleteButton: actionButton({icon: deleteIcon, wrapLabel: true, action: 'warehouse-bulk-delete', variant: 'destructive', className: 'warehouse-bulk-delete-btn', label: deleteLabel, title: deleteLabel, ariaLabel: deleteLabel, disabled: !(selectedCount)}),
+        warehouseBulkEditButton: actionButton({icon: editIcon, wrapLabel: true, action: 'warehouse-bulk-edit', variant: 'primary', className: 'warehouse-bulk-edit-btn', label: editLabel, title: editLabel, ariaLabel: editLabel, disabled: !(selectedCount)}),
       }),
   });
 }

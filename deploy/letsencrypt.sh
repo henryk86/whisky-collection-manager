@@ -79,11 +79,10 @@ if [ "$command" = issue ] || [ "$command" = check ]; then
 fi
 
 case "$provider" in
-    netcup-clouddns|netcup-legacy)
-        # 2.1.0 supports both the new netcup CloudDNS API and the legacy CCP API.
+    netcup-clouddns|netcup-legacy)        
         # Unlike certbot's own plugin images this image has /usr/bin/env as its
         # entrypoint, so the 'certbot' executable must be passed explicitly.
-        image=coldfix/certbot-dns-netcup:v2.1.0
+        image=coldfix/certbot-dns-netcup:latest
         plugin=dns-netcup
         propagation=${propagation:-900}
         ;;
@@ -197,7 +196,7 @@ chmod 700 "$le_dir" "$le_dir/config" "$le_dir/work" "$le_dir/logs" "$published"
 
 # Run Certbot as the invoking Pi user so keys never become inaccessible
 # root-owned files on the bind-mounted host filesystem.
-set -- docker run --rm --user "$(id -u):$(id -g)" \
+set -- docker run --rm --pull always --user "$(id -u):$(id -g)" \
     -v "$le_dir/config:/etc/letsencrypt" \
     -v "$le_dir/work:/var/lib/letsencrypt" \
     -v "$le_dir/logs:/var/log/letsencrypt" \

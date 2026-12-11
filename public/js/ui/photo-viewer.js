@@ -16,7 +16,7 @@ const renderTemplate = await loadTemplates('dialogs/photo-viewer.html');
  * @param {!Object} options Optional configuration for the operation.
  * @return {!Object} Photo lightbox opening, navigation and lifecycle operations.
  */
-export function createPhotoViewer({state, showModal}) {
+export function createPhotoViewer({state, showModal, registerCleanup}) {
   let photos = [];
   let active = 0;
   const photoZoom = createPhotoZoom();
@@ -30,7 +30,8 @@ export function createPhotoViewer({state, showModal}) {
   function photoFrom(button) {
     const img = button?.querySelector('img');
     const src = img?.getAttribute('src');
-    if (!src || !src.startsWith('/') || src.startsWith('//')) return null;
+    const local = button?.closest('[data-draft-photo-list]') && /^(?:blob:|data:image\/(?:png|jpeg|webp|gif);base64,)/i.test(src || '');
+    if (!src || !local && (!src.startsWith('/') || src.startsWith('//'))) return null;
     return {src: src.startsWith('/images/') ? src.replace(/\?variant=thumb$/, '?variant=display') : src, alt: img.getAttribute('alt') || t("ui.photos.bottlePhoto")};
   }
 
@@ -82,6 +83,11 @@ export function createPhotoViewer({state, showModal}) {
         arrowRightIcon: arrowRightIcon,
       }) : '',
     }), true, Boolean(state.modal), '', 'photo');
+    // A local gallery can contain large data URLs. Do not retain them after
+    // its viewer closes, even if the form has since been discarded.
+    registerCleanup?.(() => {
+      if (photos === selection) {photos = []; active = 0;}
+    });
     photoZoom.attach();
     /** @type {HTMLElement} */ (query('.dialog .dialog-head [data-act="close-modal"]'))?.focus();
   }

@@ -89,7 +89,7 @@ textarea {
   white-space: nowrap;
 }
 
-.ds-segmented-control > button[aria-pressed="true"] {
+.ds-segmented-control > button:is([aria-pressed="true"], [aria-selected="true"]) {
   background: var(--ds-color-button-hover-bg);
   font-weight: 650;
 }
@@ -105,7 +105,7 @@ textarea {
 }
 
 @media (hover: hover) {
-  .ds-segmented-control > button[aria-pressed="false"]:hover {
+  .ds-segmented-control > button:is([aria-pressed="false"], [aria-selected="false"]):hover:not(:disabled) {
     background: color-mix(in srgb,var(--ds-color-button-hover-bg) 40%,var(--ds-color-surface));
   }
 }
@@ -369,6 +369,16 @@ select:disabled {
       gap: var(--ds-space-3);
       background-image: none;
       padding-inline-end: var(--ds-field-padding-inline);
+    }
+
+    /* The native selectedcontent slot shrinks independently of the chevron.
+       Do not clip the picker itself: its option labels remain fully readable. */
+    select > button > selectedcontent {
+      display: block;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     select::picker-icon {
@@ -948,6 +958,34 @@ input:is([type="checkbox"], [type="radio"]):focus-visible {
   outline-offset: var(--ds-focus-choice-offset);
 }
 
+/* Photo selection and camera capture share a two-column mobile action row.
+   Document selection occupies one column of the same layout. */
+.bottle-photo-add-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+}
+
+@media (max-width: 740px) {
+  .bottle-photo-add-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bottle-photo-add-actions > .ds-file-action,
+  .ds-file-action.document-add {
+    padding: var(--ds-space-1) var(--ds-space-2);
+  }
+
+  .bottle-photo-add-actions .add-action-label {
+    flex-wrap: nowrap;
+  }
+
+  .ds-file-action.document-add {
+    width: calc((100% - var(--ds-space-2)) / 2);
+  }
+}
+
 .draft-media-selection {
   display: flex;
   align-items: center;
@@ -963,4 +1001,103 @@ input:is([type="checkbox"], [type="radio"]):focus-visible {
 
 [data-draft-media] > .document-add {
   align-self: flex-start;
+}
+
+/* Responsive actions opt in; their accessible name is independent of the
+   visible label. */
+.ds-button-mobile-label {
+  display: none;
+}
+
+@media (max-width: 740px) {
+  .ds-button--responsive > .ds-button-label,
+  .ds-button--mobile-label > .ds-button-label,
+  .ds-file-action.ds-button--mobile-label .ds-button-label {
+    display: none;
+  }
+
+  .ds-button--mobile-label > .ds-button-mobile-label,
+  .ds-file-action.ds-button--mobile-label .ds-button-mobile-label {
+    display: inline;
+  }
+
+  .btn.ds-button--responsive {
+    --ds-responsive-action-size: var(--ds-button-height);
+    flex: none;
+    width: var(--ds-responsive-action-size);
+    min-width: var(--ds-responsive-action-size);
+    max-width: var(--ds-responsive-action-size);
+    height: var(--ds-responsive-action-size);
+    min-height: var(--ds-responsive-action-size);
+    max-height: var(--ds-responsive-action-size);
+    padding: 0;
+    line-height: 1;
+  }
+
+  .btn.small.ds-button--responsive {
+    --ds-responsive-action-size: var(--ds-button-height-sm);
+  }
+
+  .btn.ds-button--responsive > svg {
+    flex-shrink: 0;
+  }
+}
+
+.ds-export-group {
+  min-width: 0;
+  width: 100%;
+}
+
+.ds-export-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ds-export-group > .ds-export-toggle {
+  display: none;
+}
+
+@media (max-width: 740px) {
+  .ds-export-group > .ds-export-toggle {
+    display: flex;
+    width: 100%;
+  }
+
+  .ds-export-toggle > svg:last-child {
+    margin-inline-start: auto;
+  }
+
+  .ds-export-group:not([data-open]) > .ds-export-items {
+    display: none;
+  }
+
+  .ds-export-items {
+    flex-direction: column;
+    margin-top: 8px;
+  }
+
+  .ds-export-items > .btn {
+    width: 100%;
+    justify-content: flex-start;
+    white-space: normal;
+  }
+}
+
+.ds-file-action:has(> svg) {
+  gap: 7px;
+}
+
+@media (max-width: 740px) {
+  .ds-file-action--responsive .ds-button-label {
+    display: none;
+  }
+
+  .ds-file-action.ds-file-action--responsive {
+    width: var(--ds-button-height);
+    min-width: var(--ds-button-height);
+    max-width: var(--ds-button-height);
+    min-height: var(--ds-button-height);
+    padding: 0;
+  }
 }

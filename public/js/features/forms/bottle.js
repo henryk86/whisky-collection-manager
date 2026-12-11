@@ -1,7 +1,7 @@
 import {composeMarkup} from '../../ui/render-plan.js';
 import {actionButton} from '../../ui/buttons.js';
 import {t} from '../../i18n/index.js';
-import {inventoryScanIcon} from '../../ui/action-icons.js';
+import {inventoryScanIcon, closeIcon, sparkleIcon, successIcon} from '../../ui/action-icons.js';
 import {textInput, selectInput, areaInput} from '../../ui/fields.js';
 import {bottleStatusLabels, whiskyTypeName}
   from '../../domain/labels.js';
@@ -72,6 +72,7 @@ export function createBottleForm({state, selectors}) {
         }
       ),
       suggestBottleButton: actionButton({
+        icon: sparkleIcon,
         label: t("forms.bottle.suggestInventoryNumber"),
         action: 'suggest-bottle',
       }),
@@ -123,11 +124,12 @@ export function createBottleForm({state, selectors}) {
       commentField: areaInput(t("forms.bottle.personalComment"), 'comment', bottle.comment),
       mediaFields: renderBottleMediaFields(),
       closeModalButton: actionButton({
+        icon: closeIcon,
         label: t("common.actions.cancel"),
         action: 'close-modal',
       }),
       scanIntoBottleButton: actionButton({action: 'scan-into-bottle', icon: inventoryScanIcon, label: t('forms.bottle.scanLabel'), wrapLabel: true}),
-      actionButton: actionButton({variant: 'primary', type: 'submit', label: t('common.actions.save')}),
+      actionButton: actionButton({icon: successIcon, variant: 'primary', type: 'submit', label: t('common.actions.save')}),
     });
   }
   return bottleForm;

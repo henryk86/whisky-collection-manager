@@ -3,7 +3,7 @@ import {propertyLabel, propertyOptions} from '../../domain/bottling-properties.j
 import {composeMarkup} from '../../ui/render-plan.js';
 import {actionButton} from '../../ui/buttons.js';
 import {t} from '../../i18n/index.js';
-import {addActionLabel, closeIcon, plusIcon} from '../../ui/action-icons.js';
+import {newBottlingIcon, closeIcon, plusIcon, sparkleIcon, successIcon} from '../../ui/action-icons.js';
 import {appendContent, replaceContent} from '../../ui/dom-renderer.js';
 import {textInput, selectInput, areaInput} from '../../ui/fields.js';
 import {bottleStatusLabels, whiskyTypeLabels}
@@ -166,7 +166,7 @@ export function createBottlingForm({state, selectors}) {
         String(bottling.compositionComplete === true)
       ),
       addDistilleryButton: actionButton({
-        trustedContent: addActionLabel(t("forms.common.createButton")),
+        icon: newBottlingIcon, label: t("forms.common.createButton").replace(/^\+\s*/, ''),
         action: 'add-distillery',
       }),
       bottlerField: textInput(t("forms.bottling.bottler"), 'bottler', bottling.bottler),
@@ -220,6 +220,7 @@ export function createBottlingForm({state, selectors}) {
           }
         ),
         suggestFirstButton: actionButton({
+          icon: sparkleIcon,
           label: t("forms.bottle.suggestInventoryNumber"),
           action: 'suggest-first',
         }),
@@ -250,10 +251,11 @@ export function createBottlingForm({state, selectors}) {
         mediaFields: renderBottleMediaFields(true),
       }),
       closeModalButton: actionButton({
+        icon: closeIcon,
         label: t("common.actions.cancel"),
         action: 'close-modal',
       }),
-      actionButton: actionButton({variant: 'primary', type: 'submit', label: t('common.actions.save')}),
+      actionButton: actionButton({icon: successIcon, variant: 'primary', type: 'submit', label: t('common.actions.save')}),
     });
   }
   return bottlingForm;

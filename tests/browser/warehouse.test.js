@@ -1080,13 +1080,15 @@ test(
       await item.click();
       assert.equal(await item.getAttribute('aria-pressed'), 'false');
       await page.locator('#modal-root [data-act="close-modal"]').click();
-      for (const action of ['warehouse-room-new', 'warehouse-room-edit',
-        'warehouse-room-delete'])
-        assert.equal(await page.locator(`.warehouse-room-toolbar [data-act="${action}"]`).count(), 0);
+      for (const action of ['warehouse-room-new', 'warehouse-room-edit', 'warehouse-room-delete'])
+        assert.equal(await page.locator(`[data-act="${action}"]`).count(), 0);
       await page.locator('.warehouse-tabs [data-section="rooms"]').click();
-      for (const action of ['warehouse-room-new', 'warehouse-room-edit',
-        'warehouse-room-delete'])
-        assert.equal(await page.locator(`.warehouse-room-toolbar [data-act="${action}"]`).count(), 1);
+      assert.equal(await page.locator('.warehouse-room-toolbar [data-act="warehouse-room-new"]').count(), 1);
+      for (const action of ['warehouse-room-edit', 'warehouse-room-delete']) {
+        assert.equal(await page.locator(`[data-act="${action}"]`).count(), 1);
+        assert.equal(await page.locator(`.warehouse-room-summary .warehouse-room-actions [data-act="${action}"]`).count(), 1);
+        assert.equal(await page.locator(`.warehouse-room-toolbar [data-act="${action}"]`).count(), 0);
+      }
       await page.locator('[data-act="warehouse-plan-mode"][data-mode="2d"]').click();
       await page.locator('.warehouse-floor .warehouse-drag').dblclick();
       await page.locator('#warehouse-form [name="name"]').waitFor();
@@ -1442,8 +1444,14 @@ test('browser: room plan controls use the shared outer height and corner radius'
       if (await modeButton.getAttribute('aria-pressed') !== 'true') await modeButton.click();
       const planFilter = page.locator(mode === '3d' ? '#warehouse-plan-zoom' : '#warehouse-plan-layer');
       await planFilter.waitFor({state: 'visible'});
-      for (const width of [1440, 1024, 768, 390, 320]) {
+      for (const width of [1440, 1024, 768, 741, 740, 390, 320]) {
         await page.setViewportSize({width, height: 900});
+        const cameraSegments = page.locator('.warehouse-camera-toolbar');
+        const cameraSelect = page.locator('#warehouse-plan-corner');
+        assert.equal(await cameraSegments.count(), mode === '3d' ? 1 : 0);
+        assert.equal(await cameraSelect.count(), mode === '3d' ? 1 : 0);
+        assert.equal(await cameraSegments.isVisible(), mode === '3d' && width > 740);
+        assert.equal(await cameraSelect.isVisible(), mode === '3d' && width <= 740);
         for (const theme of ['light', 'dark']) {
           await page.evaluate(theme => {document.documentElement.dataset.theme = theme;}, theme);
           const metrics = await page.evaluate(() => {
@@ -1451,16 +1459,12 @@ test('browser: room plan controls use the shared outer height and corner radius'
             const style = getComputedStyle(toolbar);
             const expected = parseFloat(style.getPropertyValue('--ds-control-height'));
             const radius = style.getPropertyValue('--ds-control-radius').trim();
-            const controls = [...document.querySelectorAll('.warehouse-room-toolbar :is(button, select), .warehouse-plan-tools > :is(.btn, .ds-segmented-control), .warehouse-plan-tools select, .warehouse-show-all')].map(control => {
+            const controls = [...document.querySelectorAll('.warehouse-room-toolbar :is(button, select), .warehouse-room-summary .warehouse-room-actions button, .warehouse-plan-tools > :is(.btn, .ds-segmented-control), .warehouse-plan-tools select, .warehouse-show-all')].filter(control => control.getClientRects().length > 0).map(control => {
               const rect = control.getBoundingClientRect();
               const css = getComputedStyle(control);
-              const cameraRows = control.matches('.warehouse-camera-toolbar') && css.display === 'grid' ? 2 : 1;
-              // A wrapped camera switch has two rows within one shared frame.
-              const outerInsets = parseFloat(css.paddingTop) + parseFloat(css.paddingBottom) + parseFloat(css.borderTopWidth) + parseFloat(css.borderBottomWidth);
-              const targetHeight = cameraRows === 2 ? 2 * (expected - outerInsets) + outerInsets : expected;
               return {
                 name: control.id || control.dataset.act || control.className,
-                height: rect.height, targetHeight, center: rect.top + rect.height / 2,
+                height: rect.height, width: rect.width, targetHeight: expected, center: rect.top + rect.height / 2,
                 corners: [css.borderTopLeftRadius, css.borderTopRightRadius, css.borderBottomRightRadius, css.borderBottomLeftRadius],
                 isPlanControl: toolbar.contains(control),
               };
@@ -1473,14 +1477,29 @@ test('browser: room plan controls use the shared outer height and corner radius'
           }
           assert.equal(metrics.expected, 44);
           assert.equal(metrics.radius, '2px');
-          assert.ok(metrics.controls.length >= 8, 'all room and plan toolbar controls are measured');
+          assert.equal(metrics.controls.length, mode === '3d' ? 9 : 7, 'all visible room and plan toolbar controls are measured');
           for (const control of metrics.controls) {
             assert.ok(Math.abs(control.height - control.targetHeight) <= 1, `${mode}/${width}/${theme}: ${JSON.stringify(control)}`);
             assert.ok(control.corners.every(radius => radius === metrics.radius), `${mode}/${width}/${theme}: ${JSON.stringify(control)}`);
+            if (['warehouse-room-edit', 'warehouse-room-delete'].includes(control.name) || (control.name === 'warehouse-show-all' && width <= 740)) {
+              assert.ok(Math.abs(control.width - metrics.expected) <= 1, `${mode}/${width}/${theme}: icon action must be square`);
+            }
           }
           if (width === 1440) {
             const toolbar = metrics.controls.filter(control => control.isPlanControl);
             assert.ok(toolbar.every(control => Math.abs(control.center - toolbar[0].center) <= 1), `${mode}/${theme}: toolbar controls share a vertical center`);
+          }
+          if (width <= 740) {
+            const toolbar = metrics.controls.filter(control => control.isPlanControl);
+            const first = toolbar[0].center;
+            const second = toolbar.at(-1).center;
+            assert.ok(second > first, `${mode}/${width}/${theme}: two toolbar rows`);
+            if (mode === '3d') {
+              assert.ok(Math.abs(toolbar[1].center - first) <= 1);
+              assert.ok(Math.abs(toolbar[2].center - second) <= 1);
+            } else {
+              assert.ok(Math.abs(toolbar[1].center - first) <= 1);
+            }
           }
           assert.equal(metrics.overflow, false, `${mode}/${width}/${theme}: no horizontal overflow`);
         }
@@ -1540,6 +1559,9 @@ test(
         const el = selector => document.querySelector(selector)?.getBoundingClientRect();
         return {
           roomName: el('.warehouse-room-identity h3'),
+          identity: el('.warehouse-room-identity'),
+          summary: el('.warehouse-room-summary'),
+          actions: el('.warehouse-room-actions'),
           metrics: el('.warehouse-room-metrics'),
           modes: el('.warehouse-view-switch'),
           cameras: el('.warehouse-camera-toolbar'),
@@ -1556,10 +1578,12 @@ test(
         Math.abs(desktop.modes.top - desktop.zoom.top) < 4,
         `zoom and view switch share a row: ${JSON.stringify(desktop)}`
       );
-      assert.ok(
-        Math.abs(desktop.roomName.top - desktop.metrics.top) < 40,
-        `room title and metrics share a header: ${JSON.stringify(desktop)}`
-      );
+      assert.ok(desktop.actions.left >= desktop.identity.right - 1 && desktop.actions.right <= desktop.summary.right,
+        `room actions belong beside the title: ${JSON.stringify(desktop)}`);
+      assert.ok(Math.abs((desktop.identity.top + desktop.identity.bottom) / 2 - (desktop.actions.top + desktop.actions.bottom) / 2) <= 1,
+        `room title and actions share a vertical center: ${JSON.stringify(desktop)}`);
+      assert.ok(desktop.metrics.top >= Math.max(desktop.identity.bottom, desktop.actions.bottom) && desktop.metrics.bottom <= desktop.summary.bottom,
+        `metrics belong below the title and context actions in the same header: ${JSON.stringify(desktop)}`);
       await page.locator('.warehouse-room-summary').screenshot({path: 'test-artifacts/warehouse-room-header-0147.png'});
       await page.locator('.warehouse-tabs [data-section="shelves"]').click();
       await page.locator('[data-act="warehouse-furniture-bulk"]').click();
@@ -1571,6 +1595,40 @@ test(
         bulkButtons.every(height => Math.abs(height - bulkButtons[0]) < 1),
         `bulk buttons need equal heights ${JSON.stringify(bulkButtons)}`
       );
+      const bulkManager = page.locator('#modal-root .warehouse-furniture-bulk-manager');
+      const bulkActions = bulkManager.locator('.warehouse-bulk-actions');
+      const selectAll = bulkActions.locator('[data-act="warehouse-bulk-select-all"]');
+      const clear = bulkActions.locator('[data-act="warehouse-bulk-clear"]');
+      const remove = bulkActions.locator('[data-act="warehouse-bulk-delete"]');
+      const edit = bulkActions.locator('[data-act="warehouse-bulk-edit"]');
+      assert.equal(await remove.isDisabled(), true);
+      assert.equal(await edit.isDisabled(), true);
+      for (const width of [740, 390, 320]) {
+        await page.setViewportSize({width, height: 900});
+        for (const theme of ['light', 'dark']) {
+          await page.evaluate(theme => {document.documentElement.dataset.theme = theme;}, theme);
+          await selectAll.click();
+          assert.equal(await remove.isEnabled(), true);
+          assert.equal(await edit.isEnabled(), true);
+          assert.match(await remove.innerText(), /1/);
+          assert.match(await edit.innerText(), /1/);
+          const layout = await bulkActions.evaluate(group => {
+            const box = group.getBoundingClientRect();
+            return {left: box.left, right: box.right, buttons: [...group.querySelectorAll('button')].map(button => {
+              const rect = button.getBoundingClientRect();
+              return {left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, height: rect.height, text: button.innerText.trim(), fits: button.scrollWidth <= button.clientWidth + 1};
+            })};
+          });
+          assert.equal(layout.buttons.length, 4);
+          assert.ok(layout.buttons.every((button, index) => Math.abs(button.left - layout.left) <= 1 && Math.abs(button.right - layout.right) <= 1 && button.height === 44 && button.fits && button.text.length > 3 && (!index || button.top > layout.buttons[index - 1].bottom)), `${width}/${theme}: ${JSON.stringify(layout)}`);
+          await clear.click();
+          assert.equal(await remove.isDisabled(), true);
+          assert.equal(await edit.isDisabled(), true);
+          assert.match(await remove.innerText(), /0/);
+          assert.match(await edit.innerText(), /0/);
+        }
+      }
+      await page.setViewportSize({width: 1366, height: 900});
       await page.locator('#modal-root .dialog-head [data-act="close-modal"]').click();
       await page.locator('.warehouse-wall-furniture-edit').click();
       await page.locator('#modal-root .warehouse-furniture-panel').waitFor();
@@ -1755,7 +1813,7 @@ test(
       await page.locator('#site-drawer [data-act="goto-warehouse"]').click();
       await page.locator('.warehouse-tabs [data-section="rooms"]').click();
       await page.locator('#warehouse-room-select').selectOption(room.id);
-      await page.locator('.warehouse-room-toolbar [data-act="warehouse-room-delete"]').click();
+      await page.locator('.warehouse-room-summary .warehouse-room-actions [data-act="warehouse-room-delete"]').click();
       const dialog = page.locator('#modal-root [role="dialog"]');
       assert.match(await dialog.textContent(), /1 Flasche/);
       assert.equal(await dialog.locator('[data-act="warehouse-confirm-delete-unassign"]').count(), 1);
@@ -1765,7 +1823,7 @@ test(
       const afterCancel = (await requestJson(base, '/api/warehouse')).data;
       assert.equal(afterCancel.rooms.length, 2);
       assert.equal(afterCancel.assignments[bottle.bottle.id], shelf.id);
-      await page.locator('.warehouse-room-toolbar [data-act="warehouse-room-delete"]').click();
+      await page.locator('.warehouse-room-summary .warehouse-room-actions [data-act="warehouse-room-delete"]').click();
       await dialog.locator('[data-act="warehouse-confirm-delete-unassign"]').click();
       await page.locator('#modal-root [role="dialog"]').waitFor({state: 'detached'});
       const afterDelete = (await requestJson(base, '/api/warehouse')).data;

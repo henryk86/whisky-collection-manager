@@ -264,6 +264,17 @@ img[data-photo-loading][data-photo-visible] {
   justify-content: flex-end;
 }
 
+/* A wrapping action row distributes its remaining space among the labelled
+   standard controls. A lone action therefore fills its row; compact icon
+   actions and specialized controls retain their existing sizes. */
+@media (max-width: 740px) {
+  :where(.actions, .ds-inline-actions, [data-ds-action-row], .tasting-panel-heading) > .ds-action--labelled {
+    flex-grow: 1;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
 /* Receipt/document listing is reusable, but preview controls retain their
    specialised styling in bottle-details.css. */
 .document-list {

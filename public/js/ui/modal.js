@@ -1,3 +1,4 @@
+import {closeIcon, editIcon, successIcon} from './action-icons.js';
 import {composeMarkup} from './render-plan.js';
 import {materialize, replaceContent} from './dom-renderer.js';
 import {reconcileChildren} from './dom-reconcile.js';
@@ -68,12 +69,38 @@ export function createModal({state, onClose, mountContent = replaceContent, edit
     if (editGuard && state.modal) editorParticipants.set(state.modal, participant);
   }
 
+  const cleanup = new WeakMap();
+
+  /**
+   * Registers resources belonging to the current layer. Nested dialogs do not dispose their parents.
+   * @param {() => void} callback Resource cleanup.
+   */
+  function registerCleanup(callback) {
+    if (!state.modal) return;
+    const callbacks = cleanup.get(state.modal) || [];
+    callbacks.push(callback);
+    cleanup.set(state.modal, callbacks);
+  }
+
+  /**
+   * Releases resources when a modal layer is permanently removed.
+   * @param {?Object} entry Modal identity.
+   */
+  function disposeLayer(entry) {
+    if (!entry) return;
+    const callbacks = cleanup.get(entry) || [];
+    cleanup.delete(entry);
+    for (const callback of callbacks) callback();
+  }
+
   /**
    * Registers the standard form after rendering its initial controls.
    * @param {HTMLFormElement} form Mounted form with a supported save handler.
    */
   function registerForm(form) {
-    if (!form || !editGuard) return;
+    if (!form) return;
+    registerCleanup(() => form.dispatchEvent(new Event('wcm:dispose-form')));
+    if (!editGuard) return;
     registerEditor(formParticipant(form, formSnapshot(form), f => runFormSave(f, true), () => formSaves.get(form) || null));
   }
 
@@ -279,6 +306,7 @@ export function createModal({state, onClose, mountContent = replaceContent, edit
     const host = query('#modal-root');
     if (!state.modal && typeof document !== 'undefined') originFocus = document.activeElement;
     if (nested === 'replace') {
+      disposeLayer(state.modal);
       // Swap sibling forms without pushing another history entry.
     } else if (nested && state.modal && host?.firstElementChild) {
       suspended.push({
@@ -287,6 +315,8 @@ export function createModal({state, onClose, mountContent = replaceContent, edit
         focus: document.activeElement,
       });
     } else {
+      disposeLayer(state.modal);
+      for (const parent of suspended) disposeLayer(parent.modal);
       suspended.length = 0;
     }
     lockBackground(host);
@@ -337,7 +367,7 @@ export function createModal({state, onClose, mountContent = replaceContent, edit
     }, {passive: false});
     liveDialogs.get(state.modal)?.afterRender?.();
     focusFirst(host.querySelector('.dialog'));
-    const form = /** @type {HTMLFormElement|null} */ (editGuard ? overlay.querySelector('#bottling-form, #bottle-form, #distillery-form, #warehouse-form, #backup-profile-form') : null);
+    const form = /** @type {HTMLFormElement|null} */ (overlay.querySelector('#bottling-form, #bottle-form, #distillery-form, #warehouse-form, #backup-profile-form'));
     if (form) registerForm(form);
   }
 
@@ -354,6 +384,7 @@ export function createModal({state, onClose, mountContent = replaceContent, edit
     if (pendingConfirmation) {
       const resolve = pendingConfirmation; pendingConfirmation = null; resolve(false);
     }
+    disposeLayer(state.modal);
     onClose();
     const host = query('#modal-root');
     if (!all && suspended.length) {
@@ -366,6 +397,7 @@ export function createModal({state, onClose, mountContent = replaceContent, edit
       else focusFirst(parent.overlay.querySelector?.('.dialog'));
       return;
     }
+    for (const parent of suspended) disposeLayer(parent.modal);
     suspended.length = 0;
     state.modal = null;
     if (host) mountContent(host, '');
@@ -389,8 +421,9 @@ export function createModal({state, onClose, mountContent = replaceContent, edit
     t('common.actions.cancel')) {
     return new Promise(resolve => {
       const buttons = composeMarkup(
-        actionButton({label: cancelLabel, action: 'close-modal'}),
+        actionButton({icon: closeIcon, label: cancelLabel, action: 'close-modal'}),
         actionButton({
+          icon: successIcon,
           label: acceptLabel,
           action: 'modal-confirm-accept',
           variant: 'primary',
@@ -436,6 +469,7 @@ export function createModal({state, onClose, mountContent = replaceContent, edit
     return new Promise(resolve => {
       const buttons = composeMarkup(options.map(({id, label, primary}) =>
         actionButton({
+          icon: id === 'save' ? successIcon : id === 'discard' ? closeIcon : editIcon,
           label,
           variant: primary ? 'primary' : 'secondary',
           action: 'modal-choice',
@@ -523,6 +557,7 @@ export function createModal({state, onClose, mountContent = replaceContent, edit
     hasUnsavedEdits,
     currentEditor,
     registerEditor,
+    registerCleanup,
     registerForm,
     setFormSaver,
     runFormSave,

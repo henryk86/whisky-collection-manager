@@ -307,6 +307,15 @@ tr.clickable:focus-visible {
   margin-top: 14px;
 }
 
+@media (max-width: 740px) {
+  .flight-plan-member > .ds-action--labelled {
+    flex: 0 0 100%;
+    width: 100%;
+    min-width: 0;
+    white-space: normal;
+  }
+}
+
 @media (max-width:720px) {
   .flight-plan-options {
     grid-template-columns: 1fr;
@@ -733,13 +742,6 @@ tr.clickable:focus-visible {
   justify-content: space-between;
   width: 100%;
   border-radius: var(--ds-control-radius);
-}
-
-.collection-filter-picker [data-collection-picker-trigger-label] {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .collection-filter-picker-menu {

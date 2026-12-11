@@ -1,3 +1,4 @@
+import {closeIcon, searchIcon} from '../../ui/action-icons.js';
 import {resourceUrl} from '../../ui/resource-url.js';
 import {actionButton} from '../../ui/buttons.js';
 import {t} from '../../i18n/index.js';
@@ -122,7 +123,7 @@ export function createScanner({state, showModal, resolveCode}) {
     await stopScan();
     const sequence = scannerSequence;
     pairingHandler = onPairing;
-    const closeModalButton = actionButton({label: t("common.actions.close"), action: 'close-modal'});
+    const closeModalButton = actionButton({icon: closeIcon, label: t("common.actions.close"), action: 'close-modal'});
     const camera = renderTemplate('camera');
     const codeImage = renderTemplate('codeImage');
     showModal(
@@ -132,7 +133,7 @@ export function createScanner({state, showModal, resolveCode}) {
         codeImage,
         manualCodeField: textInput(t("scanner.input.manualInventoryNumber"), 'manualCode', '', {full: true, }),
         closeModalButton,
-        submitCodeButton: actionButton({action: 'submit-code', variant: 'primary', label: t('scanner.actions.findAndApplyCode'), data: {'assign': assign ? '1' : '0'}}),
+        submitCodeButton: actionButton({icon: searchIcon, action: 'submit-code', variant: 'primary', label: t('scanner.actions.findAndApplyCode'), data: {'assign': assign ? '1' : '0'}}),
       })
     );
     if (!window.isSecureContext) {

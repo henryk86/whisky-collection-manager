@@ -6,12 +6,12 @@ import {directTagList} from '../ui/tags.js';
 import {headingTitle, headerActions, sectionHeader, pageHeader, backNavigation}
   from '../ui/headers.js';
 import {
-  panel, detailField, detailGrid, emptyState, divider, actionToolbar,
-  documentList, documentItem
+  panel, detailField, detailGrid, emptyState, divider, actionToolbar
 } from '../ui/content.js';
-import {displayPhotoPath, isReferencePhoto} from '../../../shared/photo-images.js';
+import {displayPhotoPath} from '../../../shared/photo-images.js';
 import {t} from '../i18n/index.js';
 import {renderBottlePhotos, renderBottleDocumentAction} from '../ui/bottle-photos.js';
+import {renderPhotoTiles, renderBottleDocuments, referencePhotoLabels, referencePhotoBadge} from '../ui/bottle-attachments.js';
 import {loadTemplates} from '../ui/templates.js';
 
 const renderTemplate = await loadTemplates('detail/detail.html');
@@ -57,9 +57,10 @@ const FACT_KEYS = Object.freeze({
  */
 const factLabel = label => FACT_KEYS[label] ? t(FACT_KEYS[label]) : label;
 import {
-  editIcon, deleteIcon, arrowDownIcon, locationIcon, newBottlingIcon,
-  closeIcon, arrowLeftIcon, arrowRightIcon, gripIcon,
-  sparkleIcon, successIcon, minusIcon, tagIcon, externalLinkIcon, bottlingCharacteristicIcons
+  editIcon, deleteIcon, locationIcon, newBottlingIcon,
+  closeIcon, arrowRightIcon,
+  sparkleIcon, successIcon, minusIcon, tagIcon, externalLinkIcon, bottlingCharacteristicIcons,
+  downloadIcon, notesIcon, smartphoneIcon, warehouseIcon
 } from '../ui/action-icons.js';
 import {glencairnRatingSymbol} from '../ui/glencairn-icon.js';
 import {flavorChart} from '../ui/flavor-profile.js';
@@ -67,37 +68,10 @@ import {displayImageUrl, formatValue, formatDate} from '../ui/format.js';
 import {bottleStatusLabels} from '../domain/labels.js';
 
 import {startPhotoUploadStatus, uploadPhotos} from '../features/photos.js';
-import {uploadFiles, formatFileSize} from '../features/files.js';
+import {uploadFiles} from '../features/files.js';
 import {toast} from '../ui/notifications.js';
 import {attachPhotoSorting} from '../features/photo-order.js';
 import {captureConnection} from '../features/quick-capture-client.js';
-/**
- * Distinguishes declared Whiskybase images from other external references.
- * @param {import('../../../shared/types.js').Photo} photo Stored photo.
- * @return {{label: string, title: string, kind: string}|null} Reference badge and accessible description.
- */
-function referencePhotoLabels(photo) {
-  if (!isReferencePhoto(photo)) return null;
-  return photo.source === 'whiskybase' ? {
-    label: 'WB', title: t('detail.photos.whiskybaseReferenceNotice'), kind: t('whiskybase.images.reference'),
-  } : {
-    label: 'REF', title: t('detail.photos.externalReferenceNotice'), kind: t('imports.images.reference'),
-  };
-}
-
-/**
- * Renders the reference badge without unrelated template bindings.
- * @param {import('../../../shared/types.js').Photo} photo Stored photo.
- * @param {string} template Badge template name.
- * @return {*} Rendered badge or empty content.
- */
-function referencePhotoBadge(photo, template) {
-  const labels = referencePhotoLabels(photo);
-  if (!labels) return '';
-
-  return template === 'photoSource' ? renderTemplate('photoSource', {label: labels.label, title: labels.title}) : renderTemplate('bottleMainSource', {label: labels.label, title: labels.title});
-}
-
 /**
  * Creates the detail-view controller bound to collection selection and navigation.
  *
@@ -119,34 +93,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
     const complete = bottling.completionStatus === 'complete';
     const tastingRadar = radar ? flavorChart(radar, {compact: true}) : '';
     const list = composeMarkup(bottleRows.map(({entry, entryPhotos, firstPhoto, storageShelfId, storageName, highlighted}) => {
-      const photoGallery =
-        renderBottlePhotos(entry.id, composeMarkup((entry.photos || []).map(photo =>
-            renderTemplate('photoTile', {
-              id: photo.id,
-              imageUrl: displayImageUrl(displayPhotoPath(photo), 'thumb'),
-              bottleWithNumber: t(
-                "detail.photos.bottleWithNumber",
-                {
-                  kind: referencePhotoLabels(photo)?.kind || t("detail.photos.personalPhoto"),
-                  number: entry.inventoryNumber || '',
-                }
-              ),
-              editorEntryId: entry.id,
-              photoId: photo.id,
-              editIcon: editIcon,
-              photoCutoutBadge: photo.cutout ? renderTemplate('photoCutoutBadge', {sparkleIcon: sparkleIcon, }) : '',
-              deleteEntryId: entry.id,
-              deletePhotoId: photo.id,
-              closeIcon: closeIcon,
-              photoSource: referencePhotoBadge(photo, 'photoSource'),
-              previousEntryId: entry.id,
-              previousPhotoId: photo.id,
-              arrowLeftIcon: arrowLeftIcon,
-              gripIcon: gripIcon,
-              nextEntryId: entry.id,
-              nextPhotoId: photo.id,
-              arrowRightIcon: arrowRightIcon,
-            }))));
+      const photoGallery = renderBottlePhotos(entry.id, renderPhotoTiles(entry.id, entry.photos || [], {inventoryNumber: entry.inventoryNumber || ''}));
       return renderTemplate('bottle', {
         firstPhoto: firstPhoto ? ' has-photos' : ' without-photos',
         highlightBottleId: highlighted ? ' scanned-bottle' : '',
@@ -174,22 +121,25 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
           composeMarkup(
             "\n                            ",
             actionButton({
+              icon: warehouseIcon, responsive: true,
               label: t('warehouse.bottles.relocate'),
               action: 'warehouse-assign',
               data: {id: entry.id},
             }),
             captureConnection(state.auth)?.role === 'producer' ? actionButton({
+              icon: smartphoneIcon,
               label: t('quickCapture.enqueue'), action: 'quick-capture-enqueue', data: {id: entry.id, 'bottling-id': bottling.id},
             }) : '',
             "\n                            ",
             splitActionButton({
               id: `bottle-edit-actions-${entry.id}`,
               label: t('detail.actions.moreEditActions'),
-              primary: {label: t('common.actions.edit'), action: 'edit-bottle', data: {id: entry.id}, icon: editIcon, wrapLabel: true},
+              primary: {responsive: true, label: t('common.actions.edit'), action: 'edit-bottle', data: {id: entry.id}, icon: editIcon, wrapLabel: true},
               menu: actionButton({label: t('tags.edit'), action: 'edit-tags', icon: tagIcon, data: {id: entry.id, kind: 'bottle'}, className: 'ds-split-menu-item'}),
             }),
             "\n                            ",
             actionButton({
+              responsive: true,
               label: t('common.actions.delete'),
               action: 'delete-bottle',
               variant: 'destructive',
@@ -260,30 +210,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
         galleryHeading: t('detail.sections.bottlePhotos', {count: entryPhotos.length}),
         photoGallery: photoGallery,
         replace: t("detail.statistics.attachmentCount", {count: (entry.files || []).length}),
-        length: (entry.files || []).length ? documentList(entry.files.map(file =>
-          documentItem(renderTemplate('previewFile', {
-            id: entry.id,
-            fileId: file.id,
-            name: file.name,
-            openPreview: t('detail.documents.openPreview'),
-            fileLabel: file.name,
-            formatFileSize: formatFileSize(file.size),
-            evidenceButton: actionButton({
-              label: file.purchaseEvidence ? t('insurance.unmarkReceipt') : t('insurance.markReceipt'),
-              action: 'mark-purchase-evidence', data: {id: entry.id, 'file-id': file.id, evidence: !file.purchaseEvidence},
-              attributes: {'aria-pressed': String(Boolean(file.purchaseEvidence))},
-            }),
-            deleteFileButton: actionButton({
-              label: t('common.actions.delete'),
-              action: 'delete-file',
-              variant: 'destructive',
-              data: {id: entry.id, 'file-id': file.id},
-              ariaLabel: t('detail.documents.deleteNamed', {name: file.name, }),
-              icon: deleteIcon,
-              wrapLabel: true,
-            }),
-            linkButton: actionLink({href: '/api/bottles/' + String(encodeURIComponent(entry.id)) + '/files/' + String(encodeURIComponent(file.id)), className: 'document-download', ariaLabel: t('detail.documents.downloadNamed', {name: file.name}), icon: arrowDownIcon, label: t('detail.documents.download'), wrapLabel: true, attributes: {'download': file.name}}),
-          })))) : emptyState({description: t("detail.empty.noAttachments")}),
+        length: renderBottleDocuments(entry.id, entry.files || []),
         uploadDocument: renderBottleDocumentAction({'data-bottle-files': entry.id}),
       });
     }));
@@ -303,6 +230,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
         actions: headerActions(
           composeMarkup(relatedDistilleries.length ?
             actionButton({
+              responsive: true,
               label: relatedDistilleries.length > 1 ? t('detail.sections.mapLocations') : t('detail.actions.showOnMap'),
               action: 'bottling-map',
               title: t('detail.map.showRelatedDistilleries'),
@@ -312,6 +240,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
               id: 'bottling-edit-actions',
               label: t('detail.actions.moreEditActions'),
               primary: {
+                responsive: true,
                 label: t('common.actions.edit'), action: 'edit-bottling', icon: editIcon, wrapLabel: true,
               },
               menu: composeMarkup(actionButton({
@@ -321,6 +250,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
                 data: {id: bottling.id, status: complete ? 'incomplete' : 'complete'},
               }), actionButton({label: t('tags.edit'), action: 'edit-tags', icon: tagIcon, data: {id: bottling.id, kind: 'bottling'}, className: 'ds-split-menu-item'})),
             }), "\n    ", actionButton({
+              responsive: true,
               label: t('common.actions.delete'),
               action: 'delete-bottling',
               variant: 'destructive',
@@ -367,13 +297,14 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
       title: t('tastings.title'),
       sectionHeader: sectionHeader({
         title: t('tastings.title'),
-        className: 'tasting-summary-heading',
+        className: 'tasting-summary-heading ds-heading-actions-stack-mobile',
         description: latest ? '' : t('tastings.none'),
         descriptionClass: 'hint tasting-summary-empty',
         copyClass: 'tasting-summary-section-heading',
         actionsClass: 'tasting-summary-heading-actions',
         actions: composeMarkup(latest ? '' :
           actionButton({
+            icon: notesIcon, responsive: true,
             label: t('tastings.openAll'),
             action: 'tastings-open',
           }), "\n                ", actionButton({
@@ -403,6 +334,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
             formatDate: formatDate(latest.tastedOn),
             count: t('tastings.count', {count: tastingCount}),
             tastingsOpenButton: actionButton({
+              icon: notesIcon, responsive: true,
               label: t('tastings.openOne'),
               action: 'tastings-open',
               data: {'tasting-id': latest.id},
@@ -423,6 +355,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
       }) : '',
       physicalBottlesHeading: sectionHeader({
         title: t('detail.statistics.bottleAndSampleCount', {count: physicalBottles.length}),
+        className: 'ds-heading-actions-stack-mobile',
         actionsBare: true,
         actions: actionButton({
           label: t('detail.actions.addAnotherBottle').replace(/^\+\s*/, ''),

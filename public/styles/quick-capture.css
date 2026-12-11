@@ -171,7 +171,23 @@
   }
 
   .quick-capture-device-status > .btn {
-    grid-column: 2;
-    justify-self: start;
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+}
+
+@media (max-width: 740px) {
+  .quick-capture-page [data-ds-action-toolbar] {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .quick-capture-page [data-ds-action-toolbar] > .btn,
+  .quick-capture-page .quick-capture-device-status > .btn,
+  .quick-capture-page .quick-capture-pairing-copy > .btn {
+    width: 100%;
+    white-space: normal;
   }
 }

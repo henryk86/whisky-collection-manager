@@ -1,13 +1,12 @@
 import {composeMarkup} from '../../ui/render-plan.js';
 import {actionButton} from '../../ui/buttons.js';
 import {t} from '../../i18n/index.js';
-import {plusIcon, minusIcon} from '../../ui/action-icons.js';
+import {plusIcon, minusIcon, sparkleIcon, resetIcon, closeIcon, successIcon, eyeIcon} from '../../ui/action-icons.js';
 import {PHOTO_ADJUSTMENT_GROUPS} from './adjustments.js';
 import {DEFAULT_MASK_BRUSH_SIZE} from './mask-brush.js';
 import {loadTemplates} from '../../ui/templates.js';
 
 const renderTemplate = await loadTemplates('photo-editor/controller.html');
-const resetIcon = renderTemplate('resetIconSvg');
 const pipetteIcon = renderTemplate('pipetteIconSvg');
 
 /**
@@ -43,7 +42,7 @@ export function renderPhotoEditor(photo) {
     zoomIn: t('photoEditor.zoomIn'),
     zoomInTitle: t('photoEditor.zoomIn'),
     plusIcon: plusIcon,
-    before: t('photoEditor.before'),
+    beforeButton: actionButton({size: 'small', icon: eyeIcon, label: t('photoEditor.before'), action: 'photo-editor-before', wrapLabel: true, disabled: true, attributes: {'data-photo-editor-ready': '', 'aria-pressed': 'false'}}),
     title: t('photoEditor.title'),
     adjustmentsTab: t('photoEditor.adjustmentsTab'),
     cutoutTab: t('photoEditor.cutoutTab'),
@@ -64,26 +63,25 @@ export function renderPhotoEditor(photo) {
           resetIcon: resetIcon,
           sliders: composeMarkup(group.sliders.map(sliderHtml)),
         }))),
-    t: t(photo.cutout ? 'photoEditor.recutout' : 'cutout.title'),
+    cutoutButton: actionButton({size: 'small', icon: sparkleIcon, label: t(photo.cutout ? 'photoEditor.recutout' : 'cutout.title'), action: 'photo-editor-cutout', disabled: true, attributes: {'data-photo-editor-ready': ''}}),
     photoEditorToggleCutout: photo.cutout ?
-      renderTemplate('photoEditorToggleCutout', {
-        selected: photo.cutout.selected ? t('cutout.showOriginal') : t('cutout.showCutout'),
-      }) : '',
-    remove: t('cutout.remove'),
+      actionButton({size: 'small', icon: eyeIcon, label: t(photo.cutout.selected ? 'cutout.showOriginal' : 'cutout.showCutout'), action: 'photo-editor-toggle-cutout', wrapLabel: true, attributes: {'data-photo-editor-existing-cutout': ''}}) : '',
+    removeCutoutButton: actionButton({size: 'small', icon: closeIcon, label: t('cutout.remove'), action: 'photo-editor-remove-cutout', variant: 'destructive', disabled: true, attributes: {'data-photo-editor-ready': '', hidden: true}}),
     maskTools: t('photoEditor.maskTools'),
-    erase: t('photoEditor.erase'),
-    restore: t('photoEditor.restore'),
-    brushUndo: t('photoEditor.brushUndo'),
+    eraseButton: actionButton({size: 'small', icon: minusIcon, label: t('photoEditor.erase'), action: 'photo-editor-brush-mode', attributes: {'data-photo-brush-mode': 'erase', 'aria-pressed': 'false'}}),
+    restoreButton: actionButton({size: 'small', icon: plusIcon, label: t('photoEditor.restore'), action: 'photo-editor-brush-mode', attributes: {'data-photo-brush-mode': 'restore', 'aria-pressed': 'false'}}),
+    brushUndoButton: actionButton({size: 'small', icon: resetIcon, label: t('photoEditor.brushUndo'), action: 'photo-editor-brush-undo', disabled: true}),
     brushSize: t('photoEditor.brushSize'),
     defaultBrushSize: DEFAULT_MASK_BRUSH_SIZE,
     loading: t('photoEditor.loading'),
-    autoButton: actionButton({label: t('photoEditor.auto'), action: 'photo-editor-auto', disabled: true, attributes: {'data-photo-editor-ready': ''}}),
-    resetButton: actionButton({label: t('photoEditor.reset'), action: 'photo-editor-reset', disabled: true, attributes: {'data-photo-editor-ready': ''}}),
+    autoButton: actionButton({icon: sparkleIcon, label: t('photoEditor.auto'), action: 'photo-editor-auto', disabled: true, attributes: {'data-photo-editor-ready': ''}}),
+    resetButton: actionButton({icon: resetIcon, label: t('photoEditor.reset'), action: 'photo-editor-reset', disabled: true, attributes: {'data-photo-editor-ready': ''}}),
     closeModalButton: actionButton({
+      icon: closeIcon,
       label: t('common.actions.cancel'),
       action: 'close-modal',
     }),
-    saveButton: actionButton({label: t('common.actions.save'), action: 'photo-editor-save', variant: 'primary', disabled: true, attributes: {'data-photo-editor-ready': ''}}),
+    saveButton: actionButton({icon: successIcon, label: t('common.actions.save'), action: 'photo-editor-save', variant: 'primary', disabled: true, attributes: {'data-photo-editor-ready': ''}}),
   });
 }
 
@@ -122,7 +120,7 @@ export function syncPhotoEditorControls(host, model) {
   if (generateButton) generateButton.disabled = model.busy || !model.sourceData;
   for (const button of /** @type {Iterable<HTMLButtonElement>} */ (host.querySelectorAll('[data-photo-editor-existing-cutout]'))) {
     button.disabled = model.busy || Boolean(model.pendingCutout) || !model.sourceData;
-    button.textContent = model.previewCutout ? t('cutout.showOriginal') : t('cutout.showCutout');
+    button.querySelector('span').textContent = model.previewCutout ? t('cutout.showOriginal') : t('cutout.showCutout');
   }
   host.dataset.photoPreviewSource = model.previewCutout ? 'cutout' : 'original';
   const undoCutout = /** @type {HTMLButtonElement} */ (host.querySelector('[data-act="photo-editor-remove-cutout"]'));
@@ -150,6 +148,6 @@ export function syncPhotoEditorControls(host, model) {
   const before = host.querySelector('[data-act="photo-editor-before"]');
   if (before) {
     before.setAttribute('aria-pressed', String(model.showingBefore));
-    before.textContent = model.showingBefore ? t('photoEditor.after') : t('photoEditor.before');
+    before.querySelector('span').textContent = model.showingBefore ? t('photoEditor.after') : t('photoEditor.before');
   }
 }

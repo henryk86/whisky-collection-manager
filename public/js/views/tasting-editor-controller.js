@@ -1,3 +1,4 @@
+import {closeIcon, deleteIcon, successIcon} from '../ui/action-icons.js';
 import {readExternalFields} from './tasting-presentation.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {replaceElement} from '../ui/dom-renderer.js';
@@ -440,16 +441,16 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
       canRedo: flavorSession.history.canRedo ? {} : {"disabled": true},
       draft: draft ? '' :
         renderTemplate('tastingEditDone', {
-          saveButton: actionButton({label: t('common.actions.save'), action: 'tasting-edit-done', variant: 'primary'}),
-          cancelButton: actionButton({label: t('common.actions.cancel'), action: 'tasting-edit-cancel'}),
-          tastingDeleteButton: actionButton({action: 'tasting-delete', variant: 'destructive', label: t('common.actions.delete'), data: {'tasting-id': value.id}}),
+          saveButton: actionButton({icon: successIcon, label: t('common.actions.save'), action: 'tasting-edit-done', variant: 'primary'}),
+          cancelButton: actionButton({icon: closeIcon, label: t('common.actions.cancel'), action: 'tasting-edit-cancel'}),
+          tastingDeleteButton: actionButton({icon: deleteIcon, action: 'tasting-delete', variant: 'destructive', label: t('common.actions.delete'), data: {'tasting-id': value.id}}),
         }),
       colorHeading: sectionHeader({
         title: t('tasting.colorHeading'),
         layout: 'tasting-panel-heading',
         actionsBare: true,
         actions:
-          actionButton({action: 'tasting-color-clear', label: t('tasting.colorClear'), disabled: !(flavorSession.history.value.whiskyColor)}),
+          actionButton({icon: closeIcon, action: 'tasting-color-clear', label: t('tasting.colorClear'), disabled: !(flavorSession.history.value.whiskyColor)}),
       }),
       whiskyColorSelector: whiskyColorSelector(flavorSession.history.value.whiskyColor),
       flavorHeading: sectionHeader({
@@ -457,7 +458,7 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
         layout: 'tasting-panel-heading',
         actionsBare: true,
         actions:
-          actionButton({action: 'tasting-flavor-clear', label: t('tastings.clearRadar'), disabled: !(flavorSession.history.value.flavorProfile)}),
+          actionButton({icon: closeIcon, action: 'tasting-flavor-clear', label: t('tastings.clearRadar'), disabled: !(flavorSession.history.value.flavorProfile)}),
       }),
       hiddenAttributes: flavorSession.history.value.flavorProfile ? {"hidden": true} : {},
       notRecorded: t('flavor.notRecorded'),
@@ -473,14 +474,15 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
         layout: 'tasting-panel-heading',
         actionsBare: true,
         actions:
-          actionButton({action: 'tasting-rating-clear', label: t('tasting.clearRating'), disabled: flavorSession.history.value.rating == null}),
+          actionButton({icon: closeIcon, action: 'tasting-rating-clear', label: t('tasting.clearRating'), disabled: flavorSession.history.value.rating == null}),
       }),
       glencairnRating: glencairnRating(flavorSession.history.value.rating),
       ratingComment: t('tasting.ratingComment'),
       ratingCommentValue: flavorSession.history.value.ratingComment,
       actions: draft ? renderTemplate('actions2', {
-        cancelButton: actionButton({label: t('common.actions.cancel'), action: 'tasting-edit-cancel'}),
+        cancelButton: actionButton({icon: closeIcon, label: t('common.actions.cancel'), action: 'tasting-edit-cancel'}),
         tastingCreateButton: actionButton({
+          icon: successIcon,
           label: t('tastings.save'),
           action: 'tasting-create',
           variant: 'primary',
@@ -830,10 +832,12 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
         chooseBottling: t('tastings.chooseBottling'),
         options: options,
         closeModalButton: actionButton({
+          icon: closeIcon,
           label: t('common.actions.cancel'),
           action: 'close-modal',
         }),
         tastingExternalAssignConfirmButton: actionButton({
+          icon: successIcon,
           label: t('tastings.assignToCollection'),
           action: 'tasting-external-assign-confirm',
           variant: 'primary',

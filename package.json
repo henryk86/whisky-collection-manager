@@ -43,14 +43,14 @@
   },
   "license": "MIT",
   "dependencies": {
-    "html5-qrcode": "2.3.8",
+    "html5-qrcode": "2.3.9",
     "sharp": "0.35.6",
     "three": "0.187.0"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
     "acorn": "8.19.0",
-    "playwright-core": "1.65.1",
+    "playwright-core": "1.65.2",
     "typescript": "7.0.2"
   }
 }

@@ -132,12 +132,13 @@ test(
     const cert = path.join(x.data, 'secrets/letsencrypt/published/current/fullchain.pem');
     assert.ok(fs.readFileSync(cert, 'utf8').includes('BEGIN CERTIFICATE'));
     const before = fs.readFileSync(cert);
-    assert.match(fs.readFileSync(x.log, 'utf8'), /certbot\/dns-cloudflare:latest certonly/);
+    assert.match(fs.readFileSync(x.log, 'utf8'), /run --rm --pull always --user [^\n]+ certbot\/dns-cloudflare:latest certonly/);
     assert.match(fs.readFileSync(x.log, 'utf8'), /--dns-cloudflare-credentials \/run\/secrets\/dns.ini/);
     result = x.run('renew', {MOCK_ISSUE_NEW: '0'});
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /unveraendert/);
     assert.deepEqual(fs.readFileSync(cert), before);
+    assert.match(fs.readFileSync(x.log, 'utf8'), /run --rm --pull always --user [^\n]+ certbot\/dns-cloudflare:latest renew/);
     assert.doesNotMatch(fs.readFileSync(x.log, 'utf8'), /compose --profile letsencrypt exec/);
   }
 );
@@ -154,7 +155,8 @@ test(
     assert.equal(result.status, 0, result.stderr);
     assert.notEqual(fs.readlinkSync(current), first);
     const log = fs.readFileSync(x.log, 'utf8');
-    assert.match(log, /certbot\/dns-rfc2136:latest certonly/);
+    assert.match(log, /run --rm --pull always --user [^\n]+ certbot\/dns-rfc2136:latest certonly/);
+    assert.match(log, /run --rm --pull always --user [^\n]+ certbot\/dns-rfc2136:latest renew/);
     assert.match(log, /--dns-rfc2136-credentials \/run\/secrets\/dns.ini/);
     assert.match(log, /compose --profile letsencrypt exec -T letsencrypt-proxy nginx -t/);
     assert.match(log, /compose --profile letsencrypt exec -T letsencrypt-proxy nginx -s reload/);
@@ -162,7 +164,7 @@ test(
 );
 
 test(
-  'netcup CloudDNS uses the v1 API key, supported ARM64 image and explicit authenticator',
+  'netcup CloudDNS uses the v1 API key, pulls the latest image and uses an explicit authenticator',
   t => {
     const x = fixture(t, 'netcup-clouddns');
     let result = x.run('check', {LE_DNS_PROPAGATION_SECONDS: ''});
@@ -170,14 +172,14 @@ test(
     result = x.run('issue', {LE_DNS_PROPAGATION_SECONDS: ''});
     assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
     const log = fs.readFileSync(x.log, 'utf8');
-    assert.match(log, /coldfix\/certbot-dns-netcup:v2\.1\.0 certbot certonly/);
+    assert.match(log, /run --rm --pull always --user [^\n]+ coldfix\/certbot-dns-netcup:latest certbot certonly/);
     assert.match(log, /--authenticator dns-netcup/);
     assert.match(log, /--dns-netcup-credentials \/run\/secrets\/dns\.ini/);
     assert.match(log, /--dns-netcup-propagation-seconds 900/);
     assert.doesNotMatch(log, /--dns-netcup --dns-netcup-credentials/);
     result = x.run('renew', {MOCK_ISSUE_NEW: '0'});
     assert.equal(result.status, 0, result.stderr);
-    assert.match(fs.readFileSync(x.log, 'utf8'), /coldfix\/certbot-dns-netcup:v2\.1\.0 certbot renew/);
+    assert.match(fs.readFileSync(x.log, 'utf8'), /run --rm --pull always --user [^\n]+ coldfix\/certbot-dns-netcup:latest certbot renew/);
   }
 );
 
@@ -199,7 +201,12 @@ test(
     const x = fixture(t, 'netcup-legacy');
     let result = x.run('issue');
     assert.equal(result.status, 0, result.stderr);
-    assert.match(fs.readFileSync(x.log, 'utf8'), /--authenticator dns-netcup/);
+    const log = fs.readFileSync(x.log, 'utf8');
+    assert.match(log, /run --rm --pull always --user [^\n]+ coldfix\/certbot-dns-netcup:latest certbot certonly/);
+    assert.match(log, /--authenticator dns-netcup/);
+    result = x.run('renew', {MOCK_ISSUE_NEW: '0'});
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(fs.readFileSync(x.log, 'utf8'), /run --rm --pull always --user [^\n]+ coldfix\/certbot-dns-netcup:latest certbot renew/);
     fs.writeFileSync(x.creds, 'dns_netcup_customer_id = 123456\n', {mode: 0o600});
     result = x.run('check');
     assert.notEqual(result.status, 0);

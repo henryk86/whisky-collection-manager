@@ -1,7 +1,7 @@
 import {composeMarkup} from './render-plan.js';
 import {sectionHeader} from './headers.js';
 import {actionButton} from './buttons.js';
-import {closeIcon} from './action-icons.js';
+import {closeIcon, deleteIcon} from './action-icons.js';
 import {loadTemplates} from './templates.js';
 
 const renderTemplate = await loadTemplates('dialogs/modal-layout.html');
@@ -72,8 +72,9 @@ export function destructiveFooter({cancelLabel, acceptLabel, acceptAction,
   className = ''}) {
   return modalFooter(
     composeMarkup(
-      actionButton({label: cancelLabel, action: 'close-modal'}),
+      actionButton({icon: closeIcon, label: cancelLabel, action: 'close-modal'}),
       actionButton({
+        icon: deleteIcon,
         label: acceptLabel, action: acceptAction,
         variant: 'destructive',
       })

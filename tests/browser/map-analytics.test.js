@@ -1019,8 +1019,18 @@ test(
       });
       assert.ok(detail.title.right <= detail.parent.right + 2, 'title must fit inside the detail header');
       assert.ok(detail.actions.top >= detail.title.bottom, 'all action buttons belong below the title');
-      assert.ok(detail.map.bottom <= detail.edit.top, 'map button is its own first row');
-      assert.ok(Math.abs(detail.edit.top - detail.remove.top) <= 1, 'edit and delete share the same row');
+      assert.ok(Math.abs(detail.map.top - detail.edit.top) <= 1 && Math.abs(detail.edit.top - detail.remove.top) <= 1, 'compact map, edit and delete share the same row');
+      assert.ok(detail.map.right <= detail.edit.left && detail.edit.right <= detail.remove.left, 'approved action order and separate targets');
+      for (const rect of [detail.map, detail.edit, detail.remove]) {
+        assert.equal(rect.width, 44);
+        assert.equal(rect.height, 44);
+      }
+      for (const action of ['bottling-map', 'edit-bottling', 'delete-bottling']) {
+        const button = page.locator(`.detail-head-actions [data-act="${action}"]`);
+        assert.ok(await button.getAttribute('aria-label'));
+        assert.ok(await button.getAttribute('title'));
+        assert.equal(await button.locator('.ds-button-label').isVisible(), false);
+      }
       assert.ok(detail.actions.right <= detail.parent.right + 2, 'action buttons must not overflow');
 
       await page.locator('[data-act="back"]').first().click();
@@ -1102,3 +1112,47 @@ test(
     });
   }
 );
+
+
+test('browser: analytics reset remains a full-width labelled action on mobile', async () => {
+  for (const [language, label] of [['de', 'Zurücksetzen'], ['en', 'Reset']]) {
+    await session(async ({page, open}) => {
+      await open({query: `?view=analysis&lang=${language}`});
+      const filters = page.locator('.analytics-filters');
+      const reset = filters.getByRole('button', {name: label, exact: true});
+      await reset.waitFor();
+      for (const width of [320, 390, 600, 740, 741, 1024, 1440]) {
+        await page.setViewportSize({width, height: 900});
+        for (const theme of ['light', 'dark']) {
+          await page.evaluate(value => {document.documentElement.dataset.theme = value;}, theme);
+          assert.equal(await reset.innerText(), label);
+          assert.equal(await reset.locator('svg').isVisible(), true);
+          const geometry = await reset.evaluate(node => {
+            const rect = node.getBoundingClientRect();
+            const parent = node.parentElement;
+            const style = getComputedStyle(parent);
+            const first = parent.querySelector('select').getBoundingClientRect();
+            return {
+              width: rect.width, height: rect.height, top: rect.top, firstTop: first.top,
+              available: parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+              overflow: document.documentElement.scrollWidth - innerWidth,
+            };
+          });
+          const context = `${language}/${theme}/${width}: ${JSON.stringify(geometry)}`;
+          assert.equal(geometry.height, 44, context);
+          assert.ok(geometry.width > 44 && geometry.overflow <= 1, context);
+          if (width <= 740) assert.ok(Math.abs(geometry.width - geometry.available) <= 1, context);
+          else assert.ok(geometry.width < geometry.available, context);
+          if (width > 850) assert.ok(Math.abs(geometry.top - geometry.firstTop) <= 1, context);
+        }
+      }
+      await page.setViewportSize({width: 390, height: 844});
+      const status = filters.locator('[data-analytics-filter="status"]');
+      await status.selectOption('open');
+      assert.equal(await status.inputValue(), 'open');
+      await reset.click();
+      await page.waitForFunction(() => document.querySelector('[data-analytics-filter="status"]')?.value === 'all');
+      assert.equal(await status.inputValue(), 'all');
+    });
+  }
+});

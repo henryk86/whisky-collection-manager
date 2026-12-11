@@ -3034,12 +3034,6 @@
   bottom: 28px;
 }
 
-.bottle-photo-add-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .bottle-entry .bottle-documents {
   grid-area: documents;
   grid-column: 1 / -1;
@@ -3126,4 +3120,77 @@
 /* The heading offset belongs to the bottling view, not inline markup. */
 .detail-bottling-section {
   margin-top: 18px;
+}
+
+@media (max-width: 740px) {
+  /* The compact split action may sit to the left of another icon button.
+     Anchor the disclosure to the full action row so it cannot leave the
+     viewport at narrow widths. Both detail action groups use this layout. */
+  .detail-head-actions,
+  .bottle-entry-actions {
+    position: relative;
+  }
+
+  :is(.detail-head-actions, .bottle-entry-actions) .ds-split-button {
+    position: static;
+  }
+
+  :is(.detail-head-actions, .bottle-entry-actions) .ds-split-menu {
+    max-width: min(290px, 100%);
+  }
+
+  .detail-head-actions .ds-split-button > .ds-button--responsive {
+    flex: none;
+  }
+
+  .bottle-entry-actions {
+    justify-content: flex-end;
+  }
+
+  .bottle-entry-actions > .btn.ds-button--responsive {
+    flex: none;
+  }
+
+  .tasting-edit-meta-panel .tasting-editor-actions {
+    justify-self: stretch;
+  }
+
+  .tasting-editor-actions > .flavor-history-actions {
+    flex: 0 0 auto;
+    justify-content: flex-end;
+  }
+
+  .tasting-flight-member-actions {
+    justify-content: flex-end;
+  }
+
+  .bottle-entry .document-add {
+    justify-content: center;
+  }
+
+  .tasting-create-chooser > .ds-action--labelled {
+    width: 100%;
+  }
+}
+
+/* Deferred media uses the same gallery and document controls as the detail
+   page. Its file rows obey the existing mobile modal action contract. */
+[data-draft-media-gallery] {
+  min-width: 0;
+}
+
+[data-draft-media-gallery]:empty {
+  display: none;
+}
+
+[data-draft-media-gallery] .document-preview-link {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+@media (max-width: 740px) {
+  [data-draft-media-gallery] .document-list li > .ds-button {
+    flex: 1 1 100%;
+    width: 100%;
+  }
 }

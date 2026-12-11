@@ -6,7 +6,7 @@ import {destructiveFooter} from './ui/modal-layout.js';
 import {chooseLanguage, t} from './i18n/index.js';
 import {request, sessionRevision, editCondition} from './api.js';
 import {toast, reportLoadFailure} from './ui/notifications.js';
-import {bindSplitButtons} from './ui/buttons.js';
+import {bindExportGroups, bindSplitButtons} from './ui/buttons.js';
 import {bindDualRanges} from './ui/dual-range.js';
 import {preserveManualComposition, suggestSingleDistilleryComposition} from './features/forms/composition.js';
 import {routeUrl} from './navigation/routes.js';
@@ -559,7 +559,7 @@ export function bindEvents(
      * @param {*} button Button control involved in the interaction.
      * @return {*} No return value; opens a file-deletion confirmation.
      */
-    'delete-file': button => confirmDeletion(
+    'delete-file': button => editors?.handleDraftAttachmentAction?.(button) || confirmDeletion(
       deletionBottle(button.dataset.id),
       t("ui.confirmations.deleteAttachment"),
       t("ui.confirmations.deleteAttachmentQuestion"),
@@ -580,7 +580,7 @@ export function bindEvents(
      * @param {!HTMLElement} button Attachment designation control.
      * @return {Promise<*>} Mutation and collection refresh outcome.
      */
-    'mark-purchase-evidence': button => action(() => request(
+    'mark-purchase-evidence': button => editors?.handleDraftAttachmentAction?.(button) || action(() => request(
       `/api/bottles/${encodeURIComponent(button.dataset.id)}/files/${encodeURIComponent(button.dataset.fileId)}`,
       {method: 'PATCH', body: JSON.stringify({purchaseEvidence: button.dataset.evidence === 'true'})}
     ), {scope: 'collection'}),
@@ -627,14 +627,14 @@ export function bindEvents(
      * @param {*} button Button control involved in the interaction.
      * @return {!Promise<*>} Completion of the requested photo reordering operation.
      */
-    'move-photo': button => import('./features/photo-order.js').then(({movePhoto}) => movePhoto(button.dataset.id, button.dataset.photoId, Number(button.dataset.dir), action)),
+    'move-photo': button => editors?.handleDraftAttachmentAction?.(button) || import('./features/photo-order.js').then(({movePhoto}) => movePhoto(button.dataset.id, button.dataset.photoId, Number(button.dataset.dir), action)),
     /**
      * Handles the delete photo interaction.
      *
      * @param {*} button Button control involved in the interaction.
      * @return {*} No return value; opens a photo-deletion confirmation.
      */
-    'delete-photo': button => confirmDeletion(
+    'delete-photo': button => editors?.handleDraftAttachmentAction?.(button) || confirmDeletion(
       deletionBottle(button.dataset.id),
       t("ui.confirmations.deletePhoto"),
       t("ui.confirmations.deletePhotoQuestion"),
@@ -689,6 +689,7 @@ export function bindEvents(
     },
   };
   bindSplitButtons(root);
+  bindExportGroups(root);
   bindDualRanges(root);
   const preparing = new WeakSet();
   root.addEventListener('click', async (/** @type {MouseEvent} */ event) => {
@@ -889,8 +890,7 @@ export function bindEvents(
     if (state.page === 'home' && target.matches?.(
       '#pagination-size, [id^=filter-], [data-collection-column], #collection-add-flavor-axis, [data-flavor-profile-status], [data-flavor-axis], [data-overview-filter]')) {home.handleChange(target); return;}
     if (target.matches?.('[data-draft-media] input[type="file"]')) {
-      const field = target.closest('[data-draft-media]');
-      if (field) editors.updateDraftMediaSelection(field);
+      editors.updateDraftMediaSelection(target);
       return;
     }
     if (target.matches?.('input[data-bottle-files], input[data-bottle-photos]')) {
@@ -966,6 +966,12 @@ export function bindEvents(
     }
     if (target.id === 'warehouse-room-select') {
       warehouseView.selectRoom(target.value, state.selected === 'shelves' ? 'shelves' : 'rooms'); return;
+    }
+    if (target.id === 'warehouse-plan-corner') {
+      if (['nw', 'ne', 'se', 'sw'].includes(target.value)) {
+        state.warehousePlanCorner = target.value; render();
+      }
+      return;
     }
     if (target.id === 'warehouse-plan-layer') {
       state.warehousePlanLevel = target.value; render(); return;

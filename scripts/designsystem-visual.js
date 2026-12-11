@@ -19,7 +19,7 @@ import {startTestServer, requestJson} from '../tests/helpers/server.js';
 import {assertModalBackdrop, comparePNG} from './visual-png.js';
 import {assessCapture, browserWarning, pixelMode} from './visual-policy.js';
 import {supportsAuthRoleChange} from './visual-capture-pair.js';
-import {scenariosForSide, captureMatrix, expectsGuardedDismissal} from './visual-scenarios.js';
+import {scenariosForSide, captureMatrix, expectsGuardedDismissal, openBaseRoomTransfer} from './visual-scenarios.js';
 import {captureOrigin, supportsCapture, seedExtendedFixtures, visualResponses} from './visual-extended-fixtures.js';
 import {createVisualInterceptionScope} from './visual-interception.js';
 import {recordSVGAsset, svgEvidenceExpression, fingerprintSVGRegions} from './visual-svg.js';
@@ -429,6 +429,19 @@ async function openCaptureTarget(url, name, visual = null) {
  */
 function visibleElement(selector) {
   return `[...document.querySelectorAll(${JSON.stringify(selector)})].find(el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[hidden]'))`;
+}
+
+/**
+ * Resolves route placeholders against the isolated collection fixture.
+ * @param {string} route Route template.
+ * @param {!Object} fixture Current collection fixture.
+ * @return {string} Route with encoded fixture identifiers.
+ */
+function fixtureRoute(route, fixture) {
+  return route.replace(/\{(\w+)\}/g, (_, key) => {
+    if (!fixture[key]) throw new Error(`Missing visual fixture ${key}`);
+    return encodeURIComponent(fixture[key]);
+  });
 }
 
 /**
@@ -1258,15 +1271,33 @@ try {
     if (!plannedScenarios().includes(scenario)) continue;
     connectionFailure = name === 'connection-failed';
     sessionCookie = scenario.session ? sessions[scenario.session] : '';
-    const route = scenario.route.replace(/\{(\w+)\}/g, (_, key) => {
-      if (!fixture[key]) throw new Error(`Missing visual fixture ${key}`);
-      return encodeURIComponent(fixture[key]);
-    });
+    const route = fixtureRoute(scenario.route, fixture);
     const collectionFilterScenario = name.startsWith('collection-filters-');
     const modalScenario = name.startsWith('modal-');
     const menuScenario = name.startsWith('menu-');
     try {
-      await render(route, ready, actions, scenario, fixture);
+      if (comparisonBase && name === 'modal-warehouse-transfer') {
+        const entry = await openBaseRoomTransfer(async (entry, action) => {
+          await render(fixtureRoute(entry.route, fixture), entry.ready, entry.actions, scenario, fixture);
+          // Presence, not visibility: a hidden or disabled existing action is
+          // a failure when opening it, not evidence that the feature is absent.
+          return await evaluate(`Boolean(document.querySelector(${JSON.stringify(action)}))`);
+        }, async (action, ready) => {
+          const expression = visibleElement(action);
+          await until(`(${expression}) && !(${expression}).disabled`, action);
+          await evaluate(`(${expression}).click()`);
+          await settleCapture();
+          await until(visibleElement(ready), ready);
+        });
+        if (entry === null) {
+          unavailableBaseFeatures.push(scenario.baseFeature);
+          const warning = 'Visual base has no room-transfer entry in settings, room plans or warehouse overview; only candidate captures are required.';
+          warnings.push(warning);
+          console.log(`VISUAL NOTICE: ${warning}`);
+          continue;
+        }
+        console.log(`Visual base room-transfer entry: ${entry}`);
+      } else await render(route, ready, actions, scenario, fixture);
       if (name === 'modal-flight-expanded') await expandFlightPlanner();
     } catch (error) {
       problems.push(`${name}: ${error.message}`);

@@ -71,6 +71,7 @@ export function createTastingsView({
       sectionHeader: sectionHeader({
         title: t('tastings.entries'),
         layout: 'tasting-panel-heading',
+        className: 'ds-heading-actions-stack-mobile',
         actionsBare: true,
         actions:
           actionButton({action: 'tastings-start-choice', variant: 'primary', icon: newBottlingIcon, label: t('tastings.add'), wrapLabel: true}),
@@ -84,10 +85,11 @@ export function createTastingsView({
               name: b.fullName ?? b.name,
             }))),
           tastingsStartExternalButton: actionButton({
+            icon: newBottlingIcon,
             label: t('tastings.outsideCollection'),
             action: 'tastings-start-external',
           }),
-          tastingsStartOwnedButton: actionButton({action: 'tastings-start-owned', label: t('tastings.fromCollection'), disabled: !(owned.length)}),
+          tastingsStartOwnedButton: actionButton({icon: newBottlingIcon, action: 'tastings-start-owned', label: t('tastings.fromCollection'), disabled: !(owned.length)}),
         }) : '',
       warehouseBottleList: entries.length ?
         renderTemplate('warehouseBottleList3', {
@@ -117,6 +119,7 @@ export function createTastingsView({
       sectionHeader: sectionHeader({
         title: t('tastings.entriesCount', {count: tastings.length}),
         layout: 'tasting-panel-heading',
+        className: 'ds-heading-actions-stack-mobile',
         actionsBare: true,
         actions:
           actionButton({action: 'tastings-new', variant: 'primary', icon: newBottlingIcon, label: t('tastings.add'), wrapLabel: true}),

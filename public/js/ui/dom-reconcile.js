@@ -1,3 +1,5 @@
+import {refreshNativeSelectLabel} from './dom-renderer.js';
+
 /**
  * Small, dependency-free keyed DOM reconciliation for explicitly opted-in page
  * regions. Unlike string outerHTML comparisons, this preserves unchanged
@@ -33,6 +35,9 @@ function compatible(a, b) {
  * @param {*} next Next candidate state or entry.
  */
 function reconcileNode(current, next) {
+  // Native customizable selects own the selectedcontent clone of the current
+  // option. A detached render plan may not contain that browser-generated text.
+  if (current.localName === 'selectedcontent') return;
   // Imperative widgets own their event and animation lifecycle. A subtree
   // marked as an island is always remounted; the rest remains keyed/morphed.
   if (next.getAttribute?.('data-reconcile') === 'replace') {
@@ -74,6 +79,8 @@ function reconcileNode(current, next) {
   // Do not reset text currently entered into a focused control.
   if (current === document.activeElement && ['INPUT', 'TEXTAREA'].includes(current.tagName)) return;
   reconcileChildren(current, next);
+  // The native label can also become stale when an option changes in-place.
+  refreshNativeSelectLabel(current);
 }
 
 /**

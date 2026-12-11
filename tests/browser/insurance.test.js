@@ -22,6 +22,44 @@ function pageText(pdf) {
   });
 }
 
+/**
+ * Reads a real generated report in both browser transport modes. The normal
+ * path still requires the native download event. DOM-only mode cannot navigate
+ * to download URLs, so capture the application's anchor and read its actual
+ * blob or one-use ZIP response instead.
+ * @param {!Object} page Playwright page.
+ * @param {!Object} button Visible export action.
+ * @return {!Promise<{url: string, bytes: Buffer}>} Actual report bytes.
+ */
+async function readReportDownload(page, button) {
+  if (!domOnly) {
+    const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
+    return {url: download.url(), bytes: fs.readFileSync(await download.path())};
+  }
+  await page.evaluate(() => {
+    const click = HTMLAnchorElement.prototype.click;
+    window.__insuranceDownload = null;
+    HTMLAnchorElement.prototype.click = function() {
+      if (!this.hasAttribute('download')) return click.call(this);
+      HTMLAnchorElement.prototype.click = click;
+      window.__insuranceDownload = {url: this.href, name: this.download};
+    };
+  });
+  await button.click();
+  await page.waitForFunction(() => window.__insuranceDownload !== null);
+  const {url, name} = await page.evaluate(() => window.__insuranceDownload);
+  assert.ok(name.endsWith(url.startsWith('blob:') ? '.pdf' : '.zip'));
+  if (url.startsWith('blob:')) {
+    const bytes = await page.evaluate(async href => Array.from(new Uint8Array(await (await fetch(href)).arrayBuffer())), url);
+    return {url, bytes: Buffer.from(bytes)};
+  }
+  assert.match(url, /\/api\/insurance\/export\/[a-f0-9-]{36}$/);
+  const response = await fetch(url);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /application\/zip/);
+  return {url, bytes: Buffer.from(await response.arrayBuffer())};
+}
+
 test('browser: insurance checklist, purchase evidence, local PDF and streamed ZIP downloads', async () => {
   await session(async ({base, page, open}) => {
     const created = await requestJson(base, '/api/bottlings', 'POST', {name: 'Insurance Whisky – Größe 山崎', firstBottle: {inventoryNumber: '000123', purchasePrice: 25, currency: 'EUR', purchaseDate: '2026-11-01'}});
@@ -49,77 +87,81 @@ test('browser: insurance checklist, purchase evidence, local PDF and streamed ZI
     await page.locator('[data-act="insurance-samples"]').click();
     await page.setViewportSize({width: 390, height: 900});
     assert.ok(await page.evaluate(() => document.body.scrollWidth <= window.innerWidth));
-    if (!domOnly) {
-      for (const format of ['summary', 'detail', 'zip']) {
-        const [download] = await Promise.all([page.waitForEvent('download'), page.locator(`[data-act="insurance-export"][data-format="${format}"]`).click()]);
-        const bytes = fs.readFileSync(await download.path());
-        if (format === 'zip') {
-          assert.match(download.url(), /\/api\/insurance\/export\/[a-f0-9-]{36}$/);
-          assert.equal(bytes.readUInt32LE(0), 0x04034b50);
-          assert.ok(bytes.includes(original));
-          assert.ok(bytes.includes(receipt));
-          assert.ok(bytes.includes(Buffer.from('manifest.json')));
-          assert.ok(bytes.includes(Buffer.from('000123 - Insurance Whisky – Größe 山崎/Fotos/000123 - Insurance Whisky – Größe 山崎 - 01.png')));
-          assert.ok(bytes.includes(Buffer.from('000123 - Insurance Whisky – Größe 山崎/Dokumente/Rechnung.pdf')));
-          assert.ok(bytes.includes(Buffer.from('Versicherungsdokumentation.pdf')));
-          assert.ok(bytes.includes(Buffer.from(Buffer.from('Zugehöriger Archivordner', 'latin1').toString('hex'))));
-        } else {
-          assert.match(download.url(), /^blob:/);
-          assert.equal(bytes.subarray(0, 8).toString(), '%PDF-1.4');
-          const pdf = bytes.toString('latin1');
-          assert.match(pdf, /BT \/F\d+ /);
-          assert.ok(pdf.includes(Buffer.from('Versicherungsdokumentation').toString('hex')));
-          const containsText = text => pdf.includes(Buffer.from(text, 'latin1').toString('hex'));
-          assert.ok(containsText('Sammlungsinventar'));
-          assert.equal(containsText('Zugehöriger Archivordner'), false);
-          assert.ok(containsText('THE PRIVATE RESERVE'));
-          assert.match(pdf, /\/BaseFont \/Times-Roman/);
-          assert.match(pdf, /0\.7412 0\.5961 0\.3843 rg/);
-          for (const excluded of ['Vollständig dokumentiert', 'Fehlende Nachweise und Angaben', 'Eigene Originalfotos', 'Kaufpreis mit Währung', 'Samples ausgeschlossen', 'Samples einbezogen']) {
-            assert.equal(containsText(excluded), false, `PDF must not include ${excluded}`);
-          }
-          // The original logo is the only summary image; the full header appears only on page one.
-          assert.equal((pdf.match(/\/Subtype \/Image/g) || []).length, format === 'summary' ? 1 : 2);
-          const pages = pageText(pdf);
-          assert.ok(pages[0].includes('THE PRIVATE RESERVE'));
-          for (const text of pages.slice(1)) {
-            assert.equal(text.includes('THE PRIVATE RESERVE'), false);
-            assert.ok(text.includes('WHISKY'));
-          }
-          assert.equal(pages.some(text => text.includes('Inventarverzeichnis')), format === 'detail');
-          if (format === 'detail') {
-            assert.ok(pages[1].includes('Inventarverzeichnis'));
-            assert.ok(pages[1].includes('000123'));
-            assert.ok(pages[1].includes('3'));
-            assert.ok(pages[2].includes('Inventarnummer 000123'));
-            assert.ok(pages[2].includes('Seite 3'));
-            assert.ok(pdf.includes(Buffer.from('Insurance Whisky').toString('hex')));
-            assert.match(pdf, /<01> <5c71>/);
-            assert.match(pdf, /<01> <5d0e>/);
-            assert.ok(containsText('Rechnung.pdf'));
-            assert.ok(containsText('Markierter Kaufnachweis'));
-            assert.equal(containsText('Händler'), false);
-            assert.equal(containsText('Lagerort'), false);
-            assert.equal(containsText('000124'), false);
-          }
+    const exportToggle = page.locator('[aria-controls="insurance-export-formats"]');
+    assert.equal(await exportToggle.isVisible(), true);
+    assert.equal(await page.locator('#insurance-export-formats').isVisible(), false);
+    for (const format of ['summary', 'detail', 'zip']) {
+      await exportToggle.click();
+      assert.equal(await page.locator('#insurance-export-formats').isVisible(), true);
+      const {url, bytes} = await readReportDownload(page, page.locator(`[data-act="insurance-export"][data-format="${format}"]`));
+      if (format === 'zip') {
+        assert.match(url, /\/api\/insurance\/export\/[a-f0-9-]{36}$/);
+        assert.equal(bytes.readUInt32LE(0), 0x04034b50);
+        assert.ok(bytes.includes(original));
+        assert.ok(bytes.includes(receipt));
+        assert.ok(bytes.includes(Buffer.from('manifest.json')));
+        assert.ok(bytes.includes(Buffer.from('000123 - Insurance Whisky – Größe 山崎/Fotos/000123 - Insurance Whisky – Größe 山崎 - 01.png')));
+        assert.ok(bytes.includes(Buffer.from('000123 - Insurance Whisky – Größe 山崎/Dokumente/Rechnung.pdf')));
+        assert.ok(bytes.includes(Buffer.from('Versicherungsdokumentation.pdf')));
+        assert.ok(bytes.includes(Buffer.from(Buffer.from('Zugehöriger Archivordner', 'latin1').toString('hex'))));
+      } else {
+        assert.match(url, /^blob:/);
+        assert.equal(bytes.subarray(0, 8).toString(), '%PDF-1.4');
+        const pdf = bytes.toString('latin1');
+        assert.match(pdf, /BT \/F\d+ /);
+        assert.ok(pdf.includes(Buffer.from('Versicherungsdokumentation').toString('hex')));
+        const containsText = text => pdf.includes(Buffer.from(text, 'latin1').toString('hex'));
+        assert.ok(containsText('Sammlungsinventar'));
+        assert.equal(containsText('Zugehöriger Archivordner'), false);
+        assert.ok(containsText('THE PRIVATE RESERVE'));
+        assert.match(pdf, /\/BaseFont \/Times-Roman/);
+        assert.match(pdf, /0\.7412 0\.5961 0\.3843 rg/);
+        for (const excluded of ['Vollständig dokumentiert', 'Fehlende Nachweise und Angaben', 'Eigene Originalfotos', 'Kaufpreis mit Währung', 'Samples ausgeschlossen', 'Samples einbezogen']) {
+          assert.equal(containsText(excluded), false, `PDF must not include ${excluded}`);
         }
-        assert.equal(await page.locator('dialog.operation-statuses').count(), 0);
+        // The original logo is the only summary image; the full header appears only on page one.
+        assert.equal((pdf.match(/\/Subtype \/Image/g) || []).length, format === 'summary' ? 1 : 2);
+        const pages = pageText(pdf);
+        assert.ok(pages[0].includes('THE PRIVATE RESERVE'));
+        for (const text of pages.slice(1)) {
+          assert.equal(text.includes('THE PRIVATE RESERVE'), false);
+          assert.ok(text.includes('WHISKY'));
+        }
+        assert.equal(pages.some(text => text.includes('Inventarverzeichnis')), format === 'detail');
+        if (format === 'detail') {
+          assert.ok(pages[1].includes('Inventarverzeichnis'));
+          assert.ok(pages[1].includes('000123'));
+          assert.ok(pages[1].includes('3'));
+          assert.ok(pages[2].includes('Inventarnummer 000123'));
+          assert.ok(pages[2].includes('Seite 3'));
+          assert.ok(pdf.includes(Buffer.from('Insurance Whisky').toString('hex')));
+          assert.match(pdf, /<01> <5c71>/);
+          assert.match(pdf, /<01> <5d0e>/);
+          assert.ok(containsText('Rechnung.pdf'));
+          assert.ok(containsText('Markierter Kaufnachweis'));
+          assert.equal(containsText('Händler'), false);
+          assert.equal(containsText('Lagerort'), false);
+          assert.equal(containsText('000124'), false);
+        }
       }
-      await page.locator('[data-act="insurance-samples"]').click();
-      const [withSamples] = await Promise.all([page.waitForEvent('download'), page.locator('[data-act="insurance-export"][data-format="detail"]').click()]);
-      const pdf = fs.readFileSync(await withSamples.path()).toString('latin1');
-      assert.ok(pdf.includes(Buffer.from('Inventarnummer 000124').toString('hex')));
-      assert.match(pdf, /\/Count 4 /);
-      const pages = pageText(pdf);
-      assert.ok(pages.every(text => !text.includes('Samples einbezogen') && !text.includes('Samples ausgeschlossen')));
-      assert.ok(pages[1].includes('000124'));
-      assert.ok(pages[1].includes('4'));
-      assert.ok(pages[3].includes('Inventarnummer 000124'));
-      assert.ok(pages[3].includes('Seite 4'));
-      assert.equal((pdf.match(/\/Subtype \/Image/g) || []).length, 2);
-      // A bottle without a photo or attachments must not add another image or document section.
-      assert.equal(pdf.split(Buffer.from('Zugeordnete Dokumente').toString('hex')).length - 1, 1);
+      assert.equal(await page.locator('dialog.operation-statuses').count(), 0);
+      assert.equal(await page.locator('#insurance-export-formats').isVisible(), false);
     }
+    await page.locator('[data-act="insurance-samples"]').click();
+    await exportToggle.click();
+    const withSamples = await readReportDownload(page, page.locator('[data-act="insurance-export"][data-format="detail"]'));
+    const pdf = withSamples.bytes.toString('latin1');
+    assert.ok(pdf.includes(Buffer.from('Inventarnummer 000124').toString('hex')));
+    assert.match(pdf, /\/Count 4 /);
+    const pages = pageText(pdf);
+    assert.ok(pages.every(text => !text.includes('Samples einbezogen') && !text.includes('Samples ausgeschlossen')));
+    assert.ok(pages[1].includes('000124'));
+    assert.ok(pages[1].includes('4'));
+    assert.ok(pages[3].includes('Inventarnummer 000124'));
+    assert.ok(pages[3].includes('Seite 4'));
+    assert.equal((pdf.match(/\/Subtype \/Image/g) || []).length, 2);
+    // A bottle without a photo or attachments must not add another image or document section.
+    assert.equal(pdf.split(Buffer.from('Zugeordnete Dokumente').toString('hex')).length - 1, 1);
   });
 });
 

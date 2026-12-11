@@ -568,6 +568,7 @@
 .auth-password-toggle .warehouse-eye-icon {
   width: 21px;
   height: 21px;
+  flex-basis: 21px;
 }
 
 .auth-form .actions {
@@ -769,4 +770,34 @@
 .settings-page .backup-step,
 .settings-page .backup-fieldset {
   border-radius: var(--ds-surface-radius);
+}
+
+@media (max-width: 740px) {
+  .collection-settings > .ds-action--labelled,
+  .backup-management-toolbar > .actions {
+    width: 100%;
+  }
+
+  .backup-card-actions,
+  .backup-snapshot,
+  .auth-user-row .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .backup-card-actions > .btn,
+  .backup-snapshot > .btn,
+  .auth-user-row .actions > .btn,
+  .auth-setting-row > .btn {
+    width: 100%;
+    white-space: normal;
+  }
+
+  .auth-user-row .actions {
+    width: 100%;
+  }
+
+  .backup-tools > .btn.ds-button--icon {
+    flex: none;
+  }
 }

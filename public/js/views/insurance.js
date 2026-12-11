@@ -1,3 +1,4 @@
+import {eyeIcon} from '../ui/action-icons.js';
 import {insuranceInventory, evidenceKeys} from '../domain/insurance.js';
 import {t} from '../i18n/index.js';
 import {composeMarkup} from '../ui/render-plan.js';
@@ -35,7 +36,7 @@ export function insuranceSection(state) {
       }))),
     }), t('insurance.evidenceNote')),
     panel(missing === 'all' ? t('insurance.outstanding') : `${t('insurance.outstanding')} – ${t(evidenceKeys[missing])}`, composeMarkup(
-      actionToolbar(actionButton({label: t('insurance.showAllMissing'), action: 'insurance-missing', data: {key: 'all'}, attributes: {'aria-pressed': String(missing === 'all')}}), {className: 'analytics-insurance-filter-actions'}),
+      actionToolbar(actionButton({icon: eyeIcon, label: t('insurance.showAllMissing'), action: 'insurance-missing', data: {key: 'all'}, attributes: {'aria-pressed': String(missing === 'all')}}), {className: 'analytics-insurance-filter-actions'}),
       detailsTable([t('insurance.number'), t('analytics.table.bottle'), t('insurance.outstanding')], outstanding.map(row => [row.bottle.inventoryNumber || '–', bottlingLink({id: row.bottlingId, bottleId: row.bottle.id, name: row.name}), Object.keys(evidenceKeys).filter(key => !row.checks[key]).map(key => t(evidenceKeys[key])).join(', ')]))
     )),
     panel(t('insurance.export'), insuranceExportActions(count), t('insurance.exportNote'))

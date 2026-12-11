@@ -77,16 +77,19 @@
 <div class="panel section">
   {{content:headingTitle}}
   <p class="muted">{{t:settings.exports.listDescription}}</p>
-  <div class="actions">
-    {{content:downloadCsv}}
-    {{content:downloadXlsx}}
-  </div>
+  <div class="actions">{{content:collectionExports}}</div>
   <p class="hint">{{t:settings.exports.notFullBackupWarning}}</p>
 </div>
 <div class="panel section">
   {{content:insuranceHeading}}
   <div data-insurance-export-controls>{{content:insuranceControls}}</div>
   <p class="hint">{{t:insurance.exportNote}}</p>
+</div>
+<div class="panel section">
+  {{content:roomHeading}}
+  <p class="muted">{{t:settings.exports.roomsDescription}}</p>
+  <div class="actions">{{content:roomTransfer}}</div>
+  <p class="hint">{{t:settings.exports.roomsNote}}</p>
 </div>
 <!-- /wcm-template -->
 
@@ -99,7 +102,7 @@
 
 <!-- wcm-template:distillerySearch -->
 <div class="panel section">
-  <div class="distillery-tools">
+  <div class="distillery-tools" data-ds-action-row>
     <input
       type="search"
       class="distillery-search"

@@ -1,3 +1,4 @@
+import {arrowRightIcon, closeIcon, deleteIcon, downloadIcon, uploadIcon, verifyIcon} from '../../ui/action-icons.js';
 import {composeMarkup} from '../../ui/render-plan.js';
 import {actionButton} from '../../ui/buttons.js';
 import {t, formatNumber} from '../../i18n/index.js';
@@ -413,11 +414,12 @@ export function createBackupController({state, render, showModal, closeModal, re
         distilleries: result.distilleries,
         restoredAssets: t("features.backups.restoredAssets", {count: result.files, size: (result.bytes / 1048576).toFixed(1)}),
         closeModalButton: actionButton({
+          icon: closeIcon,
           label: t("common.actions.cancel"),
           action: 'close-modal',
         }),
-        backupDownloadPreparedButton: actionButton({action: 'backup-download-prepared', label: t('backups.actions.downloadZip'), data: {'id': result.id}}),
-        actionButton: actionButton({variant: 'destructive', type: 'submit', label: t('backups.actions.importBackup')}),
+        backupDownloadPreparedButton: actionButton({icon: downloadIcon, action: 'backup-download-prepared', label: t('backups.actions.downloadZip'), data: {'id': result.id}}),
+        actionButton: actionButton({icon: uploadIcon, variant: 'destructive', type: 'submit', label: t('backups.actions.importBackup')}),
       }),
       true
     );
@@ -437,10 +439,11 @@ export function createBackupController({state, render, showModal, closeModal, re
         filename: filename || 'Sicherung.zip',
         displayFilename: filename || '',
         closeModalButton: actionButton({
+          icon: closeIcon,
           label: t("common.actions.cancel"),
           action: 'close-modal',
         }),
-        actionButton: actionButton({variant: 'primary', type: 'submit', label: t('backups.actions.validateZip')}),
+        actionButton: actionButton({icon: verifyIcon, variant: 'primary', type: 'submit', label: t('backups.actions.validateZip')}),
       }),
       true
     );
@@ -574,7 +577,7 @@ export function createBackupController({state, render, showModal, closeModal, re
       restorePassword = ''; closeModal(true);
       if (['pending', 'syncUnconfirmed'].includes(result.cleanupStatus)) {
         showModal(t('backups.restore.committedTitle'), renderTemplate('backupCommittedCleanupPending', {
-          closeModalButton: actionButton({label: t('common.actions.close'), action: 'close-modal'}),
+          closeModalButton: actionButton({icon: closeIcon, label: t('common.actions.close'), action: 'close-modal'}),
         }));
         return;
       }
@@ -595,10 +598,11 @@ export function createBackupController({state, render, showModal, closeModal, re
       renderTemplate('removeP', {
         name: profile.name,
         closeModalButton: actionButton({
+          icon: closeIcon,
           label: t("common.actions.cancel"),
           action: 'close-modal',
         }),
-        backupConfirmDeleteButton: actionButton({action: 'backup-confirm-delete', variant: 'destructive', label: t('backups.profiles.deleteAction'), data: {'id': id}}),
+        backupConfirmDeleteButton: actionButton({icon: deleteIcon, action: 'backup-confirm-delete', variant: 'destructive', label: t('backups.profiles.deleteAction'), data: {'id': id}}),
       })
     );
   }
@@ -642,10 +646,11 @@ export function createBackupController({state, render, showModal, closeModal, re
             }))) :
           renderTemplate('restoreOption2'),
         closeModalButton: actionButton({
+          icon: closeIcon,
           label: t("common.actions.cancel"),
           action: 'close-modal',
         }),
-        actionButton: actionButton({variant: 'primary', type: 'submit', label: t('backups.restore.preparePreview')}),
+        actionButton: actionButton({icon: arrowRightIcon, variant: 'primary', type: 'submit', label: t('backups.restore.preparePreview')}),
       }),
       true
     );

@@ -46,7 +46,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseBulkSelectAll -->
-<div class="actions warehouse-bulk-actions">{{content:warehouseBulkSelectAllButton}}{{content:warehouseBulkClearButton}}{{content:warehouseBulkDeleteButton}}{{content:warehouseBulkEditButton}}
+<div class="actions warehouse-bulk-actions ds-action-stack-mobile">{{content:warehouseBulkSelectAllButton}}{{content:warehouseBulkClearButton}}{{content:warehouseBulkDeleteButton}}{{content:warehouseBulkEditButton}}
 </div>
 <!-- /wcm-template -->
 
@@ -81,16 +81,10 @@
   <div class="panel stat"><span>{{t:warehouse.capacity.title}}{{content:unlimited}}</span><strong>{{content:shelves}}</strong>
   </div>
 </div>{{content:headingTitle}}<div class="warehouse-cards">{{content:rooms}}</div>
-<div class="actions">{{content:warehouseRoomNewButton}}{{content:warehouseFindButton}}{{content:warehouseRoomsTransferButton}}
-</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseRoomEdit -->
-{{content:warehouseRoomEditButton}}{{content:warehouseRoomDeleteButton}}
-<!-- /wcm-template -->
-
-<!-- wcm-template:warehouseRoomNew -->
-{{content:warehouseRoomNewButton}}{{content:warehouseRoomsTransferButton}}{{content:warehouseRoomEdit}}
+<div class="warehouse-room-actions">{{content:warehouseRoomEditButton}}{{content:warehouseRoomDeleteButton}}</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:renderOption -->
@@ -98,7 +92,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseRoomToolbar -->
-<div class="warehouse-room-toolbar"><label>{{t:warehouse.rooms.select}} <select id="warehouse-room-select">{{content:rooms}}</select></label>{{content:roomManagementActions}}</div>
+<div class="warehouse-room-toolbar" data-ds-action-row><label>{{t:warehouse.rooms.select}} <select id="warehouse-room-select">{{content:rooms}}</select></label>{{content:roomManagementActions}}</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseRoomSummary -->
@@ -106,6 +100,7 @@
   <div class="warehouse-room-identity">
     <h3 data-i18n-ignore>{{content:name}}</h3><span>{{content:gridDimensions}}</span>
   </div>
+  {{content:roomActions}}
   <div class="warehouse-room-metrics"><span>{{t:warehouse.capacity.label}} <strong>{{content:capacityLabel}}</strong></span><span>{{t:warehouse.occupancy.label}} <strong>{{content:occupied}} {{content:bottleUnit}}</strong></span>
   </div>
 </header>
@@ -147,6 +142,7 @@
 
 <!-- wcm-template:warehouseCameraToolbar -->
 <div class="warehouse-camera-toolbar ds-segmented-control" role="group" aria-label="{{t:warehouse.view.cameraAngle}}">{{content:cameraButtons}}</div>
+<select id="warehouse-plan-corner" class="warehouse-camera-select" aria-label="{{t:warehouse.view.cameraAngle}}">{{content:cameraOptions}}</select>
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehousePlanTools -->
@@ -251,7 +247,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseUnconfiguredItem -->
-<div class="warehouse-unconfigured-item"><span>{{content:name}}</span>{{content:warehouseShelfNewButton}}
+<div class="warehouse-unconfigured-item ds-heading-actions-stack-mobile"><span>{{content:name}}</span>{{content:warehouseShelfNewButton}}
 </div>
 <!-- /wcm-template -->
 
@@ -262,7 +258,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseShelvesToolbar -->
-<div class="warehouse-shelves-toolbar">{{content:headingTitle}}{{content:headerActions}}</div>
+<div class="warehouse-shelves-toolbar ds-heading-actions-stack-mobile">{{content:headingTitle}}{{content:headerActions}}</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:hint4 -->
@@ -278,7 +274,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseDoorRange -->
-<div class="warehouse-door-range">
+<div class="warehouse-door-range" data-ds-action-row>
   <label class="form-field">{{t:warehouse.shelves.rangeBottom}}<select class="door-range-from">{{content:opts}}</select></label>
   <label class="form-field">{{t:warehouse.range.endTop}}<select class="door-range-to">{{content:endShelfOptions}}</select></label>
   <label class="form-field">{{t:warehouse.shelves.doorLabel}}<select class="door-range-front"><option value="door" {{attrs:glassAttributes}}>{{t:warehouse.front.woodDoorLabel}}</option><option value="glass" {{attrs:glassSelected}}>{{t:warehouse.front.glassDoorLabel}}</option></select></label>
@@ -300,7 +296,8 @@
 
 <!-- wcm-template:warehouseDoorRanges -->
 <div class="warehouse-door-ranges"><strong>{{t:warehouse.shelves.doorRangesHeading}}</strong><p class="hint">{{t:warehouse.shelves.doorRangesHelp}}</p>
-  <div class="warehouse-door-range-list">{{content:doorRanges}}</div>{{content:actionButton}}
+  <div class="warehouse-door-range-list">{{content:doorRanges}}</div>
+  <div class="actions">{{content:actionButton}}</div>
 </div>
 <!-- /wcm-template -->
 

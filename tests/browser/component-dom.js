@@ -26,9 +26,10 @@ async function componentPage() {
   page = await browser.newPage();
   lifecycle = createRouteLifecycle(async (request, signal) => {
     const url = new URL(request.url());
-    if (url.origin !== origin || !/^\/(?:style\.css|(?:js\/|locales\/|styles\/)[\w./-]+)$/.test(url.pathname) || url.pathname.includes('..')) return null;
+    if (url.origin !== origin || !/^\/(?:style\.css|(?:js\/|locales\/|styles\/)[\w./-]+|templates\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.html)$/.test(url.pathname) || url.pathname.includes('..')) return null;
     const body = await readFile(new URL(`../../public${url.pathname}`, import.meta.url), {signal});
-    return {body, headers: {'Access-Control-Allow-Origin': '*'}, contentType: url.pathname.endsWith('.css') ? 'text/css' : url.pathname.endsWith('.json') ? 'application/json' : 'text/javascript'};
+    const contentType = url.pathname.endsWith('.css') ? 'text/css' : url.pathname.endsWith('.json') ? 'application/json' : url.pathname.endsWith('.html') ? 'text/html' : 'text/javascript';
+    return {body, headers: {'Access-Control-Allow-Origin': '*'}, contentType};
   });
   await page.context().route('**/*', lifecycle.handle);
   await page.setContent(`<head><base href="${origin}/"></head><body></body>`);

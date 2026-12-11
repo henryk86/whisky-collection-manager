@@ -1,9 +1,11 @@
+import {downloadIcon} from '../ui/action-icons.js';
 import {actionLink} from '../ui/buttons.js';
 import {t} from '../i18n/index.js';
 import {modalFooter} from '../ui/modal-layout.js';
 import {query} from '../ui/dom.js';
 import {httpResponseError} from '../api.js';
 import {loadTemplates} from '../ui/templates.js';
+import {draftAttachment} from './forms/media-selection.js';
 
 const renderTemplate = await loadTemplates('dialogs/file-preview.html');
 
@@ -60,21 +62,25 @@ export function createFilePreview({modal, state}) {
     const bottleId = button.dataset.id;
     const fileId = button.dataset.fileId;
     const name = button.dataset.fileName;
-    const url = `/api/bottles/${encodeURIComponent(bottleId)}/files/${encodeURIComponent(fileId)}`;
+    const local = draftAttachment(button);
+    const url = local ? local.entry.path : `/api/bottles/${encodeURIComponent(bottleId)}/files/${encodeURIComponent(fileId)}`;
     const preview = documentPreviewKind(name);
+    // The existing CSP intentionally forbids blob PDF frames. Do not upload a
+    // temporary server file merely to preview it before saving.
+    const deferredPdf = Boolean(local && preview.kind === 'pdf');
     modal.showModal(
       name,
       renderTemplate('documentPreviewStage', {
-        t: t(preview.kind === 'unsupported' ? 'detail.documents.previewUnavailable' : 'detail.documents.previewLoading'),
+        t: t(deferredPdf ? 'forms.media.pdfPreviewAfterSave' : preview.kind === 'unsupported' ? 'detail.documents.previewUnavailable' : 'detail.documents.previewLoading'),
         modalFooter: modalFooter(
-          actionLink({href: url, variant: 'primary', label: t('detail.documents.download'), attributes: {download: name}}),
+          actionLink({icon: downloadIcon, href: url, variant: 'primary', label: t('detail.documents.download'), attributes: {download: name}}),
           {className: 'document-preview-actions'}
         ),
       }),
       true
     );
     const shownModal = state.modal;
-    if (preview.kind === 'unsupported') return;
+    if (preview.kind === 'unsupported' || deferredPdf) return;
     if (preview.kind === 'pdf') {
       // A same-origin PDF endpoint works even when the active CSP does not
       // allow blob: frames.
@@ -90,11 +96,8 @@ export function createFilePreview({modal, state}) {
       return;
     }
     try {
-      const response = await fetch(url, {
-        credentials: 'same-origin',
-        cache: 'no-store',
-      });
-      if (!response.ok) {
+      const response = local ? null : await fetch(url, {credentials: 'same-origin', cache: 'no-store'});
+      if (response && !response.ok) {
         if (response.status === 401) window.dispatchEvent(new Event('wcm:auth-required'));
         let data = null;
         if (response.headers.get('content-type')?.includes('json')) {
@@ -104,7 +107,7 @@ export function createFilePreview({modal, state}) {
         }
         throw httpResponseError(response.status, data);
       }
-      const blob = await response.blob();
+      const blob = local ? local.entry.file : await response.blob();
       if (token !== sequence || state.modal !== shownModal) return;
       const stage = query('#modal-root .document-preview-stage');
       if (!stage) return;

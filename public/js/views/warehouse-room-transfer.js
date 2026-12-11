@@ -1,3 +1,4 @@
+import {arrowRightIcon, closeIcon, downloadIcon, successIcon} from '../ui/action-icons.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {replaceContent} from '../ui/dom-renderer.js';
 import {actionButton} from '../ui/buttons.js';
@@ -35,7 +36,6 @@ export function roomTransferMarkup(rooms, selectedRoomId, initialMode =
    */
   const tab = (name, label) =>
     renderTemplate('warehouseTransferTabButton', {
-      mode: mode === name ? ' active' : '',
       name: name,
       ariaSelected: mode === name,
       ariaControls: name,
@@ -45,6 +45,7 @@ export function roomTransferMarkup(rooms, selectedRoomId, initialMode =
       label: label,
     });
   const actions = actionButton({
+    icon: closeIcon,
     label: t('common.actions.cancel'),
     action: 'close-modal',
   });
@@ -65,9 +66,9 @@ export function roomTransferMarkup(rooms, selectedRoomId, initialMode =
     importAttributes: mode !== 'import' ? {"hidden": true} : {},
     importFormId: FORM_IMPORT,
     footerActions: actions,
-    downloadTransferButton: actionButton({variant: 'primary', type: 'submit', label: t('warehouse.transfer.download')}),
-    previewTransferButton: actionButton({variant: 'primary', type: 'submit', label: t('warehouse.transfer.preview')}),
-    warehouseTransferApplyButton: actionButton({variant: 'primary', label: t('warehouse.transfer.confirm'), disabled: true, attributes: {'id': 'warehouse-transfer-apply'}}),
+    downloadTransferButton: actionButton({icon: downloadIcon, variant: 'primary', type: 'submit', label: t('warehouse.transfer.download')}),
+    previewTransferButton: actionButton({icon: arrowRightIcon, variant: 'primary', type: 'submit', label: t('warehouse.transfer.preview')}),
+    warehouseTransferApplyButton: actionButton({icon: successIcon, variant: 'primary', label: t('warehouse.transfer.confirm'), disabled: true, attributes: {'id': 'warehouse-transfer-apply'}}),
   });
 }
 
@@ -102,7 +103,6 @@ export function createWarehouseRoomTransfer({modal, request, getWarehouse,
       if (next === 'export' && !rooms.length) return;
       for (const tab of /** @type {Iterable<HTMLElement>} */ (tabs)) {
         const active = tab.dataset.transferTab === next;
-        tab.classList.toggle('active', active);
         tab.setAttribute('aria-selected', String(active));
         tab.tabIndex = active ? 0 : -1;
         /** @type {HTMLElement} */ (host.querySelector(`#warehouse-transfer-panel-${tab.dataset.transferTab}`)).hidden = !active;

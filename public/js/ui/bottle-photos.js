@@ -2,7 +2,7 @@ import {fileAction, actionButton} from './buttons.js';
 import {composeMarkup} from './render-plan.js';
 import {fileAccept} from '../features/files.js';
 import {loadTemplates} from './templates.js';
-import {addActionLabel, photoCaptureLabel} from './action-icons.js';
+import {cameraIcon, newBottlingIcon} from './action-icons.js';
 import {photoAccept} from '../domain/labels.js';
 import {t} from '../i18n/index.js';
 
@@ -16,10 +16,10 @@ const renderTemplate = await loadTemplates('components/bottle-photos.html');
  */
 export function renderBottlePhotoActions(uploadAttributes, captureAttributes) {
   return renderTemplate('bottlePhotoActions', {
-    upload: fileAction({label: addActionLabel(t('detail.actions.addPhotos')), className: 'photo-add',
+    upload: fileAction({label: t('detail.actions.addPhotos').replace(/^\+\s*/, ''), icon: newBottlingIcon, mobileLabel: t('detail.actions.addPhotosShort'), className: 'photo-add',
       attributes: {accept: photoAccept, multiple: true, ...uploadAttributes}}),
-    capture: fileAction({label: photoCaptureLabel, className: 'photo-add photo-capture',
-      attributes: {accept: 'image/*', capture: 'environment', ...captureAttributes}}),
+    capture: fileAction({label: t('cutout.takePhoto'), icon: cameraIcon, className: 'photo-add photo-capture',
+      attributes: {accept: 'image/*', capture: 'environment', 'aria-label': t('cutout.takePhoto'), ...captureAttributes}}),
   });
 }
 
@@ -29,7 +29,7 @@ export function renderBottlePhotoActions(uploadAttributes, captureAttributes) {
  * @return {import('./render-plan.js').RenderPlan} Document action.
  */
 export function renderBottleDocumentAction(attributes) {
-  return fileAction({label: addActionLabel(t('detail.actions.addAttachments')), className: 'document-add',
+  return fileAction({label: t('detail.actions.addAttachments').replace(/^\+\s*/, ''), icon: newBottlingIcon, mobileLabel: t('detail.actions.addFilesShort'), className: 'document-add',
     attributes: {accept: fileAccept, multiple: true, ...attributes}});
 }
 
@@ -42,7 +42,18 @@ export function renderBottleDocumentAction(attributes) {
  */
 export function renderBottlePhotos(id, photos, disabled = false) {
   const attributes = {disabled, 'data-bottle-photos': id};
-  return renderTemplate('bottlePhotos', {id, photos, actions: renderBottlePhotoActions(attributes, attributes)});
+  return renderTemplate('bottlePhotos', {gallery: renderBottlePhotoList(id, photos), actions: renderBottlePhotoActions(attributes, attributes)});
+}
+
+/**
+ * Shared gallery container; draft sorting is bound to the local form only.
+ * @param {string} id Gallery identity.
+ * @param {import('./render-plan.js').RenderPlan|string} photos Prepared tiles.
+ * @param {boolean=} draft Whether this gallery belongs to an unsaved form.
+ * @return {import('./render-plan.js').RenderPlan} Gallery container.
+ */
+export function renderBottlePhotoList(id, photos, draft = false) {
+  return renderTemplate('photoList', {id, photos, attributes: draft ? {'data-draft-photo-list': ''} : {}});
 }
 
 /**

@@ -35,7 +35,7 @@
 
 <!-- wcm-template:importFromExtensionP -->
 <p>{{content:unsavedDialogNotice}}</p>
-<div class="actions">
+<div class="actions ds-action-stack-mobile">
   {{content:closeModalButton}}
   {{content:importContinueButton}}
 </div>
@@ -46,7 +46,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:formField -->
-<label class="form-field">{{t:imports.images.attachExistingBottle}}<select id="import-existing-photo-bottle">{{content:bottles}}</select></label>{{content:importExistingPhotoButton}}
+<label class="form-field">{{t:imports.images.attachExistingBottle}}<select id="import-existing-photo-bottle">{{content:bottles}}</select></label><div class="actions ds-action-stack-mobile ds-modal-footer--spaced">{{content:importExistingPhotoButton}}</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:importExistingPhoto -->
@@ -58,7 +58,7 @@
 <div class="panel">
   <p>{{content:existingBottlingPrefix}} <strong>{{text:name}}</strong> {{t:imports.import.existingBottlingSuffix}}</p>
   <p class="hint">{{t:imports.import.existingBottlingOptions}}</p>{{content:importExistingPhoto}}
-  <div class="actions">
+  <div class="actions ds-action-stack-mobile">
     {{content:importExistingBottleButton}}
     {{content:importExistingEditButton}}
     {{content:closeModalButton}}

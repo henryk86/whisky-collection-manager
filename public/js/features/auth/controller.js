@@ -1,3 +1,4 @@
+import {arrowRightIcon, closeIcon, deleteIcon, keyIcon, lockIcon, plusIcon, successIcon, unlockIcon, userIcon} from '../../ui/action-icons.js';
 import {composeMarkup} from '../../ui/render-plan.js';
 import {replaceContent} from '../../ui/dom-renderer.js';
 import {actionButton} from '../../ui/buttons.js';
@@ -125,11 +126,12 @@ export function createAuthController({root, state, render, refresh, applyTheme,
             errorText: errorText(),
             canCancel: canCancel ?
               actionButton({
+                icon: closeIcon,
                 label: tr('cancel'),
                 action: 'auth-cancel',
                 className: 'auth-secondary-action',
               }) : '',
-            actionButton: actionButton({variant: 'primary', type: 'submit', className: 'auth-submit', trustedContent: tr('savePassword')}),
+            actionButton: actionButton({icon: successIcon, variant: 'primary', type: 'submit', className: 'auth-submit', label: tr('savePassword')}),
           })
         )
       );
@@ -141,11 +143,12 @@ export function createAuthController({root, state, render, refresh, applyTheme,
           errorText: errorText(),
           content: !state.auth?.required ?
             actionButton({
+              icon: closeIcon,
               label: tr('cancel'),
               action: 'auth-cancel',
               className: 'auth-secondary-action',
             }) : '',
-          actionButton: actionButton({variant: 'primary', type: 'submit', className: 'auth-submit', trustedContent: tr('signIn')}),
+          actionButton: actionButton({icon: arrowRightIcon, variant: 'primary', type: 'submit', className: 'auth-submit', label: tr('signIn')}),
         })));
     }
     applyTheme();
@@ -232,10 +235,12 @@ export function createAuthController({root, state, render, refresh, applyTheme,
       renderTemplate('changeSettingP', {
         required: required ? tr('enableConfirm') : tr('disableConfirm'),
         closeModalButton: actionButton({
+          icon: closeIcon,
           label: tr('cancel'),
           action: 'close-modal',
         }),
         authConfirmRequiredButton: actionButton({
+          icon: successIcon,
           label: tr('apply'),
           action: 'auth-confirm-required',
           variant: 'primary',
@@ -285,6 +290,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
       loginSettingDescription: tr('loginSettingDescription'),
       required: state.auth.required ? tr('enabled') : tr('disabled'),
       authToggleRequiredButton: actionButton({
+        icon: state.auth.required ? unlockIcon : lockIcon,
         label: state.auth.required ? tr('disable') : tr('enable'),
         action: 'auth-toggle-required',
       }),
@@ -298,15 +304,18 @@ export function createAuthController({root, state, render, refresh, applyTheme,
           authResetUser: renderTemplate('authResetUser', {
             actions: composeMarkup(
               actionButton({
+                icon: userIcon,
                 label: tr(user.role === 'admin' ? 'makeUser' : 'makeAdministrator'),
                 action: 'auth-change-role', data: {id: user.id},
                 disabled: demotionBlocked,
                 title: demotionBlocked ? t('api.errors.lastActiveAdministrator') : '',
               }),
               user.id !== state.auth.user.id ? actionButton({
+                icon: keyIcon,
                 label: tr('resetPassword'), action: 'auth-reset-user', data: {id: user.id},
               }) : '',
               user.id !== state.auth.user.id && user.role === 'user' ? actionButton({
+                icon: deleteIcon,
                 label: tr('delete'), action: 'auth-delete-user', variant: 'destructive', data: {id: user.id},
               }) : ''
             ),
@@ -317,7 +326,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
       field: field('username', tr('username'), {type: 'text', autocomplete: 'off'}),
       temporaryPasswordField: field('password', tr('temporaryPassword'), {autocomplete: 'new-password', minLength: 12}),
       newUserHint: tr('newUserHint'),
-      actionButton: actionButton({variant: 'primary', type: 'submit', trustedContent: tr('createUser')}),
+      actionButton: actionButton({icon: plusIcon, variant: 'primary', type: 'submit', label: tr('createUser')}),
     });
   }
 
@@ -352,8 +361,8 @@ export function createAuthController({root, state, render, refresh, applyTheme,
         role,
         message: t(role === 'admin' ? 'auth.promoteConfirm' : 'auth.demoteConfirm', {username: user.username}),
         sessionHint: tr(user.id === state.auth.user.id ? 'selfRoleSessionHint' : 'roleSessionHint'),
-        closeModalButton: actionButton({label: tr('cancel'), action: 'close-modal'}),
-        confirmButton: actionButton({label: tr(role === 'admin' ? 'makeAdministrator' : 'makeUser'), type: 'submit', variant: 'primary'}),
+        closeModalButton: actionButton({icon: closeIcon, label: tr('cancel'), action: 'close-modal'}),
+        confirmButton: actionButton({icon: userIcon, label: tr(role === 'admin' ? 'makeAdministrator' : 'makeUser'), type: 'submit', variant: 'primary'}),
       }));
     } else if (act === 'auth-reset-user') {
       const user = state.authUsers?.find(u => u.id === button.dataset.id);
@@ -364,10 +373,11 @@ export function createAuthController({root, state, render, refresh, applyTheme,
         field: field('auth-reset-password', tr('temporaryPassword'), {name: 'password', autocomplete: 'new-password', minLength: 12}),
         newUserHint: tr('resetPasswordHint'),
         closeModalButton: actionButton({
+          icon: closeIcon,
           label: tr('cancel'),
           action: 'close-modal',
         }),
-        actionButton: actionButton({variant: 'primary', type: 'submit', trustedContent: tr('apply')}),
+        actionButton: actionButton({icon: successIcon, variant: 'primary', type: 'submit', label: tr('apply')}),
       }));
     } else if (act === 'auth-delete-user') {
       const user = state.authUsers?.find(u => u.id === button.dataset.id);
@@ -379,10 +389,12 @@ export function createAuthController({root, state, render, refresh, applyTheme,
           deleteConfirm: tr('deleteConfirm'),
           username: user.username,
           closeModalButton: actionButton({
+            icon: closeIcon,
             label: tr('cancel'),
             action: 'close-modal',
           }),
           authConfirmDeleteButton: actionButton({
+            icon: deleteIcon,
             label: tr('delete'),
             action: 'auth-confirm-delete',
             variant: 'destructive',

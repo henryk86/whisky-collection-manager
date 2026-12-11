@@ -289,10 +289,10 @@ export function createWarehouseView({state, shell, navigate, modal, refresh, edi
     openShelfDetails,
     openOccupiedShelfDetails,
     /**
-     * Opens the room transfer dialog with the current room preselected when applicable.
+     * Opens the settings room transfer dialog without a room preselection.
      * @return {*} No return value; the transfer dialog is opened.
      */
-    openRoomTransfer: () => roomTransfer.openTransfer(state.selected === 'rooms' ? currentRoom()?.id : undefined),
+    openRoomTransfer: () => roomTransfer.openTransfer(undefined),
     update3DZoom: scene.update3DZoom,
     toggleFurnitureVisibility,
     showAllFurniture,
