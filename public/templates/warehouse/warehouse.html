@@ -274,7 +274,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseDoorRange -->
-<div class="warehouse-door-range">
+<div class="warehouse-door-range" data-ds-action-row>
   <label class="form-field">{{t:warehouse.shelves.rangeBottom}}<select class="door-range-from">{{content:opts}}</select></label>
   <label class="form-field">{{t:warehouse.range.endTop}}<select class="door-range-to">{{content:endShelfOptions}}</select></label>
   <label class="form-field">{{t:warehouse.shelves.doorLabel}}<select class="door-range-front"><option value="door" {{attrs:glassAttributes}}>{{t:warehouse.front.woodDoorLabel}}</option><option value="glass" {{attrs:glassSelected}}>{{t:warehouse.front.glassDoorLabel}}</option></select></label>
@@ -296,7 +296,8 @@
 
 <!-- wcm-template:warehouseDoorRanges -->
 <div class="warehouse-door-ranges"><strong>{{t:warehouse.shelves.doorRangesHeading}}</strong><p class="hint">{{t:warehouse.shelves.doorRangesHelp}}</p>
-  <div class="warehouse-door-range-list">{{content:doorRanges}}</div>{{content:actionButton}}
+  <div class="warehouse-door-range-list">{{content:doorRanges}}</div>
+  <div class="actions">{{content:actionButton}}</div>
 </div>
 <!-- /wcm-template -->
 

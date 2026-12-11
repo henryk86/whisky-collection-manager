@@ -13,7 +13,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:actions -->
-<div class="actions tasting-external-actions">{{content:tastingExternalCancelButton}}
+<div class="actions tasting-external-actions ds-action-stack-mobile">{{content:tastingExternalCancelButton}}
                 {{content:tastingExternalSaveButton}}</div>
 <!-- /wcm-template -->
 
@@ -129,7 +129,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:tastingDelete -->
-<div class="tasting-entry-actions">{{content:tastingDeleteButton}}
+<div class="tasting-entry-actions" data-ds-action-row>{{content:tastingDeleteButton}}
 </div>
 <!-- /wcm-template -->
 
@@ -395,7 +395,7 @@
       value="{{text:name}}"></label>
   <label>{{t:tastingFlights.date}}<input type="date" data-flight-date value="{{text:date}}"></label>
   <label>{{t:tastingFlights.notes}}<textarea data-flight-notes rows="3">{{text:notes}}</textarea></label>
-  <div class="actions">{{content:tastingFlightCancelEditButton}}{{content:tastingFlightSaveButton}}</div>
+  <div class="actions ds-action-stack-mobile">{{content:tastingFlightCancelEditButton}}{{content:tastingFlightSaveButton}}</div>
 </div>
 <!-- /wcm-template -->
 
@@ -467,7 +467,7 @@
       required
       value="{{text:flightDate}}"></label>
   <label>{{text:notes}}<textarea data-flight-notes maxlength="10000" rows="4">{{text:flightNotes}}</textarea></label>
-  <div class="actions">{{content:tastingFlightCancelEditButton}}
+  <div class="actions ds-action-stack-mobile">{{content:tastingFlightCancelEditButton}}
                     {{content:tastingFlightSaveButton}}</div>
 </div>
 <!-- /wcm-template -->
@@ -618,7 +618,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:actions2 -->
-<div class="actions tasting-create-actions">{{content:cancelButton}}{{content:tastingCreateButton}}</div>
+<div class="actions tasting-create-actions ds-action-stack-mobile">{{content:cancelButton}}{{content:tastingCreateButton}}</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:analyticsPage6 -->
@@ -644,7 +644,7 @@
             data-tasting-title
             value="{{text:value}}"
             placeholder="{{text:titlePlaceholder}}"></label>
-        <div class="actions tasting-editor-actions">
+        <div class="actions tasting-editor-actions ds-action-stack-mobile">
           <div class="actions flavor-history-actions">
             <button
               type="button"

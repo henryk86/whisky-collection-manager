@@ -3151,8 +3151,12 @@
     flex: none;
   }
 
+  .tasting-edit-meta-panel .tasting-editor-actions {
+    justify-self: stretch;
+  }
+
   .tasting-editor-actions > .flavor-history-actions {
-    flex-basis: 100%;
+    flex: 0 0 auto;
     justify-content: flex-end;
   }
 
