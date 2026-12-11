@@ -71,6 +71,7 @@ export function createTastingsView({
       sectionHeader: sectionHeader({
         title: t('tastings.entries'),
         layout: 'tasting-panel-heading',
+        className: 'ds-heading-actions-stack-mobile',
         actionsBare: true,
         actions:
           actionButton({action: 'tastings-start-choice', variant: 'primary', icon: newBottlingIcon, label: t('tastings.add'), wrapLabel: true}),
@@ -118,6 +119,7 @@ export function createTastingsView({
       sectionHeader: sectionHeader({
         title: t('tastings.entriesCount', {count: tastings.length}),
         layout: 'tasting-panel-heading',
+        className: 'ds-heading-actions-stack-mobile',
         actionsBare: true,
         actions:
           actionButton({action: 'tastings-new', variant: 'primary', icon: newBottlingIcon, label: t('tastings.add'), wrapLabel: true}),

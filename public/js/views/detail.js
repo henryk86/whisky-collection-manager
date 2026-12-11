@@ -297,7 +297,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
       title: t('tastings.title'),
       sectionHeader: sectionHeader({
         title: t('tastings.title'),
-        className: 'tasting-summary-heading',
+        className: 'tasting-summary-heading ds-heading-actions-stack-mobile',
         description: latest ? '' : t('tastings.none'),
         descriptionClass: 'hint tasting-summary-empty',
         copyClass: 'tasting-summary-section-heading',
@@ -308,7 +308,6 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
             label: t('tastings.openAll'),
             action: 'tastings-open',
           }), "\n                ", actionButton({
-            mobileLabel: t('detail.actions.addTastingShort'),
             label: t(tastingCount ? 'tastings.add' : 'tastings.first'),
             action: 'tastings-new',
             variant: 'primary',
@@ -356,9 +355,9 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
       }) : '',
       physicalBottlesHeading: sectionHeader({
         title: t('detail.statistics.bottleAndSampleCount', {count: physicalBottles.length}),
+        className: 'ds-heading-actions-stack-mobile',
         actionsBare: true,
         actions: actionButton({
-          mobileLabel: t('detail.actions.addBottleShort'),
           label: t('detail.actions.addAnotherBottle').replace(/^\+\s*/, ''),
           action: 'add-bottle',
           variant: 'primary',

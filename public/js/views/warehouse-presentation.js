@@ -438,8 +438,8 @@ function shelfPanel(w, room, furniture, {managementOnly = false} = {}) {
     warehouseFurnitureCopyButton: actionButton({icon: copyIcon, responsive: true, action: 'warehouse-furniture-copy', label: t('warehouse.furniture.copy'), data: {'id': String(furniture.id ?? '')}}),
     warehouseFurnitureEditButton: actionButton({icon: editIcon, responsive: true, action: 'warehouse-furniture-edit', label: t('common.actions.edit'), data: {'id': String(furniture.id ?? '')}}),
     warehouseFurnitureDeleteButton: actionButton({icon: deleteIcon, responsive: true, action: 'warehouse-furniture-delete', variant: 'destructive', label: t('common.actions.remove'), data: {'id': String(furniture.id ?? '')}}),
-    warehouseShelfNewButton: actionButton({icon: newBottlingIcon, mobileLabel: t('warehouse.shelves.addShort'), action: 'warehouse-shelf-new', label: t("warehouse.shelves.addWithPlus").replace(/^\+\s*/, ''), data: {'id': String(furniture.id ?? '')}}),
-    warehouseFindButton: actionButton({icon: warehouseIcon, responsive: true, action: 'warehouse-find', label: t('warehouse.bottles.assign')}),
+    warehouseShelfNewButton: actionButton({icon: newBottlingIcon, action: 'warehouse-shelf-new', label: t("warehouse.shelves.addWithPlus").replace(/^\+\s*/, ''), data: {'id': String(furniture.id ?? '')}}),
+    warehouseFindButton: actionButton({icon: warehouseIcon, action: 'warehouse-find', label: t('warehouse.bottles.assign')}),
   });
 }
 

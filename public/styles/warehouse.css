@@ -1968,11 +1968,39 @@
   max-width: 100%;
 }
 
-@media (max-width: 620px) {
-  .warehouse-furniture-manager .warehouse-panel-head .actions {
-    width: 100%;
+@media (max-width: 740px) {
+  .warehouse-furniture-panel .warehouse-panel-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--ds-space-2);
   }
 
+  .warehouse-panel-identity {
+    display: contents;
+  }
+
+  .warehouse-panel-identity h3 {
+    grid-area: 1 / 1;
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .warehouse-panel-identity .hint {
+    grid-column: 1 / -1;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .warehouse-furniture-panel .warehouse-panel-head > .actions {
+    grid-area: 1 / 2;
+    width: auto;
+    flex-wrap: nowrap;
+    gap: var(--ds-space-2);
+  }
+}
+
+@media (max-width: 620px) {
   .warehouse-furniture-manager .warehouse-shelf-head .actions {
     margin-left: 0;
   }

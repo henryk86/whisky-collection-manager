@@ -339,7 +339,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:flightPlanMember -->
-<li class="flight-plan-member"><span class="flight-plan-number" aria-hidden="true">{{content:index}}</span>{{content:flightPlanMemberPhoto}}<div class="flight-plan-member-copy"><strong>{{text:label}}</strong>
+<li class="flight-plan-member{{attr:inProgressClass}}"><span class="flight-plan-number" aria-hidden="true">{{content:index}}</span>{{content:flightPlanMemberPhoto}}<div class="flight-plan-member-copy"><strong>{{text:label}}</strong>
     <small>{{content:unavailable}}{{content:bottle}}</small>
     {{content:flightPlanLocation}}</div>
   {{content:flightPlanOpenBottling}}
@@ -530,7 +530,7 @@
   {{content:length}}
   {{content:flightPlanFinish}}
   <section class="analytics-panel tasting-flight-members">
-    <div class="tasting-panel-heading">{{content:headingTitle}}
+    <div class="tasting-panel-heading ds-heading-actions-stack-mobile">{{content:headingTitle}}
                 {{content:phase}}</div>
     {{content:tastingFlightAdd}}
     {{content:warehouseBottleList}}

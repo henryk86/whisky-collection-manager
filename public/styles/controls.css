@@ -371,6 +371,16 @@ select:disabled {
       padding-inline-end: var(--ds-field-padding-inline);
     }
 
+    /* The native selectedcontent slot shrinks independently of the chevron.
+       Do not clip the picker itself: its option labels remain fully readable. */
+    select > button > selectedcontent {
+      display: block;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     select::picker-icon {
       content: '';
       flex: 0 0 auto;

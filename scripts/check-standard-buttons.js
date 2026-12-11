@@ -15,8 +15,6 @@ const rawButtons = new Set([
   'warehouse/warehouse.html#warehouseThreeViewport:camera-fullscreen',
   ...['forward', 'left', 'back', 'right', 'up', 'down'].map(direction => `warehouse/warehouse.html#warehouseThreeViewport:camera-${direction}`),
   'warehouse/warehouse-presentation.html#warehouseShelfView:warehouse-shelf-view',
-  'photo-editor/controller.html#photoEditorToggleCutout:photo-editor-toggle-cutout',
-  ...['before', 'cutout', 'remove-cutout', 'brush-mode', 'brush-undo'].map(action => `photo-editor/controller.html#photoEditor:photo-editor-${action}`),
   ...['undo', 'redo'].map(action => `tastings/tastings.html#analyticsPage6:flavor-detail-${action}`),
   ...['prev', 'next'].map(action => `dialogs/photo-viewer.html#photoPrev:photo-${action}`),
   ...['out', 'reset', 'in'].map(action => `dialogs/photo-viewer.html#photoLightbox:photo-zoom-${action}`),

@@ -54,9 +54,9 @@ export function renderWarehouseWorkspace(model) {
             t('warehouse.capacity.open') :
             `${overallCapacity.defined}${overallCapacity.unlimited ? '+' : ''}`,
         headingTitle: sectionHeader({title: t('warehouse.rooms.yourRooms'), actions: composeMarkup(
-          actionButton({action: 'warehouse-find', icon: searchIcon, label: t('warehouse.bottles.unassignedCount', {count: total - assigned}), mobileLabel: t('warehouse.rooms.unassignedShort', {count: total - assigned})}),
+          actionButton({action: 'warehouse-find', icon: searchIcon, label: t('warehouse.bottles.unassignedCount', {count: total - assigned})}),
           actionButton({action: 'warehouse-room-new', variant: 'primary', icon: newBottlingIcon, label: t('warehouse.rooms.create')}),
-        ), className: 'warehouse-overview-heading'}),
+        ), className: 'warehouse-overview-heading ds-heading-actions-stack-mobile'}),
         rooms: composeMarkup(roomModel.rooms.map(({room, capacity: cap}) => {
           return renderTemplate('warehouseSelectRoom', {
             id: String(room.id ?? ''),
@@ -168,7 +168,7 @@ export function renderWarehouseWorkspace(model) {
         );
       } else {
         const createButton =
-          actionButton({icon: newBottlingIcon, mobileLabel: t('warehouse.furniture.placeShort'), action: 'warehouse-furniture-new', variant: 'primary', label: t('warehouse.furniture.place').replace(/^\+\s*/, ''), data: {'id': String(room.id ?? '')}});
+          actionButton({icon: newBottlingIcon, action: 'warehouse-furniture-new', variant: 'primary', label: t('warehouse.furniture.place').replace(/^\+\s*/, ''), data: {'id': String(room.id ?? '')}});
         const manageButton = actionButton({icon: editIcon, responsive: true, action: 'warehouse-furniture-bulk', label: t('warehouse.bulk.manageAction')});
         const {focusBottle, focusPlace, inRoom, canReturn, returnLabelKey} = focus;
         const findReturn = canReturn
@@ -191,7 +191,7 @@ export function renderWarehouseWorkspace(model) {
                 'warehouseUnconfiguredItem',
                 {
                   name: String(item.name ?? ''),
-                  warehouseShelfNewButton: actionButton({icon: newBottlingIcon, mobileLabel: t('warehouse.shelves.addShort'), action: 'warehouse-shelf-new', label: t('warehouse.shelves.addWithPlus').replace(/^\+\s*/, ''), data: {'id': String(item.id ?? '')}}),
+                  warehouseShelfNewButton: actionButton({icon: newBottlingIcon, action: 'warehouse-shelf-new', label: t('warehouse.shelves.addWithPlus').replace(/^\+\s*/, ''), data: {'id': String(item.id ?? '')}}),
                 }
               ))),
           })

@@ -208,6 +208,29 @@
     hyphens: auto;
   }
 
+  /* Creation actions below a heading keep their full label. Compact
+     companion actions can still sit beside the title. Explicit 50/50
+     groups use ds-header-actions--equal-mobile instead. */
+  .ds-heading-actions-stack-mobile {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .ds-heading-actions-stack-mobile > .ds-header-actions {
+    display: contents;
+  }
+
+  .ds-heading-actions-stack-mobile > .ds-action--labelled,
+  .ds-heading-actions-stack-mobile > .ds-header-actions > .ds-action--labelled {
+    flex: 0 0 100%;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin-inline-start: 0;
+    white-space: normal;
+  }
+
   .dialog-head h2 {
     font-size: 21px;
   }

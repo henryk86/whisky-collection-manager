@@ -195,7 +195,7 @@
 <!-- wcm-template:panel -->
 <div class="panel warehouse-furniture-panel">
   <div class="warehouse-panel-head">
-    <div>
+    <div class="warehouse-panel-identity">
       <h3>{{content:name}} <span class="muted">({{content:furnitureType}})</span>
       </h3>
       <p class="hint">{{content:sizeDescription}}</p>
@@ -205,7 +205,7 @@
   </div>
   {{content:hint}}
   <div class="warehouse-shelves{{attr:managementOnly}}">{{content:shelves}}</div>
-  <div class="actions warehouse-furniture-actions">{{content:warehouseShelfNewButton}}{{content:warehouseFindButton}}
+  <div class="actions warehouse-furniture-actions ds-action-stack-mobile">{{content:warehouseShelfNewButton}}{{content:warehouseFindButton}}
   </div>
   {{content:warehouseFurniturePhotos}}</div>
 <!-- /wcm-template -->

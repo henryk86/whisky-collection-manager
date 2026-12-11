@@ -500,6 +500,7 @@ export function createTastingFlightController({state, selectors, shell, navigate
       headingTitle: headingTitle({title: `${t('flightPlan.plannedMembers')} · ${current.planItems.length}`, }),
       planItems: composeMarkup(members.map(({item, b, bottle, label, unavailable, photo, place}, index) => {
         return renderTemplate('flightPlanMember', {
+          inProgressClass: current.phase === 'inProgress' ? ' flight-plan-member--in-progress' : '',
           index: index + 1,
           flightPlanMemberPhoto: photo ? renderTemplate('flightPlanMemberPhoto', {imageUrl: displayImageUrl(photo, 'thumb'), }) : '',
           label: label,
@@ -510,7 +511,7 @@ export function createTastingFlightController({state, selectors, shell, navigate
               bottleId: item.bottleId,
               label: place.label,
             }) : '',
-          flightPlanOpenBottling: b ? actionButton({icon: arrowRightIcon, responsive: true, action: 'flight-plan-open-bottling', label: t('tastings.openBottlingDetails'), data: {'bottling-id': b.id}}) : '',
+          flightPlanOpenBottling: b ? actionButton({icon: arrowRightIcon, responsive: current.phase !== 'inProgress', action: 'flight-plan-open-bottling', label: t('tastings.openBottlingDetails'), data: {'bottling-id': b.id}}) : '',
           flightPlanMove: editable ? renderTemplate('flightPlanMove', {
             flightReplace: index,
             choices: choices(item.bottlingId),
@@ -805,7 +806,7 @@ export function createTastingFlightController({state, selectors, shell, navigate
         title: t(refs.length === 1 ? 'tastingFlights.oneEntry' : 'tastingFlights.entriesCount', {count: refs.length}),
       }),
       phase: current.phase === 'inProgress' ? '' :
-        actionButton({mobileLabel: t('detail.actions.addTastingShort'), action: 'tasting-flight-toggle-add', variant: 'primary', icon: newBottlingIcon, label: t('tastingFlights.add'), wrapLabel: true, disabled: current.phase === 'completed'}),
+        actionButton({action: 'tasting-flight-toggle-add', variant: 'primary', icon: newBottlingIcon, label: t('tastingFlights.add'), wrapLabel: true, disabled: current.phase === 'completed'}),
       tastingFlightAdd: flightAdding && current.phase !== 'inProgress' ?
         renderTemplate('tastingFlightAdd', {
           selectExisting: t('tastingFlights.selectExisting'),
