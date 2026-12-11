@@ -23,7 +23,7 @@ Docker-Container. Es benötigt weder eingehenden HTTP-/HTTPS-Traffic noch Port 8
   **netcup Legacy DNS** (CCP-API), **Cloudflare** (eingeschränkter API-Token
   mit `Zone:DNS:Edit`) und **RFC 2136** (Dynamic Update/TSIG). Die netcup-
   Unterstützung erfolgt über das Drittanbieter-Plugin
-  [`certbot-dns-netcup`](https://github.com/coldfix/certbot-dns-netcup) v2.1.0.
+  [`certbot-dns-netcup`](https://github.com/coldfix/certbot-dns-netcup).
 - Für Zugriff nur im Heimnetz muss der Domainname im Heimnetz auf die private
   IP des Pi zeigen (z. B. interner DNS-Eintrag). Eine Weiterleitung von
   Router-Port 443 ins Internet ist **nicht** erforderlich und wird auch mit
@@ -205,10 +205,14 @@ DNS-API-Zugriff geprüft werden; sie können nicht in der normalen Unit-Test-Sui
 simuliert werden.
 
 Der für netcup verwendete Container
-`coldfix/certbot-dns-netcup:v2.1.0` stellt einen
-`linux/arm64`-Build bereit und verwendet Certbot mit `--authenticator
-dns-netcup`. Das Skript ruft ihn als kurzlebigen Container auf; es installiert
-keine zusätzlichen Python-Pakete im laufenden WhiskyCollectionManager.
+`coldfix/certbot-dns-netcup:latest` verwendet Certbot mit `--authenticator
+dns-netcup`. Für einen 64-Bit-Raspberry-Pi muss das bezogene Image einen
+`linux/arm64`-Build bereitstellen. Bei `issue` und `renew` prüft Docker mit
+`--pull always` für jeden DNS-Provider, ob ein aktuelleres Image verfügbar ist.
+Der Tag `latest` ist veränderlich; auch bei einer automatischen Erneuerung
+kann daher eine neue Certbot- oder Plugin-Version zum Einsatz kommen.
+Das Skript ruft Certbot als kurzlebigen Container auf; es installiert keine
+zusätzlichen Python-Pakete im laufenden WhiskyCollectionManager.
 
 ## Deaktivieren und Fehlerfälle
 
