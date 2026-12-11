@@ -100,6 +100,7 @@ test('browser: automatic editing applies to initial bottling photos and photos a
     assert.equal(await form.locator('[data-draft-media-selection]').last().innerText(), 'receipt.txt');
     assert.equal((await requestJson(base, '/api/collection')).data.bottlings.length, 0, 'selection must not persist before saving');
     await form.locator('button[type="submit"]').click();
+    await form.waitFor({state: 'detached'});
     await page.locator('.photo-tile').nth(1).waitFor();
     await page.locator('[data-act="edit-bottle"]').click();
     const bottleForm = page.locator('#bottle-form');
@@ -108,12 +109,15 @@ test('browser: automatic editing applies to initial bottling photos and photos a
     await bottleForm.locator('[name="documents"]').setInputFiles({name: 'remove.txt', mimeType: 'text/plain', buffer: Buffer.from('remove')});
     await bottleForm.locator('[data-draft-media]').last().locator('[data-act="clear-draft-media"]').click();
     assert.equal(await bottleForm.locator('[name="documents"]').evaluate(node => node.files.length), 0);
-    assert.equal(await bottleForm.locator('[name="photoCapture"]').evaluate(node => node.files.length), 1);
+    assert.equal(await bottleForm.locator('[name="photoCapture"]').evaluate(node => node.files.length), 0);
+    assert.equal(await bottleForm.locator('.photo-tile').count(), 2);
+    assert.match(await bottleForm.locator('[data-draft-media-selection]').first().innerText(), /camera\.png, edit-capture\.png/);
     await bottleForm.locator('[name="documents"]').setInputFiles({name: 'edit-receipt.txt', mimeType: 'text/plain', buffer: Buffer.from('edited receipt')});
     const before = (await requestJson(base, '/api/collection')).data.bottlings[0].bottles[0];
     assert.equal(before.photos.length, 2);
     assert.equal(before.files.length, 1);
     await bottleForm.locator('button[type="submit"]').click();
+    await bottleForm.waitFor({state: 'detached'});
     await page.locator('.photo-tile').nth(3).waitFor();
     const saved = (await requestJson(base, '/api/collection')).data.bottlings[0].bottles[0];
     assert.deepEqual(saved.files.map(item => item.name), ['receipt.txt', 'edit-receipt.txt']);

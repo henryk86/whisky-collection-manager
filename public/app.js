@@ -62,7 +62,7 @@ const modal = createModal({
   onClose: () => {scanner.current()?.stopScan(); filePreview.current()?.close();},
 });
 const filePreview = lazyController(async () => (await import('./js/features/file-preview.js')).createFilePreview({modal, state}));
-const photoViewer = lazyController(async () => (await import('./js/ui/photo-viewer.js')).createPhotoViewer({state, showModal: modal.showModal}));
+const photoViewer = lazyController(async () => (await import('./js/ui/photo-viewer.js')).createPhotoViewer({state, showModal: modal.showModal, registerCleanup: modal.registerCleanup}));
 const navigation = createNavigation({state, render, closeModal: modal.closeModal, prepareLeave, needsLeave});
 const {navigate} = navigation;
 const renderShell = createShell({root, state, applyTheme: theme.applyTheme, renderModal: modal.renderModal});

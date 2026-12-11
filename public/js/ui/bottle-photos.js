@@ -45,7 +45,18 @@ export function renderBottleDocumentAction(attributes, compact = false) {
  */
 export function renderBottlePhotos(id, photos, disabled = false, compact = false) {
   const attributes = {disabled, 'data-bottle-photos': id};
-  return renderTemplate('bottlePhotos', {id, photos, actions: renderBottlePhotoActions(attributes, attributes, compact)});
+  return renderTemplate('bottlePhotos', {gallery: renderBottlePhotoList(id, photos), actions: renderBottlePhotoActions(attributes, attributes, compact)});
+}
+
+/**
+ * Shared gallery container; draft sorting is bound to the local form only.
+ * @param {string} id Gallery identity.
+ * @param {import('./render-plan.js').RenderPlan|string} photos Prepared tiles.
+ * @param {boolean=} draft Whether this gallery belongs to an unsaved form.
+ * @return {import('./render-plan.js').RenderPlan} Gallery container.
+ */
+export function renderBottlePhotoList(id, photos, draft = false) {
+  return renderTemplate('photoList', {id, photos, attributes: draft ? {'data-draft-photo-list': ''} : {}});
 }
 
 /**

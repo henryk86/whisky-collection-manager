@@ -9,7 +9,7 @@ import {saveDocument, readDocument, deleteDocument}
   from '../storage/documents.js';
 import {normalizeBottle} from '../domain/normalization.js';
 import {markNumber} from '../domain/inventory.js';
-import {findBottle, now, uid} from '../domain/collection.js';
+import {findBottle, now, uid, creationId} from '../domain/collection.js';
 import {fail} from '../domain/errors.js';
 // Canvas.toBlob('image/webp') may return a PNG on browsers without WebP
 // encoding.
@@ -49,9 +49,15 @@ export function createBottle(input) {
     if (!bottling) {
       throw fail('Abfüllung nicht gefunden', 404, "api.errors.bottlingNotFound");
     }
+    const id = creationId(input.creationId);
+    const existing = findBottle(collection, id);
+    if (existing) {
+      if (existing.bottling.id !== bottling.id) throw fail('Creation identifier belongs to another bottling', 409, 'api.errors.duplicateBottleID');
+      return existing.bottle;
+    }
     const bottle = {
       ...normalizeBottle(input, {}, collection),
-      id: uid(),
+      id,
       photos: [],
       files: [],
       createdAt: now(),
@@ -117,12 +123,16 @@ export function deleteBottle(id, expected) {
  * @return {!Promise<!Object>} Metadata for the newly stored photo.
  */
 export async function addPhoto(id, input) {
-  requireBottle(read(), id);
-  const photoId = uid();
-  const imagePath = saveImage(input.image, id, `photo-${photoId}`);
+  const photoId = creationId(input.creationId);
+  let imagePath;
   try {
+    // Check and write under the same collection lock. A replay after a lost
+    // response must neither overwrite the original bytes nor append a duplicate.
     return await change(collection => {
       const {bottle} = requireBottle(collection, id);
+      const existing = bottle.photos?.find(photo => photo.id === photoId);
+      if (existing) return existing;
+      imagePath = saveImage(input.image, id, `photo-${input.creationId === undefined ? photoId : `${photoId}-${uid()}`}`);
       const photo = {
         id: photoId, path: imagePath, createdAt: now(),
         ...(isReferencePhoto(input) ? {source: input.source} : {}),
@@ -132,10 +142,8 @@ export async function addPhoto(id, input) {
       bottle.updatedAt = now();
       return photo;
     });
-  }
-  catch (error) {
-    // Compensate the file write if the collection transaction was rejected.
-    if (!(error instanceof PublishedWriteError)) deleteImage(imagePath);
+  } catch (error) {
+    if (imagePath && !(error instanceof PublishedWriteError)) deleteImage(imagePath);
     throw error;
   }
 }
@@ -409,19 +417,27 @@ export async function removePhotoAdjustments(bottleId, photoId) {
  * @return {!Promise<!Object>} Metadata for the newly stored attachment.
  */
 export async function addFile(bottleId, input) {
-  requireBottle(read(), bottleId);
-  const file = saveDocument(bottleId, input);
+  const fileId = creationId(input.creationId);
+  if (input.purchaseEvidence !== undefined && typeof input.purchaseEvidence !== 'boolean') {
+    throw fail('Invalid purchase evidence', 400, 'api.errors.invalidFileAttachment');
+  }
+  let storedPath;
   try {
     return await change(collection => {
       const {bottle} = requireBottle(collection, bottleId);
+      const existing = bottle.files?.find(entry => entry.id === fileId);
+      if (existing) return existing;
+      const file = saveDocument(bottleId, input);
+      storedPath = file.path;
+      if (input.creationId !== undefined) file.id = fileId;
+      if (input.purchaseEvidence !== undefined) file.purchaseEvidence = input.purchaseEvidence;
       bottle.files ??= [];
       bottle.files.push(file);
       bottle.updatedAt = now();
       return file;
     });
-  }
-  catch (error) {
-    if (!(error instanceof PublishedWriteError)) deleteDocument(file.path);
+  } catch (error) {
+    if (storedPath && !(error instanceof PublishedWriteError)) deleteDocument(storedPath);
     throw error;
   }
 }

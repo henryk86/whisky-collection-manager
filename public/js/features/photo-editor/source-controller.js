@@ -12,7 +12,7 @@ import {canvasFromImage, imageDataFromCanvas, clonePixels, MAX_PREVIEW_SIDE} fro
  * @param {!Object} options Session, modal operations and preview callbacks.
  * @return {!Object} Cutout source operations.
  */
-export function createPhotoSources({session, root, findPhoto, syncSliders, stopPicking, stopBrush, resetViewport, showPreviewNow, schedulePreview, action, closeModal, displayMaxSide}) {
+export function createPhotoSources({session, root, findPhoto, syncSliders, stopPicking, stopBrush, resetViewport, showPreviewNow, schedulePreview, action, closeModal, displayMaxSide, persistRequest = request, sourceUrl = imageUrl}) {
   /**
    * Updates the DOM elements managed by cutout.
    * @return {!Promise<*>} Completion of local bottle segmentation and preview preparation.
@@ -27,7 +27,7 @@ export function createPhotoSources({session, root, findPhoto, syncSliders, stopP
     const thisGeneration = session.generation;
     const message = root().querySelector('[data-photo-editor-message]');
     try {
-      const originalUrl = imageUrl(photo.path);
+      const originalUrl = sourceUrl(photo.path);
       let segmentationUrl;
       if (Object.values(session.values).some(value => value !== 0)) {
         const original = new Image();
@@ -128,7 +128,7 @@ export function createPhotoSources({session, root, findPhoto, syncSliders, stopP
         const original = new Image();
         original.crossOrigin = 'anonymous';
         original.decoding = 'async';
-        original.src = imageUrl(photo.path);
+        original.src = sourceUrl(photo.path);
         await original.decode();
         if (thisGeneration !== session.generation || !root()) return;
         session.image = original;
@@ -154,7 +154,7 @@ export function createPhotoSources({session, root, findPhoto, syncSliders, stopP
       return;
     }
     if (!photo.cutout) return;
-    const result = await action(() => request(
+    const result = await action(() => persistRequest(
       `/api/bottles/${encodeURIComponent(session.selection.bottleId)}/photos/${encodeURIComponent(session.selection.photoId)}/cutout`,
       {method: 'DELETE'}
     ));

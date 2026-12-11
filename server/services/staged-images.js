@@ -8,6 +8,9 @@ import crypto from 'node:crypto';
 import {assert, fail} from '../domain/errors.js';
 import {validateImageData} from '../storage/photos.js';
 import {addPhoto} from './bottles.js';
+import {read} from '../storage/collection-store.js';
+import {creationId, findBottle} from '../domain/collection.js';
+import {isReferencePhoto} from '../../shared/photo-images.js';
 const pending = new Map();
 const MAX_PENDING = 8;
 const TTL = 15 * 60 * 1000;
@@ -65,13 +68,18 @@ export function previewImage(token) {
 export async function attachImageToBottle(bottleId, input) {
   cleanup();
   if (typeof input.token !== 'string' || !/^[0-9a-f-]{36}$/i.test(input.token)) throw fail('Ungültiger Bild-Token', 400, "api.errors.invalidImageToken");
+  const id = input.creationId === undefined ? undefined : creationId(input.creationId);
+  if (id) {
+    const existing = findBottle(read(), bottleId)?.bottle.photos?.find(photo => photo.id === id && isReferencePhoto(photo));
+    if (existing) return existing;
+  }
   const entry = pending.get(input.token);
   if (!entry) throw fail(
     'Importiertes Bild nicht mehr verfügbar. Bitte erneut importieren.',
     404,
     "api.errors.importImageIsNoLongerAvailablePleaseImportItAgain"
   );
-  const photo = await addPhoto(bottleId, {image: entry.image, source: entry.source});
+  const photo = await addPhoto(bottleId, {image: entry.image, source: entry.source, creationId: id});
   pending.delete(input.token);
   return photo;
 }

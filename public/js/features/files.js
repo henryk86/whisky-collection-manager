@@ -23,7 +23,7 @@ export function formatFileSize(bytes) {
  *
  * @param {*} file File resource to read, write or inspect.
  */
-function validateFile(file) {
+export function validateFile(file) {
   const extension = file.name.split('.').pop()?.toLowerCase();
   if (!extensions.has(extension)) {
     throw Error(t('errors.files.unsupportedType', {name: file.name}));
@@ -49,6 +49,24 @@ function toDataUrl(file) {
 }
 
 /**
+ * Upload one validated document through the shared endpoint. The optional
+ * identity and receipt flag are used by deferred, retryable form saves.
+ * @param {string} bottleId Owner of the document.
+ * @param {File} file Native file selection.
+ * @param {{creationId?: string, purchaseEvidence?: boolean, signal?: AbortSignal}=} options Deferred upload settings.
+ * @return {Promise<import('../../../shared/types.js').BottleFile>} Confirmed attachment.
+ */
+export async function uploadFile(bottleId, file, {creationId, purchaseEvidence, signal} = {}) {
+  validateFile(file);
+  signal?.throwIfAborted();
+  const data = await toDataUrl(file);
+  signal?.throwIfAborted();
+  return request(`/api/bottles/${encodeURIComponent(bottleId)}/files`, {
+    method: 'POST', signal, body: JSON.stringify({filename: file.name, data, creationId, purchaseEvidence}),
+  });
+}
+
+/**
  * Upload individually; the server stores binaries outside collection.json.
  *
  * @param {string} bottleId Identifier of the physical bottle.
@@ -60,10 +78,7 @@ export async function uploadFiles(bottleId, files) {
   let saved = 0;
   for (const file of files) {
     try {
-      await request(`/api/bottles/${encodeURIComponent(bottleId)}/files`, {
-        method: 'POST',
-        body: JSON.stringify({filename: file.name, data: await toDataUrl(file)}),
-      });
+      await uploadFile(bottleId, file);
       saved++;
     }
     catch (error) {

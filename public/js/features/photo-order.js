@@ -73,9 +73,11 @@ const boundPhotoLists = new WeakSet();
  * preserve scrolling. Existing event handlers are not attached twice.
  *
  * @param {Function} action Mutation wrapper used to save the new photo order.
+ * @param {HTMLElement=} localList Optional form-local gallery, never bound by detail rendering.
+ * @param {(ids: string[]) => void=} localOrder Updates local order instead of calling the API.
  */
-export function attachPhotoSorting(action) {
-  for (const list of /** @type {Iterable<HTMLElement>} */ (document.querySelectorAll('[data-photo-list]'))) {
+export function attachPhotoSorting(action, localList, localOrder) {
+  for (const list of localList ? [localList] : /** @type {Iterable<HTMLElement>} */ (document.querySelectorAll('[data-photo-list]:not([data-draft-photo-list])'))) {
     // An unchanged section may be retained across data refreshes.
     if (boundPhotoLists.has(list)) continue;
     boundPhotoLists.add(list);
@@ -135,7 +137,7 @@ export function attachPhotoSorting(action) {
       const order = reorderedPhotoIds(ids, photoId, target?.dataset.photoId);
       if (!order || saving) return;
       saving = true;
-      try {await savePhotoOrder(bottleId, order, action);}
+      try {if (localOrder) localOrder(order); else await savePhotoOrder(bottleId, order, action);}
       finally {saving = false;}
     };
 
@@ -147,7 +149,7 @@ export function attachPhotoSorting(action) {
       const photo = event.pointerType === 'mouse' ? /** @type {Element} */ (event.target).closest('.photo-open') : null;
       const source = handle || photo;
       const tile = /** @type {HTMLElement} */ (source?.closest('[data-photo-tile]'));
-      if (!tile || tile.closest('[data-photo-list]') !== list) return;
+      if (!tile || tile.closest('[data-photo-list]') !== list || tile.querySelector('[data-photo-drag]:disabled')) return;
       gesture = {
         pointerId: event.pointerId, photoId: tile.dataset.photoId,
         startX: event.clientX, startY: event.clientY, moved: false, source,

@@ -11,7 +11,7 @@ import {runAction} from '../../public/js/ui/action-result.js';
  * @return {!Array<*>} Resulting entries in their output order.
  */
 function fakeForm(id) {
-  const button = {disabled: false};
+  const button = {disabled: false, dataset: {}, closest: () => null, matches: () => true};
   return {
     id, dataset: id === 'bottle-form' ? {bottlingId: 'parent'} : {},
     elements: {
@@ -19,6 +19,10 @@ function fakeForm(id) {
       namedItem: () => null,
     },
     button,
+    /** Native form validation succeeds in this fixture. @return {boolean} Valid. */
+    reportValidity() {return true;},
+    /** No destruction is triggered by this fixture. */
+    addEventListener() {},
     attributes: new Map(),
     /**
      * Updates attribute in the current state.
@@ -48,7 +52,7 @@ function fakeForm(id) {
      * @return {!Array<*>} Resulting entries in their output order.
      */
     querySelectorAll(selector) {
-      return selector.includes('submit') ? [button] : [];
+      return selector === 'button, input, select, textarea' || selector === 'input, select, textarea, button' ? [button] : [];
     },
     /**
      * Simulates an element lookup that finds nothing.
@@ -150,13 +154,16 @@ for (const id of ['bottling-form', 'bottle-form']) {
           }
         };
       let posts = 0, failNext = false;
-      globalThis.fetch = async url => {
+      const payloads = [];
+      globalThis.fetch = async (url, init) => {
+        const body = JSON.parse(init.body);
+        payloads.push(body);
         posts++;
         await delay(35);
         if (failNext) {
           failNext = false; return Response.json({error: 'private'}, {status: 500});
         }
-        return Response.json(id === 'bottling-form' ? {bottling: {id: 'created'}, bottle: {id: 'first'}} : {id: 'created'});
+        return Response.json(id === 'bottling-form' ? {bottling: {id: body.creationId}, bottle: {id: body.firstBottle.creationId}} : {id: body.creationId});
       };
       try {
         const editor = editors();
@@ -177,12 +184,18 @@ for (const id of ['bottling-form', 'bottle-form']) {
         assert.equal(posts, 1);
         assert.equal(form.dataset.saving, undefined);
         assert.equal(form.button.disabled, false);
+        // A newly opened form gets a new identity; an ambiguous failure
+        // on that form must retry the exact same creation.
+        const retryForm = fakeForm(id);
+        const retryEvent = {...event, target: retryForm};
         failNext = true;
-        await editor.handleForm(event);
+        await editor.handleForm(retryEvent);
         assert.equal(posts, 2);
-        assert.equal(form.button.disabled, false);
-        await editor.handleForm(event);
+        assert.equal(retryForm.button.disabled, false);
+        await editor.handleForm(retryEvent);
         assert.equal(posts, 3, 'a failed POST must allow another submission');
+        assert.notEqual(payloads[0].creationId, payloads[1].creationId);
+        assert.deepEqual(payloads[1], payloads[2], 'retry reuses the same payload and creation identity');
       } finally {
         globalThis.fetch = fetchBefore;
         globalThis.FormData = formDataBefore;

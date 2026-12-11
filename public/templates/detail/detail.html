@@ -24,6 +24,7 @@
   </button>
   <button
     class="photo-edit-trigger"
+    {{attrs:editAttributes}}
     type="button"
     data-act="photo-editor-open"
     data-id="{{text:editorEntryId}}"
@@ -33,6 +34,7 @@
   {{content:photoCutoutBadge}}
   <button
     class="photo-remove"
+    {{attrs:deleteAttributes}}
     type="button"
     data-act="delete-photo"
     data-id="{{text:deleteEntryId}}"
@@ -46,12 +48,14 @@
       data-act="move-photo"
       data-id="{{text:previousEntryId}}"
       data-photo-id="{{text:previousPhotoId}}"
+      {{attrs:previousAttributes}}
       data-dir="-1"
       aria-label="{{t:detail.photos.moveForward}}">{{content:arrowLeftIcon}}</button>
     <button
       class="photo-drag-handle"
       type="button"
       data-photo-drag
+      {{attrs:dragAttributes}}
       title="{{t:detail.photos.reorderHint}}"
       aria-label="{{t:detail.photos.reorderHint}}">{{content:gripIcon}}</button>
     <button
@@ -60,6 +64,7 @@
       data-act="move-photo"
       data-id="{{text:nextEntryId}}"
       data-photo-id="{{text:nextPhotoId}}"
+      {{attrs:nextAttributes}}
       data-dir="1"
       aria-label="{{t:detail.photos.moveBackward}}">{{content:arrowRightIcon}}</button>
   </div>

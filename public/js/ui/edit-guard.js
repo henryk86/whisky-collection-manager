@@ -5,7 +5,7 @@ import {toast} from './notifications.js';
  * A local editor owns its data and validation. The guard owns only the leave
  * decision. Saving returns true only after a confirmed mutation.
  * @typedef {{isDirty: () => boolean, pending?: () => Promise<boolean>|null,
- *   save?: () => Promise<boolean>, canSave?: () => boolean, discard: () => void}} EditParticipant
+ *   save?: () => Promise<boolean>, canSave?: () => boolean, discardMessage?: () => string|undefined, discard: () => void}} EditParticipant
  */
 
 /**
@@ -34,7 +34,7 @@ export function createEditGuard({choose}) {
       try {
         if (pending) return await pending;
         const canSave = participant.save && (participant.canSave?.() ?? true);
-        const answer = await choose(t('editing.unsavedTitle'), t(canSave ? 'editing.unsavedMessage' : 'editing.unsavedDiscardMessage'), [
+        const answer = await choose(t('editing.unsavedTitle'), participant.discardMessage?.() || t(canSave ? 'editing.unsavedMessage' : 'editing.unsavedDiscardMessage'), [
           {id: 'cancel', label: t('editing.continue')},
           {id: 'discard', label: t('editing.discard')},
           ...(canSave ? [{id: 'save', label: t('common.actions.save'), primary: true}] : []),
@@ -69,7 +69,8 @@ export function formSnapshot(form) {
   });
   const ranges = [...form.querySelectorAll('.warehouse-door-range select')].map(control =>
     /** @type {HTMLSelectElement} */ (control).value);
-  return JSON.stringify([values, ranges]);
+  const media = [...form.querySelectorAll('[data-draft-media]')].map(field => field.getAttribute('data-draft-media-snapshot') || '');
+  return JSON.stringify([values, ranges, media, form.dataset?.draftMetadataLocked || '']);
 }
 
 /**
@@ -89,6 +90,11 @@ export function formParticipant(form, baseline, saveForm, pending) {
      */
     isDirty: () => formSnapshot(form) !== baseline,
     pending,
+    /**
+     * Warns before discarding pending attachments after an ambiguous or partial commit.
+     * @return {string|undefined} Partial-save warning if applicable.
+     */
+    discardMessage: () => form.dataset?.draftMetadataLocked ? t('forms.media.discardPartial') : undefined,
     /**
      * Validates native constraints before invoking the actual save handler.
      * @return {Promise<boolean>} Confirmed save result.

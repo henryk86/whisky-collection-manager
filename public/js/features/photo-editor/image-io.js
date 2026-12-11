@@ -75,10 +75,19 @@ export const blobAsDataUrl = blob => new Promise((resolve, reject) => {
  * @return {Promise<HTMLImageElement>} Decoded source image, rejecting if loading fails.
  */
 export async function loadSourceImage(path) {
+  return loadSourceImageUrl(imageUrl(path));
+}
+
+/**
+ * Decodes a trusted local object URL, raster data URL or stored photo URL.
+ * @param {string} url Source resolved by the owning photo controller.
+ * @return {Promise<HTMLImageElement>} Decoded source pixels.
+ */
+export async function loadSourceImageUrl(url) {
   const loaded = new Image();
   loaded.decoding = 'async';
   loaded.crossOrigin = 'anonymous';
-  loaded.src = imageUrl(path);
+  loaded.src = url;
   if (typeof loaded.decode === 'function') await loaded.decode();
   else await new Promise((resolve, reject) => {
     loaded.onload = resolve; loaded.onerror = reject;

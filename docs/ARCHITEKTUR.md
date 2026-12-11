@@ -192,4 +192,6 @@ Teilprojektionen niemals als vollständige Sammlung publizieren.
 
 ### Fotoressourcen
 
+Der Abfüllungs- und Flascheneditor sammelt native Dateiauswahlen in einem formulargebundenen Entwurf (`features/forms/media-selection.js`). Die gemeinsame Foto-/Dokumentdarstellung liegt in `ui/bottle-attachments.js`; Originalaufbereitung, automatische Korrektur, Freistellung und Upload verwenden dieselben Funktionen wie die Detailseite. Ein Entwurf hält lokale Blob-URLs und bereitet Bilder seriell vor. Verschachtelte Modals behalten den Entwurf; endgültiges Schließen gibt die Ressourcen frei. Die Flaschen-/Abfüllungserstellung und einzelne Anhangs-POSTs nutzen stabile optionale Erstellungs-UUIDs. Bereits bestätigte Schritte werden beim erneuten Speichern ausgelassen. Die Persistenz mehrerer Anhänge ist nicht atomar; Teilerfolge bleiben gespeichert und unbestätigte Anhänge im geöffneten Formular. Ein Entwurf überlebt keinen Seitenreload.
+
 Darstellungsvertrag, Cache, Konvertierung und Fehlerfälle: [Anzeigevarianten](PHOTO_FREISTELLUNG.md#anzeigevarianten).

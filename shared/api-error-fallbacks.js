@@ -131,6 +131,7 @@ export const apiErrorFallbacks = Object.freeze({
   "api.errors.invalidExternalTastingList": "Invalid external tasting list.",
   "api.errors.invalidExternalTastingMetadata": "Invalid external tasting metadata.",
   "api.errors.invalidField": "Invalid value for {field}.",
+  "api.errors.invalidCreationID": "Invalid creation identifier.",
   "api.errors.invalidFileAttachment": "Invalid file attachment.",
   "api.errors.insuranceSnapshotChanged": "The collection or warehouse changed during export. Please start the export again.",
   "api.errors.insuranceInvalidReport": "Invalid PDF report for insurance export.",
