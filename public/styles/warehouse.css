@@ -683,10 +683,10 @@
   padding: 7px;
 }
 
-.warehouse-eye-icon {
+.warehouse-bulk-visibility .warehouse-eye-icon {
   width: 27px;
   height: 27px;
-  display: block;
+  flex-basis: 27px;
 }
 
 /* Hidden in 3D is independent of checkbox selection and the opened shelf
@@ -820,11 +820,6 @@
   min-height: 44px;
   flex-basis: 44px;
   padding: 7px;
-}
-
-.warehouse-bulk-panel--sidebar .warehouse-eye-icon {
-  width: 27px;
-  height: 27px;
 }
 
 .warehouse-bulk-panel--sidebar .warehouse-bulk-actions {

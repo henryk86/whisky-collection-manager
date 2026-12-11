@@ -568,6 +568,7 @@
 .auth-password-toggle .warehouse-eye-icon {
   width: 21px;
   height: 21px;
+  flex-basis: 21px;
 }
 
 .auth-form .actions {

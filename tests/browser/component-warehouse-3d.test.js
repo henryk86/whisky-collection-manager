@@ -331,8 +331,10 @@ test(
       view.render();
       assert.ok((await domElements(html, '[class="warehouse-three-viewport"]')).length > 0);
       assert.ok((await domElements(html, '.warehouse-view-switch.ds-segmented-control > [data-mode="3d"][aria-pressed="true"]')).length > 0);
-      assert.equal((await domElements(html, '[class="warehouse-eye-icon"]')).length, room.furniture.length);
+      assert.equal((await domElements(html, '[data-act="warehouse-visibility-toggle"] .warehouse-eye-icon')).length, room.furniture.length);
       assert.equal((await domElements(html, '[data-act="warehouse-visibility-toggle"]')).length, room.furniture.length);
+      assert.equal((await domElements(html, '[data-act="warehouse-show-all"] .warehouse-eye-icon')).length, 1);
+      await assertDom(html, '[data-act="warehouse-show-all"][disabled]');
       assert.equal((await domMatches(html, "[data-act=\"warehouse-iso-clear\"]")) || (await domMatches(html, "*", {"text": new RegExp("^Freistellen$")})) || (await domMatches(html, "*", {"text": new RegExp("^Alle zeigen$")})), false);
       await assertDom(html, "[aria-pressed=\"true\"][title=\"Schrank ausblenden\"][aria-label=\"Schrank ausblenden\"]");
       const selectedId = state.warehouseFurnitureId;

@@ -1019,8 +1019,18 @@ test(
       });
       assert.ok(detail.title.right <= detail.parent.right + 2, 'title must fit inside the detail header');
       assert.ok(detail.actions.top >= detail.title.bottom, 'all action buttons belong below the title');
-      assert.ok(detail.map.bottom <= detail.edit.top, 'map button is its own first row');
-      assert.ok(Math.abs(detail.edit.top - detail.remove.top) <= 1, 'edit and delete share the same row');
+      assert.ok(Math.abs(detail.map.top - detail.edit.top) <= 1 && Math.abs(detail.edit.top - detail.remove.top) <= 1, 'compact map, edit and delete share the same row');
+      assert.ok(detail.map.right <= detail.edit.left && detail.edit.right <= detail.remove.left, 'approved action order and separate targets');
+      for (const rect of [detail.map, detail.edit, detail.remove]) {
+        assert.equal(rect.width, 44);
+        assert.equal(rect.height, 44);
+      }
+      for (const action of ['bottling-map', 'edit-bottling', 'delete-bottling']) {
+        const button = page.locator(`.detail-head-actions [data-act="${action}"]`);
+        assert.ok(await button.getAttribute('aria-label'));
+        assert.ok(await button.getAttribute('title'));
+        assert.equal(await button.locator('.ds-button-label').isVisible(), false);
+      }
       assert.ok(detail.actions.right <= detail.parent.right + 2, 'action buttons must not overflow');
 
       await page.locator('[data-act="back"]').first().click();

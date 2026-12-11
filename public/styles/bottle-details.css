@@ -3129,6 +3129,22 @@
 }
 
 @media (max-width: 740px) {
+  /* The compact split action may sit to the left of another icon button.
+     Anchor the disclosure to the full action row so it cannot leave the
+     viewport at narrow widths. Both detail action groups use this layout. */
+  .detail-head-actions,
+  .bottle-entry-actions {
+    position: relative;
+  }
+
+  :is(.detail-head-actions, .bottle-entry-actions) .ds-split-button {
+    position: static;
+  }
+
+  :is(.detail-head-actions, .bottle-entry-actions) .ds-split-menu {
+    max-width: min(290px, 100%);
+  }
+
   .detail-head-actions .ds-split-button > .ds-button--responsive {
     flex: none;
   }

@@ -18,7 +18,8 @@ export async function installHttpBridge(context, base, fetchResponse = fetch) {
       };
     }
     const requestHeaders = request.headers();
-    const postData = request.postData();
+    // Forward binary report uploads without converting their bytes to UTF-8.
+    const postData = request.postDataBuffer();
     const response = await fetchResponse(request.url(), {
       method: request.method(),
       headers: {
@@ -27,6 +28,7 @@ export async function installHttpBridge(context, base, fetchResponse = fetch) {
         ...(requestHeaders['if-none-match'] ? {'If-None-Match': requestHeaders['if-none-match']} : {}),
         ...(requestHeaders['if-match'] ? {'If-Match': requestHeaders['if-match']} : {}),
         ...(requestHeaders['x-wcm-capture'] ? {'X-WCM-Capture': requestHeaders['x-wcm-capture']} : {}),
+        ...Object.fromEntries(['x-wcm-collection-etag', 'x-wcm-warehouse-etag', 'x-wcm-insurance-timestamp', 'x-wcm-insurance-language'].filter(name => Object.hasOwn(requestHeaders, name)).map(name => [name, requestHeaders[name]])),
       },
       body: postData || undefined,
       signal,
