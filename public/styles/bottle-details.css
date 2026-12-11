@@ -3034,12 +3034,6 @@
   bottom: 28px;
 }
 
-.bottle-photo-add-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .bottle-entry .bottle-documents {
   grid-area: documents;
   grid-column: 1 / -1;
@@ -3166,16 +3160,10 @@
     justify-content: flex-end;
   }
 
-  [data-draft-media] .bottle-photo-add-actions {
-    flex-direction: column;
+  .bottle-entry .document-add {
+    justify-content: center;
   }
 
-  [data-draft-media] .bottle-photo-add-actions > .ds-file-action {
-    width: 100%;
-  }
-
-  .bottle-entry .document-add.ds-button--mobile-label,
-  [data-draft-media] > .document-add,
   .tasting-create-chooser > .ds-action--labelled {
     width: 100%;
   }

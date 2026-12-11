@@ -1,6 +1,10 @@
 import {domElements, domText, domMatches, domIndex, domContains, domScope, assertDom, visibleComponentPage} from './component-dom.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {initializeLanguage} from '../../public/js/i18n/index.js';
+import {renderBottleMediaFields, renderBottlePhotos} from '../../public/js/ui/bottle-photos.js';
+import {shelfPanel} from '../../public/js/views/warehouse-presentation.js';
 import {createDetailView} from '../../public/js/views/detail.js';
 import {createBottleForm} from '../../public/js/features/forms/bottle.js';
 import {createBottlingForm} from '../../public/js/features/forms/bottling.js';
@@ -348,5 +352,92 @@ test('photo, camera and document controls share one surface in detail and both b
     }
   } finally {
     await page.locator('#component-layout').evaluate(node => node.remove());
+  }
+});
+
+
+test('mobile attachment actions share equal half-width columns and keep the camera label', async () => {
+  const originalLocation = globalThis.location;
+  const fetchLocale = async url => ({ok: true, json: async () => JSON.parse(fs.readFileSync(new URL(`../../public${url}`, import.meta.url), 'utf8'))});
+  const furniture = {id: 'f', name: 'Shelf', type: 'regal', width: 1, depth: .5, itemHeight: 1.5, rotation: 0, shelves: [{id: 's', name: 'Shelf 1'}]};
+  const room = {id: 'r', name: 'Storage', width: 5, height: 4, furniture: [furniture]};
+  const warehouse = {rooms: [room], bottles: [], assignments: {}};
+  try {
+    for (const [language, labels] of [['de', ['Fotos', 'Foto aufnehmen', 'Dateien', 'Fotos hinzufügen']], ['en', ['Photos', 'Take photo', 'Files', 'Add photos']]]) {
+      globalThis.location = {search: `?lang=${language}`};
+      assert.equal(await initializeLanguage(fetchLocale), language);
+      const fixtures = [
+        ['detail', detailMarkup(), true],
+        ['bottle-editor', renderBottleMediaFields(), true],
+        ['first-bottle', renderBottleMediaFields(true), true],
+        ['quick-capture', renderBottlePhotos('active', ''), false],
+        ['furniture', shelfPanel(warehouse, room, furniture, {managementOnly: true}), false],
+      ];
+      for (const [name, markup, documents] of fixtures) {
+        const page = await visibleComponentPage(markup);
+        const root = page.locator('#component-layout');
+        try {
+          if (name === 'quick-capture') await root.evaluate(node => node.classList.add('quick-capture-page'));
+          for (const width of [320, 390, 600, 740, 741, 1360]) {
+            await page.setViewportSize({width, height: 900});
+            for (const theme of ['light', 'dark']) {
+              await page.evaluate(value => {document.documentElement.dataset.theme = value;}, theme);
+              const layout = await root.evaluate(node => {
+                const row = node.querySelector('.bottle-photo-add-actions');
+                const measure = label => {
+                  const rect = label.getBoundingClientRect();
+                  const content = label.querySelector('.add-action-label');
+                  const range = document.createRange();
+                  range.selectNodeContents(content);
+                  const bounds = range.getBoundingClientRect();
+                  const input = label.querySelector('input');
+                  return {width: rect.width, height: rect.height, top: rect.top, left: rect.left, right: rect.right,
+                    label: content.innerText.trim(), icons: label.querySelectorAll('svg').length,
+                    input: input.type, multiple: input.multiple, capture: input.getAttribute('capture'),
+                    fits: bounds.left >= rect.left - 1 && bounds.right <= rect.right + 1 && bounds.top >= rect.top - 1 && bounds.bottom <= rect.bottom + 1 && label.scrollWidth <= label.clientWidth + 1};
+                };
+                const documentAction = node.querySelector('.document-add');
+                const parent = documentAction?.parentElement;
+                return {width: row.getBoundingClientRect().width, gap: parseFloat(getComputedStyle(row).columnGap),
+                  photos: [...row.querySelectorAll('label.ds-file-action')].map(measure),
+                  document: documentAction ? {...measure(documentAction), available: parent.clientWidth - parseFloat(getComputedStyle(parent).paddingLeft) - parseFloat(getComputedStyle(parent).paddingRight)} : null,
+                  overflow: document.documentElement.scrollWidth - innerWidth};
+              });
+              const context = `${language}/${name}/${theme}/${width}: ${JSON.stringify(layout)}`;
+              assert.equal(layout.photos.length, 2, context);
+              const [upload, camera] = layout.photos;
+              assert.ok(upload.multiple && !camera.multiple && camera.capture === 'environment', context);
+              assert.equal(camera.label, labels[1], context);
+              assert.equal(Boolean(layout.document), documents, context);
+              for (const control of [...layout.photos, ...(layout.document ? [layout.document] : [])]) {
+                assert.ok(control.fits && control.icons === 1 && control.input === 'file' && Math.abs(control.height - 44) <= 1, context);
+              }
+              if (width <= 740) {
+                const half = (layout.width - layout.gap) / 2;
+                assert.equal(upload.label, labels[0], context);
+                assert.ok(layout.photos.every(control => Math.abs(control.width - half) <= 1), context);
+                assert.ok(Math.abs(upload.top - camera.top) <= 1 && Math.abs(upload.height - camera.height) <= 1, context);
+                assert.ok(Math.abs(camera.left - upload.right - layout.gap) <= 1, context);
+                if (layout.document) {
+                  assert.equal(layout.document.label, labels[2], context);
+                  assert.ok(Math.abs(layout.document.width - (layout.document.available - layout.gap) / 2) <= 1, context);
+                }
+              } else {
+                assert.equal(upload.label, labels[3], context);
+                assert.ok(upload.width < layout.width && camera.width < layout.width, context);
+              }
+              assert.ok(layout.overflow <= 1, context);
+            }
+          }
+        } finally {
+          await root.evaluate(node => node.remove());
+        }
+      }
+    }
+  } finally {
+    globalThis.location = {search: '?lang=de'};
+    await initializeLanguage(fetchLocale);
+    if (originalLocation === undefined) delete globalThis.location;
+    else globalThis.location = originalLocation;
   }
 });

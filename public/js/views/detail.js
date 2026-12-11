@@ -93,7 +93,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
     const complete = bottling.completionStatus === 'complete';
     const tastingRadar = radar ? flavorChart(radar, {compact: true}) : '';
     const list = composeMarkup(bottleRows.map(({entry, entryPhotos, firstPhoto, storageShelfId, storageName, highlighted}) => {
-      const photoGallery = renderBottlePhotos(entry.id, renderPhotoTiles(entry.id, entry.photos || [], {inventoryNumber: entry.inventoryNumber || ''}), false, true);
+      const photoGallery = renderBottlePhotos(entry.id, renderPhotoTiles(entry.id, entry.photos || [], {inventoryNumber: entry.inventoryNumber || ''}));
       return renderTemplate('bottle', {
         firstPhoto: firstPhoto ? ' has-photos' : ' without-photos',
         highlightBottleId: highlighted ? ' scanned-bottle' : '',
@@ -211,7 +211,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
         photoGallery: photoGallery,
         replace: t("detail.statistics.attachmentCount", {count: (entry.files || []).length}),
         length: renderBottleDocuments(entry.id, entry.files || []),
-        uploadDocument: renderBottleDocumentAction({'data-bottle-files': entry.id}, true),
+        uploadDocument: renderBottleDocumentAction({'data-bottle-files': entry.id}),
       });
     }));
     shell(renderTemplate('detail', {

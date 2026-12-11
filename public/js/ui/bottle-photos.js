@@ -12,26 +12,24 @@ const renderTemplate = await loadTemplates('components/bottle-photos.html');
  * Renders the two shared photo actions, independently configured for immediate or deferred upload.
  * @param {import('./render-plan.js').AttributeMap} uploadAttributes Native gallery input attributes.
  * @param {import('./render-plan.js').AttributeMap} captureAttributes Native camera input attributes.
- * @param {boolean=} compact Whether detail-page actions have shorter mobile labels.
  * @return {import('./render-plan.js').RenderPlan} Photo action group.
  */
-export function renderBottlePhotoActions(uploadAttributes, captureAttributes, compact = false) {
+export function renderBottlePhotoActions(uploadAttributes, captureAttributes) {
   return renderTemplate('bottlePhotoActions', {
-    upload: fileAction({label: t('detail.actions.addPhotos').replace(/^\+\s*/, ''), icon: newBottlingIcon, mobileLabel: compact ? t('detail.actions.addPhotosShort') : undefined, className: 'photo-add',
+    upload: fileAction({label: t('detail.actions.addPhotos').replace(/^\+\s*/, ''), icon: newBottlingIcon, mobileLabel: t('detail.actions.addPhotosShort'), className: 'photo-add',
       attributes: {accept: photoAccept, multiple: true, ...uploadAttributes}}),
-    capture: fileAction({label: t('cutout.takePhoto'), icon: cameraIcon, responsive: compact, className: 'photo-add photo-capture',
-      attributes: {accept: 'image/*', capture: 'environment', ...captureAttributes}}),
+    capture: fileAction({label: t('cutout.takePhoto'), icon: cameraIcon, className: 'photo-add photo-capture',
+      attributes: {accept: 'image/*', capture: 'environment', 'aria-label': t('cutout.takePhoto'), ...captureAttributes}}),
   });
 }
 
 /**
  * Renders the same document action for a detail page or a pending editor selection.
  * @param {import('./render-plan.js').AttributeMap} attributes Native file input attributes.
- * @param {boolean=} compact Whether to shorten the mobile label on the detail page.
  * @return {import('./render-plan.js').RenderPlan} Document action.
  */
-export function renderBottleDocumentAction(attributes, compact = false) {
-  return fileAction({label: t('detail.actions.addAttachments').replace(/^\+\s*/, ''), icon: newBottlingIcon, mobileLabel: compact ? t('detail.actions.addFilesShort') : undefined, className: 'document-add',
+export function renderBottleDocumentAction(attributes) {
+  return fileAction({label: t('detail.actions.addAttachments').replace(/^\+\s*/, ''), icon: newBottlingIcon, mobileLabel: t('detail.actions.addFilesShort'), className: 'document-add',
     attributes: {accept: fileAccept, multiple: true, ...attributes}});
 }
 
@@ -40,12 +38,11 @@ export function renderBottleDocumentAction(attributes, compact = false) {
  * @param {string} id Physical bottle identifier.
  * @param {import('./render-plan.js').RenderPlan|string} photos Photo gallery.
  * @param {boolean=} disabled Whether the shared file controls are temporarily unavailable.
- * @param {boolean=} compact Whether to adapt labels for a standalone detail page.
  * @return {import('./render-plan.js').RenderPlan} Gallery and upload controls.
  */
-export function renderBottlePhotos(id, photos, disabled = false, compact = false) {
+export function renderBottlePhotos(id, photos, disabled = false) {
   const attributes = {disabled, 'data-bottle-photos': id};
-  return renderTemplate('bottlePhotos', {gallery: renderBottlePhotoList(id, photos), actions: renderBottlePhotoActions(attributes, attributes, compact)});
+  return renderTemplate('bottlePhotos', {gallery: renderBottlePhotoList(id, photos), actions: renderBottlePhotoActions(attributes, attributes)});
 }
 
 /**

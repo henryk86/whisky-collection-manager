@@ -948,6 +948,34 @@ input:is([type="checkbox"], [type="radio"]):focus-visible {
   outline-offset: var(--ds-focus-choice-offset);
 }
 
+/* Photo selection and camera capture share a two-column mobile action row.
+   Document selection occupies one column of the same layout. */
+.bottle-photo-add-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+}
+
+@media (max-width: 740px) {
+  .bottle-photo-add-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bottle-photo-add-actions > .ds-file-action,
+  .ds-file-action.document-add {
+    padding: var(--ds-space-1) var(--ds-space-2);
+  }
+
+  .bottle-photo-add-actions .add-action-label {
+    flex-wrap: nowrap;
+  }
+
+  .ds-file-action.document-add {
+    width: calc((100% - var(--ds-space-2)) / 2);
+  }
+}
+
 .draft-media-selection {
   display: flex;
   align-items: center;
