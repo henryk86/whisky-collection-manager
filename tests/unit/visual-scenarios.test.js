@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MAIN_PAGES} from '../../public/js/navigation/pages.js';
 import {parseRoute} from '../../public/js/navigation/routes.js';
-import {scenarios, captureMatrix, captureIds, expectsGuardedDismissal} from '../../scripts/visual-scenarios.js';
+import {scenarios, captureMatrix, captureIds, expectsGuardedDismissal, openBaseRoomTransfer} from '../../scripts/visual-scenarios.js';
 
 test('visual catalog has unique screenshot IDs and bounded capture matrices', () => {
   assert.equal(new Set(scenarios.map(scenario => scenario.name)).size, scenarios.length);
@@ -122,4 +122,54 @@ test('absent pairing capabilities exclude only associated base captures, never c
     assert.deepEqual(base.filter(id => !captureIds(true, [feature]).includes(id)), expected);
     assert.deepEqual(captureIds(false, [feature]), captureIds(false));
   }
+});
+
+const transferScenario = scenarios.find(scenario => scenario.name === 'modal-warehouse-transfer');
+const transferAction = '[data-act="warehouse-rooms-transfer"]';
+const settingsTransferRoute = '/?view=settings';
+const legacyTransferRoute = '/?view=warehouse&section=rooms&room={roomId}';
+const overviewTransferRoute = '/?view=warehouse';
+
+test('candidate room-transfer capture requires the settings entry and the actual export form', () => {
+  assert.equal(transferScenario.route, settingsTransferRoute);
+  assert.deepEqual(transferScenario.actions, ['[data-settings-section="transfer"]', transferAction]);
+  assert.equal(transferScenario.ready, '#modal-root #warehouse-room-transfer #warehouse-room-export-form');
+  assert.deepEqual(captureIds(false, ['warehouse-room-transfer']), captureIds(false));
+});
+
+test('base room-transfer capture supports current, legacy and overview entry points with the same screenshot IDs', async () => {
+  for (const [available, expectedProbes] of [
+    [settingsTransferRoute, [settingsTransferRoute]],
+    [legacyTransferRoute, [settingsTransferRoute, legacyTransferRoute]],
+    [overviewTransferRoute, [settingsTransferRoute, legacyTransferRoute, overviewTransferRoute]],
+  ]) {
+    const probes = [];
+    const opened = [];
+    const entry = await openBaseRoomTransfer(async (entry, action) => {
+      probes.push(entry.route);
+      assert.equal(action, transferAction);
+      assert.ok(entry.ready);
+      return entry.route === available;
+    }, async (action, ready) => {opened.push({action, ready});});
+    assert.equal(entry, available);
+    assert.deepEqual(probes, expectedProbes);
+    assert.deepEqual(opened, [{action: transferAction, ready: transferScenario.ready}]);
+  }
+  const ids = ['modal-warehouse-transfer__390__dark', 'modal-warehouse-transfer__1440__light'];
+  for (const base of [true, false]) assert.deepEqual(captureIds(base).filter(id => id.startsWith('modal-warehouse-transfer__')), ids);
+});
+
+test('only confirmed absence of every base entry permits skipping the room-transfer captures', async () => {
+  const probes = [];
+  assert.equal(await openBaseRoomTransfer(async entry => {probes.push(entry.route); return false;}, async () => {assert.fail('Absent action must not be opened');}), null);
+  assert.deepEqual(probes, [settingsTransferRoute, legacyTransferRoute, overviewTransferRoute]);
+  const base = captureIds(true);
+  assert.deepEqual(base.filter(id => !captureIds(true, ['warehouse-room-transfer']).includes(id)), ['modal-warehouse-transfer__390__dark', 'modal-warehouse-transfer__1440__light']);
+});
+
+test('base room-transfer rendering and dialog failures are not swallowed or treated as absent', async () => {
+  await assert.rejects(openBaseRoomTransfer(async () => {throw new Error('page failed');}, async () => {assert.fail('Unexpected open');}), /page failed/);
+  const probes = [];
+  await assert.rejects(openBaseRoomTransfer(async entry => {probes.push(entry.route); return true;}, async () => {throw new Error('dialog failed');}), /dialog failed/);
+  assert.deepEqual(probes, [settingsTransferRoute]);
 });

@@ -49,6 +49,35 @@ function settingsView(id, options = {}) {
   return view(`settings-${id}`, settings, `[data-settings-panel="${id}"]:not([hidden])`, {actions: [settingsTab(id)], ...options});
 }
 
+const roomTransferAction = '[data-act="warehouse-rooms-transfer"]';
+const roomTransferReady = '#modal-root #warehouse-room-transfer #warehouse-room-export-form';
+const roomTransferSettings = {route: settings, ready: '[data-settings-panel="transfer"]:not([hidden])', actions: [settingsTab('transfer')]};
+
+// Probe the current entry first, even on the base: after the migration is
+// merged, future comparisons must not depend on the old warehouse toolbar.
+const roomTransferBaseEntries = [roomTransferSettings,
+  {route: rooms, ready: '.warehouse-map-wrap svg.warehouse-floor', actions: [plan]},
+  {route: '/?view=warehouse', ready: '.warehouse-room-card', actions: []},
+];
+
+/**
+ * Opens the same room-transfer scenario on a comparison base, regardless of
+ * where that revision exposes the action. The probe must finish rendering the
+ * entry page before checking for the action. Only confirmed absence permits
+ * fallback; a failing page or a present but broken action is still an error.
+ * @param {function(!Object, string): Promise<boolean>} probe Render and inspect an entry page.
+ * @param {function(string, string): Promise<void>} open Open the action and wait for the export form.
+ * @return {Promise<string|null>} Successful entry route, or null if every entry is absent.
+ */
+export async function openBaseRoomTransfer(probe, open) {
+  for (const entry of roomTransferBaseEntries) {
+    if (!await probe(entry, roomTransferAction)) continue;
+    await open(roomTransferAction, roomTransferReady);
+    return entry.route;
+  }
+  return null;
+}
+
 const capture = '/?view=quick-capture';
 const multiDetail = '/?bottling={multiId}';
 const mixedRooms = '/?view=warehouse&section=rooms&room={mixedRoomId}';
@@ -211,7 +240,7 @@ export const scenarios = [
   view('modal-shelf-contents', shelves, '.warehouse-shelf-detail-grid', {actions: [{press: '.warehouse-wall-bay[data-act="warehouse-shelf-view"]', key: 'Enter'}], matrix: 'secondary'}),
   view('modal-warehouse-bottle', shelves, '.warehouse-bottle-preview', {actions: ['.warehouse-wall-bottle [data-act="warehouse-bottle-select"]', '[data-act="warehouse-bottles-preview-selected"]'], matrix: 'secondary'}),
   view('modal-warehouse-assign', finder, '#warehouse-form', {actions: ['.warehouse-finder-card [data-act="warehouse-assign"]']}),
-  view('modal-warehouse-transfer', rooms, '#modal-root .dialog', {actions: [plan, '[data-act="warehouse-rooms-transfer"]'], matrix: 'secondary'}),
+  view('modal-warehouse-transfer', roomTransferSettings.route, roomTransferReady, {actions: [...roomTransferSettings.actions, roomTransferAction], matrix: 'secondary', baseFeature: 'warehouse-room-transfer'}),
   view('modal-backup-profile', settings, '#backup-profile-form', {actions: [settingsTab('backups'), {fill: '#backup-admin-key', value: 'a'.repeat(64)}, '#backup-unlock-form button[type="submit"]', '[data-act="backup-new"]'], matrix: 'secondary'}),
   view('modal-backup-restore', settings, '#backup-restore-form', {actions: [settingsTab('backups'), {fill: '#backup-admin-key', value: 'a'.repeat(64)}, '#backup-unlock-form button[type="submit"]', '[data-act="backup-restore"]'], matrix: 'secondary'}),
   view('modal-backup-delete', settings, '[data-act="backup-confirm-delete"]', {actions: [settingsTab('backups'), {fill: '#backup-admin-key', value: 'a'.repeat(64)}, '#backup-unlock-form button[type="submit"]', '[data-act="backup-delete"]'], matrix: 'secondary'}),
@@ -252,7 +281,7 @@ export function captureMatrix(scenario) {
  * Selects scenarios for the comparison side. Only independently verified
  * missing base features may exclude their explicitly associated scenarios.
  * @param {boolean=} comparisonBase Whether the base checkout is selected.
- * @param {string[]=} unavailableBaseFeatures Feature identifiers absent from the base API.
+ * @param {string[]=} unavailableBaseFeatures Feature identifiers independently verified absent from the base.
  * @return {!Array<!Object>} Required scenarios for this checkout.
  */
 export function scenariosForSide(comparisonBase = false, unavailableBaseFeatures = []) {
@@ -263,7 +292,7 @@ export function scenariosForSide(comparisonBase = false, unavailableBaseFeatures
 /**
  * Returns the complete screenshot IDs expected for one comparison side.
  * @param {boolean=} comparisonBase Whether the base checkout is selected.
- * @param {string[]=} unavailableBaseFeatures Feature identifiers absent from the base API.
+ * @param {string[]=} unavailableBaseFeatures Feature identifiers independently verified absent from the base.
  * @return {string[]} Unique planned screenshot identifiers.
  */
 export function captureIds(comparisonBase = false, unavailableBaseFeatures = []) {
