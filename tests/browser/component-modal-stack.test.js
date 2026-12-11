@@ -5,10 +5,11 @@ import assert from 'node:assert/strict';
 import {createModal} from '../../public/js/ui/modal.js';
 
 /**
- * Derives the fake modal host result from the supplied values.
- * @return {!Object} Structured result assembled from the input data.
+ * Models a modal host and, optionally, a registered form in its first layer.
+ * @param {string=} firstFormId ID of the supported form in the first layer.
+ * @return {!Object} Host with simulated mounted overlays.
  */
-function fakeModalHost() {
+function fakeModalHost(firstFormId = '') {
   let overlay = null;
   return {
     /**
@@ -22,8 +23,16 @@ function fakeModalHost() {
      * @param {import('../../public/js/ui/render-plan.js').RenderContent} text Content supplied by the modal renderer.
      */
     set renderedContent(text) {
+      const form = Object.assign(new EventTarget(), {id: firstFormId, name: '', files: []});
+      firstFormId = '';
       overlay = text ? {
-        html: text, form: {name: '', files: []},
+        html: text, form,
+        /**
+         * Models lookup of a registered form, without treating child dialogs as forms.
+         * @param {string} selector CSS selector supplied by the controller.
+         * @return {?Object} Matching registered form, if present.
+         */
+        querySelector(selector) {return form.id && selector.split(/,\s*/).includes(`#${form.id}`) ? form : null;},
         /**
          * Ignores listener registration in this DOM-free test double.
          */
@@ -52,7 +61,7 @@ function fakeModalHost() {
 test(
   'in-app confirmation restores the original edit form after acceptance, never using browser confirm',
   async () => {
-    const host = fakeModalHost();
+    const host = fakeModalHost('warehouse-form');
     const oldDocument = globalThis.document;
     globalThis.document = {
       /**
@@ -74,15 +83,20 @@ test(
       modal.showModal('Assign bottles', fixtureMarkup('<form id="warehouse-form"></form>'));
       const original = host.firstElementChild;
       original.form.name = 'Selected destination';
+      let disposed = 0;
+      original.form.addEventListener('wcm:dispose-form', () => disposed++);
       const answer = modal.confirm('Increase capacity', 'Increase from 3 to 5?', 'Increase and assign');
       assert.equal(state.modal.title, 'Increase capacity');
+      assert.equal(disposed, 0, 'suspending the parent must not dispose its form');
       assert.ok((await domElements(host.firstElementChild.html, '[data-act="modal-confirm-accept"]')).length > 0);
       assert.ok((await domElements(host.firstElementChild.html, '[data-act="close-modal"]')).length > 0);
       assert.equal(modal.acceptConfirmation(), true);
       assert.equal(await answer, true);
       assert.equal(host.firstElementChild, original);
       assert.equal(original.form.name, 'Selected destination');
+      assert.equal(disposed, 0, 'restoring the parent must retain its form resources');
       modal.closeModal();
+      assert.equal(disposed, 1, 'closing the parent must release its form resources once');
     } finally {
       if (oldDocument === undefined) delete globalThis.document; else globalThis.document = oldDocument;
     }

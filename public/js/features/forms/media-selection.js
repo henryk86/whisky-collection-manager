@@ -327,7 +327,7 @@ export async function prepareDraftMedia(draft) {
  * step. A retry of an ambiguous POST uses the same stable creation identity.
  * @param {!Object} draft Form-local attachments.
  * @param {string} bottleId Confirmed physical bottle identity.
- * @param {function(string, number): void=} report Existing progress indicator.
+ * @param {(stage: string, index: number) => void} [report] Existing progress indicator.
  * @return {Promise<void>} All pending attachments committed.
  */
 export async function persistDraftMedia(draft, bottleId, report = () => {}) {
