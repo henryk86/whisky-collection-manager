@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.29.0 - 2026-12-11
+
+- fix(ui): restore full-width planned flight detail actions on mobile
+- test(deploy): align certbot tests with latest image policy
+- fix(ui): preserve native select labels during DOM updates
+- fix(deploy): update netcup DNS provider image to latest version and enforce image pull
+- fix(ui): align mobile actions and constrain select labels
+- fix(ui): enforce consistent mobile action layouts across forms
+- fix(ui): unify mobile dialog action widths and spacing
+- fix(ui): use equal-width mobile attachment actions
+- fix(auth): right-align password form actions
+- fix(ui): fill mobile action rows with labelled buttons
+- fix(ci): use compatible JSDoc callback signatures
+- fix(ci): support relocated room transfer in visual comparisons
+- build(deps-dev): bump playwright-core from 1.65.1 to 1.65.2
+- build(deps): bump html5-qrcode from 2.3.8 to 2.3.9
+- fix(media): correct JSDoc contract and attachment regression tests
+- fix(ui): resolve responsive action regressions and align browser tests
+- feat(media): reuse attachment controls and resume bottle saves
+- feat(ui): unify responsive actions and dialog layouts
+
 ## 1.28.0 - 2026-12-10
 
 - fix(ui): ensure safe SVG inset for core range system tag icon
