@@ -65,8 +65,8 @@ const roomTransferBaseEntries = [roomTransferSettings,
  * where that revision exposes the action. The probe must finish rendering the
  * entry page before checking for the action. Only confirmed absence permits
  * fallback; a failing page or a present but broken action is still an error.
- * @param {function(!Object, string): Promise<boolean>} probe Render and inspect an entry page.
- * @param {function(string, string): Promise<void>} open Open the action and wait for the export form.
+ * @param {(entry: {route: string, ready: string, actions: string[]}, action: string) => Promise<boolean>} probe Render and inspect an entry page.
+ * @param {(action: string, ready: string) => Promise<void>} open Open the action and wait for the export form.
  * @return {Promise<string|null>} Successful entry route, or null if every entry is absent.
  */
 export async function openBaseRoomTransfer(probe, open) {
