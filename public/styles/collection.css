@@ -308,7 +308,7 @@ tr.clickable:focus-visible {
 }
 
 @media (max-width: 740px) {
-  .flight-plan-member--in-progress > .ds-action--labelled {
+  .flight-plan-member > .ds-action--labelled {
     flex: 0 0 100%;
     width: 100%;
     min-width: 0;

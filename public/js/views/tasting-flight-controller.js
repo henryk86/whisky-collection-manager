@@ -511,7 +511,7 @@ export function createTastingFlightController({state, selectors, shell, navigate
               bottleId: item.bottleId,
               label: place.label,
             }) : '',
-          flightPlanOpenBottling: b ? actionButton({icon: arrowRightIcon, responsive: current.phase !== 'inProgress', action: 'flight-plan-open-bottling', label: t('tastings.openBottlingDetails'), data: {'bottling-id': b.id}}) : '',
+          flightPlanOpenBottling: b ? actionButton({icon: arrowRightIcon, action: 'flight-plan-open-bottling', label: t('tastings.openBottlingDetails'), data: {'bottling-id': b.id}}) : '',
           flightPlanMove: editable ? renderTemplate('flightPlanMove', {
             flightReplace: index,
             choices: choices(item.bottlingId),
