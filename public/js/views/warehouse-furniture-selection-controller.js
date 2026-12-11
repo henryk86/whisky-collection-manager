@@ -100,16 +100,14 @@ export function createWarehouseFurnitureSelection({state, currentRoom, mountCont
     document.querySelectorAll('.warehouse-bulk-edit-btn').forEach((/** @type {HTMLButtonElement} */ edit) => {
       edit.disabled = count === 0;
       const label = t('warehouse.bulk.editAction', {count});
-      edit.querySelector('.ds-button-label').textContent = label;
-      edit.querySelector('.ds-button-mobile-label').textContent = String(count);
+      edit.querySelector(':scope > span').textContent = label;
       edit.setAttribute('aria-label', label);
       edit.title = label;
     });
     document.querySelectorAll('.warehouse-bulk-delete-btn').forEach((/** @type {HTMLButtonElement} */ remove) => {
       remove.disabled = count === 0;
       const label = t('warehouse.bulk.deleteAction', {count});
-      remove.querySelector('.ds-button-label').textContent = label;
-      remove.querySelector('.ds-button-mobile-label').textContent = String(count);
+      remove.querySelector(':scope > span').textContent = label;
       remove.setAttribute('aria-label', label);
       remove.title = label;
     });

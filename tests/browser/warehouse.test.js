@@ -1595,6 +1595,40 @@ test(
         bulkButtons.every(height => Math.abs(height - bulkButtons[0]) < 1),
         `bulk buttons need equal heights ${JSON.stringify(bulkButtons)}`
       );
+      const bulkManager = page.locator('#modal-root .warehouse-furniture-bulk-manager');
+      const bulkActions = bulkManager.locator('.warehouse-bulk-actions');
+      const selectAll = bulkActions.locator('[data-act="warehouse-bulk-select-all"]');
+      const clear = bulkActions.locator('[data-act="warehouse-bulk-clear"]');
+      const remove = bulkActions.locator('[data-act="warehouse-bulk-delete"]');
+      const edit = bulkActions.locator('[data-act="warehouse-bulk-edit"]');
+      assert.equal(await remove.isDisabled(), true);
+      assert.equal(await edit.isDisabled(), true);
+      for (const width of [740, 390, 320]) {
+        await page.setViewportSize({width, height: 900});
+        for (const theme of ['light', 'dark']) {
+          await page.evaluate(theme => {document.documentElement.dataset.theme = theme;}, theme);
+          await selectAll.click();
+          assert.equal(await remove.isEnabled(), true);
+          assert.equal(await edit.isEnabled(), true);
+          assert.match(await remove.innerText(), /1/);
+          assert.match(await edit.innerText(), /1/);
+          const layout = await bulkActions.evaluate(group => {
+            const box = group.getBoundingClientRect();
+            return {left: box.left, right: box.right, buttons: [...group.querySelectorAll('button')].map(button => {
+              const rect = button.getBoundingClientRect();
+              return {left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, height: rect.height, text: button.innerText.trim(), fits: button.scrollWidth <= button.clientWidth + 1};
+            })};
+          });
+          assert.equal(layout.buttons.length, 4);
+          assert.ok(layout.buttons.every((button, index) => Math.abs(button.left - layout.left) <= 1 && Math.abs(button.right - layout.right) <= 1 && button.height === 44 && button.fits && button.text.length > 3 && (!index || button.top > layout.buttons[index - 1].bottom)), `${width}/${theme}: ${JSON.stringify(layout)}`);
+          await clear.click();
+          assert.equal(await remove.isDisabled(), true);
+          assert.equal(await edit.isDisabled(), true);
+          assert.match(await remove.innerText(), /0/);
+          assert.match(await edit.innerText(), /0/);
+        }
+      }
+      await page.setViewportSize({width: 1366, height: 900});
       await page.locator('#modal-root .dialog-head [data-act="close-modal"]').click();
       await page.locator('.warehouse-wall-furniture-edit').click();
       await page.locator('#modal-root .warehouse-furniture-panel').waitFor();

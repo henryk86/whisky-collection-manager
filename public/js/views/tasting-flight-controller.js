@@ -137,6 +137,7 @@ export function createTastingFlightController({state, selectors, shell, navigate
         layout: 'tasting-panel-heading',
         titleClass: 'flight-plan-heading-title',
         trailingAction: flightPlanningHelpButton(),
+        actionsClass: 'ds-header-actions--equal-mobile',
         actions: composeMarkup([
           actionButton({
             mobileLabel: t('flightPlan.documentShort'),

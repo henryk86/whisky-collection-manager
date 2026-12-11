@@ -297,11 +297,13 @@
 }
 
 @media (max-width: 740px) {
+  .ds-action-stack-mobile,
   .ds-modal-footer:not(.photo-editor-actions) {
     flex-direction: column;
     align-items: stretch;
   }
 
+  .ds-action-stack-mobile > .ds-action--labelled,
   .ds-modal-footer:not(.photo-editor-actions) > .btn:not(.small, .ds-button--icon, .ds-button--text, .ds-button--responsive) {
     width: 100%;
     min-width: 0;

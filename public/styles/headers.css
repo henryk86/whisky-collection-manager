@@ -189,6 +189,25 @@
     flex-grow: 1;
   }
 
+  .ds-header-actions--equal-mobile {
+    flex: 0 0 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tasting-panel-heading .ds-header-actions--equal-mobile > .ds-action--labelled {
+    width: 100%;
+    margin-left: 0;
+    padding: var(--ds-space-1) var(--ds-space-2);
+    white-space: normal;
+  }
+
+  .ds-header-actions--equal-mobile .ds-button-mobile-label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+
   .dialog-head h2 {
     font-size: 21px;
   }

@@ -27,17 +27,23 @@ test('browser: flight overview and planned and recorded flight header actions us
         const heading = page.locator(`${selector} .tasting-panel-heading`);
         await heading.waitFor({state: 'visible'});
         assert.equal(await page.locator('html').getAttribute('lang'), language);
-        for (const width of [1440, 1024, 768, 390, 320]) {
+        for (const width of [1440, 1024, 768, 741, 740, 600, 390, 320]) {
           await page.setViewportSize({width, height: 900});
           for (const theme of ['light', 'dark']) {
             await page.evaluate(theme => {document.documentElement.dataset.theme = theme;}, theme);
             const metrics = await heading.evaluate(node => {
               const box = node.getBoundingClientRect();
+              const actions = node.querySelector('.ds-header-actions');
               return {
+                headingWidth: box.width,
+                headingLeft: box.left,
+                headingRight: box.right,
+                titleBottom: node.querySelector('h3').getBoundingClientRect().bottom,
+                gap: actions ? parseFloat(getComputedStyle(actions).columnGap) : 0,
                 target: parseFloat(getComputedStyle(node).getPropertyValue('--ds-control-height')),
                 controls: [...node.querySelectorAll('.btn')].map(button => {
                   const rect = button.getBoundingClientRect();
-                  return {action: button.dataset.act, height: rect.height, center: rect.top + rect.height / 2, fits: rect.left >= box.left - 1 && rect.right <= box.right + 1};
+                  return {action: button.dataset.act, height: rect.height, width: rect.width, left: rect.left, right: rect.right, top: rect.top, center: rect.top + rect.height / 2, fits: rect.left >= box.left - 1 && rect.right <= box.right + 1, labelFits: button.scrollWidth <= button.clientWidth + 1};
                 }),
               };
             });
@@ -46,6 +52,13 @@ test('browser: flight overview and planned and recorded flight header actions us
             assert.equal(metrics.target, 44);
             assert.ok(metrics.controls.every(control => control.height === metrics.target), `${context}: ${JSON.stringify(metrics.controls)}`);
             assert.ok(metrics.controls.every(control => control.fits), `${context}: controls fit heading`);
+            if (name === 'overview' && width <= 740) {
+              const [documentFlight, planFlight] = metrics.controls;
+              const expected = (metrics.headingWidth - metrics.gap) / 2;
+              assert.ok(metrics.controls.every(control => Math.abs(control.width - expected) <= 1 && control.labelFits), `${context}: equal mobile widths and readable labels`);
+              assert.ok(Math.abs(documentFlight.top - planFlight.top) <= 1 && documentFlight.top >= metrics.titleBottom - 1, `${context}: common row below heading`);
+              assert.ok(Math.abs(documentFlight.left - metrics.headingLeft) <= 1 && Math.abs(planFlight.right - metrics.headingRight) <= 1, `${context}: row fills heading width`);
+            }
             if (width === 1440) {
               assert.ok(metrics.controls.every(control => Math.abs(control.center - metrics.controls[0].center) <= 1), `${context}: aligned buttons`);
             }

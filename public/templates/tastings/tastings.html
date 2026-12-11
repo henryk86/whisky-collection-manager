@@ -270,7 +270,7 @@
     </div>
     <div class="flight-plan-conditional" data-flight-plan-strict-wrap hidden>{{content:strictCheckbox}}</div>
   </details>
-  <div class="actions">{{content:flightPlanGenerateButton}}</div>
+  <div class="actions ds-action-stack-mobile">{{content:flightPlanGenerateButton}}</div>
   <p
     class="hint"
     role="status"
@@ -279,7 +279,7 @@
   </p>
   <div class="flight-plan-preview" aria-live="polite">
   </div>
-  <div class="actions">{{content:closeModalButton}}
+  <div class="actions ds-action-stack-mobile">{{content:closeModalButton}}
     {{content:flightPlanCreateButton}}
   </div>
 </div>
@@ -381,7 +381,7 @@
       required
       value="{{attr:localToday}}"></label>
   <label>{{text:notes}}<textarea data-flight-notes maxlength="10000" rows="3"></textarea></label>
-  <div class="actions">{{content:closeModalButton}}
+  <div class="actions ds-action-stack-mobile">{{content:closeModalButton}}
             {{content:tastingFlightCreateConfirmButton}}</div>
 </div>
 <!-- /wcm-template -->
@@ -700,7 +700,7 @@
 <p>{{text:assignExplanation}}</p>
 <label class="tasting-assign-field">{{text:chooseBottling}}
   <select data-tasting-assign-target required>{{content:options}}</select>
-</label><div class="actions tasting-assign-actions">
+</label><div class="actions tasting-assign-actions ds-action-stack-mobile">
   {{content:closeModalButton}}
   {{content:tastingExternalAssignConfirmButton}}
 </div>
