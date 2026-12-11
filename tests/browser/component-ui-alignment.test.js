@@ -160,13 +160,16 @@ test('long native select and multiselect trigger text is contained while native 
       await field.focus();
       await page.keyboard.press('Tab');
       assert.equal(await summary.evaluate(node => node === document.activeElement), true, 'no extra native trigger tab stop');
-      await field.evaluate(async node => {
+      const replacements = await field.evaluate(async node => {
         const {replaceContent} = await import(new URL('/js/ui/dom-renderer.js', document.baseURI).href);
         const {RenderPlan} = await import(new URL('/js/ui/render-plan.js', document.baseURI).href);
-        replaceContent(node, new RenderPlan('<option value="replacement">Replacement</option>', {}));
+        const trigger = node.querySelector(':scope > button');
+        return Array.from({length: 5}, (_, i) => {
+          replaceContent(node, new RenderPlan('<option value="replacement">{{text:label}}</option>', {label: `Replacement ${i}`}));
+          return {value: node.value, label: node.querySelector('selectedcontent').textContent, sameTrigger: trigger === node.querySelector(':scope > button')};
+        });
       });
-      assert.equal(await field.inputValue(), 'replacement');
-      assert.equal(await field.locator('selectedcontent').textContent(), 'Replacement');
+      assert.deepEqual(replacements, Array.from({length: 5}, (_, i) => ({value: 'replacement', label: `Replacement ${i}`, sameTrigger: true})));
     }
     await page.emulateMedia({forcedColors: 'active'});
     assert.equal(await field.evaluate(node => getComputedStyle(node).appearance), 'auto');
@@ -175,4 +178,36 @@ test('long native select and multiselect trigger text is contained while native 
     await page.emulateMedia({forcedColors: 'none'});
     await page.locator('#component-layout').evaluate(node => node.remove());
   }
+});
+
+test('native select reconciliation preserves browser-owned labels across render plans and selection changes', async () => {
+  const page = await visibleComponentPage(new RenderPlan('<select name="choice"><option value="one">First choice</option><option value="two">Second choice</option></select>', {}));
+  try {
+    const field = page.locator('#component-layout select');
+    if (await field.evaluate(node => getComputedStyle(node).appearance !== 'base-select')) return;
+    await field.selectOption('two');
+    const result = await field.evaluate(async node => {
+      const {materialize} = await import(new URL('/js/ui/dom-renderer.js', document.baseURI).href);
+      const {reconcileChildren} = await import(new URL('/js/ui/dom-reconcile.js', document.baseURI).href);
+      const {RenderPlan} = await import(new URL('/js/ui/render-plan.js', document.baseURI).href);
+      const host = node.parentElement;
+      const label = node.querySelector('selectedcontent');
+      const before = label.textContent;
+      const reconcile = (/** @type {string} */ first, /** @type {string} */ second) => {
+        const next = materialize(new RenderPlan('<select name="choice"><option value="one">{{text:first}}</option><option value="two">{{text:second}}</option></select>', {first, second}), document, host);
+        // Detached plans need not contain the browser-owned selected label.
+        next.querySelector('selectedcontent').replaceChildren();
+        reconcileChildren(host, next);
+      };
+      reconcile('First choice', 'Second choice');
+      const unchanged = {value: node.value, label: label.textContent, sameNode: host.querySelector('select') === node};
+      reconcile('First choice', 'Updated second choice');
+      return {before, unchanged, updated: {value: node.value, label: label.textContent, option: node.selectedOptions[0].textContent}};
+    });
+    assert.equal(result.before, 'Second choice');
+    assert.deepEqual(result.unchanged, {value: 'two', label: 'Second choice', sameNode: true});
+    assert.deepEqual(result.updated, {value: 'two', label: 'Updated second choice', option: 'Updated second choice'});
+    await field.selectOption('one');
+    assert.equal(await field.locator('selectedcontent').textContent(), 'First choice');
+  } finally {await page.locator('#component-layout').evaluate(node => node.remove());}
 });

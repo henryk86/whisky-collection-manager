@@ -58,7 +58,7 @@ Die direkt gerenderten Spezialcontrols sind im Designsystem dokumentiert und dur
 
 ## Auswahlfelder
 
-Einfache native Selects erhalten im DOM-Renderer nur in Browsern mit vollständiger Unterstützung für die bereits verwendete `base-select`-Variante ein natives `selectedcontent`-Element. Der Browser aktualisiert dieses selbst; keine gespiegelten JS-Werte und keine zusätzlichen Fokusstopps. Die geschlossene Beschriftung wird mit Ellipse gekürzt, die Optionen im Picker bleiben vollständig lesbar. Die Beschriftung der gemeinsamen Checkbox-Auswahl wird in `core.css` begrenzt. Native Fallbacks und erzwungene Kontrastfarben bleiben erhalten.
+Einfache native Selects erhalten im DOM-Renderer nur in Browsern mit vollständiger Unterstützung für die bereits verwendete `base-select`-Variante ein natives `selectedcontent`-Element. Der Browser aktualisiert dieses selbst; der DOM-Abgleich darf seinen Inhalt nicht aus einem noch nicht eingebundenen Renderplan überschreiben. Ändert sich der Text der ausgewählten Option in-place, darf der Abgleich denselben nativen Index erneut setzen, um die Browserdarstellung zu aktualisieren. Beim Austausch der Optionsliste bleibt der native Trigger erhalten. Keine gespiegelten JS-Werte und keine zusätzlichen Fokusstopps. Die geschlossene Beschriftung wird mit Ellipse gekürzt, die Optionen im Picker bleiben vollständig lesbar. Die Beschriftung der gemeinsamen Checkbox-Auswahl wird in `core.css` begrenzt. Native Fallbacks und erzwungene Kontrastfarben bleiben erhalten.
 
 ## Numerische Eingabefelder
 

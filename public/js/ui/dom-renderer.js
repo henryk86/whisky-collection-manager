@@ -114,6 +114,19 @@ function setAttribute(element, name, value) {
 }
 
 /**
+ * Refreshes the browser-owned label only when the native option has changed
+ * or the trigger has just been inserted. Reassigning the same selected index
+ * preserves the exact option, including duplicate values, and emits no events.
+ * @param {!Element} element Candidate single select.
+ */
+export function refreshNativeSelectLabel(element) {
+  if (element.localName !== 'select' || !element.isConnected) return;
+  const select = /** @type {!HTMLSelectElement} */ (element);
+  const label = select.querySelector(':scope > button > selectedcontent');
+  if (label && label.textContent !== (select.selectedOptions[0]?.textContent || '')) select.selectedIndex = select.selectedIndex;
+}
+
+/**
  * Adds the optional native customizable-select trigger. The browser clones
  * the selected option into selectedcontent and still owns value, keyboard,
  * focus and form submission. Older browsers retain the ordinary select.
@@ -121,13 +134,15 @@ function setAttribute(element, name, value) {
  * @param {!Document} doc Owning document.
  */
 function ensureSelectTrigger(element, doc) {
-  if (element.localName !== 'select' || element.matches('[multiple], [size]:not([size="1"])') || element.querySelector(':scope > button')) return;
+  if (element.localName !== 'select' || element.matches('[multiple], [size]:not([size="1"])')) return;
+  if (element.querySelector(':scope > button')) {refreshNativeSelectLabel(element); return;}
   const view = doc.defaultView;
   if (!view || !('HTMLSelectedContentElement' in view) || !view.CSS.supports('appearance: base-select') || !view.CSS.supports('selector(select::picker(select))') || !view.CSS.supports('position-try-order: most-height') || !view.CSS.supports('width: anchor-size(width)')) return;
   const trigger = doc.createElement('button');
   trigger.type = 'button';
   trigger.append(doc.createElement('selectedcontent'));
   element.prepend(trigger);
+  refreshNativeSelectLabel(element);
 }
 
 /**
@@ -213,7 +228,14 @@ export function materialize(value, doc, context = null) {
  * @param {import('./render-plan.js').RenderContent} value Content to mount; existing native nodes are moved.
  */
 export function replaceContent(host, value) {
-  host.replaceChildren(materialize(value, host.ownerDocument, host));
+  const content = materialize(value, host.ownerDocument, host);
+  const trigger = host.localName === 'select' ? host.querySelector(':scope > button:has(> selectedcontent)') : null;
+  if (trigger) {
+    // Keep the native trigger connected when replacing the options. Removing
+    // and recreating it can leave Chromium's selectedcontent clone empty.
+    for (const child of [...host.childNodes]) if (child !== trigger) child.remove();
+    host.append(content);
+  } else host.replaceChildren(content);
   ensureSelectTrigger(host, host.ownerDocument);
 }
 
