@@ -15,5 +15,22 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:fileAction -->
-<label class="{{attr:classes}}">{{content:label}}<input type="file" class="ds-file-action-input" {{attrs:attributes}}></label>
+<label class="{{attr:classes}}"{{attrs:titleAttributes}}>{{content:label}}<input type="file" class="ds-file-action-input" {{attrs:attributes}}></label>
+<!-- /wcm-template -->
+
+<!-- wcm-template:responsiveButtonLabel -->
+<span class="ds-button-label">{{content:label}}</span>
+<!-- /wcm-template -->
+
+<!-- wcm-template:responsiveButtonLabels -->
+<span class="ds-button-label">{{content:label}}</span><span class="ds-button-mobile-label">{{content:mobileLabel}}</span>
+<!-- /wcm-template -->
+
+<!-- wcm-template:exportActionGroup -->
+<div class="ds-export-group">{{content:toggle}}<div class="ds-export-items" id="{{attr:id}}">{{content:actions}}</div>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:fileActionLabel -->
+<span class="add-action-label">{{content:icon}}{{content:label}}</span>
 <!-- /wcm-template -->

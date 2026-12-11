@@ -1,3 +1,4 @@
+import {newBottlingIcon, successIcon} from '../../ui/action-icons.js';
 import {composeMarkup} from '../../ui/render-plan.js';
 import {actionButton} from '../../ui/buttons.js';
 import {t} from '../../i18n/index.js';
@@ -67,9 +68,10 @@ export function bottlingChoiceDialog(collection) {
     bottlingChoiceOptions: bottlingChoiceOptions(collection),
     availableCount: t("forms.bottling.availableCount", {count}),
     newBottlingDirectButton: actionButton({
+      icon: newBottlingIcon,
       label: t("collection.actions.newBottling"),
       action: 'new-bottling-direct',
     }),
-    actionButton: actionButton({variant: 'primary', type: 'submit', label: t('forms.bottle.addToBottling')}),
+    actionButton: actionButton({icon: successIcon, variant: 'primary', type: 'submit', label: t('forms.bottle.addToBottling')}),
   });
 }

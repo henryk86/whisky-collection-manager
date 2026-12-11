@@ -8,7 +8,7 @@ import {markerDiameter} from '../domain/distillery-map.js';
 import {
   editIcon, locationIcon, pagodaRoofIcon, closedDistilleryIcon, chevronLeftIcon,
   chevronRightIcon
-} from '../ui/action-icons.js';
+, arrowRightIcon} from '../ui/action-icons.js';
 import {createTileMap, mapCanvasHtml} from '../features/map/tile-map.js';
 import {loadTemplates} from '../ui/templates.js';
 import {request} from '../api.js';
@@ -209,7 +209,7 @@ export function createMapView({state, shell, modal, settings}) {
       composeMarkup(items.map(site =>
         renderTemplate('mapMissingRow', {
           name: site.name,
-          mapEditButton: actionButton({label: t('map.actions.setLocation'), data: {'map-edit': site.id}}),
+          mapEditButton: actionButton({icon: locationIcon, label: t('map.actions.setLocation'), data: {'map-edit': site.id}}),
         }))),
       (more > 0 ? renderTemplate('hint5', {moreResults: t("map.search.moreResults", {count: more}), }) : '')
     ) : renderTemplate('hint6');
@@ -365,7 +365,7 @@ export function createMapView({state, shell, modal, settings}) {
       modal.updateContent(bottlePreviewLayout({
         ...model,
         recordAttributes: {'data-bottling-id': id},
-        actions: actionButton({label: t('tastings.openBottlingDetails'), action: 'open', variant: 'primary', data: {id}}),
+        actions: actionButton({icon: arrowRightIcon, label: t('tastings.openBottlingDetails'), action: 'open', variant: 'primary', data: {id}}),
       }));
     } catch (error) {
       if (active()) modal.updateContent(emptyState({description: error.message}));

@@ -1,3 +1,4 @@
+import {downloadIcon} from '../ui/action-icons.js';
 import {actionLink} from '../ui/buttons.js';
 import {t} from '../i18n/index.js';
 import {modalFooter} from '../ui/modal-layout.js';
@@ -67,7 +68,7 @@ export function createFilePreview({modal, state}) {
       renderTemplate('documentPreviewStage', {
         t: t(preview.kind === 'unsupported' ? 'detail.documents.previewUnavailable' : 'detail.documents.previewLoading'),
         modalFooter: modalFooter(
-          actionLink({href: url, variant: 'primary', label: t('detail.documents.download'), attributes: {download: name}}),
+          actionLink({icon: downloadIcon, href: url, variant: 'primary', label: t('detail.documents.download'), attributes: {download: name}}),
           {className: 'document-preview-actions'}
         ),
       }),

@@ -13,7 +13,7 @@ import {normalizeFlavorCriteria, normalizeSavedViews}
   from '../../../shared/collection-saved-views.js';
 import {t} from '../i18n/index.js';
 import {loadTemplates} from '../ui/templates.js';
-import {chevronDownIcon} from '../ui/action-icons.js';
+import {chevronDownIcon, closeIcon, successIcon} from '../ui/action-icons.js';
 
 import {normalizeTableColumns} from '../domain/collection-table-columns.js';
 
@@ -156,10 +156,12 @@ export function createSavedViewsController({state, columnSelection, personalColu
       renderTemplate('collectionSaveViewDialog', {
         name: t('collection.saved.name'),
         closeModalButton: actionButton({
+          icon: closeIcon,
           label: t('common.actions.cancel'),
           action: 'close-modal',
         }),
         collectionViewSaveConfirmButton: actionButton({
+          icon: successIcon,
           label: t('common.actions.save'),
           action: 'collection-view-save-confirm',
           variant: 'primary',
@@ -212,10 +214,12 @@ export function createSavedViewsController({state, columnSelection, personalColu
       renderTemplate('collectionSaveViewDialog2', {
         name: item.name,
         closeModalButton: actionButton({
+          icon: closeIcon,
           label: t('common.actions.cancel'),
           action: 'close-modal',
         }),
         collectionViewRenameConfirmButton: actionButton({
+          icon: successIcon,
           label: t('common.actions.save'),
           action: 'collection-view-rename-confirm',
           variant: 'primary',

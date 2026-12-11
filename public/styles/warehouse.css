@@ -1003,15 +1003,6 @@
   min-width: 42px;
 }
 
-/* The four camera labels need a second row on narrow screens in both
-   languages. */
-@media (max-width:420px) {
-  .warehouse-plan-tools .warehouse-camera-toolbar {
-    display: grid;
-    grid-template-columns: repeat(2,minmax(0,1fr));
-  }
-}
-
 .warehouse-plan-tools .warehouse-plan-filter {
   display: inline-flex;
   align-items: center;
@@ -2394,18 +2385,12 @@
 /* Import and export share one compact dialog; only the active panel occupies
    space. */
 .warehouse-transfer-tabs {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  padding-bottom: 10px;
   margin-bottom: 14px;
-  border-bottom: 1px solid var(--line);
 }
 
-.warehouse-transfer-tab.active {
-  border-color: var(--gold);
-  background: color-mix(in srgb, var(--gold) 20%, var(--paper));
-  color: var(--ink);
+.warehouse-transfer-tabs > button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
 }
 
 .warehouse-transfer-panel[hidden] {
@@ -2734,7 +2719,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  max-width: 300px;
+  max-width: min(45vw, 520px);
 }
 
 .warehouse-finder-actions .btn {
@@ -3053,4 +3038,122 @@ html.warehouse-fullscreen-active {
   bottom: max(8px, env(safe-area-inset-bottom));
   left: max(8px, env(safe-area-inset-left));
   right: max(8px, env(safe-area-inset-right));
+}
+
+.warehouse-room-actions {
+  display: flex;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.warehouse-room-summary:has(.warehouse-room-actions) .warehouse-room-metrics {
+  flex-basis: 100%;
+}
+
+.warehouse-room-summary:has(.warehouse-room-actions) .warehouse-room-identity {
+  flex: 1 1 0;
+}
+
+/* Hide only on desktop; the shared native select owns its mobile display
+   and the vertical alignment of its text and picker icon. */
+@media (width > 740px) {
+  #warehouse-plan-corner {
+    display: none;
+  }
+}
+
+.warehouse-plan-tools > [data-act="warehouse-furniture-new"] {
+  margin-inline-start: auto;
+}
+
+@media (max-width: 740px) {
+  .warehouse-overview-heading .ds-header-actions {
+    justify-content: flex-end;
+    width: 100%;
+  }
+
+  .warehouse-room-toolbar {
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+
+  .warehouse-room-toolbar label {
+    display: grid;
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+
+  .warehouse-room-toolbar select {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .warehouse-plan-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .warehouse-plan-tools .warehouse-camera-toolbar {
+    display: none;
+  }
+
+  #warehouse-plan-corner {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .warehouse-plan-tools .warehouse-view-switch {
+    justify-self: start;
+  }
+
+  .warehouse-plan-tools:not(:has(.warehouse-camera-select)) > [data-act="warehouse-furniture-new"] {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 850px) {
+  .warehouse-finder-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+
+  .warehouse-finder-actions > .btn {
+    flex: 1 1 130px;
+  }
+
+  .warehouse-finder-actions > .primary,
+  .warehouse-finder-actions:not(:has(.primary)) > .btn {
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 740px) {
+  .warehouse-bottle-preview-actions,
+  .warehouse-shelf-detail-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .warehouse-bottle-preview-actions > .btn,
+  .warehouse-shelf-detail-actions > .btn {
+    width: 100%;
+    white-space: normal;
+  }
+
+  .warehouse-wall-controls .warehouse-bottles-assign-selected {
+    flex: 1 1 100%;
+  }
+
+  .warehouse-wall-controls .warehouse-bottles-select-clear,
+  .warehouse-wall-controls .warehouse-bottles-preview-selected {
+    flex: 1 1 135px;
+  }
+
+  .warehouse-unassigned-page-controls {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    min-width: 0;
+  }
 }

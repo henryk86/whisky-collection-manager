@@ -710,3 +710,14 @@ button.analytics-pie-item {
 .analytics-overview-note {
   border-radius: var(--ds-surface-radius);
 }
+
+@media (max-width: 740px) {
+  .analytics-filters .btn.ds-button--responsive {
+    width: var(--ds-button-height);
+    justify-self: end;
+  }
+
+  .insurance-section-title {
+    overflow-wrap: anywhere;
+  }
+}

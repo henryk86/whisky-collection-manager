@@ -183,7 +183,7 @@ export function createAnalyticsView({state, shell}) {
         headingTitle({
           title: current.title,
           level: 2,
-          className: 'analytics-section-title',
+          className: current.id === 'insurance' ? 'analytics-section-title insurance-section-title' : 'analytics-section-title',
         }),
         contents[current.id]()
       );

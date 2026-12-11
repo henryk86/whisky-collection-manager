@@ -84,10 +84,11 @@ export function createTastingsView({
               name: b.fullName ?? b.name,
             }))),
           tastingsStartExternalButton: actionButton({
+            icon: newBottlingIcon,
             label: t('tastings.outsideCollection'),
             action: 'tastings-start-external',
           }),
-          tastingsStartOwnedButton: actionButton({action: 'tastings-start-owned', label: t('tastings.fromCollection'), disabled: !(owned.length)}),
+          tastingsStartOwnedButton: actionButton({icon: newBottlingIcon, action: 'tastings-start-owned', label: t('tastings.fromCollection'), disabled: !(owned.length)}),
         }) : '',
       warehouseBottleList: entries.length ?
         renderTemplate('warehouseBottleList3', {

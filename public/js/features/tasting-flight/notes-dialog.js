@@ -1,3 +1,4 @@
+import {closeIcon, downloadIcon} from '../../ui/action-icons.js';
 import {t} from '../../i18n/index.js';
 import {loadTemplates} from '../../ui/templates.js';
 import {composeMarkup} from '../../ui/render-plan.js';
@@ -23,8 +24,8 @@ export function flightSheetDialog(flightId, count) {
     summary: t('tastingFlights.sheetPageSummary', {count: 1 + notePageGroups(count, 2).length}),
     breakdown: t('tastingFlights.sheetBreakdown', {count: notePageGroups(count, 2).length}),
     footer: modalFooter(composeMarkup(
-      actionButton({label: t('common.actions.cancel'), action: 'close-modal'}),
-      actionButton({label: t('tastingFlights.sheetExport'), action: 'tasting-flight-sheet-export', variant: 'primary', data: {'flight-id': flightId}})
+      actionButton({icon: closeIcon, label: t('common.actions.cancel'), action: 'close-modal'}),
+      actionButton({icon: downloadIcon, label: t('tastingFlights.sheetExport'), action: 'tasting-flight-sheet-export', variant: 'primary', data: {'flight-id': flightId}})
     )),
   });
 }

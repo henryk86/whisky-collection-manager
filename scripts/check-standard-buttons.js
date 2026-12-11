@@ -10,7 +10,6 @@ const rawButtons = new Set([
   'app.html#main:retry-connection',
   'collection/home.html#collectionFilterPanelToggle:toggle-collection-filter-panel',
   'components/headers.html#dsBackNav:back-navigation',
-  'warehouse/warehouse-room-transfer.html#warehouseTransferTabButton:transfer-tab',
   'warehouse/warehouse.html#warehouseVisibilityToggle:warehouse-visibility-toggle',
   'warehouse/warehouse.html#warehouseThreeViewport:camera-reset',
   'warehouse/warehouse.html#warehouseThreeViewport:camera-fullscreen',

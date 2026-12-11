@@ -1,3 +1,4 @@
+import {arrowRightIcon, closeIcon, copyIcon, editIcon, newBottlingIcon, successIcon} from '../../ui/action-icons.js';
 import {setDistillationFormList} from '../forms/bottling.js';
 import {readDistillationFormList} from '../forms/values.js';
 import {formatDate} from '../../ui/format.js';
@@ -147,7 +148,7 @@ export function createExternalImport({
         }) : '',
       distilleryChoice: distilleryChoice,
       fieldChoices: composeMarkup(fieldChoices, propertyChoices),
-      importApplyButton: actionButton({action: 'import-apply', variant: 'primary', label: t('imports.import.applySelectedFields')}),
+      importApplyButton: actionButton({icon: successIcon, action: 'import-apply', variant: 'primary', label: t('imports.import.applySelectedFields')}),
     }));
     const participant = currentEditor?.();
     if (participant) {
@@ -179,8 +180,8 @@ export function createExternalImport({
         t("imports.import.ready"),
         renderTemplate('importFromExtensionP', {
           unsavedDialogNotice: t("imports.import.unsavedDialogNotice"),
-          closeModalButton: actionButton({action: 'close-modal', label: t('imports.import.keepCurrentInput')}),
-          importContinueButton: actionButton({action: 'import-continue', variant: 'primary', label: t('imports.import.discardPreviousDialog')}),
+          closeModalButton: actionButton({icon: editIcon, action: 'close-modal', label: t('imports.import.keepCurrentInput')}),
+          importContinueButton: actionButton({icon: arrowRightIcon, action: 'import-continue', variant: 'primary', label: t('imports.import.discardPreviousDialog')}),
         }),
         false,
         true
@@ -236,12 +237,12 @@ export function createExternalImport({
                 inventoryNumber: b.inventoryNumber || t("imports.bottles.noInventoryNumber"),
                 volumeType: b.volumeType === 'sample' ? t("imports.bottles.sample") : t("imports.bottles.standard"),
               }))),
-              importExistingPhotoButton: actionButton({action: 'import-existing-photo', label: t('imports.images.copyToSelectedBottle')}),
+              importExistingPhotoButton: actionButton({icon: copyIcon, action: 'import-existing-photo', label: t('imports.images.copyToSelectedBottle')}),
             }) : '',
           }) : '',
-          importExistingBottleButton: actionButton({action: 'import-existing-bottle', variant: 'primary', label: t('imports.bottles.addAnother')}),
-          importExistingEditButton: actionButton({action: 'import-existing-edit', label: t('imports.import.reviewMasterData')}),
-          closeModalButton: actionButton({action: 'close-modal', label: t('common.actions.cancel')}),
+          importExistingBottleButton: actionButton({icon: newBottlingIcon, action: 'import-existing-bottle', variant: 'primary', label: t('imports.bottles.addAnother')}),
+          importExistingEditButton: actionButton({icon: editIcon, action: 'import-existing-edit', label: t('imports.import.reviewMasterData')}),
+          closeModalButton: actionButton({icon: closeIcon, action: 'close-modal', label: t('common.actions.cancel')}),
         }), true);
         importDetails = data;
       }

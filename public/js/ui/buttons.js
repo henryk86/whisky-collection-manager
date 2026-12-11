@@ -1,4 +1,5 @@
-import {chevronDownIcon} from './action-icons.js';
+import {chevronDownIcon, downloadIcon} from './action-icons.js';
+import {composeMarkup} from './render-plan.js';
 import {loadTemplates} from './templates.js';
 
 const renderTemplate = await loadTemplates('components/buttons.html');
@@ -16,6 +17,8 @@ const renderTemplate = await loadTemplates('components/buttons.html');
  * @property {'button'|'submit'|'reset'} [type] Native form behavior.
  * @property {import('./render-plan.js').RenderContent} [icon] Optional icon.
  * @property {boolean} [iconOnly] Hide visible label while retaining the accessible name.
+ * @property {boolean} [responsive] Hide the visible label at the mobile breakpoint, keeping the full accessible name.
+ * @property {string} [mobileLabel] Short visible label at the mobile breakpoint, instead of an icon-only action.
  * @property {boolean} [wrapLabel] Wrap the visible label for styling.
  * @property {Record<string, import('./render-plan.js').BindingScalar>} [data] Additional data attributes, without the data- prefix.
  * @property {string} [title] Optional tooltip.
@@ -44,6 +47,8 @@ export function actionButton({
   icon = '',
   iconOnly = false,
   size = iconOnly || variant === 'icon' ? 'small' : 'default',
+  responsive = false,
+  mobileLabel,
   wrapLabel = false,
   data = {},
   title = '',
@@ -71,6 +76,8 @@ export function actionButton({
     size === 'small' ? 'small' : '',
     size === 'large' ? 'ds-button--large' : '',
     iconOnly || variant === 'icon' ? 'ds-button--icon' : '',
+    responsive && mobileLabel === undefined ? 'ds-button--responsive' : '',
+    mobileLabel !== undefined ? 'ds-button--mobile-label' : '',
     className,
   ].filter(Boolean).join(' ');
   const dataAttributes = Object.fromEntries(Object.entries(data).map(([key, value]) => {
@@ -85,14 +92,17 @@ export function actionButton({
     tag: href === undefined ? 'button' : 'a',
     typeAttributes: href === undefined ? {type} : disabled || loading ? {} : {href},
     dataActAttributes: action ? {"data-act": action} : {},
-    ariaLabelAttributes: ariaLabel || iconOnly ? {"aria-label": String(ariaLabel || label)} : {},
+    ariaLabelAttributes: ariaLabel || iconOnly || responsive || mobileLabel !== undefined ? {"aria-label": String(ariaLabel || label)} : {},
     disabledAttributes: disabled || loading ? (href === undefined ? {disabled: true} : {'aria-disabled': 'true', tabindex: -1}) : {},
     ariaBusyAttributes: loading ? {"aria-busy": "true"} : {},
     dataAttributes: dataAttributes,
-    titleAttributes: title ? {"title": String(title)} : {},
+    titleAttributes: title || responsive || mobileLabel !== undefined ? {"title": String(title || ariaLabel || label)} : {},
     attributes: attributes,
     trustedContent: trustedContent || icon,
-    buttonLabel: trustedContent ? '' : iconOnly ? '' : wrapLabel ? renderTemplate('actionButtonSpan', {label: safe, }) : safe,
+    buttonLabel: trustedContent || iconOnly ? '' : mobileLabel !== undefined ?
+      renderTemplate('responsiveButtonLabels', {label: safe, mobileLabel}) :
+      responsive ? renderTemplate('responsiveButtonLabel', {label: safe}) :
+        wrapLabel ? renderTemplate('actionButtonSpan', {label: safe, }) : safe,
   });
 }
 
@@ -110,11 +120,19 @@ export function actionLink(options) {
  * Renders an accessible native file chooser using the standard control height.
  * Photo and document actions share the same label/input structure; the caller
  * supplies the existing delegated data attributes and file constraints.
- * @param {{label: import('./render-plan.js').RenderContent, className: string, attributes: import('./render-plan.js').AttributeMap}} options Visible content and file input attributes.
+ * @param {{label: import('./render-plan.js').RenderContent, className: string, attributes: import('./render-plan.js').AttributeMap, icon?: import('./render-plan.js').RenderContent, responsive?: boolean, mobileLabel?: string}} options Visible content and file input attributes.
  * @return {!import('./render-plan.js').RenderPlan} Native upload control.
  */
-export function fileAction({label, className, attributes}) {
-  return renderTemplate('fileAction', {classes: `ds-file-action ${className}`, label, attributes});
+export function fileAction({label, className, attributes, icon = '', responsive = false, mobileLabel}) {
+  const adapt = responsive || mobileLabel !== undefined;
+  const classes = ['ds-file-action', className, responsive ? 'ds-file-action--responsive' : '', mobileLabel !== undefined ? 'ds-button--mobile-label' : ''].filter(Boolean).join(' ');
+  return renderTemplate('fileAction', {
+    classes,
+    label: icon ? renderTemplate('fileActionLabel', {icon, label: mobileLabel !== undefined ? renderTemplate('responsiveButtonLabels', {label, mobileLabel}) :
+      responsive ? renderTemplate('responsiveButtonLabel', {label}) : label}) : label,
+    titleAttributes: adapt ? {title: String(label)} : {},
+    attributes: adapt ? {...attributes, 'aria-label': String(label)} : attributes,
+  });
 }
 
 /**
@@ -178,6 +196,76 @@ export function bindSplitButtons(root) {
       event.preventDefault();
       event.stopPropagation();
       setSplitOpen(group, false, true);
+    }
+  });
+}
+
+/**
+ * Renders one set of export actions: inline on desktop, disclosed on mobile.
+ * @param {{id: string, label: string, accessibleLabel: string, actions: import('./render-plan.js').RenderContent, disabled?: boolean}} options Group identity, translated trigger and actual export controls.
+ * @return {!import('./render-plan.js').RenderPlan} Responsive export group.
+ */
+export function exportActionGroup({id, label, accessibleLabel, actions, disabled = false}) {
+  return renderTemplate('exportActionGroup', {
+    id,
+    toggle: actionButton({label, ariaLabel: accessibleLabel, variant: 'primary', disabled,
+      trustedContent: composeMarkup(downloadIcon, label, chevronDownIcon()),
+      className: 'ds-export-toggle', attributes: {'aria-controls': id, 'aria-expanded': 'false', 'data-export-toggle': ''}}),
+    actions,
+  });
+}
+
+/**
+ * Updates a mobile export disclosure; the desktop actions always remain available.
+ * @param {!Element} group Export group container.
+ * @param {boolean} open Whether to disclose the actions.
+ * @param {boolean=} restoreFocus Whether to return focus to the trigger.
+ */
+function setExportOpen(group, open, restoreFocus = false) {
+  const toggle = /** @type {HTMLButtonElement} */ (group.querySelector('[data-export-toggle]'));
+  if (!toggle) return;
+  group.toggleAttribute('data-open', open);
+  toggle.setAttribute('aria-expanded', String(open));
+  if (restoreFocus && !toggle.disabled) toggle.focus();
+}
+
+/**
+ * Binds responsive export disclosures to the application root across rerenders.
+ * @param {!Element} root Application root.
+ */
+export function bindExportGroups(root) {
+  const mobile = root.ownerDocument?.defaultView?.matchMedia('(max-width: 740px)');
+  if (!mobile) return;
+  root.addEventListener('click', event => {
+    const target = /** @type {Element} */ (event.target);
+    const group = target.closest?.('.ds-export-group');
+    const toggle = target.closest?.('[data-export-toggle]');
+    for (const other of root.querySelectorAll('.ds-export-group[data-open]')) {
+      if (other !== group) setExportOpen(other, false);
+    }
+    if (!mobile.matches || !group) return;
+    if (toggle && !toggle.matches(':disabled')) setExportOpen(group, !group.hasAttribute('data-open'));
+    else if (target.closest?.('.ds-export-items :is(button:not(:disabled), a[href])')) setExportOpen(group, false, true);
+  });
+  root.addEventListener('focusout', (/** @type {FocusEvent} */ event) => {
+    const group = /** @type {Element} */ (event.target).closest?.('.ds-export-group');
+    if (group && event.relatedTarget instanceof Node && !group.contains(event.relatedTarget)) setExportOpen(group, false);
+  });
+  root.addEventListener('keydown', (/** @type {KeyboardEvent} */ event) => {
+    const group = /** @type {Element} */ (event.target).closest?.('.ds-export-group[data-open]');
+    if (event.key === 'Escape' && group && mobile.matches) {
+      event.preventDefault();
+      event.stopPropagation();
+      setExportOpen(group, false, true);
+    }
+  });
+  mobile.addEventListener('change', () => {
+    for (const group of root.querySelectorAll('.ds-export-group')) {
+      const inside = group.contains(root.ownerDocument.activeElement);
+      setExportOpen(group, false, inside && mobile.matches);
+      if (inside && !mobile.matches && root.ownerDocument.activeElement?.matches('[data-export-toggle]')) {
+        /** @type {HTMLElement} */ (group.querySelector('.ds-export-items :is(button:not(:disabled), a[href])'))?.focus();
+      }
     }
   });
 }

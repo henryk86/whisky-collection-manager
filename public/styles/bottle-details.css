@@ -3127,3 +3127,38 @@
 .detail-bottling-section {
   margin-top: 18px;
 }
+
+@media (max-width: 740px) {
+  .detail-head-actions .ds-split-button > .ds-button--responsive {
+    flex: none;
+  }
+
+  .bottle-entry-actions {
+    justify-content: flex-end;
+  }
+
+  .bottle-entry-actions > .btn.ds-button--responsive {
+    flex: none;
+  }
+
+  .tasting-editor-actions > .flavor-history-actions {
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
+
+  .tasting-flight-member-actions {
+    justify-content: flex-end;
+  }
+
+  [data-draft-media] .bottle-photo-add-actions {
+    flex-direction: column;
+  }
+
+  [data-draft-media] .bottle-photo-add-actions > .ds-file-action {
+    width: 100%;
+  }
+
+  .bottle-entry .document-add.ds-button--mobile-label {
+    display: inline-flex;
+  }
+}

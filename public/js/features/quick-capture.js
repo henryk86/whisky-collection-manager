@@ -5,7 +5,7 @@ import {composeMarkup} from '../ui/render-plan.js';
 import {panel, detailGrid, detailField, actionToolbar, emptyState, loadingState} from '../ui/content.js';
 import {pageHeader, headingTitle} from '../ui/headers.js';
 import {actionButton} from '../ui/buttons.js';
-import {inventoryScanIcon, smartphoneIcon, pairedDeviceIcon} from '../ui/action-icons.js';
+import {inventoryScanIcon, smartphoneIcon, pairedDeviceIcon, arrowRightIcon, closeIcon, collectionCardsIcon, copyIcon, laptopIcon, logoutIcon, resetIcon, settingsIcon, successIcon} from '../ui/action-icons.js';
 import {textInput} from '../ui/fields.js';
 import {renderBottlePhotos} from '../ui/bottle-photos.js';
 import {displayImageUrl} from '../ui/format.js';
@@ -108,10 +108,10 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
       gallery,
       status: t('quickCapture.photoStatus', {saved: photos.filter(photo => !isReferencePhoto(photo)).length, pending: uploads.length, processing, failed: failures.length, automationFailed: automationFailures}),
       actions: actionToolbar(composeMarkup([
-        actionButton({label: t('quickCapture.finish'), action: 'quick-capture-finish', variant: 'primary', disabled: busy || Boolean(uploads.length || failures.length || uploadTask)}),
-        failures.length ? actionButton({label: t('quickCapture.retryPhotos'), action: 'quick-capture-retry', disabled: Boolean(uploadTask)}) : '',
-        failures.length ? actionButton({label: t('quickCapture.discardPhotos'), action: 'quick-capture-discard', disabled: Boolean(uploadTask)}) : '',
-        actionButton({label: t('quickCapture.openDetail'), action: 'quick-capture-detail', disabled: Boolean(uploadTask || failures.length)}),
+        actionButton({icon: successIcon, label: t('quickCapture.finish'), action: 'quick-capture-finish', variant: 'primary', disabled: busy || Boolean(uploads.length || failures.length || uploadTask)}),
+        failures.length ? actionButton({icon: resetIcon, label: t('quickCapture.retryPhotos'), action: 'quick-capture-retry', disabled: Boolean(uploadTask)}) : '',
+        failures.length ? actionButton({icon: closeIcon, label: t('quickCapture.discardPhotos'), action: 'quick-capture-discard', disabled: Boolean(uploadTask)}) : '',
+        actionButton({icon: arrowRightIcon, label: t('quickCapture.openDetail'), action: 'quick-capture-detail', disabled: Boolean(uploadTask || failures.length)}),
       ])),
     })});
   }
@@ -131,7 +131,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
     return renderTemplate('qr', {
       image: qrImage ? renderTemplate('qrImage', {src: qrImage}) : renderTemplate('notice', {message: t('quickCapture.qrUnavailable')}),
       codeField: detailGrid(detailField({label: t('quickCapture.code'), value: connection.code}), {columns: 2, tag: 'dl'}),
-      copy: actionButton({label: t('quickCapture.copyLink'), action: 'quick-capture-copy'}),
+      copy: actionButton({icon: copyIcon, label: t('quickCapture.copyLink'), action: 'quick-capture-copy'}),
     });
   }
 
@@ -172,7 +172,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
       availability: device.online && !unreachable ? 'online' : 'offline',
       activity: t(device.online && !unreachable ? 'quickCapture.deviceOnline' : 'quickCapture.deviceOffline'),
       details: [device.name ? type : '', device.browser, relative ? t('quickCapture.lastActive', {time: relative}) : t('quickCapture.lastActiveUnknown')].filter(Boolean).join(' · '),
-      disconnect: actionButton({label: t('quickCapture.disconnectShort'), ariaLabel: t('quickCapture.disconnect'), action: 'quick-capture-disconnect-receiver', disabled: busy}),
+      disconnect: actionButton({icon: closeIcon, label: t('quickCapture.disconnectShort'), ariaLabel: t('quickCapture.disconnect'), action: 'quick-capture-disconnect-receiver', disabled: busy}),
     });
   }
 
@@ -198,15 +198,15 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
     let body;
     const mobile = mobileSetup();
     if (!connection) body = renderTemplate('pair', {
-      switchRole: actionToolbar(actionButton({label: t(mobile ? 'quickCapture.switchToLaptop' : 'quickCapture.switchToPhone'), action: 'quick-capture-switch-role', disabled: busy})),
+      switchRole: actionToolbar(actionButton({icon: mobile ? laptopIcon : smartphoneIcon, label: t(mobile ? 'quickCapture.switchToLaptop' : 'quickCapture.switchToPhone'), action: 'quick-capture-switch-role', disabled: busy})),
       laptop: mobile ? '' : panel({className: 'quick-capture-role quick-capture-laptop-setup', content: renderTemplate('laptopSetup', {
-        start: actionToolbar(actionButton({label: t('quickCapture.start'), action: 'quick-capture-start', variant: 'primary', disabled: busy})),
+        start: actionToolbar(actionButton({icon: laptopIcon, label: t('quickCapture.start'), action: 'quick-capture-start', variant: 'primary', disabled: busy})),
       })}),
       phone: mobile ? panel({className: 'quick-capture-role quick-capture-phone-setup', content: renderTemplate('phoneSetup', {
         deviceName: deviceNameField(),
         scan: actionToolbar(actionButton({label: t('quickCapture.scanPairing'), action: 'quick-capture-scan', icon: inventoryScanIcon, variant: 'primary', disabled: busy})),
         codeField: textInput(t('quickCapture.code'), 'captureCode', '', {required: true, maxlength: 19, full: true}),
-        join: actionToolbar(actionButton({label: t('quickCapture.join'), type: 'submit', variant: 'primary', disabled: busy})),
+        join: actionToolbar(actionButton({icon: pairedDeviceIcon, label: t('quickCapture.join'), type: 'submit', variant: 'primary', disabled: busy})),
       })}) : '',
     });
     else if (connection.role === 'producer') body = composeMarkup(panel({className: 'quick-capture-producer', content: renderTemplate('producer', {
@@ -214,21 +214,21 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
       device: pairedDevice(),
       pairing: snapshot?.paired ? '' : pairingQr(),
       actions: actionToolbar(composeMarkup([
-        actionButton({label: t('quickCapture.goCollection'), action: 'goto-home', variant: 'primary'}),
-        actionButton({label: t('quickCapture.end'), action: 'quick-capture-end', disabled: busy}),
+        actionButton({icon: collectionCardsIcon, label: t('quickCapture.goCollection'), action: 'goto-home', variant: 'primary'}),
+        actionButton({icon: logoutIcon, label: t('quickCapture.end'), action: 'quick-capture-end', disabled: busy}),
       ])),
     })}), queuePanel());
     else body = composeMarkup(receiverPanel(), queuePanel(), panel({content: renderTemplate('receiverDevice', {
       deviceName: deviceNameField(),
-      save: actionToolbar(actionButton({label: t('quickCapture.saveDeviceName'), action: 'quick-capture-save-device', disabled: busy || Boolean(uploadTask || uploads.length || failures.length)})),
-    })}), actionToolbar(actionButton({label: t('quickCapture.disconnect'), action: 'quick-capture-end', disabled: busy || Boolean(uploadTask || uploads.length || failures.length || processing)})));
+      save: actionToolbar(actionButton({icon: successIcon, label: t('quickCapture.saveDeviceName'), action: 'quick-capture-save-device', disabled: busy || Boolean(uploadTask || uploads.length || failures.length)})),
+    })}), actionToolbar(actionButton({icon: closeIcon, label: t('quickCapture.disconnect'), action: 'quick-capture-end', disabled: busy || Boolean(uploadTask || uploads.length || failures.length || processing)})));
     shell(renderTemplate('page', {
       heading: pageHeader({
         title: t('quickCapture.title'),
         eyebrow: t('quickCapture.eyebrow'),
         intro: t('quickCapture.intro'),
       }),
-      body: composeMarkup(message ? panel({content: renderTemplate('notice', {message})}) : '', body, actionToolbar(actionButton({label: t('quickCapture.manageSessions'), action: 'quick-capture-manage', disabled: busy || Boolean(uploadTask || uploads.length || failures.length || processing)}))),
+      body: composeMarkup(message ? panel({content: renderTemplate('notice', {message})}) : '', body, actionToolbar(actionButton({icon: settingsIcon, label: t('quickCapture.manageSessions'), action: 'quick-capture-manage', disabled: busy || Boolean(uploadTask || uploads.length || failures.length || processing)}))),
     }));
   }
 
@@ -256,7 +256,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
           detailField({label: t('quickCapture.sessionExpires'), value: new Intl.DateTimeFormat(currentLanguage(), {dateStyle: 'medium', timeStyle: 'short'}).format(session.expires)}),
           detailField({label: t('quickCapture.sessionQueue'), value: t('quickCapture.summary', {done: session.completed, pending: session.pending})}),
         ]), {columns: 2, tag: 'dl'}),
-        actions: actionToolbar(actionButton({label: t('quickCapture.end'), action: 'quick-capture-manage-end', variant: 'destructive', data: {id: session.id}, disabled: managementBusy})),
+        actions: actionToolbar(actionButton({icon: logoutIcon, label: t('quickCapture.end'), action: 'quick-capture-manage-end', variant: 'destructive', data: {id: session.id}, disabled: managementBusy})),
       })}))) : emptyState({description: t('quickCapture.noSessions')}),
     });
   }

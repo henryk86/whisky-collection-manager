@@ -888,3 +888,13 @@
 .map-canvas {
   border-radius: var(--ds-surface-radius);
 }
+
+@media (max-width: 360px) {
+  .map-missing-row {
+    flex-wrap: wrap;
+  }
+
+  .map-missing-row > .btn {
+    width: 100%;
+  }
+}

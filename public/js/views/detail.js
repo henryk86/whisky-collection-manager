@@ -57,9 +57,10 @@ const FACT_KEYS = Object.freeze({
  */
 const factLabel = label => FACT_KEYS[label] ? t(FACT_KEYS[label]) : label;
 import {
-  editIcon, deleteIcon, arrowDownIcon, locationIcon, newBottlingIcon,
+  editIcon, deleteIcon, locationIcon, newBottlingIcon,
   closeIcon, arrowLeftIcon, arrowRightIcon, gripIcon,
-  sparkleIcon, successIcon, minusIcon, tagIcon, externalLinkIcon, bottlingCharacteristicIcons
+  sparkleIcon, successIcon, minusIcon, tagIcon, externalLinkIcon, bottlingCharacteristicIcons,
+  downloadIcon, notesIcon, receiptIcon, smartphoneIcon, warehouseIcon
 } from '../ui/action-icons.js';
 import {glencairnRatingSymbol} from '../ui/glencairn-icon.js';
 import {flavorChart} from '../ui/flavor-profile.js';
@@ -146,7 +147,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
               nextEntryId: entry.id,
               nextPhotoId: photo.id,
               arrowRightIcon: arrowRightIcon,
-            }))));
+            }))), false, true);
       return renderTemplate('bottle', {
         firstPhoto: firstPhoto ? ' has-photos' : ' without-photos',
         highlightBottleId: highlighted ? ' scanned-bottle' : '',
@@ -174,22 +175,25 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
           composeMarkup(
             "\n                            ",
             actionButton({
+              icon: warehouseIcon, responsive: true,
               label: t('warehouse.bottles.relocate'),
               action: 'warehouse-assign',
               data: {id: entry.id},
             }),
             captureConnection(state.auth)?.role === 'producer' ? actionButton({
+              icon: smartphoneIcon,
               label: t('quickCapture.enqueue'), action: 'quick-capture-enqueue', data: {id: entry.id, 'bottling-id': bottling.id},
             }) : '',
             "\n                            ",
             splitActionButton({
               id: `bottle-edit-actions-${entry.id}`,
               label: t('detail.actions.moreEditActions'),
-              primary: {label: t('common.actions.edit'), action: 'edit-bottle', data: {id: entry.id}, icon: editIcon, wrapLabel: true},
+              primary: {responsive: true, label: t('common.actions.edit'), action: 'edit-bottle', data: {id: entry.id}, icon: editIcon, wrapLabel: true},
               menu: actionButton({label: t('tags.edit'), action: 'edit-tags', icon: tagIcon, data: {id: entry.id, kind: 'bottle'}, className: 'ds-split-menu-item'}),
             }),
             "\n                            ",
             actionButton({
+              responsive: true,
               label: t('common.actions.delete'),
               action: 'delete-bottle',
               variant: 'destructive',
@@ -269,11 +273,13 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
             fileLabel: file.name,
             formatFileSize: formatFileSize(file.size),
             evidenceButton: actionButton({
+              icon: receiptIcon, responsive: true,
               label: file.purchaseEvidence ? t('insurance.unmarkReceipt') : t('insurance.markReceipt'),
               action: 'mark-purchase-evidence', data: {id: entry.id, 'file-id': file.id, evidence: !file.purchaseEvidence},
               attributes: {'aria-pressed': String(Boolean(file.purchaseEvidence))},
             }),
             deleteFileButton: actionButton({
+              responsive: true,
               label: t('common.actions.delete'),
               action: 'delete-file',
               variant: 'destructive',
@@ -282,9 +288,9 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
               icon: deleteIcon,
               wrapLabel: true,
             }),
-            linkButton: actionLink({href: '/api/bottles/' + String(encodeURIComponent(entry.id)) + '/files/' + String(encodeURIComponent(file.id)), className: 'document-download', ariaLabel: t('detail.documents.downloadNamed', {name: file.name}), icon: arrowDownIcon, label: t('detail.documents.download'), wrapLabel: true, attributes: {'download': file.name}}),
+            linkButton: actionLink({responsive: true, href: '/api/bottles/' + String(encodeURIComponent(entry.id)) + '/files/' + String(encodeURIComponent(file.id)), className: 'document-download', ariaLabel: t('detail.documents.downloadNamed', {name: file.name}), icon: downloadIcon, label: t('detail.documents.download'), wrapLabel: true, attributes: {'download': file.name}}),
           })))) : emptyState({description: t("detail.empty.noAttachments")}),
-        uploadDocument: renderBottleDocumentAction({'data-bottle-files': entry.id}),
+        uploadDocument: renderBottleDocumentAction({'data-bottle-files': entry.id}, true),
       });
     }));
     shell(renderTemplate('detail', {
@@ -303,6 +309,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
         actions: headerActions(
           composeMarkup(relatedDistilleries.length ?
             actionButton({
+              responsive: true,
               label: relatedDistilleries.length > 1 ? t('detail.sections.mapLocations') : t('detail.actions.showOnMap'),
               action: 'bottling-map',
               title: t('detail.map.showRelatedDistilleries'),
@@ -312,6 +319,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
               id: 'bottling-edit-actions',
               label: t('detail.actions.moreEditActions'),
               primary: {
+                responsive: true,
                 label: t('common.actions.edit'), action: 'edit-bottling', icon: editIcon, wrapLabel: true,
               },
               menu: composeMarkup(actionButton({
@@ -321,6 +329,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
                 data: {id: bottling.id, status: complete ? 'incomplete' : 'complete'},
               }), actionButton({label: t('tags.edit'), action: 'edit-tags', icon: tagIcon, data: {id: bottling.id, kind: 'bottling'}, className: 'ds-split-menu-item'})),
             }), "\n    ", actionButton({
+              responsive: true,
               label: t('common.actions.delete'),
               action: 'delete-bottling',
               variant: 'destructive',
@@ -374,9 +383,11 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
         actionsClass: 'tasting-summary-heading-actions',
         actions: composeMarkup(latest ? '' :
           actionButton({
+            icon: notesIcon, responsive: true,
             label: t('tastings.openAll'),
             action: 'tastings-open',
           }), "\n                ", actionButton({
+            mobileLabel: t('detail.actions.addTastingShort'),
             label: t(tastingCount ? 'tastings.add' : 'tastings.first'),
             action: 'tastings-new',
             variant: 'primary',
@@ -403,6 +414,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
             formatDate: formatDate(latest.tastedOn),
             count: t('tastings.count', {count: tastingCount}),
             tastingsOpenButton: actionButton({
+              icon: notesIcon, responsive: true,
               label: t('tastings.openOne'),
               action: 'tastings-open',
               data: {'tasting-id': latest.id},
@@ -425,6 +437,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
         title: t('detail.statistics.bottleAndSampleCount', {count: physicalBottles.length}),
         actionsBare: true,
         actions: actionButton({
+          mobileLabel: t('detail.actions.addBottleShort'),
           label: t('detail.actions.addAnotherBottle').replace(/^\+\s*/, ''),
           action: 'add-bottle',
           variant: 'primary',

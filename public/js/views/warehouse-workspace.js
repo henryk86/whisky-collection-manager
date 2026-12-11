@@ -1,10 +1,10 @@
 import {actionButton} from '../ui/buttons.js';
 import {t} from '../i18n/index.js';
 import {composeMarkup} from '../ui/render-plan.js';
-import {headerActions, headingTitle, pageHeader} from '../ui/headers.js';
+import {headerActions, headingTitle, pageHeader, sectionHeader} from '../ui/headers.js';
 import {sectionWorkspace} from '../ui/section-navigation.js';
 import {WAREHOUSE_CAMERAS} from '../domain/warehouse-3d-model.js';
-import {addActionLabel} from '../ui/action-icons.js';
+import {deleteIcon, editIcon, newBottlingIcon, searchIcon} from '../ui/action-icons.js';
 import {renderWarehouseRoomWall} from './warehouse-room-wall.js';
 import {renderWarehouseFinder} from './warehouse-finder.js';
 import {renderWarehouseSelectionPanel} from './warehouse-selection-panel.js';
@@ -53,7 +53,10 @@ export function renderWarehouseWorkspace(model) {
           overallCapacity.unlimited && overallCapacity.defined === 0 ?
             t('warehouse.capacity.open') :
             `${overallCapacity.defined}${overallCapacity.unlimited ? '+' : ''}`,
-        headingTitle: headingTitle({title: t('warehouse.rooms.yourRooms'), }),
+        headingTitle: sectionHeader({title: t('warehouse.rooms.yourRooms'), actions: composeMarkup(
+          actionButton({action: 'warehouse-find', icon: searchIcon, label: t('warehouse.bottles.unassignedCount', {count: total - assigned}), mobileLabel: t('warehouse.rooms.unassignedShort', {count: total - assigned})}),
+          actionButton({action: 'warehouse-room-new', variant: 'primary', icon: newBottlingIcon, label: t('warehouse.rooms.create')}),
+        ), className: 'warehouse-overview-heading'}),
         rooms: composeMarkup(roomModel.rooms.map(({room, capacity: cap}) => {
           return renderTemplate('warehouseSelectRoom', {
             id: String(room.id ?? ''),
@@ -72,20 +75,10 @@ export function renderWarehouseWorkspace(model) {
           });
         })) ||
           renderTemplate('hint3'),
-        warehouseRoomNewButton: actionButton({action: 'warehouse-room-new', variant: 'primary', trustedContent: addActionLabel(t("warehouse.rooms.createWithPlus"))}),
-        warehouseFindButton: actionButton({action: 'warehouse-find', trustedContent: t("warehouse.bottles.unassignedCount", {count: total - assigned})}),
-        warehouseRoomsTransferButton: actionButton({action: 'warehouse-rooms-transfer', label: t('warehouse.transfer.action')}),
       });
   } else if (section === 'rooms' || section === 'shelves') {
     const roomManagementActions = section === 'rooms'
-      ? renderTemplate('warehouseRoomNew', {
-        warehouseRoomEdit: room ? renderTemplate('warehouseRoomEdit', {
-          warehouseRoomEditButton: actionButton({action: 'warehouse-room-edit', label: t('warehouse.rooms.edit'), data: {'id': String(room.id ?? '')}}),
-          warehouseRoomDeleteButton: actionButton({action: 'warehouse-room-delete', variant: 'destructive', label: t('warehouse.rooms.delete'), data: {'id': String(room.id ?? '')}}),
-        }) : '',
-        warehouseRoomNewButton: actionButton({action: 'warehouse-room-new', trustedContent: addActionLabel(t("warehouse.rooms.addWithPlus"))}),
-        warehouseRoomsTransferButton: actionButton({action: 'warehouse-rooms-transfer', label: t('warehouse.transfer.action')}),
-      })
+      ? actionButton({action: 'warehouse-room-new', icon: newBottlingIcon, label: t('warehouse.rooms.create')})
       : '';
     content = renderTemplate('warehouseRoomToolbar', {
       rooms: composeMarkup(data.rooms.map(r => renderTemplate('renderOption', {
@@ -100,6 +93,10 @@ export function renderWarehouseWorkspace(model) {
       const roomSummary =
         renderTemplate('warehouseRoomSummary', {
           name: String(room.name ?? ''),
+          roomActions: section === 'rooms' ? renderTemplate('warehouseRoomEdit', {
+            warehouseRoomEditButton: actionButton({action: 'warehouse-room-edit', icon: editIcon, iconOnly: true, size: 'default', label: t('warehouse.rooms.edit'), title: t('warehouse.rooms.edit'), data: {id: String(room.id ?? '')}}),
+            warehouseRoomDeleteButton: actionButton({action: 'warehouse-room-delete', icon: deleteIcon, iconOnly: true, size: 'default', variant: 'destructive', label: t('warehouse.rooms.delete'), title: t('warehouse.rooms.delete'), data: {id: String(room.id ?? '')}}),
+          }) : '',
           gridDimensions: t("warehouse.rooms.gridDimensions", {width: num(room.width), height: num(room.height)}),
           capacityLabel: capacityLabel(cap),
           occupied: cap.occupied,
@@ -128,6 +125,9 @@ export function renderWarehouseWorkspace(model) {
         });
       const cornerButtons = planMode === '3d' ?
         renderTemplate('warehouseCameraToolbar', {
+          cameraOptions: composeMarkup(WAREHOUSE_CAMERAS.map(([id]) => renderTemplate('renderOption', {
+            value: id, selectedAttributes: planCorner === id ? {selected: true} : {}, name: t(CAMERA_KEYS[id]),
+          }))),
           cameraButtons: composeMarkup(WAREHOUSE_CAMERAS.map(([id,
             label]) => renderTemplate('smallButton', {
               id: id,
@@ -141,7 +141,7 @@ export function renderWarehouseWorkspace(model) {
           cornerButtons: cornerButtons,
           planFilter: planFilter,
           warehouseFurnitureNew: section === 'rooms' ?
-            actionButton({action: 'warehouse-furniture-new', variant: 'primary', trustedContent: addActionLabel(t('warehouse.furniture.place'))}) : '',
+            actionButton({icon: newBottlingIcon, mobileLabel: t('warehouse.furniture.placeShort'), action: 'warehouse-furniture-new', variant: 'primary', label: t('warehouse.furniture.place').replace(/^\+\s*/, '')}) : '',
         });
       const plan = planMode === '3d' ?
         renderTemplate('warehouseThreeViewport') : roomDiagram(room, {...data, focusFurnitureId: furniture?.id}, level);
@@ -168,8 +168,8 @@ export function renderWarehouseWorkspace(model) {
         );
       } else {
         const createButton =
-          actionButton({action: 'warehouse-furniture-new', variant: 'primary', trustedContent: addActionLabel(t('warehouse.furniture.place')), data: {'id': String(room.id ?? '')}});
-        const manageButton = actionButton({action: 'warehouse-furniture-bulk', label: t('warehouse.bulk.manageAction')});
+          actionButton({icon: newBottlingIcon, mobileLabel: t('warehouse.furniture.placeShort'), action: 'warehouse-furniture-new', variant: 'primary', label: t('warehouse.furniture.place').replace(/^\+\s*/, ''), data: {'id': String(room.id ?? '')}});
+        const manageButton = actionButton({icon: editIcon, responsive: true, action: 'warehouse-furniture-bulk', label: t('warehouse.bulk.manageAction')});
         const {focusBottle, focusPlace, inRoom, canReturn, returnLabelKey} = focus;
         const findReturn = canReturn
           ? renderTemplate('warehouseReturnFind', {
@@ -191,7 +191,7 @@ export function renderWarehouseWorkspace(model) {
                 'warehouseUnconfiguredItem',
                 {
                   name: String(item.name ?? ''),
-                  warehouseShelfNewButton: actionButton({action: 'warehouse-shelf-new', trustedContent: addActionLabel(t('warehouse.shelves.addWithPlus')), data: {'id': String(item.id ?? '')}}),
+                  warehouseShelfNewButton: actionButton({icon: newBottlingIcon, mobileLabel: t('warehouse.shelves.addShort'), action: 'warehouse-shelf-new', label: t('warehouse.shelves.addWithPlus').replace(/^\+\s*/, ''), data: {'id': String(item.id ?? '')}}),
                 }
               ))),
           })

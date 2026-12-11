@@ -1,3 +1,4 @@
+import {successIcon} from '../ui/action-icons.js';
 import {actionButton} from '../ui/buttons.js';
 import {replaceContent} from '../ui/dom-renderer.js';
 import {composeMarkup} from '../ui/render-plan.js';
@@ -228,7 +229,7 @@ export function createEditors({
         return renderTemplate('row', {label: text, server: String(change.server ?? '–'), draft: String(change.draft ?? '–'),
           choice: change.conflict ? renderTemplate('choice', {key: change.key}) : ''});
       })),
-        actionButton: actionButton({variant: 'primary', label: t('forms.conflict.apply'), attributes: {'data-apply-edit-resolution': ''}}),
+        actionButton: actionButton({icon: successIcon, variant: 'primary', label: t('forms.conflict.apply'), attributes: {'data-apply-edit-resolution': ''}}),
       }));
       wrapper.append(panel.firstElementChild);
       wrapper.querySelector('[data-apply-edit-resolution]').addEventListener('click', () => {

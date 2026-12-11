@@ -1,3 +1,4 @@
+import {arrowRightIcon, locationIcon, warehouseIcon} from '../ui/action-icons.js';
 import {actionLink, actionButton} from '../ui/buttons.js';
 import {composeMarkup} from '../ui/render-plan.js';
 /** Compact results for locating an actual physical bottle, not bulk editing. */
@@ -34,7 +35,7 @@ export function renderWarehouseFinderResults({items, total, page, pages}) {
     const type = bottle.volumeType === 'sample' ? t('forms.bottle.sampleBottle') : '';
     const meta = [volume, type, status].filter(Boolean).join(' · ');
     const details = bottle.bottlingId
-      ? actionLink({href: String(routeUrl('detail', bottle.bottlingId) ?? ''), action: 'open', label: t('warehouse.bottles.detailsTitle'), data: {'id': String(bottle.bottlingId ?? ''), 'bottle-id': String(bottle.id ?? '')}}) : '';
+      ? actionLink({icon: arrowRightIcon, href: String(routeUrl('detail', bottle.bottlingId) ?? ''), action: 'open', label: t('warehouse.bottles.detailsTitle'), data: {'id': String(bottle.bottlingId ?? ''), 'bottle-id': String(bottle.id ?? '')}}) : '';
     return renderTemplate('warehouseFinderCard', {
       bottleId: String(bottle.id ?? ''),
       photo: photo,
@@ -42,9 +43,9 @@ export function renderWarehouseFinderResults({items, total, page, pages}) {
       name: String(bottle.name ?? ''),
       warehouseFinderMeta: meta ? renderTemplate('warehouseFinderMeta', {meta: meta, }) : '',
       span: place ? renderTemplate('cardsSpan', {label: String(place.label ?? ''), }) : t('detail.fields.unassigned'),
-      warehouseFindLocation: place ? actionButton({action: 'warehouse-find-location', variant: 'primary', label: t('warehouse.find.showLocation'), data: {'id': String(bottle.id ?? '')}}) : '',
+      warehouseFindLocation: place ? actionButton({icon: locationIcon, action: 'warehouse-find-location', variant: 'primary', label: t('warehouse.find.showLocation'), data: {'id': String(bottle.id ?? '')}}) : '',
       details: details,
-      warehouseAssignButton: actionButton({action: 'warehouse-assign', trustedContent: t(place ? 'warehouse.bottles.relocate' : 'warehouse.find.assignLocation'), data: {'id': String(bottle.id ?? '')}}),
+      warehouseAssignButton: actionButton({icon: warehouseIcon, action: 'warehouse-assign', label: t(place ? 'warehouse.bottles.relocate' : 'warehouse.find.assignLocation'), data: {'id': String(bottle.id ?? '')}}),
     });
   })) || renderTemplate('hint');
   const pagination = pages > 1 ?

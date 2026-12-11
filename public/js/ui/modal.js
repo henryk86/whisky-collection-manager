@@ -1,3 +1,4 @@
+import {closeIcon, editIcon, successIcon} from './action-icons.js';
 import {composeMarkup} from './render-plan.js';
 import {materialize, replaceContent} from './dom-renderer.js';
 import {reconcileChildren} from './dom-reconcile.js';
@@ -389,8 +390,9 @@ export function createModal({state, onClose, mountContent = replaceContent, edit
     t('common.actions.cancel')) {
     return new Promise(resolve => {
       const buttons = composeMarkup(
-        actionButton({label: cancelLabel, action: 'close-modal'}),
+        actionButton({icon: closeIcon, label: cancelLabel, action: 'close-modal'}),
         actionButton({
+          icon: successIcon,
           label: acceptLabel,
           action: 'modal-confirm-accept',
           variant: 'primary',
@@ -436,6 +438,7 @@ export function createModal({state, onClose, mountContent = replaceContent, edit
     return new Promise(resolve => {
       const buttons = composeMarkup(options.map(({id, label, primary}) =>
         actionButton({
+          icon: id === 'save' ? successIcon : id === 'discard' ? closeIcon : editIcon,
           label,
           variant: primary ? 'primary' : 'secondary',
           action: 'modal-choice',

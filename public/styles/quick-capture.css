@@ -175,3 +175,20 @@
     justify-self: start;
   }
 }
+
+@media (max-width: 740px) {
+  .quick-capture-page [data-ds-action-toolbar],
+  .quick-capture-page .bottle-photo-add-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .quick-capture-page [data-ds-action-toolbar] > .btn,
+  .quick-capture-page .bottle-photo-add-actions > .ds-file-action,
+  .quick-capture-page .quick-capture-device-status > .btn,
+  .quick-capture-page .quick-capture-pairing-copy > .btn {
+    width: 100%;
+    white-space: normal;
+  }
+}

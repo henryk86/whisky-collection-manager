@@ -770,3 +770,28 @@
 .settings-page .backup-fieldset {
   border-radius: var(--ds-surface-radius);
 }
+
+@media (max-width: 740px) {
+  .backup-card-actions,
+  .backup-snapshot,
+  .auth-user-row .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .backup-card-actions > .btn,
+  .backup-snapshot > .btn,
+  .auth-user-row .actions > .btn,
+  .auth-setting-row > .btn {
+    width: 100%;
+    white-space: normal;
+  }
+
+  .auth-user-row .actions {
+    width: 100%;
+  }
+
+  .backup-tools > .btn.ds-button--icon {
+    flex: none;
+  }
+}

@@ -6,7 +6,7 @@ import {destructiveFooter} from './ui/modal-layout.js';
 import {chooseLanguage, t} from './i18n/index.js';
 import {request, sessionRevision, editCondition} from './api.js';
 import {toast, reportLoadFailure} from './ui/notifications.js';
-import {bindSplitButtons} from './ui/buttons.js';
+import {bindExportGroups, bindSplitButtons} from './ui/buttons.js';
 import {bindDualRanges} from './ui/dual-range.js';
 import {preserveManualComposition, suggestSingleDistilleryComposition} from './features/forms/composition.js';
 import {routeUrl} from './navigation/routes.js';
@@ -689,6 +689,7 @@ export function bindEvents(
     },
   };
   bindSplitButtons(root);
+  bindExportGroups(root);
   bindDualRanges(root);
   const preparing = new WeakSet();
   root.addEventListener('click', async (/** @type {MouseEvent} */ event) => {
@@ -966,6 +967,12 @@ export function bindEvents(
     }
     if (target.id === 'warehouse-room-select') {
       warehouseView.selectRoom(target.value, state.selected === 'shelves' ? 'shelves' : 'rooms'); return;
+    }
+    if (target.id === 'warehouse-plan-corner') {
+      if (['nw', 'ne', 'se', 'sw'].includes(target.value)) {
+        state.warehousePlanCorner = target.value; render();
+      }
+      return;
     }
     if (target.id === 'warehouse-plan-layer') {
       state.warehousePlanLevel = target.value; render(); return;

@@ -1,3 +1,4 @@
+import {arrowRightIcon, closeIcon, warehouseIcon} from '../ui/action-icons.js';
 import {actionButton} from '../ui/buttons.js';
 /** @fileoverview Renders the prepared physical storage-wall view model. */
 import {composeMarkup, RenderPlan} from '../ui/render-plan.js';
@@ -110,8 +111,8 @@ export function renderWarehouseRoomWall(room, warehouse, selectedBottleIds = [],
     warehouseWallScroll: model.groups.length ? renderTemplate('warehouseWallScroll', {
       roomId: String(model.roomId ?? ''), ariaLabel: t('warehouse.wall.scrollAria'), cards,
     }) : renderTemplate('warehouseRoomWallEmpty'),
-    warehouseBottlesSelectClearButton: actionButton({action: 'warehouse-bottles-select-clear', className: 'warehouse-bottles-select-clear', label: t('warehouse.selection.clear'), attributes: {...({disabled: !model.selectedCount})}}),
-    warehouseBottlesPreviewSelectedButton: actionButton({action: 'warehouse-bottles-preview-selected', className: 'warehouse-bottles-preview-selected', label: t('warehouse.bottles.detailsTitle'), attributes: {...({disabled: model.selectedCount !== 1})}}),
-    warehouseBottlesAssignSelectedButton: actionButton({action: 'warehouse-bottles-assign-selected', variant: 'primary', className: 'warehouse-bottles-assign-selected', label: t('warehouse.bottles.bulkAssignAction'), attributes: {...({disabled: !model.selectedCount})}}),
+    warehouseBottlesSelectClearButton: actionButton({icon: closeIcon, action: 'warehouse-bottles-select-clear', className: 'warehouse-bottles-select-clear', label: t('warehouse.selection.clear'), attributes: {...({disabled: !model.selectedCount})}}),
+    warehouseBottlesPreviewSelectedButton: actionButton({icon: arrowRightIcon, wrapLabel: true, action: 'warehouse-bottles-preview-selected', className: 'warehouse-bottles-preview-selected', label: t('warehouse.bottles.detailsTitle'), attributes: {...({disabled: model.selectedCount !== 1})}}),
+    warehouseBottlesAssignSelectedButton: actionButton({icon: warehouseIcon, action: 'warehouse-bottles-assign-selected', variant: 'primary', className: 'warehouse-bottles-assign-selected', label: t('warehouse.bottles.bulkAssignAction'), attributes: {...({disabled: !model.selectedCount})}}),
   });
 }

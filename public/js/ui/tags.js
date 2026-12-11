@@ -3,7 +3,7 @@ import {singleEditorSave} from './edit-guard.js';
 import {composeMarkup} from './render-plan.js';
 import {loadTemplates} from './templates.js';
 import {actionButton} from './buttons.js';
-import {closeIcon, plusIcon, editIcon, deleteIcon, bottlingTagIcon, bottleTagIcon} from './action-icons.js';
+import {closeIcon, plusIcon, editIcon, deleteIcon, bottlingTagIcon, bottleTagIcon, successIcon} from './action-icons.js';
 import {modalFooter} from './modal-layout.js';
 import {replaceContent} from './dom-renderer.js';
 import {collectionTags, normalizeTagName, normalizeTags, tagKey, TAG_LIMIT} from '../../../shared/collection-tags.js';
@@ -86,8 +86,8 @@ export function openTagPicker({modal, state, names, context, onSave}) {
   modal.showModal(t('tags.edit'), renderTemplate('tagEditor', {
     context, searchLabel: t('tags.search'), searchHint: t('tags.searchHint'),
     footer: modalFooter(composeMarkup(
-      actionButton({label: t('common.actions.cancel'), action: 'close-modal'}),
-      actionButton({label: t('common.actions.save'), variant: 'primary', attributes: {'data-tag-save': ''}})
+      actionButton({icon: closeIcon, label: t('common.actions.cancel'), action: 'close-modal'}),
+      actionButton({icon: successIcon, label: t('common.actions.save'), variant: 'primary', attributes: {'data-tag-save': ''}})
     )),
   }));
   const modalIdentity = state.modal;
@@ -187,8 +187,8 @@ export function openTagPicker({modal, state, names, context, onSave}) {
 export function openTagRename({modal, state, tag, onSave}) {
   modal.showModal(t('tags.rename'), renderTemplate('tagRename', {
     name: tag.name, message: t('tags.renameConfirm', tag),
-    footer: modalFooter(composeMarkup(actionButton({label: t('common.actions.cancel'), action: 'close-modal'}),
-      actionButton({label: t('common.actions.save'), variant: 'primary', attributes: {'data-tag-save': ''}}))),
+    footer: modalFooter(composeMarkup(actionButton({icon: closeIcon, label: t('common.actions.cancel'), action: 'close-modal'}),
+      actionButton({icon: successIcon, label: t('common.actions.save'), variant: 'primary', attributes: {'data-tag-save': ''}}))),
   }));
   const modalIdentity = state.modal;
   const root = document.querySelector('[data-tag-rename]');

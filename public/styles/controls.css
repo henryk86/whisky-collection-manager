@@ -89,7 +89,7 @@ textarea {
   white-space: nowrap;
 }
 
-.ds-segmented-control > button[aria-pressed="true"] {
+.ds-segmented-control > button:is([aria-pressed="true"], [aria-selected="true"]) {
   background: var(--ds-color-button-hover-bg);
   font-weight: 650;
 }
@@ -105,7 +105,7 @@ textarea {
 }
 
 @media (hover: hover) {
-  .ds-segmented-control > button[aria-pressed="false"]:hover {
+  .ds-segmented-control > button:is([aria-pressed="false"], [aria-selected="false"]):hover:not(:disabled) {
     background: color-mix(in srgb,var(--ds-color-button-hover-bg) 40%,var(--ds-color-surface));
   }
 }
@@ -963,4 +963,103 @@ input:is([type="checkbox"], [type="radio"]):focus-visible {
 
 [data-draft-media] > .document-add {
   align-self: flex-start;
+}
+
+/* Responsive actions opt in; their accessible name is independent of the
+   visible label. */
+.ds-button-mobile-label {
+  display: none;
+}
+
+@media (max-width: 740px) {
+  .ds-button--responsive > .ds-button-label,
+  .ds-button--mobile-label > .ds-button-label,
+  .ds-file-action.ds-button--mobile-label .ds-button-label {
+    display: none;
+  }
+
+  .ds-button--mobile-label > .ds-button-mobile-label,
+  .ds-file-action.ds-button--mobile-label .ds-button-mobile-label {
+    display: inline;
+  }
+
+  .btn.ds-button--responsive {
+    --ds-responsive-action-size: var(--ds-button-height);
+    flex: none;
+    width: var(--ds-responsive-action-size);
+    min-width: var(--ds-responsive-action-size);
+    max-width: var(--ds-responsive-action-size);
+    height: var(--ds-responsive-action-size);
+    min-height: var(--ds-responsive-action-size);
+    max-height: var(--ds-responsive-action-size);
+    padding: 0;
+    line-height: 1;
+  }
+
+  .btn.small.ds-button--responsive {
+    --ds-responsive-action-size: var(--ds-button-height-sm);
+  }
+
+  .btn.ds-button--responsive > svg {
+    flex-shrink: 0;
+  }
+}
+
+.ds-export-group {
+  min-width: 0;
+  width: 100%;
+}
+
+.ds-export-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ds-export-group > .ds-export-toggle {
+  display: none;
+}
+
+@media (max-width: 740px) {
+  .ds-export-group > .ds-export-toggle {
+    display: flex;
+    width: 100%;
+  }
+
+  .ds-export-toggle > svg:last-child {
+    margin-inline-start: auto;
+  }
+
+  .ds-export-group:not([data-open]) > .ds-export-items {
+    display: none;
+  }
+
+  .ds-export-items {
+    flex-direction: column;
+    margin-top: 8px;
+  }
+
+  .ds-export-items > .btn {
+    width: 100%;
+    justify-content: flex-start;
+    white-space: normal;
+  }
+}
+
+.ds-file-action:has(> svg) {
+  gap: 7px;
+}
+
+@media (max-width: 740px) {
+  .ds-file-action--responsive .ds-button-label {
+    display: none;
+  }
+
+  .ds-file-action.ds-file-action--responsive {
+    width: var(--ds-button-height);
+    min-width: var(--ds-button-height);
+    max-width: var(--ds-button-height);
+    min-height: var(--ds-button-height);
+    padding: 0;
+  }
 }

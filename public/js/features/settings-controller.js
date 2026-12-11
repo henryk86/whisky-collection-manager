@@ -1,3 +1,4 @@
+import {closeIcon, locationIcon, plusIcon, successIcon} from '../ui/action-icons.js';
 import {validPhotoDisplayMaxSide} from '../../../shared/photo-images.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {replaceContent} from '../ui/dom-renderer.js';
@@ -58,14 +59,16 @@ export function createSettingsController({state, action, closeModal,
         latitude: current?.latitude ?? coordinates?.lat ?? '',
         longitude: current?.longitude ?? coordinates?.lon ?? '',
         findDistilleryLocationButton: actionButton({
+          icon: locationIcon,
           label: t("features.map.searchOpenStreetMap"),
           action: 'find-distillery-location',
         }),
         closeModalButton: actionButton({
+          icon: closeIcon,
           label: t("common.actions.cancel"),
           action: 'close-modal',
         }),
-        actionButton: actionButton({variant: 'primary', type: 'submit', trustedContent: id ? t("common.actions.save") : t("features.common.create")}),
+        actionButton: actionButton({icon: id ? successIcon : plusIcon, variant: 'primary', type: 'submit', label: id ? t("common.actions.save") : t("features.common.create")}),
       }),
       false,
       nested
