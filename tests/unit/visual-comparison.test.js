@@ -222,6 +222,108 @@ test('declared transient overlays use a viewport without weakening normal page c
 });
 
 
+test('viewport header comparison ignores the reported invisible 52px page growth', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'wcm-header-extent-'));
+  try {
+    const headerId = 'capture-header-long-name__320__dark';
+    const geometry = {
+      overflow: 0, main: [0, 103, 320, 7699], header: [0, 0, 320, 103],
+      heading: [14, 594.97, 292, 187.75], panel: [14, 794.72, 141.5, 105],
+      grid: null, field: null, dialog: null, footer: null, scrollbar: 0, captureHeight: 1100,
+    };
+    const image = encodeRGB(320, 1100, Buffer.alloc(320 * 1100 * 3, 42));
+    for (const [side, mainHeight] of [['base', 7699], ['head', 7751]]) {
+      const captures = path.join(directory, side);
+      mkdirSync(captures);
+      writeFileSync(path.join(captures, 'report.json'), JSON.stringify({...report, failed: 0, results: [{id: headerId}], expectedIds: [headerId]}));
+      writeFileSync(path.join(captures, `${headerId}.png`), image);
+      writeFileSync(path.join(captures, `${headerId}.json`), JSON.stringify({...geometry, main: [0, 103, 320, mainHeight]}));
+    }
+    const output = path.join(directory, 'review');
+    const base = path.join(directory, 'base');
+    const head = path.join(directory, 'head');
+    execFileSync(process.execPath, ['scripts/visual-compare.js', base, head, output]);
+    const result = JSON.parse(readFileSync(path.join(output, 'changes.json'), 'utf8'));
+    assert.deepEqual(result, {total: 1, changes: [], ignored: []});
+    assert.equal(existsSync(path.join(output, `${headerId}-geometry.json`)), false);
+    assert.equal(existsSync(path.join(output, `${headerId}-diff.png`)), false);
+    assert.deepEqual(loadCaptures(base).entries.get(headerId).geometry, geometry, 'raw capture measurements are retained');
+    assert.equal(loadCaptures(head).entries.get(headerId).geometry.main[3], 7751);
+    const before = loadCaptures(base);
+    const after = loadCaptures(head);
+    const original = after.entries.get(headerId);
+    const moved = {...original, geometry: {...original.geometry, header: [0, 0, 320, 104]}};
+    after.entries.set(headerId, moved);
+    const [change] = compareCaptures(before, after, output);
+    assert.equal(change.percent, 0);
+    assert.equal(change.geometryChanged, true, 'visible geometry is reviewed even at zero pixel difference');
+    const measured = JSON.parse(readFileSync(path.join(output, `${headerId}-geometry.json`), 'utf8'));
+    assert.deepEqual(measured.before.main, [0, 103, 320, 997]);
+    assert.deepEqual(measured.after.main, measured.before.main);
+    after.entries.set(headerId, {...moved, geometry: {...moved.geometry, main: [0, 103, 320, 8000]}});
+    assert.equal(compareCaptures(before, after, output)[0].digest, change.digest, 'invisible extent does not invalidate approval');
+    after.entries.set(headerId, {...original, geometry: {...original.geometry, overflow: 2}});
+    assert.throws(() => compareCaptures(before, after, output), /horizontal overflow/);
+    after.entries.set(headerId, {...original, geometry: {...original.geometry, scrollbar: 1}});
+    assert.equal(compareCaptures(before, after, output)[0].geometryChanged, true);
+  } finally {rmSync(directory, {recursive: true, force: true});}
+});
+
+test('menus, overlays and fitted modals ignore offscreen geometry but review visible edges and pixels', () => {
+  const output = mkdtempSync(path.join(tmpdir(), 'wcm-viewport-extent-'));
+  try {
+    for (const [captureId, height] of [
+      ['menu-drawer-admin__390__dark', 1100],
+      ['operation-photo-upload__390__dark', 1100],
+      ['modal-flight-expanded__390__dark', 1800],
+    ]) {
+      const width = 390;
+      const pixels = Buffer.alloc(width * height * 3, 42);
+      const image = encodeRGB(width, height, pixels);
+      const geometry = {overflow: 0, captureHeight: height, main: [0, -20, width, height + 1000],
+        panel: [10, height - 20, 200, 80], grid: [10, height + 5, 200, 10], field: null,
+        dialog: [10, 10, 360, 500], footer: [10, 460, 360, 44]};
+      const before = {report, entries: new Map([[captureId, {image, geometry}]])};
+      const changed = {...geometry, main: [0, -40, width, height + 2000],
+        panel: [10, height - 20, 200, 200], grid: [20, height + 100, 250, 20], field: [10, height, 20, 10]};
+      const after = {report, entries: new Map([[captureId, {image, geometry: changed}]])};
+      assert.deepEqual(compareCaptures(before, after, output), [], captureId);
+      for (const delta of [
+        {main: [0, 20, width, height + 2000]},
+        {panel: [10, height - 20, 200, 10]},
+        {grid: [10, height - 1, 200, 20]},
+        {dialog: [10, 10, 360, 501]},
+        {footer: [10, 460, 360, 43]},
+      ]) {
+        after.entries.set(captureId, {image, geometry: {...changed, ...delta}});
+        assert.equal(compareCaptures(before, after, output)[0].geometryChanged, true, captureId + JSON.stringify(delta));
+      }
+      pixels.fill(200, 0, 300);
+      after.entries.set(captureId, {image: encodeRGB(width, height, pixels), geometry: changed});
+      const [change] = compareCaptures(before, after, output);
+      assert.equal(change.kind, 'changed');
+      assert.equal(change.geometryChanged, false, 'pixel difference is independent of invisible geometry');
+      assert.ok(change.percent > 0);
+    }
+  } finally {rmSync(output, {recursive: true, force: true});}
+});
+
+test('full-page capture geometry stays reviewable below the ordinary viewport', () => {
+  const output = mkdtempSync(path.join(tmpdir(), 'wcm-full-page-extent-'));
+  try {
+    const pageId = 'settings__390__dark';
+    const height = 2200;
+    const image = encodeRGB(390, height, Buffer.alloc(390 * height * 3));
+    const geometry = {overflow: 0, captureHeight: height, documentHeight: height, panel: [14, 1600, 362, 100]};
+    const before = {report, entries: new Map([[pageId, {image, geometry}]])};
+    const after = {report, entries: new Map([[pageId, {image, geometry: {...geometry, panel: [14, 1652, 362, 100]}}]])};
+    const [change] = compareCaptures(before, after, output);
+    assert.equal(change.geometryChanged, true);
+    assert.equal(change.percent, 0);
+  } finally {rmSync(output, {recursive: true, force: true});}
+});
+
+
 test('SVG edge rounding is separately reviewable without increasing the ordinary pixel budget', () => {
   const output = mkdtempSync(path.join(tmpdir(), 'wcm-svg-rounding-'));
   try {

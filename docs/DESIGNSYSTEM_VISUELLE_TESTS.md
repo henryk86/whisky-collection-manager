@@ -179,7 +179,9 @@ mit einer visuellen Freigabe umgehen.
 | ANGLE/SwiftShader | Unverändert; reale WebGL-Ansichten bleiben Pflicht |
 | Bericht | Raster-Argumente, Plattform, Architektur, CPU-Modell (nur Diagnose); Rasterprofil, Plattform und Architektur müssen übereinstimmen |
 
-**Rundungsrauschen:** Alle Ausnahmen setzen identische Bildmaße und Geometrie voraus. Keine pauschale Farbtoleranz.
+**Aufnahmebereich:** Bei Header-, Menü-, Overlay- und Modalaufnahmen wird die Hintergrund-/Seitengeometrie auf den tatsächlich erfassten PNG-Bereich begrenzt. Außerhalb liegende Rechtecke und die unsichtbare Fortsetzung angeschnittener Rechtecke lösen keine Freigabe aus. Die Rohmessungen bleiben in den Capture-Artefakten erhalten; Vergleichs-JSON und Freigabe-Fingerprint verwenden dieselbe begrenzte Geometrie. Dialog-/Footer-Geometrie, Bildmaße, horizontaler Überlauf, Scrollbar und vollständige Seitenaufnahmen bleiben unverändert prüfpflichtig.
+
+**Rundungsrauschen:** Alle Ausnahmen setzen identische Bildmaße und vergleichbare Geometrie voraus. Keine pauschale Farbtoleranz.
 
 | Klassifizierung | Zulässige Abweichung |
 |---|---|
@@ -191,7 +193,7 @@ SVG-Nachweis: Inline-Struktur, aufgelöste CSS-Eigenschaften, genaue Elementgren
 
 Die Kantenregel akzeptiert verstreute Formularecken, keine längeren verbundenen Linien, lokal dichten Gruppen, Flächen ohne Kantenkontrast oder stärkeren Farbabweichungen. Sämtliche Rauschregeln können kleinste echte Änderungen tolerieren; sie sind keine Garantie für Pixelgleichheit.
 
-**Freigabe:** Bild-/Geometrieänderungen außerhalb der Ausnahmen bleiben prüfpflichtig. Fehlende/unvollständige Aufnahmen blockieren; für normale Seiten müssen gemessene Dokument- und volle Bildhöhe vorliegen. Unterschiedliche Seitenhöhen sind freigabepflichtig.
+**Freigabe:** Bild-/Geometrieänderungen außerhalb der Ausnahmen bleiben prüfpflichtig. Fehlende/unvollständige Aufnahmen blockieren; für normale Seiten müssen gemessene Dokument- und volle Bildhöhe vorliegen. Unterschiedliche Seitenhöhen bei vollständigen Seitenaufnahmen sind freigabepflichtig.
 
 Artefakt `visual-review-<attempt>`:
 - `index.html`: portabler Bericht, synchrones Scrollen langer Vorher-/Nachher-/Diff-Aufnahmen.

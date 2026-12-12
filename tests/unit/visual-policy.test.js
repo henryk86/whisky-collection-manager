@@ -71,3 +71,18 @@ test(
     assert.equal(assessCapture(capture({before: null})).blocking, true);
   }
 );
+
+
+test('local viewport geometry gate ignores only invisible page extent', () => {
+  const before = {...baseline, main: [0, 103, 390, 7699], panel: [0, 1500, 200, 50], dialog: [10, 100, 360, 800]};
+  const after = {...before, main: [0, 103, 390, 7751], panel: [0, 2000, 200, 80]};
+  const options = {before, after, changed: 0, viewportOnly: true, mode: 'strict'};
+  assert.equal(assessCapture(capture(options)).blocking, false);
+  assert.equal(assessCapture(capture({...options, viewportOnly: false})).blocking, true);
+  for (const delta of [{main: [0, 110, 390, 7751]}, {panel: [0, 1000, 200, 80]},
+    {dialog: [10, 100, 360, 810]}, {overflow: 2}]) {
+    assert.equal(assessCapture(capture({...options, after: {...after, ...delta}})).blocking, true);
+  }
+  assert.equal(assessCapture(capture({...options, changed: 1})).blocking, true);
+  assert.equal(assessCapture(capture({...options, dimensions: [390, 1100, 390, 1200]})).blocking, true);
+});

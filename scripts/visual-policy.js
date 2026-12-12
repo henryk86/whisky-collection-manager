@@ -39,6 +39,38 @@ export function browserWarning(browser, baselineBrowser, mode) {
 }
 
 /**
+ * Projects viewport-only measurements onto the actual screenshot area. A
+ * background page may extend far below a header, menu or modal screenshot;
+ * its invisible extent must not affect the visual fingerprint. Keep global
+ * overflow, scrollbar, capture dimensions and complete modal geometry intact.
+ * Full-page captures deliberately retain their original geometry.
+ * @param {?Record<string, *>} geometry Raw capture measurements.
+ * @param {number} width Screenshot width in CSS pixels.
+ * @param {number} height Screenshot height in CSS pixels.
+ * @return {?Record<string, *>} Comparable geometry without mutating the capture.
+ */
+export function viewportGeometry(geometry, width, height) {
+  if (!geometry) return geometry;
+  const visible = {...geometry};
+  for (const key of ['main', 'header', 'heading', 'panel', 'grid', 'field']) {
+    const rect = geometry[key];
+    if (!Array.isArray(rect) || rect.length !== 4 || !rect.every(Number.isFinite) || rect[2] < 0 || rect[3] < 0) continue;
+    const [x, y, w, h] = rect;
+    const right = x + w;
+    const bottom = y + h;
+    if (right <= 0 || bottom <= 0 || x >= width || y >= height) {
+      visible[key] = null;
+    } else if (x < 0 || y < 0 || right > width || bottom > height) {
+      const left = Math.max(0, x);
+      const top = Math.max(0, y);
+      visible[key] = [left, top, Math.min(right, width) - left, Math.min(bottom, height) - top]
+          .map(value => Math.round(value * 100) / 100);
+    }
+  }
+  return visible;
+}
+
+/**
  * Compares the recorded rectangles and detects horizontal overflow.
  *
  * @param {?Record<string, *>} before Approved reference geometry.
@@ -74,8 +106,10 @@ export function compareGeometry(before, after) {
  *     blocking: boolean, status: string}} Capture assessment.
  */
 export function assessCapture(capture) {
-  const geometryErrors = compareGeometry(capture.before, capture.after);
   const [beforeWidth, beforeHeight, currentWidth, currentHeight] = capture.dimensions;
+  const before = capture.viewportOnly ? viewportGeometry(capture.before, beforeWidth, beforeHeight) : capture.before;
+  const after = capture.viewportOnly ? viewportGeometry(capture.after, currentWidth, currentHeight) : capture.after;
+  const geometryErrors = compareGeometry(before, after);
   if (beforeWidth !== currentWidth || beforeHeight !== currentHeight) {
     geometryErrors.push(`screenshot dimensions changed: ${capture.dimensions.join(' -> ')}`);
   }

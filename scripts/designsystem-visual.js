@@ -1383,7 +1383,7 @@ try {
             const diff = comparePNG(readFileSync(reference), image);
             const assessment = assessCapture({
               before: initial, after: currentGeometry, changed: diff.changed,
-              dimensions: diff.dimensions, mode: pixels,
+              dimensions: diff.dimensions, mode: pixels, viewportOnly: !fullPage,
             });
             if (assessment.blocking) {
               const cause = assessment.geometryErrors.length ?
