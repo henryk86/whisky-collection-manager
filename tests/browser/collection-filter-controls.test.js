@@ -177,3 +177,101 @@ test('browser: long native single selects open without covering the trigger and 
     }
   });
 });
+
+test('browser: sort select keeps a stable width and a readable native menu', async () => {
+  await session(async ({page, open}) => {
+    for (const language of ['de', 'en']) {
+      await open({query: `?lang=${language}`});
+      assert.equal(await page.locator('html').getAttribute('lang'), language);
+      const sort = page.locator('#filter-sort');
+      for (const mode of ['bottlings', 'bottles']) {
+        await page.locator(`[data-collection-mode="${mode}"]`).click();
+        const longest = await sort.evaluate(select => {
+          const css = getComputedStyle(select);
+          const context = document.createElement('canvas').getContext('2d');
+          context.font = `${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
+          return [...select.options].reduce((a, b) => context.measureText(a.textContent).width >= context.measureText(b.textContent).width ? a : b).value;
+        });
+        for (const theme of ['light', 'dark']) {
+          await page.evaluate(value => {document.documentElement.dataset.theme = value;}, theme);
+          for (const width of [320, 390, 767, 768, 1024, 1440]) {
+            await page.setViewportSize({width, height: 900});
+            const label = `${language}/${mode}/${theme}/${width}`;
+            const measure = () => sort.evaluate(select => {
+              const box = select.getBoundingClientRect();
+              const view = select.closest('.collection-display-controls').querySelector('.collection-display-switch').getBoundingClientRect();
+              return {width: box.width, height: box.height, left: box.left, right: box.right,
+                view: {x: view.x, y: view.y}, overflow: document.documentElement.scrollWidth - innerWidth};
+            });
+            await sort.selectOption('tagsAsc');
+            const short = await measure();
+            await sort.selectOption(longest);
+            assert.equal(await sort.inputValue(), longest);
+            const long = await measure();
+            assert.deepEqual(long, short, `${label}: sorting selection must not resize or reflow the controls`);
+            assert.equal(long.height, 44);
+            assert.ok(long.left >= 0 && long.right <= width + 1 && long.overflow <= 1, label);
+            const layout = await sort.evaluate(select => {
+              const controls = select.closest('.collection-display-controls');
+              const group = controls.querySelector('.collection-display-switch');
+              const bounds = element => {
+                const {left, right, top, bottom, width, height} = element.getBoundingClientRect();
+                return {left, right, top, bottom, width, height};
+              };
+              return {
+                controls: bounds(controls), sort: bounds(select), group: bounds(group),
+                buttons: [...group.querySelectorAll('button')].map(button => {
+                  const span = button.querySelector('span');
+                  const range = document.createRange();
+                  range.selectNodeContents(span);
+                  const text = range.getBoundingClientRect();
+                  const label = bounds(span);
+                  const icon = bounds(button.querySelector('svg'));
+                  const box = bounds(button);
+                  const style = getComputedStyle(span);
+                  return {box, label, icon, text: span.textContent, visible: style.visibility === 'visible' && style.display !== 'none' && style.clipPath === 'none' && label.width >= text.width - 1 && label.height >= text.height - 1};
+                }),
+              };
+            });
+            assert.equal(layout.group.height, 44);
+            assert.deepEqual(layout.buttons.map(button => button.text), language === 'de' ? ['Kacheln', 'Tabelle'] : ['Cards', 'Table']);
+            for (const {box, label: text, icon, visible} of layout.buttons) {
+              assert.ok(visible && text.width > 1 && text.height > 1, `${label}: full view label is visible`);
+              assert.ok(icon.width > 0 && icon.height > 0 && icon.right <= text.left && text.right <= box.right + 1, `${label}: icon and label fit in the segment`);
+              assert.equal(box.height, 36, `${label}: shared segment height`);
+            }
+            if (width <= 767) {
+              assert.ok(layout.group.top >= layout.sort.bottom + 7, `${label}: view switch uses a separate row`);
+              assert.ok(Math.abs(layout.group.left - layout.sort.left) <= 1 && Math.abs(layout.group.right - layout.sort.right) <= 1, `${label}: view switch fills the sort row width`);
+              assert.ok(Math.abs(layout.group.width - layout.controls.width) <= 1, `${label}: view switch fills the available width`);
+              assert.ok(Math.abs(layout.buttons[0].box.width - layout.buttons[1].box.width) <= 1, `${label}: both segments have equal width`);
+            } else {
+              assert.ok(Math.abs(layout.group.top - layout.sort.top) <= 1 && layout.group.left >= layout.sort.right + 7, `${label}: desktop keeps controls side by side`);
+            }
+            // Older engines retain a native platform picker which has no DOM
+            // geometry. For base-select inspect the real opened option rows.
+            if (await sort.evaluate(select => getComputedStyle(select).appearance === 'base-select')) {
+              await sort.selectOption('tagsAsc');
+              await sort.click();
+              await page.waitForFunction(() => document.querySelector('#filter-sort').matches(':open'));
+              const menu = await sort.evaluate(select => [...select.options].map(option => {
+                const box = option.getBoundingClientRect();
+                const range = document.createRange();
+                range.selectNodeContents(option);
+                return {height: box.height, left: box.left, right: box.right, lines: range.getClientRects().length,
+                  overflow: option.scrollWidth - option.clientWidth, text: option.textContent};
+              }));
+              assert.ok(menu.length > 30, label);
+              for (const item of menu) {
+                assert.ok(item.left >= -1 && item.right <= width + 1 && item.overflow <= 1, `${label}: ${JSON.stringify(item)}`);
+                assert.ok(item.height >= 32 && item.lines <= (width === 320 ? 2 : 1), `${label}: ${JSON.stringify(item)}`);
+              }
+              await page.keyboard.press('Escape');
+              assert.equal(await sort.inputValue(), 'tagsAsc');
+            }
+          }
+        }
+      }
+    }
+  });
+});

@@ -8,7 +8,18 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {scenarios} from './visual-scenarios.js';
 import {comparePNG, decodePNG} from './visual-png.js';
+import {viewportGeometry} from './visual-policy.js';
 import {isSVGRoundingNoise, validSVGRegions} from './visual-svg.js';
+
+/**
+ * Distinguishes document captures from intentional viewport-only screenshots.
+ * @param {string} id Stable screenshot identifier.
+ * @return {boolean} Whether the entire document is required.
+ */
+function isFullPageCapture(id) {
+  return !id.startsWith('modal-') && !id.startsWith('menu-') &&
+    !scenarios.find(scenario => scenario.name === id.split('__')[0])?.overlay;
+}
 
 /**
  * Load a complete capture set, rejecting missing or unexpected images.
@@ -30,9 +41,7 @@ export function loadCaptures(directory) {
     if (svgEvidence !== undefined && !validSVGRegions(svgEvidence)) throw new Error(`Invalid SVG evidence: ${id}`);
     const decoded = decodePNG(image);
     const modal = id.startsWith('modal-');
-    const menu = id.startsWith('menu-');
-    const overlay = scenarios.find(scenario => scenario.name === id.split('__')[0])?.overlay;
-    const fullPage = !modal && !menu && !overlay;
+    const fullPage = isFullPageCapture(id);
     const expectedHeight = fullPage || id.startsWith('modal-flight-expanded__') ? geometry.captureHeight : modal ? (geometry.captureHeight ?? 1100) : 1100;
     if ((fullPage && (!Number.isInteger(geometry.documentHeight) ||
       geometry.documentHeight < 1 || geometry.documentHeight > 20000 ||
@@ -62,14 +71,19 @@ function geometryJSON(geometry) {
 }
 
 /**
- * Hash rendered pixels and measured geometry, not PNG compression metadata.
+ * Hash rendered pixels and comparable geometry, not PNG compression metadata
+ * or invisible background extent. Use decoded image dimensions, not the
+ * nominal viewport or the document height, to establish the capture bounds.
+ * @param {string} id Stable screenshot identifier.
  * @param {?Object} entry Screenshot and geometry, or null if absent.
- * @return {string} Content fingerprint or absent marker.
+ * @return {{digest: string, geometry: ?Object}} Fingerprint and comparable geometry.
  */
-function fingerprint(entry) {
-  if (!entry) return 'absent';
+function fingerprint(id, entry) {
+  if (!entry) return {digest: 'absent', geometry: null};
   const {width, height, channels, pixels} = decodePNG(entry.image);
-  return createHash('sha256').update(`${width}:${height}:${channels}:`).update(pixels).update(geometryJSON(entry.geometry)).digest('hex');
+  const geometry = isFullPageCapture(id) ? entry.geometry : viewportGeometry(entry.geometry, width, height);
+  const digest = createHash('sha256').update(`${width}:${height}:${channels}:`).update(pixels).update(geometryJSON(geometry)).digest('hex');
+  return {digest, geometry};
 }
 
 /**
@@ -113,8 +127,8 @@ export function compareCaptures(before, after, output, ignored = []) {
     if (b && b.geometry.overflow > 1) {
       throw new Error(`${id}: horizontal overflow`);
     }
-    const left = fingerprint(a);
-    const right = fingerprint(b);
+    const {digest: left, geometry: leftGeometry} = fingerprint(id, a);
+    const {digest: right, geometry: rightGeometry} = fingerprint(id, b);
     if (left === right) continue;
     const difference = a && b ? comparePNG(a.image, b.image, 0) : null;
     const kind = !a ? 'new' : !b ? 'removed' : 'changed';
@@ -122,10 +136,10 @@ export function compareCaptures(before, after, output, ignored = []) {
     if (a) writeFileSync(path.join(output, `${id}-before.png`), a.image);
     if (b) writeFileSync(path.join(output, `${id}-after.png`), b.image);
     if (difference) writeFileSync(path.join(output, `${id}-diff.png`), difference.diff);
-    const geometryChanged = Boolean(a && b && geometryJSON(a.geometry) !== geometryJSON(b.geometry));
+    const geometryChanged = Boolean(a && b && geometryJSON(leftGeometry) !== geometryJSON(rightGeometry));
     if (geometryChanged) {
       writeFileSync(path.join(output, `${id}-geometry.json`),
-        JSON.stringify({before: a.geometry, after: b.geometry}, null, 2));
+        JSON.stringify({before: leftGeometry, after: rightGeometry}, null, 2));
     }
     const record = {
       id, kind, digest, geometryChanged,

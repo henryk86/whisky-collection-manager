@@ -2,11 +2,28 @@ import {fileAction, actionButton} from './buttons.js';
 import {composeMarkup} from './render-plan.js';
 import {fileAccept} from '../features/files.js';
 import {loadTemplates} from './templates.js';
-import {cameraIcon, newBottlingIcon} from './action-icons.js';
+import {cameraIcon, newBottlingIcon, arrowLeftIcon, arrowRightIcon, gripIcon} from './action-icons.js';
 import {photoAccept} from '../domain/labels.js';
 import {t} from '../i18n/index.js';
 
 const renderTemplate = await loadTemplates('components/bottle-photos.html');
+
+/**
+ * Renders the shared gallery ordering controls for persisted or pending photos.
+ * @param {string} id Gallery owner.
+ * @param {string} photoId Photo to move.
+ * @param {{previousDisabled?: boolean, nextDisabled?: boolean, dragDisabled?: boolean}=} options Availability of each sorting operation.
+ * @return {import('./render-plan.js').RenderPlan} Arrow buttons and touch drag handle.
+ */
+export function renderPhotoOrderControls(id, photoId, {previousDisabled, nextDisabled, dragDisabled} = {}) {
+  return renderTemplate('photoOrderControls', {
+    previousEntryId: id, previousPhotoId: photoId, arrowLeftIcon,
+    previousAttributes: {disabled: Boolean(previousDisabled)},
+    gripIcon, dragAttributes: {disabled: Boolean(dragDisabled)},
+    nextEntryId: id, nextPhotoId: photoId, arrowRightIcon,
+    nextAttributes: {disabled: Boolean(nextDisabled)},
+  });
+}
 
 /**
  * Renders the two shared photo actions, independently configured for immediate or deferred upload.

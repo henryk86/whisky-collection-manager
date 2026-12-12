@@ -114,12 +114,19 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:photo -->
-<div class="photo-tile" data-photo-tile data-photo-id="{{attr:id}}"><img
-    src="{{attr:src}}"
-    alt="{{attr:alt}}"
-    data-photo-load
-    loading="lazy"
-    decoding="async">{{content:reference}}</div>
+<div class="photo-tile" data-photo-tile data-photo-id="{{attr:id}}">
+  <div class="photo-open" {{attrs:dragAttributes}}>
+    <img
+      draggable="false"
+      src="{{attr:src}}"
+      alt="{{attr:alt}}"
+      data-photo-load
+      loading="lazy"
+      decoding="async">
+  </div>
+  {{content:reference}}
+  {{content:orderControls}}
+</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:reference -->

@@ -2600,7 +2600,7 @@
   "quickCapture.pairingScannerHint": "Richte die Kamera auf den Kopplungs-QR-Code am Laptop. Die Verbindung wird automatisch hergestellt.",
   "quickCapture.phone": "Erfassung am Smartphone",
   "quickCapture.phoneHint": "Scanne den QR-Code am Laptop direkt hier in der App.",
-  "quickCapture.photoHint": "Nimm direkt Fotos dieser Flasche auf. Ein Etikettenscan ist nicht notwendig.",
+  "quickCapture.photoHint": "Nimm direkt Fotos dieser Flasche auf. Ein Etikettenscan ist nicht notwendig. Mehrere gespeicherte Fotos kannst du direkt auf dem Bild, mit den Pfeilen oder dem Ziehgriff umsortieren.",
   "quickCapture.photoLimit": "Zu viele ausstehende Fotos. Erfasse weitere Fotos, sobald die laufenden Uploads oder Bearbeitungen abgeschlossen sind.",
   "quickCapture.photoStatus": "{saved} eigene Fotos gespeichert · {pending} Uploads ausstehend · {processing} in Bildbearbeitung · {failed} Uploadfehler · {automationFailed} Bearbeitungsfehler",
   "quickCapture.producerHint": "Lege Flaschen wie gewohnt an. Neue Flaschen werden automatisch in diese Warteschlange übernommen. Inventarnummer und Lagerort werden vorgeschlagen.",

@@ -2482,6 +2482,7 @@ tr.clickable:hover {
   position: relative;
   display: inline-grid;
   flex: 0 0 auto;
+  width: 20rem;
   max-width: 100%;
   min-width: 0;
   color: var(--ds-color-control-text);
@@ -2489,7 +2490,7 @@ tr.clickable:hover {
 
 .collection-display-controls #filter-sort {
   --ds-select-padding-start: 36px;
-  width: auto;
+  width: 100%;
   max-width: 100%;
   min-width: 0;
   height: var(--ds-control-height);
@@ -2518,37 +2519,19 @@ tr.clickable:hover {
 
 @media (max-width:767px) {
   .collection-display-controls {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
     width: 100%;
   }
 
-  .collection-sort-control {
-    flex: 1 1 auto;
-  }
-
-  .collection-display-controls #filter-sort {
-    width: 100%;
-  }
-
+  .collection-sort-control,
   .collection-display-switch {
-    flex: 0 0 auto;
+    width: 100%;
   }
 
   .collection-display-switch > button {
+    flex: 1 1 0;
     padding-inline: 7px;
-  }
-}
-
-@media (max-width:359px) {
-  .collection-display-switch > button > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .collection-display-switch > button {
-    min-width: 38px;
   }
 }
 

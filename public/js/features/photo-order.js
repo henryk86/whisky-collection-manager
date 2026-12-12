@@ -69,11 +69,12 @@ const boundPhotoLists = new WeakSet();
 /**
  * Installs pointer-based photo sorting on currently rendered bottle lists.
  * Pointer capture provides the same drop target for mouse, touch and pen.
- * Desktop users can drag the image; touch users start from the drag handle to
- * preserve scrolling. Existing event handlers are not attached twice.
+ * Desktop users can drag the image; touch users start from the drag handle or
+ * an explicitly enabled photo surface. Other thumbnails preserve scrolling.
+ * Existing event handlers are not attached twice.
  *
  * @param {Function} action Mutation wrapper used to save the new photo order.
- * @param {HTMLElement=} localList Optional form-local gallery, never bound by detail rendering.
+ * @param {HTMLElement=} localList Optional explicitly scoped gallery, such as a draft or capture gallery.
  * @param {(ids: string[]) => void=} localOrder Updates local order instead of calling the API.
  */
 export function attachPhotoSorting(action, localList, localOrder) {
@@ -146,8 +147,8 @@ export function attachPhotoSorting(action, localList, localOrder) {
     list.addEventListener('pointerdown', (/** @type {PointerEvent} */ event) => {
       if (!event.isPrimary || event.button !== 0 || gesture || saving) return;
       const handle = /** @type {Element} */ (event.target).closest('[data-photo-drag]');
-      const photo = event.pointerType === 'mouse' ? /** @type {Element} */ (event.target).closest('.photo-open') : null;
-      const source = handle || photo;
+      const photo = /** @type {Element} */ (event.target).closest('.photo-open');
+      const source = handle || (event.pointerType === 'mouse' || photo?.hasAttribute('data-photo-touch-drag') ? photo : null);
       const tile = /** @type {HTMLElement} */ (source?.closest('[data-photo-tile]'));
       if (!tile || tile.closest('[data-photo-list]') !== list || tile.querySelector('[data-photo-drag]:disabled')) return;
       gesture = {
@@ -155,7 +156,7 @@ export function attachPhotoSorting(action, localList, localOrder) {
         startX: event.clientX, startY: event.clientY, moved: false, source,
       };
       source.setPointerCapture(event.pointerId);
-      if (handle) event.preventDefault();
+      if (handle || source.hasAttribute('data-photo-touch-drag')) event.preventDefault();
     });
     list.addEventListener('pointermove', (/** @type {PointerEvent} */ event) => {
       const active = gesture;
