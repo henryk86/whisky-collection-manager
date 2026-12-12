@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {session} from './support.js';
+import {browserEngine, session} from './support.js';
 import {requestJson as api} from '../helpers/server.js';
 
 test('browser: QR pairing opens the phone capture view with the exact bottle and subtitle', async () => {
@@ -243,5 +243,161 @@ test('browser: capture session management confirms closure and frees an orphaned
     await dialog.getByText('Keine aktiven Schnellerfassungssitzungen.', {exact: true}).waitFor();
     await dialog.locator('[data-act="close-modal"]').first().click();
     await page.locator('[data-act="quick-capture-start"]').waitFor();
+  });
+});
+
+test('browser: quick capture shares photo ordering, persists the order and recovers after rejection', async () => {
+  await session(async ({page, open, base}) => {
+    const producer = await api(base, '/api/quick-capture/start', 'POST', {});
+    assert.equal(producer.status, 201);
+    const created = await api(base, '/api/bottlings', 'POST', {name: 'Capture photo order', firstBottle: {inventoryNumber: 'ORDER-1'}});
+    assert.equal(created.status, 201);
+    const {bottling, bottle} = created.data;
+    assert.equal((await api(base, '/api/settings', 'PATCH', {photoAutomation: {cutout: false, adjustments: false}})).status, 200);
+    const queued = await fetch(`${base}/api/quick-capture/items`, {
+      method: 'POST', headers: {'Content-Type': 'application/json', 'X-WCM-Capture': producer.data.token},
+      body: JSON.stringify({bottlingId: bottling.id, bottleId: bottle.id}),
+    });
+    assert.ok(queued.ok);
+    await page.setViewportSize({width: 390, height: 844});
+    await open({query: `?view=quick-capture#wcm-capture=${producer.data.code}`});
+    const active = page.locator('.quick-capture-active');
+    const tiles = active.locator('[data-photo-tile]');
+    const finish = active.locator('[data-act="quick-capture-finish"]');
+    const photoInput = active.locator('input[data-bottle-photos][multiple]');
+    const order = () => tiles.evaluateAll(nodes => nodes.map(node => node.dataset.photoId));
+
+    const stored = async () => (await api(base, '/api/collection')).data.bottlings.find(item => item.id === bottling.id).bottles[0].photos.map(photo => photo.id);
+
+    const waitOrder = expected => page.waitForFunction(ids => JSON.stringify([...document.querySelectorAll('.quick-capture-active [data-photo-tile]')].map(tile => tile.dataset.photoId)) === JSON.stringify(ids), expected);
+    await active.waitFor();
+    await photoInput.setInputFiles(['tests/fixtures/photo-import-reference.png', 'tests/fixtures/photo-import-reference.png', 'tests/fixtures/photo-import-reference.png']);
+    await page.waitForFunction(() => document.querySelectorAll('.quick-capture-active [data-photo-tile]').length === 3 && !document.querySelector('[data-act="quick-capture-finish"]').disabled);
+    const original = await order();
+    assert.equal(new Set(original).size, 3);
+    assert.deepEqual(await stored(), original);
+    assert.ok(await tiles.first().locator('[data-dir="-1"]').isDisabled());
+    assert.ok(await tiles.last().locator('[data-dir="1"]').isDisabled());
+    assert.equal(await active.locator('[data-photo-drag]').count(), 3);
+
+    // A rejected reorder must not update the UI or stored order, and must release its lock.
+    const endpoint = `**/api/bottles/${bottle.id}/photos/order`;
+    let rejected = 0;
+    await page.route(endpoint, async route => {
+      rejected++;
+      await route.fulfill({status: 409, contentType: 'application/json', headers: {'Access-Control-Allow-Origin': '*'}, body: JSON.stringify({errorCode: 'api.errors.photoOrderContainsUnknownOrDuplicateIDs'})});
+    });
+    await tiles.nth(1).locator('[data-dir="-1"]').click();
+    await page.waitForFunction(() => !document.querySelector('[data-act="quick-capture-finish"]').disabled);
+    assert.equal(rejected, 1);
+    assert.deepEqual(await order(), original);
+    assert.deepEqual(await stored(), original);
+    await page.unroute(endpoint);
+
+    // The accessible arrows use the same persistent order as a pointer gesture.
+    await tiles.nth(1).locator('[data-dir="-1"]').click();
+    const arrowOrder = [original[1], original[0], original[2]];
+    await waitOrder(arrowOrder);
+    assert.deepEqual(await stored(), arrowOrder);
+    const grip = tiles.last().locator('[data-photo-drag]');
+    await grip.scrollIntoViewIfNeeded();
+    await tiles.first().scrollIntoViewIfNeeded();
+    const from = await grip.boundingBox();
+    const to = await tiles.first().boundingBox();
+    assert.ok(from && to);
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, {steps: 8});
+    await page.mouse.up();
+    const finalOrder = [original[2], original[1], original[0]];
+    await waitOrder(finalOrder);
+    assert.deepEqual(await stored(), finalOrder);
+    // Polling must not restore the old snapshot. Confirm the order across a real queue read.
+    await page.waitForResponse(response => response.url().endsWith('/api/quick-capture') && response.status() === 200);
+    assert.deepEqual(await order(), finalOrder);
+    await finish.click();
+    await active.waitFor({state: 'detached'});
+    assert.deepEqual(await stored(), finalOrder);
+  });
+});
+
+
+test('browser: quick capture sorts camera photos using native touch gestures', {skip: browserEngine !== 'chromium' && 'Native touch injection uses Chromium CDP'}, async () => {
+  await session(async ({page, open, base}) => {
+    const producer = await api(base, '/api/quick-capture/start', 'POST', {});
+    assert.equal(producer.status, 201);
+    const created = await api(base, '/api/bottlings', 'POST', {name: 'Touch capture order', firstBottle: {inventoryNumber: 'TOUCH-1'}});
+    assert.equal(created.status, 201);
+    const {bottling, bottle} = created.data;
+    assert.equal((await api(base, '/api/settings', 'PATCH', {photoAutomation: {cutout: false, adjustments: false}})).status, 200);
+    assert.ok((await fetch(`${base}/api/quick-capture/items`, {
+      method: 'POST', headers: {'Content-Type': 'application/json', 'X-WCM-Capture': producer.data.token},
+      body: JSON.stringify({bottlingId: bottling.id, bottleId: bottle.id}),
+    })).ok);
+    await page.setViewportSize({width: 320, height: 844});
+    const client = await page.context().newCDPSession(page);
+    try {
+      await client.send('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 1});
+      await open({query: `?view=quick-capture#wcm-capture=${producer.data.code}`});
+      const active = page.locator('.quick-capture-active');
+      const tiles = active.locator('[data-photo-tile]');
+      const camera = active.locator('input[data-bottle-photos][capture]');
+      const finish = active.locator('[data-act="quick-capture-finish"]');
+      await active.waitFor();
+      for (let count = 1; count <= 3; count++) {
+        await camera.setInputFiles('tests/fixtures/photo-import-reference.png');
+        await page.waitForFunction(count => document.querySelectorAll('.quick-capture-active [data-photo-tile]').length === count && !document.querySelector('[data-act="quick-capture-finish"]').disabled, count);
+      }
+      const order = () => tiles.evaluateAll(nodes => nodes.map(node => node.dataset.photoId));
+
+      const stored = async () => (await api(base, '/api/collection')).data.bottlings.find(item => item.id === bottling.id).bottles[0].photos.map(photo => photo.id);
+
+      const waitOrder = expected => page.waitForFunction(ids => JSON.stringify([...document.querySelectorAll('.quick-capture-active [data-photo-tile]')].map(tile => tile.dataset.photoId)) === JSON.stringify(ids), expected);
+
+      const drag = async (source, target, cancel = false) => {
+        await source.scrollIntoViewIfNeeded();
+        await target.scrollIntoViewIfNeeded();
+        const from = await source.boundingBox(), to = await target.boundingBox();
+        const start = {x: from.x + from.width / 2, y: from.y + from.height / 2};
+        const end = {x: to.x + to.width / 2, y: to.y + to.height / 2};
+        const viewport = page.viewportSize();
+        assert.ok([start, end].every(point => point.x >= 0 && point.x < viewport.width && point.y >= 0 && point.y < viewport.height));
+        await client.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{...start, id: 1}]});
+        for (let i = 1; i <= 8; i++) {
+          const point = {x: start.x + (end.x - start.x) * i / 8, y: start.y + (end.y - start.y) * i / 8, id: 1};
+          await client.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [point]});
+        }
+        await client.send('Input.dispatchTouchEvent', {type: cancel ? 'touchCancel' : 'touchEnd', touchPoints: []});
+      };
+      const original = await order();
+      assert.deepEqual(await stored(), original);
+      assert.equal(await active.locator('[data-photo-drag]').count(), 3);
+      for (let index = 0; index < 3; index++) {
+        const grip = tiles.nth(index).locator('[data-photo-drag]');
+        assert.ok(await grip.isVisible(), 'every capture tile has a visible drag handle');
+        assert.ok(await grip.isEnabled());
+        assert.equal(await grip.evaluate(node => getComputedStyle(node).touchAction), 'none');
+      }
+      await drag(tiles.first().locator('[data-photo-drag]'), tiles.last());
+      const gripOrder = [original[1], original[2], original[0]];
+      await waitOrder(gripOrder);
+      assert.deepEqual(await stored(), gripOrder);
+      await drag(tiles.last().locator('.photo-open'), tiles.first(), true);
+      assert.deepEqual(await order(), gripOrder, 'cancelled touch drag must not reorder');
+      assert.deepEqual(await stored(), gripOrder);
+      await drag(tiles.last().locator('.photo-open'), tiles.first());
+      await waitOrder(original);
+      assert.deepEqual(await stored(), original);
+      await page.setViewportSize({width: 390, height: 844});
+      await active.screenshot({path: 'test-artifacts/quick-capture-photo-order-390.png', animations: 'disabled'});
+      await drag(tiles.first().locator('.photo-open'), tiles.last());
+      await waitOrder(gripOrder);
+      assert.deepEqual(await stored(), gripOrder);
+      await finish.click();
+      await active.waitFor({state: 'detached'});
+      assert.deepEqual(await stored(), gripOrder);
+    } finally {
+      await client.detach();
+    }
   });
 });

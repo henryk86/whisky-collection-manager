@@ -627,7 +627,9 @@ export function bindEvents(
      * @param {*} button Button control involved in the interaction.
      * @return {!Promise<*>} Completion of the requested photo reordering operation.
      */
-    'move-photo': button => editors?.handleDraftAttachmentAction?.(button) || import('./features/photo-order.js').then(({movePhoto}) => movePhoto(button.dataset.id, button.dataset.photoId, Number(button.dataset.dir), action)),
+    'move-photo': button => editors?.handleDraftAttachmentAction?.(button) || (state.page === 'quick-capture' ?
+      quickCapture.movePhoto(button.dataset.id, button.dataset.photoId, Number(button.dataset.dir)) :
+      import('./features/photo-order.js').then(({movePhoto}) => movePhoto(button.dataset.id, button.dataset.photoId, Number(button.dataset.dir), action))),
     /**
      * Handles the delete photo interaction.
      *

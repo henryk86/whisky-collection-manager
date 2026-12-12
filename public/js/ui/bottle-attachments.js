@@ -3,10 +3,11 @@ import {actionButton, actionLink} from './buttons.js';
 import {documentList, documentItem, emptyState} from './content.js';
 import {displayPhotoPath, isReferencePhoto} from '../../../shared/photo-images.js';
 import {displayImageUrl} from './format.js';
-import {editIcon, closeIcon, deleteIcon, arrowLeftIcon, arrowRightIcon, gripIcon, sparkleIcon, downloadIcon, receiptIcon} from './action-icons.js';
+import {editIcon, closeIcon, deleteIcon, sparkleIcon, downloadIcon, receiptIcon} from './action-icons.js';
 import {formatFileSize} from '../features/files.js';
 import {loadTemplates} from './templates.js';
 import {t} from '../i18n/index.js';
+import {renderPhotoOrderControls} from './bottle-photos.js';
 
 const renderTemplate = await loadTemplates('detail/detail.html');
 
@@ -59,16 +60,11 @@ export function renderPhotoTiles(id, photos, {draft = false, inventoryNumber = '
     deleteAttributes: draft ? {disabled: Boolean(photo.locked)} : {},
     closeIcon,
     photoSource: referencePhotoBadge(photo, 'photoSource'),
-    previousEntryId: id,
-    previousPhotoId: photo.id,
-    arrowLeftIcon,
-    gripIcon,
-    nextEntryId: id,
-    nextPhotoId: photo.id,
-    arrowRightIcon,
-    previousAttributes: draft ? {disabled: Boolean(photo.locked || photos.indexOf(photo) === 0 || photos[photos.indexOf(photo) - 1]?.locked)} : {},
-    nextAttributes: draft ? {disabled: Boolean(photo.locked || photos.indexOf(photo) === photos.length - 1 || photos[photos.indexOf(photo) + 1]?.locked)} : {},
-    dragAttributes: draft ? {disabled: Boolean(photo.locked)} : {},
+    orderControls: renderPhotoOrderControls(id, photo.id, {
+      previousDisabled: draft && Boolean(photo.locked || photos.indexOf(photo) === 0 || photos[photos.indexOf(photo) - 1]?.locked),
+      nextDisabled: draft && Boolean(photo.locked || photos.indexOf(photo) === photos.length - 1 || photos[photos.indexOf(photo) + 1]?.locked),
+      dragDisabled: draft && Boolean(photo.locked),
+    }),
   })));
 }
 

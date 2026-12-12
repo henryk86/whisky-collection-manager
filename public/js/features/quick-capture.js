@@ -7,11 +7,13 @@ import {pageHeader, headingTitle} from '../ui/headers.js';
 import {actionButton} from '../ui/buttons.js';
 import {inventoryScanIcon, smartphoneIcon, pairedDeviceIcon, arrowRightIcon, closeIcon, collectionCardsIcon, copyIcon, laptopIcon, logoutIcon, resetIcon, settingsIcon, successIcon} from '../ui/action-icons.js';
 import {textInput} from '../ui/fields.js';
-import {renderBottlePhotos} from '../ui/bottle-photos.js';
+import {renderBottlePhotos, renderPhotoOrderControls} from '../ui/bottle-photos.js';
 import {displayImageUrl} from '../ui/format.js';
 import {toast} from '../ui/notifications.js';
 import {displayPhotoPath, isReferencePhoto} from '../../../shared/photo-images.js';
 import {automatePhoto, uploadOriginalPhoto} from './photos.js';
+import {attachPhotoSorting, movePhoto} from './photo-order.js';
+import {runAction} from '../ui/action-result.js';
 import {captureConnection, saveCaptureConnection, captureRequest, getCaptureDeviceName, saveCaptureDeviceName, captureDeviceInfo, captureDeviceLabel} from './quick-capture-client.js';
 import {capturePairingUrl, captureQrImage} from './quick-capture-qr.js';
 
@@ -95,9 +97,16 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
     if (!current) return panel({content: emptyState({title: t('quickCapture.waiting'), description: t('quickCapture.waitingHint'), variant: 'collection'})});
     const bottle = current.bottle;
     const photos = bottle.photos || [];
-    const gallery = renderBottlePhotos(bottle.id, composeMarkup(photos.map(photo => renderTemplate('photo', {
+    const sortingDisabled = busy || Boolean(uploadTask || uploads.length);
+    const gallery = renderBottlePhotos(bottle.id, composeMarkup(photos.map((photo, index) => renderTemplate('photo', {
       id: photo.id, src: displayImageUrl(displayPhotoPath(photo), 'thumb'),
       alt: current.name, reference: isReferencePhoto(photo) ? renderTemplate('reference') : '',
+      dragAttributes: {'data-photo-touch-drag': photos.length > 1 && !sortingDisabled},
+      orderControls: photos.length > 1 ? renderPhotoOrderControls(bottle.id, photo.id, {
+        previousDisabled: sortingDisabled || index === 0,
+        nextDisabled: sortingDisabled || index === photos.length - 1,
+        dragDisabled: sortingDisabled,
+      }) : '',
     }))), busy || uploads.length + failures.length + processing >= MAX_PENDING_PHOTOS);
     return panel({content: renderTemplate('active', {
       id: bottle.id, heading: headingTitle({title: current.name, subtitle: current.subtitle || ''}),
@@ -109,9 +118,9 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
       status: t('quickCapture.photoStatus', {saved: photos.filter(photo => !isReferencePhoto(photo)).length, pending: uploads.length, processing, failed: failures.length, automationFailed: automationFailures}),
       actions: actionToolbar(composeMarkup([
         actionButton({icon: successIcon, label: t('quickCapture.finish'), action: 'quick-capture-finish', variant: 'primary', disabled: busy || Boolean(uploads.length || failures.length || uploadTask)}),
-        failures.length ? actionButton({icon: resetIcon, label: t('quickCapture.retryPhotos'), action: 'quick-capture-retry', disabled: Boolean(uploadTask)}) : '',
-        failures.length ? actionButton({icon: closeIcon, label: t('quickCapture.discardPhotos'), action: 'quick-capture-discard', disabled: Boolean(uploadTask)}) : '',
-        actionButton({icon: arrowRightIcon, label: t('quickCapture.openDetail'), action: 'quick-capture-detail', disabled: Boolean(uploadTask || failures.length)}),
+        failures.length ? actionButton({icon: resetIcon, label: t('quickCapture.retryPhotos'), action: 'quick-capture-retry', disabled: busy || Boolean(uploadTask)}) : '',
+        failures.length ? actionButton({icon: closeIcon, label: t('quickCapture.discardPhotos'), action: 'quick-capture-discard', disabled: busy || Boolean(uploadTask)}) : '',
+        actionButton({icon: arrowRightIcon, label: t('quickCapture.openDetail'), action: 'quick-capture-detail', disabled: busy || Boolean(uploadTask || failures.length)}),
       ])),
     })});
   }
@@ -230,6 +239,11 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
       }),
       body: composeMarkup(message ? panel({content: renderTemplate('notice', {message})}) : '', body, actionToolbar(actionButton({icon: settingsIcon, label: t('quickCapture.manageSessions'), action: 'quick-capture-manage', disabled: busy || Boolean(uploadTask || uploads.length || failures.length || processing)}))),
     }));
+    const list = /** @type {HTMLElement|null} */ (document.querySelector('.quick-capture-active [data-photo-list]'));
+    if (list) {
+      const bottleId = list.dataset.photoList;
+      attachPhotoSorting(task => saveCapturePhotoOrder(bottleId, task), list);
+    }
   }
 
   /**
@@ -549,7 +563,8 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
    * @return {Promise<void>} Completion of retry approval.
    */
   async function retryPhotos() {
-    if (!failures.length || uploadTask || !await modal.confirm(t('quickCapture.retryPhotos'), t('quickCapture.retryConfirm'), t('quickCapture.retryPhotos'))) return;
+    if (busy || !failures.length || uploadTask || !await modal.confirm(t('quickCapture.retryPhotos'), t('quickCapture.retryConfirm'), t('quickCapture.retryPhotos'))) return;
+    if (busy || uploadTask) return;
     uploads.push(...failures); failures = []; message = ''; startUploads();
   }
 
@@ -558,7 +573,8 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
    * @return {Promise<void>} Completion of discard approval.
    */
   async function discardPhotos() {
-    if (!failures.length || uploadTask || !await modal.confirm(t('quickCapture.discardPhotos'), t('quickCapture.discardConfirm'), t('quickCapture.discardPhotos'))) return;
+    if (busy || !failures.length || uploadTask || !await modal.confirm(t('quickCapture.discardPhotos'), t('quickCapture.discardConfirm'), t('quickCapture.discardPhotos'))) return;
+    if (busy || uploadTask) return;
     failures = []; message = ''; redraw(); captureHeader.refresh();
   }
 
@@ -583,10 +599,51 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
     finally {if (active(version)) {busy = false; redraw(); captureHeader.refresh();}}
   }
 
+  /**
+   * Serializes a shared photo-order mutation against captures and queue completion.
+   * Publishes the confirmed order immediately and cancels any older queue poll.
+   * @param {string} bottleId Exact displayed physical bottle.
+   * @param {() => Promise<Photo[]>} task Shared photo-order API mutation.
+   * @return {Promise<{ok: boolean}>} Whether the order was committed.
+   */
+  async function saveCapturePhotoOrder(bottleId, task) {
+    if (!active(generation) || connection?.role !== 'receiver' || busy || uploadTask || uploads.length || snapshot?.active?.bottle?.id !== bottleId) return {ok: false};
+    const version = ++generation;
+    busy = true; redraw();
+    try {
+      return await runAction(async () => {
+        const photos = await task();
+        if (active(version) && snapshot?.active?.bottle?.id === bottleId) {
+          snapshot.active.bottle.photos = photos;
+          message = '';
+        }
+        return photos;
+      }, () => refresh('collection'), error => {
+        if (active(version)) message = error.message;
+        toast(error.message, true);
+      }, () => toast(t('ui.errors.savedButRefreshFailed'), true));
+    } finally {
+      if (active(version)) {
+        busy = false; redraw(); captureHeader.refresh();
+      }
+    }
+  }
+
+  /**
+   * Uses the shared accessible arrow-button path for the active capture gallery.
+   * @param {string} bottleId Physical bottle identifier.
+   * @param {string} photoId Photo being moved.
+   * @param {number} step Relative offset in the current gallery.
+   * @return {Promise<void>} Completion of the guarded sort operation.
+   */
+  function moveCapturePhoto(bottleId, photoId, step) {
+    return movePhoto(bottleId, photoId, step, task => saveCapturePhotoOrder(bottleId, task));
+  }
+
   /** Opens the normal detail page for optional photo editing or correction. */
   function openDetail() {
     const item = snapshot?.items?.[0];
-    if (item && !uploadTask && !failures.length) navigate('detail', item.bottlingId, {highlightBottleId: item.bottleId});
+    if (item && !busy && !uploadTask && !failures.length) navigate('detail', item.bottlingId, {highlightBottleId: item.bottleId});
   }
 
   /**
@@ -610,5 +667,5 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
     };
   }
 
-  return {render, stop, reset, receivePoll, connect, join, switchRole, manageSessions, endManagedSession, saveDeviceName, disconnectReceiver, copyLink, end, handleUploadChange, retryPhotos, discardPhotos, finish, openDetail, activeEditor};
+  return {render, stop, reset, receivePoll, connect, join, switchRole, manageSessions, endManagedSession, saveDeviceName, disconnectReceiver, copyLink, end, handleUploadChange, retryPhotos, discardPhotos, finish, openDetail, activeEditor, movePhoto: moveCapturePhoto};
 }

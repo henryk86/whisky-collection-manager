@@ -191,3 +191,7 @@
     white-space: normal;
   }
 }
+
+.quick-capture-active .photo-tile .photo-open {
+  cursor: grab;
+}

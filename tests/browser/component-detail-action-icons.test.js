@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {initializeLanguage} from '../../public/js/i18n/index.js';
-import {renderBottleMediaFields, renderBottlePhotos} from '../../public/js/ui/bottle-photos.js';
+import {renderBottleMediaFields, renderBottlePhotoList, renderBottlePhotos} from '../../public/js/ui/bottle-photos.js';
+import {renderPhotoTiles} from '../../public/js/ui/bottle-attachments.js';
 import {shelfPanel} from '../../public/js/views/warehouse-presentation.js';
 import {createDetailView} from '../../public/js/views/detail.js';
 import {createBottleForm} from '../../public/js/features/forms/bottle.js';
@@ -439,5 +440,40 @@ test('mobile attachment actions share equal half-width columns and keep the came
     await initializeLanguage(fetchLocale);
     if (originalLocation === undefined) delete globalThis.location;
     else globalThis.location = originalLocation;
+  }
+});
+
+
+test('photo remove glyphs stay centered in stored, draft and furniture galleries', async () => {
+  const photos = [{id: 'photo-a', path: 'bottle.webp', name: 'bottle.webp', ready: true}];
+  const furniture = {id: 'f', name: 'Shelf', type: 'regal', width: 1, depth: .5, itemHeight: 1.5, shelves: [{id: 's', name: 'Shelf 1'}], photos};
+  const room = {id: 'r', name: 'Storage', width: 5, height: 4, furniture: [furniture]};
+  const page = await visibleComponentPage(composeMarkup(
+    detailMarkup({photos}), renderBottlePhotoList('draft', renderPhotoTiles('draft', photos, {draft: true}), true),
+    shelfPanel({rooms: [room], bottles: [], assignments: {}}, room, furniture, {managementOnly: true})
+  ));
+  try {
+    for (const width of [320, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({width, height: 900});
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate(value => {document.documentElement.dataset.theme = value;}, theme);
+        const metrics = await page.locator('#component-layout .photo-remove').evaluateAll(buttons => buttons.map(button => {
+          const box = button.getBoundingClientRect();
+          const icon = button.querySelector('svg').getBoundingClientRect();
+          return {width: box.width, height: box.height, iconWidth: icon.width, iconHeight: icon.height,
+            dx: (icon.left + icon.right - box.left - box.right) / 2,
+            dy: (icon.top + icon.bottom - box.top - box.bottom) / 2};
+        }));
+        assert.equal(metrics.length, 3);
+        for (const metric of metrics) {
+          assert.ok([23, 26].includes(metric.width) && metric.width === metric.height, JSON.stringify(metric));
+          assert.equal(metric.iconWidth, 16);
+          assert.equal(metric.iconHeight, 16);
+          assert.ok(Math.abs(metric.dx) <= .5 && Math.abs(metric.dy) <= .5, `${width}/${theme}: ${JSON.stringify(metric)}`);
+        }
+      }
+    }
+  } finally {
+    await page.locator('#component-layout').evaluate(node => node.remove());
   }
 });

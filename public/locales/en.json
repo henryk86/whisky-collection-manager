@@ -2600,7 +2600,7 @@
   "quickCapture.pairingScannerHint": "Point the camera at the pairing QR code on your laptop. The phone connects automatically.",
   "quickCapture.phone": "Capture on your phone",
   "quickCapture.phoneHint": "Scan the QR code on your laptop directly in this app.",
-  "quickCapture.photoHint": "Take photos of this bottle directly. No label scan is needed.",
+  "quickCapture.photoHint": "Take photos of this bottle directly. No label scan is needed. Reorder saved photos by dragging the image or using the arrows or drag handle.",
   "quickCapture.photoLimit": "Too many pending photos. Capture more after the current uploads or processing have finished.",
   "quickCapture.photoStatus": "{saved} personal photos saved · {pending} uploads pending · {processing} processing · {failed} upload failures · {automationFailed} processing failures",
   "quickCapture.producerHint": "Add bottles as usual. New bottles automatically enter this queue. Inventory numbers and storage locations are suggested.",
