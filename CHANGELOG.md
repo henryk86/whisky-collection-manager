@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.29.1 - 2026-12-12
+
+- fix(ci): exclude offscreen geometry from visual comparisons
+- fix(ui): expand labelled mobile collection view switch
+- fix(ui): restore quick capture photo sorting and gallery geometry
+
 ## 1.29.0 - 2026-12-11
 
 - fix(ui): restore full-width planned flight detail actions on mobile
