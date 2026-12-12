@@ -211,6 +211,43 @@ test('browser: sort select keeps a stable width and a readable native menu', asy
             assert.deepEqual(long, short, `${label}: sorting selection must not resize or reflow the controls`);
             assert.equal(long.height, 44);
             assert.ok(long.left >= 0 && long.right <= width + 1 && long.overflow <= 1, label);
+            const layout = await sort.evaluate(select => {
+              const controls = select.closest('.collection-display-controls');
+              const group = controls.querySelector('.collection-display-switch');
+              const bounds = element => {
+                const {left, right, top, bottom, width, height} = element.getBoundingClientRect();
+                return {left, right, top, bottom, width, height};
+              };
+              return {
+                controls: bounds(controls), sort: bounds(select), group: bounds(group),
+                buttons: [...group.querySelectorAll('button')].map(button => {
+                  const span = button.querySelector('span');
+                  const range = document.createRange();
+                  range.selectNodeContents(span);
+                  const text = range.getBoundingClientRect();
+                  const label = bounds(span);
+                  const icon = bounds(button.querySelector('svg'));
+                  const box = bounds(button);
+                  const style = getComputedStyle(span);
+                  return {box, label, icon, text: span.textContent, visible: style.visibility === 'visible' && style.display !== 'none' && style.clipPath === 'none' && label.width >= text.width - 1 && label.height >= text.height - 1};
+                }),
+              };
+            });
+            assert.equal(layout.group.height, 44);
+            assert.deepEqual(layout.buttons.map(button => button.text), language === 'de' ? ['Kacheln', 'Tabelle'] : ['Cards', 'Table']);
+            for (const {box, label: text, icon, visible} of layout.buttons) {
+              assert.ok(visible && text.width > 1 && text.height > 1, `${label}: full view label is visible`);
+              assert.ok(icon.width > 0 && icon.height > 0 && icon.right <= text.left && text.right <= box.right + 1, `${label}: icon and label fit in the segment`);
+              assert.equal(box.height, 36, `${label}: shared segment height`);
+            }
+            if (width <= 767) {
+              assert.ok(layout.group.top >= layout.sort.bottom + 7, `${label}: view switch uses a separate row`);
+              assert.ok(Math.abs(layout.group.left - layout.sort.left) <= 1 && Math.abs(layout.group.right - layout.sort.right) <= 1, `${label}: view switch fills the sort row width`);
+              assert.ok(Math.abs(layout.group.width - layout.controls.width) <= 1, `${label}: view switch fills the available width`);
+              assert.ok(Math.abs(layout.buttons[0].box.width - layout.buttons[1].box.width) <= 1, `${label}: both segments have equal width`);
+            } else {
+              assert.ok(Math.abs(layout.group.top - layout.sort.top) <= 1 && layout.group.left >= layout.sort.right + 7, `${label}: desktop keeps controls side by side`);
+            }
             // Older engines retain a native platform picker which has no DOM
             // geometry. For base-select inspect the real opened option rows.
             if (await sort.evaluate(select => getComputedStyle(select).appearance === 'base-select')) {
