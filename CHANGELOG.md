@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.29.2 - 2026-12-13
+
+- chore(docs): add hero images to README for enhanced visual appeal
+- chore(docs): update README and images for clarity and consistency
+- fix(ci): validate develop image check evidence before publishing
+
 ## 1.29.1 - 2026-12-12
 
 - fix(ci): exclude offscreen geometry from visual comparisons
