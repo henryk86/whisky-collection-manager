@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.29.3 - 2026-12-13
+
+- fix(icons): update dark theme icon SVG path
+- fix(analytics): unify cask classification with tasting flights
+
 ## 1.29.2 - 2026-12-13
 
 - chore(docs): add hero images to README for enhanced visual appeal
