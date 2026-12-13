@@ -107,7 +107,7 @@ test('all declared cask groups and dimensions have recognized examples', () => {
       }, style: {sweetWine: 'Süßwein', sparklingWine: 'Schaumwein'},
       designation: {
         bordeaux: 'Bordeaux', burgundy: 'Burgund', rioja: 'Rioja',
-        amarone: 'Amarone', barolo: 'Barolo', sauternes: 'Sauternes',
+        hermitage: 'Hermitage', amarone: 'Amarone', barolo: 'Barolo', sauternes: 'Sauternes',
         tokajiAszu: 'Tokaji Aszú', iceWine: 'Ice Wine', champagne: 'Champagne',
       }, grape: {chardonnay: 'Chardonnay', riesling: 'Riesling'},
     },

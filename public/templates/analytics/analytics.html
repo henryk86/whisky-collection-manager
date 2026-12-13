@@ -169,3 +169,35 @@
   {{content:workspace}}
 </div>
 <!-- /wcm-template -->
+
+<!-- wcm-template:analyticsCaskPhase -->
+<button
+  type="button"
+  data-act="analytics-cask-phase"
+  data-phase="{{attr:phase}}"
+  aria-pressed="{{attr:pressed}}">{{content:label}}</button>
+<!-- /wcm-template -->
+
+<!-- wcm-template:analyticsCaskGroup -->
+<div role="listitem">
+  <details class="analytics-cask-group" data-cask-group="{{attr:group}}">
+    <summary class="analytics-bar-row"><span class="analytics-cask-group-label"><span class="analytics-bar-label">{{content:label}}</span>{{content:chevron}}</span><span class="analytics-bar-track"><span style="width:{{attr:width}}%"></span></span><strong>{{content:count}}</strong></summary>
+    <div class="analytics-cask-dimensions">{{content:details}}</div>
+  </details>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:analyticsCaskDimension -->
+<div class="analytics-cask-dimension" role="group" aria-label="{{attr:label}}"><span>{{content:label}}</span>
+  <div class="analytics-bars" role="list">{{content:bars}}</div>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:analyticsCaskChart -->
+<div class="analytics-cask-chart">
+  <p class="analytics-cask-sample">{{content:sample}}</p>
+  <div class="ds-segmented-control analytics-cask-phases" role="group" aria-label="{{t:analytics.casks.phaseLabel}}">{{content:segments}}</div>
+  {{content:chart}}
+  <p class="analytics-cask-phase-note">{{content:phaseNote}}</p>
+</div>
+<!-- /wcm-template -->

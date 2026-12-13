@@ -8,6 +8,7 @@ import {displayedTastingRating, latestTasting}
 import {whiskyTypeName} from './labels.js';
 import {bottlingOrigins, bottlingDistilleryIds} from './distillery-origin.js';
 import {readAnalyticsDate} from './analytics-period.js';
+import {aggregateCasks} from './analytics-casks.js';
 
 /**
  * Tests whether a value is a finite JavaScript number.
@@ -439,7 +440,8 @@ export function analyzeCollection(collection, filters = {}) {
       abv: stats(abv),
       distillationYears,
       bottlingYears,
-      casks: grouped(bottlings, b => b.caskType),
+      casks: aggregateCasks(bottlings, filters.caskPhase),
+      caskBottlingCount: bottlings.length,
       edition,
     },
     finance: {

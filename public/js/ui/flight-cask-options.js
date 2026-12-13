@@ -1,7 +1,7 @@
 import {composeMarkup} from './render-plan.js';
 import {
   CASK_GROUPS, CASK_DIMENSIONS, CASK_PHASES,
-} from '../domain/flight-casks.js';
+} from '../domain/cask-classification.js';
 import {checkboxInput} from './fields.js';
 import {actionButton} from './buttons.js';
 import {chevronDownIcon} from './action-icons.js';

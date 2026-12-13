@@ -71,6 +71,7 @@ export function createState(route) {
     insuranceIncludeSamples: false,
     insuranceMissing: 'all',
     analyticsPeriod: 'month',
+    analyticsCaskPhase: 'any',
     analyticsStartDate: '',
     analyticsEndDate: '',
     distillerySearch: '',

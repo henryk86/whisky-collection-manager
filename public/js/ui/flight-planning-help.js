@@ -2,7 +2,7 @@ import {closeIcon} from './action-icons.js';
 import {composeMarkup} from './render-plan.js';
 import {actionButton} from './buttons.js';
 import {headingTitle} from './headers.js';
-import {CASK_GROUPS} from '../domain/flight-casks.js';
+import {CASK_GROUPS} from '../domain/cask-classification.js';
 import {loadTemplates} from './templates.js';
 
 const renderTemplate = await loadTemplates('tastings/flight-planning-help.html');
