@@ -152,12 +152,7 @@ jobs:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         shell: bash
-        run: |
-          set -euo pipefail
-          export TESTED_COMMIT="$(git rev-parse HEAD)"
-          export TESTED_TREE="$(git rev-parse HEAD^{tree})"
-          node -e 'const e = process.env; console.log(JSON.stringify({head:e.PR_HEAD || e.GITHUB_SHA,commit:e.TESTED_COMMIT,tree:e.TESTED_TREE,event:e.GITHUB_EVENT_NAME,kind:"checks",pr:e.PR_NUMBER ? Number(e.PR_NUMBER) : null}))' \
-            > "$RUNNER_TEMP/checked-tree.json"
+        run: bash scripts/write-develop-evidence.sh checks
       - uses: actions/upload-artifact@v7
         if: success() && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.head_ref == 'develop' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository))
         with:

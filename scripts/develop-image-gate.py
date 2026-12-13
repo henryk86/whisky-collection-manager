@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import zipfile
+import zlib
 from pathlib import Path
 
 SHA = re.compile(r'[0-9a-f]{40}\Z')
@@ -18,16 +19,24 @@ def api(path, binary=False):
     return result if binary else json.loads(result)
 
 
+class EvidenceError(ValueError):
+    """A check artifact violates the expected archive or identity contract."""
+
+
 def evidence(raw):
     if len(raw) > 16384:
-        raise ValueError('Oversized check evidence')
+        raise EvidenceError('Oversized check evidence')
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
         files = archive.infolist()
         if len(files) != 1 or files[0].filename != 'checked-tree.json' or files[0].file_size > 4096:
-            raise ValueError('Invalid check evidence archive')
+            raise EvidenceError('Invalid check evidence archive')
         data = json.loads(archive.read(files[0]))
-    if not isinstance(data, dict) or any(not SHA.fullmatch(str(data.get(k, ''))) for k in ('head', 'commit', 'tree')):
-        raise ValueError('Invalid check evidence identity')
+    if not isinstance(data, dict):
+        raise EvidenceError('Invalid check evidence identity')
+    invalid = [k for k in ('head', 'commit', 'tree')
+               if not isinstance(data.get(k), str) or not SHA.fullmatch(data[k])]
+    if invalid:
+        raise EvidenceError('Invalid check evidence identity: ' + ', '.join(invalid))
     return data
 
 
@@ -56,7 +65,16 @@ def checked(run, head, tree, event, pr, kind):
     found = [a for a in artifacts if a['name'] == name and not a['expired']]
     if len(found) != 1:
         return False
-    data = evidence(api(f"actions/artifacts/{found[0]['id']}/zip", binary=True))
+    raw = api(f"actions/artifacts/{found[0]['id']}/zip", binary=True)
+    try:
+        data = evidence(raw)
+    except (ValueError, zipfile.BadZipFile, RuntimeError, EOFError, zlib.error) as error:
+        # Invalid evidence is not a successful check. Do not reuse an older run
+        # or allow an unverified commit; leave the preview unchanged instead.
+        detail = str(error) if isinstance(error, EvidenceError) else 'Invalid check evidence ZIP/JSON'
+        print(f"::warning::Rejecting invalid {kind} evidence for run {run['id']} "
+              f"attempt {run['run_attempt']} (artifact {found[0]['id']}): {detail}")
+        return False
     if not matches(data, head, tree, event, pr, kind):
         return False
     commit = api(f"git/commits/{data['commit']}")
