@@ -159,7 +159,7 @@ export function createAnalyticsView({state, shell}) {
          * Prepares whisky and tasting profile analysis for the current filters.
          * @return {import('../ui/render-plan.js').RenderPlan|string} Whisky and tasting profile analysis for the current filters (or scalar/empty text when no plan is needed).
          */
-        profile: () => profile(data),
+        profile: () => profile(data, state),
         /**
          * Prepares financial analysis for the current filters.
          * @return {!import('../ui/render-plan.js').RenderPlan} Financial analysis for the current filters.

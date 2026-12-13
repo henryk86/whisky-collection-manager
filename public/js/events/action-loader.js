@@ -92,7 +92,7 @@ export function registerDeferredActionGroups(loader, options, prepareDependencie
   ], async () => (await import('./backup-actions.js')).createBackupActions({backup}), prepareDependencies ? {features: ['backup']} : {});
   loader.defer([
     'analytics-section', 'insurance-samples', 'insurance-missing', 'insurance-export',
-    'analytics-reset', 'analytics-distillery', 'analytics-drill-filter',
+    'analytics-reset', 'analytics-distillery', 'analytics-drill-filter', 'analytics-cask-phase',
   ], async () => (await import('./analytics-actions.js')).createAnalyticsActions({navigate, state, render}));
   loader.defer([
     'import-apply', 'import-continue', 'import-existing-bottle', 'import-existing-photo',

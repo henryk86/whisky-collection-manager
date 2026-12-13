@@ -1,5 +1,5 @@
 import {distillationYearsOf} from '../../../shared/bottling-properties.js';
-import {classifyCask} from './flight-casks.js';
+import {classifyCask} from './cask-classification.js';
 import {bottlingOrigins, bottlingDistilleryIds} from './distillery-origin.js';
 import {whiskyTypeLabels} from './labels.js';
 import {storagePath} from './warehouse-storage-path.js';

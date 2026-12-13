@@ -312,6 +312,92 @@
   font-variant-numeric: tabular-nums;
 }
 
+.analytics-cask-chart {
+  display: grid;
+  gap: var(--ds-space-3);
+  min-width: 0;
+}
+
+.analytics-cask-sample,
+.analytics-cask-phase-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.analytics-cask-phase-note:empty {
+  display: none;
+}
+
+.analytics-cask-phases {
+  display: flex;
+}
+
+.analytics-cask-phases > button {
+  flex: 1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.analytics-cask-chart .analytics-bars {
+  max-height: none;
+  overflow: visible;
+}
+
+.analytics-cask-group > summary {
+  min-height: var(--ds-control-height);
+  list-style: none;
+  cursor: pointer;
+  border-radius: var(--ds-control-radius);
+}
+
+.analytics-cask-group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.analytics-cask-group > summary:hover .analytics-bar-label {
+  color: var(--gold);
+}
+
+.analytics-cask-group-label {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  min-width: 0;
+}
+
+.analytics-cask-chevron {
+  flex-shrink: 0;
+}
+
+.analytics-cask-group[open] .analytics-cask-chevron {
+  transform: rotate(180deg);
+}
+
+.analytics-cask-dimensions {
+  display: grid;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-2) 0 var(--ds-space-3) var(--ds-space-3);
+  border-inline-start: 1px solid var(--line);
+}
+
+.analytics-cask-dimension {
+  display: grid;
+  gap: var(--ds-space-2);
+  min-width: 0;
+}
+
+.analytics-cask-dimension > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.analytics-cask-dimension .analytics-bar-track {
+  height: 6px;
+}
+
 .analytics-link {
   color: var(--blue);
   background: none;

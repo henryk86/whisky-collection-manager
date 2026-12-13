@@ -1,5 +1,6 @@
 import {createFinanceViewModel, sortAnalyticsPeriods} from './models/analytics.js';
 import {periodControls} from './analytics-controls.js';
+import {caskChart} from './analytics-casks.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {t} from '../i18n/index.js';
 import {chevronRightIcon} from '../ui/action-icons.js';
@@ -94,9 +95,10 @@ export function provenance(analytics) {
  * Prepares whisky composition and tasting profile panels.
  *
  * @param {*} analytics Calculated analytics data for this view.
+ * @param {!Object=} state Current cask-phase selection.
  * @return {import('../ui/render-plan.js').RenderPlan|string} Whisky composition and tasting profile panels (or scalar/empty text when no plan is needed).
  */
-export function profile(analytics) {
+export function profile(analytics, state = {}) {
   const d = analytics.profile;
   return composeMarkup(
     two(
@@ -145,7 +147,7 @@ export function profile(analytics) {
     ),
     "\n    ",
     two(
-      panel(t("analytics.casks.types"), rankBars(d.casks), t("analytics.notes.caskFieldsUnmodified")),
+      panel(t("analytics.casks.types"), caskChart(d.casks, d.caskBottlingCount, state.analyticsCaskPhase), t("analytics.notes.caskFieldsUnmodified")),
       panel(
         t("analytics.production.limitedEditions"),
         detailsTable(

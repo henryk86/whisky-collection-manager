@@ -2,6 +2,7 @@ import {t} from '../i18n/index.js';
 import {toast, startOperationStatus, reportLoadFailure} from '../ui/notifications.js';
 import {replaceContent} from '../ui/dom-renderer.js';
 import {routeUrl} from '../navigation/routes.js';
+import {CASK_PHASES} from '../domain/cask-classification.js';
 
 /**
  * Builds the analytics actions for delegated application events.
@@ -88,10 +89,21 @@ export function createAnalyticsActions({navigate, state, render}) {
       }
     },
     /**
+     * Selects the phase for the cask chart without changing collection filters.
+     * @param {!HTMLElement} button Segment carrying the requested phase.
+     */
+    'analytics-cask-phase': button => {
+      const phase = button.dataset.phase;
+      if (!CASK_PHASES.includes(phase)) return;
+      state.analyticsCaskPhase = phase;
+      render();
+    },
+    /**
      * Handles the analytics reset interaction.
      */
     'analytics-reset': () => {
       state.analyticsFilters = {distillery: 'all', country: 'all', volumeType: 'all', status: 'all'};
+      state.analyticsCaskPhase = 'any';
       state.analyticsPeriod = 'month'; state.analyticsStartDate = ''; state.analyticsEndDate = '';
       history.replaceState({...history.state, whiskyRoute: true}, '', routeUrl('analytics', state.selected));
       render();
