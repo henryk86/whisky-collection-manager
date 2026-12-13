@@ -49,8 +49,6 @@ Alle Daten werden lokal in versionierten JSON-Dateien gespeichert. WCM eignet si
 
 ## Oberfläche
 
-Die Abbildungen zeigen Beispieldaten ohne private Sammlungsdaten. Die Lageransichten zeigen beispielhafte Raumlayouts mit jeweils **50 Flaschenplätzen**. Die 3D- und Kartenvisualisierungen verwenden separate Beispielansichten.
-
 | Sammlung – hell | Sammlung – dunkel |
 | --- | --- |
 | ![Sammlungsübersicht im hellen Design](docs/images/collection-desktop-light.png) | ![Sammlungsübersicht im dunklen Design](docs/images/collection-desktop-dark.png) |

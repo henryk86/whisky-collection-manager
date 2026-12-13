@@ -49,8 +49,6 @@ All data is stored locally in versioned JSON files. WCM is especially useful for
 
 ## Screenshots
 
-The screenshots show example data only and use the English interface. The storage views illustrate demo layouts with a capacity of **50 bottle slots**. The 3D and map visualisations use separate example views.
-
 | Collection – light | Collection – dark |
 | --- | --- |
 | ![Collection overview in the light theme](docs/images/collection-desktop-light-en.png) | ![Collection overview in the dark theme](docs/images/collection-desktop-dark-en.png) |
