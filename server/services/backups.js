@@ -14,6 +14,8 @@ import {hasBackupPassword, saveBackupPassword}
   from '../../shared/backup-password.js';
 import {ensureDurableDirectory, writeDurableFile, syncDirectory, syncTree} from '../../shared/durable-files.js';
 
+import {isBackupTargetPath, isBackupRemoteName} from '../../shared/backup-targets.js';
+
 const CONTROL = process.env.BACKUP_CONTROL_DIR ? path.resolve(process.env.BACKUP_CONTROL_DIR) : null;
 const PROVIDERS = new Set([
   'local',
@@ -35,7 +37,6 @@ export const ZIP_FILENAME =
 const ID = /^[0-9a-f]{8}-[0-9a-f-]{20,50}$/i;
 const PROFILE_FILE = 'profiles.json';
 const STATUS_FILE = 'worker-status.json';
-const SAFE_REMOTE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,49}$/;
 
 /**
  * Reads a backup secret from a mounted file or an environment variable.
@@ -183,7 +184,7 @@ function number(value, min, max, label) {
  */
 export function validateRelativePath(value) {
   const text = string(value, 'targetPath', 180);
-  if (!/^[a-zA-Z0-9 _./-]+$/.test(text) || text.startsWith('/') || text.endsWith('/') || text.includes('\\') || text.split('/').some(part => !part || part === '.' || part === '..' || part.startsWith('.'))) {
+  if (!isBackupTargetPath(text)) {
     throw fail(
       'Zielpfad muss relativ sein und darf keine übergeordneten Verzeichnisse enthalten.',
       400,
@@ -207,7 +208,7 @@ export function validateProfile(input) {
   if (!FORMATS.has(format)) throw fail('Unbekanntes Backup-Format', 400, "api.errors.unknownBackupFormat");
   if (!PROVIDERS.has(provider)) throw fail('Unbekannter Backup-Anbieter', 400, "api.errors.unknownBackupProvider");
   const remote = provider === 'local' ? '' : string(input.remote, 'remote', 50);
-  if (remote && !SAFE_REMOTE.test(remote)) throw fail(
+  if (remote && !isBackupRemoteName(remote)) throw fail(
     'Rclone-Verbindung darf nur Buchstaben, Zahlen, - und _ enthalten',
     400,
     "api.errors.rcloneConnectionMayContainOnlyLettersDigitsAnd"

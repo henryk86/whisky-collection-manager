@@ -1,4 +1,4 @@
-import {bottlingDistilleryIds} from '../../../shared/bottling-distilleries.js';
+import {bottlingDistilleryIds} from '../../../shared/collection-selectors.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {actionButton} from '../ui/buttons.js';
 import {headingTitle, pageHeader, backNavigation} from '../ui/headers.js';

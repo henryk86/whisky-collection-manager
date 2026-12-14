@@ -109,7 +109,11 @@ test(
       assert.equal(safe.status, 200);
       assert.match(safe.headers.get('content-type'), /javascript/);
       assert.match(await safe.text(), /latestTasting|tasting/i);
-      for (const file of ['/shared/backup-zip.js', '/shared/secret.js']) {
+      const selectors = await fetch(ctx.base + '/shared/collection-selectors.js');
+      assert.equal(selectors.status, 200);
+      assert.match(selectors.headers.get('content-type'), /javascript/);
+      await selectors.text();
+      for (const file of ['/shared/backup-zip.js', '/shared/backup-targets.js', '/shared/secret.js']) {
         const response = await fetch(ctx.base + file);
         assert.equal(response.status, 404);
         await response.text();

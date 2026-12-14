@@ -1,4 +1,4 @@
-import {bottlingDistilleryIds} from '../../../../shared/bottling-distilleries.js';
+import {bottlingDistilleryIds} from '../../../../shared/collection-selectors.js';
 import {distillationYearsOf, hasBottlingDetail} from '../../../../shared/bottling-properties.js';
 import {buildDistilleryMap} from '../../domain/distillery-map.js';
 import {matchingBottlingSites} from '../../domain/bottling-map-focus.js';

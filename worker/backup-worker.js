@@ -17,6 +17,8 @@ import {BACKUP_PASSWORD_FAILURE} from '../shared/backup-password.js';
 import {commandFailureDiagnostic, logBackupJobFailure}
   from './backup-diagnostics.js';
 
+import {isBackupTargetPath, isBackupRemoteName} from '../shared/backup-targets.js';
+
 const CONTROL = path.resolve(process.env.BACKUP_CONTROL_DIR || '/backup-control');
 const LOCAL_ROOT = path.resolve(process.env.BACKUP_TARGET_ROOT || '/backup-targets');
 const TZ = process.env.BACKUP_TIME_ZONE || 'Europe/Berlin';
@@ -27,9 +29,7 @@ if (process.env.NODE_ENV === 'production') {
     throw new Error('Backup-Verbindung muss HTTPS auf localhost verwenden.');
   }
 }
-const SAFE_REMOTE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,49}$/;
 const SAFE_ID = /^[0-9a-f]{8}-[0-9a-f-]{20,50}$/i;
-const SAFE_PATH = /^[a-zA-Z0-9 _./-]{1,180}$/;
 const TYPES = new Set(['run', 'check', 'test', 'snapshots', 'restore',
   'prepare']);
 const ZIP_FILE =
@@ -109,7 +109,7 @@ function writeJson(name, value) {
  * @return {string} Validated relative target path.
  */
 function cleanRelative(raw) {
-  if (typeof raw !== 'string' || !SAFE_PATH.test(raw) || raw.startsWith('/') || raw.endsWith('/') || raw.split('/').some(p => !p || p.startsWith('.') || p === '..')) {
+  if (!isBackupTargetPath(raw)) {
     throw backupJobError('backup.errors.invalidTargetPath');
   }
   return raw;
@@ -137,7 +137,7 @@ export function repositoryFor(profile) {
     }
     return result;
   }
-  if (typeof profile.remote !== 'string' || !SAFE_REMOTE.test(profile.remote)) throw backupJobError('backup.errors.invalidRcloneRemote');
+  if (!isBackupRemoteName(profile.remote)) throw backupJobError('backup.errors.invalidRcloneRemote');
   return `rclone:${profile.remote}:${target}`;
 }
 
@@ -637,7 +637,7 @@ export function createWorker() {
   async function loadRemotes() {
     try {
       const result = await runCommand('rclone', ['listremotes'], {timeout: 15000});
-      status.remotes = result.split(/\r?\n/).map(s => s.trim().replace(/:$/, '')).filter(s => SAFE_REMOTE.test(s));
+      status.remotes = result.split(/\r?\n/).map(s => s.trim().replace(/:$/, '')).filter(isBackupRemoteName);
     } catch {status.remotes = [];}
   }
 

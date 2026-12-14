@@ -5,7 +5,7 @@ import {bottleStatusOptions, bottleStatusText, bottleStatusValuesByLabel, bottle
 import {initializeLanguage, t} from '../../public/js/i18n/index.js';
 import german from '../../public/locales/de.json' with {type: 'json'};
 import registry from '../../public/locales/index.json' with {type: 'json'};
-import {bottlingDistilleryIds} from '../../shared/bottling-distilleries.js';
+import {bottlingDistilleryIds} from '../../shared/collection-selectors.js';
 import {createSelectors} from '../../public/js/domain/selectors.js';
 import {bottlingOrigins} from '../../public/js/domain/distillery-origin.js';
 import {matchingBottlingSites} from '../../public/js/domain/bottling-map-focus.js';

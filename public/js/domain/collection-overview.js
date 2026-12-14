@@ -1,4 +1,4 @@
-import {bottlingDistilleryIds} from '../../../shared/bottling-distilleries.js';
+import {bottlingDistilleryIds} from '../../../shared/collection-selectors.js';
 import {BOTTLE_STATUSES} from '../../../shared/bottle-status.js';
 import {BOTTLING_PROPERTIES, bottlingPropertyToken} from '../../../shared/bottling-properties.js';
 /**

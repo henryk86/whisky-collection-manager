@@ -1,4 +1,4 @@
-import {bottlingDistilleryIds} from '../../../shared/bottling-distilleries.js';
+import {bottlingDistilleryIds} from '../../../shared/collection-selectors.js';
 import {distillationPeriodText, hasBottlingDetail} from '../../../shared/bottling-properties.js';
 import {whiskyTypeLabels} from './labels.js';
 import {bottlingOrigins} from './distillery-origin.js';

@@ -1,4 +1,4 @@
-import {bottlingDistilleryIds} from '../../../shared/bottling-distilleries.js';
+import {bottlingDistilleryIds} from '../../../shared/collection-selectors.js';
 /**
  * Offline and deterministic proposals. The scores are heuristics, not claims
  * about taste.

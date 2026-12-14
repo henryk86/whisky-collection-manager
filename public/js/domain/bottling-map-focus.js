@@ -1,4 +1,4 @@
-import {bottlingDistilleryIds} from '../../../shared/bottling-distilleries.js';
+import {bottlingDistilleryIds} from '../../../shared/collection-selectors.js';
 export {bottlingDistilleryIds};
 
 /**
