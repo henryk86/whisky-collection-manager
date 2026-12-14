@@ -35,8 +35,8 @@ test('analytics filters replace the current URL and preserve unrelated history m
   const state = {selected: 'origins', analyticsFilters: {country: 'all', status: 'open', volumeType: 'all', distillery: 'all'}};
   const calls = [];
   const browserHistory = {state: {whiskyHistoryIndex: 4, extra: true}, replaceState: (...args) => calls.push(args)};
-  const filters = {...state.analyticsFilters, country: 'Schottland'};
-  replaceAnalyticsFilters(state, filters, () => {
+  const filters = {...state.analyticsFilters, country: 'scotland'};
+  replaceAnalyticsFilters(state, {...filters, country: 'Schottland'}, () => {
     assert.deepEqual(state.analyticsFilters, filters);
     assert.deepEqual(parseRoute(new URL(calls.at(-1)[2], 'http://localhost').search).filters, filters);
     calls.push('render');

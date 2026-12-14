@@ -1,5 +1,5 @@
 import {bottlingDistilleryIds} from '../../shared/collection-selectors.js';
-import {bottleStatusLabels} from '../../shared/bottle-status.js';
+import {BOTTLE_STATUS} from '../../shared/bottle-status.js';
 import {distillationPeriodText} from '../../shared/bottling-properties.js';
 import {safeWhiskybaseUrl} from '../../shared/bottling-references.js';
 import fs from 'node:fs';
@@ -13,6 +13,12 @@ import {writeReadableZip, inspectReadableZip} from '../../shared/backup-zip.js';
 import {readBackupPassword} from '../../shared/backup-password.js';
 import {authorizeAdmin} from './backups.js';
 import {fail} from '../domain/errors.js';
+// The CSV/XLSX list format is deliberately German and remains byte-compatible.
+const EXPORT_STATUS_LABELS = Object.freeze({
+  [BOTTLE_STATUS.CLOSED]: 'Geschlossen',
+  [BOTTLE_STATUS.OPEN]: 'Geöffnet',
+  [BOTTLE_STATUS.EMPTY]: 'Leer',
+});
 /**
  * Projects the collection into a common list used by CSV and Excel.
  *
@@ -65,7 +71,7 @@ function collectionRows() {
     for (const bottle of b.bottles) {
       rows.push([
         bottle.inventoryNumber,
-        bottleStatusLabels[bottle.status],
+        EXPORT_STATUS_LABELS[bottle.status],
         bottlingDistilleryIds(b).map(id => ds.get(id) || id).join(' | '),
         b.whiskyType,
         b.brand,

@@ -55,3 +55,10 @@ test('filter persistence validates bounds, canonicalizes choices and excludes co
   assert.equal(extraColumnValue('country', collection.bottlings[0], null, collection), 'Schottland');
   assert.deepEqual(collectionOverviewEntries(collection, {sort: 'caskTypeFieldAsc'}).map(e => e.bottling.id), ['mix', 'unknown', 'port']);
 });
+
+
+test('saved country filters accept the historical German value and new canonical IDs', () => {
+  for (const country of ['Schottland', 'Scotland', 'scotland']) {
+    assert.deepEqual(collectionOverviewEntries(collection, {overviewFilters: {country: [country]}}).map(e => e.bottling.id), ['mix']);
+  }
+});

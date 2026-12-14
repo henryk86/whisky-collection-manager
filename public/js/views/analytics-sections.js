@@ -1,4 +1,5 @@
-import {bottleStatusLabels, bottleStatusValuesByLabel} from '../domain/labels.js';
+import {BOTTLE_STATUS, BOTTLE_STATUSES, VOLUME_TYPE} from '../../../shared/bottle-status.js';
+import {whiskyTypeLabels} from '../domain/labels.js';
 import {createFinanceViewModel, sortAnalyticsPeriods} from './models/analytics.js';
 import {periodControls} from './analytics-controls.js';
 import {caskChart} from './analytics-casks.js';
@@ -6,7 +7,7 @@ import {composeMarkup} from '../ui/render-plan.js';
 import {t} from '../i18n/index.js';
 import {chevronRightIcon} from '../ui/action-icons.js';
 import {loadTemplates} from '../ui/templates.js';
-import {number, money, categoryLabel, countryName, empty, panel, metric, metricGrid, sectionHeading, two, rankBars, composition, detailsTable, bottlingLink, timeChart} from './analytics-components.js';
+import {number, money, categoryLabel, countryName, currencyName, empty, panel, metric, metricGrid, sectionHeading, two, rankBars, composition, detailsTable, bottlingLink, timeChart} from './analytics-components.js';
 
 const renderTemplate = await loadTemplates('analytics/analytics.html');
 
@@ -35,7 +36,7 @@ export function inventory(analytics) {
         {
           drill: {
             kind: 'status',
-            ...bottleStatusValuesByLabel,
+            ...Object.fromEntries(BOTTLE_STATUSES.map(status => [status, status])),
           },
         }
       )
@@ -47,8 +48,8 @@ export function inventory(analytics) {
         {
           drill: {
             kind: 'volumeType',
-            'Standardflaschen': 'standard',
-            Samples: 'sample',
+            [VOLUME_TYPE.STANDARD]: VOLUME_TYPE.STANDARD,
+            [VOLUME_TYPE.SAMPLE]: VOLUME_TYPE.SAMPLE,
           },
         }
       )
@@ -82,7 +83,7 @@ export function provenance(analytics) {
       t("analytics.notes.originAttribution")
     ),
     panel(t("analytics.origin.whiskyRegions"), rankBars(d.byRegion)),
-  ), two(panel(t("analytics.profile.categories"), composition(d.byType)),
+  ), two(panel(t("analytics.profile.categories"), composition(d.byType.map(row => ({...row, displayName: Object.hasOwn(whiskyTypeLabels, row.name) ? whiskyTypeLabels[row.name] : categoryLabel(row)})))),
     panel(
       t("analytics.production.originalAndIndependentBottlers"),
       composition(d.byBottler),
@@ -170,7 +171,7 @@ export function finance(analytics, state) {
   const {finance: d, scope} = analytics;
   const {byCurrency, distilleries, timelines} = createFinanceViewModel(d);
   const main = byCurrency.length ? composeMarkup(byCurrency.map(p => panel(
-    t("analytics.finance.expensesByCurrency", {currency: p.currency}),
+    t("analytics.finance.expensesByCurrency", {currency: currencyName(p.currency)}),
     metricGrid([
       metric(t("analytics.finance.recordedExpenses"), money(p.total, p.currency)),
       metric(t("analytics.statistics.average"), money(p.avg, p.currency)),
@@ -186,7 +187,7 @@ export function finance(analytics, state) {
   ))) : panel(t("analytics.finance.expensesPricesAndUnitPrices"), empty());
   const byPrices = d.mostExpensive.map(item => [bottlingLink(item), money(item.price, item.currency)]);
   const costPages = distilleries.map(({currency, rows}) => panel(
-    t("analytics.finance.purchaseCostsByDistillery", {currency}),
+    t("analytics.finance.purchaseCostsByDistillery", {currency: currencyName(currency)}),
     rankBars(
       rows,
       {
@@ -204,13 +205,13 @@ export function finance(analytics, state) {
     t("analytics.notes.multiDistilleryCosts")
   ));
   const merchants = d.merchants.map(row => [
-    categoryLabel(row.name),
-    String(row.currency ?? ''),
+    categoryLabel(row),
+    currencyName(row.currency),
     number(row.count),
     money(row.total, row.currency),
   ]);
   const priceCharts = timelines.map(({currency, rows}) => timeChart(
-    t("analytics.finance.purchaseCostsOverTime", {currency}),
+    t("analytics.finance.purchaseCostsOverTime", {currency: currencyName(currency)}),
     rows,
     state,
     {field: 'total', currency}
@@ -334,7 +335,7 @@ export function quality(analytics) {
       t("analytics.table.example"),
     ],
     entries.map(row => [
-      categoryLabel(row.name),
+      categoryLabel(row),
       number(row.count),
       row.count && row.ids?.length
         ? renderTemplate('open2', {
@@ -397,11 +398,11 @@ export function overview(analytics, pages) {
       metric(t("analytics.inventory.nominalVolume"), `${number(s.volumeLitres)} l`),
       metric(
         t("analytics.inventory.openedStatus"),
-        number(analytics.inventory.status.find(v => v.name === bottleStatusLabels.open)?.count || 0)
+        number(analytics.inventory.status.find(v => v.name === BOTTLE_STATUS.OPEN)?.count || 0)
       ),
       metric(
         t("analytics.inventory.samples"),
-        number(analytics.inventory.volumeTypes.find(v => v.name === 'Samples')?.count || 0)
+        number(analytics.inventory.volumeTypes.find(v => v.name === VOLUME_TYPE.SAMPLE)?.count || 0)
       ),
     ]),
     two: two(
@@ -416,7 +417,7 @@ export function overview(analytics, pages) {
           {
             drill: {
               kind: 'status',
-              ...bottleStatusValuesByLabel,
+              ...Object.fromEntries(BOTTLE_STATUSES.map(status => [status, status])),
             },
           }
         )

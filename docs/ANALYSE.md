@@ -17,6 +17,7 @@ Route: `/?view=analysis`; Überblick und sieben Themenbereiche. Mobil: Abschnitt
 
 Filter: Destillerie, Land, Flaschentyp und Status müssen auf dieselbe physische Flasche zutreffen; URL-Parameter erhalten die Auswahl. `Von`/`Bis` wirken vor Monats-/Jahresaggregation, nicht auf Gesamtsummen. Diagramme und Ranglisten verlinken auf die passenden Ansichten.
 
+- Feste Auswertungskategorien verwenden sprachunabhängige englische IDs (`unknown`, `standard`, `sample`, `closed` usw.). Die Darstellung löst zugehörige Übersetzungsschlüssel auf; Freitexte und Eigennamen werden nicht übersetzt. Länderfilter akzeptieren weiterhin ältere deutsche Werte in URLs und gespeicherten Ansichten. Die gespeicherten Sammlungsdaten bleiben unverändert.
 - Bestand unterscheidet physische Flaschen und eindeutige Abfüllungen; eine leere Flasche zählt weiter zur inventarisierten **Nennmenge**. Fehlende ml-Angaben werden nicht addiert.
 - Länder und Regionen stammen aus den beteiligten Destillerien. Bei Blends kann eine Abfüllung in mehreren Herkunftsgruppen erscheinen; Summen müssen deshalb nicht der Zahl unterschiedlicher Flaschen entsprechen.
 - Originalabfüllungen werden anhand der Abfüllerbezeichnung bzw. der zugeordneten Destillerie bestimmt; uneindeutige Angaben werden nicht als unabhängige Abfüllung geraten.

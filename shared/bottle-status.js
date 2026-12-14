@@ -1,15 +1,15 @@
+/** Stable physical bottle status identifiers. */
+export const BOTTLE_STATUS = Object.freeze({CLOSED: 'closed', OPEN: 'open', EMPTY: 'empty'});
 /** Canonical physical inventory statuses in their display and sorting order. */
 export const BOTTLE_STATUS_DEFINITIONS = Object.freeze({
-  closed: Object.freeze({key: 'home.status.closed', label: 'Geschlossen'}),
-  open: Object.freeze({key: 'analytics.inventory.openedStatus', label: 'Geöffnet'}),
-  empty: Object.freeze({key: 'home.status.empty', label: 'Leer'}),
+  [BOTTLE_STATUS.CLOSED]: Object.freeze({key: 'home.status.closed'}),
+  [BOTTLE_STATUS.OPEN]: Object.freeze({key: 'analytics.inventory.openedStatus'}),
+  [BOTTLE_STATUS.EMPTY]: Object.freeze({key: 'home.status.empty'}),
 });
 export const BOTTLE_STATUSES = Object.freeze(Object.keys(BOTTLE_STATUS_DEFINITIONS));
 
-// The German category names are a compatibility contract for analytics and
-// list exports; UI labels are translated using the corresponding catalog key.
-export const bottleStatusLabels = Object.freeze(Object.fromEntries(BOTTLE_STATUSES.map(status => [status, BOTTLE_STATUS_DEFINITIONS[status].label])));
-
+/** Stable physical bottle types, independent of the interface language. */
+export const VOLUME_TYPE = Object.freeze({STANDARD: 'standard', SAMPLE: 'sample'});
 /**
  * Recognizes only canonical physical bottle statuses, not inherited properties.
  * @param {unknown} value Candidate status from stored data or user input.

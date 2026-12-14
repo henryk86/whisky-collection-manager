@@ -137,7 +137,7 @@ test(
         distillery: 'b',
         volumeType: 'sample',
         status: 'open',
-        country: 'Schottland',
+        country: 'scotland',
       },
       analyticsPeriod: 'month',
       analyticsStartDate: '',

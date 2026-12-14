@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {t} from '../../public/js/i18n/index.js';
 import {inventoryCountGroups} from '../../public/js/domain/inventory-counts.js';
 
 /**
@@ -8,7 +9,7 @@ import {inventoryCountGroups} from '../../public/js/domain/inventory-counts.js';
  * @param {*} bottles Value used by this operation.
  * @return {!Array<*>} Resulting entries in their output order.
  */
-const labels = bottles => inventoryCountGroups(bottles).map(group => group.label);
+const labels = bottles => inventoryCountGroups(bottles).map(group => t(group.labelKey, {count: group.count}));
 test('all four disjoint groups exactly match the requested wording', () => {
   assert.deepEqual(
     labels([

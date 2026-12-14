@@ -1,7 +1,5 @@
-import {BOTTLE_STATUSES, BOTTLE_STATUS_DEFINITIONS, bottleStatusLabels, isBottleStatus} from '../../../shared/bottle-status.js';
+import {BOTTLE_STATUSES, BOTTLE_STATUS_DEFINITIONS, isBottleStatus} from '../../../shared/bottle-status.js';
 import {t} from '../i18n/index.js';
-
-export {bottleStatusLabels};
 
 /**
  * Resolves an inventory status in the active UI language.
@@ -21,8 +19,6 @@ export function bottleStatusOptions() {
   return BOTTLE_STATUSES.map(status => [status, bottleStatusText(status)]);
 }
 
-export const bottleStatusValuesByLabel = Object.freeze(Object.fromEntries(BOTTLE_STATUSES.map(status => [bottleStatusLabels[status], status])));
-export const bottleStatusKeysByLabel = Object.freeze(Object.fromEntries(BOTTLE_STATUSES.map(status => [bottleStatusLabels[status], BOTTLE_STATUS_DEFINITIONS[status].key])));
 export const whiskyTypeLabels = {
   single_malt: 'Single Malt Scotch Whisky',
   single_grain: 'Single Grain Scotch Whisky',
@@ -34,7 +30,8 @@ export const whiskyTypeLabels = {
  * Resolves the stored whisky category to its display label.
  *
  * @param {*} b Release with a whisky category.
- * @return {*} Category label or the missing-value label.
+ * @param {string=} fallback Localized missing-value text (empty for optional facts).
+ * @return {string} Category label or the missing-value label.
  */
-export const whiskyTypeName = b => whiskyTypeLabels[b.whiskyType] || 'Nicht angegeben';
+export const whiskyTypeName = (b, fallback = t('analytics.category.notSpecified')) => Object.hasOwn(whiskyTypeLabels, b.whiskyType) ? whiskyTypeLabels[b.whiskyType] : fallback;
 export const photoAccept = 'image/jpeg,image/png,image/webp,image/gif';

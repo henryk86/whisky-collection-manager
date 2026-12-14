@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {analyzeCollection, filterAnalyticsCollection, analyticsFilterOptions} from '../../public/js/domain/analytics.js';
+import {analyzeCollection, filterAnalyticsCollection, analyticsFilterOptions, ANALYTICS_CATEGORY, UNKNOWN_CURRENCY} from '../../public/js/domain/analytics.js';
 import {ANALYSIS_PAGES} from '../../public/js/views/analytics.js';
 
 /**
@@ -116,7 +116,7 @@ test(
     assert.equal(matched.bottlings.length, 1);
     const options = analyticsFilterOptions(c);
     assert.deepEqual(options.distilleries.map(d => d.name), ['Alpha', 'Beta']);
-    assert.deepEqual(options.countries, ['Irland', 'Schottland', 'Unbekannt']);
+    assert.deepEqual(options.countries, ['ireland', 'scotland', 'unknown']);
   }
 );
 
@@ -132,9 +132,9 @@ test(
     assert.equal(a.profile.age.avg, 12);
     assert.equal(a.profile.abv.avg, 46);
     assert.deepEqual(a.profile.edition.map(d => d.value), [1000]);
-    assert.equal(a.quality.missing.find(d => d.name === 'Alter').count, 2);
-    assert.equal(a.quality.whiskybase.find(d => d.name === 'Verknüpft').count, 1);
-    assert.equal(a.tasting.notes.find(d => d.name === 'Mit Notizen').count, 1);
+    assert.equal(a.quality.missing.find(d => d.name === ANALYTICS_CATEGORY.AGE).count, 2);
+    assert.equal(a.quality.whiskybase.find(d => d.name === ANALYTICS_CATEGORY.LINKED).count, 1);
+    assert.equal(a.tasting.notes.find(d => d.name === ANALYTICS_CATEGORY.WITH_NOTES).count, 1);
     assert.equal(a.tasting.rating.avg, 85);
     assert.equal(a.timeline.opened[0].name, '2025-04');
     assert.deepEqual(a.timeline.openedDaily.map(row => row.name), ['2025-04-15']);
@@ -162,15 +162,15 @@ test(
     const a = analyzeCollection(c);
     assert.equal(a.scope.bottles, 5);
     assert.equal(a.finance.priceCoverage, 4);
-    assert.deepEqual(a.finance.prices.map(p => p.currency), ['EUR', 'UNBEKANNT', 'USD']);
+    assert.deepEqual(a.finance.prices.map(p => p.currency), ['EUR', UNKNOWN_CURRENCY, 'USD']);
     assert.equal(a.finance.prices.find(p => p.currency === 'EUR').total, 58);
     assert.equal(a.finance.prices.find(p => p.currency === 'EUR').litrePrice, 58 / .75);
     assert.equal(a.finance.prices.find(p => p.currency === 'USD').total, 30);
-    assert.equal(a.finance.prices.find(p => p.currency === 'UNBEKANNT').total, 20);
+    assert.equal(a.finance.prices.find(p => p.currency === UNKNOWN_CURRENCY).total, 20);
     assert.equal(a.finance.merchants.find(p => p.name === 'Bottle Shop').count, 2);
     assert.equal(a.finance.costMonthly.filter(p => p.currency === 'EUR').length, 2);
-    assert.equal(a.quality.missingPurchase.find(p => p.name === 'Kaufpreis').count, 1);
-    assert.equal(a.quality.missingPurchase.find(p => p.name === 'Kaufdatum').count, 3);
+    assert.equal(a.quality.missingPurchase.find(p => p.name === ANALYTICS_CATEGORY.PURCHASE_PRICE).count, 1);
+    assert.equal(a.quality.missingPurchase.find(p => p.name === ANALYTICS_CATEGORY.PURCHASE_DATE).count, 3);
     assert.equal(
       a.finance.byDistillery.filter(d => d.currency === 'EUR').length,
       2,
@@ -245,3 +245,22 @@ test(
     assert.deepEqual(inMarch.consumption, {count: 1, avg: 0, min: 0, max: 0}, 'date range includes both boundaries');
   }
 );
+
+
+test('analytics category IDs and labels are independent of stored free text', () => {
+  const c = collection();
+  c.bottlings[0].bottles[0].merchant = 'unknown_merchant';
+  c.bottlings[0].bottles[1].merchant = '';
+  const before = structuredClone(c);
+  const result = analyzeCollection(c);
+  assert.deepEqual(c, before);
+  assert.deepEqual(result.inventory.volumeTypes.map(row => row.name), ['standard', 'sample']);
+  assert.equal(result.inventory.status.find(row => row.name === 'open').labelKey, 'analytics.inventory.openedStatus');
+  assert.equal(result.profile.ageClasses.find(row => row.name === ANALYTICS_CATEGORY.AGE_11_15).labelKey, 'analytics.category.age11to15');
+  assert.equal(result.profile.abvClasses.find(row => row.name === ANALYTICS_CATEGORY.ABV_40_46).labelKey, 'analytics.category.abv40to46');
+  assert.equal(result.provenance.byType.find(row => row.name === 'blended_malt').count, 2);
+  const merchants = result.finance.merchants.filter(row => row.name === ANALYTICS_CATEGORY.UNKNOWN_MERCHANT && row.currency === 'EUR');
+  assert.equal(merchants.length, 2);
+  assert.equal(merchants.find(row => row.labelKey).labelKey, 'analytics.category.merchantUnknown');
+  assert.equal(merchants.find(row => !row.labelKey).count, 1);
+});

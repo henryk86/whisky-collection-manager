@@ -27,15 +27,7 @@ export function inventoryBadges(physicalBottles) {
   return composeMarkup(inventoryCountGroups(physicalBottles).map(group => renderTemplate('badge', {
     type: group.type === 'sample' ? ' sample' : '',
     status: group.status === 'open' ? ' open' : '',
-    t: t(
-      ({
-        "standard.closed": "home.badges.standardClosed",
-        "standard.open": "home.badges.standardOpen",
-        "sample.closed": "home.badges.sampleClosed",
-        "sample.open": "home.badges.sampleOpen",
-      })[`${group.type}.${group.status}`],
-      {count: group.count}
-    ),
+    t: t(group.labelKey, {count: group.count}),
   })));
 }
 

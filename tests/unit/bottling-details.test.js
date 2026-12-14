@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {t} from '../../public/js/i18n/index.js';
 import {bottlingDetails} from '../../public/js/domain/bottling-details.js';
 import {hasBottlingDetail} from '../../shared/bottling-properties.js';
 
@@ -16,7 +17,7 @@ const distilleryNames = () => 'Bowmore, Port Ellen';
  * @return {!Object} Entries transformed for the consuming code.
  */
 const byLabel = fields =>
-  Object.fromEntries(fields.map(([label, value, suffix = '']) => [label, `${value}${suffix ? ` ${suffix}` : ''}`]));
+  Object.fromEntries(fields.map(([label, value, suffix = '']) => [label, `${label === 'detail.facts.labelCompositionComplete' ? t(value) : value}${suffix ? ` ${suffix === 'detail.facts.yearSuffix' ? t(suffix) : suffix}` : ''}`]));
 
 test(
   'details exclude absent labels, placeholder values, and unknown composition',
@@ -50,16 +51,16 @@ test(
       limitedEditionCount: 276,
     }, distilleryNames);
     const rows = byLabel(fields);
-    assert.equal(rows['Whisky-Kategorie'], 'Blended Malt Scotch Whisky');
-    assert.equal(rows['Beteiligte Destillerien'], 'Bowmore, Port Ellen');
-    assert.equal(rows['Zusammensetzung vollständig'], 'Ja');
-    assert.equal(rows['Destilliert am'], '20.03.2008');
-    assert.equal(rows['Abgefüllt am'], '20.06.2013');
-    assert.equal(rows['Alkoholgehalt'], '60.2 % Vol.');
-    assert.equal(rows['Alter'], '5 Jahre');
-    assert.equal(rows['Fassnummer'], '126/2008');
-    assert.equal(rows['Limitierte Auflage'], '276');
-    assert.ok(!Object.hasOwn(rows, 'Fasstyp'));
+    assert.equal(rows['forms.bottling.whiskyCategory'], 'Blended Malt Scotch Whisky');
+    assert.equal(rows['forms.bottling.participatingDistilleries'], 'Bowmore, Port Ellen');
+    assert.equal(rows['detail.facts.labelCompositionComplete'], 'Ja');
+    assert.equal(rows['forms.bottling.distillationDates'], '20.03.2008');
+    assert.equal(rows['forms.bottling.bottlingDate'], '20.06.2013');
+    assert.equal(rows['forms.bottling.abv'], '60.2 % Vol.');
+    assert.equal(rows['forms.bottling.ageYears'], '5 Jahre');
+    assert.equal(rows['forms.bottling.caskNumber'], '126/2008');
+    assert.equal(rows['detail.facts.labelLimitedEdition'], '276');
+    assert.ok(!Object.hasOwn(rows, 'forms.bottling.caskType'));
   }
 );
 
@@ -70,9 +71,9 @@ test(
       distilleryIds: [], ageYears: 0, distillationYear: 2005,
       bottlingDate: '', bottlingYear: 2010,
     }, distilleryNames));
-    assert.equal(fields['Alter'], '0 Jahre');
-    assert.equal(fields['Destilliert am'], '2005');
-    assert.equal(fields['Abgefüllt am'], '2010');
+    assert.equal(fields['forms.bottling.ageYears'], '0 Jahre');
+    assert.equal(fields['forms.bottling.distillationDates'], '2005');
+    assert.equal(fields['forms.bottling.bottlingDate'], '2010');
   }
 );
 

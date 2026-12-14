@@ -82,6 +82,15 @@ export const t = (key, params = {}) => translator(key, params);
 export const currentLanguage = () => language;
 
 /**
+ * Returns search terms for a translated value in both bundled languages and the active locale.
+ * @param {string} key Translation key.
+ * @return {string[]} Distinct localized terms.
+ */
+export function translationSearchTerms(key) {
+  return [...new Set([german[key], english[key], t(key)].filter(Boolean))];
+}
+
+/**
  * Lists the language options from the last loaded language registry.
  *
  * @return {!Record<string, string>} Frozen mapping of locale codes to labels.

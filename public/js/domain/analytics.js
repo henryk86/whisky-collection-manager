@@ -1,4 +1,4 @@
-import {bottleStatusLabels} from '../../../shared/bottle-status.js';
+import {BOTTLE_STATUS, BOTTLE_STATUS_DEFINITIONS, VOLUME_TYPE, isBottleStatus} from '../../../shared/bottle-status.js';
 import {distillationYearsOf} from '../../../shared/bottling-properties.js';
 import {displayedTastingRating, latestTasting}
   from '../../../shared/tasting-records.js';
@@ -6,10 +6,102 @@ import {displayedTastingRating, latestTasting}
  * Pure analytics over the current collection. No storage writes, no
  * inferred market values.
  */
-import {whiskyTypeName} from './labels.js';
-import {bottlingOrigins, bottlingDistilleryIds, countryLabel} from './distillery-origin.js';
+import {whiskyTypeLabels} from './labels.js';
+import {bottlingOrigins, bottlingDistilleryIds} from './distillery-origin.js';
+import {COUNTRY, analyticsCountryId} from './countries.js';
 import {readAnalyticsDate} from './analytics-period.js';
 import {aggregateCasks} from './analytics-casks.js';
+
+/** Analytics category identifiers, never localized display strings. */
+export const ANALYTICS_CATEGORY = Object.freeze({
+  UNKNOWN: 'unknown',
+  NAS_UNKNOWN: 'nas_unknown',
+  AGE_0_5: 'age_0_5',
+  AGE_6_10: 'age_6_10',
+  AGE_11_15: 'age_11_15',
+  AGE_16_20: 'age_16_20',
+  AGE_21_PLUS: 'age_21_plus',
+  ABV_BELOW_40: 'abv_below_40',
+  ABV_40_46: 'abv_40_46',
+  ABV_46_50: 'abv_46_50',
+  ABV_50_60: 'abv_50_60',
+  ABV_ABOVE_60: 'abv_above_60',
+  COMPLETE: 'complete',
+  INCOMPLETE: 'incomplete',
+  UNCLASSIFIED: 'unclassified',
+  LINKED: 'linked',
+  NOT_LINKED: 'not_linked',
+  ORIGINAL: 'original',
+  OTHER_BOTTLER: 'other_bottler',
+  UNSPECIFIED: 'unspecified',
+  UNKNOWN_MERCHANT: 'unknown_merchant',
+  WITH_NOTES: 'with_notes',
+  WITHOUT_NOTES: 'without_notes',
+  AGE: 'age',
+  ABV: 'abv',
+  DISTILLATION_YEAR: 'distillation_year',
+  BOTTLING_YEAR: 'bottling_year',
+  ORIGIN: 'origin',
+  SCOTCH_REGION: 'scotch_region',
+  CASK_TYPE: 'cask_type',
+  WHISKY_TYPE: 'whisky_type',
+  DISTILLERY: 'distillery',
+  PURCHASE_PRICE: 'purchase_price',
+  PURCHASE_DATE: 'purchase_date',
+  RATING: 'rating',
+});
+const CATEGORY = ANALYTICS_CATEGORY;
+/** Stable fallback when a priced bottle has no currency code. */
+export const UNKNOWN_CURRENCY = CATEGORY.UNKNOWN;
+const CATEGORY_KEYS = Object.freeze({
+  [CATEGORY.UNKNOWN]: 'analytics.category.unknown',
+  [CATEGORY.NAS_UNKNOWN]: 'analytics.category.nasUnknown',
+  [CATEGORY.AGE_0_5]: 'analytics.category.age0to5',
+  [CATEGORY.AGE_6_10]: 'analytics.category.age6to10',
+  [CATEGORY.AGE_11_15]: 'analytics.category.age11to15',
+  [CATEGORY.AGE_16_20]: 'analytics.category.age16to20',
+  [CATEGORY.AGE_21_PLUS]: 'analytics.category.age21plus',
+  [CATEGORY.ABV_BELOW_40]: 'analytics.category.abvBelow40',
+  [CATEGORY.ABV_40_46]: 'analytics.category.abv40to46',
+  [CATEGORY.ABV_46_50]: 'analytics.category.abv46to50',
+  [CATEGORY.ABV_50_60]: 'analytics.category.abv50to60',
+  [CATEGORY.ABV_ABOVE_60]: 'analytics.category.abvAbove60',
+  [CATEGORY.COMPLETE]: 'analytics.category.complete',
+  [CATEGORY.INCOMPLETE]: 'analytics.category.incomplete',
+  [CATEGORY.UNCLASSIFIED]: 'analytics.category.notClassified',
+  [CATEGORY.LINKED]: 'analytics.category.linked',
+  [CATEGORY.NOT_LINKED]: 'analytics.category.notLinked',
+  [CATEGORY.ORIGINAL]: 'analytics.category.originalBottling',
+  [CATEGORY.OTHER_BOTTLER]: 'analytics.category.otherBottler',
+  [CATEGORY.UNSPECIFIED]: 'analytics.category.notSpecified',
+  [CATEGORY.UNKNOWN_MERCHANT]: 'analytics.category.merchantUnknown',
+  [CATEGORY.WITH_NOTES]: 'analytics.category.withNotes',
+  [CATEGORY.WITHOUT_NOTES]: 'analytics.category.withoutNotes',
+  [CATEGORY.AGE]: 'analytics.quality.missingAge',
+  [CATEGORY.ABV]: 'analytics.quality.missingAbv',
+  [CATEGORY.DISTILLATION_YEAR]: 'analytics.quality.missingDistillationYear',
+  [CATEGORY.BOTTLING_YEAR]: 'analytics.quality.missingBottlingYear',
+  [CATEGORY.ORIGIN]: 'analytics.quality.missingOrigin',
+  [CATEGORY.SCOTCH_REGION]: 'analytics.quality.missingScotchRegion',
+  [CATEGORY.CASK_TYPE]: 'analytics.quality.missingCask',
+  [CATEGORY.WHISKY_TYPE]: 'analytics.quality.missingWhiskyType',
+  [CATEGORY.DISTILLERY]: 'analytics.quality.missingDistillery',
+  [CATEGORY.PURCHASE_PRICE]: 'analytics.quality.missingPurchasePrice',
+  [CATEGORY.PURCHASE_DATE]: 'analytics.quality.missingPurchaseDate',
+  [CATEGORY.RATING]: 'analytics.quality.missingRating',
+  [BOTTLE_STATUS.CLOSED]: BOTTLE_STATUS_DEFINITIONS[BOTTLE_STATUS.CLOSED].key,
+  [BOTTLE_STATUS.OPEN]: BOTTLE_STATUS_DEFINITIONS[BOTTLE_STATUS.OPEN].key,
+  [BOTTLE_STATUS.EMPTY]: BOTTLE_STATUS_DEFINITIONS[BOTTLE_STATUS.EMPTY].key,
+  [VOLUME_TYPE.STANDARD]: 'home.inventory.standardBottles',
+  [VOLUME_TYPE.SAMPLE]: 'analytics.inventory.samples',
+});
+
+/**
+ * Attaches the translation key only to a predefined category, not a user-entered name.
+ * @param {string} name Stable category identifier.
+ * @return {{name: string, labelKey: string}} Category identity and presentation key.
+ */
+const category = name => ({name, labelKey: CATEGORY_KEYS[name]});
 
 /**
  * Tests whether a value is a finite JavaScript number.
@@ -48,9 +140,9 @@ const yearOf = (v, explicit) => usableYear(explicit) ?? (/^\d{4}-\d{2}-\d{2}$/.t
  * Normalizes a bottling's currency code for analytics grouping.
  *
  * @param {!Object} b Bottling record with an optional currency code.
- * @return {string} Uppercase code or UNBEKANNT when absent.
+ * @return {string} Uppercase code or the unknown currency identifier.
  */
-const currencyOf = b => text(b.currency).toUpperCase() || 'UNBEKANNT';
+const currencyOf = b => text(b.currency).toUpperCase() || UNKNOWN_CURRENCY;
 const idsOf = bottlingDistilleryIds;
 /**
  * Excludes missing, negative, non-numeric and non-finite amounts from statistics.
@@ -113,13 +205,15 @@ const validNumbers = (rows, getter) => rows.map(getter).filter(isNumber);
  * @param {!Object=} options Options controlling the operation.
  * @return {!Array<*>} Resulting entries in their output order.
  */
-const grouped = (rows, key, {unknown = 'Unbekannt'} = {}) => {
+const grouped = (rows, key, {classified = false} = {}) => {
   const counts = new Map();
   rows.forEach(row => {
-    const label = text(key(row)) || unknown; counts.set(label, (counts.get(label) || 0) + 1);
+    const name = text(key(row)) || null;
+    counts.set(name, (counts.get(name) || 0) + 1);
   });
-  return [...counts].map(([name, count]) => ({name, count})).sort((a, b) =>
-    b.count - a.count || a.name.localeCompare(b.name, 'de'));
+  return [...counts].map(([name, count]) => ({
+    ...(classified || name === null ? category(name ?? CATEGORY.UNKNOWN) : {name}), count,
+  })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'en'));
 };
 
 /**
@@ -172,7 +266,7 @@ const byDay = (rows, dateSelector) => grouped(rows.filter(row => dateDay(dateSel
  */
 export function filterAnalyticsCollection(collection, filters = {}) {
   const distillery = filters.distillery || 'all';
-  const country = countryLabel(filters.country) || 'all';
+  const country = analyticsCountryId(filters.country);
   const volumeType = filters.volumeType || 'all';
   const status = filters.status || 'all';
   const distilleryLookup = new Map((collection.distilleries || []).map(d => [d.id, d]));
@@ -181,9 +275,9 @@ export function filterAnalyticsCollection(collection, filters = {}) {
   for (const bottling of collection.bottlings || []) {
     if (distillery !== 'all' && !idsOf(bottling).includes(distillery)) continue;
     const origin = bottlingOrigins(bottling, distilleryLookup);
-    if (country !== 'all' && !(origin.countries.length ? origin.countries : ['Unbekannt']).includes(country)) continue;
+    if (country !== 'all' && !(origin.countries.length ? origin.countries : [COUNTRY.UNKNOWN]).includes(country)) continue;
     const matching = (bottling.bottles || []).filter(bottle =>
-      (volumeType === 'all' || (bottle.volumeType || 'standard') === volumeType)
+      (volumeType === 'all' || (bottle.volumeType || VOLUME_TYPE.STANDARD) === volumeType)
       && (status === 'all' || bottle.status === status));
     if ((volumeType !== 'all' || status !== 'all') && !matching.length) continue;
     bottlings.push(bottling);
@@ -209,7 +303,7 @@ export function analyticsFilterOptions(collection) {
     distilleries: (collection.distilleries || []).filter(d => used.has(d.id)).map(d => ({id: d.id, name: d.name})).sort((a, b) => a.name.localeCompare(b.name, 'de')),
     countries: [...new Set((collection.bottlings || []).flatMap(b => {
       const origin = bottlingOrigins(b, lookup);
-      return origin.countries.length ? origin.countries : ['Unbekannt'];
+      return origin.countries.length ? origin.countries : [COUNTRY.UNKNOWN];
     }))].sort((a, b) => a.localeCompare(b, 'de')),
   };
 }
@@ -239,7 +333,7 @@ export function analyzeCollection(collection, filters = {}) {
   for (const bottling of bottlings) for (const id of idsOf(bottling)) {
     const c = distilleryCounts.get(id) || {
       id,
-      name: distilleryNames.get(id) || 'Unbekannt',
+      ...(distilleryNames.get(id) ? {name: distilleryNames.get(id)} : category(CATEGORY.UNKNOWN)),
       bottlings: 0,
       bottles: 0,
       costs: new Map(),
@@ -270,29 +364,30 @@ export function analyzeCollection(collection, filters = {}) {
    * @return {!Array<*>} Resulting entries in their output order.
    */
   const sortDistilleries = field => [...distilleries].sort((a, b) => b[field] - a[field] || a.name.localeCompare(b.name, 'de'));
-  const status = grouped(bottles, b => bottleStatusLabels[b.status] || 'Unbekannt');
+  const status = grouped(bottles, b => isBottleStatus(b.status) ? b.status : CATEGORY.UNKNOWN, {classified: true});
   // Elapsed calendar days for actually empty physical bottles only; exclude
   // incomplete and impossible dates instead of assuming today as the end date.
   const consumptionFrom = readAnalyticsDate(filters.consumptionStartDate || '');
   const consumptionTo = readAnalyticsDate(filters.consumptionEndDate || '');
-  const consumptionDays = bottles.filter(b => b.status === 'empty').flatMap(b => {
+  const consumptionDays = bottles.filter(b => b.status === BOTTLE_STATUS.EMPTY).flatMap(b => {
     const opened = dateDay(b.openedAt), emptied = dateDay(b.emptiedAt);
     if (!opened || !emptied || emptied < opened || (consumptionFrom && emptied < consumptionFrom) || (consumptionTo && emptied > consumptionTo)) return [];
     return [(Date.parse(`${emptied}T00:00:00Z`) - Date.parse(`${opened}T00:00:00Z`)) / 86400000];
   });
-  const volumeTypes = grouped(bottles, b => b.volumeType === 'sample' ? 'Samples' : 'Standardflaschen');
+  const volumeTypes = grouped(bottles, b => b.volumeType === VOLUME_TYPE.SAMPLE ? VOLUME_TYPE.SAMPLE : VOLUME_TYPE.STANDARD, {classified: true});
   const knownVolumes = validNumbers(bottles, b => b.volumeMl > 0 ? b.volumeMl : null);
   const age = validNumbers(bottlings, b => b.ageYears);
   const abv = validNumbers(bottlings, b => b.abv);
   const ageClasses = grouped(
     bottlings,
-    b => !isNumber(b.ageYears) ? 'NAS / unbekannt' :
-      b.ageYears <= 5 ? '0–5 Jahre' : b.ageYears <= 10 ? '6–10 Jahre' : b.ageYears <= 15 ? '11–15 Jahre' : b.ageYears <= 20 ? '16–20 Jahre' : '21+ Jahre'
+    b => !isNumber(b.ageYears) ? CATEGORY.NAS_UNKNOWN :
+      b.ageYears <= 5 ? CATEGORY.AGE_0_5 : b.ageYears <= 10 ? CATEGORY.AGE_6_10 : b.ageYears <= 15 ? CATEGORY.AGE_11_15 : b.ageYears <= 20 ? CATEGORY.AGE_16_20 : CATEGORY.AGE_21_PLUS,
+    {classified: true}
   );
-  const abvClasses = grouped(bottlings, b => !isNumber(b.abv) ? 'Unbekannt' :
-    b.abv < 40 ? 'Unter 40 %' : b.abv <= 46 ? '40–46 %' : b.abv <= 50 ? 'Über 46–50 %' : b.abv <= 60 ? 'Über 50–60 %' : 'Über 60 %');
-  const distillationYears = grouped(bottlings, b => distillationYearsOf(b).filter(usableYear).join(', ') || 'Unbekannt');
-  const bottlingYears = grouped(bottlings, b => String(yearOf(b.bottlingDate, b.bottlingYear) || 'Unbekannt'));
+  const abvClasses = grouped(bottlings, b => !isNumber(b.abv) ? CATEGORY.UNKNOWN :
+    b.abv < 40 ? CATEGORY.ABV_BELOW_40 : b.abv <= 46 ? CATEGORY.ABV_40_46 : b.abv <= 50 ? CATEGORY.ABV_46_50 : b.abv <= 60 ? CATEGORY.ABV_50_60 : CATEGORY.ABV_ABOVE_60, {classified: true});
+  const distillationYears = grouped(bottlings, b => distillationYearsOf(b).filter(usableYear).join(', '));
+  const bottlingYears = grouped(bottlings, b => String(yearOf(b.bottlingDate, b.bottlingYear) || ''));
   const edition = bottlings.filter(b => isNumber(b.limitedEditionCount) && b.limitedEditionCount > 0).map(b => ({id: b.id, name: b.fullName ?? b.name, value: b.limitedEditionCount}))
     .sort((a, b) => a.value - b.value);
   const priceEntries = bottleEntries.filter(({bottle}) => amount(bottle.purchasePrice) != null);
@@ -319,7 +414,7 @@ export function analyzeCollection(collection, filters = {}) {
     }))
       .sort((a, b) => b.price - a.price))); // Top ten per currency; never compare currencies directly.
   const costsByDistillery = distilleries.flatMap(d => [...d.costs].map(([currency, total]) => ({
-    id: d.id, name: d.name, currency, total,
+    id: d.id, name: d.name, ...(d.labelKey ? {labelKey: d.labelKey} : {}), currency, total,
   }))).sort((a, b) => a.currency.localeCompare(b.currency) || b.total - a.total);
   const costMonthly = [...byCurrency].flatMap(([currency, entries]) =>
     byDate(entries, e => e.bottle.purchaseDate).map(row => ({
@@ -336,8 +431,8 @@ export function analyzeCollection(collection, filters = {}) {
   const merchants = [...byCurrency].flatMap(([currency, entries]) => {
     const map = new Map();
     entries.forEach(({bottle}) => {
-      const name = text(bottle.merchant) || 'Händler unbekannt';
-      const row = map.get(name) || {name, currency, count: 0, total: 0};
+      const name = text(bottle.merchant) || null;
+      const row = map.get(name) || {...(name === null ? category(CATEGORY.UNKNOWN_MERCHANT) : {name}), currency, count: 0, total: 0};
       row.count++; row.total += bottle.purchasePrice;
       map.set(name, row);
     });
@@ -348,66 +443,66 @@ export function analyzeCollection(collection, filters = {}) {
   const rated = ratings.map(displayedTastingRating);
   const bestRated = rank(ratings.map(b => ({id: b.id, name: b.fullName ?? b.name, rating: displayedTastingRating(b)})).sort((a, b) => b.rating - a.rating));
   const distilleryRatings = distilleries.filter(d => d.ratings.length).map(d => ({
-    id: d.id, name: d.name, count: d.ratings.length, avg: avg(d.ratings),
+    id: d.id, name: d.name, ...(d.labelKey ? {labelKey: d.labelKey} : {}), count: d.ratings.length, avg: avg(d.ratings),
   }))
     .sort((a, b) => b.avg - a.avg || b.count - a.count);
   const notesCount = bottlings.filter(b => ['nose', 'palate', 'finish'].some(key => text(latestTasting(b)?.tastingNotes?.[key]))).length;
   /** @type {Array<[string, (record: *) => boolean]>} */
   const missingField = [
-    ['Alter', b => isNumber(b.ageYears)],
-    ['Alkoholgehalt', b => isNumber(b.abv)],
+    [CATEGORY.AGE, b => isNumber(b.ageYears)],
+    [CATEGORY.ABV, b => isNumber(b.abv)],
     [
-      'Destillationsjahr',
+      CATEGORY.DISTILLATION_YEAR,
       b => distillationYearsOf(b).some(usableYear),
     ],
-    ['Abfülljahr', b => !!yearOf(b.bottlingDate, b.bottlingYear)],
-    ['Herkunft nicht zuordenbar', b => originFor(b).countries.length > 0],
+    [CATEGORY.BOTTLING_YEAR, b => !!yearOf(b.bottlingDate, b.bottlingYear)],
+    [CATEGORY.ORIGIN, b => originFor(b).countries.length > 0],
     [
-      'Whiskyregion (Schottland)',
-      b => !originFor(b).countries.includes('Schottland') || originFor(b).regions.length > 0,
+      CATEGORY.SCOTCH_REGION,
+      b => !originFor(b).countries.includes(COUNTRY.SCOTLAND) || originFor(b).regions.length > 0,
     ],
-    ['Fasstyp', b => !!text(b.caskType)],
-    ['Whiskytyp', b => !!text(b.whiskyType)],
-    ['Destillerie', b => idsOf(b).length > 0],
+    [CATEGORY.CASK_TYPE, b => !!text(b.caskType)],
+    [CATEGORY.WHISKY_TYPE, b => !!text(b.whiskyType)],
+    [CATEGORY.DISTILLERY, b => idsOf(b).length > 0],
   ];
   const missing = missingField.map(([name, has]) => ({
-    name, count: bottlings.filter(b => !has(b)).length,
+    ...category(name), count: bottlings.filter(b => !has(b)).length,
     ids: bottlings.filter(b => !has(b)).map(b => b.id),
   })).sort((a, b) => b.count - a.count);
   /** @type {Array<[string, (record: *) => boolean]>} */
-  const purchaseChecks = [['Kaufpreis', b => amount(b.purchasePrice) != null], ['Kaufdatum', b => !!dateMonth(b.purchaseDate)],];
+  const purchaseChecks = [[CATEGORY.PURCHASE_PRICE, b => amount(b.purchasePrice) != null], [CATEGORY.PURCHASE_DATE, b => !!dateMonth(b.purchaseDate)],];
   const missingPurchase = purchaseChecks.map(([name, has]) => ({
-    name, count: bottles.filter(b => !has(b)).length,
+    ...category(name), count: bottles.filter(b => !has(b)).length,
     ids: bottleEntries.filter(entry => !has(entry.bottle)).map(entry =>
       ({id: entry.bottling.id, bottleId: entry.bottle.id})),
   }));
   missingPurchase.push({
-    name: 'Bewertung',
+    ...category(CATEGORY.RATING),
     count: bottlings.filter(b => !isNumber(displayedTastingRating(b))).length,
     ids: bottlings.filter(b => !isNumber(displayedTastingRating(b))).map(b => b.id),
   });
-  const complete = bottlings.filter(b => b.completionStatus === 'complete').length;
-  const incomplete = bottlings.filter(b => b.completionStatus === 'incomplete').length;
+  const complete = bottlings.filter(b => b.completionStatus === CATEGORY.COMPLETE).length;
+  const incomplete = bottlings.filter(b => b.completionStatus === CATEGORY.INCOMPLETE).length;
   const baseConnected = bottlings.filter(b => !!text(b.whiskybaseUrl) || !!text(b.whiskybaseId)).length;
   const originalVsExternal = grouped(bottlings, b => {
     const bottler = text(b.bottler);
-    if (!bottler) return 'Nicht angegeben';
+    if (!bottler) return CATEGORY.UNSPECIFIED;
     /**
      * Transforms the normalized text with the required substitutions.
      *
      * @param {*} name Environment variable or setting name.
-     * @return {string} Unicode-normalized lowercase German lookup key with collapsed whitespace.
+     * @return {string} Unicode-normalized lowercase lookup key with collapsed whitespace.
      */
-    const normalized = name => text(name).normalize('NFKC').toLocaleLowerCase('de').replace(/\s+/g, ' ');
+    const normalized = name => text(name).normalize('NFKC').toLowerCase().replace(/\s+/g, ' ');
     if ([
       'distillery bottling',
       'original bottling',
       'originalabfüllung',
       'originalabfuellung',
     ].includes(normalized(bottler))
-      || idsOf(b).some(id => normalized(bottler) === normalized(distilleryNames.get(id)))) return 'Originalabfüllung';
-    return 'Andere / nicht eindeutig';
-  });
+      || idsOf(b).some(id => normalized(bottler) === normalized(distilleryNames.get(id)))) return CATEGORY.ORIGINAL;
+    return CATEGORY.OTHER_BOTTLER;
+  }, {classified: true});
   const volumeKnown = knownVolumes.length;
   return {
     scope: {
@@ -424,13 +519,13 @@ export function analyzeCollection(collection, filters = {}) {
       byDistilleryBottlings: rank(sortDistilleries('bottlings')),
       byCountry: grouped(bottleEntries.flatMap(e => {
         const names = originFor(e.bottling).countries;
-        return (names.length ? names : ['Unbekannt']).map(name => ({name}));
+        return (names.length ? names : [COUNTRY.UNKNOWN]).map(name => ({name}));
       }), e => e.name),
       byRegion: grouped(bottleEntries.flatMap(e => {
         const names = originFor(e.bottling).regions;
-        return (names.length ? names : ['Unbekannt']).map(name => ({name}));
+        return (names.length ? names : [null]).map(name => ({name}));
       }), e => e.name),
-      byType: grouped(bottleEntries, e => whiskyTypeName(e.bottling) === 'Nicht angegeben' ? '' : whiskyTypeName(e.bottling)),
+      byType: grouped(bottleEntries, e => Object.hasOwn(whiskyTypeLabels, e.bottling.whiskyType) ? e.bottling.whiskyType : ''),
       byBottler: originalVsExternal,
     },
     profile: {
@@ -457,30 +552,30 @@ export function analyzeCollection(collection, filters = {}) {
       registered: byDate(bottleEntries, e => e.bottle.createdAt),
       bought: byDate(bottleEntries, e => e.bottle.purchaseDate),
       opened: byDate(bottleEntries, e => e.bottle.openedAt),
-      emptied: byDate(bottleEntries.filter(e => e.bottle.status === 'empty'), e => e.bottle.emptiedAt),
+      emptied: byDate(bottleEntries.filter(e => e.bottle.status === BOTTLE_STATUS.EMPTY), e => e.bottle.emptiedAt),
       registeredDaily: byDay(bottleEntries, e => e.bottle.createdAt),
       boughtDaily: byDay(bottleEntries, e => e.bottle.purchaseDate),
       openedDaily: byDay(bottleEntries, e => e.bottle.openedAt),
-      emptiedDaily: byDay(bottleEntries.filter(e => e.bottle.status === 'empty'), e => e.bottle.emptiedAt),
+      emptiedDaily: byDay(bottleEntries.filter(e => e.bottle.status === BOTTLE_STATUS.EMPTY), e => e.bottle.emptiedAt),
     },
     tasting: {
       rating: stats(rated), histogram: grouped(ratings, b =>
         displayedTastingRating(b) === 100 ? '100' :
           `${Math.floor(displayedTastingRating(b) / 10) * 10}–${Math.floor(displayedTastingRating(b) / 10) * 10 + 9}`),
       bestRated, byDistillery: distilleryRatings,
-      notes: [{name: 'Mit Notizen', count: notesCount}, {name: 'Ohne Notizen', count: bottlings.length - notesCount},],
+      notes: [{...category(CATEGORY.WITH_NOTES), count: notesCount}, {...category(CATEGORY.WITHOUT_NOTES), count: bottlings.length - notesCount},],
     },
     quality: {
       completion: [
-        {name: 'Vollständig', count: complete},
-        {name: 'Unvollständig', count: incomplete},
+        {...category(CATEGORY.COMPLETE), count: complete},
+        {...category(CATEGORY.INCOMPLETE), count: incomplete},
         {
-          name: 'Nicht klassifiziert',
+          ...category(CATEGORY.UNCLASSIFIED),
           count: bottlings.length - complete - incomplete,
         },
       ],
-      missing, whiskybase: [{name: 'Verknüpft', count: baseConnected},
-      {name: 'Nicht verknüpft', count: bottlings.length - baseConnected}],
+      missing, whiskybase: [{...category(CATEGORY.LINKED), count: baseConnected},
+      {...category(CATEGORY.NOT_LINKED), count: bottlings.length - baseConnected}],
       missingPurchase,
     },
   };

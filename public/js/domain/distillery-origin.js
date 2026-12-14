@@ -1,6 +1,6 @@
 import {bottlingDistilleryIds} from '../../../shared/collection-selectors.js';
-import {countryLabel} from './countries.js';
-export {bottlingDistilleryIds, countryLabel};
+import {countryId} from './countries.js';
+export {bottlingDistilleryIds, countryId};
 
 /**
  * Geographic origin is a property of the producing distilleries, never of a
@@ -29,7 +29,7 @@ export function bottlingOrigins(bottling, distilleries = []) {
   for (const id of ids) {
     const distillery = lookup.get(id);
     if (!distillery) continue;
-    const country = countryLabel(distillery.country);
+    const country = countryId(distillery.country);
     const region = text(distillery.region);
     if (country) countries.add(country);
     if (region) regions.add(region);
@@ -38,7 +38,7 @@ export function bottlingOrigins(bottling, distilleries = []) {
   // Once a site has a country, stale handwritten bottling origins cannot
   // override it.
   if (!countries.size) {
-    if (text(bottling.country)) countries.add(countryLabel(bottling.country));
+    if (text(bottling.country)) countries.add(countryId(bottling.country));
     if (!regions.size && text(bottling.region)) regions.add(text(bottling.region));
   }
   return {countries: [...countries], regions: [...regions]};

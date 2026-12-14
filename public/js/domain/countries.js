@@ -1,52 +1,54 @@
 /** @fileoverview Canonical analytics country values and their display translation keys. */
 
-// Keep the German category values stable for existing filter URLs and stored data.
+// German and English input aliases keep existing saved views and filter URLs valid.
+export const COUNTRY = Object.freeze({SCOTLAND: 'scotland', UNKNOWN: 'unknown'});
 const definitions = [
-  {label: 'Schottland', key: 'countries.scotland', aliases: ['scotland']},
-  {label: 'Vereinigtes Königreich', key: 'countries.unitedKingdom', aliases: ['united kingdom', 'uk', 'gb']},
-  {label: 'Deutschland', key: 'countries.germany', aliases: ['germany']},
-  {label: 'Irland', key: 'countries.ireland', aliases: ['ireland']},
-  {label: 'Nordirland', key: 'countries.northernIreland', aliases: ['northern ireland']},
-  {label: 'USA', key: 'countries.unitedStates', aliases: ['united states']},
-  {label: 'Mexiko', key: 'countries.mexico', aliases: ['mexico']},
-  {label: 'Schweden', key: 'countries.sweden', aliases: ['sweden']},
-  {label: 'Kanada', key: 'countries.canada', aliases: ['canada']},
-  {label: 'Indien', key: 'countries.india', aliases: ['india']},
-  {label: 'Australien', key: 'countries.australia', aliases: ['australia']},
-  {label: 'Frankreich', key: 'countries.france', aliases: ['france']},
-  {label: 'Belgien', key: 'countries.belgium', aliases: ['belgium']},
-  {label: 'Neuseeland', key: 'countries.newZealand', aliases: ['new zealand']},
-  {label: 'Spanien', key: 'countries.spain', aliases: ['spain']},
-  {label: 'Island', key: 'countries.iceland', aliases: ['iceland']},
-  {label: 'Tschechien', key: 'countries.czechia', aliases: ['czechia']},
-  {label: 'Südkorea', key: 'countries.southKorea', aliases: ['south korea']},
-  {label: 'Polen', key: 'countries.poland', aliases: ['poland']},
-  {label: 'Schweiz', key: 'countries.switzerland', aliases: ['switzerland']},
-  {label: 'Norwegen', key: 'countries.norway', aliases: ['norway']},
-  {label: 'Italien', key: 'countries.italy', aliases: ['italy']},
-  {label: 'Dänemark', key: 'countries.denmark', aliases: ['denmark']},
-  {label: 'Südafrika', key: 'countries.southAfrica', aliases: ['south africa']},
-  {label: 'Brasilien', key: 'countries.brazil', aliases: ['brazil']},
-  {label: 'Niederlande', key: 'countries.netherlands', aliases: ['netherlands']},
-  {label: 'Finnland', key: 'countries.finland', aliases: ['finland']},
-  {label: 'Wales', key: 'countries.wales', aliases: []},
-  {label: 'England', key: 'countries.england', aliases: []},
-  {label: 'Japan', key: 'countries.japan', aliases: []},
-  {label: 'Taiwan', key: 'countries.taiwan', aliases: []},
-  {label: 'China', key: 'countries.china', aliases: []},
+  {id: COUNTRY.SCOTLAND, key: 'countries.scotland', aliases: ['Schottland', 'scotland']},
+  {id: 'united_kingdom', key: 'countries.unitedKingdom', aliases: ['Vereinigtes Königreich', 'united kingdom', 'uk', 'gb']},
+  {id: 'germany', key: 'countries.germany', aliases: ['Deutschland', 'germany']},
+  {id: 'ireland', key: 'countries.ireland', aliases: ['Irland', 'ireland']},
+  {id: 'northern_ireland', key: 'countries.northernIreland', aliases: ['Nordirland', 'northern ireland']},
+  {id: 'united_states', key: 'countries.unitedStates', aliases: ['USA', 'united states']},
+  {id: 'mexico', key: 'countries.mexico', aliases: ['Mexiko', 'mexico']},
+  {id: 'sweden', key: 'countries.sweden', aliases: ['Schweden', 'sweden']},
+  {id: 'canada', key: 'countries.canada', aliases: ['Kanada', 'canada']},
+  {id: 'india', key: 'countries.india', aliases: ['Indien', 'india']},
+  {id: 'australia', key: 'countries.australia', aliases: ['Australien', 'australia']},
+  {id: 'france', key: 'countries.france', aliases: ['Frankreich', 'france']},
+  {id: 'belgium', key: 'countries.belgium', aliases: ['Belgien', 'belgium']},
+  {id: 'new_zealand', key: 'countries.newZealand', aliases: ['Neuseeland', 'new zealand']},
+  {id: 'spain', key: 'countries.spain', aliases: ['Spanien', 'spain']},
+  {id: 'iceland', key: 'countries.iceland', aliases: ['Island', 'iceland']},
+  {id: 'czechia', key: 'countries.czechia', aliases: ['Tschechien', 'czechia']},
+  {id: 'south_korea', key: 'countries.southKorea', aliases: ['Südkorea', 'south korea']},
+  {id: 'poland', key: 'countries.poland', aliases: ['Polen', 'poland']},
+  {id: 'switzerland', key: 'countries.switzerland', aliases: ['Schweiz', 'switzerland']},
+  {id: 'norway', key: 'countries.norway', aliases: ['Norwegen', 'norway']},
+  {id: 'italy', key: 'countries.italy', aliases: ['Italien', 'italy']},
+  {id: 'denmark', key: 'countries.denmark', aliases: ['Dänemark', 'denmark']},
+  {id: 'south_africa', key: 'countries.southAfrica', aliases: ['Südafrika', 'south africa']},
+  {id: 'brazil', key: 'countries.brazil', aliases: ['Brasilien', 'brazil']},
+  {id: 'netherlands', key: 'countries.netherlands', aliases: ['Niederlande', 'netherlands']},
+  {id: 'finland', key: 'countries.finland', aliases: ['Finnland', 'finland']},
+  {id: 'wales', key: 'countries.wales', aliases: ['Wales']},
+  {id: 'england', key: 'countries.england', aliases: ['England']},
+  {id: 'japan', key: 'countries.japan', aliases: ['Japan']},
+  {id: 'taiwan', key: 'countries.taiwan', aliases: ['Taiwan']},
+  {id: 'china', key: 'countries.china', aliases: ['China']},
+  {id: COUNTRY.UNKNOWN, key: 'analytics.category.unknown', aliases: ['Unbekannt']},
 ];
 const countries = new Map(definitions.flatMap(country =>
-  [country.label, ...country.aliases].map(name => [name.toLocaleLowerCase('en'), country])));
+  [country.id, ...country.aliases].map(name => [name.toLocaleLowerCase('en'), country])));
 
 /**
- * Resolves a country alias to the existing, language-independent analytics value.
+ * Resolves a country alias to the language-independent country identifier.
  * Unknown user-provided names remain intact apart from surrounding whitespace.
  * @param {unknown} value Candidate country name.
  * @return {string} Canonical country value or the trimmed unknown name.
  */
-export function countryLabel(value) {
+export function countryId(value) {
   const name = typeof value === 'string' ? value.trim() : '';
-  return countries.get(name.toLocaleLowerCase('en'))?.label ?? name;
+  return countries.get(name.toLocaleLowerCase('en'))?.id ?? name;
 }
 
 /**
@@ -55,5 +57,14 @@ export function countryLabel(value) {
  * @return {string|undefined} Locale key, absent for an unknown country.
  */
 export function countryTranslationKey(value) {
-  return countries.get(countryLabel(value).toLocaleLowerCase('en'))?.key;
+  return countries.get(countryId(value).toLocaleLowerCase('en'))?.key;
+}
+
+/**
+ * Normalizes an analytics country filter, accepting legacy missing-country labels.
+ * @param {unknown} value Candidate country filter.
+ * @return {string} Canonical country filter or all.
+ */
+export function analyticsCountryId(value) {
+  return countryId(value) || 'all';
 }

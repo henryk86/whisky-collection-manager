@@ -1,11 +1,12 @@
 import {bottlingDistilleryIds} from '../../../shared/collection-selectors.js';
-import {BOTTLE_STATUSES} from '../../../shared/bottle-status.js';
+import {BOTTLE_STATUSES, BOTTLE_STATUS_DEFINITIONS, VOLUME_TYPE} from '../../../shared/bottle-status.js';
+import {translationSearchTerms} from '../i18n/index.js';
 import {BOTTLING_PROPERTIES, bottlingPropertyToken} from '../../../shared/bottling-properties.js';
 /**
  * Presentation-only entries: one row per bottling or one row per physical
  * bottle.
  */
-import {bottleStatusLabels, whiskyTypeName} from './labels.js';
+import {whiskyTypeName} from './labels.js';
 import {displayedTastingRating, latestTasting, sortedTastings}
   from '../../../shared/tasting-records.js';
 import {normalizeFlavorCriteria}
@@ -90,8 +91,8 @@ function matchingBottleText(bottle) {
   return [
     bottle.inventoryNumber,
     bottle.bottleNumber,
-    bottle.volumeType === 'sample' ? 'Sample Probeflasche' : 'Standardflasche',
-    bottleStatusLabels[bottle.status],
+    ...translationSearchTerms(bottle.volumeType === VOLUME_TYPE.SAMPLE ? 'forms.bottle.sampleBottle' : 'home.inventory.standardBottles'),
+    ...translationSearchTerms(BOTTLE_STATUS_DEFINITIONS[bottle.status]?.key || 'analytics.category.unknown'),
     bottle.volumeMl,
     bottle.purchaseDate,
     bottle.merchant,

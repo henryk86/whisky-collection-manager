@@ -1,3 +1,4 @@
+import {capacityLabel} from '../domain/warehouse-capacity.js';
 import {actionButton, actionLink} from '../ui/buttons.js';
 import {renderPhotoActions} from '../ui/bottle-photos.js';
 import {storagePath} from '../domain/warehouse-storage-path.js';
@@ -33,10 +34,6 @@ const FRONT_KEYS = Object.freeze({
   open: 'warehouse.front.open', door: 'warehouse.front.woodDoor',
   glass: 'warehouse.front.glassDoor', drawer: 'warehouse.front.drawer',
 });
-const CAMERA_KEYS = Object.freeze({
-  nw: 'warehouse.camera.northwest', ne: 'warehouse.camera.northeast',
-  se: 'warehouse.camera.southeast', sw: 'warehouse.camera.southwest',
-});
 const ROOM_SECTION_KEYS = Object.freeze({
   overview: 'warehouse.navigation.overview',
   rooms: 'warehouse.navigation.roomPlans',
@@ -65,17 +62,6 @@ const typeName = type => TYPES.includes(type) ? t(FURNITURE_TYPE_KEYS[type]) : t
  * @return {string} Localized numeric value with at most two decimal places.
  */
 const num = value => formatNumber(Number(value), {maximumFractionDigits: 2});
-
-/**
- * Formats defined and unlimited shelf capacity for display.
- *
- * @param {*} s Source value to transform.
- * @return {*} Localized furniture capacity summary.
- */
-const capacityLabel = s => s.shelves === 0 ?
-  t('warehouse.capacity.noShelves') : s.unlimited === 0 ?
-    t('warehouse.capacity.defined', {count: s.defined}) : s.defined === 0 ?
-      t('warehouse.capacity.onlyUnlimited', {count: s.unlimited}) : t('warehouse.capacity.partialUnlimited', {count: s.unlimited, places: s.defined});
 
 /**
  * Counts physical bottles assigned to the specified shelf.
@@ -446,7 +432,7 @@ function shelfPanel(w, room, furniture, {managementOnly = false} = {}) {
 
 
 export {
-  bottleSymbol, FRONT_KEYS, CAMERA_KEYS, ROOM_SECTION_KEYS, typeChoices,
+  bottleSymbol, FRONT_KEYS, ROOM_SECTION_KEYS, typeChoices,
   typeName, num, capacityLabel, count, field, choices, footer,
   bottleLabel, bottleListFacts, bottleRow, bottlePreview,
   bottleActionButtons, roomOptions, findFurniture, roomDiagram, shelfPanel

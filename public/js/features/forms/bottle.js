@@ -34,7 +34,7 @@ export function createBottleForm({state, selectors}) {
     }
     const facts = [
       [t('analytics.filters.distillery'), distilleryNames(owner)],
-      [t('forms.bottling.whiskyCategory'), whiskyTypeName(owner)],
+      [t('forms.bottling.whiskyCategory'), whiskyTypeName(owner, '')],
       [t('forms.bottling.bottler'), owner.bottler],
       [
         t('forms.bottling.ageYears'),
@@ -45,7 +45,7 @@ export function createBottleForm({state, selectors}) {
         t('forms.bottling.nominalVolume'),
         owner.volumeMl == null ? '' : `${owner.volumeMl} ml`,
       ],
-    ].filter(([, value]) => value && value !== 'Nicht angegeben');
+    ].filter(([, value]) => value);
     const context = renderTemplate('bottlingContext', {
       name: owner.fullName ?? owner.name,
       facts: composeMarkup(facts.map(([label, value]) => renderTemplate(

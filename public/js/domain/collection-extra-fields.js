@@ -2,6 +2,8 @@ import {distillationYearsOf} from '../../../shared/bottling-properties.js';
 import {classifyCask} from './cask-classification.js';
 import {bottlingOrigins, bottlingDistilleryIds} from './distillery-origin.js';
 import {whiskyTypeLabels} from './labels.js';
+import {countryId, countryTranslationKey} from './countries.js';
+import {t} from '../i18n/index.js';
 import {storagePath} from './warehouse-storage-path.js';
 import {propertyValueLabel} from './bottling-properties.js';
 import {OVERVIEW_FILTERS} from '../../../shared/collection-overview-filters.js';
@@ -77,6 +79,10 @@ export function overviewValueLabel(key, value, collection, warehouse = null) {
   if (key === 'distilleries') return collection.distilleries?.find(item => item.id === value)?.name || value;
   if (key === 'storage') return storagePath(warehouse || {}, value)?.label || value;
   if (key === 'whiskyType') return whiskyTypeLabels[value] || value;
+  if (key === 'country') {
+    const translationKey = countryTranslationKey(value);
+    return translationKey ? t(translationKey) : value;
+  }
   if (key === 'volumeMl') return `${value} ml`;
   if (key === 'coreRange') return propertyValueLabel(key, value === 'true' ? true : value === 'false' ? false : null);
   return value;
@@ -104,7 +110,7 @@ export function matchesOverviewFields(filters, physical, bottling, bottle, colle
         return (!min || actual >= (definition.kind !== 'date' ? Number(min) : min)) && (!max || actual <= (definition.kind !== 'date' ? Number(max) : max));
       });
     }
-    return selected.some(value => values.includes(value));
+    return selected.some(value => values.includes(key === 'country' ? countryId(value) : value));
   });
 }
 

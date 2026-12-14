@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bottlingOrigins, countryLabel} from '../../public/js/domain/distillery-origin.js';
+import {bottlingOrigins, countryId} from '../../public/js/domain/distillery-origin.js';
 import {analyzeCollection, analyticsFilterOptions, filterAnalyticsCollection} from '../../public/js/domain/analytics.js';
 import {bottlingDetails} from '../../public/js/domain/bottling-details.js';
 
@@ -31,11 +31,11 @@ test(
   'country is sourced from destilleries, not inconsistent bottling fields',
   () => {
     const b = entry('single', ['ard'], 'Distillery Bottling', 'USA');
-    assert.deepEqual(bottlingOrigins(b, sites), {countries: ['Schottland'], regions: ['Islay']});
-    assert.equal(countryLabel('UK'), 'Vereinigtes Königreich'); // UK cannot mean Scotland by itself
+    assert.deepEqual(bottlingOrigins(b, sites), {countries: ['scotland'], regions: ['Islay']});
+    assert.equal(countryId('UK'), 'united_kingdom'); // UK cannot mean Scotland by itself
     const detail = Object.fromEntries(bottlingDetails(b, () => 'Ardbeg', sites).map(([k, v]) => [k, v]));
-    assert.equal(detail.Land, 'Schottland');
-    assert.equal(detail.Region, 'Islay');
+    assert.equal(detail['detail.facts.labelCountry'], 'Schottland');
+    assert.equal(detail['detail.facts.labelRegion'], 'Islay');
   }
 );
 
@@ -45,13 +45,13 @@ test(
     const b = entry('blend', ['ard', 'lag', 'other'], 'Independent Bottler', 'France');
     assert.deepEqual(
       bottlingOrigins(b, sites),
-      {countries: ['Schottland', 'Deutschland'], regions: ['Islay', 'Bayern']}
+      {countries: ['scotland', 'germany'], regions: ['Islay', 'Bayern']}
     );
     const c = {distilleries: sites, bottlings: [b]};
     const analysis = analyzeCollection(c);
     assert.equal(analysis.provenance.byCountry.reduce((sum, row) => sum + row.count, 0), 2);
     assert.equal(analysis.provenance.byRegion.reduce((sum, row) => sum + row.count, 0), 2);
-    assert.deepEqual(analyticsFilterOptions(c).countries, ['Deutschland', 'Schottland']);
+    assert.deepEqual(analyticsFilterOptions(c).countries, ['germany', 'scotland']);
     assert.equal(filterAnalyticsCollection(c, {country: 'Schottland'}).bottles.length, 1);
     assert.equal(filterAnalyticsCollection(c, {country: 'Deutschland'}).bottles.length, 1);
     assert.equal(filterAnalyticsCollection(c, {country: 'USA'}).bottles.length, 0);
@@ -70,9 +70,9 @@ test(
       ],
     };
     const result = analyzeCollection(c).provenance.byBottler;
-    assert.equal(result.find(row => row.name === 'Originalabfüllung').count, 2);
-    assert.equal(result.find(row => row.name === 'Andere / nicht eindeutig').count, 1);
-    assert.equal(result.find(row => row.name === 'Nicht angegeben').count, 1);
+    assert.equal(result.find(row => row.name === 'original').count, 2);
+    assert.equal(result.find(row => row.name === 'other_bottler').count, 1);
+    assert.equal(result.find(row => row.name === 'unspecified').count, 1);
   }
 );
 
@@ -83,17 +83,33 @@ test('country aliases share one canonical value and translation key in both lang
   const de = JSON.parse(readFileSync(new URL('../../public/locales/de.json', import.meta.url), 'utf8'));
   const en = JSON.parse(readFileSync(new URL('../../public/locales/en.json', import.meta.url), 'utf8'));
   for (const [key, german] of Object.entries(de).filter(([key]) => key.startsWith('countries.'))) {
-    assert.equal(countryLabel(german), german);
-    assert.equal(countryLabel(en[key]), german);
+    const id = key.slice('countries.'.length).replace(/[A-Z]/g, letter => '_' + letter.toLowerCase());
+    assert.equal(countryId(german), id);
+    assert.equal(countryId(en[key]), id);
+    assert.equal(countryId(id), id);
     assert.equal(countryTranslationKey(german.toLocaleLowerCase('de')), key);
     assert.equal(countryTranslationKey(en[key]), key);
   }
-  assert.equal(countryLabel('  gB  '), 'Vereinigtes Königreich');
-  assert.equal(countryLabel('  constructor  '), 'constructor');
+  assert.equal(countryId('  gB  '), 'united_kingdom');
+  assert.equal(countryId('  constructor  '), 'constructor');
   assert.equal(countryTranslationKey('constructor'), undefined);
-  assert.equal(countryLabel(null), '');
+  assert.equal(countryId(null), '');
   const collection = {distilleries: sites, bottlings: [entry('x', ['ard'], '')]};
   assert.equal(filterAnalyticsCollection(collection, {country: 'scotland'}).bottles.length, 1);
-  assert.equal(parseRoute('?view=analysis&country=scotland').filters.country, 'Schottland');
-  assert.equal(parseRoute('?view=analysis&country=Kanada').filters.country, 'Kanada');
+  assert.equal(parseRoute('?view=analysis&country=scotland').filters.country, 'scotland');
+  assert.equal(parseRoute('?view=analysis&country=Kanada').filters.country, 'canada');
+});
+
+
+test('legacy country URLs and unknown country filters match canonical IDs without changing data', async () => {
+  const {parseRoute, routeUrl} = await import('../../public/js/navigation/routes.js');
+  const c = {distilleries: sites, bottlings: [entry('x', ['ard'], ''), entry('y', [], '')]};
+  for (const country of ['Schottland', 'Scotland', 'scotland']) {
+    assert.equal(filterAnalyticsCollection(c, {country}).bottles.length, 1);
+    assert.equal(parseRoute(routeUrl('analytics', 'origins', {country}).split('?')[1]).filters.country, 'scotland');
+  }
+  for (const country of ['Unbekannt', 'Unknown', 'unknown']) {
+    assert.equal(filterAnalyticsCollection(c, {country}).bottles[0].id, 'y-b');
+    assert.equal(parseRoute('?view=analysis&country=' + country).filters.country, 'unknown');
+  }
 });

@@ -1,3 +1,4 @@
+import {t, formatNumber} from '../i18n/index.js';
 import {distillationYearsOf, hasBottlingDetail} from '../../../shared/bottling-properties.js';
 
 /**
@@ -10,20 +11,18 @@ import {distillationYearsOf, hasBottlingDetail} from '../../../shared/bottling-p
 export function mapBottlingFacts(bottling) {
   const facts = [];
   if (hasBottlingDetail(bottling.ageYears)) {
-    const age = Number(bottling.ageYears);
-    facts.push(`${bottling.ageYears} ${age === 1 ? 'Jahr' : 'Jahre'}`);
+    facts.push(t('map.bottling.age', {count: Number(bottling.ageYears)}));
   }
   if (hasBottlingDetail(bottling.abv)) {
-    const abv = String(bottling.abv).replace('.', ',');
+    const abv = formatNumber(Number(bottling.abv), {maximumFractionDigits: 3});
     facts.push(`${abv} % Vol.`);
   }
-  if (distillationYearsOf(bottling).length) {
-    facts.push(`Dest. ${distillationYearsOf(bottling).join(', ')}`);
-  }
+  const years = distillationYearsOf(bottling);
+  if (years.length) facts.push(t('map.bottling.distillationYear', {years: years.join(', ')}));
   if (hasBottlingDetail(bottling.bottlingYear)) {
-    facts.push(`Abgef. ${bottling.bottlingYear}`);
+    facts.push(t('map.bottling.bottlingYear', {year: bottling.bottlingYear}));
   } else if (hasBottlingDetail(bottling.releaseYear)) {
-    facts.push(`Ersch. ${bottling.releaseYear}`);
+    facts.push(t('map.bottling.releaseYear', {year: bottling.releaseYear}));
   }
   return facts.join(' · ');
 }
