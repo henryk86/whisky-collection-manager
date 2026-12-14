@@ -209,8 +209,32 @@ Der für netcup verwendete Container
 dns-netcup`. Für einen 64-Bit-Raspberry-Pi muss das bezogene Image einen
 `linux/arm64`-Build bereitstellen. Bei `issue` und `renew` prüft Docker mit
 `--pull always` für jeden DNS-Provider, ob ein aktuelleres Image verfügbar ist.
-Der Tag `latest` ist veränderlich; auch bei einer automatischen Erneuerung
-kann daher eine neue Certbot- oder Plugin-Version zum Einsatz kommen.
+Der Tag `latest` ist veränderlich und bezeichnet bei coldfix einen Build des
+`master`-Zweigs, kein versioniertes Release. Die aktuelle Version wird bewusst
+bevorzugt, damit aktuelle Certbot- und DNS-Plugin-Funktionen verfügbar bleiben. Bei aktivem
+systemd-Timer wird auch ohne ein manuelles `docker pull` täglich nach einem
+aktuelleren Image gesucht. Ein unverändertes Image wird wiederverwendet.
+
+**Vertrauensgrenze und Lieferkettenrisiko:** `coldfix/certbot-dns-netcup` ist
+kein offizielles Certbot-Image, sondern ein Drittanbieter-Image. Jede neu
+bezogene Version wird ohne vorherige Prüfung durch WCM gestartet. Der Container
+kann die DNS-Zugangsdaten lesen (ein Read-only-Mount verhindert nicht deren
+Auslesen) und hat Schreibzugriff auf die Certbot-Konfiguration einschließlich
+der privaten Zertifikats- und ACME-Kontoschlüssel. Eine kompromittierte Version
+könnte Zugangsdaten oder Schlüssel entwenden, DNS-Einträge im Rahmen der
+API-Berechtigungen manipulieren oder die Erneuerung stören. Die Prüfung des
+Zertifikatspaars vor der Veröffentlichung schützt nicht vor diesem Risiko.
+Dasselbe grundsätzliche Update-Risiko besteht bei den übrigen veränderlichen
+Certbot-Image-Tags.
+
+Die automatische Aktualisierung setzt daher bewusstes Vertrauen in die
+Image-Herausgeber und deren Lieferkette voraus. DNS-Zugangsdaten nach
+Möglichkeit auf die benötigte Zone und die erforderlichen Rechte begrenzen.
+Wer Aktualisierungen vor ihrer Ausführung prüfen möchte, muss den Timer
+anhalten und eine geprüfte Image-Referenz (vorzugsweise Digest) im Skript
+festlegen. Ein festgelegter Digest erfordert anschließend bewusste Updates;
+die aktuelle Standardkonfiguration verwendet ihn nicht.
+
 Das Skript ruft Certbot als kurzlebigen Container auf; es installiert keine
 zusätzlichen Python-Pakete im laufenden WhiskyCollectionManager.
 

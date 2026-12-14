@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import {validDistillationDate} from '../../shared/bottling-properties.js';
+import {exportDateFormatter} from '../../shared/export-date.js';
 
 const LOCALES = new URL('../../public/locales/', import.meta.url);
 const registry = JSON.parse(fs.readFileSync(new URL('index.json', LOCALES), 'utf8'));
@@ -19,7 +20,7 @@ export function exportLocalization(requested = 'de') {
     try {messages = JSON.parse(fs.readFileSync(new URL(`${language}.json`, LOCALES), 'utf8'));}
     catch {language = 'en'; messages = english;}
   }
-  const dates = new Intl.DateTimeFormat(language, {day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC'});
+  const dates = exportDateFormatter(language);
   const decimal = new Intl.NumberFormat(language).formatToParts(1.1).find(part => part.type === 'decimal').value;
   return {
     language,

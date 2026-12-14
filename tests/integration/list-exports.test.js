@@ -75,7 +75,7 @@ test('CSV and Excel share physical inventory rows; old JSON transfer routes are 
     assert.match(englishRows[0], /"Inventory number";"Status";"Distilleries"/);
     assert.match(englishRows[1], /"000123";"Closed"/);
     assert.match(englishRows[1], /"42\.5";"EUR"/);
-    assert.match(englishRows[1], /"2011, 02\/29\/2012, 06\/08\/2012"/);
+    assert.match(englishRows[1], /"2011, 29 Feb 2012, 08 Jun 2012"/);
     assert.match(englishRows[1], /"Standard bottle"/);
     assert.match(englishRows[1], /"Yes"$/);
     assert.match(englishRows[3], /"000125";"Empty"/);
@@ -86,6 +86,7 @@ test('CSV and Excel share physical inventory rows; old JSON transfer routes are 
     const englishSheet = englishParts.get('xl/worksheets/sheet1.xml');
     assert.match(englishSheet, />Inventory number<\/t>/);
     assert.match(englishSheet, />Closed<\/t>/);
+    assert.match(englishSheet, /2011, 29 Feb 2012, 08 Jun 2012/);
     assert.match(englishSheet, /<c r="R2"><v>42\.5<\/v><\/c>/);
     assert.match(englishSheet, /<c r="AK2" t="b"><v>1<\/v><\/c>/);
     assert.match(englishSheet, /Whisky &amp; 山崎/);

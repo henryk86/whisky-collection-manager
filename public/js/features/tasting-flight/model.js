@@ -1,4 +1,5 @@
 import {distillationYearsOf} from '../../../../shared/bottling-properties.js';
+import {exportDateFormatter} from '../../../../shared/export-date.js';
 import {flightEntries, PLAN_LIMIT} from '../../../../shared/tasting-flights.js';
 import {currentLanguage, t} from '../../i18n/index.js';
 import {bottlingDistilleryIds} from '../../domain/distillery-origin.js';
@@ -95,7 +96,7 @@ export function flightSheetModel(collection, flight) {
   const language = currentLanguage();
   return {
     title: flight.name,
-    date: new Intl.DateTimeFormat(language, {day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC'}).format(new Date(`${flight.date}T00:00:00Z`)),
+    date: exportDateFormatter(language).format(new Date(`${flight.date}T00:00:00Z`)),
     samples: subjects.map(subject => flightSheetSample(subject, t, language, collection.distilleries || [])),
     count: t('tastingFlights.sheetCount', {count: subjects.length}),
     brand: t('ui.branding.whiskyCollectionManager'),

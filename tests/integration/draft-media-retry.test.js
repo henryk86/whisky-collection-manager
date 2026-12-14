@@ -65,3 +65,50 @@ test('deferred bottle and attachment creation replays a committed response witho
     assert.equal(persisted.files.length, 1);
   } finally {await ctx.stop();}
 });
+
+
+test('creation identities are scoped by type and attachment owner', async () => {
+  const ctx = await startTestServer();
+  try {
+    const post = (url, body) => requestJson(ctx.base, url, 'POST', body);
+    const id = randomUUID();
+    const created = await post('/api/bottlings', {creationId: id, name: 'Scoped release', firstBottle: {creationId: id, inventoryNumber: 'SCOPE-1'}});
+    assert.equal(created.status, 201, JSON.stringify(created.data));
+    assert.equal(created.data.bottling.id, id);
+    assert.equal(created.data.bottle.id, id);
+    const second = await post('/api/bottles', {bottlingId: id, creationId: randomUUID(), inventoryNumber: 'SCOPE-2'});
+    assert.equal(second.status, 201, JSON.stringify(second.data));
+    const owners = [id, second.data.id].map(bottleId => `/api/bottles/${bottleId}`);
+    const mediaId = randomUUID();
+    const photos = [];
+    const files = [];
+    for (const owner of owners) {
+      const photo = await post(`${owner}/photos`, {creationId: mediaId, image});
+      const file = await post(`${owner}/files`, {creationId: mediaId, filename: 'receipt.txt', data: documentData});
+      assert.equal(photo.status, 201, JSON.stringify(photo.data));
+      assert.equal(file.status, 201, JSON.stringify(file.data));
+      assert.equal(photo.data.id, mediaId);
+      assert.equal(file.data.id, mediaId);
+      photos.push(photo.data);
+      files.push(file.data);
+    }
+    assert.notEqual(photos[0].path, photos[1].path);
+    assert.notEqual(files[0].path, files[1].path);
+    for (const [index, owner] of owners.entries()) {
+      assert.deepEqual((await post(`${owner}/photos`, {creationId: mediaId, image})).data, photos[index]);
+      assert.equal((await fetch(`${ctx.base}/${photos[index].path}`)).status, 200);
+      assert.equal(await (await fetch(`${ctx.base}${owner}/files/${mediaId}`)).text(), 'receipt');
+    }
+    const collection = (await requestJson(ctx.base, '/api/collection')).data;
+    const bottles = collection.bottlings.find(b => b.id === id).bottles;
+    assert.deepEqual(bottles.map(b => b.photos.map(photo => photo.path)), photos.map(photo => [photo.path]));
+    assert.deepEqual(bottles.map(b => b.files.map(file => file.path)), files.map(file => [file.path]));
+    assert.equal((await requestJson(ctx.base, `${owners[0]}/photos/${mediaId}`, 'DELETE')).status, 200);
+    assert.equal((await requestJson(ctx.base, `${owners[0]}/files/${mediaId}`, 'DELETE')).status, 200);
+    const remaining = (await requestJson(ctx.base, '/api/collection')).data.bottlings.find(b => b.id === id).bottles;
+    assert.deepEqual(remaining.map(b => b.photos.map(photo => photo.path)), [[], [photos[1].path]]);
+    assert.deepEqual(remaining.map(b => b.files.map(file => file.path)), [[], [files[1].path]]);
+    assert.equal((await fetch(`${ctx.base}/${photos[1].path}`)).status, 200);
+    assert.equal(await (await fetch(`${ctx.base}${owners[1]}/files/${mediaId}`)).text(), 'receipt');
+  } finally {await ctx.stop();}
+});
