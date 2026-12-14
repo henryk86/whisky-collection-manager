@@ -101,7 +101,7 @@ test(
       assert.equal(response.headers.get('x-frame-options'), 'DENY');
       assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
       assert.equal(response.headers.get('permissions-policy'), 'camera=(self), microphone=(), geolocation=()');
-      assert.equal(response.headers.get('cross-origin-opener-policy'), 'same-origin');
+      assert.equal(response.headers.get('cross-origin-opener-policy'), null, 'optional COOP is deferred pending native cache compatibility');
       assert.equal(response.headers.get('strict-transport-security'), null, 'direct LAN access must not impose host-wide HSTS');
       const csp = response.headers.get('content-security-policy');
       assert.match(csp, /frame-ancestors 'none'/);
