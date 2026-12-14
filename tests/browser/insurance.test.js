@@ -226,8 +226,12 @@ test('browser: settings exports reuse insurance sample scope and report download
       const pdf = fs.readFileSync(await download.path()).toString('latin1');
       assert.ok(pdf.includes(Buffer.from('Inventarnummer 000333').toString('hex')));
       assert.equal(await page.locator('dialog.operation-statuses').count(), 0);
-      for (const format of ['csv', 'xlsx']) {
-        const [list] = await Promise.all([page.waitForEvent('download'), panel.locator(`[href="/api/export/${format}"]`).click()]);
+    }
+    for (const format of ['csv', 'xlsx']) {
+      const link = panel.locator(`a[href="/api/export/${format}?lang=de"][download]`);
+      await link.waitFor({state: 'visible'});
+      if (!domOnly) {
+        const [list] = await Promise.all([page.waitForEvent('download'), link.click()]);
         assert.ok(list.suggestedFilename().endsWith(`.${format}`));
       }
     }
