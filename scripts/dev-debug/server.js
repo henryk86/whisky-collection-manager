@@ -22,15 +22,15 @@ const hosts = new Set(['localhost', '127.0.0.1', '[::1]']);
  */
 export function allowsDevelopmentRequest(request, url) {
   if (!loopback.has(request.socket.remoteAddress) || !hosts.has(url.hostname)) return false;
+  const scheme = Reflect.get(request.socket, 'encrypted') ? 'https:' : 'http:';
   let host;
-  try {host = new URL(`http://${request.headers.host}`);} catch {return false;}
-  if (!hosts.has(host.hostname) || host.host !== url.host) return false;
+  try {host = new URL(`${scheme}//${request.headers.host}`);} catch {return false;}
+  if (!hosts.has(host.hostname) || host.origin !== url.origin) return false;
   if (Object.keys(request.headers).some(name => /^(?:forwarded|x-forwarded(?:-|$)|x-real-ip|via$)/i.test(name))) return false;
   const site = request.headers['sec-fetch-site'];
   if (site && site !== 'same-origin' && site !== 'none') return false;
   const origin = request.headers.origin;
-  const scheme = Reflect.get(request.socket, 'encrypted') ? 'https:' : 'http:';
-  return !origin || origin === new URL(`${scheme}//${url.host}`).origin;
+  return !origin || origin === url.origin;
 }
 
 /**

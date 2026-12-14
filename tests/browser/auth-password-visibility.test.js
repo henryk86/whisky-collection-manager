@@ -19,6 +19,7 @@ test('browser: password reset visibility only changes the password in the open d
     await open();
     await openSettingsFromMenu(page);
     await openSettingsSection(page, 'users');
+    assert.match(await page.locator('.auth-settings').first().innerText(), /jedes erreichbare Gerät die Sammlung lesen und ändern/);
     const createForm = page.locator('#auth-create-form');
     const createPassword = createForm.locator('[name="password"]');
     const createToggle = createForm.locator('[data-act="auth-toggle-password"]');

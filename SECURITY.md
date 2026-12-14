@@ -15,7 +15,8 @@ Recommended baseline:
 
 - enable HTTPS,
 - restrict access by firewall or VPN,
-- enable login protection in shared networks,
+- enable login protection in shared networks (by default it is off; any device that can reach WCM can then read and modify the collection),
+- configure `EXTENSION_IDS` when the trusted Chrome/Edge extension IDs for direct image staging are known,
 - keep backups encrypted,
 - install updates promptly.
 

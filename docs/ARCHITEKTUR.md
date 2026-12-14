@@ -150,7 +150,7 @@ Slot-Bindungen und Übersetzungsschlüssel.
 
 ## Sicherheit und Betrieb
 
-Sicherheitsgrenzen: [Anmeldung](ANMELDUNG.md), [Docker/Backup](DOCKER_BACKUP.md). `server/domain/login-attempts.js` reserviert Passwortprüfkapazität je Konto/Peer-IP; Dispatcher autorisiert erneut nach JSON-Parsing. Kanonische Pfade begrenzen statische Auslieferung, private Daten bleiben ausgeschlossen; Fotos nur als Rasterdateien mit privatem Cache. Backup-Schlüssel/Daten außerhalb des Checkouts.
+Sicherheitsgrenzen: [Anmeldung](ANMELDUNG.md), [Docker/Backup](DOCKER_BACKUP.md). `server/http/request-security.js` validiert die Host-Angabe und das Anfrageziel gemeinsam, bevor die Origin-Prüfung erfolgt. `server/domain/login-attempts.js` reserviert Passwortprüfkapazität je Konto/Peer-IP und liefert Wartehinweise für HTTP 429; Dispatcher autorisiert erneut nach JSON-Parsing. Kanonische Pfade begrenzen statische Auslieferung, private Daten bleiben ausgeschlossen; Fotos nur als Rasterdateien mit privatem Cache. Backup-Schlüssel/Daten außerhalb des Checkouts.
 
 ## Änderungen sicher einbauen
 

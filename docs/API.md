@@ -10,7 +10,7 @@ Basisadresse: `https://<SERVER-IP>:3543`; Collection `schemaVersion: 12`. Betrie
 ### Anmeldung und Nutzerverwaltung
 
 - `GET /api/auth/session`: öffentlich; Status `{required, user, canManageUsers}` (ohne Passwort-Hashes)
-- `POST /api/auth/login`: JSON `{username, password}`; setzt HttpOnly-/SameSite-Cookie, Secure bei HTTPS; 401 bei ungültigen Zugangsdaten, 429 bei ausgeschöpftem Loginversuchs- oder Nebenläufigkeitslimit
+- `POST /api/auth/login`: JSON `{username, password}`; setzt HttpOnly-/SameSite-Cookie, Secure bei HTTPS; 401 bei ungültigen Zugangsdaten, 429 bei ausgeschöpftem Loginversuchs- oder Nebenläufigkeitslimit mit `Retry-After` (Sekunden) und `errorParams.seconds`
 - `POST /api/auth/logout`: beendet die Sitzung; kein JSON-Body erforderlich
 - `POST /api/auth/password`: angemeldet, JSON `{currentPassword, newPassword}`; erzwingt nach Erstlogin einen Passwortwechsel und rotiert das Sitzungstoken
 - `GET /api/auth/users`: Administrator; gibt nur öffentliche Nutzerinformationen zurück
@@ -20,7 +20,7 @@ Basisadresse: `https://<SERVER-IP>:3543`; Collection `schemaVersion: 12`. Betrie
 - `DELETE /api/auth/users/:id`: Administrator; nur normale Nutzerkonten können gelöscht werden
 - `PATCH /api/auth/config`: Administrator, JSON `{required: true|false}`; schaltet die Loginpflicht um
 
-Bei aktiver Loginpflicht antworten geschützte Endpunkte ohne Sitzung mit 401. Bei erzwungenem Passwortwechsel sind sie bis zur Änderung mit 403 gesperrt. `GET /api/version` bleibt für den Docker-Healthcheck öffentlich; interne Backup-Routen behalten ihre eigene Token-Authentifizierung. Weitere Einzelheiten: [Anmeldung](ANMELDUNG.md).
+Neue Passwörter müssen die lokale Passwortregel erfüllen (mindestens 12 Zeichen, maximal 256 UTF-8-Bytes, keine Steuerzeichen oder offensichtlich schwachen Muster); schwache neue Werte werden mit 400 und `api.errors.weakPassword` abgewiesen. Bestehende Zugangsdaten bleiben verwendbar. Bei aktiver Loginpflicht antworten geschützte Endpunkte ohne Sitzung mit 401. Bei erzwungenem Passwortwechsel sind sie bis zur Änderung mit 403 gesperrt. `GET /api/version` bleibt für den Docker-Healthcheck öffentlich; interne Backup-Routen behalten ihre eigene Token-Authentifizierung. Weitere Einzelheiten: [Anmeldung](ANMELDUNG.md).
 
 ### Geräteübergreifende Schnellerfassung
 

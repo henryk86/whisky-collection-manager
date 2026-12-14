@@ -22,7 +22,7 @@ export function allowedExtensionOrigin(origin, configuredIds = process.env.EXTEN
  * Reject cross-origin mutations even when the request is CORS-simple.
  *
  * @param {!Object} request Incoming request.
- * @param {URL} url Parsed request URL.
+ * @param {URL} url Request URL verified against the actual Host and transport.
  * @param {!Object=} options3 Destructured options for this operation.
  */
 export function requireSameOriginMutation(request, url, {extensionStage =
@@ -44,8 +44,7 @@ export function requireSameOriginMutation(request, url, {extensionStage =
     try {supplied = new URL(origin);} catch {
       throw fail('Ungültiger Origin-Header', 403, "api.errors.invalidOriginHeader");
     }
-    const scheme = request.socket?.encrypted ? 'https:' : 'http:';
-    if (supplied.origin !== `${scheme}//${url.host}`) {
+    if (supplied.origin !== url.origin) {
       throw fail(
         'Schreibzugriff von fremder Webseite nicht erlaubt',
         403,
@@ -94,19 +93,29 @@ function rejectHost(raw, hostname) {
 }
 
 /**
- * Rejects requests sent to disallowed host headers.
+ * Validates the single Host header and resolves the request target against
+ * that authority and the actual transport. An absolute or network-path target
+ * must not replace the authority used by the Origin check.
  *
- * @param {!Object} request Incoming request.
+ * @param {import('node:http').IncomingMessage} request Incoming request.
+ * @return {URL} Request URL with the verified origin, including the port.
+ * @throws {import('../domain/errors.js').HttpError} For an invalid host or request target.
  */
 export function requireAllowedHost(request) {
   const raw = request.headers.host || '';
-  if (!/^(?:\[[a-f0-9:.]+\]|[a-z0-9.-]+)(?::\d{1,5})?$/i.test(raw)) {
-    rejectHost(raw);
-  }
-  let hostname;
+  if (!/^(?:\[[a-f0-9:.]+\]|[a-z0-9.-]+)(?::\d{1,5})?$/i.test(raw) ||
+    (request.headersDistinct?.host && request.headersDistinct.host.length !== 1)) rejectHost(raw);
+  const scheme = 'encrypted' in request.socket && request.socket.encrypted ? 'https:' : 'http:';
+  let base;
   try {
-    hostname = new URL(`http://${raw}`).hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  }
-  catch {rejectHost(raw);}
+    base = new URL(`${scheme}//${raw}`);
+  } catch {rejectHost(raw);}
+  const hostname = base.hostname.toLowerCase().replace(/^\[|\]$/g, '');
   if (!ALLOWED_HOSTS.has(hostname)) rejectHost(raw, hostname);
+  let url;
+  try {
+    url = new URL(request.url, base);
+  } catch {throw fail('Invalid request target', 400, 'api.errors.invalidPath');}
+  if (url.protocol !== base.protocol || url.origin !== base.origin || url.username || url.password) rejectHost(raw, url.hostname);
+  return url;
 }

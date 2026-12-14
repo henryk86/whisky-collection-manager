@@ -71,13 +71,13 @@ Nach `.env`-Änderung `docker compose up -d --force-recreate app`; bei neuen SAN
 
 **Reverse Proxy:** HTTPS auch zum Backend, unveränderter Browser-`Host`, erlaubter Name und vertrauenswürdiges Backend-Zertifikat. TLS-Terminierung mit HTTP-Backend verursacht 403 bei Browser-Schreibzugriffen (Origin/Protokoll); `X-Forwarded-Proto` wird nicht vertraut. TLS-Prüfung nicht deaktivieren. Loginlimit gilt pro direkter Proxy-IP.
 
-Schreibzugriffe von fremden Webseiten werden per Origin/Fetch Metadata verweigert.
+Schreibzugriffe von fremden Webseiten werden per Origin/Fetch Metadata verweigert. Host-Allowlist und Origin-Prüfung verwenden dieselbe geprüfte Host-Angabe einschließlich Port und tatsächlichem Protokoll; ein abweichendes absolutes Anfrageziel wird mit 421 abgewiesen.
 JSON-Endpunkte erfordern `Content-Type: application/json` und liefern sonst 415.
-Die Browser-Erweiterung kann fuer das lokale Foto-Staging ueber
-`EXTENSION_IDS=<32-stellige-id>[,<weitere-id>]` eingeschraenkt werden.
-Ohne gesetzte Variable bleibt die bisherige Chrome/Edge-Extension-Kompatibilitaet erhalten.
+Sobald die vertrauenswürdigen Chrome-/Edge-Erweiterungs-IDs bekannt sind, wird empfohlen, das lokale Foto-Staging über
+`EXTENSION_IDS=<32-stellige-id>[,<weitere-id>]` auf diese IDs einzuschränken.
+Ohne gesetzte Variable bleibt die bisherige Kompatibilität mit syntaktisch gültigen Erweiterungs-IDs erhalten. Diese CORS-Ausnahme betrifft ausschließlich das Staging, ohne Credentials; sie hebt keine Autorisierung der Sammlung auf. Für den gleichursprünglichen Upload über den WCM-Tab ist die Einstellung nicht erforderlich.
 
-HTML-Antworten besitzen CSP/Frame-Schutz. Der Referrer enthaelt bei Kachelabrufen
+HTML-Antworten besitzen CSP/Frame-Schutz, `Permissions-Policy` (Kamera nur für die eigene Herkunft, Mikrofon und Geolokalisierung deaktiviert) sowie `Cross-Origin-Opener-Policy: same-origin` (fremde Fenster erhalten keine Opener-Verbindung). `style-src 'unsafe-inline'` bleibt für dynamische Darstellungen erforderlich; `Cross-Origin-Embedder-Policy` wird wegen externer Kartenkacheln nicht erzwungen. HSTS bleibt für den selbstsignierten Direktzugang aus und kann beim Let's-Encrypt-Proxy bewusst aktiviert werden (siehe [Let's Encrypt](LETS_ENCRYPT.md)). Der Referrer enthaelt bei Kachelabrufen
 von `tile.openstreetmap.org` nur die Herkunft (OSM verlangt einen gueltigen Referer).
 **Nach der Aktualisierung** die Landkarte, den Scanner und den 3D-Raumplan im
 Browser pruefen. Der Docker-Healthcheck ruft `/api/version` auf und laedt

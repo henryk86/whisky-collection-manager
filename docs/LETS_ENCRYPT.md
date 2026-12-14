@@ -129,6 +129,8 @@ werden sie nicht durch das NGINX-Laufzeit-tmpfs unter `/var/run` verdeckt
 `LE_PROXY_UID`/`LE_PROXY_GID`; andernfalls schlaegt NGINX beim Anlegen von
 `/var/cache/nginx/client_temp` mit `Permission denied` fehl.
 
+**HSTS (optional):** HSTS wird standardmäßig nicht gesendet, damit der lokale, selbstsignierte Direktzugang unverändert funktioniert. HSTS gilt für einen Hostnamen über alle Ports, nicht nur für den Reverse Proxy. Wer den Let's-Encrypt-Domainnamen ausschließlich mit vertrauenswürdigem HTTPS verwendet, kann die vorbereitete `add_header Strict-Transport-Security "max-age=86400" always;`-Zeile in `deploy/nginx-letsencrypt.conf` aktivieren und den Proxy neu erstellen. Nicht aktivieren, wenn derselbe Name auch mit einem nicht vertrauenswürdigen lokalen Zertifikat verwendet wird. Kein `includeSubDomains` oder `preload`. Die automatische Certbot-Erneuerung bleibt unverändert.
+
 **Uploads:** NGINX leitet Anfrageinhalte ohne vorgelagerte vollständige
 Pufferung an die Anwendung weiter (`proxy_request_buffering off`, HTTP/1.1
 zum Upstream). Das gemeinsame Speichern von Freistellung und Bildkorrektur

@@ -156,6 +156,8 @@ function htmlSecurityHeaders(html) {
     ].join('; '),
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(self), microphone=(), geolocation=()',
+    'Cross-Origin-Opener-Policy': 'same-origin',
   };
 }
 
