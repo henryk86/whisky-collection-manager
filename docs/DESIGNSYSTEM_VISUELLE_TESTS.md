@@ -52,6 +52,9 @@ Zustand und den Umschalt-Button aktualisiert. Unmittelbar vor und nach jeder
 Aufnahme werden Theme, CSS-Farbschema und (falls vorhanden) der Zustand des
 Theme-Buttons geprüft. Abweichungen sind Aufnahmefehler. Eine direkte
 Überschreibung der Theme-Attribute für Screenshots findet nicht statt.
+Mehrstufige Aktionen können mit `waitFor` auf eine tatsächlich sichtbare
+Zwischenansicht warten. Beim Wechsel zum 2D-Raumplan wird der gerenderte
+SVG-Plan abgewartet, bevor weitere Möbel- oder Raumaktionen ausgeführt werden.
 Der neue Block mit 60 Szenarien und 174 Aufnahmen wird in einem eigenen isolierten
 Server und Datenverzeichnis nach den bisherigen anonymen und authentifizierten
 Szenarien erfasst. Er enthält mehrere reale Flaschen-/Foto-Datensätze, drei

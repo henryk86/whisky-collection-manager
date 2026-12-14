@@ -448,7 +448,7 @@ function fixtureRoute(route, fixture) {
  * Renders a real route and opens its controls in order.
  * @param {string} route Application route.
  * @param {string} selector Required visible state.
- * @param {!Array<*>=} actions CSS click selectors or explicit fixture input steps.
+ * @param {!Array<*>=} actions CSS click selectors or explicit fixture input and readiness steps.
  * @param {!Object=} scenario Scenario and controlled fixture state.
  * @param {!Object=} fixture Current collection and extended fixture data.
  * @return {Promise<void>} Completion of rendering and interaction setup.
@@ -513,6 +513,10 @@ async function render(route, selector, actions = [], scenario = {}, fixture = {}
     await until(visibleElement(route.includes('quick-capture') ? (visual.pairing.snapshot.role === 'producer' ? '.quick-capture-producer' : '.quick-capture-page details summary') : '.capture-header-button'), 'restored capture credential');
   }
   for (const action of actions) {
+    if (action?.waitFor) {
+      await until(visibleElement(action.waitFor), action.waitFor);
+      continue;
+    }
     if (action?.remoteEdit) {
       const result = await requestJson(server.base, `/api/bottlings/${fixture.multiId}`, 'PATCH', {name: 'Serverseitig geänderter Name'});
       if (result.status !== 200) throw new Error('Unable to create the edit conflict');
