@@ -13,6 +13,13 @@ import {quiesceRoutePage} from './route-lifecycle.js';
 export const domOnly = process.env.WHISKY_BROWSER_DOM_ONLY === 'true';
 export const browserEngine = process.env.WHISKY_BROWSER_ENGINE || 'chromium';
 let browser;
+let softwareWebGL = false;
+
+// Only suites that require actual WebGL rendering opt into the headless
+// Chromium software backend. Other browser tests keep their normal launch.
+export function enableSoftwareWebGL() {
+  softwareWebGL = true;
+}
 let failedSessionCapture = 0;
 before(async () => {
   assert.ok(['chromium', 'firefox', 'webkit'].includes(browserEngine), `Unsupported browser engine: ${browserEngine}`);
@@ -20,7 +27,10 @@ before(async () => {
   browser = await ({chromium, firefox, webkit})[browserEngine].launch({
     executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined,
     headless: true,
-    args: browserEngine === 'chromium' && (process.env.CI || domOnly) ? ['--no-sandbox'] : [],
+    args: browserEngine === 'chromium' ? [
+      ...(process.env.CI || domOnly ? ['--no-sandbox'] : []),
+      ...(softwareWebGL ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []),
+    ] : [],
   });
   fs.mkdirSync('test-artifacts', {recursive: true, });
 });

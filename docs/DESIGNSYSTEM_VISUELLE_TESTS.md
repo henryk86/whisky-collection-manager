@@ -46,7 +46,13 @@ Kartenmarker und Bedienoberfläche stammen aus der Anwendung. Für die tatsächl
 Aufnahmefehler, kein akzeptierter Ersatz-Screenshot.
 
 Die Suite verwendet feste Testdaten, Browserzeit, Locale, Fonts und deaktivierte
-Animationen. Der neue Block mit 60 Szenarien und 174 Aufnahmen wird in einem eigenen isolierten
+Animationen. Das gewünschte Theme wird über die emulierte Systempräferenz
+(`prefers-color-scheme`) gesetzt, sodass der reguläre Theme-Controller den
+Zustand und den Umschalt-Button aktualisiert. Unmittelbar vor und nach jeder
+Aufnahme werden Theme, CSS-Farbschema und (falls vorhanden) der Zustand des
+Theme-Buttons geprüft. Abweichungen sind Aufnahmefehler. Eine direkte
+Überschreibung der Theme-Attribute für Screenshots findet nicht statt.
+Der neue Block mit 60 Szenarien und 174 Aufnahmen wird in einem eigenen isolierten
 Server und Datenverzeichnis nach den bisherigen anonymen und authentifizierten
 Szenarien erfasst. Er enthält mehrere reale Flaschen-/Foto-Datensätze, drei
 Flight-Phasen, einen Schrank mit gemischten Fächern und eine Kommode. Reale
