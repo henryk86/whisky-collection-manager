@@ -8,7 +8,7 @@ import {toast, reportLoadFailure} from './ui/notifications.js';
 import {bindExportGroups, bindSplitButtons} from './ui/buttons.js';
 import {bindDualRanges} from './ui/dual-range.js';
 import {preserveManualComposition, suggestSingleDistilleryComposition} from './features/forms/composition.js';
-import {routeUrl} from './navigation/routes.js';
+import {replaceAnalyticsFilters} from './navigation/routes.js';
 import {readAnalyticsDate} from './domain/analytics-period.js';
 import {saveCollectionViewPreference}
   from './domain/collection-view-preference.js';
@@ -950,9 +950,7 @@ export function bindEvents(
     }
     const filter = target.dataset.analyticsFilter;
     if (filter && ['distillery', 'country', 'volumeType', 'status'].includes(filter)) {
-      state.analyticsFilters[filter] = target.value;
-      history.replaceState({...history.state, whiskyRoute: true}, '', routeUrl('analytics', state.selected, state.analyticsFilters));
-      render();
+      replaceAnalyticsFilters(state, {...state.analyticsFilters, [filter]: target.value}, render);
       return;
     }
     if (target.id === 'analytics-period') {

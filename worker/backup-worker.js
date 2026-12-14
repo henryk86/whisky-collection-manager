@@ -17,6 +17,7 @@ import {BACKUP_PASSWORD_FAILURE} from '../shared/backup-password.js';
 import {commandFailureDiagnostic, logBackupJobFailure}
   from './backup-diagnostics.js';
 
+import {readBackupControlJson, writeBackupControlJson} from '../shared/backup-control.js';
 import {isBackupTargetPath, isBackupRemoteName} from '../shared/backup-targets.js';
 
 const CONTROL = path.resolve(process.env.BACKUP_CONTROL_DIR || '/backup-control');
@@ -82,28 +83,6 @@ export function dueSlot(profile, now = new Date()) {
 }
 
 /**
- * Reads a worker control JSON file and uses the supplied fallback only when the file is absent.
- *
- * @param {*} name Environment variable or setting name.
- * @param {*} fallback Value used when the requested data is unavailable.
- * @return {*} Parsed JSON value.
- */
-function readJson(name, fallback) {
-  try {return JSON.parse(fs.readFileSync(path.join(CONTROL, name), 'utf8'));}
-  catch (error) {if (error.code === 'ENOENT') return fallback; throw error;}
-}
-
-/**
- * Persists json to its backing store.
- *
- * @param {*} name Environment variable or setting name.
- * @param {*} value Value to process.
- */
-function writeJson(name, value) {
-  writeDurableFile(path.join(CONTROL, name), JSON.stringify(value, null, 2) + '\n');
-}
-
-/**
  * Rejects unsafe backup target paths and accepts only normalized relative paths.
  * @param {*} raw Untrusted target path.
  * @return {string} Validated relative target path.
@@ -146,7 +125,7 @@ export function repositoryFor(profile) {
  * @return {Object[]} Configured backup profiles.
  */
 function loadProfiles() {
-  const data = readJson('profiles.json', {version: 1, profiles: []});
+  const data = readBackupControlJson(CONTROL, 'profiles.json', {version: 1, profiles: []});
   if (data.version !== 1 || !Array.isArray(data.profiles)) throw backupJobError('backup.errors.invalidProfiles');
   return data.profiles;
 }
@@ -607,7 +586,7 @@ const EMPTY_STATUS = {
  * @return {!Object} Worker startup and queue-processing operations.
  */
 export function createWorker() {
-  const status = readJson('worker-status.json', EMPTY_STATUS);
+  const status = readBackupControlJson(CONTROL, 'worker-status.json', EMPTY_STATUS);
   status.jobs = (status.jobs || []).map(job => {
     if (job.state !== 'running') return job;
     const {error, ...rest} = job;
@@ -618,7 +597,7 @@ export function createWorker() {
   });
   status.snapshots ||= {};
   status.remotes ||= [];
-  const schedule = readJson('schedule-state.json', {});
+  const schedule = readBackupControlJson(CONTROL, 'schedule-state.json', {});
   let busy = false;
   /**
    * Converts date information for the flush operation.
@@ -627,7 +606,7 @@ export function createWorker() {
     status.updatedAt = new Date().toISOString();
     status.timeZone = TZ;
     status.jobs = status.jobs.slice(0, 100);
-    writeJson('worker-status.json', status);
+    writeBackupControlJson(CONTROL, 'worker-status.json', status);
   }
 
   /**
@@ -658,7 +637,7 @@ export function createWorker() {
       const file = path.join(CONTROL, 'jobs', `${job.id}.json`);
       writeDurableFile(file, JSON.stringify(job), {exclusive: true});
       schedule[profile.id] = slot;
-      writeJson('schedule-state.json', schedule);
+      writeBackupControlJson(CONTROL, 'schedule-state.json', schedule);
     }
   }
 

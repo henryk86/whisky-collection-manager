@@ -1,4 +1,4 @@
-import {loadPhotoImage} from './image-loader.js';
+import {loadPhotoImage, readBlobAsDataUrl} from './media-io.js';
 import {t} from '../i18n/index.js';
 import {request} from '../api.js';
 import {startOperationStatus} from '../ui/notifications.js';
@@ -82,12 +82,7 @@ export async function prepareOriginalPhoto(file, maxSide = null, fitOversized = 
  * @return {Promise<string>} Raster data URL.
  */
 export function readPhotoData(file) {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result));
-    r.onerror = () => reject(Error(t('features.validation.photoUnreadable')));
-    r.readAsDataURL(file);
-  });
+  return readBlobAsDataUrl(file, () => Error(t('features.validation.photoUnreadable')));
 }
 
 /**

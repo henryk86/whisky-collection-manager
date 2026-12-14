@@ -194,7 +194,7 @@ const normalize = text => String(text || '').normalize('NFKD').replace(/[\u0300-
  * @param {string} key Feature identifier.
  * @param {number} weight Relevance of the cask phase.
  */
-const add = (map, key, weight) => {map[key] = Math.max(map[key] || 0, weight);};
+export const retainCaskWeight = (map, key, weight) => {map[key] = Math.max(map[key] || 0, weight);};
 
 /**
  * Finds matches, prioritizing explicit styles over overlapping generic words.
@@ -309,7 +309,7 @@ export function classifyCask(text) {
           for (const value of values) (features[dimension] ||= new Set()).add(value);
         }
       }
-      add(groups, group, weight);
+      retainCaskWeight(groups, group, weight);
       profiles.push({
         group, phase, weight, features: Object.fromEntries(Object.entries(features).map(([key, values]) => [key, [...values]])),
       });

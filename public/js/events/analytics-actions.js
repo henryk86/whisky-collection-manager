@@ -2,7 +2,7 @@ import {isBottleStatus} from '../../../shared/bottle-status.js';
 import {t} from '../i18n/index.js';
 import {toast, startOperationStatus, reportLoadFailure} from '../ui/notifications.js';
 import {replaceContent} from '../ui/dom-renderer.js';
-import {routeUrl} from '../navigation/routes.js';
+import {replaceAnalyticsFilters} from '../navigation/routes.js';
 import {CASK_PHASES} from '../domain/cask-classification.js';
 
 /**
@@ -103,11 +103,9 @@ export function createAnalyticsActions({navigate, state, render}) {
      * Handles the analytics reset interaction.
      */
     'analytics-reset': () => {
-      state.analyticsFilters = {distillery: 'all', country: 'all', volumeType: 'all', status: 'all'};
       state.analyticsCaskPhase = 'any';
       state.analyticsPeriod = 'month'; state.analyticsStartDate = ''; state.analyticsEndDate = '';
-      history.replaceState({...history.state, whiskyRoute: true}, '', routeUrl('analytics', state.selected));
-      render();
+      replaceAnalyticsFilters(state, {distillery: 'all', country: 'all', volumeType: 'all', status: 'all'}, render);
     },
 
     /**
@@ -126,9 +124,8 @@ export function createAnalyticsActions({navigate, state, render}) {
      */
     'analytics-drill-filter': button => {
       if (button.dataset.kind === 'country') {
-        state.analyticsFilters.country = button.dataset.value;
-        history.replaceState({...history.state, whiskyRoute: true}, '', routeUrl('analytics', state.selected, state.analyticsFilters));
-        render(); return;
+        replaceAnalyticsFilters(state, {...state.analyticsFilters, country: button.dataset.value}, render);
+        return;
       }
       if (button.dataset.kind === 'status' && isBottleStatus(button.dataset.value)) state.status = button.dataset.value;
       else if (button.dataset.kind === 'volumeType' && ['standard', 'sample'].includes(button.dataset.value)) state.volumeType = button.dataset.value;

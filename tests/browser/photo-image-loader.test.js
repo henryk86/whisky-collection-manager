@@ -6,7 +6,7 @@ test('browser: shared photo loader validates local image dimensions and rejects 
   await session(async ({page, open}) => {
     await open();
     const result = await page.evaluate(async () => {
-      const {loadPhotoImage} = await import(new URL('/js/features/image-loader.js', document.baseURI).href);
+      const {loadPhotoImage} = await import(new URL('/js/features/media-io.js', document.baseURI).href);
       const {loadSourceImageUrl} = await import(new URL('/js/features/photo-editor/image-io.js', document.baseURI).href);
       const canvas = document.createElement('canvas');
       canvas.width = 3;
@@ -37,5 +37,20 @@ test('browser: shared photo loader validates local image dimensions and rejects 
       return cases;
     });
     assert.deepEqual(result, [[3, 5, 3, 5], [3, 5, 3, 5], 'rejected', [3, 5, 3, 5], [3, 5, 3, 5], 'rejected']);
+  });
+});
+
+
+test('browser: the shared binary reader produces the same data URLs for files and photo-editor blobs', async () => {
+  await session(async ({page, open}) => {
+    await open();
+    const result = await page.evaluate(async () => {
+      const {readBlobAsDataUrl} = await import(new URL('/js/features/media-io.js', document.baseURI).href);
+      const {readPhotoData} = await import(new URL('/js/features/photos.js', document.baseURI).href);
+      const {blobAsDataUrl} = await import(new URL('/js/features/photo-editor/image-io.js', document.baseURI).href);
+      const blob = new Blob([Uint8Array.of(0, 255, 17)], {type: 'image/png'});
+      return Promise.all([readBlobAsDataUrl(blob, () => Error('read failed')), readPhotoData(blob), blobAsDataUrl(blob)]);
+    });
+    assert.deepEqual(result, Array(3).fill('data:image/png;base64,AP8R'));
   });
 });

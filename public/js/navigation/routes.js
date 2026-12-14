@@ -168,3 +168,17 @@ export function routeUrl(page, selected, filters = {}) {
   }
   return '/';
 }
+
+/**
+ * Replaces the active analytics filters and synchronizes the current history
+ * entry without navigating away or adding a new history entry.
+ * @param {!Object} state Active application state.
+ * @param {!Object} filters Complete next filter selection.
+ * @param {() => *} render Renders the updated analysis.
+ * @param {History=} browserHistory Browser history, injectable for tests.
+ */
+export function replaceAnalyticsFilters(state, filters, render, browserHistory = history) {
+  state.analyticsFilters = filters;
+  browserHistory.replaceState({...browserHistory.state, whiskyRoute: true}, '', routeUrl('analytics', state.selected, filters));
+  render();
+}

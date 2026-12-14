@@ -1,4 +1,4 @@
-import {loadPhotoImage} from '../image-loader.js';
+import {loadPhotoImage} from '../media-io.js';
 import {t} from '../../i18n/index.js';
 import {MODEL_SIZE, segment} from './model.js';
 import {analyzeBottleMask, cutoutOutputSize, tightenedCrop, visibleAlphaRows}
