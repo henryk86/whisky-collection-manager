@@ -1,3 +1,4 @@
+import {bottlingDistilleryIds} from '../../../shared/bottling-distilleries.js';
 import {displayPhotoPath} from '../../../shared/photo-images.js';
 
 /** @typedef {import('../../../shared/types.js').Bottling} Bottling */
@@ -30,13 +31,7 @@ export function createSelectors(state) {
    */
   const distilleryName = id => state.collection.distilleries.find(d => d.id === id)?.name || 'Unbekannte Destillerie';
 
-  /**
-   * Reads contributor IDs, including the old single-ID representation.
-   *
-   * @param {Bottling & {distilleryId?: string}} b Bottling with current or legacy contributor metadata.
-   * @return {!Array<string>} Contributor IDs in their stored order.
-   */
-  const distilleryIds = b => Array.isArray(b.distilleryIds) ? b.distilleryIds : (b.distilleryId ? [b.distilleryId] : []);
+  const distilleryIds = bottlingDistilleryIds;
 
   /**
    * Resolves and joins a bottling's contributor names.

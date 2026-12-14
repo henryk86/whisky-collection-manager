@@ -1,3 +1,4 @@
+import {isBottleStatus} from '../../shared/bottle-status.js';
 import {BOTTLING_PROPERTIES, validBottlingProperty, distillationDatesOf, distillationYearsOf, validDistillationDate, validDistillationYear} from '../../shared/bottling-properties.js';
 import {validPhotoDisplayMaxSide, isReferencePhoto} from '../../shared/photo-images.js';
 import {validateAdjustmentValues as validatePhotoAdjustments}
@@ -484,7 +485,7 @@ export function validate(collection) {
     validateStoredTags(bottle.tags);
     assert(!bottleIds.has(bottle.id), 'Doppelte Flaschen-ID', 400, "api.errors.duplicateBottleID");
     assert(
-      ['closed', 'open', 'empty'].includes(bottle.status),
+      isBottleStatus(bottle.status),
       'Ungültiger Flaschenstatus',
       400,
       "api.errors.invalidBottleStatus"

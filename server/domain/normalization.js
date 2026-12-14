@@ -1,3 +1,4 @@
+import {isBottleStatus} from '../../shared/bottle-status.js';
 import {BOTTLING_PROPERTIES, validBottlingProperty, distillationDatesOf, distillationYearsOf, validDistillationDate, validDistillationYear} from '../../shared/bottling-properties.js';
 /**
  * Only explicitly writable fields reach the collection; IDs and photos cannot
@@ -261,7 +262,7 @@ export function normalizeBottle(input, old = {}, collection) {
   // callers.
   delete val.rating;
   delete val.tastingNotes;
-  val.status = ['closed', 'open', 'empty'].includes(val.status) ? val.status : 'closed';
+  val.status = isBottleStatus(val.status) ? val.status : 'closed';
   if (val.volumeType != null && !['sample', 'standard'].includes(val.volumeType)) {
     throw fail('Ungültiger Flaschentyp', 400, "api.errors.invalidBottleType");
   }

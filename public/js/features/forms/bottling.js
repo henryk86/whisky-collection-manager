@@ -6,7 +6,7 @@ import {t} from '../../i18n/index.js';
 import {newBottlingIcon, closeIcon, plusIcon, sparkleIcon, successIcon} from '../../ui/action-icons.js';
 import {appendContent, replaceContent} from '../../ui/dom-renderer.js';
 import {textInput, selectInput, areaInput} from '../../ui/fields.js';
-import {bottleStatusLabels, whiskyTypeLabels}
+import {bottleStatusOptions, whiskyTypeLabels}
   from '../../domain/labels.js';
 import {renderBottleMediaFields} from '../../ui/bottle-photos.js';
 import {loadTemplates} from '../../ui/templates.js';
@@ -238,14 +238,7 @@ export function createBottlingForm({state, selectors}) {
         firstStatusField: selectInput(
           t("forms.bottle.status"),
           'firstStatus',
-          Object.keys(bottleStatusLabels).map(status => [
-            status,
-            t(({
-              closed: "home.status.closed",
-              open: "analytics.inventory.openedStatus",
-              empty: "home.status.empty",
-            })[status]),
-          ]),
+          bottleStatusOptions(),
           'closed'
         ),
         mediaFields: renderBottleMediaFields(true),

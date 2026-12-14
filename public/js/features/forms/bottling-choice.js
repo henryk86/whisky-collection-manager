@@ -1,3 +1,4 @@
+import {bottlingDistilleryIds} from '../../../../shared/bottling-distilleries.js';
 import {newBottlingIcon, successIcon} from '../../ui/action-icons.js';
 import {composeMarkup} from '../../ui/render-plan.js';
 import {actionButton} from '../../ui/buttons.js';
@@ -18,7 +19,7 @@ export function matchingBottlings(collection, value = '') {
   const distilleries = new Map((collection.distilleries || []).map(item => [item.id, item.name]));
   const tokens = String(value).trim().toLocaleLowerCase('de').split(/\s+/).filter(Boolean);
   return (collection.bottlings || []).filter(bottling => {
-    const ids = bottling.distilleryIds || (bottling.distilleryId ? [bottling.distilleryId] : []);
+    const ids = bottlingDistilleryIds(bottling);
     const terms = [
       bottling.name,
       bottling.subtitle,

@@ -1,3 +1,4 @@
+import {bottlingDistilleryIds} from '../../shared/bottling-distilleries.js';
 /**
  * The only writer of the logical collection and its five physical JSON files.
  */
@@ -159,7 +160,7 @@ export function readBottlingProjection(id) {
   loadCurrent();
   const bottling = cached.bottlings.find(entry => entry.id === id);
   if (!bottling) return null;
-  const ids = new Set(bottling.distilleryIds || (bottling.distilleryId ? [bottling.distilleryId] : []));
+  const ids = new Set(bottlingDistilleryIds(bottling));
   return structuredClone({bottling, distilleries: cached.distilleries.filter(entry => ids.has(entry.id)), settings: {
     photoAutomation: cached.settings?.photoAutomation,
     photoMaxSide: cached.settings?.photoMaxSide,

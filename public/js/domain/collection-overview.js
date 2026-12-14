@@ -1,3 +1,5 @@
+import {bottlingDistilleryIds} from '../../../shared/bottling-distilleries.js';
+import {BOTTLE_STATUSES} from '../../../shared/bottle-status.js';
 import {BOTTLING_PROPERTIES, bottlingPropertyToken} from '../../../shared/bottling-properties.js';
 /**
  * Presentation-only entries: one row per bottling or one row per physical
@@ -23,10 +25,7 @@ export const OVERVIEW_MODES = Object.freeze(['bottlings', 'bottles']);
  * @return {*} Known distilleries referenced by recorded bottlings.
  */
 export function availableOverviewDistilleries(collection) {
-  const usedIds = new Set((collection.bottlings || []).flatMap(bottling =>
-    Array.isArray(bottling.distilleryIds)
-      ? bottling.distilleryIds
-      : (bottling.distilleryId ? [bottling.distilleryId] : [])));
+  const usedIds = new Set((collection.bottlings || []).flatMap(bottlingDistilleryIds));
   return (collection.distilleries || []).filter(distillery => usedIds.has(distillery.id)).sort((left, right) => left.name.localeCompare(right.name, 'de'));
 }
 
@@ -161,7 +160,7 @@ function asNumber(value) {
   return Number.isFinite(number) ? number : null;
 }
 
-const STATUS_ORDER = Object.freeze({closed: 0, open: 1, empty: 2});
+const STATUS_ORDER = Object.freeze(Object.fromEntries(BOTTLE_STATUSES.map((status, index) => [status, index])));
 
 /**
  * Compares overview entries by the selected sort key using underlying collection values.
@@ -273,8 +272,7 @@ export function collectionOverviewEntries(collection, {
     if (!matchesOverviewFields(overviewFilters, false, bottling, null, collection, warehouse)) continue;
     if (BOTTLING_PROPERTIES.some(key => properties[key] && properties[key] !== 'all' && properties[key] !== bottlingPropertyToken(bottling[key]))) continue;
     if (!matchesOverviewRating(bottling, rating) || !matchesFlavorCriteria(bottling, flavorCriteria, profileMissing, profilePresent)) continue;
-    const distilleryIds = Array.isArray(bottling.distilleryIds)
-      ? bottling.distilleryIds : (bottling.distilleryId ? [bottling.distilleryId] : []);
+    const distilleryIds = bottlingDistilleryIds(bottling);
     if (distillery !== 'all' && !distilleryIds.includes(distillery)) continue;
     if (completion !== 'all' && bottling.completionStatus !== completion) continue;
     const relatedBottles = bottling.bottles || [];

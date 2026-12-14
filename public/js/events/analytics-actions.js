@@ -1,3 +1,4 @@
+import {isBottleStatus} from '../../../shared/bottle-status.js';
 import {t} from '../i18n/index.js';
 import {toast, startOperationStatus, reportLoadFailure} from '../ui/notifications.js';
 import {replaceContent} from '../ui/dom-renderer.js';
@@ -129,7 +130,7 @@ export function createAnalyticsActions({navigate, state, render}) {
         history.replaceState({...history.state, whiskyRoute: true}, '', routeUrl('analytics', state.selected, state.analyticsFilters));
         render(); return;
       }
-      if (button.dataset.kind === 'status' && ['closed', 'open', 'empty'].includes(button.dataset.value)) state.status = button.dataset.value;
+      if (button.dataset.kind === 'status' && isBottleStatus(button.dataset.value)) state.status = button.dataset.value;
       else if (button.dataset.kind === 'volumeType' && ['standard', 'sample'].includes(button.dataset.value)) state.volumeType = button.dataset.value;
       state.pageNumber = 1; navigate('home');
     },

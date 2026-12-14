@@ -3,7 +3,7 @@ import {actionButton} from '../../ui/buttons.js';
 import {t} from '../../i18n/index.js';
 import {inventoryScanIcon, closeIcon, sparkleIcon, successIcon} from '../../ui/action-icons.js';
 import {textInput, selectInput, areaInput} from '../../ui/fields.js';
-import {bottleStatusLabels, whiskyTypeName}
+import {bottleStatusOptions, whiskyTypeName}
   from '../../domain/labels.js';
 import {renderBottleMediaFields} from '../../ui/bottle-photos.js';
 import {loadTemplates} from '../../ui/templates.js';
@@ -98,14 +98,7 @@ export function createBottleForm({state, selectors}) {
       statusField: selectInput(
         t("forms.bottle.statusLabel"),
         'status',
-        Object.keys(bottleStatusLabels).map(status => [
-          status,
-          t(({
-            closed: "home.status.closed",
-            open: "analytics.inventory.openedStatus",
-            empty: "home.status.empty",
-          })[status]),
-        ]),
+        bottleStatusOptions(),
         bottle.status || 'closed'
       ),
       purchaseDateField: textInput(t("forms.bottle.purchaseDate"), 'purchaseDate', bottle.purchaseDate, {type: 'date', }),

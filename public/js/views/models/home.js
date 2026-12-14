@@ -1,3 +1,5 @@
+import {bottleStatusText as statusText} from '../../domain/labels.js';
+export {statusText};
 import {BOTTLING_PROPERTIES} from '../../../../shared/bottling-properties.js';
 import {propertyLabel, propertyValueLabel, confirmedCharacteristics} from '../../domain/bottling-properties.js';
 import {displayedTastingRating, latestTasting} from '../../../../shared/tasting-records.js';
@@ -93,17 +95,6 @@ export function createCollectionEntryModels(entries, selectors, collection = {},
   });
 }
 
-/**
- * Resolves the localized label for a physical bottle status.
- *
- * @param {string} status Physical bottle status.
- * @return {string} Localized status label.
- */
-export const statusText = status => t(({
-  closed: 'home.status.closed',
-  open: 'analytics.inventory.openedStatus',
-  empty: 'home.status.empty',
-})[status] || 'features.distilleries.unknownStatus');
 
 /**
  * Prepares the active filter labels displayed in the collection toolbar.

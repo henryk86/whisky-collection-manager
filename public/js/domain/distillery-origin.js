@@ -1,3 +1,6 @@
+import {bottlingDistilleryIds} from '../../../shared/bottling-distilleries.js';
+export {bottlingDistilleryIds};
+
 /**
  * Geographic origin is a property of the producing distilleries, never of a
  * bottler. Distilleries are the single source of truth; old bottling fields
@@ -59,16 +62,6 @@ export function countryLabel(value) {
   return countryNames[name.toLocaleLowerCase('en')] || name;
 }
 
-/**
- * Collects the distillery IDs attributed to a bottling.
- *
- * @param {!Object} bottling Bottling record being processed.
- * @return {!Array<*>} Distinct distillery identifiers attributed to the bottling.
- */
-export function bottlingDistilleryIds(bottling) {
-  return [...new Set(Array.isArray(bottling.distilleryIds) ?
-    bottling.distilleryIds : bottling.distilleryId ? [bottling.distilleryId] : [])];
-}
 
 /**
  * Resolves geographic origins for all contributing distilleries.

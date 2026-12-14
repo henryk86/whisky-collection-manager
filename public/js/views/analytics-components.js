@@ -1,3 +1,4 @@
+import {bottleStatusKeysByLabel} from '../domain/labels.js';
 import {createRankBarViewModel, aggregateAnalyticsPeriods, createCompositionViewModel, sortAnalyticsPeriods} from './models/analytics.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {headingTitle} from '../ui/headers.js';
@@ -51,9 +52,7 @@ const CATEGORY_KEYS = Object.freeze({
   'Originalabfüllung': 'analytics.category.originalBottling',
   'Unabhängige Abfüllung': 'analytics.category.independentBottling',
   'Händler unbekannt': 'analytics.category.merchantUnknown',
-  'Geschlossen': 'home.status.closed',
-  'Geöffnet': 'analytics.inventory.openedStatus',
-  'Leer': 'home.status.empty',
+  ...bottleStatusKeysByLabel,
   'Standardflaschen': 'home.inventory.standardBottles',
   'Samples': 'analytics.inventory.samples',
   'Nicht angegeben': 'analytics.category.notSpecified',

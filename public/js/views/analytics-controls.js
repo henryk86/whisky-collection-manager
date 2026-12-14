@@ -1,3 +1,4 @@
+import {bottleStatusOptions} from '../domain/labels.js';
 import {resetIcon} from '../ui/action-icons.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {actionButton} from '../ui/buttons.js';
@@ -107,9 +108,7 @@ export function filterControls(state, options) {
       t('forms.bottle.status'),
       [
         ['all', t('home.filters.allStatuses')],
-        ['closed', t('home.status.closed')],
-        ['open', t('analytics.inventory.openedStatus')],
-        ['empty', t('home.status.empty')],
+        ...bottleStatusOptions(),
       ],
       filters.status || 'all'
     ),

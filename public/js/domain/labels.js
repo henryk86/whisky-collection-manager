@@ -1,6 +1,28 @@
-export const bottleStatusLabels = {
-  closed: 'Geschlossen', open: 'Geöffnet', empty: 'Leer',
-};
+import {BOTTLE_STATUSES, BOTTLE_STATUS_DEFINITIONS, bottleStatusLabels, isBottleStatus} from '../../../shared/bottle-status.js';
+import {t} from '../i18n/index.js';
+
+export {bottleStatusLabels};
+
+/**
+ * Resolves an inventory status in the active UI language.
+ * @param {unknown} status Physical bottle status.
+ * @param {string=} fallback Text used for unknown status; empty for optional facts.
+ * @return {string} Localized status or the supplied fallback.
+ */
+export function bottleStatusText(status, fallback = t('features.distilleries.unknownStatus')) {
+  return isBottleStatus(status) ? t(BOTTLE_STATUS_DEFINITIONS[status].key) : fallback;
+}
+
+/**
+ * Provides the ordered native select options for a physical bottle status.
+ * @return {Array<[string, string]>} Status IDs and localized labels.
+ */
+export function bottleStatusOptions() {
+  return BOTTLE_STATUSES.map(status => [status, bottleStatusText(status)]);
+}
+
+export const bottleStatusValuesByLabel = Object.freeze(Object.fromEntries(BOTTLE_STATUSES.map(status => [bottleStatusLabels[status], status])));
+export const bottleStatusKeysByLabel = Object.freeze(Object.fromEntries(BOTTLE_STATUSES.map(status => [bottleStatusLabels[status], BOTTLE_STATUS_DEFINITIONS[status].key])));
 export const whiskyTypeLabels = {
   single_malt: 'Single Malt Scotch Whisky',
   single_grain: 'Single Grain Scotch Whisky',

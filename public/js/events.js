@@ -2,7 +2,6 @@ import {createActionLoader, registerDeferredActionGroups} from './events/action-
 import {createCollectionActions} from './events/collection-actions.js';
 import {createTagActions} from './events/tag-actions.js';
 import {query, queryAll, isOpenNativeSelect} from './ui/dom.js';
-import {destructiveFooter} from './ui/modal-layout.js';
 import {chooseLanguage, t} from './i18n/index.js';
 import {request, sessionRevision, editCondition} from './api.js';
 import {toast, reportLoadFailure} from './ui/notifications.js';
@@ -14,10 +13,7 @@ import {readAnalyticsDate} from './domain/analytics-period.js';
 import {saveCollectionViewPreference}
   from './domain/collection-view-preference.js';
 import {handleFlavorRange, setFlavorFromPointer} from './ui/flavor-profile.js';
-import {loadTemplates} from './ui/templates.js';
 import {publishCaptureBottle} from './features/quick-capture-client.js';
-
-const renderTemplate = await loadTemplates('dialogs/events.html');
 
 /**
  * One delegated click handler; HTML data-act values are the UI action names.
@@ -67,30 +63,6 @@ export function bindEvents(
       field.value = result.number;
     }
   };
-  let pendingConfirmation = null;
-  let confirmationBusy = false;
-  /**
-   * Opens a destructive-action confirmation and stores the callback until confirmation.
-   *
-   * @param {*} title Title displayed or stored by this operation.
-   * @param {*} message Message to display or use for diagnostics.
-   * @param {*} task Task to execute or examine.
-   * @param {string=} buttonLabel Text of the destructive confirmation button.
-   */
-  function confirmInModal(title, message, task, buttonLabel = t('common.actions.deletePermanently')) {
-    pendingConfirmation = task;
-    modal.showModal(
-      title,
-      renderTemplate('confirmInModalP', {
-        message: message,
-        destructiveFooter: destructiveFooter({
-          cancelLabel: t('common.actions.cancel'),
-          acceptLabel: buttonLabel,
-          acceptAction: 'confirm-action',
-        }),
-      })
-    );
-  }
 
   /**
    * Finds the displayed physical bottle, preferring the active detail projection.
@@ -112,7 +84,7 @@ export function bindEvents(
   function confirmDeletion(record, title, message, task) {
     try {
       const headers = editCondition(record?.deleteRevision);
-      confirmInModal(title, message, () => task(headers));
+      modal.confirmAction(title, message, () => task(headers));
     } catch (error) {toast(error.message, true);}
   }
 
@@ -193,7 +165,7 @@ export function bindEvents(
   // Keep cold routes independent of action-only implementations. Standalone
   // event bindings still resolve the same handlers without feature preparation.
   const loader = actionLoader || createActionLoader({state, controllers: {}, ensureResources: null});
-  registerDeferredActionGroups(loader, {backup, navigate, state, render, externalImport, editors, warehouseView, tastingsView, confirmInModal, action, modal, photoEditor}, Boolean(actionLoader));
+  registerDeferredActionGroups(loader, {backup, navigate, state, render, externalImport, editors, warehouseView, tastingsView, action, modal, photoEditor}, Boolean(actionLoader));
   actionLoader?.require(['new', 'new-bottling-direct', 'edit-bottling', 'edit-bottle', 'add-bottle'], {features: ['editors'], resources: ['collection']});
   actionLoader?.require(['collection-flight-plan'], {features: ['tastings'], resources: ['collection']});
   actionLoader?.require(['flight-plan-location'], {features: ['warehouse'], resources: ['warehouse']});
@@ -535,24 +507,10 @@ export function bindEvents(
      */
     'submit-code': button => resolveCode(/** @type {HTMLInputElement} */(query('[name=manualCode]')).value, button.dataset.assign === '1'),
     /**
-     * Handles the confirm action interaction.
-     * @return {!Promise<*>} Completion of the pending confirmed action, if one exists.
+     * Accepts a destructive confirmation using the same modal lifecycle.
+     * @return {boolean|Promise<boolean>} Delegated acceptance or mutation outcome.
      */
-    'confirm-action': async () => {
-      const task = pendingConfirmation;
-      if (!task || confirmationBusy) return;
-      confirmationBusy = true;
-      const confirmation = state.modal;
-      try {
-        const result = await task();
-        if (result?.ok === false || result === false) return;
-        pendingConfirmation = null;
-        // A successful task may have navigated or closed this modal itself.
-        if (state.modal === confirmation) modal.closeModal(true);
-      } finally {
-        confirmationBusy = false;
-      }
-    },
+    'confirm-action': () => modal.acceptConfirmation(),
     /**
      * Handles the delete file interaction.
      *

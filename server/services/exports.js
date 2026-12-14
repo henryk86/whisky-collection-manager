@@ -1,3 +1,5 @@
+import {bottlingDistilleryIds} from '../../shared/bottling-distilleries.js';
+import {bottleStatusLabels} from '../../shared/bottle-status.js';
 import {distillationPeriodText} from '../../shared/bottling-properties.js';
 import {safeWhiskybaseUrl} from '../../shared/bottling-references.js';
 import fs from 'node:fs';
@@ -11,9 +13,6 @@ import {writeReadableZip, inspectReadableZip} from '../../shared/backup-zip.js';
 import {readBackupPassword} from '../../shared/backup-password.js';
 import {authorizeAdmin} from './backups.js';
 import {fail} from '../domain/errors.js';
-const statusCodes = {
-  closed: 'Geschlossen', open: 'Geöffnet', empty: 'Leer',
-};
 /**
  * Projects the collection into a common list used by CSV and Excel.
  *
@@ -66,8 +65,8 @@ function collectionRows() {
     for (const bottle of b.bottles) {
       rows.push([
         bottle.inventoryNumber,
-        statusCodes[bottle.status],
-        (b.distilleryIds || [b.distilleryId].filter(Boolean)).map(id => ds.get(id) || id).join(' | '),
+        bottleStatusLabels[bottle.status],
+        bottlingDistilleryIds(b).map(id => ds.get(id) || id).join(' | '),
         b.whiskyType,
         b.brand,
         b.bottler,

@@ -1,3 +1,4 @@
+import {isBottleStatus} from '../../../shared/bottle-status.js';
 import {t} from '../i18n/index.js';
 // Minimal client-side router. Query-based routes also work on direct reloads
 // because the local Node server already serves / for all query strings.
@@ -54,7 +55,7 @@ export function parseRoute(search) {
         distillery: params.get('distillery') || 'all',
         country: params.get('country') || 'all',
         volumeType: ['all', 'standard', 'sample'].includes(params.get('volumeType')) ? params.get('volumeType') : 'all',
-        status: ['all', 'closed', 'open', 'empty'].includes(params.get('status')) ? params.get('status') : 'all',
+        status: isBottleStatus(params.get('status')) ? params.get('status') : 'all',
       },
     };
   }

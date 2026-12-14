@@ -5,7 +5,7 @@ import {reconcileChildren} from './dom-reconcile.js';
 import {t} from '../i18n/index.js';
 import {query, isOpenNativeSelect} from './dom.js';
 import {actionButton} from './buttons.js';
-import {modalFrame, modalFooter} from './modal-layout.js';
+import {modalFrame, modalFooter, destructiveFooter} from './modal-layout.js';
 import {loadTemplates} from './templates.js';
 import {acquireInert} from './inert-lock.js';
 import {formParticipant, formSnapshot} from './edit-guard.js';
@@ -158,7 +158,9 @@ export function createModal({state, onClose, mountContent = replaceContent, edit
     return result.then(allowed => allowed ? dismissForNavigation() : false);
   }
 
+  /** @type {{resolve?: (accepted: boolean) => void, task?: () => Promise<*>}|null} */
   let pendingConfirmation = null;
+  let confirmationBusy = false;
   let pendingChoice = null;
   let scrollLock = null;
   let originFocus = null;
@@ -300,9 +302,7 @@ export function createModal({state, onClose, mountContent = replaceContent, edit
     if (pendingChoice) {
       const callback = pendingChoice; pendingChoice = null; callback('cancel');
     }
-    if (pendingConfirmation) {
-      const resolve = pendingConfirmation; pendingConfirmation = null; resolve(false);
-    }
+    cancelConfirmation();
     const host = query('#modal-root');
     if (!state.modal && typeof document !== 'undefined') originFocus = document.activeElement;
     if (nested === 'replace') {
@@ -381,9 +381,7 @@ export function createModal({state, onClose, mountContent = replaceContent, edit
     if (pendingChoice) {
       const callback = pendingChoice; pendingChoice = null; callback('cancel');
     }
-    if (pendingConfirmation) {
-      const resolve = pendingConfirmation; pendingConfirmation = null; resolve(false);
-    }
+    cancelConfirmation();
     disposeLayer(state.modal);
     onClose();
     const host = query('#modal-root');
@@ -408,51 +406,96 @@ export function createModal({state, onClose, mountContent = replaceContent, edit
   }
 
   /**
-   * Shows an application confirmation dialog and resolves after acceptance or
-   * dismissal. The default focus is on the cancel action.
-   *
+   * Clears the pending choice on dismissal or replacement. A running task is
+   * not cancelled, but its eventual result cannot affect a replacement dialog.
+   */
+  function cancelConfirmation() {
+    const confirmation = pendingConfirmation;
+    pendingConfirmation = null;
+    confirmation?.resolve?.(false);
+  }
+
+  /**
+   * Opens the shared confirmation body and footer. The destructive variant
+   * retains its original action styling and waits for persistence on acceptance.
+   * @param {string} title Dialog heading.
+   * @param {string} message Literal confirmation text.
+   * @param {string} acceptLabel Label of the primary action.
+   * @param {string} cancelLabel Label of the dismissal action.
+   * @param {{resolve?: (accepted: boolean) => void, task?: () => Promise<*>}} confirmation Decision callback or persisted action.
+   */
+  function openConfirmation(title, message, acceptLabel, cancelLabel, confirmation) {
+    const footer = confirmation.task ? destructiveFooter({
+      cancelLabel, acceptLabel, acceptAction: 'confirm-action',
+    }) : modalFooter(composeMarkup(
+      actionButton({icon: closeIcon, label: cancelLabel, action: 'close-modal'}),
+      actionButton({icon: successIcon, label: acceptLabel, action: 'modal-confirm-accept', variant: 'primary'})
+    ));
+    showModal(title, renderTemplate('confirmP', {message, modalFooter: footer}), false, Boolean(state.modal));
+    pendingConfirmation = confirmation;
+    if (!confirmation.task) focusElement(query('#modal-root .ds-modal-footer [data-act="close-modal"]'));
+  }
+
+  /**
+   * Shows an application confirmation and resolves on acceptance or dismissal.
+   * The original parent form is restored before the caller acts on the result.
    * @param {string} title Dialog heading.
    * @param {string} message Literal text, never interpreted as markup.
    * @param {string} acceptLabel Label of the primary confirmation button.
    * @param {string=} cancelLabel Label of the dismissal button.
-   * @return {!Promise<boolean>} True on acceptance; false on dismissal.
+   * @return {Promise<boolean>} True on acceptance; false on dismissal.
    */
-  function confirm(title, message, acceptLabel, cancelLabel =
-    t('common.actions.cancel')) {
-    return new Promise(resolve => {
-      const buttons = composeMarkup(
-        actionButton({icon: closeIcon, label: cancelLabel, action: 'close-modal'}),
-        actionButton({
-          icon: successIcon,
-          label: acceptLabel,
-          action: 'modal-confirm-accept',
-          variant: 'primary',
-        })
-      );
-      showModal(
-        title,
-        renderTemplate('confirmP', {
-          message: message,
-          modalFooter: modalFooter(buttons),
-        }),
-        false,
-        Boolean(state.modal)
-      );
-      pendingConfirmation = resolve;
-      focusElement(query('#modal-root .ds-modal-footer [data-act="close-modal"]'));
-    });
+  function confirm(title, message, acceptLabel, cancelLabel = t('common.actions.cancel')) {
+    return new Promise(resolve => openConfirmation(title, message, acceptLabel, cancelLabel, {resolve}));
   }
 
   /**
-   * Resolves the pending confirmation as accepted and restores the parent
-   * dialog if present.
-   *
-   * @return {boolean} True when a confirmation was pending.
+   * Opens a destructive confirmation that stays open until persistence succeeds.
+   * @param {string} title Dialog heading.
+   * @param {string} message Literal confirmation text.
+   * @param {() => Promise<*>} task Mutation callback, returning false or an unsuccessful outcome on failure.
+   * @param {string=} acceptLabel Destructive button label.
+   */
+  function confirmAction(title, message, task, acceptLabel = t('common.actions.deletePermanently')) {
+    openConfirmation(title, message, acceptLabel, t('common.actions.cancel'), {task});
+  }
+
+  /**
+   * Executes a destructive confirmation once at a time. Errors and unsuccessful
+   * outcomes preserve the dialog for retry; successful deletion closes the stack
+   * only if the task did not already leave or replace the originating dialog.
+   * @param {{task?: () => Promise<*>, resolve?: (accepted: boolean) => void}} confirmation Accepted confirmation identity.
+   * @return {Promise<boolean>} Whether the task reported success.
+   */
+  async function runConfirmedAction(confirmation) {
+    if (confirmationBusy) return false;
+    confirmationBusy = true;
+    const origin = state.modal;
+    try {
+      const result = await confirmation.task();
+      if (result === false || result?.ok === false) return false;
+      if (pendingConfirmation === confirmation && state.modal === origin) {
+        pendingConfirmation = null;
+        closeModal(true);
+      }
+      return true;
+    } finally {
+      confirmationBusy = false;
+    }
+  }
+
+  /**
+   * Accepts the active confirmation using its decision or persistence contract.
+   * @return {boolean|Promise<boolean>} Acceptance or mutation outcome, false when no confirmation is pending.
    */
   function acceptConfirmation() {
-    if (!pendingConfirmation) return false;
-    const resolve = pendingConfirmation; pendingConfirmation = null;
-    closeModal(); resolve(true); return true;
+    const confirmation = pendingConfirmation;
+    if (!confirmation) return false;
+    if (confirmation.task) return runConfirmedAction(confirmation);
+    pendingConfirmation = null;
+    closeModal();
+    confirmation.resolve?.(true);
+    return true;
   }
 
   /**
@@ -563,6 +606,7 @@ export function createModal({state, onClose, mountContent = replaceContent, edit
     runFormSave,
     pendingFormSave,
     confirm,
+    confirmAction,
     acceptConfirmation,
     choose,
     acceptChoice,

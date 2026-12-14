@@ -1,3 +1,4 @@
+import {bottleStatusLabels, bottleStatusValuesByLabel} from '../domain/labels.js';
 import {createFinanceViewModel, sortAnalyticsPeriods} from './models/analytics.js';
 import {periodControls} from './analytics-controls.js';
 import {caskChart} from './analytics-casks.js';
@@ -34,9 +35,7 @@ export function inventory(analytics) {
         {
           drill: {
             kind: 'status',
-            Geschlossen: 'closed',
-            Geöffnet: 'open',
-            Leer: 'empty',
+            ...bottleStatusValuesByLabel,
           },
         }
       )
@@ -398,7 +397,7 @@ export function overview(analytics, pages) {
       metric(t("analytics.inventory.nominalVolume"), `${number(s.volumeLitres)} l`),
       metric(
         t("analytics.inventory.openedStatus"),
-        number(analytics.inventory.status.find(v => v.name === 'Geöffnet')?.count || 0)
+        number(analytics.inventory.status.find(v => v.name === bottleStatusLabels.open)?.count || 0)
       ),
       metric(
         t("analytics.inventory.samples"),
@@ -417,9 +416,7 @@ export function overview(analytics, pages) {
           {
             drill: {
               kind: 'status',
-              Geschlossen: 'closed',
-              Geöffnet: 'open',
-              Leer: 'empty',
+              ...bottleStatusValuesByLabel,
             },
           }
         )

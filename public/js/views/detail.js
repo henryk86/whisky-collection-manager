@@ -16,17 +16,6 @@ import {loadTemplates} from '../ui/templates.js';
 
 const renderTemplate = await loadTemplates('detail/detail.html');
 
-/**
- * Returns the localized label of a physical bottle's current inventory status.
- *
- * @param {*} status Status value determining the next action.
- * @return {*} Localized label for the physical bottle's inventory status.
- */
-const bottleStatusText = status => t(({
-  closed: 'home.status.closed',
-  open: 'analytics.inventory.openedStatus',
-  empty: 'home.status.empty',
-})[status] || 'features.distilleries.unknownStatus');
 const FACT_KEYS = Object.freeze({
   'Whisky-Kategorie': 'forms.bottling.whiskyCategory',
   'Marke': 'forms.bottling.brandOrProductLine',
@@ -65,7 +54,7 @@ import {
 import {glencairnRatingSymbol} from '../ui/glencairn-icon.js';
 import {flavorChart} from '../ui/flavor-profile.js';
 import {displayImageUrl, formatValue, formatDate} from '../ui/format.js';
-import {bottleStatusLabels} from '../domain/labels.js';
+import {bottleStatusText} from '../domain/labels.js';
 
 import {startPhotoUploadStatus, uploadPhotos} from '../features/photos.js';
 import {uploadFiles} from '../features/files.js';

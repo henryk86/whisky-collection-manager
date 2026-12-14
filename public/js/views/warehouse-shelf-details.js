@@ -1,3 +1,4 @@
+import {bottleStatusText} from '../domain/labels.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {createShelfContentsModel} from './models/warehouse-details.js';
 /** Shelf details show all rows of bottles, not just the front-facing row. */
@@ -9,11 +10,6 @@ import {loadTemplates} from '../ui/templates.js';
 const renderTemplate = await loadTemplates('warehouse/warehouse-shelf-details.html');
 
 
-const STATUS_KEYS = {
-  closed: 'home.status.closed',
-  open: 'analytics.inventory.openedStatus',
-  empty: 'home.status.empty',
-};
 
 /**
  * Use the already loaded collection for bottling ABV; warehouse assignments
@@ -31,7 +27,6 @@ export function shelfContents(warehouse, shelfId, bottlings = []) {
   const body = rows.length ?
     renderTemplate('warehouseShelfDetailGrid', {
       bottles: composeMarkup(rows.map(({bottle: b, abv}) => {
-        const statusKey = STATUS_KEYS[b.status];
         const facts = composeMarkup([
           [t('forms.bottle.inventoryNumber'), b.number || null],
           [
@@ -40,7 +35,7 @@ export function shelfContents(warehouse, shelfId, bottlings = []) {
           ],
           [
             t('forms.bottle.statusLabel'),
-            statusKey ? t(statusKey) : null,
+            bottleStatusText(b.status, '') || null,
           ],
         ].filter(([, value]) => value != null && value !== '')
           .map(([label, value]) =>

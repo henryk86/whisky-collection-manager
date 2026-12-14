@@ -1,3 +1,4 @@
+import {bottlingDistilleryIds} from '../../../shared/bottling-distilleries.js';
 import {distillationPeriodText} from '../../../shared/bottling-properties.js';
 import {whiskyTypeLabels} from './labels.js';
 import {bottlingOrigins} from './distillery-origin.js';
@@ -43,9 +44,7 @@ function humanDate(date, year) {
  * @return {!Array<!Array<*>>} Nonempty label-value pairs for the bottling details.
  */
 export function bottlingDetails(bottling, distilleryNames, distilleries = []) {
-  const ids = Array.isArray(bottling.distilleryIds)
-    ? bottling.distilleryIds
-    : (bottling.distilleryId ? [bottling.distilleryId] : []);
+  const ids = bottlingDistilleryIds(bottling);
 
   const origin = bottlingOrigins(bottling, distilleries);
   const fields = [

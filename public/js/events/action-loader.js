@@ -84,7 +84,7 @@ export function createActionLoader({state, controllers, ensureResources}) {
  * @param {boolean=} prepareDependencies False only for standalone event bindings without feature loaders.
  */
 export function registerDeferredActionGroups(loader, options, prepareDependencies = true) {
-  const {backup, navigate, state, render, externalImport, editors, warehouseView, tastingsView, confirmInModal, action, modal, photoEditor} = options;
+  const {backup, navigate, state, render, externalImport, editors, warehouseView, tastingsView, action, modal, photoEditor} = options;
   loader.defer([
     'backup-refresh', 'backup-manual-download', 'backup-lock', 'backup-new',
     'backup-edit', 'backup-run', 'backup-test', 'backup-check',
@@ -130,7 +130,7 @@ export function registerDeferredActionGroups(loader, options, prepareDependencie
     'tasting-create', 'tasting-edit-start', 'tasting-edit-done', 'tasting-edit-cancel',
     'tasting-open-bottling', 'tasting-external-edit', 'tasting-external-cancel', 'tasting-external-save',
     'tasting-external-assign', 'tasting-external-assign-confirm', 'tasting-delete',
-  ], async () => (await import('./tasting-actions.js')).createTastingActions({tastingsView, warehouseView, state, navigate, confirmInModal, action, modal}));
+  ], async () => (await import('./tasting-actions.js')).createTastingActions({tastingsView, warehouseView, state, navigate, action, modal}));
   loader.defer([
     'photo-editor-open', 'photo-editor-tab', 'photo-editor-before', 'photo-editor-auto',
     'photo-editor-reset', 'photo-editor-reset-group', 'photo-editor-pick-white', 'photo-editor-brush-mode',

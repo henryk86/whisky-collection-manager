@@ -1,3 +1,4 @@
+import {bottleStatusLabels} from '../../../shared/bottle-status.js';
 import {distillationYearsOf} from '../../../shared/bottling-properties.js';
 import {displayedTastingRating, latestTasting}
   from '../../../shared/tasting-records.js';
@@ -160,7 +161,6 @@ const byDate = (rows, dateSelector) => grouped(rows.filter(row => dateMonth(date
  * @return {!Array<*>} Daily groups with their name and count.
  */
 const byDay = (rows, dateSelector) => grouped(rows.filter(row => dateDay(dateSelector(row))), row => dateDay(dateSelector(row))).sort((a, b) => a.name.localeCompare(b.name));
-const statusLabels = {closed: 'Geschlossen', open: 'Geöffnet', empty: 'Leer'};
 
 /**
  * Returns matching bottlings AND actual matching physical bottles. Bottle
@@ -270,7 +270,7 @@ export function analyzeCollection(collection, filters = {}) {
    * @return {!Array<*>} Resulting entries in their output order.
    */
   const sortDistilleries = field => [...distilleries].sort((a, b) => b[field] - a[field] || a.name.localeCompare(b.name, 'de'));
-  const status = grouped(bottles, b => statusLabels[b.status] || 'Unbekannt');
+  const status = grouped(bottles, b => bottleStatusLabels[b.status] || 'Unbekannt');
   // Elapsed calendar days for actually empty physical bottles only; exclude
   // incomplete and impossible dates instead of assuming today as the end date.
   const consumptionFrom = readAnalyticsDate(filters.consumptionStartDate || '');

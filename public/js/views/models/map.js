@@ -1,3 +1,4 @@
+import {bottlingDistilleryIds} from '../../../../shared/bottling-distilleries.js';
 import {distillationYearsOf} from '../../../../shared/bottling-properties.js';
 import {buildDistilleryMap} from '../../domain/distillery-map.js';
 import {matchingBottlingSites} from '../../domain/bottling-map-focus.js';
@@ -70,7 +71,7 @@ export function createMapBottlingPreviewModel(resource) {
   const {bottling, distilleries} = resource;
   const bottles = bottling.bottles || [];
   const count = bottles.length;
-  const names = (bottling.distilleryIds || []).map(id => distilleries.find(entry => entry.id === id)?.name).filter(Boolean).join(', ');
+  const names = bottlingDistilleryIds(bottling).map(id => distilleries.find(entry => entry.id === id)?.name).filter(Boolean).join(', ');
   const rating = displayedTastingRating(bottling);
   const fields = [
     ['home.inventory.stock', `${formatNumber(count)} ${t(count === 1 ? 'forms.bottle.title' : 'forms.bottle.plural')}`],
