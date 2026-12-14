@@ -155,3 +155,16 @@ test('light fields use a distinct warm surface with readable text', () => {
   assert.ok(relativeLuminance(background) < relativeLuminance(resolvedValue('--ds-color-surface', light)));
   assert.ok(contrastRatio(resolvedValue('--ds-color-control-text', light), background) >= 4.5);
 });
+
+
+test('accent text and collection card kickers meet normal text contrast on page and panel surfaces', () => {
+  for (const dark of [false, true]) {
+    const values = themeVariables(dark);
+    for (const text of ['--ds-color-accent-text', '--ds-color-card-kicker-text']) {
+      for (const background of ['--ds-color-page', '--ds-color-surface']) {
+        assert.ok(contrastRatio(resolvedValue(text, values), resolvedValue(background, values)) >= 4.5,
+          `${text} on ${background} in ${dark ? 'dark' : 'light'} mode`);
+      }
+    }
+  }
+});

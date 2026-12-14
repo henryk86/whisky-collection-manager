@@ -50,8 +50,7 @@ export function createRequestHandler({prewarmPhotos = false, prepareAssets = tru
      */
     async function handleRequest(request, response) {
       try {
-        requireAllowedHost(request);
-        const url = new URL(request.url, `http://${request.headers.host || 'localhost'}`);
+        const url = requireAllowedHost(request);
         const development = developmentRequest?.(request, response, url);
         if (development?.handled) return;
         // The local image staging endpoint may be called directly by the

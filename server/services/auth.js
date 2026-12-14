@@ -97,7 +97,8 @@ function serialize(task) {
 }
 
 /**
- * Rejects passwords shorter than 12 characters, over 256 UTF-8 bytes, or containing control characters.
+ * Rejects invalid or obviously weak new passwords before hashing. Existing
+ * credentials are still verified against their original hash at login.
  *
  * @param {*} password Untrusted password candidate.
  * @throws {import('../domain/errors.js').HttpError} If the password does not meet the stored-account policy.
@@ -105,6 +106,14 @@ function serialize(task) {
 function passwordCheck(password) {
   if (typeof password !== 'string' || password.length < 12 || Buffer.byteLength(password, 'utf8') > 256 ||
     /[\u0000-\u001f\u007f]/u.test(password)) throw authError('api.errors.invalidPassword', 400);
+  // Normalization is for the weakness check only, never for the stored hash.
+  const candidate = password.normalize('NFKC').trim().toLowerCase();
+  const common = /^(?:(?:password|passwort|qwerty|qwertz|admin|welcome|letmein|changeme)+)[\d!?.@#_-]*$/u;
+  const numericSequence = /^\d+$/u.test(candidate) && ['0123456789', '9876543210'].some(sequence =>
+    sequence.repeat(Math.ceil(candidate.length / sequence.length) + 1).includes(candidate));
+  if (!candidate || /^(.{1,4})\1+$/u.test(candidate) || common.test(candidate) || numericSequence) {
+    throw authError('api.errors.weakPassword', 400);
+  }
 }
 
 /**
@@ -204,6 +213,7 @@ export function initializeAuth() {
       );
       console.log(`WCM Erstzugang: Benutzer admin, einmaliges Startpasswort: ${password}`);
       console.log('Das Passwort muss bei der ersten Anmeldung geaendert werden. Es wird nicht erneut angezeigt.');
+      console.warn('Login protection is initially disabled. Any device that can reach WCM can read and modify the collection. Enable login protection in shared networks.');
     } catch (error) {if (error.code !== 'EEXIST') throw error;}
   }
   current = null; fileIdentity = null; sessions.clear();
@@ -333,8 +343,13 @@ export async function login(req, body, response) {
   if (!/^[a-z0-9._-]{3,32}$/.test(username) || typeof password !== 'string' || password.length > 256 || Buffer.byteLength(password, 'utf8') > 256) throw authError('api.errors.invalidCredentials', 401);
   prune();
   const address = (req.socket?.remoteAddress || '').slice(0, 60);
-  const finish = loginAttempts.reserve(address, username);
-  if (!finish) throw authError('api.errors.tooManyAttempts', 429);
+  const admission = loginAttempts.reserve(address, username);
+  if (!admission.finish) {
+    const seconds = String(admission.retryAfter);
+    response.setHeader('Retry-After', seconds);
+    throw fail('Login temporarily limited', 429, 'api.errors.tooManyAttempts', {seconds});
+  }
+  const finish = admission.finish;
   /** @type {import('../domain/login-attempts.js').AttemptOutcome} */
   let outcome = 'aborted';
   try {

@@ -299,16 +299,25 @@ test('offline admin recovery rejects a store without administrators without modi
 test('concurrent failed HTTP logins reserve the last account slot before scrypt', async () => {
   const context = await startTestServer();
   try {
-    const login = () => requestJson(context.base, '/api/auth/login', 'POST', {
-      username: 'admin', password: 'wrong-password',
-    });
+    const login = async () => {
+      const response = await fetch(context.base + '/api/auth/login', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username: 'admin', password: 'wrong-password'}),
+      });
+      return {status: response.status, data: await response.json(), retryAfter: response.headers.get('retry-after')};
+    };
     const initial = await Promise.all(Array.from({length: 4}, login));
     assert.deepEqual(initial.map(result => result.status), [401, 401, 401, 401]);
     const last = await Promise.all([login(), login()]);
     assert.deepEqual(last.map(result => result.status).sort(), [401, 429]);
+    assert.equal(last.find(result => result.status === 401).retryAfter, null);
+    assert.ok(Number(last.find(result => result.status === 429).retryAfter) >= 1);
     const blocked = await login();
     assert.equal(blocked.status, 429);
     assert.equal(blocked.data.errorCode, 'api.errors.tooManyAttempts');
+    assert.ok(Number(blocked.retryAfter) >= 1 && Number(blocked.retryAfter) <= 60);
+    assert.deepEqual(blocked.data.errorParams, {seconds: blocked.retryAfter});
+    assert.match(blocked.data.error, new RegExp(`${blocked.retryAfter} s`));
     assert.equal((await fetch(context.base + '/api/version')).status, 200);
   } finally {await context.stop();}
 });
@@ -447,5 +456,49 @@ test('role changes require administrator privileges, revoke sessions and protect
     assert.equal((await call('/api/auth/users', 'GET', undefined, cookies[1 - successful])).status, 200);
     const accounts = JSON.parse(fs.readFileSync(file, 'utf8')).users;
     assert.equal(accounts.filter(user => user.role === 'admin' && !user.mustChangePassword).length, 1);
+  } finally {await context.stop();}
+});
+
+
+test('weak new passwords are rejected on change, creation and reset; legacy credentials still work', async () => {
+  const context = await startTestServer();
+  try {
+    const call = async (url, body, cookie = '') => {
+      const response = await fetch(context.base + url, {
+        method: 'POST', headers: {'Content-Type': 'application/json', ...(cookie ? {Cookie: cookie} : {})},
+        body: JSON.stringify(body),
+      });
+      return {status: response.status, data: await response.json(), cookie: response.headers.get('set-cookie')?.split(';')[0]};
+    };
+    const file = path.join(context.dir, 'data', 'user.json');
+    // Simulate an existing credential from before the new-password policy.
+    const legacy = 'password1234';
+    const {scryptSync, randomBytes} = await import('node:crypto');
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const salt = randomBytes(16).toString('hex');
+    const passwordHash = scryptSync(legacy, Buffer.from(salt, 'hex'), 64,
+      {N: 131072, r: 8, p: 1, maxmem: 256 * 1024 * 1024}).toString('hex');
+    Object.assign(data.users[0], {salt, passwordHash, mustChangePassword: false});
+    fs.writeFileSync(file, JSON.stringify(data));
+    const login = await call('/api/auth/login', {username: 'admin', password: legacy});
+    assert.equal(login.status, 200);
+    const weakChange = await call('/api/auth/password', {currentPassword: legacy, newPassword: 'aaaaaaaaaaaa'}, login.cookie);
+    assert.equal(weakChange.status, 400);
+    assert.equal(weakChange.data.errorCode, 'api.errors.weakPassword');
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).users[0].passwordHash, passwordHash);
+    const changed = await call('/api/auth/password', {currentPassword: legacy, newPassword: 'A quiet cask beside the sea'}, login.cookie);
+    assert.equal(changed.status, 200);
+    for (const password of ['aaaaaaaaaaaa', 'abcdabcdabcd', '123456789012', 'Password1234', 'PASSWORT1234', '            ']) {
+      const response = await call('/api/auth/users', {username: 'collector', password}, changed.cookie);
+      assert.equal(response.status, 400);
+      assert.equal(response.data.errorCode, 'api.errors.weakPassword');
+    }
+    const user = await call('/api/auth/users', {username: 'collector', password: 'another long quiet phrase'}, changed.cookie);
+    assert.equal(user.status, 201);
+    const original = fs.readFileSync(file, 'utf8');
+    const reset = await call(`/api/auth/users/${user.data.id}/reset-password`, {password: 'password1234'}, changed.cookie);
+    assert.equal(reset.status, 400);
+    assert.equal(reset.data.errorCode, 'api.errors.weakPassword');
+    assert.equal(fs.readFileSync(file, 'utf8'), original);
   } finally {await context.stop();}
 });

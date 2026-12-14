@@ -1,7 +1,8 @@
 import {arrowRightIcon, closeIcon, deleteIcon, downloadIcon, uploadIcon, verifyIcon} from '../../ui/action-icons.js';
 import {composeMarkup} from '../../ui/render-plan.js';
 import {actionButton} from '../../ui/buttons.js';
-import {t, formatNumber} from '../../i18n/index.js';
+import {t} from '../../i18n/index.js';
+import {formatMiB} from '../../ui/format.js';
 /**
  * Backup admin key is intentionally held in memory only, never in localStorage.
  */
@@ -245,14 +246,8 @@ export function createBackupController({state, render, showModal, closeModal, re
         const progress = status.progress;
         if (progress && progress.total > 0) {
           const percent = Math.floor(100 * progress.processed / progress.total);
-          /**
-           * Formats byte counts as localized MiB.
-           * @param {number} value Bytes.
-           * @return {string} Formatted MiB.
-           */
-          const mib = value => formatNumber(value / 1024 ** 2, {maximumFractionDigits: 1});
           operation.update(t(progress.phase === 'verifying' ? 'backups.export.verifyingProgress' : 'backups.export.encryptingProgress', {
-            percent, processed: mib(progress.processed), total: mib(progress.total),
+            percent, processed: formatMiB(progress.processed), total: formatMiB(progress.total),
           }), 'preparing');
         }
       }

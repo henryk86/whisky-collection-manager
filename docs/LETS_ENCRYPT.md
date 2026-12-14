@@ -129,6 +129,8 @@ werden sie nicht durch das NGINX-Laufzeit-tmpfs unter `/var/run` verdeckt
 `LE_PROXY_UID`/`LE_PROXY_GID`; andernfalls schlaegt NGINX beim Anlegen von
 `/var/cache/nginx/client_temp` mit `Permission denied` fehl.
 
+**HSTS (optional):** HSTS wird standardmäßig nicht gesendet, damit der lokale, selbstsignierte Direktzugang unverändert funktioniert. HSTS gilt für einen Hostnamen über alle Ports, nicht nur für den Reverse Proxy. Wer den Let's-Encrypt-Domainnamen ausschließlich mit vertrauenswürdigem HTTPS verwendet, kann die vorbereitete `add_header Strict-Transport-Security "max-age=86400" always;`-Zeile in `deploy/nginx-letsencrypt.conf` aktivieren und den Proxy neu erstellen. Nicht aktivieren, wenn derselbe Name auch mit einem nicht vertrauenswürdigen lokalen Zertifikat verwendet wird. Kein `includeSubDomains` oder `preload`. Die automatische Certbot-Erneuerung bleibt unverändert.
+
 **Uploads:** NGINX leitet Anfrageinhalte ohne vorgelagerte vollständige
 Pufferung an die Anwendung weiter (`proxy_request_buffering off`, HTTP/1.1
 zum Upstream). Das gemeinsame Speichern von Freistellung und Bildkorrektur
@@ -209,8 +211,32 @@ Der für netcup verwendete Container
 dns-netcup`. Für einen 64-Bit-Raspberry-Pi muss das bezogene Image einen
 `linux/arm64`-Build bereitstellen. Bei `issue` und `renew` prüft Docker mit
 `--pull always` für jeden DNS-Provider, ob ein aktuelleres Image verfügbar ist.
-Der Tag `latest` ist veränderlich; auch bei einer automatischen Erneuerung
-kann daher eine neue Certbot- oder Plugin-Version zum Einsatz kommen.
+Der Tag `latest` ist veränderlich und bezeichnet bei coldfix einen Build des
+`master`-Zweigs, kein versioniertes Release. Die aktuelle Version wird bewusst
+bevorzugt, damit aktuelle Certbot- und DNS-Plugin-Funktionen verfügbar bleiben. Bei aktivem
+systemd-Timer wird auch ohne ein manuelles `docker pull` täglich nach einem
+aktuelleren Image gesucht. Ein unverändertes Image wird wiederverwendet.
+
+**Vertrauensgrenze und Lieferkettenrisiko:** `coldfix/certbot-dns-netcup` ist
+kein offizielles Certbot-Image, sondern ein Drittanbieter-Image. Jede neu
+bezogene Version wird ohne vorherige Prüfung durch WCM gestartet. Der Container
+kann die DNS-Zugangsdaten lesen (ein Read-only-Mount verhindert nicht deren
+Auslesen) und hat Schreibzugriff auf die Certbot-Konfiguration einschließlich
+der privaten Zertifikats- und ACME-Kontoschlüssel. Eine kompromittierte Version
+könnte Zugangsdaten oder Schlüssel entwenden, DNS-Einträge im Rahmen der
+API-Berechtigungen manipulieren oder die Erneuerung stören. Die Prüfung des
+Zertifikatspaars vor der Veröffentlichung schützt nicht vor diesem Risiko.
+Dasselbe grundsätzliche Update-Risiko besteht bei den übrigen veränderlichen
+Certbot-Image-Tags.
+
+Die automatische Aktualisierung setzt daher bewusstes Vertrauen in die
+Image-Herausgeber und deren Lieferkette voraus. DNS-Zugangsdaten nach
+Möglichkeit auf die benötigte Zone und die erforderlichen Rechte begrenzen.
+Wer Aktualisierungen vor ihrer Ausführung prüfen möchte, muss den Timer
+anhalten und eine geprüfte Image-Referenz (vorzugsweise Digest) im Skript
+festlegen. Ein festgelegter Digest erfordert anschließend bewusste Updates;
+die aktuelle Standardkonfiguration verwendet ihn nicht.
+
 Das Skript ruft Certbot als kurzlebigen Container auf; es installiert keine
 zusätzlichen Python-Pakete im laufenden WhiskyCollectionManager.
 

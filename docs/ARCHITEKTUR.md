@@ -66,15 +66,31 @@ Node.js-Server, native Browser-ES-Module, JSON-Persistenz; kein Frontend-Framewo
 |---|---|
 | 1–4 | Alte Sensorik/Verkostungen werden nicht in `tastings[]` übernommen; keine erhaltenswerten produktiven Altbestände für diese Formate vorgesehen |
 | 5–9 | Vorhandene Verkostungen und Metadaten bleiben erhalten; Schema 7 ergänzt `purchaseEvidence`, Schema 9 lagert Destillerien aus |
-| 10 | Aktuelles Format; optionale Zusatzbezeichnung in Abfüllungen und externen Verkostungen |
+| 10 | Optionale Zusatzbezeichnung in Abfüllungen und externen Verkostungen; externes Verkostungs-Sidecar Schema 2 |
+| 11 | Optionale Angaben zu Label, Abgefüllt für, Zielmarkt und Standardsortiment; individuelle Flaschennummer |
+| 12 | Aktuelles Format; mehrere Destillationsjahre und exakte Destillationsdaten, kompatible Einzelwertprojektion |
 
-Migration und Restore bei produktiven Altbeständen gesondert abnehmen.
+WCM wird bereits produktiv genutzt. Migrationen und Rollback bei betroffenen Upgrades anhand gesicherter Kopien produktiver Bestände abnehmen. Aktuelle praktische Nachweise und offene Grenzfallprüfungen: [Technische Prüfungen](TECHNISCHE_SCHULDEN.md).
 
 ## Browser und Datenfluss
 
 Benutzeraktion → delegierte Events/UI-Zustand → `public/js/api.js` → HTTP-Routen → Services → Domain/Storage → API-Antwort → DOM-Abgleich. Ein Mutationsergebnis kann optional ein revisionsgebundenes State-Delta enthalten; bei nicht passender Revision lädt der Browser die Ressource erneut.
 
-Zentrale Modal-Verwaltung: Stack, Fokus, Escape, Hintergrund-Scrollposition. Lager-Möbel-/Fach-/Mehrfachansichten und Flaschenvorschauen registrieren ID-basierte Renderprojektionen; Ressourcen-Refresh und Rückkehr zum übergeordneten Modal aktualisieren sie per DOM-Abgleich. Eingabeformulare bleiben im Stack unverändert.
+Zentrale Modal-Verwaltung (`public/js/ui/modal.js`): Stack, Fokus, Escape, Hintergrund-Scrollposition und gemeinsame Bestätigungsverwaltung einschließlich asynchroner Operationen. Die asynchrone Aktionsbestätigung (`confirmAction()`) schließt erst nach erfolgreicher Persistenz; Fehlversuche bleiben korrigierbar. Die reine Entscheidungsbestätigung (`confirm()`) gibt die Benutzerentscheidung vor dem nachfolgenden Fachaufruf zurück. Lager-Möbel-/Fach-/Mehrfachansichten und Flaschenvorschauen registrieren ID-basierte Renderprojektionen; Ressourcen-Refresh und Rückkehr zum übergeordneten Modal aktualisieren sie per DOM-Abgleich. Eingabeformulare bleiben im Stack unverändert.
+
+### Gemeinsame Fachregeln und Internationalisierung
+
+| Modul | Vertrag |
+|---|---|
+| `shared/bottle-status.js` | Stabile englische Flaschenstatus- und Volumentyp-IDs, Übersetzungsschlüssel |
+| `shared/collection-selectors.js` | Gemeinsame Flaschen- und Destilleriezuordnungen für Browser und Server |
+| `server/domain/create-physical-bottle.js` | Gemeinsame Flaschenerzeugung innerhalb der bestehenden Sammlungsänderung, keine unabhängige Persistenz |
+| `public/js/domain/countries.js`, `cask-classification.js` | Länderzuordnung und Fassklassifikation; gemeinsame fachliche Kategorien statt Anzeigezeichenketten |
+| `shared/backup-targets.js`, `backup-control.js` | Gemeinsame Backup-Validierungs- und Kontrolldateifunktionen; Server und Worker prüfen weiterhin unabhängig |
+| `public/js/features/media-io.js` | Gemeinsame Bildlade- und Dateikonvertierungsfunktionen |
+| `public/js/ui/section-navigation.js` | Darstellung und Aktivierung der gemeinsamen Abschnittsnavigation |
+
+Fachlogik liefert stabile sprachunabhängige IDs; Übersetzung und lokalisierte Formatierung erfolgen an der UI- oder Exportgrenze. CSV/XLSX übernehmen die aktive Sprache über `lang` und verwenden `server/exports/localization.js` mit den vorhandenen Katalogen. Benutzerinhalte, gespeicherte Fachwerte und wiederherstellbare Backup-Formate bleiben unverändert. Eingabealiase und ältere Filterwerte werden an der Eingabegrenze kompatibel aufgelöst. Die Browserpräferenzen für Sprache und Theme sind von Sammlungsdaten getrennt.
 
 ### Geräteübergreifende Schnellerfassung
 
@@ -90,7 +106,7 @@ Zentrale Modal-Verwaltung: Stack, Fokus, Escape, Hintergrund-Scrollposition. Lag
 - Status-/Warteschlangenabfrage und Fristen: [API](API.md#geräteübergreifende-schnellerfassung). Routen-, Kopplungs- und Anmeldewechsel invalidieren ausstehende Antworten. Lokale ausstehende Fotos an Flaschen-ID binden; Original-Upload getrennt von optionaler Bearbeitung.
 - Besitzerkontingente: vier Sitzungen je Konto, 32 für den gemeinsamen Gastbestand; keine globale Konkurrenz zwischen Konten. Verwaltungs-IDs sind von Geräteberechtigungen getrennt; Altsitzungen ohne ID bleiben ohne Datenmigration verwaltbar. Kontenlöschungen werden beim nächsten Zugriff auf den Sitzungsspeicher abgeglichen. Der gemeinsame Dialog verwendet kontobasierte Berechtigungen (Admin kontenübergreifend), keine Geräte-Token als Ersatz für die Anmeldung.
 - Servercache: Sitzungsdaten nach Dateisystemidentität (Gerät, Inode, Größe, Änderungszeiten), isolierte Kopien für Schreibvorgänge; gefilterte Warteschlange nach Sitzung und Sammlungsrevision. Neue Revision/Datei erzwingt erneute Referenzprüfung. Aktive Smartphone-Flasche aktuell aus Sammlung/Lager projizieren.
-- Erreichbarkeit im Prozessspeicher je Geräte-Token; keine dauerhafte Verbindung durch Restore-Gate. [Bedienung](SCHNELLERFASSUNG.md).
+- Erreichbarkeit im Prozessspeicher je Geräte-Token; keine dauerhafte Verbindung durch Restore-Gate. Die Schnellerfassung verwendet die gemeinsamen Fotokacheln, Galerie, Bildeditor und Löschbestätigung der Flaschendetails. Die lokale Upload-Warteschlange und der Bearbeitungsschutz bleiben erfassungsspezifisch. Der globale Theme-Controller gilt auch hier; das Theme ist eine lokale Browserpräferenz und kein Kopplungsmerkmal. [Bedienung](SCHNELLERFASSUNG.md).
 
 ### Lokale Bearbeitungsentwürfe
 
@@ -134,7 +150,7 @@ Slot-Bindungen und Übersetzungsschlüssel.
 
 ## Sicherheit und Betrieb
 
-Sicherheitsgrenzen: [Anmeldung](ANMELDUNG.md), [Docker/Backup](DOCKER_BACKUP.md). `server/domain/login-attempts.js` reserviert Passwortprüfkapazität je Konto/Peer-IP; Dispatcher autorisiert erneut nach JSON-Parsing. Kanonische Pfade begrenzen statische Auslieferung, private Daten bleiben ausgeschlossen; Fotos nur als Rasterdateien mit privatem Cache. Backup-Schlüssel/Daten außerhalb des Checkouts.
+Sicherheitsgrenzen: [Anmeldung](ANMELDUNG.md), [Docker/Backup](DOCKER_BACKUP.md). `server/http/request-security.js` validiert die Host-Angabe und das Anfrageziel gemeinsam, bevor die Origin-Prüfung erfolgt. `server/domain/login-attempts.js` reserviert Passwortprüfkapazität je Konto/Peer-IP und liefert Wartehinweise für HTTP 429; Dispatcher autorisiert erneut nach JSON-Parsing. Kanonische Pfade begrenzen statische Auslieferung, private Daten bleiben ausgeschlossen; Fotos nur als Rasterdateien mit privatem Cache. Backup-Schlüssel/Daten außerhalb des Checkouts.
 
 ## Änderungen sicher einbauen
 
@@ -148,7 +164,7 @@ Sicherheitsgrenzen: [Anmeldung](ANMELDUNG.md), [Docker/Backup](DOCKER_BACKUP.md)
 
 Der Navigationscontroller (`public/js/navigation/controller.js`) unterscheidet den bewussten Einstieg in die Sammlung über Logo oder Menü (erste Paginierungsseite, Scrollposition oben) von der Rückkehr aus Abfüllungsdetails (zuletzt gewählte Paginierungsseite). Filter, Sortierung, Darstellungsmodus und gespeicherte Ansicht werden dabei nicht zurückgesetzt. Browser-Zurück/-Vorwärts und Direktaufrufe mit Suchparametern übernehmen den Sammlungsmodus und die Seitennummer aus der URL. Ein neuer Einstieg ohne Suchparameter verwendet den persönlichen, lokal gespeicherten Sammlungsmodus. Die abfüllungsbezogene Verkostungsübersicht führt über ihren Rücklink zur allgemeinen Verkostungsübersicht.
 
-Die Sammlungsfilter verwenden fünf Bereiche: Allgemein, Fass & Reifung, Bestand & Kauf, Geschmacksprofil und Tags. Fassgruppen werden mit derselben Freitextklassifikation wie in der Tasting-Planung abgeleitet. Mehrfachauswahlen innerhalb eines Feldes sind ODER-verknüpft; unterschiedliche Kriterien gelten gemeinsam. Bestandskriterien müssen dieselbe physische Flasche treffen. Fassnummer und Lagerort sind nur optionale Tabellenspalten, keine Filter. Die ursprüngliche Fassangabe bleibt unverändert. Erweiterte Kriterien werden optional in `filters.overviewFilters` gespeichert; ältere Ansichten bleiben lesbar. Lagerdaten werden für die Lagerortdarstellung bei Bedarf geladen.
+Die Sammlungsfilter verwenden fünf Bereiche: Allgemein, Fass & Reifung, Bestand & Kauf, Geschmacksprofil und Tags. Fassgruppen werden mit derselben Freitextklassifikation wie in der Tasting-Planung und Analyse abgeleitet. Mehrfachauswahlen innerhalb eines Feldes sind ODER-verknüpft; unterschiedliche Kriterien gelten gemeinsam. Bestandskriterien müssen dieselbe physische Flasche treffen. Fassnummer und Lagerort sind nur optionale Tabellenspalten, keine Filter. Die ursprüngliche Fassangabe bleibt unverändert. Erweiterte Kriterien werden optional in `filters.overviewFilters` gespeichert; ältere Ansichten bleiben lesbar. Lagerdaten werden für die Lagerortdarstellung bei Bedarf geladen.
 
 Persönliche Darstellungspräferenzen (Sammlungsmodus, Kachel-/Tabellenansicht, Tabellenspalten) sind von den serverseitig gespeicherten Ansichten getrennt. Das Laden und temporäre Anpassen einer gespeicherten Ansicht verändert die persönlichen Präferenzen nicht. „Standard“ setzt Filter, Sortierung und Seitennummer zurück und stellt die persönlichen Darstellungspräferenzen wieder her. Namensdialoge und aktive Auswahlzustände werden erst nach bestätigter Persistenz geändert. Ein unklarer Schreibausgang wird durch erneutes Lesen der gespeicherten Ansichten geprüft, bevor derselbe Entwurf erneut übermittelt wird.
 
@@ -192,6 +208,6 @@ Teilprojektionen niemals als vollständige Sammlung publizieren.
 
 ### Fotoressourcen
 
-Der Abfüllungs- und Flascheneditor sammelt native Dateiauswahlen in einem formulargebundenen Entwurf (`features/forms/media-selection.js`). Die gemeinsame Foto-/Dokumentdarstellung liegt in `ui/bottle-attachments.js`; Originalaufbereitung, automatische Korrektur, Freistellung und Upload verwenden dieselben Funktionen wie die Detailseite. Ein Entwurf hält lokale Blob-URLs und bereitet Bilder seriell vor. Verschachtelte Modals behalten den Entwurf; endgültiges Schließen gibt die Ressourcen frei. Die Flaschen-/Abfüllungserstellung und einzelne Anhangs-POSTs nutzen stabile optionale Erstellungs-UUIDs. Bereits bestätigte Schritte werden beim erneuten Speichern ausgelassen. Die Persistenz mehrerer Anhänge ist nicht atomar; Teilerfolge bleiben gespeichert und unbestätigte Anhänge im geöffneten Formular. Ein Entwurf überlebt keinen Seitenreload.
+Der Abfüllungs- und Flascheneditor sammelt native Dateiauswahlen in einem formulargebundenen Entwurf (`features/forms/media-selection.js`). Die gemeinsame Foto-/Dokumentdarstellung liegt in `ui/bottle-attachments.js`; Originalaufbereitung, automatische Korrektur, Freistellung und Upload verwenden dieselben Funktionen wie die Detailseite. Ein Entwurf hält lokale Blob-URLs und bereitet Bilder seriell vor. Verschachtelte Modals behalten den Entwurf; endgültiges Schließen gibt die Ressourcen frei. Die Flaschen-/Abfüllungserstellung und einzelne Anhangs-POSTs nutzen stabile optionale Erstellungs-UUIDs. Bereits bestätigte Schritte werden beim erneuten Speichern ausgelassen. Die Persistenz mehrerer Anhänge ist nicht atomar; Teilerfolge bleiben gespeichert und unbestätigte Anhänge im geöffneten Formular. Ein Entwurf überlebt keinen Seitenreload. Die Erstellungsidentität folgt den typ- und eigentümerbezogenen ID-Gültigkeitsbereichen aus der [API-Dokumentation](API.md#dateien--nachweise); typübergreifende Nachschlagefunktionen dürfen keine sammlungsweite UUID-Eindeutigkeit voraussetzen.
 
 Darstellungsvertrag, Cache, Konvertierung und Fehlerfälle: [Anzeigevarianten](PHOTO_FREISTELLUNG.md#anzeigevarianten).

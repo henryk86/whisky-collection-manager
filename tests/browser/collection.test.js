@@ -929,7 +929,7 @@ test('browser: real back/forward navigation and direct reload', {
     await page.waitForURL('**/?view=settings');
     await page.getByRole('heading', {name: 'Einstellungen & Datensicherung'}).waitFor();
     await openSettingsSection(page, 'transfer');
-    await page.locator('[href="/api/export/xlsx"]').waitFor({state: 'visible'});
+    await page.locator('[href="/api/export/xlsx?lang=de"]').waitFor({state: 'visible'});
     await page.goto(`${base}/?bottling=${data.bottling.id}`);
     await page.reload();
     await page.waitForSelector('[data-act="edit-bottling"]');

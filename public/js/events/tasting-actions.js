@@ -9,7 +9,7 @@ import {flightSheetDialog, bindFlightSheetOptions, selectedNotesDensity, selecte
  * @param {!Object} options Dependencies of the event group.
  * @return {!Object} Action handlers keyed by action name.
  */
-export function createTastingActions({tastingsView, warehouseView, state, navigate, confirmInModal, action, modal}) {
+export function createTastingActions({tastingsView, warehouseView, state, navigate, action, modal}) {
   let exportingSheet = false;
   return {
     /**
@@ -114,7 +114,7 @@ export function createTastingActions({tastingsView, warehouseView, state, naviga
         setTimeout(() => URL.revokeObjectURL(url), 60000);
         const link = document.createElement('a');
         link.href = url;
-        link.download = `Tasting-Flight-${current.date}.pdf`;
+        link.download = `${t('exports.flight.filename')}-${current.date}.pdf`;
         document.body.append(link);
         link.click();
         link.remove();
@@ -258,7 +258,7 @@ export function createTastingActions({tastingsView, warehouseView, state, naviga
     'tasting-flight-delete': () => {
       const id = state.selected;
       const revision = state.collection?.tastingFlights?.find(flight => flight.id === id)?.editRevision;
-      return confirmInModal(t('tastingFlights.plural'), t('tastingFlights.deleteConfirm'), () => tastingsView.deleteFlight(id, revision), t('common.actions.delete'));
+      return modal.confirmAction(t('tastingFlights.plural'), t('tastingFlights.deleteConfirm'), () => tastingsView.deleteFlight(id, revision), t('common.actions.delete'));
     },
 
     /**
@@ -444,7 +444,7 @@ export function createTastingActions({tastingsView, warehouseView, state, naviga
       const bottlingId = state.selected;
       const record = external ? state.collection?.externalTastings?.find(item => item.id === id) : state.collection?.bottlings.find(item => item.id === bottlingId)?.tastings?.find(item => item.id === id);
       const revision = record?.editRevision;
-      return confirmInModal(
+      return modal.confirmAction(
         t('tastings.delete'),
         t('tastings.deleteConfirm'),
         async () => {

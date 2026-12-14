@@ -448,7 +448,7 @@ function fixtureRoute(route, fixture) {
  * Renders a real route and opens its controls in order.
  * @param {string} route Application route.
  * @param {string} selector Required visible state.
- * @param {!Array<*>=} actions CSS click selectors or explicit fixture input steps.
+ * @param {!Array<*>=} actions CSS click selectors or explicit fixture input and readiness steps.
  * @param {!Object=} scenario Scenario and controlled fixture state.
  * @param {!Object=} fixture Current collection and extended fixture data.
  * @return {Promise<void>} Completion of rendering and interaction setup.
@@ -513,6 +513,10 @@ async function render(route, selector, actions = [], scenario = {}, fixture = {}
     await until(visibleElement(route.includes('quick-capture') ? (visual.pairing.snapshot.role === 'producer' ? '.quick-capture-producer' : '.quick-capture-page details summary') : '.capture-header-button'), 'restored capture credential');
   }
   for (const action of actions) {
+    if (action?.waitFor) {
+      await until(visibleElement(action.waitFor), action.waitFor);
+      continue;
+    }
     if (action?.remoteEdit) {
       const result = await requestJson(server.base, `/api/bottlings/${fixture.multiId}`, 'PATCH', {name: 'Serverseitig geänderter Name'});
       if (result.status !== 200) throw new Error('Unable to create the edit conflict');
@@ -610,6 +614,33 @@ async function settleCapture() {
     await new Promise(resolve => requestAnimationFrame(() =>
       requestAnimationFrame(() => resolve())));
   })()`);
+}
+
+/**
+ * Emulates the browser's system preference instead of overriding the DOM.
+ * Each isolated capture target follows the system theme; the real controller
+ * updates the document and its controls even during asynchronous redraws.
+ * @param {string} theme Requested light or dark appearance.
+ * @return {Promise<void>} Completion of the application's theme transition.
+ */
+async function setCaptureTheme(theme) {
+  await command('Emulation.setEmulatedMedia', {features: [{name: 'prefers-color-scheme', value: theme}]});
+  await until(captureThemeMatches(theme), `applied ${theme} theme`);
+}
+
+/**
+ * Verifies the effective theme and the current header control, including
+ * authentication screens that have no theme-switching button.
+ * @param {string} theme Requested capture theme.
+ * @return {string} Boolean expression evaluated inside the capture target.
+ */
+function captureThemeMatches(theme) {
+  return `(()=>{const theme=${JSON.stringify(theme)};const root=document.documentElement;
+    const button=document.querySelector('[data-act="toggle-theme"]');
+    return matchMedia('(prefers-color-scheme: '+theme+')').matches &&
+      root.dataset.theme===theme && getComputedStyle(root).colorScheme===theme &&
+      (!button || button.getAttribute('aria-pressed')===String(theme==='dark'));
+  })()`;
 }
 
 // A failed decode may still be followed by the shared loader's bounded retries.
@@ -1307,7 +1338,7 @@ try {
       const id = `${name}__${width}__${theme}`;
       try {
         await command('Emulation.setDeviceMetricsOverride', {width, height: HEIGHT, deviceScaleFactor: 1, mobile: false});
-        await evaluate(`document.documentElement.dataset.theme=${JSON.stringify(theme)};document.documentElement.style.colorScheme=${JSON.stringify(theme)}`);
+        await setCaptureTheme(theme);
         if (scenario.debug) await evaluate('globalThis.__wcmVisualDebugToolbar.refresh()');
         await settleCapture();
         await until(visibleElement(ready), ready);
@@ -1334,6 +1365,7 @@ try {
         const backdrop = name === 'modal-flight-expanded' ? await expandedBackdrop() : null;
         const svgEvidence = capture ? fingerprintSVGRegions(await evaluate(svgEvidenceExpression(
           [server.base, captureOrigin], width, captureHeight)), svgAssets) : undefined;
+        if (!await evaluate(captureThemeMatches(theme))) throw new Error(`Theme changed before ${id} capture`);
         const image = Buffer.from(
             (await command('Page.captureScreenshot', {
               format: 'png', captureBeyondViewport: Boolean(fullPage),
@@ -1341,6 +1373,7 @@ try {
             })).data,
             'base64'
           );
+        if (!await evaluate(captureThemeMatches(theme))) throw new Error(`Theme changed during ${id} capture`);
         if (!await evaluate(imagesSettled)) throw new Error('Image loading state changed during capture');
         if (image.readUInt32BE(16) !== width || image.readUInt32BE(20) !== captureHeight) {
             throw new Error('Screenshot dimensions do not cover the requested capture area');

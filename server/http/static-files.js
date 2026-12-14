@@ -74,6 +74,9 @@ export const SHARED_BROWSER_FILES = new Set([
   'collection-tags.js',
   'bottling-references.js',
   'bottling-properties.js',
+  'export-date.js',
+  'bottle-status.js',
+  'collection-selectors.js',
   'photo-images.js',
   'warehouse-compartments.js',
   'warehouse-bottle-contour.js',
@@ -153,6 +156,7 @@ function htmlSecurityHeaders(html) {
     ].join('; '),
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(self), microphone=(), geolocation=()',
   };
 }
 

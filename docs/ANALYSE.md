@@ -17,6 +17,7 @@ Route: `/?view=analysis`; Überblick und sieben Themenbereiche. Mobil: Abschnitt
 
 Filter: Destillerie, Land, Flaschentyp und Status müssen auf dieselbe physische Flasche zutreffen; URL-Parameter erhalten die Auswahl. `Von`/`Bis` wirken vor Monats-/Jahresaggregation, nicht auf Gesamtsummen. Diagramme und Ranglisten verlinken auf die passenden Ansichten.
 
+- Feste Auswertungskategorien verwenden sprachunabhängige englische IDs (`unknown`, `standard`, `sample`, `closed` usw.). Die Darstellung löst zugehörige Übersetzungsschlüssel auf; Freitexte und Eigennamen werden nicht übersetzt. Länderfilter akzeptieren weiterhin ältere deutsche Werte in URLs und gespeicherten Ansichten. Die gespeicherten Sammlungsdaten bleiben unverändert.
 - Bestand unterscheidet physische Flaschen und eindeutige Abfüllungen; eine leere Flasche zählt weiter zur inventarisierten **Nennmenge**. Fehlende ml-Angaben werden nicht addiert.
 - Länder und Regionen stammen aus den beteiligten Destillerien. Bei Blends kann eine Abfüllung in mehreren Herkunftsgruppen erscheinen; Summen müssen deshalb nicht der Zahl unterschiedlicher Flaschen entsprechen.
 - Originalabfüllungen werden anhand der Abfüllerbezeichnung bzw. der zugeordneten Destillerie bestimmt; uneindeutige Angaben werden nicht als unabhängige Abfüllung geraten.
@@ -38,7 +39,7 @@ Bestand: unabhängig von Analysefiltern, ohne leere Flaschen, Samples optional; 
 | PDF-Detailreport | Zusätzlich einzelne Flaschen, Kaufdaten, Lagerort, ein eigenes Originalfoto und Anhängenamen |
 | ZIP64 | PDF, alle eigenen Originalfotos/Anhänge, `manifest.json` mit Zuordnung, Originaldateinamen und Prüfsummen; keine Benutzerkonfiguration, Verkostungen oder Referenzbilder |
 
-- PDF: lokal im Browser, Text auswählbar/durchsuchbar, Fotos als Bildobjekte, Unicode-Glyphen außerhalb der Standard-PDF-Schriften eingebettet.
+- PDF: lokal im Browser, Text auswählbar/durchsuchbar, Fotos als Bildobjekte, Unicode-Glyphen außerhalb der Standard-PDF-Schriften eingebettet. Berichtsinhalte, Zahlen-/Datumsdarstellungen und Exportdateinamen folgen der aktiven Anwendungssprache; ZIP-Verzeichnisbezeichnungen sind ebenfalls lokalisiert. Manifeststruktur, Originaldateien und Benutzereingaben bleiben unverändert.
 - ZIP: unverschlüsselt, direkt gestreamt; nur PDF (max. 128 MiB) temporär serverseitig gespeichert. Originale unverändert.
 - Revisionsprüfung für Sammlung/Lager bei Vorbereitung und Übertragung; fehlende oder nicht abrufbare Dateien brechen den Export ab. Kein Ersatz für ein verschlüsseltes Backup.
 

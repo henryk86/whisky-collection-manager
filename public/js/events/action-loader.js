@@ -7,7 +7,7 @@ import {lazyController} from '../ui/lazy-controller.js';
  * @return {!Object} Registration and preparation operations.
  */
 export function createActionLoader({state, controllers, ensureResources}) {
-  /** @type {Map<string, {features?: string[], resources?: string[], when?: (state: Object) => boolean}>} */
+  /** @type {Map<string, {features?: string[], resources?: string[]|((state: Object) => string[]), when?: (state: Object) => boolean}>} */
   const requirements = new Map();
   /** @type {Map<string, ReturnType<typeof lazyController>>} */
   const deferred = new Map();
@@ -15,7 +15,7 @@ export function createActionLoader({state, controllers, ensureResources}) {
   /**
    * Registers dependencies for exact action names.
    * @param {string[]} names Registered handler names.
-   * @param {{features?: string[], resources?: string[], when?: (state: Object) => boolean}} spec Requirements for those actions.
+   * @param {{features?: string[], resources?: string[]|((state: Object) => string[]), when?: (state: Object) => boolean}} spec Requirements for those actions.
    */
   function require(names, spec) {
     for (const name of names) {
@@ -27,7 +27,7 @@ export function createActionLoader({state, controllers, ensureResources}) {
   /**
    * Registers a whole feature's handlers with their common requirements.
    * @param {!Object} handlers Actual delegated handler map.
-   * @param {{features?: string[], resources?: string[], when?: (state: Object) => boolean}} spec Feature dependencies.
+   * @param {{features?: string[], resources?: string[]|((state: Object) => string[]), when?: (state: Object) => boolean}} spec Feature dependencies.
    * @return {!Object} Original handlers for composition with other groups.
    */
   function declare(handlers, spec) {
@@ -40,7 +40,7 @@ export function createActionLoader({state, controllers, ensureResources}) {
    * The loaded handler map must agree with the registration before any action runs.
    * @param {string[]} names All actions owned by the group.
    * @param {() => Promise<Object>} factory Module import and handler construction.
-   * @param {{features?: string[], resources?: string[]}=} spec Shared dependencies.
+   * @param {{features?: string[], resources?: string[]|((state: Object) => string[])}=} spec Shared dependencies.
    */
   function defer(names, factory, spec) {
     if (new Set(names).size !== names.length || names.some(name => deferred.has(name))) throw new Error('Duplicate deferred action registration');
@@ -64,10 +64,11 @@ export function createActionLoader({state, controllers, ensureResources}) {
     const spec = requirements.get(name);
     const group = deferred.get(name);
     const dependencies = spec && (!spec.when || spec.when(state)) ? spec : {};
+    const resources = typeof dependencies.resources === 'function' ? dependencies.resources(state) : dependencies.resources;
     const [handlers] = await Promise.all([
       group?.load(),
       ...(dependencies.features || []).map(feature => controllers[feature].load()),
-      ...(dependencies.resources?.length ? [ensureResources(dependencies.resources)] : []),
+      ...(resources?.length ? [ensureResources(resources)] : []),
     ]);
     return handlers?.[name];
   }
@@ -83,7 +84,7 @@ export function createActionLoader({state, controllers, ensureResources}) {
  * @param {boolean=} prepareDependencies False only for standalone event bindings without feature loaders.
  */
 export function registerDeferredActionGroups(loader, options, prepareDependencies = true) {
-  const {backup, navigate, state, render, externalImport, editors, warehouseView, tastingsView, confirmInModal, action, modal, photoEditor} = options;
+  const {backup, navigate, state, render, externalImport, editors, warehouseView, tastingsView, action, modal, photoEditor} = options;
   loader.defer([
     'backup-refresh', 'backup-manual-download', 'backup-lock', 'backup-new',
     'backup-edit', 'backup-run', 'backup-test', 'backup-check',
@@ -129,11 +130,17 @@ export function registerDeferredActionGroups(loader, options, prepareDependencie
     'tasting-create', 'tasting-edit-start', 'tasting-edit-done', 'tasting-edit-cancel',
     'tasting-open-bottling', 'tasting-external-edit', 'tasting-external-cancel', 'tasting-external-save',
     'tasting-external-assign', 'tasting-external-assign-confirm', 'tasting-delete',
-  ], async () => (await import('./tasting-actions.js')).createTastingActions({tastingsView, warehouseView, state, navigate, confirmInModal, action, modal}));
+  ], async () => (await import('./tasting-actions.js')).createTastingActions({tastingsView, warehouseView, state, navigate, action, modal}));
   loader.defer([
     'photo-editor-open', 'photo-editor-tab', 'photo-editor-before', 'photo-editor-auto',
     'photo-editor-reset', 'photo-editor-reset-group', 'photo-editor-pick-white', 'photo-editor-brush-mode',
     'photo-editor-brush-undo', 'photo-editor-zoom-in', 'photo-editor-zoom-out', 'photo-editor-zoom-reset',
     'photo-editor-save', 'photo-editor-cutout', 'photo-editor-toggle-cutout', 'photo-editor-remove-cutout',
-  ], async () => (await import('./photo-editor-actions.js')).createPhotoEditorActions({photoEditor}), prepareDependencies ? {features: ['photoEditor'], resources: ['collection']} : {});
+  ], async () => (await import('./photo-editor-actions.js')).createPhotoEditorActions({photoEditor}), prepareDependencies ? {features: ['photoEditor'],
+    /**
+     * Uses the current receiver projection instead of loading the complete collection for capture edits.
+     * @param {!Object} current Active route state.
+     * @return {string[]} Required resources for the existing editor.
+     */
+    resources: current => current.page === 'quick-capture' ? [] : ['collection']} : {});
 }

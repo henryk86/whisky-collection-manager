@@ -1,3 +1,4 @@
+import {bottleStatusOptions} from '../domain/labels.js';
 import {resetIcon} from '../ui/action-icons.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {actionButton} from '../ui/buttons.js';
@@ -5,6 +6,7 @@ import {t} from '../i18n/index.js';
 import {readAnalyticsDate} from '../domain/analytics-period.js';
 import {loadTemplates} from '../ui/templates.js';
 import {countryName} from './analytics-components.js';
+import {analyticsCountryId} from '../domain/countries.js';
 
 const renderTemplate = await loadTemplates('analytics/analytics.html');
 
@@ -88,9 +90,9 @@ export function filterControls(state, options) {
       t('analytics.filters.country'),
       [
         ['all', t('analytics.filters.allCountries')],
-        ...options.countries.map(c => [c, countryName(c)]),
+        ...options.countries.map(c => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1])),
       ],
-      filters.country || 'all'
+      analyticsCountryId(filters.country)
     ),
     volumeFilter: select(
       'volumeType',
@@ -107,9 +109,7 @@ export function filterControls(state, options) {
       t('forms.bottle.status'),
       [
         ['all', t('home.filters.allStatuses')],
-        ['closed', t('home.status.closed')],
-        ['open', t('analytics.inventory.openedStatus')],
-        ['empty', t('home.status.empty')],
+        ...bottleStatusOptions(),
       ],
       filters.status || 'all'
     ),

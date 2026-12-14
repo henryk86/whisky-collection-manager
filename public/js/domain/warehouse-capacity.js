@@ -1,3 +1,5 @@
+import {t} from '../i18n/index.js';
+
 /**
  * Capacity is expressed in physical bottle slots, never litres or floor area.
  * Shelves without a configured maximum are tracked separately: their total
@@ -44,11 +46,11 @@ export function totalCapacity(warehouse) {
  * Formats a shelf or furniture capacity for the interface.
  *
  * @param {*} summary Capacity summary with shelf count, unlimited shelf count and defined slots.
- * @return {string} German capacity label distinguishing fixed spaces, unlimited compartments and missing shelves.
+ * @return {string} Localized capacity label distinguishing fixed spaces and unlimited compartments.
  */
 export function capacityLabel(summary) {
-  if (summary.shelves === 0) return 'Noch keine Fächer';
-  if (summary.unlimited === 0) return `${summary.defined} Plätze`;
-  if (summary.defined === 0) return `${summary.unlimited} ${summary.unlimited === 1 ? 'Fach' : 'Fächer'} ohne Limit`;
-  return `mind. ${summary.defined} Plätze · ${summary.unlimited} ${summary.unlimited === 1 ? 'Fach' : 'Fächer'} ohne Limit`;
+  if (summary.shelves === 0) return t('warehouse.capacity.noShelves');
+  if (summary.unlimited === 0) return t('warehouse.capacity.defined', {count: summary.defined});
+  if (summary.defined === 0) return t('warehouse.capacity.onlyUnlimited', {count: summary.unlimited});
+  return t('warehouse.capacity.partialUnlimited', {count: summary.unlimited, places: summary.defined});
 }

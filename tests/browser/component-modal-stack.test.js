@@ -213,3 +213,51 @@ test(
     }
   }
 );
+
+test('shared destructive confirmation preserves failures, prevents repeated execution and ignores stale success', async () => {
+  const host = fakeModalHost('bottle-form');
+  const previous = globalThis.document;
+  globalThis.document = {querySelector: () => host};
+  try {
+    const state = {modal: null};
+    const modal = createModal({state, mountContent: captureContent, onClose: () => {}});
+    modal.showModal('Edit bottle', fixtureMarkup('<form id="bottle-form"></form>'));
+    const parent = host.firstElementChild;
+    parent.form.name = 'Unsaved name';
+    let calls = 0;
+    let finish;
+    modal.confirmAction('Delete', 'Delete this bottle?', () => {
+      calls++;
+      return new Promise(resolve => {finish = resolve;});
+    });
+    const first = state.modal;
+    const controls = await domElements(host.firstElementChild.html, '[data-act="confirm-action"]');
+    assert.equal(controls.length, 1);
+    const failure = modal.acceptConfirmation();
+    assert.equal(await modal.acceptConfirmation(), false);
+    assert.equal(calls, 1);
+    finish({ok: false});
+    assert.equal(await failure, false);
+    assert.equal(state.modal, first);
+    const retry = modal.acceptConfirmation();
+    assert.equal(calls, 2);
+    modal.closeModal();
+    assert.equal(host.firstElementChild, parent);
+    assert.equal(parent.form.name, 'Unsaved name');
+    modal.confirmAction('Next deletion', 'Delete a different bottle?', async () => ({ok: true}));
+    const next = state.modal;
+    finish({ok: true});
+    assert.equal(await retry, true);
+    assert.equal(state.modal, next, 'old persistence must not close a replacement confirmation');
+    assert.equal(await modal.acceptConfirmation(), true);
+    assert.equal(state.modal, null);
+    modal.confirmAction('Exception', 'Retry after error?', async () => {throw Error('Network failed');});
+    const exception = state.modal;
+    await assert.rejects(modal.acceptConfirmation(), /Network failed/);
+    assert.equal(state.modal, exception);
+    modal.closeModal();
+    assert.equal(modal.acceptConfirmation(), false);
+  } finally {
+    if (previous === undefined) delete globalThis.document; else globalThis.document = previous;
+  }
+});

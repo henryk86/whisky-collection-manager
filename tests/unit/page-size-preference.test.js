@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createState} from '../../public/js/state.js';
 import {
   PAGE_SIZE_STORAGE_KEY, getPageSizePreference, savePageSizePreference,
-} from '../../public/js/domain/page-size-preference.js';
+} from '../../public/js/domain/collection-view-preference.js';
 
 /**
  * Builds a lookup map for the fake storage data.

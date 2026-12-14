@@ -1,16 +1,5 @@
-/**
- * The map associates one bottling with every constituent distillery, never a
- * midpoint.
- *
- * @param {!Object} bottling Bottling record being processed.
- * @return {!Array<*>} Distinct constituent distillery identifiers.
- */
-export function bottlingDistilleryIds(bottling) {
-  if (!bottling) return [];
-  const ids = Array.isArray(bottling.distilleryIds) ?
-    bottling.distilleryIds : (bottling.distilleryId ? [bottling.distilleryId] : []);
-  return [...new Set(ids.filter(id => typeof id === 'string' && id.length > 0))];
-}
+import {bottlingDistilleryIds} from '../../../shared/collection-selectors.js';
+export {bottlingDistilleryIds};
 
 /**
  * Finds known distillery locations associated with a bottling.

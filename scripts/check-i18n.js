@@ -5,8 +5,46 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import {parseJavaScript, forEachChild} from './javascript-ast.js';
 
 const catalog = JSON.parse(fs.readFileSync('public/locales/de.json', 'utf8'));
+const english = JSON.parse(fs.readFileSync('public/locales/en.json', 'utf8'));
+const germanDisplayValues = new Set(Object.keys(catalog).filter(key => catalog[key] !== english[key]).map(key => catalog[key].trim()));
+
+/**
+ * Rejects known German display strings in frontend code, including template literal parts.
+ * This intentionally detects catalog values and German umlauts, not arbitrary natural language.
+ * Country input aliases and the original-bottling alias are compatibility data; the
+ * distillery location table contains proper names. Backend diagnostic and fixed export
+ * formats are separate contracts and are not part of this frontend check.
+ * @param {string} file Source path.
+ * @param {string} source JavaScript module.
+ * @param {Set<string>} keys Referenced catalog keys.
+ */
+function checkDisplayLiterals(file, source, keys) {
+  const relative = file.replaceAll(path.sep, '/');
+  const {program} = parseJavaScript(file, source);
+  /**
+   * Visits syntax nodes, skipping only the explicit country alias data and location names.
+   * @param {*} node Current syntax node.
+   */
+  function visit(node) {
+    if (relative === 'public/js/domain/countries.js' && node.type === 'Property' && node.key.name === 'aliases') return;
+    const value = node.type === 'Literal' && typeof node.value === 'string' ? node.value : node.type === 'TemplateElement' ? node.value.cooked : null;
+    if (typeof value === 'string') {
+      const text = value.trim();
+      const inputAlias = relative === 'public/js/domain/analytics.js' && text === 'originalabfüllung';
+      const locationData = relative === 'public/js/domain/distillery-locations.js' && node.type === 'TemplateElement' && /\|[-\d.]+\|[-\d.]+/.test(text);
+      if (!inputAlias && !locationData && (germanDisplayValues.has(text) || /[äöüßÄÖÜ]/u.test(text))) {
+        throw new Error(`Hardcoded localized text in ${file}:${node.loc.start.line}: ${JSON.stringify(text.slice(0, 100))}`);
+      }
+      if (/^(?:analytics\.(?:category|quality)|countries|home\.badges|warehouse\.camera|map\.bottling)\.[a-zA-Z0-9]+$/u.test(text)) keys.add(text);
+    }
+    forEachChild(node, visit);
+  }
+  visit(program);
+}
+
 /**
  * Discovers JavaScript and HTML files whose translation references must be checked.
  * @param {string} directory Directory to search recursively.
@@ -22,6 +60,7 @@ for (const file of files) {
   if (file.includes(`${path.sep}i18n${path.sep}`)) continue;
   // A JavaScript line continuation does not change a literal key.
   const source = fs.readFileSync(file, 'utf8').replace(/\\\r?\n/g, '');
+  if (file.endsWith('.js')) checkDisplayLiterals(file, source, keys);
   for (const [, key] of source.matchAll(/\{\{t:([\w.]+)\}\}/g)) {
     keys.add(key);
   }

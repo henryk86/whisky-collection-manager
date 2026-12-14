@@ -100,6 +100,9 @@ test(
       assert.equal(response.status, 200);
       assert.equal(response.headers.get('x-frame-options'), 'DENY');
       assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+      assert.equal(response.headers.get('permissions-policy'), 'camera=(self), microphone=(), geolocation=()');
+      assert.equal(response.headers.get('cross-origin-opener-policy'), null, 'optional COOP is deferred pending native cache compatibility');
+      assert.equal(response.headers.get('strict-transport-security'), null, 'direct LAN access must not impose host-wide HSTS');
       const csp = response.headers.get('content-security-policy');
       assert.match(csp, /frame-ancestors 'none'/);
       assert.match(csp, /script-src 'self'/);
@@ -359,4 +362,34 @@ test('security: static file aliases cannot escape their serving root', async () 
     fs.rmSync(directory, {recursive: true, force: true});
     await context.stop();
   }
+});
+
+
+test('security: absolute and network-path targets cannot replace the verified Host origin', async () => {
+  const context = await startTestServer();
+  try {
+    const base = new URL(context.base);
+    const file = path.join(context.dir, 'data', 'collection.json');
+    const original = fs.readFileSync(file, 'utf8');
+    const call = (target, origin, method = 'POST') => new Promise((resolve, reject) => {
+      const body = JSON.stringify({name: 'Target origin regression'});
+      const req = http.request({hostname: base.hostname, port: base.port, path: target, method,
+        headers: {Host: base.host, Origin: origin, ...(method === 'POST' ? {'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body)} : {})}},
+      res => {res.resume(); res.on('end', () => resolve(res.statusCode));});
+      req.on('error', reject);
+      req.end(method === 'POST' ? body : undefined);
+    });
+    for (const [target, origin] of [
+      ['http://evil.example/api/bottlings', 'http://evil.example'],
+      [`http://localhost:${base.port}/api/bottlings`, `http://localhost:${base.port}`],
+      [`https://${base.host}/api/bottlings`, `https://${base.host}`],
+      ['//evil.example/api/bottlings', 'http://evil.example'],
+    ]) {
+      assert.equal(await call(target, origin), 421);
+      assert.equal(fs.readFileSync(file, 'utf8'), original);
+    }
+    assert.equal(await call('http://evil.example/api/version', 'http://evil.example', 'GET'), 421);
+    assert.equal(await call(`${base.origin}/api/bottlings`, 'http://evil.example'), 403);
+    assert.equal(await call(`${base.origin}/api/bottlings`, base.origin), 201);
+  } finally {await context.stop();}
 });

@@ -1,5 +1,14 @@
-import {cloneFlavor} from './flavor-history.js';
+import {FLAVOR_AXES} from '../../../shared/flavor-profile.js';
 import {normalizeTastingNotes} from '../../../shared/tasting.js';
+
+/**
+ * Copies a flavour profile without sharing mutable nested values.
+ *
+ * @param {*} value Input value to process.
+ * @return {?Object} Independent copy of the flavor axes, or null for an unset profile.
+ */
+const cloneFlavor = value => value == null ? null : Object.fromEntries(FLAVOR_AXES.map(key => [key, value[key]]));
+
 /**
  * Copies a tasting record for editing without mutating the source.
  *

@@ -99,6 +99,18 @@ test(
       const result = await getHttps(tlsPort, false);
       assert.equal(result.status, 200);
       assert.ok(Array.isArray(JSON.parse(result.body).bottlings));
+      const write = (target, origin) => new Promise((resolve, reject) => {
+        const body = JSON.stringify({name: 'HTTPS origin regression'});
+        const req = https.request({hostname: '127.0.0.1', port: tlsPort, path: target, method: 'POST', rejectUnauthorized: false,
+          headers: {Host: 'localhost:443', Origin: origin, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body)}},
+        res => {res.resume(); res.on('end', () => resolve(res.statusCode));});
+        req.on('error', reject);
+        req.end(body);
+      });
+      assert.equal(await write('/api/bottlings', 'https://localhost'), 201, 'canonical default port of validated HTTPS Host');
+      assert.equal(await write('https://localhost/api/bottlings', 'https://localhost'), 201);
+      assert.equal(await write('http://localhost/api/bottlings', 'http://localhost'), 421);
+      assert.equal(await write('/api/bottlings', 'http://localhost'), 403);
       await assert.rejects(() => getHttps(tlsPort, true), /certificate|self.signed/i);
     }
     finally {

@@ -131,7 +131,7 @@ const map = lazyController(async () => {
   const [{createMapView}, controller] = await Promise.all([import('./js/views/map.js'), settings.load()]);
   return createMapView({state, shell, modal, settings: controller});
 });
-const photoEditor = lazyController(async () => (await import('./js/features/photo-editor/controller.js')).createPhotoEditor({state, ...modal, action}));
+const photoEditor = lazyController(async () => (await import('./js/features/photo-editor/controller.js')).createPhotoEditor({state, ...modal, action, capture: quickCapture.methods}));
 const backup = lazyController(async () => (await import('./js/features/backups/controller.js')).createBackupController({state, render, ...modal}));
 const codeResolver = lazyController(async () => (await import('./js/features/scanner/resolve-code.js')).createCodeResolver({state, navigate, toast, ...modal,
   /** Discards snapshots after a fresh server-side inventory lookup. */

@@ -3,7 +3,7 @@ import {actionButton} from '../../ui/buttons.js';
 import {t} from '../../i18n/index.js';
 import {inventoryScanIcon, closeIcon, sparkleIcon, successIcon} from '../../ui/action-icons.js';
 import {textInput, selectInput, areaInput} from '../../ui/fields.js';
-import {bottleStatusLabels, whiskyTypeName}
+import {bottleStatusOptions, whiskyTypeName}
   from '../../domain/labels.js';
 import {renderBottleMediaFields} from '../../ui/bottle-photos.js';
 import {loadTemplates} from '../../ui/templates.js';
@@ -34,7 +34,7 @@ export function createBottleForm({state, selectors}) {
     }
     const facts = [
       [t('analytics.filters.distillery'), distilleryNames(owner)],
-      [t('forms.bottling.whiskyCategory'), whiskyTypeName(owner)],
+      [t('forms.bottling.whiskyCategory'), whiskyTypeName(owner, '')],
       [t('forms.bottling.bottler'), owner.bottler],
       [
         t('forms.bottling.ageYears'),
@@ -45,7 +45,7 @@ export function createBottleForm({state, selectors}) {
         t('forms.bottling.nominalVolume'),
         owner.volumeMl == null ? '' : `${owner.volumeMl} ml`,
       ],
-    ].filter(([, value]) => value && value !== 'Nicht angegeben');
+    ].filter(([, value]) => value);
     const context = renderTemplate('bottlingContext', {
       name: owner.fullName ?? owner.name,
       facts: composeMarkup(facts.map(([label, value]) => renderTemplate(
@@ -98,14 +98,7 @@ export function createBottleForm({state, selectors}) {
       statusField: selectInput(
         t("forms.bottle.statusLabel"),
         'status',
-        Object.keys(bottleStatusLabels).map(status => [
-          status,
-          t(({
-            closed: "home.status.closed",
-            open: "analytics.inventory.openedStatus",
-            empty: "home.status.empty",
-          })[status]),
-        ]),
+        bottleStatusOptions(),
         bottle.status || 'closed'
       ),
       purchaseDateField: textInput(t("forms.bottle.purchaseDate"), 'purchaseDate', bottle.purchaseDate, {type: 'date', }),

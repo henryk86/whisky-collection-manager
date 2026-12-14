@@ -102,13 +102,13 @@ test(
     const collection = {distilleries: [], bottlings: [b]};
     let report = analyzeCollection(collection);
     assert.equal(report.tasting.rating.count, 0);
-    assert.equal(report.quality.missingPurchase.find(x => x.name === 'Bewertung').count, 1);
+    assert.equal(report.quality.missingPurchase.find(x => x.name === 'rating').count, 1);
     b.tastings[1].rating = 81;
     report = analyzeCollection(collection);
     assert.equal(report.tasting.rating.count, 1);
     assert.equal(report.tasting.rating.avg, 81);
     assert.equal(report.tasting.bestRated[0].rating, 81);
     assert.deepEqual(report.tasting.histogram, [{name: '80–89', count: 1}]);
-    assert.equal(report.quality.missingPurchase.find(x => x.name === 'Bewertung').count, 0);
+    assert.equal(report.quality.missingPurchase.find(x => x.name === 'rating').count, 0);
   }
 );

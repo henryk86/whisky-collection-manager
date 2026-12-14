@@ -1,3 +1,4 @@
+import {bottlingDistilleryIds} from '../../../shared/collection-selectors.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {actionButton} from '../ui/buttons.js';
 import {headingTitle, pageHeader, backNavigation} from '../ui/headers.js';
@@ -28,7 +29,7 @@ export function createTastingPresentation({state, selectors}) {
    * @return {string} Available distillery, age and other release metadata joined for display.
    */
   const distilleryMeta = (bottling, owned = true) => [
-    (bottling?.distilleryIds || []).map(id => state.collection?.distilleries?.find(d => d.id === id)?.name).filter(Boolean).join(', ') || bottling?.distillery || '',
+    bottlingDistilleryIds(bottling).map(id => state.collection?.distilleries?.find(d => d.id === id)?.name).filter(Boolean).join(', ') || bottling?.distillery || '',
     bottling?.ageYears != null && bottling.ageYears !== '' ?
       `${t('forms.bottling.ageYears')}: ${t('home.facts.years', {count: bottling.ageYears})}` : '',
     owned && typeof bottling?.caskType === 'string' && bottling.caskType.trim() ? `${t('forms.bottling.caskType')}: ${bottling.caskType.trim()}` : '',

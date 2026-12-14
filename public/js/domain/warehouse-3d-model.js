@@ -6,7 +6,8 @@ import {estimateWarehouseBottleSize, packWarehouseBottles} from './warehouse-bot
  * No painter ordering, SVG masks or projection calculations belong here.
  */
 export const WAREHOUSE_CAMERAS = Object.freeze([
-  ['nw', 'Nordwest'], ['ne', 'Nordost'], ['se', 'Südost'], ['sw', 'Südwest'],
+  ['nw', 'warehouse.camera.northwest'], ['ne', 'warehouse.camera.northeast'],
+  ['se', 'warehouse.camera.southeast'], ['sw', 'warehouse.camera.southwest'],
 ]);
 /**
  * Normalizes a furniture rotation to the interval from zero to just below 360 degrees.

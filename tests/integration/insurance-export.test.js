@@ -66,7 +66,7 @@ test('insurance export streams original photos, receipts, manifest and PDF; excl
     const staged = await prepare(ctx.base, 'standard', snapshot);
     assert.equal(staged.status, 201, await staged.clone().text());
     const {id: token, name} = await staged.json();
-    assert.equal(name, 'WCM-insurance-2026-11-29.zip');
+    assert.equal(name, 'WCM-versicherung-2026-11-29.zip');
     assert.equal((await prepare(ctx.base, 'standard', snapshot)).status, 409);
     const response = await fetch(`${ctx.base}/api/insurance/export/${token}`);
     assert.equal(response.status, 200);
@@ -141,8 +141,11 @@ test('insurance ZIP allocates separate readable folders for unnumbered copies in
       snapshot['X-WCM-Insurance-Language'] = language;
       const staged = await prepare(ctx.base, 'standard', snapshot);
       assert.equal(staged.status, 201, await staged.clone().text());
-      const response = await fetch(`${ctx.base}/api/insurance/export/${(await staged.json()).id}`);
+      const {id, name} = await staged.json();
+      assert.equal(name, `${language === 'de' ? 'WCM-versicherung' : 'WCM-insurance'}-2026-11-29.zip`);
+      const response = await fetch(`${ctx.base}/api/insurance/export/${id}`);
       assert.equal(response.status, 200);
+      assert.ok(response.headers.get('content-disposition').includes(name));
       const entries = zipEntries(Buffer.from(await response.arrayBuffer()));
       const manifest = JSON.parse(entries.get('manifest.json').toString());
       assert.equal(manifest.report, language === 'de' ? 'Versicherungsdokumentation.pdf' : 'Insurance-documentation.pdf');

@@ -17,6 +17,9 @@ import {BACKUP_PASSWORD_FAILURE} from '../shared/backup-password.js';
 import {commandFailureDiagnostic, logBackupJobFailure}
   from './backup-diagnostics.js';
 
+import {readBackupControlJson, writeBackupControlJson} from '../shared/backup-control.js';
+import {isBackupTargetPath, isBackupRemoteName} from '../shared/backup-targets.js';
+
 const CONTROL = path.resolve(process.env.BACKUP_CONTROL_DIR || '/backup-control');
 const LOCAL_ROOT = path.resolve(process.env.BACKUP_TARGET_ROOT || '/backup-targets');
 const TZ = process.env.BACKUP_TIME_ZONE || 'Europe/Berlin';
@@ -27,9 +30,7 @@ if (process.env.NODE_ENV === 'production') {
     throw new Error('Backup-Verbindung muss HTTPS auf localhost verwenden.');
   }
 }
-const SAFE_REMOTE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,49}$/;
 const SAFE_ID = /^[0-9a-f]{8}-[0-9a-f-]{20,50}$/i;
-const SAFE_PATH = /^[a-zA-Z0-9 _./-]{1,180}$/;
 const TYPES = new Set(['run', 'check', 'test', 'snapshots', 'restore',
   'prepare']);
 const ZIP_FILE =
@@ -82,34 +83,12 @@ export function dueSlot(profile, now = new Date()) {
 }
 
 /**
- * Reads a worker control JSON file and uses the supplied fallback only when the file is absent.
- *
- * @param {*} name Environment variable or setting name.
- * @param {*} fallback Value used when the requested data is unavailable.
- * @return {*} Parsed JSON value.
- */
-function readJson(name, fallback) {
-  try {return JSON.parse(fs.readFileSync(path.join(CONTROL, name), 'utf8'));}
-  catch (error) {if (error.code === 'ENOENT') return fallback; throw error;}
-}
-
-/**
- * Persists json to its backing store.
- *
- * @param {*} name Environment variable or setting name.
- * @param {*} value Value to process.
- */
-function writeJson(name, value) {
-  writeDurableFile(path.join(CONTROL, name), JSON.stringify(value, null, 2) + '\n');
-}
-
-/**
  * Rejects unsafe backup target paths and accepts only normalized relative paths.
  * @param {*} raw Untrusted target path.
  * @return {string} Validated relative target path.
  */
 function cleanRelative(raw) {
-  if (typeof raw !== 'string' || !SAFE_PATH.test(raw) || raw.startsWith('/') || raw.endsWith('/') || raw.split('/').some(p => !p || p.startsWith('.') || p === '..')) {
+  if (!isBackupTargetPath(raw)) {
     throw backupJobError('backup.errors.invalidTargetPath');
   }
   return raw;
@@ -137,7 +116,7 @@ export function repositoryFor(profile) {
     }
     return result;
   }
-  if (typeof profile.remote !== 'string' || !SAFE_REMOTE.test(profile.remote)) throw backupJobError('backup.errors.invalidRcloneRemote');
+  if (!isBackupRemoteName(profile.remote)) throw backupJobError('backup.errors.invalidRcloneRemote');
   return `rclone:${profile.remote}:${target}`;
 }
 
@@ -146,7 +125,7 @@ export function repositoryFor(profile) {
  * @return {Object[]} Configured backup profiles.
  */
 function loadProfiles() {
-  const data = readJson('profiles.json', {version: 1, profiles: []});
+  const data = readBackupControlJson(CONTROL, 'profiles.json', {version: 1, profiles: []});
   if (data.version !== 1 || !Array.isArray(data.profiles)) throw backupJobError('backup.errors.invalidProfiles');
   return data.profiles;
 }
@@ -607,7 +586,7 @@ const EMPTY_STATUS = {
  * @return {!Object} Worker startup and queue-processing operations.
  */
 export function createWorker() {
-  const status = readJson('worker-status.json', EMPTY_STATUS);
+  const status = readBackupControlJson(CONTROL, 'worker-status.json', EMPTY_STATUS);
   status.jobs = (status.jobs || []).map(job => {
     if (job.state !== 'running') return job;
     const {error, ...rest} = job;
@@ -618,7 +597,7 @@ export function createWorker() {
   });
   status.snapshots ||= {};
   status.remotes ||= [];
-  const schedule = readJson('schedule-state.json', {});
+  const schedule = readBackupControlJson(CONTROL, 'schedule-state.json', {});
   let busy = false;
   /**
    * Converts date information for the flush operation.
@@ -627,7 +606,7 @@ export function createWorker() {
     status.updatedAt = new Date().toISOString();
     status.timeZone = TZ;
     status.jobs = status.jobs.slice(0, 100);
-    writeJson('worker-status.json', status);
+    writeBackupControlJson(CONTROL, 'worker-status.json', status);
   }
 
   /**
@@ -637,7 +616,7 @@ export function createWorker() {
   async function loadRemotes() {
     try {
       const result = await runCommand('rclone', ['listremotes'], {timeout: 15000});
-      status.remotes = result.split(/\r?\n/).map(s => s.trim().replace(/:$/, '')).filter(s => SAFE_REMOTE.test(s));
+      status.remotes = result.split(/\r?\n/).map(s => s.trim().replace(/:$/, '')).filter(isBackupRemoteName);
     } catch {status.remotes = [];}
   }
 
@@ -658,7 +637,7 @@ export function createWorker() {
       const file = path.join(CONTROL, 'jobs', `${job.id}.json`);
       writeDurableFile(file, JSON.stringify(job), {exclusive: true});
       schedule[profile.id] = slot;
-      writeJson('schedule-state.json', schedule);
+      writeBackupControlJson(CONTROL, 'schedule-state.json', schedule);
     }
   }
 

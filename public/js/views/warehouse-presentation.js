@@ -1,4 +1,6 @@
-import {actionButton, actionLink, fileAction} from '../ui/buttons.js';
+import {capacityLabel} from '../domain/warehouse-capacity.js';
+import {actionButton, actionLink} from '../ui/buttons.js';
+import {renderPhotoActions} from '../ui/bottle-photos.js';
 import {storagePath} from '../domain/warehouse-storage-path.js';
 export {storagePath} from '../domain/warehouse-storage-path.js';
 import {composeMarkup} from '../ui/render-plan.js';
@@ -6,7 +8,7 @@ import {createRoomDiagramModel, createShelfPanelModel, warehouseBottleLabel, cre
 /** Warehouse presentation helpers: pure HTML/SVG fragments and display labels.
  * No API writes, navigation or modal state. The controller is in warehouse.js.
  */
-import {cameraIcon, arrowUpIcon, arrowDownIcon, closeIcon, arrowRightIcon, copyIcon, deleteIcon, editIcon, newBottlingIcon, successIcon, warehouseIcon}
+import {arrowUpIcon, arrowDownIcon, closeIcon, arrowRightIcon, copyIcon, deleteIcon, editIcon, newBottlingIcon, successIcon, warehouseIcon}
   from '../ui/action-icons.js';
 import {displayImageUrl} from '../ui/format.js';
 import {bottlePreviewLayout} from '../ui/bottle-preview.js';
@@ -31,10 +33,6 @@ const FURNITURE_TYPE_KEYS = Object.freeze({
 const FRONT_KEYS = Object.freeze({
   open: 'warehouse.front.open', door: 'warehouse.front.woodDoor',
   glass: 'warehouse.front.glassDoor', drawer: 'warehouse.front.drawer',
-});
-const CAMERA_KEYS = Object.freeze({
-  nw: 'warehouse.camera.northwest', ne: 'warehouse.camera.northeast',
-  se: 'warehouse.camera.southeast', sw: 'warehouse.camera.southwest',
 });
 const ROOM_SECTION_KEYS = Object.freeze({
   overview: 'warehouse.navigation.overview',
@@ -64,17 +62,6 @@ const typeName = type => TYPES.includes(type) ? t(FURNITURE_TYPE_KEYS[type]) : t
  * @return {string} Localized numeric value with at most two decimal places.
  */
 const num = value => formatNumber(Number(value), {maximumFractionDigits: 2});
-
-/**
- * Formats defined and unlimited shelf capacity for display.
- *
- * @param {*} s Source value to transform.
- * @return {*} Localized furniture capacity summary.
- */
-const capacityLabel = s => s.shelves === 0 ?
-  t('warehouse.capacity.noShelves') : s.unlimited === 0 ?
-    t('warehouse.capacity.defined', {count: s.defined}) : s.defined === 0 ?
-      t('warehouse.capacity.onlyUnlimited', {count: s.unlimited}) : t('warehouse.capacity.partialUnlimited', {count: s.unlimited, places: s.defined});
 
 /**
  * Counts physical bottles assigned to the specified shelf.
@@ -430,10 +417,10 @@ function shelfPanel(w, room, furniture, {managementOnly = false} = {}) {
             photoId: String(photo.id ?? ''),
             closeIcon: closeIcon,
           }))),
-        upload: fileAction({label: t('warehouse.photos.add').replace(/^\+\s*/, ''), icon: newBottlingIcon, mobileLabel: t('detail.actions.addPhotosShort'), className: 'photo-add',
-          attributes: {accept: 'image/jpeg,image/png,image/webp,image/gif', multiple: true, 'data-furniture-photos': String(furniture.id ?? '')}}),
-        capture: fileAction({label: t('cutout.takePhoto'), icon: cameraIcon, className: 'photo-add photo-capture',
-          attributes: {accept: 'image/*', capture: 'environment', 'aria-label': t('cutout.takePhoto'), 'data-furniture-photos': String(furniture.id ?? '')}}),
+        photoActions: renderPhotoActions(
+          {'data-furniture-photos': String(furniture.id ?? '')},
+          {'data-furniture-photos': String(furniture.id ?? '')},
+          {uploadLabel: t('warehouse.photos.add'), extraClass: 'warehouse-furniture-photo-actions'}),
       }) : '',
     warehouseFurnitureCopyButton: actionButton({icon: copyIcon, responsive: true, action: 'warehouse-furniture-copy', label: t('warehouse.furniture.copy'), data: {'id': String(furniture.id ?? '')}}),
     warehouseFurnitureEditButton: actionButton({icon: editIcon, responsive: true, action: 'warehouse-furniture-edit', label: t('common.actions.edit'), data: {'id': String(furniture.id ?? '')}}),
@@ -445,7 +432,7 @@ function shelfPanel(w, room, furniture, {managementOnly = false} = {}) {
 
 
 export {
-  bottleSymbol, FRONT_KEYS, CAMERA_KEYS, ROOM_SECTION_KEYS, typeChoices,
+  bottleSymbol, FRONT_KEYS, ROOM_SECTION_KEYS, typeChoices,
   typeName, num, capacityLabel, count, field, choices, footer,
   bottleLabel, bottleListFacts, bottleRow, bottlePreview,
   bottleActionButtons, roomOptions, findFurniture, roomDiagram, shelfPanel

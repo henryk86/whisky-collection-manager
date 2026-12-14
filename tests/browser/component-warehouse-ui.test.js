@@ -1502,6 +1502,8 @@ test(
     assert.equal((await domMatches(html, ".photo-edit-trigger, [data-photo-drag]")), false);
     assert.ok((await domElements(html, '[class="warehouse-furniture-photo-actions bottle-photo-add-actions"]')).length > 0);
     assert.equal((await domElements(html, '[data-furniture-photos="f"]')).length, 2);
+    assert.equal((await domElements(html, 'input[data-furniture-photos="f"][multiple][accept="image/jpeg,image/png,image/webp,image/gif"]:not([capture])')).length, 1);
+    assert.equal((await domElements(html, 'input[data-furniture-photos="f"][capture="environment"][accept="image/*"]:not([multiple])')).length, 1);
     const {cameraIcon} = await import('../../public/js/ui/action-icons.js');
     const camera = domScope(html, 'label.photo-capture');
     assert.deepEqual((await domElements(camera, 'svg path, svg circle')).map(node => node.attributes),

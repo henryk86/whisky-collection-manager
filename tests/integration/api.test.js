@@ -175,7 +175,7 @@ test(
       for (const name of wanted) {
         assert.ok(content.includes(name), `CSV missing ${name}`);
       }
-      assert.match(content, /blended_malt/);
+      assert.match(content, /Blended Malt Scotch Whisky/);
       assert.match(content, /Douglas Laing/);
       const invalid = await api(ctx.base, `/api/bottlings/${id}`, 'PATCH', {whiskyType: 'single_malt', });
       assert.equal(invalid.status, 400);
@@ -232,7 +232,7 @@ test(
       const content = await csv.text();
       assert.match(content, /Flaschentyp/);
       assert.match(content, /"Sample";"50"/);
-      assert.match(content, /"Normal";"700"/);
+      assert.match(content, /"Standardflasche";"700"/);
       const invalid = await api(ctx.base, `/api/bottlings/${created.data.bottling.id}`, 'PATCH', {volumeType: 'sample'});
       assert.equal(invalid.status, 400, 'bottling may no longer own volumeType');
     }

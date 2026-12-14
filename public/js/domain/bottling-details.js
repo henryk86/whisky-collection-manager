@@ -1,20 +1,9 @@
-import {distillationPeriodText} from '../../../shared/bottling-properties.js';
+import {bottlingDistilleryIds} from '../../../shared/collection-selectors.js';
+import {distillationPeriodText, hasBottlingDetail} from '../../../shared/bottling-properties.js';
 import {whiskyTypeLabels} from './labels.js';
 import {bottlingOrigins} from './distillery-origin.js';
-
-/**
- * Only values actually entered for a bottling belong on its read-only detail
- * page.
- *
- * @param {*} value Input value to process.
- * @return {boolean} True if the supplied value belongs on the read-only detail page.
- */
-export function hasBottlingDetail(value) {
-  if (value == null) return false;
-  if (typeof value === 'number') return Number.isFinite(value);
-  if (typeof value === 'string') return value.trim().length > 0 && value.trim() !== '–' && value.trim() !== '-';
-  return false;
-}
+import {countryTranslationKey} from './countries.js';
+import {t} from '../i18n/index.js';
 
 /**
  * Formats a full calendar date for display, preferring it over a year-only value.
@@ -43,38 +32,39 @@ function humanDate(date, year) {
  * @return {!Array<!Array<*>>} Nonempty label-value pairs for the bottling details.
  */
 export function bottlingDetails(bottling, distilleryNames, distilleries = []) {
-  const ids = Array.isArray(bottling.distilleryIds)
-    ? bottling.distilleryIds
-    : (bottling.distilleryId ? [bottling.distilleryId] : []);
+  const ids = bottlingDistilleryIds(bottling);
 
   const origin = bottlingOrigins(bottling, distilleries);
   const fields = [
-    ['Whisky-Kategorie', whiskyTypeLabels[bottling.whiskyType]],
-    ['Marke', bottling.brand],
-    ['Beteiligte Destillerien', ids.length ? distilleryNames(bottling) : null],
+    ['forms.bottling.whiskyCategory', whiskyTypeLabels[bottling.whiskyType]],
+    ['forms.bottling.brandOrProductLine', bottling.brand],
+    ['forms.bottling.participatingDistilleries', ids.length ? distilleryNames(bottling) : null],
     [
-      'Zusammensetzung vollständig',
-      bottling.compositionComplete === true ? 'Ja' : null,
+      'detail.facts.labelCompositionComplete',
+      bottling.compositionComplete === true ? 'common.choices.yes' : null,
     ],
-    ['Alter', bottling.ageYears, 'Jahre'],
-    ['Alkoholgehalt', bottling.abv, '% Vol.'],
-    ['Erscheinungsjahr', bottling.releaseYear],
-    ['Nennfüllmenge laut Abfüllung', bottling.volumeMl, 'ml'],
-    ['Abfüller', bottling.bottler],
-    ['Label', bottling.label],
-    ['Abgefüllt für', bottling.bottledFor],
-    ['Zielmarkt', bottling.market],
-    ['Region', origin.regions.join(', ')],
-    ['Land', origin.countries.join(', ')],
-    ['Fasstyp', bottling.caskType],
+    ['forms.bottling.ageYears', bottling.ageYears, 'detail.facts.yearSuffix'],
+    ['forms.bottling.abv', bottling.abv, '% Vol.'],
+    ['forms.bottling.releaseYear', bottling.releaseYear],
+    ['forms.bottling.nominalVolume', bottling.volumeMl, 'ml'],
+    ['forms.bottling.bottler', bottling.bottler],
+    ['forms.bottling.label', bottling.label],
+    ['forms.bottling.bottledFor', bottling.bottledFor],
+    ['forms.bottling.market', bottling.market],
+    ['detail.facts.labelRegion', origin.regions.join(', ')],
+    ['detail.facts.labelCountry', origin.countries.map(id => {
+      const key = countryTranslationKey(id);
+      return key ? t(key) : id;
+    }).join(', ')],
+    ['forms.bottling.caskType', bottling.caskType],
     [
-      'Destilliert am',
+      'forms.bottling.distillationDates',
       distillationPeriodText(bottling, true),
     ],
-    ['Abgefüllt am', humanDate(bottling.bottlingDate, bottling.bottlingYear)],
-    ['Fassnummer', bottling.caskNumber],
-    ['Limitierte Auflage', bottling.limitedEditionCount],
-    ['Whiskybase-ID', bottling.whiskybaseId],
+    ['forms.bottling.bottlingDate', humanDate(bottling.bottlingDate, bottling.bottlingYear)],
+    ['forms.bottling.caskNumber', bottling.caskNumber],
+    ['detail.facts.labelLimitedEdition', bottling.limitedEditionCount],
+    ['forms.bottling.whiskybaseId', bottling.whiskybaseId],
   ];
 
   return fields.filter(([, value]) => hasBottlingDetail(value));

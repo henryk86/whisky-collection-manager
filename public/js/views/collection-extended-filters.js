@@ -1,4 +1,5 @@
 import {CASK_GROUPS, OVERVIEW_FILTERS, normalizeOverviewFilters} from '../../../shared/collection-overview-filters.js';
+import {countryId} from '../domain/countries.js';
 import {overviewValues, overviewValueLabel} from '../domain/collection-extra-fields.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {loadTemplates} from '../ui/templates.js';
@@ -28,7 +29,8 @@ export function extendedFilterLabel(key, value, state) {
  * @return {string[]} Selected filter values.
  */
 export function selectedOverviewValues(state, key) {
-  return state.overviewFilters?.[key] || (key === 'distilleries' && state.distillery && state.distillery !== 'all' ? [state.distillery] : []);
+  const selected = state.overviewFilters?.[key] || (key === 'distilleries' && state.distillery && state.distillery !== 'all' ? [state.distillery] : []);
+  return key === 'country' ? [...new Set(selected.map(countryId))] : selected;
 }
 
 /**

@@ -8,7 +8,7 @@ import {deleteIcon, editIcon, newBottlingIcon, searchIcon} from '../ui/action-ic
 import {renderWarehouseRoomWall} from './warehouse-room-wall.js';
 import {renderWarehouseFinder} from './warehouse-finder.js';
 import {renderWarehouseSelectionPanel} from './warehouse-selection-panel.js';
-import {CAMERA_KEYS, ROOM_SECTION_KEYS, typeName, num, capacityLabel, bottleLabel, roomDiagram} from './warehouse-presentation.js';
+import {ROOM_SECTION_KEYS, typeName, num, capacityLabel, bottleLabel, roomDiagram} from './warehouse-presentation.js';
 import {loadTemplates} from '../ui/templates.js';
 const renderTemplate = await loadTemplates('warehouse/warehouse.html');
 
@@ -125,14 +125,13 @@ export function renderWarehouseWorkspace(model) {
         });
       const cornerButtons = planMode === '3d' ?
         renderTemplate('warehouseCameraToolbar', {
-          cameraOptions: composeMarkup(WAREHOUSE_CAMERAS.map(([id]) => renderTemplate('renderOption', {
-            value: id, selectedAttributes: planCorner === id ? {selected: true} : {}, name: t(CAMERA_KEYS[id]),
+          cameraOptions: composeMarkup(WAREHOUSE_CAMERAS.map(([id, labelKey]) => renderTemplate('renderOption', {
+            value: id, selectedAttributes: planCorner === id ? {selected: true} : {}, name: t(labelKey),
           }))),
-          cameraButtons: composeMarkup(WAREHOUSE_CAMERAS.map(([id,
-            label]) => renderTemplate('smallButton', {
+          cameraButtons: composeMarkup(WAREHOUSE_CAMERAS.map(([id, labelKey]) => renderTemplate('smallButton', {
               id: id,
               ariaPressed: planCorner === id,
-              t: t(CAMERA_KEYS[id]),
+              t: t(labelKey),
             }))),
         }) : '';
       const planToolbar =

@@ -1,3 +1,4 @@
+import {loadPhotoImage, readBlobAsDataUrl} from '../media-io.js';
 import {imageUrl} from '../../ui/format.js';
 import {t} from '../../i18n/index.js';
 
@@ -59,13 +60,7 @@ export const blobFromCanvas = (canvas, quality = .97) =>
  * @param {Blob} blob Binary image data to encode as a data URL.
  * @return {Promise<string>} Data URL, rejecting if the read fails.
  */
-export const blobAsDataUrl = blob => new Promise((resolve, reject) => {
-  const reader = new FileReader();
-  // readAsDataURL produces a string on successful completion.
-  reader.onload = () => resolve(/** @type {string} */(reader.result));
-  reader.onerror = () => reject(Error(t('photoEditor.error')));
-  reader.readAsDataURL(blob);
-});
+export const blobAsDataUrl = blob => readBlobAsDataUrl(blob, () => Error(t('photoEditor.error')));
 
 
 /**
@@ -83,14 +78,6 @@ export async function loadSourceImage(path) {
  * @param {string} url Source resolved by the owning photo controller.
  * @return {Promise<HTMLImageElement>} Decoded source pixels.
  */
-export async function loadSourceImageUrl(url) {
-  const loaded = new Image();
-  loaded.decoding = 'async';
-  loaded.crossOrigin = 'anonymous';
-  loaded.src = url;
-  if (typeof loaded.decode === 'function') await loaded.decode();
-  else await new Promise((resolve, reject) => {
-    loaded.onload = resolve; loaded.onerror = reject;
-  });
-  return loaded;
+export function loadSourceImageUrl(url) {
+  return loadPhotoImage(url, 'photoEditor.error');
 }

@@ -922,10 +922,10 @@ test(
       await page.locator('[data-act="analytics-reset"]').click();
       assert.equal(await page.locator('[data-analytics-filter="distillery"]').inputValue(), 'all');
       if (!domOnly) {
-        await page.locator('[data-analytics-filter="country"]').selectOption('Schottland');
+        await page.locator('[data-analytics-filter="country"]').selectOption('scotland');
         await page.reload();
         await page.locator('.analytics-page').waitFor();
-        assert.equal(await page.locator('[data-analytics-filter="country"]').inputValue(), 'Schottland');
+        assert.equal(await page.locator('[data-analytics-filter="country"]').inputValue(), 'scotland');
       }
       // A content-rich analytics page must not leave excessive whitespace
       // before the footer.

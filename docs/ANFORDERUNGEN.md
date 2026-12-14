@@ -5,14 +5,14 @@ Implementierter Funktionsumfang; technische Verträge: [Architektur](ARCHITEKTUR
 | Bereich | Aktuelles Verhalten |
 |---|---|
 | Sammlung | Abfüllungen mit Destillerien, einzelne Standard-/Sample-Flaschen, Inventarnummer, Filter, Foto, Kauf-/Lagerdaten, Nachweise, Scanner |
-| Schnellerfassung | Gekoppelte Laptop-/Smartphone-Sitzung, automatische Übergabe neuer physischer Flaschen, Inventarnummern- und Lagerfachvorschlag, Fotoerfassung ohne Etikettenscan, fortsetzbare Warteschlange und globaler Gerätestatus; [Bedienung](SCHNELLERFASSUNG.md) |
+| Schnellerfassung | Gekoppelte Laptop-/Smartphone-Sitzung, automatische Übergabe neuer physischer Flaschen, Inventarnummern- und Lagerfachvorschlag, Fotoerfassung ohne Etikettenscan, Bearbeiten und Löschen gespeicherter Fotos, fortsetzbare Warteschlange und globaler Gerätestatus; [Bedienung](SCHNELLERFASSUNG.md) |
 | Verkostung | 0–n Verkostungen je Abfüllung; zusätzlich einzelne Verkostungen externer Whiskys; Datum, 10 Profilachsen, Farbe, Notizen, Bewertung 0–100 |
 | Tasting-Flights | Dokumentation einer geordneten Verkostungsgruppe und deterministische Planung auf Basis vorhandener Flaschen; keine externe KI |
 | Lager | Räume, Möbel, Fächer, Kapazitäten, Zuweisungen/Umlagerung, 2D-/3D-Raumplan, Möbel-/Fachfotos, Suche |
-| Analysen | Sieben Themenbereiche mit Kennzahlen und Diagrammen; Versicherungsdokumentation mit Nachweisprüfung, Kaufnachweis-Kennzeichnung und PDF-/ZIP-Export; unbekannte Werte und Währungen bleiben getrennt |
+| Analysen | Sieben Themenbereiche mit Kennzahlen und Diagrammen; gemeinsame Fassklassifikation mit Sammlungsfiltern und Flights, Reifung/Finish und Untertypen; Versicherungsdokumentation mit Nachweisprüfung, Kaufnachweis-Kennzeichnung und PDF-/ZIP-Export; unbekannte Werte und Währungen bleiben getrennt |
 | Karte | OpenStreetMap mit Destilleriestandorten, Bestandsbezug und Detailnavigation |
 | Fotos | Reihenfolge, Original und optionale Freistellung, nicht-destruktiver Bildeditor; Dokumente pro physischer Flasche |
-| Daten | Sammlungslisten als CSV und XLSX, Versicherungsreport (PDF/ZIP), vollständiges verschlüsseltes ZIP, Backup-Zeitpläne und Restore; kein allgemeiner JSON-Sammlungstransfer |
+| Daten | Lokalisierte Sammlungslisten als CSV und XLSX, Versicherungsreport (PDF/ZIP), Tasting-Unterlagen (PDF), vollständiges verschlüsseltes ZIP, Backup-Zeitpläne und Restore; kein allgemeiner JSON-Sammlungstransfer |
 | Anmeldung | Optionales Login; Administrator verwaltet Nutzer, normale Nutzer bearbeiten die gemeinsame Sammlung (keine getrennten Mandanten) |
 
 ## Grundregeln
@@ -24,12 +24,12 @@ Implementierter Funktionsumfang; technische Verträge: [Architektur](ARCHITEKTUR
 - Die Abfüllungsbewertung stammt ausschließlich aus der Verkostung mit dem neuesten Datum. Fehlt deren Bewertung, wird keine ältere als Ersatz verwendet.
 - Fehlende Profilachsen und unbekannte Analyse-/Preiswerte werden nicht stillschweigend als 0 interpretiert.
 - Formulare validieren Eingaben; schreibende Operationen validieren zusätzlich serverseitig. Bestätigungen erfolgen als Anwendungsmodals, nicht in nativen Browserdialogen.
-- UI-Texte sind übersetzbar, Benutzerinhalte bleiben unverändert; Abfüllungsnamen bekommen **keine automatisch angehängte Interpunktion**.
-- Bei späterer Nutzung mit erhaltenswerten Daten Restore, Schema-Migration und Hardware vor einem Produktionswechsel gesondert abnehmen.
+- UI und benutzerlesbare Exporte folgen der gewählten Sprache; fachliche IDs, gespeicherte Werte, Benutzerinhalte und Backup-/Importverträge bleiben sprachunabhängig bzw. unverändert. Abfüllungsnamen bekommen **keine automatisch angehängte Interpunktion**.
+- Die Anwendung wird produktiv eingesetzt. Betroffene Migrationen, Restore-Grenzfälle und Hardware-/Langzeitprüfungen bleiben eigenständige Abnahmen mit gesicherten Kopien und isolierten Testdaten; siehe [Technische Prüfungen](TECHNISCHE_SCHULDEN.md).
 
 Details: [Lager](LAGER.md), [Geschmacksprofil](GESCHMACKSPROFIL.md), [Flight-Planung](FLIGHT_PLANUNG.md), [Analysen](ANALYSE.md), [Karte](KARTE.md), [API](API.md).
 
-**Abfüllungsmerkmale:** `coloured`, `chillFiltered`, `caskStrength`, `singleCask`, `coreRange` (Farbstoff, Kühlfiltrierung, Fassstärke, Einzelfass, Standardsortiment). Unabhängige optionale Werte: `true`, `false`, `null`/fehlend (unbekannt). Import und Filter unterstützen alle fünf; fehlende Importwerte überschreiben keine bekannten. CSV: `true`, `false` oder leer; XLSX: Boolean oder leer. JSON/ZIP erhalten die Werte in Collection-Schema 12.
+**Abfüllungsmerkmale:** `coloured`, `chillFiltered`, `caskStrength`, `singleCask`, `coreRange` (Farbstoff, Kühlfiltrierung, Fassstärke, Einzelfass, Standardsortiment). Unabhängige optionale Werte: `true`, `false`, `null`/fehlend (unbekannt). Import und Filter unterstützen alle fünf; fehlende Importwerte überschreiben keine bekannten. CSV: lokalisierte Ja-/Nein-Werte oder leer; XLSX: Boolean oder leer. JSON/ZIP erhalten die Werte in Collection-Schema 12.
 
 **Ergänzende Stammdaten:** Label, Abgefüllt für und Zielmarkt sind optionale Freitexte an der Abfüllung. Die Abfüllungsserie bleibt die Zusatzbezeichnung. Die individuelle Flaschennummer ist ein optionaler Text an der physischen Flasche, kein Ersatz für die Inventarnummer und nicht Teil des externen Imports.
 

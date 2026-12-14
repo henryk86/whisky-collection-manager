@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {insuranceInventory, insuranceEvidencePaths} from '../../public/js/domain/insurance.js';
 import {crc32} from 'node:zlib';
 import {planEvidenceZip, streamEvidenceZip} from '../../server/exports/insurance-zip.js';
+import {exportLocalization} from '../../server/exports/localization.js';
 import {TextPdf, wrapReportText} from '../../public/js/features/insurance/pdf.js';
 
 const bottle = (id, overrides = {}) => ({id, inventoryNumber: id, volumeType: 'standard', status: 'closed', purchasePrice: 10, currency: 'EUR', purchaseDate: '2026-01-01', ...overrides});
@@ -167,7 +168,7 @@ test('insurance evidence paths preserve inventory numbers, original extensions a
     {name: 'Lagavulin 16 Years', bottle: {id: 'uid-c', inventoryNumber: '  '}, photos: [{path: 'images/uid-c/d.webp'}], files: []},
     {name: 'Empty evidence', bottle: {id: 'uid-d'}, photos: [], files: []},
   ];
-  const {reportName, paths} = insuranceEvidencePaths(rows, 'de');
+  const {reportName, paths} = insuranceEvidencePaths(rows, exportLocalization('de').t);
   assert.equal(reportName, 'Versicherungsdokumentation.pdf');
   assert.deepEqual(paths.get('uid-a'), {
     directory: '000001 - Ardbeg 10 Years',
@@ -178,8 +179,8 @@ test('insurance evidence paths preserve inventory numbers, original extensions a
   assert.equal(paths.get('uid-c').directory, 'Lagavulin 16 Years (2)');
   assert.deepEqual(paths.get('uid-c').photos, ['Lagavulin 16 Years (2)/Fotos/Lagavulin 16 Years (2) - 01.webp']);
   assert.equal(paths.has('uid-d'), false);
-  assert.deepEqual(insuranceEvidencePaths([...rows].reverse(), 'de').paths, paths);
-  const english = insuranceEvidencePaths(rows, 'en');
+  assert.deepEqual(insuranceEvidencePaths([...rows].reverse(), exportLocalization('de').t).paths, paths);
+  const english = insuranceEvidencePaths(rows, exportLocalization('en').t);
   assert.equal(english.reportName, 'Insurance-documentation.pdf');
   assert.equal(english.paths.get('uid-a').photos[0], '000001 - Ardbeg 10 Years/Photos/000001 - Ardbeg 10 Years - 01.jpg');
   assert.equal(english.paths.get('uid-a').documents[0], '000001 - Ardbeg 10 Years/Documents/Rechnung.pdf');
@@ -189,7 +190,7 @@ test('insurance evidence paths handle portable names, truncation and normalized 
   const rows = ['manifest.json', 'Versicherungsdokumentation.pdf', 'CON', 'con', '../A\\B:*?<>|', 'Größe', 'Gro\u0308ße', '山崎'.repeat(100), '山崎'.repeat(100) + 'B'].map((name, i) => ({
     name, bottle: {id: String(i)}, photos: [{path: 'images/x/one.png'}], files: [{name: 'NUL.pdf'}, {name: '../Rechnung.pdf'}, {name: '山崎'.repeat(100) + '.pdf'}],
   }));
-  const {paths} = insuranceEvidencePaths(rows, 'de');
+  const {paths} = insuranceEvidencePaths(rows, exportLocalization('de').t);
   const values = [...paths.values()];
   assert.equal(values[0].directory, 'manifest.json (2)');
   assert.equal(values[1].directory, 'Versicherungsdokumentation.pdf (2)');

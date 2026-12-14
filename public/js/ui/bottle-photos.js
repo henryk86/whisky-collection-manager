@@ -29,11 +29,13 @@ export function renderPhotoOrderControls(id, photoId, {previousDisabled, nextDis
  * Renders the two shared photo actions, independently configured for immediate or deferred upload.
  * @param {import('./render-plan.js').AttributeMap} uploadAttributes Native gallery input attributes.
  * @param {import('./render-plan.js').AttributeMap} captureAttributes Native camera input attributes.
+ * @param {{uploadLabel?: string, extraClass?: string}=} options Existing context label and optional row class.
  * @return {import('./render-plan.js').RenderPlan} Photo action group.
  */
-export function renderBottlePhotoActions(uploadAttributes, captureAttributes) {
+export function renderPhotoActions(uploadAttributes, captureAttributes, {uploadLabel = t('detail.actions.addPhotos'), extraClass = ''} = {}) {
   return renderTemplate('bottlePhotoActions', {
-    upload: fileAction({label: t('detail.actions.addPhotos').replace(/^\+\s*/, ''), icon: newBottlingIcon, mobileLabel: t('detail.actions.addPhotosShort'), className: 'photo-add',
+    extraClass: extraClass ? `${extraClass} ` : '',
+    upload: fileAction({label: uploadLabel.replace(/^\+\s*/, ''), icon: newBottlingIcon, mobileLabel: t('detail.actions.addPhotosShort'), className: 'photo-add',
       attributes: {accept: photoAccept, multiple: true, ...uploadAttributes}}),
     capture: fileAction({label: t('cutout.takePhoto'), icon: cameraIcon, className: 'photo-add photo-capture',
       attributes: {accept: 'image/*', capture: 'environment', 'aria-label': t('cutout.takePhoto'), ...captureAttributes}}),
@@ -59,7 +61,7 @@ export function renderBottleDocumentAction(attributes) {
  */
 export function renderBottlePhotos(id, photos, disabled = false) {
   const attributes = {disabled, 'data-bottle-photos': id};
-  return renderTemplate('bottlePhotos', {gallery: renderBottlePhotoList(id, photos), actions: renderBottlePhotoActions(attributes, attributes)});
+  return renderTemplate('bottlePhotos', {gallery: renderBottlePhotoList(id, photos), actions: renderPhotoActions(attributes, attributes)});
 }
 
 /**
@@ -96,7 +98,7 @@ function draftMediaField(label, actions, hint = '') {
 export function renderBottleMediaFields(first = false) {
   return composeMarkup(
     draftMediaField(t(first ? 'forms.bottle.initialPhotos' : 'forms.bottle.additionalPhotos'),
-      renderBottlePhotoActions({name: first ? 'firstPhotos' : 'photos'}, {name: first ? 'firstPhotoCapture' : 'photoCapture'})),
+      renderPhotoActions({name: first ? 'firstPhotos' : 'photos'}, {name: first ? 'firstPhotoCapture' : 'photoCapture'})),
     draftMediaField(t(first ? 'forms.bottle.initialAttachments' : 'forms.bottle.attachments'),
       renderBottleDocumentAction({name: first ? 'firstFiles' : 'documents'}),
       t(first ? 'forms.bottle.attachmentTypesAndLimit' : 'forms.bottle.attachmentSizeLimit')),

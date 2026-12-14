@@ -144,7 +144,7 @@ export function mountWarehouseRoomPreviews({rooms, warehouse}) {
         if (queue.size) await new Promise(resolve => setTimeout(resolve, 0));
       }
     } catch (error) {
-      console.warn('3D-Raumvorschau nicht verfügbar:', error);
+      console.warn('3D room preview unavailable:', error);
       for (const node of queue) unavailable(node);
       queue.clear();
     } finally {

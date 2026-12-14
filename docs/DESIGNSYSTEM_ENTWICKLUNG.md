@@ -54,7 +54,13 @@ Reguläre Buttons werden mit `actionButton()` bzw. `splitActionButton()` in der 
 
 `responsive: true` reduziert explizit ausgewählte Aktionen bei maximal 740 px auf das Icon, `mobileLabel` ersetzt nur die sichtbare Beschriftung. Die volle Bezeichnung bleibt in `aria-label` und `title`; `iconOnly` und `size` behalten ihre Verträge. Diese Optionen nicht pauschal für Anlegeaktionen, beschriftete Aktionsgruppen oder Dialogfooter setzen. `exportActionGroup({id, label, accessibleLabel, actions, disabled})` rendert alternative Exportformate einmal; `bindExportGroups()` schließt per Escape, Fokuswechsel, Außenklick und Breakpointwechsel. Download-, Kopier- und Upload-SVGs zentral aus `action-icons.js` beziehen. Der Renderer kennzeichnet reguläre mobil beschriftete Icon-Text-Aktionen mit `ds-action--labelled`. Die gemeinsamen `.actions`- und `.ds-inline-actions`-Zeilen lassen diese Aktionen bis 740 px den freien Platz ihrer Flexzeile ausfüllen. Fachliche bereits bestehende umbrechende Aktionszeilen können denselben Layoutvertrag mit `data-ds-action-row` verwenden; keine pauschalen Breitenregeln auf alle Buttons anwenden. Einzelne Aktionen in Grid- oder Spaltenlayouts erhalten die volle verfügbare Zeile, ohne Eingabefelder oder Spezialsteuerungen zu verändern. Mit `.ds-action-stack-mobile` können bestehende Aktionszeilen (auch außerhalb eines Dialogfooters) explizit mobil untereinander angeordnet werden. Die Möbel-Mehrfachauswahl und weitere fachliche Formularaktionen verwenden diese Variante mit vollständigen Beschriftungen; die beiden Einstiegsknöpfe der Flight-Übersicht nutzen `ds-header-actions--equal-mobile`. Anlegeaktionen in Abschnittsköpfen nutzen `ds-heading-actions-stack-mobile` mit vollständigen Labels; kompakte Begleitaktionen bleiben neben dem Titel. Die Fotowerkzeuge nutzen auch für ihre beschrifteten Small-Aktionen den gemeinsamen Renderer und die zentralen Icons.
 
+Flaschen- und Möbelfotos verwenden dieselbe Foto-Aktionsgruppe `renderPhotoActions()` mit kontextspezifischer Upload-Beschriftung und nativen Input-Attributen.
+
 Die direkt gerenderten Spezialcontrols sind im Designsystem dokumentiert und durch `scripts/check-standard-buttons.js` (über `npm run check`) abgegrenzt. Das Skript prüft die Verwendung der gemeinsamen Button-Komponente in Templates, nicht die Auswahl ihrer Größenvariante. Neue direkt gerenderte Spezialcontrols erfordern eine fachliche Begründung und einen Geometrietest.
+
+## Abschnittsnavigation
+
+`sectionWorkspace()` rendert die gemeinsame Desktop- und Mobilnavigation. Hilfe und Einstellungen verwenden `activateSectionWorkspace()` zur Auswahl bereits gerenderter Panels (`data-section-panel`): aktive Navigation, `aria-current`, mobile Auswahl und Sichtbarkeit werden gemeinsam aktualisiert, ohne Formulare neu zu rendern. Analyse und Lager behalten ihre routenbasierte Navigation.
 
 ## Auswahlfelder
 
@@ -62,7 +68,7 @@ Einfache native Selects erhalten im DOM-Renderer nur in Browsern mit vollständi
 
 ## Fotogalerien
 
-Die gemeinsame Pointer-Sortierung verwendet auf Touch-Geräten den Ziehgriff. Die Schnellerfassung erlaubt bei mehreren sortierbaren Fotos zusätzlich die direkte Touch-Geste auf der Bildfläche (`data-photo-touch-drag`); nur diese Flächen und die Griffe unterbinden native Scrollgesten. Bei laufendem Upload bzw. Speichern bleiben die Sortiercontrols gesperrt. Der kompakte Foto-Löschbutton verwendet ohne natives Button-Padding dieselbe zentrierte SVG-Geometrie in gespeicherten, lokalen und Möbelfotogalerien.
+Die gemeinsame Pointer-Sortierung verwendet auf Touch-Geräten den Ziehgriff. Die Schnellerfassung erlaubt bei mehreren sortierbaren Fotos zusätzlich die direkte Touch-Geste auf der Bildfläche (`data-photo-touch-drag`); nur diese Flächen und die Griffe unterbinden native Scrollgesten. Bei laufendem Upload bzw. Speichern bleiben die Sortiercontrols gesperrt. Die Schnellerfassung verwendet dieselben Fotokacheln und denselben Bildeditor wie die Flaschendetails; Bearbeiten und Löschen sind bei ausstehendem Upload, nicht bestätigtem Fotostand oder laufender Automatik des jeweiligen Fotos gesperrt. Der kompakte Foto-Löschbutton verwendet ohne natives Button-Padding dieselbe zentrierte SVG-Geometrie in gespeicherten, lokalen und Möbelfotogalerien.
 
 ## Numerische Eingabefelder
 
@@ -71,6 +77,8 @@ Zahlenfelder verwenden fachlich passende native `min`-/`max`- und `step`-Attribu
 ## Bearbeitungsschutz
 
 Neue Editoren mit lokalem Entwurf verwenden den gemeinsamen Bearbeitungsschutz. Standardformulare registrieren den ursprünglichen Formularzustand und den echten asynchronen Speicherhandler. Eigenständige Widgets registrieren einen Teilnehmer mit `isDirty()`, optional `pending()`, `save()` und `canSave()` sowie `discard()`. Eine Speicheraktion liefert `true` ausschließlich nach bestätigter Persistenz. Direkte und vom Dialog ausgelöste Speicherungen verwenden denselben Single-Flight-Vertrag. Modalentwürfe werden der konkreten Dialoginstanz über `registerEditor()` zugeordnet; programmatische Erfolgsschließungen bleiben von Benutzer-Dismissal getrennt. Prüfe insbesondere den vollständigen Entwurfserhalt bei Fehlern und bei verschachtelten Modals.
+
+Standardbestätigungen werden von `createModal()` verwaltet: `confirm()` gibt die Benutzerentscheidung zurück und stellt den Elterndialog wieder her; `confirmAction()` verwendet denselben Dialograhmen und Text, den destruktiven Footer und den übergebenen asynchronen Persistenzhandler. Bei einem Fehler bleibt die Bestätigung geöffnet, Mehrfachauslösung wird verhindert, und ein verspäteter Erfolg darf keinen inzwischen geöffneten Dialog schließen. Fachlich mehrstufige Dialoge (z. B. Lagerbelegung) behalten ihre eigenen Inhalte.
 
 ## Vor einem UI-Commit
 

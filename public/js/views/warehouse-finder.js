@@ -1,3 +1,4 @@
+import {bottleStatusText} from '../domain/labels.js';
 import {arrowRightIcon, locationIcon, warehouseIcon} from '../ui/action-icons.js';
 import {actionLink, actionButton} from '../ui/buttons.js';
 import {composeMarkup} from '../ui/render-plan.js';
@@ -10,11 +11,6 @@ import {loadTemplates} from '../ui/templates.js';
 const renderTemplate = await loadTemplates('warehouse/warehouse-finder.html');
 
 
-const statusKeys = {
-  closed: 'home.status.closed',
-  open: 'analytics.inventory.openedStatus',
-  empty: 'home.status.empty',
-};
 
 /**
  * Prepares warehouse search results and matching-count summary.
@@ -30,7 +26,7 @@ export function renderWarehouseFinderResults({items, total, page, pages}) {
   const cards = composeMarkup(items.map(({bottle, place}) => {
     const photo = bottle.photoPath ? renderTemplate('img', {src: String(displayImageUrl(bottle.photoPath, 'thumb') ?? ''), }) : renderTemplate('img2');
     const inventory = bottle.number ? `#${String(bottle.number ?? '')} · ` : '';
-    const status = statusKeys[bottle.status] ? t(statusKeys[bottle.status]) : '';
+    const status = bottleStatusText(bottle.status, '');
     const volume = bottle.volumeMl != null ? `${String(bottle.volumeMl ?? '')} ml` : '';
     const type = bottle.volumeType === 'sample' ? t('forms.bottle.sampleBottle') : '';
     const meta = [volume, type, status].filter(Boolean).join(' · ');

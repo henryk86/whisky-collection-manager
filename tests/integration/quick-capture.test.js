@@ -126,6 +126,35 @@ test('quick capture pairs devices, retains the exact FIFO bottle and survives a 
   } finally {await ctx.stop();}
 });
 
+test('quick capture exposes the displayed bottle deletion validator and rejects stale photo removal', async () => {
+  const ctx = await startTestServer();
+  try {
+    const {bottling, bottle} = (await api(ctx.base, '/api/bottlings', 'POST', {name: 'Capture delete', firstBottle: {inventoryNumber: 'DEL-1'}})).data;
+    const producer = (await api(ctx.base, '/api/quick-capture/start', 'POST', {})).data;
+    const receiver = (await api(ctx.base, '/api/quick-capture/join', 'POST', {code: producer.code})).data;
+    assert.ok((await fetch(`${ctx.base}/api/quick-capture/items`, {
+      method: 'POST', headers: {'Content-Type': 'application/json', 'X-WCM-Capture': producer.token},
+      body: JSON.stringify({bottlingId: bottling.id, bottleId: bottle.id}),
+    })).ok);
+    const endpoint = `/api/bottles/${bottle.id}/photos`;
+    const first = await api(ctx.base, endpoint, 'POST', {image});
+    assert.equal(first.status, 201);
+    const active = async () => (await (await fetch(`${ctx.base}/api/quick-capture`, {headers: {'X-WCM-Capture': receiver.token}})).json()).active.bottle;
+    const before = await active();
+    assert.match(before.deleteRevision, /^"[a-f0-9]{64}"$/);
+    assert.equal(before.deleteRevision, (await api(ctx.base, `/api/bottlings/${bottling.id}`)).data.bottling.bottles[0].deleteRevision);
+    const second = await api(ctx.base, endpoint, 'POST', {image});
+    assert.equal(second.status, 201);
+    const remove = revision => fetch(ctx.base + `${endpoint}/${first.data.id}`, {method: 'DELETE', headers: {'If-Match': revision}});
+    assert.equal((await remove(before.deleteRevision)).status, 412);
+    const current = await active();
+    assert.deepEqual(current.photos.map(photo => photo.id), [first.data.id, second.data.id]);
+    assert.notEqual(current.deleteRevision, before.deleteRevision);
+    assert.equal((await remove(current.deleteRevision)).status, 200);
+    assert.deepEqual((await active()).photos.map(photo => photo.id), [second.data.id]);
+  } finally {await ctx.stop();}
+});
+
 test('capture credentials never replace application login or cross account boundaries', async () => {
   const ctx = await startTestServer();
   try {

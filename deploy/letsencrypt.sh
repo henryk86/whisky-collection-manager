@@ -82,6 +82,8 @@ case "$provider" in
     netcup-clouddns|netcup-legacy)        
         # Unlike certbot's own plugin images this image has /usr/bin/env as its
         # entrypoint, so the 'certbot' executable must be passed explicitly.
+        # Deliberately follow current plugin/Certbot builds, including timer
+        # renewals. See docs/LETS_ENCRYPT.md for the supply-chain trust boundary.
         image=coldfix/certbot-dns-netcup:latest
         plugin=dns-netcup
         propagation=${propagation:-900}

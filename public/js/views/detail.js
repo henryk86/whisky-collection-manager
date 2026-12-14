@@ -1,4 +1,4 @@
-import {hasBottlingDetail} from '../domain/bottling-details.js';
+import {hasBottlingDetail} from '../../../shared/bottling-properties.js';
 import {createDetailViewModel} from './models/detail.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {actionButton, splitActionButton, actionLink} from '../ui/buttons.js';
@@ -16,46 +16,6 @@ import {loadTemplates} from '../ui/templates.js';
 
 const renderTemplate = await loadTemplates('detail/detail.html');
 
-/**
- * Returns the localized label of a physical bottle's current inventory status.
- *
- * @param {*} status Status value determining the next action.
- * @return {*} Localized label for the physical bottle's inventory status.
- */
-const bottleStatusText = status => t(({
-  closed: 'home.status.closed',
-  open: 'analytics.inventory.openedStatus',
-  empty: 'home.status.empty',
-})[status] || 'features.distilleries.unknownStatus');
-const FACT_KEYS = Object.freeze({
-  'Whisky-Kategorie': 'forms.bottling.whiskyCategory',
-  'Marke': 'forms.bottling.brandOrProductLine',
-  'Beteiligte Destillerien': 'forms.bottling.participatingDistilleries',
-  'Zusammensetzung vollständig': 'detail.facts.labelCompositionComplete',
-  'Alter': 'forms.bottling.ageYears',
-  'Alkoholgehalt': 'forms.bottling.abv',
-  'Erscheinungsjahr': 'forms.bottling.releaseYear',
-  'Nennfüllmenge laut Abfüllung': 'forms.bottling.nominalVolume',
-  'Label': 'forms.bottling.label',
-  'Abgefüllt für': 'forms.bottling.bottledFor',
-  'Zielmarkt': 'forms.bottling.market',
-  'Abfüller': 'forms.bottling.bottler',
-  'Region': 'detail.facts.labelRegion',
-  'Land': 'detail.facts.labelCountry',
-  'Fasstyp': 'forms.bottling.caskType',
-  'Destilliert am': 'forms.bottling.distillationDates',
-  'Abgefüllt am': 'forms.bottling.bottlingDate',
-  'Fassnummer': 'forms.bottling.caskNumber',
-  'Limitierte Auflage': 'detail.facts.labelLimitedEdition',
-  'Whiskybase-ID': 'forms.bottling.whiskybaseId',
-});
-/**
- * Resolves the localized label of a bottling detail field.
- *
- * @param {*} label Label shown to the user.
- * @return {*} Localized field label, falling back to the supplied label.
- */
-const factLabel = label => FACT_KEYS[label] ? t(FACT_KEYS[label]) : label;
 import {
   editIcon, deleteIcon, locationIcon, newBottlingIcon,
   closeIcon, arrowRightIcon,
@@ -65,7 +25,7 @@ import {
 import {glencairnRatingSymbol} from '../ui/glencairn-icon.js';
 import {flavorChart} from '../ui/flavor-profile.js';
 import {displayImageUrl, formatValue, formatDate} from '../ui/format.js';
-import {bottleStatusLabels} from '../domain/labels.js';
+import {bottleStatusText} from '../domain/labels.js';
 
 import {startPhotoUploadStatus, uploadPhotos} from '../features/photos.js';
 import {uploadFiles} from '../features/files.js';
@@ -276,8 +236,8 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
           facts.length ? detailGrid(
             composeMarkup(facts.map(([label, value, suffix = '']) =>
               detailField({
-                label: factLabel(label),
-                value: `${formatValue(value === "Ja" ? t("common.choices.yes") : value === "Nein" ? t("common.choices.no") : value)}${suffix ? ` ${String((suffix === "Jahre" ? t("detail.facts.yearSuffix") : suffix) ?? '')}` : ''}`,
+                label: t(label),
+                value: `${formatValue(label === "detail.facts.labelCompositionComplete" ? t(value) : value)}${suffix ? ` ${String((suffix === "detail.facts.yearSuffix" ? t(suffix) : suffix) ?? '')}` : ''}`,
                 valueHtml: true, variant: 'fact',
               }))),
             {columns: 2, className: 'forms'}

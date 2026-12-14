@@ -31,7 +31,7 @@ test(
       assert.equal(csv.status, 200);
       const csvText = await csv.text();
       assert.match(csvText, /"Öffnungsdatum";"Leerdatum"/);
-      assert.match(csvText, /"2024-02-28";"2024-03-01"/);
+      assert.match(csvText, /"28.02.2024";"01.03.2024"/);
       const invalidDay = await requestJson(ctx.base, `/api/bottles/${bottleId}`, 'PATCH', {emptiedAt: '2026-02-30', });
       assert.equal(invalidDay.status, 400);
       const invalidOrder = await requestJson(ctx.base, `/api/bottles/${bottleId}`, 'PATCH', {emptiedAt: '2024-02-27', });

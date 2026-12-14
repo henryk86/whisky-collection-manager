@@ -69,7 +69,7 @@ test('old and new import payloads retain precision, filters match any year, anal
   assert.equal(extraColumnValue('distillationYear', release, null, collection), '2011, 2012');
   assert.deepEqual(distillationYearsOf(release), [2011, 2012]);
   assert.deepEqual(distillationDatesOf(release), ['2012-02-29']);
-  assert.equal(bottlingDetails(release, () => '').find(([key]) => key === 'Destilliert am')[1], '2011, 29.02.2012');
+  assert.equal(bottlingDetails(release, () => '').find(([key]) => key === 'forms.bottling.distillationDates')[1], '2011, 29.02.2012');
   assert.match(mapBottlingFacts(release), /Dest\. 2011, 2012/);
   assert.deepEqual(analyzeCollection(collection).profile.distillationYears, [{name: '2011, 2012', count: 1}]);
 });

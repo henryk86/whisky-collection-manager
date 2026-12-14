@@ -1,3 +1,4 @@
+import {bottleStatusText} from '../../domain/labels.js';
 import {shelfLevels, visibleShelfFront, doorRangeForIndex, furnitureHeight} from '../../../../shared/warehouse-compartments.js';
 import {storagePath} from '../../domain/warehouse-storage-path.js';
 import {displayedTastingRating} from '../../../../shared/tasting-records.js';
@@ -107,17 +108,12 @@ export function createBottlePreviewFacts(w, bottle, bottling, physicalBottle) {
   // The live warehouse resource includes every fact needed by this preview.
   const release = bottling || bottle;
   const physical = physicalBottle || bottle;
-  const statusKey = {
-    closed: 'home.status.closed',
-    open: 'analytics.inventory.openedStatus',
-    empty: 'home.status.empty',
-  }[bottle.status];
   return [
     [
       t('forms.bottle.inventoryNumber'),
       bottle.number || t('imports.bottles.noInventoryNumber'),
     ],
-    [t('forms.bottle.statusLabel'), statusKey ? t(statusKey) : null],
+    [t('forms.bottle.statusLabel'), bottleStatusText(bottle.status, '') || null],
     [
       t('forms.bottle.type'),
       t(bottle.volumeType === 'sample' ? 'forms.bottle.sampleBottle' : 'forms.bottle.normalBottle'),

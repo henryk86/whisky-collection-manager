@@ -11,7 +11,7 @@ import {addActionLabel, successIcon, warningIcon, moreIcon, archiveIcon, backupI
 import {jobErrorText} from '../i18n/job-errors.js';
 import {loadTemplates} from '../ui/templates.js';
 import {passwordVisibilityToggle} from '../ui/password-visibility.js';
-import {createProfileViewModel, providerOptions}
+import {createProfileViewModel, providerName}
   from '../features/backups/profile-model.js';
 
 const renderTemplate = await loadTemplates('backups/backups.html');
@@ -125,11 +125,7 @@ export function renderBackupSection(state) {
           legacy: legacy ? '' : p.enabled ? 'online' : '',
           scheduleStatus: legacy ?
             t("backups.legacy.resticProfile") : p.enabled ? t("backups.schedule.enabled") : t("backups.schedule.manual"),
-          content: ({
-            local: t('backups.providers.local'),
-            other: t('backups.providers.other'),
-          })[p.provider] || providerOptions[p.provider] ||
-            p.provider,
+          content: providerName(p.provider),
           provider: p.provider === 'local' ? p.targetPath : `${p.remote}:${p.targetPath}`,
           warning: legacy ?
             renderTemplate('warning4') : renderTemplate('muted', {

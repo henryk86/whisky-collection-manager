@@ -1,3 +1,4 @@
+import {bottlingDistilleryIds} from '../../../shared/collection-selectors.js';
 /**
  * Offline and deterministic proposals. The scores are heuristics, not claims
  * about taste.
@@ -132,7 +133,7 @@ function novelty(item, today) {
 function repeatedDistilleries(items) {
   const ids = new Set(); let repeated = 0;
   for (const item of items) {
-    const own = item.bottling.distilleryIds || (item.bottling.distilleryId ? [item.bottling.distilleryId] : []);
+    const own = bottlingDistilleryIds(item.bottling);
     if (own.some(id => ids.has(id))) repeated++;
     for (const id of own) ids.add(id);
   }

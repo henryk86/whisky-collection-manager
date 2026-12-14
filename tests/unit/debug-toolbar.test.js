@@ -63,6 +63,9 @@ test('debug trust boundary requires loopback peer and local unforwarded same-ori
   const request = (headers = {}, remoteAddress = '127.0.0.1') => ({socket: {remoteAddress}, headers: {host: url.host, ...headers}});
   assert.ok(allowsDevelopmentRequest(request(), url));
   assert.ok(allowsDevelopmentRequest(request({origin: url.origin, 'sec-fetch-site': 'same-origin'}), url));
+  const secure = {socket: {remoteAddress: '127.0.0.1', encrypted: true}, headers: {host: 'localhost:443', origin: 'https://localhost'}};
+  assert.ok(allowsDevelopmentRequest(secure, new URL('https://localhost/__wcm_debug/info')));
+  assert.equal(allowsDevelopmentRequest(secure, new URL('http://localhost:443/__wcm_debug/info')), false);
   assert.equal(allowsDevelopmentRequest(request({}, '192.168.1.20'), url), false);
   for (const headers of [{host: 'evil.example'}, {host: 'localhost:8123'}, {'x-forwarded-for': '127.0.0.1'}, {forwarded: 'for=127.0.0.1'}, {origin: 'http://evil.example'}, {'sec-fetch-site': 'cross-site'}, {'sec-fetch-site': 'same-site'}]) {
     assert.equal(allowsDevelopmentRequest(request(headers), url), false, JSON.stringify(headers));

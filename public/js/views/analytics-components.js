@@ -1,3 +1,5 @@
+import {countryTranslationKey} from '../domain/countries.js';
+import {UNKNOWN_CURRENCY} from '../domain/analytics.js';
 import {createRankBarViewModel, aggregateAnalyticsPeriods, createCompositionViewModel, sortAnalyticsPeriods} from './models/analytics.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {headingTitle} from '../ui/headers.js';
@@ -24,107 +26,36 @@ export const number = v => Number.isFinite(v) ? new Intl.NumberFormat(currentLan
  */
 export const money = (v, currency) => {
   if (!Number.isFinite(v)) return '–';
-  if (currency === 'UNBEKANNT' || !/^[A-Z]{3}$/.test(currency)) return t("analytics.finance.unknownCurrency", {amount: number(v)});
+  if (currency === UNKNOWN_CURRENCY || !/^[A-Z]{3}$/.test(currency)) return t("analytics.finance.unknownCurrency", {amount: number(v)});
   try {
     return new Intl.NumberFormat(currentLanguage(), {style: 'currency', currency, maximumFractionDigits: 2}).format(v);
   }
   catch {return `${number(v)} ${currency}`;}
 };
 
-const CATEGORY_KEYS = Object.freeze({
-  'Unbekannt': 'analytics.category.unknown',
-  'NAS / unbekannt': 'analytics.category.nasUnknown',
-  '0–5 Jahre': 'analytics.category.age0to5',
-  '6–10 Jahre': 'analytics.category.age6to10',
-  '11–15 Jahre': 'analytics.category.age11to15',
-  '16–20 Jahre': 'analytics.category.age16to20',
-  '21+ Jahre': 'analytics.category.age21plus',
-  'Unter 40 %': 'analytics.category.abvBelow40',
-  '40–46 %': 'analytics.category.abv40to46',
-  'Über 46–50 %': 'analytics.category.abv46to50',
-  'Über 50–60 %': 'analytics.category.abv50to60',
-  'Über 60 %': 'analytics.category.abvAbove60',
-  'Vollständig': 'analytics.category.complete',
-  'Unvollständig': 'analytics.category.incomplete',
-  'Verknüpft': 'analytics.category.linked',
-  'Nicht verknüpft': 'analytics.category.notLinked',
-  'Originalabfüllung': 'analytics.category.originalBottling',
-  'Unabhängige Abfüllung': 'analytics.category.independentBottling',
-  'Händler unbekannt': 'analytics.category.merchantUnknown',
-  'Geschlossen': 'home.status.closed',
-  'Geöffnet': 'analytics.inventory.openedStatus',
-  'Leer': 'home.status.empty',
-  'Standardflaschen': 'home.inventory.standardBottles',
-  'Samples': 'analytics.inventory.samples',
-  'Nicht angegeben': 'analytics.category.notSpecified',
-  'Andere / nicht eindeutig': 'analytics.category.otherBottler',
-  'Mit Notizen': 'analytics.category.withNotes',
-  'Ohne Notizen': 'analytics.category.withoutNotes',
-  'Nicht klassifiziert': 'analytics.category.notClassified',
-  'Alter': 'analytics.quality.missingAge',
-  'Alkoholgehalt': 'analytics.quality.missingAbv',
-  'Destillationsjahr': 'analytics.quality.missingDistillationYear',
-  'Abfülljahr': 'analytics.quality.missingBottlingYear',
-  'Herkunft nicht zuordenbar': 'analytics.quality.missingOrigin',
-  'Whiskyregion (Schottland)': 'analytics.quality.missingScotchRegion',
-  'Fasstyp': 'analytics.quality.missingCask',
-  'Whiskytyp': 'analytics.quality.missingWhiskyType',
-  'Destillerie': 'analytics.quality.missingDistillery',
-  'Kaufpreis': 'analytics.quality.missingPurchasePrice',
-  'Kaufdatum': 'analytics.quality.missingPurchaseDate',
-  'Bewertung': 'analytics.quality.missingRating',
-});
+/**
+ * Resolves a row's category key, keeping user-provided names literal.
+ * @param {!Object} row Analytics row.
+ * @return {string} Localized category or original name.
+ */
+export const categoryLabel = row => row.labelKey ? t(row.labelKey) : String(row.name ?? '');
 
 /**
- * Resolves the localized analytics category label.
- *
- * @param {*} label Label shown to the user.
- * @return {*} Localized category name, falling back to the supplied label.
+ * Resolves a country identifier for display, retaining unknown user-provided names.
+ * @param {string} name Canonical country identifier.
+ * @return {string} Localized country name.
  */
-export const categoryLabel = label => CATEGORY_KEYS[label] ? t(CATEGORY_KEYS[label]) : label;
-
-const COUNTRY_KEYS = Object.freeze({
-  'Schottland': 'countries.scotland',
-  'Vereinigtes Königreich': 'countries.unitedKingdom',
-  'Deutschland': 'countries.germany',
-  'Irland': 'countries.ireland',
-  'Nordirland': 'countries.northernIreland',
-  'USA': 'countries.unitedStates',
-  'Mexiko': 'countries.mexico',
-  'Schweden': 'countries.sweden',
-  'Kanada': 'countries.canada',
-  'Indien': 'countries.india',
-  'Australien': 'countries.australia',
-  'Frankreich': 'countries.france',
-  'Belgien': 'countries.belgium',
-  'Neuseeland': 'countries.newZealand',
-  'Spanien': 'countries.spain',
-  'Island': 'countries.iceland',
-  'Tschechien': 'countries.czechia',
-  'Südkorea': 'countries.southKorea',
-  'Polen': 'countries.poland',
-  'Schweiz': 'countries.switzerland',
-  'Norwegen': 'countries.norway',
-  'Italien': 'countries.italy',
-  'Dänemark': 'countries.denmark',
-  'Südafrika': 'countries.southAfrica',
-  'Brasilien': 'countries.brazil',
-  'Niederlande': 'countries.netherlands',
-  'Finnland': 'countries.finland',
-  'Wales': 'countries.wales',
-  'England': 'countries.england',
-  'Japan': 'countries.japan',
-  'Taiwan': 'countries.taiwan',
-  'China': 'countries.china',
-});
+export function countryName(name) {
+  const key = countryTranslationKey(name);
+  return key ? t(key) : name;
+}
 
 /**
- * Resolves a country name for the current interface language.
- *
- * @param {*} name Environment variable or setting name.
- * @return {*} Localized country name, falling back to the category label.
+ * Formats the currency heading without exposing the internal missing-currency token.
+ * @param {string} currency Currency identifier.
+ * @return {string} Code or localized fallback.
  */
-export const countryName = name => COUNTRY_KEYS[name] ? t(COUNTRY_KEYS[name]) : categoryLabel(name);
+export const currencyName = currency => currency === UNKNOWN_CURRENCY ? t('analytics.category.unknown') : currency;
 
 /**
  * Prepares localized no-matching-data message.
@@ -215,7 +146,7 @@ export function rankBars(rows, {value = 'count', format = number, limit = 14,
   if (!data.length) return empty();
   return renderTemplate('analyticsBars', {
     data: composeMarkup(data.map(({row, width}) => {
-      const label = categoryLabel(row.name);
+      const label = categoryLabel(row);
       const title = String((format(row[value], row.currency)) ?? '');
       const opener = drill && row.id !== undefined && row.id !== null && String(row.id).trim() ?
         renderTemplate('analyticsDistillery', {
@@ -261,7 +192,7 @@ export function composition(rows, {drill = null} = {}) {
   ];
   const slices = segments.map(({from, to}, i) => `${colors[i % colors.length]} ${from.toFixed(2)}% ${to.toFixed(2)}%`);
   const legend = composeMarkup(segments.map(({row, percent}, i) => {
-    const label = String((row.displayName ?? categoryLabel(row.name)) ?? '');
+    const label = String((row.displayName ?? categoryLabel(row)) ?? '');
     const count = `${number(row.count)} (${number(percent)} %)`;
     const action = drill && (drill.kind === 'country' || Object.hasOwn(drill, row.name)) ?
       {'data-act': 'analytics-drill-filter', 'data-kind': drill.kind, 'data-value': drill.kind === 'country' ? row.name : drill[row.name]} : null;
@@ -277,7 +208,7 @@ export function composition(rows, {drill = null} = {}) {
     });
   }));
   return renderTemplate('analyticsComposition', {
-    ariaLabel: String((segments.map(({row}) => `${row.name}: ${row.count}`).join(', ')) ?? ''),
+    ariaLabel: String((segments.map(({row}) => `${row.displayName ?? categoryLabel(row)}: ${row.count}`).join(', ')) ?? ''),
     slices: slices.join(','),
     number: number(total),
     legend: legend,
@@ -324,7 +255,7 @@ export function bottlingLink(item, extra = '') {
 export function distilleryLink(item) {
   return renderTemplate('analyticsDistillery2', {
     id: String(item.id ?? ''),
-    name: String(item.name ?? ''),
+    name: categoryLabel(item),
   });
 }
 

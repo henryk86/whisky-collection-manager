@@ -992,7 +992,7 @@ test(
       const [download] = await Promise.all([
         page.waitForEvent('download'), sheetOptions.locator('[data-act="tasting-flight-sheet-export"]').click(),
       ]);
-      assert.match(download.suggestedFilename(), /^Tasting-Flight-.*\.pdf$/);
+      assert.match(download.suggestedFilename(), /^Verkostungsbogen-.*\.pdf$/);
       const pdf = fs.readFileSync(await download.path()).toString('latin1');
       assert.match(pdf, /^%PDF-/);
       assert.match(pdf, /\/MediaBox \[0 0 841\.89 595\.28\]/);

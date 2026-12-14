@@ -1,3 +1,4 @@
+import {bottlingDistilleryIds, allBottles as inventoryBottles, findBottle as findInventoryBottle} from '../../../shared/collection-selectors.js';
 import {displayPhotoPath} from '../../../shared/photo-images.js';
 
 /** @typedef {import('../../../shared/types.js').Bottling} Bottling */
@@ -30,13 +31,7 @@ export function createSelectors(state) {
    */
   const distilleryName = id => state.collection.distilleries.find(d => d.id === id)?.name || 'Unbekannte Destillerie';
 
-  /**
-   * Reads contributor IDs, including the old single-ID representation.
-   *
-   * @param {Bottling & {distilleryId?: string}} b Bottling with current or legacy contributor metadata.
-   * @return {!Array<string>} Contributor IDs in their stored order.
-   */
-  const distilleryIds = b => Array.isArray(b.distilleryIds) ? b.distilleryIds : (b.distilleryId ? [b.distilleryId] : []);
+  const distilleryIds = bottlingDistilleryIds;
 
   /**
    * Resolves and joins a bottling's contributor names.
@@ -58,25 +53,14 @@ export function createSelectors(state) {
    * Flattens all owned bottlings into the physical inventory.
    * @return {!Array<Bottle>} Physical bottles in collection order.
    */
-  const allBottles = () => state.collection.bottlings.flatMap(b => b.bottles || []);
+  const allBottles = () => inventoryBottles(state.collection);
 
   /**
    * Finds a physical bottle together with its owning bottling.
-   *
    * @param {string} id Physical bottle identifier.
    * @return {?BottleOwner} Matched record pair, or null if absent.
    */
-  const findBottle = id => {
-    for (const bottling of state.collection.bottlings) {
-      const bottle = (bottling.bottles || []).find(b => b.id === id);
-      if (bottle) {
-        return {
-          bottle, bottling,
-        };
-      }
-    }
-    return null;
-  };
+  const findBottle = id => findInventoryBottle(state.collection, id);
 
   /**
    * Resolves the effective image of the first photo across a bottling's physical inventory.

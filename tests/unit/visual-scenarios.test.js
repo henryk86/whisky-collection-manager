@@ -20,6 +20,24 @@ test('visual catalog has unique screenshot IDs and bounded capture matrices', ()
   }
 });
 
+test('2D room plan actions wait for the rendered plan before using its controls', () => {
+  const switchTo2D = '[data-act="warehouse-plan-mode"][data-mode="2d"]';
+  const waitForPlan = {waitFor: '.warehouse-map-wrap svg.warehouse-floor'};
+  const planScenarios = scenarios.filter(scenario => scenario.actions?.includes(switchTo2D));
+  assert.deepEqual(new Set(planScenarios.map(scenario => scenario.name)), new Set([
+    'warehouse-mixed-2d', 'modal-warehouse-room-occupied', 'warehouse-2d', 'modal-furniture', 'modal-furniture-manage',
+  ]));
+  for (const scenario of planScenarios) {
+    assert.deepEqual(scenario.actions.slice(0, 2), [switchTo2D, waitForPlan], scenario.name);
+  }
+  const furniture = planScenarios.find(scenario => scenario.name === 'modal-furniture');
+  assert.equal(furniture.actions[2], '[data-act="warehouse-furniture-new"]');
+  assert.equal(furniture.ready, '#warehouse-form');
+  for (const base of [true, false]) {
+    assert.equal(captureIds(base).filter(id => id.startsWith('modal-furniture__')).length, 4);
+  }
+});
+
 test('visual catalog explicitly covers drawer roles, page sections, menus and distinct dialogs', () => {
   const names = new Set(scenarios.map(scenario => scenario.name));
   for (const name of [

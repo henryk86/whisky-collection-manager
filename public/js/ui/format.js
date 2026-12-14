@@ -1,4 +1,4 @@
-import {currentLanguage} from '../i18n/index.js';
+import {currentLanguage, formatNumber} from '../i18n/index.js';
 /**
  * Encodes an application-relative stored image path for display.
  *
@@ -30,3 +30,24 @@ export const formatValue = n => n == null || n === '' ? '–' : String(n ?? '');
  * @return {string} Localized date or the missing-value dash.
  */
 export const formatDate = val => val ? new Date(val).toLocaleDateString(currentLanguage()) : '–';
+
+
+/**
+ * Formats a mebibyte count in the active application language. The
+ * caller supplies the appropriate unit label (for example MiB in backup progress).
+ * @param {number} bytes Byte count.
+ * @return {string} Localized number with up to one decimal place.
+ */
+export const formatMiB = bytes => formatNumber(bytes / 1024 ** 2, {maximumFractionDigits: 1});
+
+/**
+ * Formats document sizes using the existing KB/MB labels and rounding.
+ * @param {number} bytes File length in bytes.
+ * @return {string} Localized file size, or empty text for a non-finite value.
+ */
+export function formatFileSize(bytes) {
+  if (!Number.isFinite(bytes)) return '';
+  return bytes >= 1024 ** 2
+    ? `${formatMiB(bytes)} MB`
+    : `${formatNumber(Math.max(1, Math.ceil(bytes / 1024)))} KB`;
+}

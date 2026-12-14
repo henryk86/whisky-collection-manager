@@ -7,6 +7,7 @@ import {readBottlingProjection, readBottlingBottleIds, collectionETag} from '../
 import {sessionInfo, captureAccounts} from './auth.js';
 import {getBottlingStorage} from './warehouse.js';
 import {bottlingMetadata} from '../domain/bottling-metadata.js';
+import {deleteRevision} from '../domain/edit-revision.js';
 import {fail} from '../domain/errors.js';
 
 const filename = path.join(ROOT, '.wcm-quick-capture.json');
@@ -168,7 +169,7 @@ function snapshot(session, role, items = pendingItems(session)) {
     const {bottlingId, bottleId} = items[0];
     const projection = readBottlingProjection(bottlingId);
     const bottle = projection?.bottling.bottles.find(entry => entry.id === bottleId);
-    if (bottle) active = {name: projection.bottling.name, subtitle: projection.bottling.subtitle || '', bottle,
+    if (bottle) active = {name: projection.bottling.name, subtitle: projection.bottling.subtitle || '', bottle: {...bottle, deleteRevision: deleteRevision(bottle)},
       settings: projection.settings, storage: getBottlingStorage(bottlingId)[bottleId]?.label || null};
   }
   const device = peerDevice(session, role);

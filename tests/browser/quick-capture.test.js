@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {browserEngine, session} from './support.js';
 import {requestJson as api} from '../helpers/server.js';
 
@@ -399,5 +400,72 @@ test('browser: quick capture sorts camera photos using native touch gestures', {
     } finally {
       await client.detach();
     }
+  });
+});
+
+
+test('browser: quick capture edits and deletes a stored photo in the shared editor without leaving the queue', async () => {
+  await session(async ({page, open, base}) => {
+    const producer = (await api(base, '/api/quick-capture/start', 'POST', {})).data;
+    const created = await api(base, '/api/bottlings', 'POST', {name: 'Capture photo correction', firstBottle: {inventoryNumber: 'EDIT-1'}});
+    const {bottling, bottle} = created.data;
+    assert.equal(created.status, 201);
+    assert.equal((await api(base, '/api/settings', 'PATCH', {photoAutomation: {cutout: false, adjustments: false}})).status, 200);
+    assert.ok((await fetch(`${base}/api/quick-capture/items`, {
+      method: 'POST', headers: {'Content-Type': 'application/json', 'X-WCM-Capture': producer.token},
+      body: JSON.stringify({bottlingId: bottling.id, bottleId: bottle.id}),
+    })).ok);
+    await page.setViewportSize({width: 390, height: 844});
+    await open({query: `?view=quick-capture#wcm-capture=${producer.code}`});
+    const active = page.locator('.quick-capture-active');
+    await active.waitFor();
+    await active.locator('input[data-bottle-photos][capture]').setInputFiles('tests/fixtures/photo-import-reference.png');
+    const tile = active.locator('[data-photo-tile]');
+    const pen = tile.locator('[data-act="photo-editor-open"]');
+    const remove = tile.locator('[data-act="delete-photo"]');
+    await pen.waitFor();
+    await page.waitForFunction(() => document.querySelector('.quick-capture-active [data-act="photo-editor-open"]')?.disabled === false);
+    const photoId = await tile.getAttribute('data-photo-id');
+    const stored = async () => (await api(base, `/api/bottlings/${bottling.id}`)).data.bottling.bottles[0].photos;
+    const original = (await stored())[0];
+    assert.equal(original.id, photoId);
+    const image = 'data:image/png;base64,' + fs.readFileSync(new URL('../fixtures/photo-cutout-transparent.png', import.meta.url)).toString('base64');
+    const cutout = await api(base, `/api/bottles/${bottle.id}/photos/${photoId}/cutout`, 'PUT', {image});
+    assert.equal(cutout.status, 200);
+    await tile.locator('img[src*="cutout-"]').waitFor();
+    await pen.click();
+    await page.waitForFunction(() => document.querySelector('[data-photo-slider="exposure"]')?.disabled === false);
+    await page.locator('[data-photo-editor-tab="adjustments"]').click();
+    await page.locator('[data-photo-slider="exposure"]').evaluate(el => {
+      el.value = '0.6'; el.dispatchEvent(new Event('input', {bubbles: true}));
+    });
+    await page.locator('[data-act="photo-editor-save"]').click();
+    await page.locator('[data-photo-editor]').waitFor({state: 'detached'});
+    await tile.locator('img[src*="edit-"]').waitFor();
+    assert.equal((await stored())[0].cutout.adjustment.settings.exposure, .6);
+    assert.equal((await stored())[0].path, original.path);
+    await pen.click();
+    await page.waitForFunction(() => document.querySelector('[data-photo-slider="exposure"]')?.disabled === false);
+    assert.equal(Number(await page.locator('[data-photo-slider="exposure"]').inputValue()), .6);
+    await page.locator('[data-photo-editor-tab="cutout"]').click();
+    await page.locator('[data-act="photo-editor-remove-cutout"]').click();
+    await page.locator('[data-photo-editor]').waitFor({state: 'detached'});
+    await page.waitForFunction(() => {
+      const tile = document.querySelector('.quick-capture-active [data-photo-tile]');
+      return tile && !tile.querySelector('.photo-cutout-badge') && !tile.querySelector('[data-act="delete-photo"]').disabled;
+    });
+    assert.equal((await stored())[0].cutout, undefined);
+    assert.equal((await stored())[0].path, original.path);
+    await remove.click();
+    await page.locator('#modal-root [data-act="close-modal"]').first().click();
+    assert.equal((await stored()).length, 1);
+    await remove.click();
+    await page.locator('#modal-root [data-act="confirm-action"]').click();
+    await tile.waitFor({state: 'detached'});
+    assert.deepEqual(await stored(), []);
+    await active.locator('[data-act="quick-capture-finish"]').click();
+    await page.locator('#modal-root [data-act="modal-confirm-accept"]').waitFor();
+    await page.locator('#modal-root [data-act="close-modal"]').first().click();
+    assert.ok(await active.isVisible());
   });
 });

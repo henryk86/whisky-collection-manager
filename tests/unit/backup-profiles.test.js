@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validateProfile, validateRelativePath} from '../../server/services/backups.js';
 import {dueSlot, repositoryFor} from '../../worker/backup-worker.js';
+import {isBackupTargetPath, isBackupRemoteName} from '../../shared/backup-targets.js';
 
 const valid = {
   name: 'Dropbox täglich',
@@ -95,3 +96,46 @@ test(
     );
   }
 );
+
+
+test('server and worker independently reject unsafe backup targets with their existing error contracts', () => {
+  const invalid = [null, 123, [], {}, '', '../etc', '/root', 'usb/../secret',
+    'usb//foo', '.', 'x\\y', '.hidden', 'usb/.hidden', 'usb/foo:', 'foo/',
+    'foo\nbar', 'usb/ä', 'a'.repeat(181)];
+  for (const targetPath of invalid) {
+    assert.equal(isBackupTargetPath(targetPath), false);
+    assert.throws(() => validateRelativePath(targetPath), error => error.status === 400);
+    for (const provider of ['local', 'dropbox']) {
+      assert.throws(() => repositoryFor({...valid, provider, targetPath}),
+        error => error.backupJobCode === 'backup.errors.invalidTargetPath');
+    }
+  }
+  for (const targetPath of ['whisky', 'USB 1/whisky-backups_2026', 'a'.repeat(180), 'whisky/backups/2026']) {
+    assert.equal(isBackupTargetPath(targetPath), true);
+    assert.equal(validateRelativePath(targetPath), targetPath);
+    assert.equal(repositoryFor({...valid, targetPath}), `rclone:${valid.remote}:${targetPath}`);
+  }
+  assert.equal(validateRelativePath('  whisky/backups  '), 'whisky/backups');
+  assert.equal(repositoryFor({...valid, targetPath: '  whisky/backups  '}), 'rclone:my_dropbox:  whisky/backups  ');
+  assert.throws(() => validateProfile({...valid, provider: 'local', targetPath: 'usb'}),
+    error => error.code === 'api.errors.localBackupDestinationMustIncludeADriveAndFolderEGUsbWhiskyBackups');
+  assert.throws(() => validateProfile({...valid, provider: 'local', targetPath: 'usb/backups/2026'}),
+    error => error.code === 'api.errors.localBackupDestinationMustIncludeADriveAndFolderEGUsbWhiskyBackups');
+});
+
+test('server and worker share Rclone connection syntax without changing normalization or local profiles', () => {
+  for (const remote of [null, 123, [], {}, '', '_remote', '-remote', 'remote:name', 'remote/name', 'remote name', 'remote\nname', 'a'.repeat(51)]) {
+    assert.equal(isBackupRemoteName(remote), false);
+    assert.throws(() => validateProfile({...valid, remote}), error => error.status === 400);
+    assert.throws(() => repositoryFor({...valid, remote}), error => error.backupJobCode === 'backup.errors.invalidRcloneRemote');
+  }
+  for (const remote of ['A', 'my_backup-2026', 'A'.repeat(50)]) {
+    assert.equal(isBackupRemoteName(remote), true);
+    assert.equal(validateProfile({...valid, remote}).remote, remote);
+    assert.equal(repositoryFor({...valid, remote}), `rclone:${remote}:${valid.targetPath}`);
+  }
+  assert.equal(validateProfile({...valid, remote: '  my_dropbox  '}).remote, 'my_dropbox');
+  assert.throws(() => repositoryFor({...valid, remote: '  my_dropbox  '}),
+    error => error.backupJobCode === 'backup.errors.invalidRcloneRemote');
+  assert.equal(validateProfile({...valid, provider: 'local', remote: 'not:a:remote'}).remote, '');
+});

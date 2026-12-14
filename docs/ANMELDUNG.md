@@ -2,10 +2,10 @@
 
 ## Aktivierung und erster Zugang
 
-Loginpflicht standardmäßig **aus**; Nutzerverwaltung immer geschützt.
+Loginpflicht standardmäßig **aus**; Nutzerverwaltung immer geschützt. Ohne Loginpflicht kann jedes Gerät, das WCM über das Netz erreicht, die Sammlung lesen und ändern. Die Ersteinrichtung (Serverausgabe) und die Nutzerverwaltung weisen darauf hin; das Ausschalten erfordert eine Bestätigung mit diesem Hinweis. Administrative Backups bleiben zusätzlich geschützt.
 
 1. Startpasswort für `admin` aus einmaliger Serverausgabe lesen (`docker compose logs app`). Zufällig generiert, nur als Hash gespeichert, keine erneute Ausgabe.
-2. **Anmelden**; beim Erstlogin Passwort mit mindestens 12 Zeichen setzen. Logs vertraulich behandeln (können das Startpasswort dauerhaft enthalten).
+2. **Anmelden**; beim Erstlogin ein neues, nicht triviales Passwort mit mindestens 12 Zeichen setzen. Logs vertraulich behandeln (können das Startpasswort dauerhaft enthalten).
 3. **Einstellungen → Nutzerverwaltung**: Loginpflicht durch authentifizierten Administrator ein-/ausschalten; Bestätigung im Anwendungsdialog.
 
 ## Konten und Berechtigungen
@@ -25,6 +25,7 @@ Rollenwechsel: **Einstellungen → Nutzerverwaltung → Zum Administrator machen
 - Konten/Loginpflicht: `data/user.json` unter `WHISKY_DATA_DIR`; Docker `/srv/whisky/data/user.json`, Host `${WCM_DATA_DIR}/storage/data/user.json`.
 - Atomare Speicherung, Rechte 0600, außerhalb des Webverzeichnisses.
 - Individuell gesalzene scrypt-Hashes (`N=131072`, `r=8`, `p=1`, 64 Byte), keine rückentschlüsselbaren Passwörter.
+- Neue und geänderte Passwörter (auch temporäre) benötigen mindestens 12 Zeichen, höchstens 256 UTF-8-Bytes und dürfen keine Steuerzeichen enthalten. Offensichtlich schwache Werte wie kurze wiederholte Zeichenmuster, einfache Zahlenfolgen und verbreitete Wörter wie `password` oder `passwort` mit trivialen Zusätzen werden lokal abgelehnt. Keine erzwungenen Sonderzeichen oder Großbuchstaben, keine externe Passwortabfrage. Diese kleine Prüfung ist keine umfassende Liste kompromittierter Passwörter. Bereits gespeicherte Passwörter werden nicht geändert oder bei der Anmeldung zusätzlich geprüft.
 
 Sitzungen: zufällige 256-Bit-Tokens; Cookies HttpOnly, SameSite=Strict, unter HTTPS Secure. Ablauf nach 12 h absolut oder 2 h Inaktivität; Server-Neustart verwirft Sitzungen. Automatische Schnellerfassungs-GETs verlängern die Inaktivitätsfrist nicht.
 
@@ -41,7 +42,7 @@ Sitzungen: zufällige 256-Bit-Tokens; Cookies HttpOnly, SameSite=Strict, unter H
 | Gleichzeitig laufende Passwortprüfungen | 4 je Prozess |
 | Zählereinträge | 4096 je Prozess |
 
-Laufende Prüfungen reservieren einen Versuch; ausgeschöpfte Kapazität liefert HTTP 429. Erfolg setzt nur den Kontozähler zurück; Prozessneustart alle Zähler. Reverse Proxies teilen das Limit ihrer direkten IP, weitergereichte IP-Header werden nicht vertraut. Bestehende Sitzungen bleiben gültig. Bei Sperre Fehlversuche beenden und Frist abwarten, nicht den Schutz deaktivieren.
+Laufende Prüfungen reservieren einen Versuch; ausgeschöpfte Kapazität liefert HTTP 429 mit `Retry-After` in Sekunden. Bei einer Sperre entspricht der Wert der verbleibenden Sperrzeit (aufgerundet), bei laufenden Prüfungen ohne bekannte Endzeit wird eine erneute Anfrage frühestens nach einer Sekunde empfohlen. Bei ausgeschöpften Zählereinträgen ohne laufende Prüfung gilt der nächste mögliche Verfall eines Eintrags. Die Empfehlung ist keine Garantie für einen freien Platz. Erfolg setzt nur den Kontozähler zurück; Prozessneustart alle Zähler. Reverse Proxies teilen das Limit ihrer direkten IP, weitergereichte IP-Header werden nicht vertraut. Die globalen Grenzen schützen den Arbeitsspeicher, können aber bei vielen Quelladressen vorübergehend alle neuen Anmeldungen blockieren. Bestehende Sitzungen bleiben gültig. Bei Sperre Fehlversuche beenden und Frist abwarten, nicht den Schutz deaktivieren.
 
 Nach einer externen Änderung oder Wiederherstellung von `user.json` werden vorhandene Sitzungen bereits beim nächsten Zugriff ungültig. Laufende Passwortprüfungen dürfen danach keine Sitzung aus veralteten Zugangsdaten erstellen. Schreibanfragen mit JSON-Body werden nach dem Einlesen erneut auf ihre Berechtigung geprüft.
 

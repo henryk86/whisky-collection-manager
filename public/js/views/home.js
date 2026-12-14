@@ -21,11 +21,10 @@ import {loadTemplates} from '../ui/templates.js';
 const renderTemplate = await loadTemplates('collection/home.html');
 import {newBottlingIcon, inventoryScanIcon, chevronLeftIcon, chevronRightIcon, arrowUpIcon, arrowDownIcon, arrowsUpDownIcon, closeIcon, collectionTableIcon, collectionCardsIcon, flightPlanIcon, tagIcon, bottlingTagIcon, bottleTagIcon, bottlingCharacteristicIcons} from '../ui/action-icons.js';
 import {emptyState, panel as contentPanel} from '../ui/content.js';
-import {bottleStatusLabels} from '../domain/labels.js';
+import {bottleStatusOptions} from '../domain/labels.js';
 
 import {paginate, homePageUrl} from '../domain/pagination.js';
-import {savePageSizePreference} from '../domain/page-size-preference.js';
-import {saveCollectionModePreference} from '../domain/collection-view-preference.js';
+import {savePageSizePreference, saveCollectionModePreference} from '../domain/collection-view-preference.js';
 
 import {
   TABLE_COLUMNS, loadTableColumns, saveTableColumns, sortForColumn,
@@ -580,11 +579,11 @@ export function createHomeView({
           filtersExpanded: filtersExpanded,
           filters: t('home.filters.filters'),
           search: state.search,
-          entries: composeMarkup(Object.entries(bottleStatusLabels).map(([k]) =>
+          entries: composeMarkup(bottleStatusOptions().map(([k, label]) =>
             renderTemplate('homeOption2', {
               k: k,
               selectedAttributes: state.status === k ? {"selected": true} : {},
-              statusText: statusText(k),
+              statusText: label,
             }))),
           incompleteAttributes: state.completion === 'incomplete' ? {"selected": true} : {},
           completeAttributes: state.completion === 'complete' ? {"selected": true} : {},

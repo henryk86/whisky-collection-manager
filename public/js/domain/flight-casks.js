@@ -1,17 +1,9 @@
-import {CASK_DIMENSIONS} from './cask-classification.js';
+import {CASK_DIMENSIONS, retainCaskWeight} from './cask-classification.js';
 
 // Keep the existing public flight API available to callers.
 export {CASK_GROUPS, CASK_DIMENSIONS, CASK_PHASES, classifyCask, validCaskFilters, caskMatches} from './cask-classification.js';
 export const CASK_MODES = Object.freeze(['auto', 'similar', 'variety', 'specific']);
 export const AGE_MODES = Object.freeze(['auto', 'similar', 'variety', 'range']);
-
-/**
- * Retains the strongest known weight instead of counting duplicate mentions.
- * @param {!Record<string, number>} map Accumulated weights.
- * @param {string} key Feature identifier.
- * @param {number} weight Relevance of the cask phase.
- */
-const add = (map, key, weight) => {map[key] = Math.max(map[key] || 0, weight);};
 
 /**
  * Computes weighted Jaccard distance for two known feature sets.
@@ -43,7 +35,7 @@ function featureWeights(profile, group, dimension) {
   for (const entry of profile.profiles) {
     if (entry.group !== group) continue;
     for (const value of entry.features[dimension] || [])
-      add(weights, value, entry.weight);
+      retainCaskWeight(weights, value, entry.weight);
   }
   return weights;
 }

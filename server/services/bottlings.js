@@ -1,8 +1,8 @@
+import {appendPhysicalBottle} from '../domain/create-physical-bottle.js';
 import {requireEditRevision, requireDeleteRevision} from '../domain/edit-revision.js';
 import {bottlingMetadata} from '../domain/bottling-metadata.js';
 import {change} from '../storage/collection-store.js';
-import {normalizeBottle, normalizeBottling} from '../domain/normalization.js';
-import {markNumber} from '../domain/inventory.js';
+import {normalizeBottling} from '../domain/normalization.js';
 import {now, creationId, findBottle} from '../domain/collection.js';
 import {fail} from '../domain/errors.js';
 import {detachTastings} from '../../shared/tasting-flights.js';
@@ -47,19 +47,7 @@ export function createBottling(input) {
     };
     checkDistilleries(collection, bottling);
     collection.bottlings.push(bottling);
-    const bottle = {
-      ...normalizeBottle(input.firstBottle || {}, {}, collection),
-      id: bottleId,
-      photos: [],
-      files: [],
-      createdAt: timestamp,
-      updatedAt: timestamp,
-    };
-    if (bottle.volumeType === 'standard' && bottle.volumeMl == null && bottling.volumeMl != null) {
-      bottle.volumeMl = bottling.volumeMl;
-    }
-    markNumber(collection, bottle.inventoryNumber);
-    bottling.bottles.push(bottle);
+    const bottle = appendPhysicalBottle(collection, bottling, input.firstBottle || {}, bottleId, timestamp);
     return {
       bottling: bottlingMetadata(bottling), bottle,
     };

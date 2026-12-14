@@ -2,9 +2,8 @@ import {composeMarkup} from './render-plan.js';
 import {actionButton, actionLink} from './buttons.js';
 import {documentList, documentItem, emptyState} from './content.js';
 import {displayPhotoPath, isReferencePhoto} from '../../../shared/photo-images.js';
-import {displayImageUrl} from './format.js';
+import {displayImageUrl, formatFileSize} from './format.js';
 import {editIcon, closeIcon, deleteIcon, sparkleIcon, downloadIcon, receiptIcon} from './action-icons.js';
-import {formatFileSize} from '../features/files.js';
 import {loadTemplates} from './templates.js';
 import {t} from '../i18n/index.js';
 import {renderPhotoOrderControls} from './bottle-photos.js';
@@ -42,28 +41,29 @@ export function referencePhotoBadge(photo, template) {
  * Renders the existing photo tiles for stored or form-local photographs.
  * @param {string} id Gallery owner (bottle or draft identity).
  * @param {!Array<Object>} photos Photo records in display order.
- * @param {{draft?: boolean, inventoryNumber?: string}=} options Rendering context.
+ * @param {{draft?: boolean, inventoryNumber?: string, capture?: {sortingDisabled: boolean, actionsDisabled: boolean, pending: ReadonlySet<string>}}=} options Rendering context; capture retains the existing touch sorting behavior.
  * @return {import('./render-plan.js').RenderPlan|string} Shared tiles.
  */
-export function renderPhotoTiles(id, photos, {draft = false, inventoryNumber = ''} = {}) {
-  return composeMarkup(photos.map(photo => renderTemplate('photoTile', {
+export function renderPhotoTiles(id, photos, {draft = false, inventoryNumber = '', capture} = {}) {
+  return composeMarkup(photos.map((photo, index) => renderTemplate('photoTile', {
     id: photo.id,
+    openAttributes: capture ? {'data-photo-touch-drag': photos.length > 1 && !capture.sortingDisabled} : {},
     imageUrl: draft ? displayPhotoPath(photo) : displayImageUrl(displayPhotoPath(photo), 'thumb'),
     bottleWithNumber: draft ? photo.name : t('detail.photos.bottleWithNumber', {kind: referencePhotoLabels(photo)?.kind || t('detail.photos.personalPhoto'), number: inventoryNumber}),
     editorEntryId: id,
     photoId: photo.id,
     editIcon,
-    editAttributes: draft ? {disabled: photo.locked || !photo.ready} : {},
+    editAttributes: draft ? {disabled: photo.locked || !photo.ready} : capture ? {disabled: capture.actionsDisabled || capture.pending.has(photo.id)} : {},
     photoCutoutBadge: photo.cutout ? renderTemplate('photoCutoutBadge', {sparkleIcon}) : '',
     deleteEntryId: id,
     deletePhotoId: photo.id,
-    deleteAttributes: draft ? {disabled: Boolean(photo.locked)} : {},
+    deleteAttributes: draft ? {disabled: Boolean(photo.locked)} : capture ? {disabled: capture.actionsDisabled || capture.pending.has(photo.id)} : {},
     closeIcon,
     photoSource: referencePhotoBadge(photo, 'photoSource'),
-    orderControls: renderPhotoOrderControls(id, photo.id, {
-      previousDisabled: draft && Boolean(photo.locked || photos.indexOf(photo) === 0 || photos[photos.indexOf(photo) - 1]?.locked),
-      nextDisabled: draft && Boolean(photo.locked || photos.indexOf(photo) === photos.length - 1 || photos[photos.indexOf(photo) + 1]?.locked),
-      dragDisabled: draft && Boolean(photo.locked),
+    orderControls: capture && photos.length < 2 ? '' : renderPhotoOrderControls(id, photo.id, {
+      previousDisabled: capture ? capture.sortingDisabled || index === 0 : draft && Boolean(photo.locked || index === 0 || photos[index - 1]?.locked),
+      nextDisabled: capture ? capture.sortingDisabled || index === photos.length - 1 : draft && Boolean(photo.locked || index === photos.length - 1 || photos[index + 1]?.locked),
+      dragDisabled: capture ? capture.sortingDisabled : draft && Boolean(photo.locked),
     }),
   })));
 }

@@ -3,7 +3,7 @@ import {composeMarkup} from '../ui/render-plan.js';
 import {headingTitle, pageHeader} from '../ui/headers.js';
 /** Contextual guidance belongs on this page, not on everyday work screens. */
 import {t} from '../i18n/index.js';
-import {sectionWorkspace} from '../ui/section-navigation.js';
+import {sectionWorkspace, activateSectionWorkspace} from '../ui/section-navigation.js';
 import {helpGuides} from './help-guides.js';
 import {loadTemplates} from '../ui/templates.js';
 
@@ -72,15 +72,5 @@ export function helpView(activeTopic = 'basics') {
  * @return {boolean} True if the requested help topic was found and activated.
  */
 export function activateHelpTopic(topicId, container) {
-  if (!HELP_TOPICS.some(topic => topic.id === topicId) || !container) return false;
-  for (const button of container.querySelectorAll('.section-nav-item[data-help-topic]')) {
-    const active = button.dataset.helpTopic === topicId;
-    button.classList.toggle('active', active);
-    if (active) button.setAttribute('aria-current', 'page');
-    else button.removeAttribute('aria-current');
-  }
-  const selector = container.querySelector('[data-section-switch="help"]');
-  if (selector) selector.value = topicId;
-  for (const panel of container.querySelectorAll('.help-section')) panel.hidden = panel.id !== `help-panel-${topicId}`;
-  return true;
+  return activateSectionWorkspace(topicId, container, 'help');
 }

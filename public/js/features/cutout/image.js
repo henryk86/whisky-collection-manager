@@ -1,28 +1,10 @@
+import {loadPhotoImage} from '../media-io.js';
 import {t} from '../../i18n/index.js';
 import {MODEL_SIZE, segment} from './model.js';
 import {analyzeBottleMask, cutoutOutputSize, tightenedCrop, visibleAlphaRows}
   from './crop.js';
 import {sharpenCutoutAlpha} from './edge.js';
 import {DEFAULT_PHOTO_DISPLAY_MAX_SIDE} from '../../../../shared/photo-images.js';
-
-/**
- * Loads and decodes an image for local pixel processing.
- *
- * @param {*} url URL of the resource being processed.
- * @return {!Promise<*>} Decoded image element with nonzero intrinsic dimensions.
- */
-async function loadImage(url) {
-  const image = new Image();
-  image.decoding = 'async';
-  image.crossOrigin = 'anonymous';
-  image.src = url;
-  if (typeof image.decode === 'function') await image.decode();
-  else await new Promise((resolve, reject) => {
-    image.onload = resolve; image.onerror = reject;
-  });
-  if (!image.naturalWidth || !image.naturalHeight) throw new Error(t('errors.images.openFailed'));
-  return image;
-}
 
 /**
  * Creates a canvas with the requested pixel dimensions.
@@ -144,12 +126,12 @@ export function composeCutout(image, rawMask, maxSide = DEFAULT_PHOTO_DISPLAY_MA
 export async function cutoutImage(url, onProgress = () => {},
   {segmentationUrl, maxSide} = {}) {
   onProgress('loading');
-  const image = await loadImage(url);
+  const image = await loadPhotoImage(url);
   const input = canvas(MODEL_SIZE, MODEL_SIZE);
   const inputContext = input.getContext('2d', {willReadFrequently: true});
   // Segmentation sees the currently corrected colors; compositing uses the
   // untouched original, so slider corrections are applied once after cutting.
-  const segmentationImage = segmentationUrl ? await loadImage(segmentationUrl) : image;
+  const segmentationImage = segmentationUrl ? await loadPhotoImage(segmentationUrl) : image;
   inputContext.drawImage(segmentationImage, 0, 0, MODEL_SIZE, MODEL_SIZE);
   onProgress('segmenting');
   const mask = await segment(inputContext.getImageData(0, 0, MODEL_SIZE, MODEL_SIZE));

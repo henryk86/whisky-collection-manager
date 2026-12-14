@@ -14,6 +14,9 @@ import {hasBackupPassword, saveBackupPassword}
   from '../../shared/backup-password.js';
 import {ensureDurableDirectory, writeDurableFile, syncDirectory, syncTree} from '../../shared/durable-files.js';
 
+import {readBackupControlJson, writeBackupControlJson} from '../../shared/backup-control.js';
+import {isBackupTargetPath, isBackupRemoteName} from '../../shared/backup-targets.js';
+
 const CONTROL = process.env.BACKUP_CONTROL_DIR ? path.resolve(process.env.BACKUP_CONTROL_DIR) : null;
 const PROVIDERS = new Set([
   'local',
@@ -35,7 +38,6 @@ export const ZIP_FILENAME =
 const ID = /^[0-9a-f]{8}-[0-9a-f-]{20,50}$/i;
 const PROFILE_FILE = 'profiles.json';
 const STATUS_FILE = 'worker-status.json';
-const SAFE_REMOTE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,49}$/;
 
 /**
  * Reads a backup secret from a mounted file or an environment variable.
@@ -110,37 +112,11 @@ export function authorizeWorker(req) {
 }
 
 /**
- * Reads a backup control JSON file, returning the supplied fallback if it is absent.
- *
- * @param {string} name Environment variable or setting name.
- * @param {*} fallback Value used when the requested data is unavailable.
- * @return {*} Parsed JSON value.
- */
-function readJson(name, fallback) {
-  if (!CONTROL) return fallback;
-  try {return JSON.parse(fs.readFileSync(path.join(CONTROL, name), 'utf8'));}
-  catch (err) {
-    if (err.code === 'ENOENT') return fallback;
-    throw err;
-  }
-}
-
-/**
- * Writes atomic json data to the local filesystem.
- *
- * @param {string} name Environment variable or setting name.
- * @param {*} value Value to process.
- */
-function atomicJson(name, value) {
-  writeDurableFile(path.join(CONTROL, name), JSON.stringify(value, null, 2) + '\n');
-}
-
-/**
  * Loads and validates the on-disk backup profile catalog.
  * @return {Object} Version-one profile document, or the empty initial catalog.
  */
 function profiles() {
-  const value = readJson(PROFILE_FILE, {version: 1, profiles: []});
+  const value = readBackupControlJson(CONTROL, PROFILE_FILE, {version: 1, profiles: []});
   if (value.version !== 1 || !Array.isArray(value.profiles)) throw Error('Ungültige Backup-Profilkonfiguration');
   return value;
 }
@@ -183,7 +159,7 @@ function number(value, min, max, label) {
  */
 export function validateRelativePath(value) {
   const text = string(value, 'targetPath', 180);
-  if (!/^[a-zA-Z0-9 _./-]+$/.test(text) || text.startsWith('/') || text.endsWith('/') || text.includes('\\') || text.split('/').some(part => !part || part === '.' || part === '..' || part.startsWith('.'))) {
+  if (!isBackupTargetPath(text)) {
     throw fail(
       'Zielpfad muss relativ sein und darf keine übergeordneten Verzeichnisse enthalten.',
       400,
@@ -207,7 +183,7 @@ export function validateProfile(input) {
   if (!FORMATS.has(format)) throw fail('Unbekanntes Backup-Format', 400, "api.errors.unknownBackupFormat");
   if (!PROVIDERS.has(provider)) throw fail('Unbekannter Backup-Anbieter', 400, "api.errors.unknownBackupProvider");
   const remote = provider === 'local' ? '' : string(input.remote, 'remote', 50);
-  if (remote && !SAFE_REMOTE.test(remote)) throw fail(
+  if (remote && !isBackupRemoteName(remote)) throw fail(
     'Rclone-Verbindung darf nur Buchstaben, Zahlen, - und _ enthalten',
     400,
     "api.errors.rcloneConnectionMayContainOnlyLettersDigitsAnd"
@@ -274,7 +250,7 @@ export function setZipPassword(req, input) {
  */
 export function getDashboard(req) {
   authorizeAdmin(req);
-  const status = readJson(STATUS_FILE, {updatedAt: null, jobs: [], snapshots: {}, remotes: []});
+  const status = readBackupControlJson(CONTROL, STATUS_FILE, {updatedAt: null, jobs: [], snapshots: {}, remotes: []});
   const lastUpdate = status.updatedAt ? Date.parse(status.updatedAt) : 0;
   const targets = [];
   const root = path.resolve(process.env.BACKUP_TARGET_ROOT || '/backup-targets');
@@ -350,7 +326,7 @@ export function createProfile(req, input) {
   };
   assertDistinctTarget(data.profiles, profile);
   data.profiles.push(profile);
-  atomicJson(PROFILE_FILE, data);
+  writeBackupControlJson(CONTROL, PROFILE_FILE, data);
   return profile;
 }
 
@@ -395,7 +371,7 @@ export function updateProfile(req, id, input) {
   }
   assertDistinctTarget(data.profiles, profile, id);
   data.profiles[index] = profile;
-  atomicJson(PROFILE_FILE, data);
+  writeBackupControlJson(CONTROL, PROFILE_FILE, data);
   return profile;
 }
 
@@ -410,7 +386,7 @@ export function deleteProfile(req, id) {
   authorizeAdmin(req);
   const data = profiles();
   data.profiles.splice(findProfile(data, id), 1);
-  atomicJson(PROFILE_FILE, data);
+  writeBackupControlJson(CONTROL, PROFILE_FILE, data);
   // Archives / Restic repositories and snapshots intentionally remain
   // untouched.
   return {deleted: true, repositoryDeleted: false};

@@ -1,3 +1,4 @@
+import {appendPhysicalBottle} from '../domain/create-physical-bottle.js';
 import {requireEditRevision, requireDeleteRevision} from '../domain/edit-revision.js';
 import {PublishedWriteError} from '../../shared/durable-files.js';
 import {read, change} from '../storage/collection-store.js';
@@ -55,20 +56,7 @@ export function createBottle(input) {
       if (existing.bottling.id !== bottling.id) throw fail('Creation identifier belongs to another bottling', 409, 'api.errors.duplicateBottleID');
       return existing.bottle;
     }
-    const bottle = {
-      ...normalizeBottle(input, {}, collection),
-      id,
-      photos: [],
-      files: [],
-      createdAt: now(),
-      updatedAt: now(),
-    };
-    if (bottle.volumeType === 'standard' && bottle.volumeMl == null && bottling.volumeMl != null) {
-      bottle.volumeMl = bottling.volumeMl;
-    }
-    markNumber(collection, bottle.inventoryNumber);
-    bottling.bottles.push(bottle);
-    return bottle;
+    return appendPhysicalBottle(collection, bottling, input, id);
   });
 }
 

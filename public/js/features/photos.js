@@ -1,3 +1,4 @@
+import {loadPhotoImage, readBlobAsDataUrl} from './media-io.js';
 import {t} from '../i18n/index.js';
 import {request} from '../api.js';
 import {startOperationStatus} from '../ui/notifications.js';
@@ -62,9 +63,7 @@ export async function prepareOriginalPhoto(file, maxSide = null, fitOversized = 
   if (maxSide !== null || (fitOversized && file.size > MAX_UPLOAD_BYTES)) {
     const url = URL.createObjectURL(file);
     try {
-      const image = new Image();
-      image.src = url;
-      await image.decode();
+      const image = await loadPhotoImage(url, 'features.validation.photoUnreadable');
       const side = Math.max(image.naturalWidth, image.naturalHeight);
       if ((maxSide !== null && side > maxSide) || file.size > MAX_UPLOAD_BYTES) {
         file = await fitOriginal(image, file.type, maxSide ?? side);
@@ -83,12 +82,7 @@ export async function prepareOriginalPhoto(file, maxSide = null, fitOversized = 
  * @return {Promise<string>} Raster data URL.
  */
 export function readPhotoData(file) {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result));
-    r.onerror = () => reject(Error(t('features.validation.photoUnreadable')));
-    r.readAsDataURL(file);
-  });
+  return readBlobAsDataUrl(file, () => Error(t('features.validation.photoUnreadable')));
 }
 
 /**
@@ -112,7 +106,7 @@ export async function imageData(file, maxSide = null, fitOversized = false) {
  */
 export async function preparePhotoAutomation(sourceUrl, preferences, report, signal) {
   signal?.throwIfAborted();
-  const [{cutoutImage}, {autoPhotoAdjustments, EMPTY_PHOTO_ADJUSTMENTS, validatePhotoAdjustments}, {encodePhotoExport}, {canvasFromImage, imageDataFromCanvas, loadSourceImageUrl, MAX_PREVIEW_SIDE}] = await Promise.all([
+  const [{cutoutImage}, {autoPhotoAdjustments, EMPTY_PHOTO_ADJUSTMENTS, validatePhotoAdjustments}, {encodePhotoExport}, {canvasFromImage, imageDataFromCanvas, MAX_PREVIEW_SIDE}] = await Promise.all([
     import('./cutout/image.js'), import('./photo-editor/adjustments.js'),
     import('./photo-editor/export-image.js'), import('./photo-editor/image-io.js'),
   ]);
@@ -126,13 +120,7 @@ export async function preparePhotoAutomation(sourceUrl, preferences, report, sig
   if (preferences.adjustments === true) {
     report('adjustments');
     await new Promise(resolve => setTimeout(resolve, 0));
-    if (pendingCutout) {
-      image = new Image();
-      image.src = pendingCutout;
-      await image.decode();
-    } else {
-      image = await loadSourceImageUrl(sourceUrl);
-    }
+    image = await loadPhotoImage(pendingCutout || sourceUrl, 'photoEditor.error');
   }
   const settings = preferences.adjustments === true
     ? validatePhotoAdjustments(autoPhotoAdjustments(imageDataFromCanvas(canvasFromImage(image, MAX_PREVIEW_SIDE))))

@@ -1,7 +1,7 @@
 import {domElements, domText, domMatches, domIndex, domScope, assertDom} from './component-dom.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bottlingOriginLabel} from '../../public/js/domain/bottling-origin.js';
+import {bottlingOriginLabel} from '../../public/js/domain/distillery-origin.js';
 import {createHomeView} from '../../public/js/views/home.js';
 import {createSettingsView} from '../../public/js/views/settings.js';
 

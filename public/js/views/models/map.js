@@ -1,8 +1,8 @@
-import {distillationYearsOf} from '../../../../shared/bottling-properties.js';
+import {bottlingDistilleryIds} from '../../../../shared/collection-selectors.js';
+import {distillationYearsOf, hasBottlingDetail} from '../../../../shared/bottling-properties.js';
 import {buildDistilleryMap} from '../../domain/distillery-map.js';
 import {matchingBottlingSites} from '../../domain/bottling-map-focus.js';
 import {mapBottlingFacts} from '../../domain/map-bottling-meta.js';
-import {hasBottlingDetail} from '../../domain/bottling-details.js';
 import {displayPhotoPath} from '../../../../shared/photo-images.js';
 import {displayedTastingRating} from '../../../../shared/tasting-records.js';
 import {t, formatNumber} from '../../i18n/index.js';
@@ -70,7 +70,7 @@ export function createMapBottlingPreviewModel(resource) {
   const {bottling, distilleries} = resource;
   const bottles = bottling.bottles || [];
   const count = bottles.length;
-  const names = (bottling.distilleryIds || []).map(id => distilleries.find(entry => entry.id === id)?.name).filter(Boolean).join(', ');
+  const names = bottlingDistilleryIds(bottling).map(id => distilleries.find(entry => entry.id === id)?.name).filter(Boolean).join(', ');
   const rating = displayedTastingRating(bottling);
   const fields = [
     ['home.inventory.stock', `${formatNumber(count)} ${t(count === 1 ? 'forms.bottle.title' : 'forms.bottle.plural')}`],

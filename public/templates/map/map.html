@@ -6,7 +6,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:mapLegendItem -->
-<span class="map-legend-item" aria-label="{{attr:plural}}">
+<span class="map-legend-item" role="img" aria-label="{{attr:plural}}">
   {{content:stockExample}}</span>
 <!-- /wcm-template -->
 
@@ -66,7 +66,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:mapRelatedBottling -->
-<div class="map-related-bottling" aria-label="{{t:map.bottling.locations}}">
+<div class="map-related-bottling" role="group" aria-label="{{t:map.bottling.locations}}">
   <strong>{{content:locationsFor}}</strong>
   {{content:mapRelatedSites}}
 </div>
@@ -110,7 +110,7 @@
     placeholder="{{t:map.filters.searchNamePlaceholder}}"
     value="{{text:search}}"
     autocomplete="off"></label>
-<div class="map-bottling-list" aria-label="{{attr:bottlingsAtSite}}">
+<div class="map-bottling-list" role="group" aria-label="{{attr:bottlingsAtSite}}">
   {{content:length}}
 </div>
           {{content:mapListPager}}

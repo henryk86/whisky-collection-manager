@@ -14,7 +14,10 @@ const savedMenu = '#collection-saved-views > summary';
 const table = '[data-display-view="table"]';
 const split = '[data-split-toggle]';
 const drawer = '#site-drawer:not([hidden])';
-const plan = '[data-act="warehouse-plan-mode"][data-mode="2d"]';
+// A lazy warehouse action may finish after the next animation frame. Wait for
+// the real 2D plan before another action can target controls replaced by it.
+const planReady = '.warehouse-map-wrap svg.warehouse-floor';
+const plan = ['[data-act="warehouse-plan-mode"][data-mode="2d"]', {waitFor: planReady}];
 /**
  * Locates the navigation control for a settings section.
  * @param {string} id Section identifier.
@@ -24,7 +27,7 @@ const settingsTab = id => `[data-settings-section="${id}"]`;
 
 /**
  * A visual scenario opens a real application route and operates its controls.
- * Actions are CSS selectors or explicit input, keyboard, file or hash steps. The ready selector
+ * Actions are CSS selectors or explicit readiness, input, keyboard, file or hash steps. The ready selector
  * must be visible, not merely present in a hidden panel. `side` can explicitly
  * restrict a transitional scenario to base or head. `guardedDismissal` marks
  * scenarios that deliberately retain an unsaved draft. `baseFeature` permits an
@@ -56,7 +59,7 @@ const roomTransferSettings = {route: settings, ready: '[data-settings-panel="tra
 // Probe the current entry first, even on the base: after the migration is
 // merged, future comparisons must not depend on the old warehouse toolbar.
 const roomTransferBaseEntries = [roomTransferSettings,
-  {route: rooms, ready: '.warehouse-map-wrap svg.warehouse-floor', actions: [plan]},
+  {route: rooms, ready: planReady, actions: plan},
   {route: '/?view=warehouse', ready: '.warehouse-room-card', actions: []},
 ];
 
@@ -65,7 +68,7 @@ const roomTransferBaseEntries = [roomTransferSettings,
  * where that revision exposes the action. The probe must finish rendering the
  * entry page before checking for the action. Only confirmed absence permits
  * fallback; a failing page or a present but broken action is still an error.
- * @param {(entry: {route: string, ready: string, actions: string[]}, action: string) => Promise<boolean>} probe Render and inspect an entry page.
+ * @param {(entry: {route: string, ready: string, actions: (string|{waitFor: string})[]}, action: string) => Promise<boolean>} probe Render and inspect an entry page.
  * @param {(action: string, ready: string) => Promise<void>} open Open the action and wait for the export form.
  * @return {Promise<string|null>} Successful entry route, or null if every entry is absent.
  */
@@ -141,12 +144,12 @@ const extendedScenarios = [
   view('operation-backup-restore-upload', settings, 'dialog.operation-statuses[open] [data-stage="uploading"]', {actions: restoreUpload, responseCase: 'restore-upload-hold', overlay: true, matrix: 'secondary'}),
   view('operation-backup-restore-apply', settings, 'dialog.operation-statuses[open] [data-stage="saving"]', {actions: applyRestore, responseCase: 'restore-apply-hold', overlay: true, matrix: 'secondary'}),
   view('modal-backup-cleanup-pending', settings, '#modal-root .warning', {actions: applyRestore, responseCase: 'restore-cleanup', matrix: 'secondary'}),
-  view('warehouse-mixed-2d', mixedRooms, '.warehouse-map-wrap svg.warehouse-floor', {actions: [plan]}),
+  view('warehouse-mixed-2d', mixedRooms, planReady, {actions: plan}),
   view('warehouse-mixed-3d', mixedRooms, '.warehouse-three-canvas'),
   view('warehouse-mixed-shelves', mixedShelves, '.warehouse-wall-scroll'),
   view('warehouse-3d-fullscreen', mixedRooms, '.warehouse-three-expanded .warehouse-three-canvas', {actions: ['[data-camera-fullscreen]'], overlay: true, matrix: 'secondary'}),
   view('modal-warehouse-door-ranges', mixedShelves, '.warehouse-door-ranges .warehouse-door-range', {actions: ['.warehouse-wall-furniture-edit', '[data-act="warehouse-furniture-edit"]', '.warehouse-door-range-add'], guardedDismissal: true, discardParentModal: '.warehouse-furniture-manager', matrix: 'secondary'}),
-  view('modal-warehouse-room-occupied', mixedRooms, '[data-act="warehouse-confirm-delete-unassign"]', {actions: [plan, '[data-act="warehouse-room-delete"]'], matrix: 'secondary'}),
+  view('modal-warehouse-room-occupied', mixedRooms, '[data-act="warehouse-confirm-delete-unassign"]', {actions: [...plan, '[data-act="warehouse-room-delete"]'], matrix: 'secondary'}),
   view('modal-warehouse-bulk-delete', mixedShelves, '[data-act="warehouse-confirm-delete"]', {actions: ['[data-act="warehouse-furniture-bulk"]', '[data-act="warehouse-bulk-select-all"]', '[data-act="warehouse-bulk-delete"]'], parentModal: '.warehouse-furniture-bulk-manager', matrix: 'secondary'}),
   view('warehouse-empty', '/?view=warehouse', '.warehouse-cards:not(:has(.warehouse-room-card))', {responseCase: 'warehouse-empty', matrix: 'secondary'}),
   view('modal-import-while-editor', multiDetail, '[data-act="import-continue"]', {actions: ['[data-act="edit-bottling"]', {fill: '#bottling-form [name="name"]', value: 'Vorhandener Entwurf'}, {hash: {version: 2, source: 'external', fields: {name: 'Imported reference', abv: 46}}}], parentModal: '#bottling-form', guardedDismissal: true, matrix: 'secondary'}),
@@ -190,7 +193,7 @@ export const scenarios = [
   view('map', map, '.map-bottling-link'),
   view('map-all', '/?view=map', '.map-layout', {actions: ['#map-all-distilleries'], matrix: 'secondary'}),
   view('warehouse', '/?view=warehouse', '.warehouse-room-card'),
-  view('warehouse-2d', rooms, '.warehouse-map-wrap svg.warehouse-floor', {actions: [plan]}),
+  view('warehouse-2d', rooms, planReady, {actions: plan}),
   view('warehouse-3d', rooms, '.warehouse-three-canvas', {matrix: 'primary'}),
   view('warehouse-shelves', shelves, '.warehouse-wall-scroll'),
   view('warehouse-find', finder, '.warehouse-finder-card'),
@@ -231,8 +234,8 @@ export const scenarios = [
   view('modal-flight-new', tastingHome, '#modal-root [data-flight-name]', {actions: ['[data-act="tasting-flight-new"]'], matrix: 'secondary'}),
   view('tasting-flight-edit', flight, '.tasting-flight-page [data-flight-name]', {actions: ['[data-act="tasting-flight-edit"]'], matrix: 'secondary'}),
   view('modal-room', '/?view=warehouse', '#warehouse-form', {actions: ['[data-act="warehouse-room-new"]'], matrix: 'secondary'}),
-  view('modal-furniture', rooms, '#warehouse-form', {actions: [plan, '[data-act="warehouse-furniture-new"]']}),
-  view('modal-furniture-manage', rooms, '#modal-root .dialog', {actions: [plan, '[data-act="warehouse-select-furniture"]', '[data-act="warehouse-furniture-manage"]'], matrix: 'secondary'}),
+  view('modal-furniture', rooms, '#warehouse-form', {actions: [...plan, '[data-act="warehouse-furniture-new"]']}),
+  view('modal-furniture-manage', rooms, '#modal-root .dialog', {actions: [...plan, '[data-act="warehouse-select-furniture"]', '[data-act="warehouse-furniture-manage"]'], matrix: 'secondary'}),
   view('modal-furniture-bulk', shelves, '.warehouse-furniture-bulk-manager', {actions: ['[data-act="warehouse-furniture-bulk"]'], matrix: 'secondary'}),
   view('modal-furniture-bulk-edit', shelves, '.warehouse-bulk-field', {actions: ['[data-act="warehouse-furniture-bulk"]', '[data-act="warehouse-toggle-furniture"]', '[data-act="warehouse-bulk-edit"]'], matrix: 'secondary'}),
   view('modal-warehouse-photo', shelves, '.warehouse-photo-lightbox img', {actions: ['.warehouse-wall-furniture-edit', '[data-act="warehouse-photo-open"]'], matrix: 'secondary'}),

@@ -11,10 +11,12 @@ import {authorizeRequest} from './auth.js';
 import {fail} from '../domain/errors.js';
 import {insuranceInventory, insuranceEvidencePaths} from '../../shared/insurance-inventory.js';
 import {planEvidenceZip, streamEvidenceZip} from '../exports/insurance-zip.js';
+import {exportLocalization} from '../exports/localization.js';
+import {attachmentDisposition} from '../http/response.js';
 
 const MAX_REPORT_BYTES = 128 * 1024 * 1024;
 const EXPIRY_MS = 15 * 60 * 1000;
-/** @typedef {{id: string, report: string, timestamp: string, collection: string, warehouse: string, plan: ReturnType<typeof planEvidenceZip>, timer?: ReturnType<typeof setTimeout>}} PreparedExport */
+/** @typedef {{id: string, report: string, timestamp: string, name: string, collection: string, warehouse: string, plan: ReturnType<typeof planEvidenceZip>, timer?: ReturnType<typeof setTimeout>}} PreparedExport */
 /** @type {PreparedExport|null} */
 let prepared = null;
 let busy = false;
@@ -106,8 +108,9 @@ export async function prepareInsuranceExport(req, includeSamples) {
     const {rows} = insuranceInventory(getCollection(), readWarehouse(), includeSamples);
     /** @type {import('../exports/insurance-zip.js').EvidenceEntry[]} */
     const entries = [];
-    const language = req.headers['x-wcm-insurance-language'] === 'de' ? 'de' : 'en';
-    const {reportName, paths} = insuranceEvidencePaths(rows, language);
+    const {t} = exportLocalization(String(req.headers['x-wcm-insurance-language'] || 'en'));
+    const {reportName, paths} = insuranceEvidencePaths(rows, t);
+    const name = `${t('exports.insurance.filename')}-${timestamp.slice(0, 10)}.zip`;
     const bottles = [];
     for (const row of rows) {
       const bottle = row.bottle;
@@ -130,14 +133,14 @@ export async function prepareInsuranceExport(req, includeSamples) {
     const manifest = Buffer.from(JSON.stringify({timestamp, includeSamples, report: reportName, bottles}, null, 2));
     entries.push({name: reportName, file: report, size: reportSize}, {name: 'manifest.json', bytes: manifest, size: manifest.length});
     const plan = planEvidenceZip(entries);
-    prepared = {id, report, timestamp, collection, warehouse, plan};
+    prepared = {id, report, timestamp, name, collection, warehouse, plan};
     prepared.timer = setTimeout(() => {
       if (prepared?.id !== id) return;
       prepared = null;
       try {fs.rmSync(report, {force: true});} catch (error) {console.error('Insurance report cleanup failed', error);}
     }, EXPIRY_MS);
     prepared.timer.unref();
-    return {id, name: `WCM-insurance-${timestamp.slice(0, 10)}.zip`};
+    return {id, name};
   } catch (error) {
     fs.rmSync(report, {force: true});
     throw error;
@@ -161,7 +164,7 @@ export async function downloadInsuranceExport(id, response) {
     verifySnapshot(job.collection, job.warehouse);
     response.writeHead(200, {
       'Content-Type': 'application/zip',
-      'Content-Disposition': `attachment; filename="WCM-insurance-${job.timestamp.slice(0, 10)}.zip"`,
+      'Content-Disposition': attachmentDisposition(job.name),
       'Content-Length': job.plan.size,
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',

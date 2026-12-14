@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {bindEvents} from '../../public/js/events.js';
+import {createModal} from '../../public/js/ui/modal.js';
 import {createEditors} from '../../public/js/features/editor-controller.js';
 import {routeUrl} from '../../public/js/navigation/routes.js';
 import {
@@ -107,7 +108,7 @@ test('destructive confirmations, bottle editor titles and navigation errors use 
   const form = {id: 'bottle-form', dataset: {}};
   const titles = [];
   const listeners = new Map();
-  const dialogs = [];
+  const state = {page: 'detail', selected: 'b1', collection: {bottlings: [bottling]}, modal: null};
   const root = {
     /** Captures the delegated event handlers. */
     addEventListener(name, fn) {listeners.set(name, fn);},
@@ -134,13 +135,8 @@ test('destructive confirmations, bottle editor titles and navigation errors use 
       /** Captures the title supplied by the actual editor controller. */
       showModal: title => titles.push(title),
     });
-    bindEvents(root, {
-      state: {page: 'detail', selected: 'b1', collection: {bottlings: [bottling]}},
-      modal: {
-        /** Captures the actual confirmation render plan. */
-        showModal(title, body) {dialogs.push({title, body});},
-      },
-    });
+    const modal = createModal({state, onClose: () => {}});
+    bindEvents(root, {state, modal});
     for (const [lang, label, title, routeErrors] of [
       ['en', 'Delete permanently', 'Delete photo', ['Invalid bottling ID', 'Invalid tasting ID', 'Invalid flight ID']],
       ['de', 'Endgültig löschen', 'Foto löschen', ['Ungültige Abfüllungs-ID', 'Ungültige Verkostungs-ID', 'Ungültige Flight-ID']],
@@ -154,13 +150,14 @@ test('destructive confirmations, bottle editor titles and navigation errors use 
           closest(selector) {return selector === '[data-act]' ? this : null;},
         };
         await listeners.get('click')({target: button});
-        const dialog = dialogs.pop();
+        const dialog = state.modal;
         assert.ok(dialog, `${lang}: ${act} opens a confirmation`);
         if (act === 'delete-photo') assert.equal(dialog.title, title);
-        const buttons = dialog.body.values.destructiveFooter.values.actions.parts;
+        const buttons = dialog.content.values.modalFooter.values.actions.parts;
         assert.equal(buttons[1].values.dataActAttributes['data-act'], 'confirm-action');
         assert.equal(buttons[1].values.buttonLabel, label);
         assert.equal(buttons[0].values.buttonLabel, lang === 'en' ? 'Cancel' : 'Abbrechen');
+        modal.closeModal();
       }
       editors.newBottle();
       editors.editBottle('p1');

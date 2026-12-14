@@ -84,7 +84,8 @@
   --ds-color-card-image-rule: #b8ab9455;
   --ds-color-card-image-placeholder: #bcaa8e;
   --ds-color-card-image-shadow: rgba(16, 43, 72, .08);
-  --ds-color-card-kicker-text: #855f30;
+  --ds-color-accent-text: #855f30;
+  --ds-color-card-kicker-text: var(--ds-color-accent-text);
   --ds-color-rating-glass-shadow: rgba(0,0,0,.38);
   --ds-color-flavor-popover-shadow: rgb(0 0 0 / .15);
   --ds-color-filter-chip-selected-text: var(--ds-color-on-interactive);
@@ -282,7 +283,7 @@
   --ds-color-card-image-background-1: #263849;
   --ds-color-card-image-background-2: #1a2937;
   --ds-color-card-image-placeholder: #c4b197;
-  --ds-color-card-kicker-text: #a17d4c;
+  --ds-color-accent-text: #b18f5d;
   --ds-color-distillery-option-hover-background: #293c4e;
   --ds-color-distillery-options-background: #172532;
   --ds-color-eyebrow-dark-color: #d4ab72;

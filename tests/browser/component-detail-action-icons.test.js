@@ -466,7 +466,7 @@ test('photo remove glyphs stay centered in stored, draft and furniture galleries
         }));
         assert.equal(metrics.length, 3);
         for (const metric of metrics) {
-          assert.ok([23, 26].includes(metric.width) && metric.width === metric.height, JSON.stringify(metric));
+          assert.ok(metric.width === 26 && metric.height === 26, JSON.stringify(metric));
           assert.equal(metric.iconWidth, 16);
           assert.equal(metric.iconHeight, 16);
           assert.ok(Math.abs(metric.dx) <= .5 && Math.abs(metric.dy) <= .5, `${width}/${theme}: ${JSON.stringify(metric)}`);

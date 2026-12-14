@@ -21,30 +21,24 @@ import {t} from '../../i18n/index.js';
  * @property {import('../../../../shared/backup-profile-types.js').BackupSchedule} schedule Complete schedule with defaults.
  * @property {import('../../../../shared/backup-profile-types.js').BackupRetention} retention Complete retention with defaults.
  */
-export const providerOptions = {
-  local: 'USB / NAS / lokaler Ordner',
+const providerOptions = Object.freeze({
+  local: 'backups.providers.local',
   dropbox: 'Dropbox',
   'google-drive': 'Google Drive',
   onedrive: 'OneDrive',
   sftp: 'SFTP / VPS',
   s3: 'S3 / Backblaze B2',
   webdav: 'WebDAV',
-  other: 'Andere Rclone-Verbindung',
-};
+  other: 'backups.providers.other',
+});
 /**
- * Resolves the provider names for the active language.
- *
- * @return {{value: string, label: string}[]} Available provider values and display labels.
+ * Resolves one provider's display name, keeping vendor names literal.
+ * @param {string} provider Stable backup provider ID.
+ * @return {string} Localized name, or the supplied unknown provider ID.
  */
-function localizedProviders() {
-  const labels = {
-    local: t('backups.providers.local'),
-    other: t('backups.providers.other'),
-  };
-  return Object.entries(providerOptions).map(([value, label]) => ({
-    value,
-    label: labels[value] || label,
-  }));
+export function providerName(provider) {
+  if (provider === 'local' || provider === 'other') return t(providerOptions[provider]);
+  return Object.hasOwn(providerOptions, provider) ? providerOptions[provider] : provider;
 }
 
 /**
@@ -88,7 +82,7 @@ export function createProfileViewModel(
     id: profile.id || '',
     name: profile.name || '',
     provider,
-    providers: localizedProviders(),
+    providers: Object.keys(providerOptions).map(value => ({value, label: providerName(value)})),
     legacy,
     enabled: !legacy && Boolean(profile.enabled),
     targetPath,

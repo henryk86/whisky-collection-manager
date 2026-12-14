@@ -104,3 +104,24 @@ test(
     const fs = await import('node:fs');
   }
 );
+
+test('tasting history owns independent flavor and note snapshots and detects a return to the initial state', async () => {
+  const {FLAVOR_AXES} = await import('../../shared/flavor-profile.js');
+  const profile = Object.fromEntries(FLAVOR_AXES.map(axis => [axis, 2]));
+  const initial = {flavorProfile: profile, tastingNotes: notes('Oak')};
+  const history = createTastingHistory(initial);
+  profile[FLAVOR_AXES[0]] = 5;
+  initial.tastingNotes.nose = 'Modified outside the editor';
+  const copy = history.value;
+  assert.equal(copy.flavorProfile[FLAVOR_AXES[0]], 2);
+  assert.equal(copy.tastingNotes.nose, 'Oak');
+  copy.flavorProfile[FLAVOR_AXES[0]] = 3;
+  assert.equal(history.value.flavorProfile[FLAVOR_AXES[0]], 2);
+  assert.equal(history.record(copy), true);
+  assert.equal(history.record(copy), false);
+  assert.equal(history.isDirty, true);
+  assert.equal(history.undo(), true);
+  assert.equal(history.isDirty, false);
+  assert.equal(history.redo(), true);
+  assert.equal(history.value.flavorProfile[FLAVOR_AXES[0]], 3);
+});

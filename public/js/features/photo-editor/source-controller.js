@@ -5,7 +5,7 @@ import {request} from '../../api.js';
 import {cutoutImage} from '../cutout/image.js';
 import {adjustPhotoPixels, EMPTY_PHOTO_ADJUSTMENTS} from './adjustments.js';
 import {applyMaskStrokes} from './mask-brush.js';
-import {canvasFromImage, imageDataFromCanvas, clonePixels, MAX_PREVIEW_SIDE} from './image-io.js';
+import {canvasFromImage, imageDataFromCanvas, clonePixels, MAX_PREVIEW_SIDE, loadSourceImageUrl} from './image-io.js';
 
 /**
  * Manages transparent source generation, selection and removal for the current draft.
@@ -30,11 +30,7 @@ export function createPhotoSources({session, root, findPhoto, syncSliders, stopP
       const originalUrl = sourceUrl(photo.path);
       let segmentationUrl;
       if (Object.values(session.values).some(value => value !== 0)) {
-        const original = new Image();
-        original.decoding = 'async';
-        original.crossOrigin = 'anonymous';
-        original.src = originalUrl;
-        await original.decode();
+        const original = await loadSourceImageUrl(originalUrl);
         const sourceCanvas = canvasFromImage(original, MAX_PREVIEW_SIDE);
         const corrected = adjustPhotoPixels(imageDataFromCanvas(sourceCanvas), session.values);
         sourceCanvas.getContext('2d').putImageData(new ImageData(corrected.data, corrected.width, corrected.height),
@@ -47,9 +43,7 @@ export function createPhotoSources({session, root, findPhoto, syncSliders, stopP
         if (session.generation === thisGeneration && root()) message.textContent = t(`cutout.${phase}`);
       }, {segmentationUrl, maxSide: displayMaxSide()});
       if (session.generation !== thisGeneration || !root()) return;
-      const cutoutImageElement = new Image();
-      cutoutImageElement.src = cutoutData;
-      await cutoutImageElement.decode();
+      const cutoutImageElement = await loadSourceImageUrl(cutoutData);
       if (session.generation !== thisGeneration || !root()) return;
       session.pendingCutout = cutoutData;
       // Retain the uncropped original for immediate before/after comparison.
@@ -125,11 +119,7 @@ export function createPhotoSources({session, root, findPhoto, syncSliders, stopP
       syncSliders();
       const thisGeneration = session.generation;
       try {
-        const original = new Image();
-        original.crossOrigin = 'anonymous';
-        original.decoding = 'async';
-        original.src = sourceUrl(photo.path);
-        await original.decode();
+        const original = await loadSourceImageUrl(sourceUrl(photo.path));
         if (thisGeneration !== session.generation || !root()) return;
         session.image = original;
         const canvas = canvasFromImage(original, MAX_PREVIEW_SIDE);
