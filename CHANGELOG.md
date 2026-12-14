@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.29.4 - 2026-12-14
+
+- fix(security): defer COOP pending browser cache compatibility
+- fix(security): address security audit findings SA-1 through SA-6
+- fix(visual): await warehouse plan readiness before subsequent actions
+- fix: address code review findings and disambiguate export dates
+- fix(a11y): correct photo target sizes, text contrast and map semantics
+- test: stabilize visual themes and expand accessibility coverage
+- docs: align documentation with consolidated architecture and production use
+- test: update localized export download selectors
+- fix(i18n): localize exports using the active application language
+- refactor(i18n): replace localized domain values with language-independent identifiers
+- refactor: consolidate remaining media, backup, analytics and formatting helpers
+- refactor: consolidate backup target validation and collection selectors
+- refactor: consolidate country mapping, photo actions and section navigation
+- refactor: consolidate inventory rules, bottle creation and confirmation dialogs
+- fix(quick-capture): enable photo editing and deletion
+
 ## 1.29.3 - 2026-12-13
 
 - fix(icons): update dark theme icon SVG path
