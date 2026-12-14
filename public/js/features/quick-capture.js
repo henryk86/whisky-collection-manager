@@ -7,10 +7,10 @@ import {pageHeader, headingTitle} from '../ui/headers.js';
 import {actionButton} from '../ui/buttons.js';
 import {inventoryScanIcon, smartphoneIcon, pairedDeviceIcon, arrowRightIcon, closeIcon, collectionCardsIcon, copyIcon, laptopIcon, logoutIcon, resetIcon, settingsIcon, successIcon} from '../ui/action-icons.js';
 import {textInput} from '../ui/fields.js';
-import {renderBottlePhotos, renderPhotoOrderControls} from '../ui/bottle-photos.js';
-import {displayImageUrl} from '../ui/format.js';
+import {renderBottlePhotos} from '../ui/bottle-photos.js';
+import {renderPhotoTiles} from '../ui/bottle-attachments.js';
 import {toast} from '../ui/notifications.js';
-import {displayPhotoPath, isReferencePhoto} from '../../../shared/photo-images.js';
+import {isReferencePhoto} from '../../../shared/photo-images.js';
 import {automatePhoto, uploadOriginalPhoto} from './photos.js';
 import {attachPhotoSorting, movePhoto} from './photo-order.js';
 import {runAction} from '../ui/action-result.js';
@@ -58,6 +58,10 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
   let automationTask = Promise.resolve();
   let processing = 0;
   let automationFailures = 0;
+  /** @type {Set<string>} */
+  const pendingPhotoIds = new Set();
+  // Locally appended photos and mutations may precede the next authoritative queue read.
+  let photoSnapshotCurrent = false;
   let epoch = sessionRevision();
 
   // Reconcile cross-tab pairing changes when no local photo or mutation still owns the old credential.
@@ -98,16 +102,10 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
     const bottle = current.bottle;
     const photos = bottle.photos || [];
     const sortingDisabled = busy || Boolean(uploadTask || uploads.length);
-    const gallery = renderBottlePhotos(bottle.id, composeMarkup(photos.map((photo, index) => renderTemplate('photo', {
-      id: photo.id, src: displayImageUrl(displayPhotoPath(photo), 'thumb'),
-      alt: current.name, reference: isReferencePhoto(photo) ? renderTemplate('reference') : '',
-      dragAttributes: {'data-photo-touch-drag': photos.length > 1 && !sortingDisabled},
-      orderControls: photos.length > 1 ? renderPhotoOrderControls(bottle.id, photo.id, {
-        previousDisabled: sortingDisabled || index === 0,
-        nextDisabled: sortingDisabled || index === photos.length - 1,
-        dragDisabled: sortingDisabled,
-      }) : '',
-    }))), busy || uploads.length + failures.length + processing >= MAX_PENDING_PHOTOS);
+    const gallery = renderBottlePhotos(bottle.id, renderPhotoTiles(bottle.id, photos, {
+      inventoryNumber: bottle.inventoryNumber || '',
+      capture: {sortingDisabled, actionsDisabled: sortingDisabled || !photoSnapshotCurrent || unreachable, pending: pendingPhotoIds},
+    }), busy || uploads.length + failures.length + processing >= MAX_PENDING_PHOTOS);
     return panel({content: renderTemplate('active', {
       id: bottle.id, heading: headingTitle({title: current.name, subtitle: current.subtitle || ''}),
       facts: detailGrid(composeMarkup([
@@ -359,9 +357,11 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
     // The receiver's peer heartbeat belongs to the header; it must not redraw unchanged photo controls.
     const next = queue?.role === 'receiver' ? {...queue, device: null} : queue;
     if (failures.length && snapshot?.active?.bottle?.id !== next?.active?.bottle?.id) {
-      message = t('quickCapture.queueChanged'); redraw(); return;
+      photoSnapshotCurrent = false; message = t('quickCapture.queueChanged'); redraw(); return;
     }
-    if (unreachable || message || JSON.stringify(snapshot) !== JSON.stringify(next)) {
+    const changed = !photoSnapshotCurrent || unreachable || message || JSON.stringify(snapshot) !== JSON.stringify(next);
+    photoSnapshotCurrent = true;
+    if (changed) {
       snapshot = next; unreachable = false; message = ''; redraw();
     }
   }
@@ -371,7 +371,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
     const stored = captureConnection(state.auth);
     if (!mounted || epoch !== sessionRevision() || stored?.token !== connection?.token) {
       if (epoch !== sessionRevision()) reset();
-      generation++; mounted = true; connection = stored; snapshot = null; message = ''; unreachable = false;
+      generation++; mounted = true; connection = stored; snapshot = null; message = ''; unreachable = false; photoSnapshotCurrent = false;
       epoch = sessionRevision();
     }
     paint();
@@ -385,7 +385,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
   /** Stops accepting queue updates on route departure. Committed originals may continue optional image processing. */
   function stop() {
     if (!mounted) return;
-    mounted = false; generation++; busy = false;
+    mounted = false; generation++; busy = false; photoSnapshotCurrent = false;
     managementModal = null; managedSessions = []; managementBusy = false;
   }
 
@@ -394,6 +394,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
     stop(); abort.abort(); abort = new AbortController();
     connection = null; snapshot = null; message = ''; unreachable = false; busy = false; pairingLinkUsed = false; qrUrl = ''; qrImage = '';
     uploads = []; failures = []; uploadTask = null; automationTask = Promise.resolve(); processing = 0; automationFailures = 0;
+    pendingPhotoIds.clear(); photoSnapshotCurrent = false;
     epoch = sessionRevision();
   }
 
@@ -499,11 +500,18 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
   function scheduleAutomation(job, photo, signal) {
     if (!job.preferences.cutout && !job.preferences.adjustments) return;
     processing++;
+    pendingPhotoIds.add(photo.id);
     automationTask = automationTask.then(async () => {
       if (signal.aborted) return;
       try {await automatePhoto(job.bottleId, photo, job.preferences, () => {}, signal);}
       catch {if (!signal.aborted) automationFailures++;}
-      finally {if (!signal.aborted) {processing--; redraw(); void refresh('collection').catch(() => {});}}
+      finally {
+        if (!signal.aborted) {
+          processing--; pendingPhotoIds.delete(photo.id);
+          if (snapshot?.active?.bottle?.id === job.bottleId) photoSnapshotCurrent = false;
+          redraw(); captureHeader.refresh(); void refresh('collection').catch(() => {});
+        }
+      }
     });
   }
 
@@ -518,7 +526,10 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
       try {
         const photo = await uploadOriginalPhoto(job.bottleId, job.file, job.preferences, () => {}, signal);
         if (signal.aborted) return false;
-        if (snapshot?.active?.bottle?.id === job.bottleId) snapshot.active.bottle.photos = [...(snapshot.active.bottle.photos || []), photo];
+        if (snapshot?.active?.bottle?.id === job.bottleId) {
+          photoSnapshotCurrent = false;
+          snapshot.active.bottle.photos = [...(snapshot.active.bottle.photos || []), photo];
+        }
         scheduleAutomation(job, photo, signal);
       } catch (error) {
         if (signal.aborted) return false;
@@ -600,6 +611,65 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
   }
 
   /**
+   * Returns only the receiver's currently displayed physical bottle, including its deletion validator.
+   * @param {string} bottleId Exact displayed bottle.
+   * @return {import('../../../shared/types.js').Bottle|undefined} Current bottle, if still owned by this view.
+   */
+  function photoBottle(bottleId) {
+    if (!active(generation) || connection?.role !== 'receiver') return undefined;
+    const bottle = snapshot?.active?.bottle;
+    return bottle?.id === bottleId ? bottle : undefined;
+  }
+
+  /**
+   * Reads the current capture projection's configured derivative size limit.
+   * @return {number|undefined} Maximum display edge in pixels.
+   */
+  function photoDisplayMaxSide() {return snapshot?.active?.settings?.photoDisplayMaxSide;}
+
+  /**
+   * Prevents edits or deletion from competing with an unconfirmed upload or automation of this photo.
+   * @param {string} bottleId Exact displayed bottle.
+   * @param {string} photoId Stored photo identifier.
+   * @return {boolean} Whether the photo can be edited or deleted now.
+   */
+  function canMutatePhoto(bottleId, photoId) {
+    return Boolean(photoSnapshotCurrent && !unreachable && !busy && !uploadTask && !uploads.length && !pendingPhotoIds.has(photoId) &&
+      photoBottle(bottleId)?.photos?.some(photo => photo.id === photoId));
+  }
+
+  /**
+   * Runs the existing editor or deletion API against the exact displayed photo. An obsolete queue read
+   * must not re-enable actions until the single header poll has confirmed the new photo metadata.
+   * @param {string} bottleId Exact displayed bottle.
+   * @param {string} photoId Stored photo identifier.
+   * @param {Function} task Existing editor or deletion mutation.
+   * @param {boolean=} deleting Whether the successful mutation removes the photo from the gallery.
+   * @return {Promise<Object>} Shared persisted action outcome.
+   */
+  async function mutatePhoto(bottleId, photoId, task, deleting = false) {
+    if (!canMutatePhoto(bottleId, photoId)) {
+      const error = new Error(t('errors.api.resourceChanged'));
+      toast(error.message, true);
+      return {ok: false, error};
+    }
+    const version = ++generation;
+    busy = true; photoSnapshotCurrent = false; redraw();
+    try {
+      return await runAction(async () => {
+        const result = await task();
+        if (deleting && active(version) && snapshot?.active?.bottle?.id === bottleId) {
+          snapshot.active.bottle.photos = snapshot.active.bottle.photos.filter(photo => photo.id !== photoId);
+        }
+        return result;
+      }, () => refresh('collection'), error => toast(error.message, true),
+        () => toast(t('ui.errors.savedButRefreshFailed'), true));
+    } finally {
+      if (active(version)) {busy = false; redraw(); captureHeader.refresh();}
+    }
+  }
+
+  /**
    * Serializes a shared photo-order mutation against captures and queue completion.
    * Publishes the confirmed order immediately and cancels any older queue poll.
    * @param {string} bottleId Exact displayed physical bottle.
@@ -615,6 +685,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
         const photos = await task();
         if (active(version) && snapshot?.active?.bottle?.id === bottleId) {
           snapshot.active.bottle.photos = photos;
+          photoSnapshotCurrent = false;
           message = '';
         }
         return photos;
@@ -640,7 +711,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
     return movePhoto(bottleId, photoId, step, task => saveCapturePhotoOrder(bottleId, task));
   }
 
-  /** Opens the normal detail page for optional photo editing or correction. */
+  /** Opens the normal detail page for additional bottle information. */
   function openDetail() {
     const item = snapshot?.items?.[0];
     if (item && !busy && !uploadTask && !failures.length) navigate('detail', item.bottlingId, {highlightBottleId: item.bottleId});
@@ -667,5 +738,5 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
     };
   }
 
-  return {render, stop, reset, receivePoll, connect, join, switchRole, manageSessions, endManagedSession, saveDeviceName, disconnectReceiver, copyLink, end, handleUploadChange, retryPhotos, discardPhotos, finish, openDetail, activeEditor, movePhoto: moveCapturePhoto};
+  return {render, stop, reset, receivePoll, connect, join, switchRole, manageSessions, endManagedSession, saveDeviceName, disconnectReceiver, copyLink, end, handleUploadChange, retryPhotos, discardPhotos, finish, openDetail, activeEditor, photoBottle, photoDisplayMaxSide, canMutatePhoto, mutatePhoto, movePhoto: moveCapturePhoto};
 }

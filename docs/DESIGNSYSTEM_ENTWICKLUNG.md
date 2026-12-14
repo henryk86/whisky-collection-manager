@@ -62,7 +62,7 @@ Einfache native Selects erhalten im DOM-Renderer nur in Browsern mit vollständi
 
 ## Fotogalerien
 
-Die gemeinsame Pointer-Sortierung verwendet auf Touch-Geräten den Ziehgriff. Die Schnellerfassung erlaubt bei mehreren sortierbaren Fotos zusätzlich die direkte Touch-Geste auf der Bildfläche (`data-photo-touch-drag`); nur diese Flächen und die Griffe unterbinden native Scrollgesten. Bei laufendem Upload bzw. Speichern bleiben die Sortiercontrols gesperrt. Der kompakte Foto-Löschbutton verwendet ohne natives Button-Padding dieselbe zentrierte SVG-Geometrie in gespeicherten, lokalen und Möbelfotogalerien.
+Die gemeinsame Pointer-Sortierung verwendet auf Touch-Geräten den Ziehgriff. Die Schnellerfassung erlaubt bei mehreren sortierbaren Fotos zusätzlich die direkte Touch-Geste auf der Bildfläche (`data-photo-touch-drag`); nur diese Flächen und die Griffe unterbinden native Scrollgesten. Bei laufendem Upload bzw. Speichern bleiben die Sortiercontrols gesperrt. Die Schnellerfassung verwendet dieselben Fotokacheln und denselben Bildeditor wie die Flaschendetails; Bearbeiten und Löschen sind bei ausstehendem Upload, nicht bestätigtem Fotostand oder laufender Automatik des jeweiligen Fotos gesperrt. Der kompakte Foto-Löschbutton verwendet ohne natives Button-Padding dieselbe zentrierte SVG-Geometrie in gespeicherten, lokalen und Möbelfotogalerien.
 
 ## Numerische Eingabefelder
 

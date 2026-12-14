@@ -35,11 +35,12 @@ const root = () => document.querySelector('[data-photo-editor]');
  * @param {!Object} options Optional configuration for the operation.
  * @return {!Object} Photo-editor lifecycle, preview, adjustment, brush and save operations.
  */
-export function createPhotoEditor({state, showModal, closeModal, action, registerEditor, registerCleanup}) {
+export function createPhotoEditor({state, showModal, closeModal, action, registerEditor, registerCleanup, capture = null}) {
   const session = createPhotoEditorSession();
   /** @type {{draft: Object, entry: Object}|null} */
   let local = null;
   let openIdentity = null;
+  let captureSource = false;
   const {zoom, attachViewport, resetViewport} = createPhotoViewport({
     root,
     /**
@@ -65,8 +66,8 @@ export function createPhotoEditor({state, showModal, closeModal, action, registe
    * @param {string} photoId Identifier of the photo within that bottle.
    * @return {*} Matching photo of the specified physical bottle, or undefined if absent.
    */
-  const findPhoto = (bottleId, photoId) => local ? local.entry : state.collection?.bottlings.flatMap(bottling => bottling.bottles || []).find(bottle => bottle.id === bottleId)?.photos?.find(photo =>
-    photo.id === photoId);
+  const findPhoto = (bottleId, photoId) => local ? local.entry : (captureSource ? capture?.photoBottle(bottleId) :
+    state.collection?.bottlings.flatMap(bottling => bottling.bottles || []).find(bottle => bottle.id === bottleId))?.photos?.find(photo => photo.id === photoId);
 
   /**
    * Resolves paths only from the selected photo model; local URLs never reach an API.
@@ -94,6 +95,7 @@ export function createPhotoEditor({state, showModal, closeModal, action, registe
    * @return {Promise<Object>} Action outcome.
    */
   async function commitAction(task) {
+    if (captureSource) return capture.mutatePhoto(session.selection.bottleId, session.selection.photoId, task);
     if (!local) return action(task);
     try {return {ok: true, value: await task()};}
     catch (error) {return {ok: false, error};}
@@ -131,7 +133,7 @@ export function createPhotoEditor({state, showModal, closeModal, action, registe
    * Reads the current collection-wide limit for display derivatives.
    * @return {number|undefined} Configured limit, or undefined for the default.
    */
-  const displayMaxSide = () => state.collection?.settings?.photoDisplayMaxSide;
+  const displayMaxSide = () => captureSource ? capture.photoDisplayMaxSide() : state.collection?.settings?.photoDisplayMaxSide;
 
   const {schedulePreview, showPreviewNow} = createPhotoPreview({session, root});
   const {stopPicking, stopBrush, toggleWhitePicker, toggleBrush, undoBrush, attachWhitePicker, attachMaskBrush} = createPhotoTools({session, root, setValues, syncSliders, schedulePreview});
@@ -159,12 +161,15 @@ export function createPhotoEditor({state, showModal, closeModal, action, registe
    * @param {*} button Photo action control carrying the bottle and photo identifiers.
    */
   async function open(button) {
+    if (button?.disabled) return;
     local = draftAttachment(button);
     if (button?.closest?.('[data-draft-media]') && (!local || local.entry.locked || !local.entry.ready)) {local = null; return;}
-    const identity = {};
-    openIdentity = identity;
     const bottleId = button?.dataset.id;
     const photoId = button?.dataset.photoId;
+    captureSource = !local && state.page === 'quick-capture' && Boolean(capture);
+    if (captureSource && !capture.canMutatePhoto(bottleId, photoId)) {captureSource = false; return;}
+    const identity = {};
+    openIdentity = identity;
     const photo = findPhoto(bottleId, photoId);
     if (!photo) return;
     Object.assign(session, createPhotoDraft(photo, bottleId, photoId));
@@ -199,6 +204,7 @@ export function createPhotoEditor({state, showModal, closeModal, action, registe
       if (session.renderId) cancelAnimationFrame(session.renderId);
       Object.assign(session, createPhotoEditorSession(), {generation: session.generation + 1});
       local = null;
+      captureSource = false;
       openIdentity = null;
     });
     const originalSelection = session.previewCutout;

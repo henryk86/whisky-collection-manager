@@ -636,22 +636,27 @@ export function bindEvents(
      * @param {*} button Button control involved in the interaction.
      * @return {*} No return value; opens a photo-deletion confirmation.
      */
-    'delete-photo': button => editors?.handleDraftAttachmentAction?.(button) || confirmDeletion(
-      deletionBottle(button.dataset.id),
-      t("ui.confirmations.deletePhoto"),
-      t("ui.confirmations.deletePhotoQuestion"),
-      async headers => {
-        const result = await action(
-          () => request(
-            `/api/bottles/${encodeURIComponent(button.dataset.id)}/photos/${encodeURIComponent(button.dataset.photoId)}`,
-            {method: 'DELETE', headers}
-          ),
-          {scope: 'collection'}
-        );
-        if (result.ok) toast(t("ui.confirmations.photoDeleted"));
-        return result;
-      }
-    ),
+    'delete-photo': button => {
+      if (editors?.handleDraftAttachmentAction?.(button)) return;
+      const {id, photoId} = button.dataset;
+      const capture = state.page === 'quick-capture' ? quickCapture : null;
+      if (capture && !capture.canMutatePhoto(id, photoId)) return;
+      return confirmDeletion(
+        capture ? capture.photoBottle(id) : deletionBottle(id),
+        t('ui.confirmations.deletePhoto'),
+        t('ui.confirmations.deletePhotoQuestion'),
+        async headers => {
+          /**
+           * Deletes the selected photo with the confirmed bottle revision.
+           * @return {!Promise<*>} Photo deletion response.
+           */
+          const task = () => request(`/api/bottles/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}`, {method: 'DELETE', headers});
+          const result = await (capture ? capture.mutatePhoto(id, photoId, task, true) : action(task, {scope: 'collection'}));
+          if (result.ok) toast(t('ui.confirmations.photoDeleted'));
+          return result;
+        }
+      );
+    },
     /**
      * Handles the delete bottle interaction.
      *

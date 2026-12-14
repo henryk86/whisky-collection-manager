@@ -98,6 +98,18 @@ test('action dependencies follow handler declarations rather than their name pre
   assert.deepEqual(calls, ['feature', 'warehouse']);
 });
 
+test('photo-editor actions use the receiver projection without requesting the full collection', async () => {
+  const state = {page: 'quick-capture'};
+  const calls = [];
+  const loader = createActionLoader({state, controllers: {photoEditor: {load: async () => {calls.push('editor');}}}, ensureResources: async kinds => {calls.push(...kinds);}});
+  registerDeferredActionGroups(loader, {photoEditor: {}});
+  await loader.prepare('photo-editor-open');
+  assert.deepEqual(calls, ['editor']);
+  state.page = 'detail';
+  await loader.prepare('photo-editor-open');
+  assert.deepEqual(calls, ['editor', 'editor', 'collection']);
+});
+
 test('deferred action groups load only on exact dispatch and share one retained implementation', async () => {
   const calls = [];
   let release;
