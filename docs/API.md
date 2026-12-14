@@ -183,7 +183,7 @@ jüngsten `tastings[]`-Verkostung abgeleitet, niemals redundant gespeichert.
 Die aktuelle Sammlung enthält kein `legacyTastings`-Archiv.
 
 JSON- und vollständige ZIP-Sicherungen enthalten alle `tastings[]`-Datensätze;
-CSV bleibt beim bisherigen Abfüllungs-/Flaschenexport.
+CSV bleibt ein Abfüllungs-/Flaschenlistenexport und wird wie XLSX über `lang` lokalisiert; der fachliche Umfang bleibt unverändert.
 
 ### Verkostungsstartseite und nicht besessene Whiskys
 
@@ -473,7 +473,7 @@ Der URL-Fragment-Import `#wcm-import=` akzeptiert URL-kodiertes JSON mit `versio
 
 Über `/api/import-image/stage` übertragene Bilder werden erst nach ausdrücklicher Zuordnung gespeichert und als Referenzfoto gekennzeichnet. Die optionale Quellenangabe `source: "whiskybase"` beim Staging bleibt erhalten (WB-Kennzeichnung); fehlende oder andere Quellen werden als `source: "external"` gespeichert (REF-Kennzeichnung). Eine Whiskybase-URL an der Abfüllung allein belegt nicht die Herkunft des Bildes. Beide Quellen zählen nicht als eigenes Versicherungsfoto. Backups mit neuen externen Referenzbildern benötigen einen Stand, der diese Quellenkennzeichnung unterstützt.
 
-Abfüllungen unterstützen fünf unabhängige optionale Eigenschaften: Farbstoff, Kühlfiltrierung, Fassstärke, Einzelfassabfüllung und Standardsortiment. Die generische Importvorschau und die Sammlungsfilter unterstützen alle fünf. Im JSON-Schema 12 stehen `coloured`, `chillFiltered`, `caskStrength`, `singleCask` und `coreRange` jeweils für `true` (zutreffend), `false` (nicht zutreffend) oder `null` bzw. fehlend (unbekannt). Fehlende Importwerte überschreiben keine bekannten Angaben. CSV exportiert diese Eigenschaften als `true`, `false` oder leere Zelle; XLSX verwendet boolesche Werte oder leere Zellen. Die interne JSON-Speicherung und ZIP-Sicherungen erhalten die Werte in Schema 12.
+Abfüllungen unterstützen fünf unabhängige optionale Eigenschaften: Farbstoff, Kühlfiltrierung, Fassstärke, Einzelfassabfüllung und Standardsortiment. Die generische Importvorschau und die Sammlungsfilter unterstützen alle fünf. Im JSON-Schema 12 stehen `coloured`, `chillFiltered`, `caskStrength`, `singleCask` und `coreRange` jeweils für `true` (zutreffend), `false` (nicht zutreffend) oder `null` bzw. fehlend (unbekannt). Fehlende Importwerte überschreiben keine bekannten Angaben. CSV exportiert diese Eigenschaften als lokalisierte Ja-/Nein-Werte (`Ja`/`Nein` oder `Yes`/`No`) oder leere Zelle; XLSX verwendet boolesche Werte oder leere Zellen. Die interne JSON-Speicherung und ZIP-Sicherungen erhalten die Werte in Schema 12.
 
 ### Schema-Upgrade 10 → 11: Ergänzende Abfüllungs- und Flaschenmetadaten
 

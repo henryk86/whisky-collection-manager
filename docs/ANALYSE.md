@@ -39,7 +39,7 @@ Bestand: unabhängig von Analysefiltern, ohne leere Flaschen, Samples optional; 
 | PDF-Detailreport | Zusätzlich einzelne Flaschen, Kaufdaten, Lagerort, ein eigenes Originalfoto und Anhängenamen |
 | ZIP64 | PDF, alle eigenen Originalfotos/Anhänge, `manifest.json` mit Zuordnung, Originaldateinamen und Prüfsummen; keine Benutzerkonfiguration, Verkostungen oder Referenzbilder |
 
-- PDF: lokal im Browser, Text auswählbar/durchsuchbar, Fotos als Bildobjekte, Unicode-Glyphen außerhalb der Standard-PDF-Schriften eingebettet.
+- PDF: lokal im Browser, Text auswählbar/durchsuchbar, Fotos als Bildobjekte, Unicode-Glyphen außerhalb der Standard-PDF-Schriften eingebettet. Berichtsinhalte, Zahlen-/Datumsdarstellungen und Exportdateinamen folgen der aktiven Anwendungssprache; ZIP-Verzeichnisbezeichnungen sind ebenfalls lokalisiert. Manifeststruktur, Originaldateien und Benutzereingaben bleiben unverändert.
 - ZIP: unverschlüsselt, direkt gestreamt; nur PDF (max. 128 MiB) temporär serverseitig gespeichert. Originale unverändert.
 - Revisionsprüfung für Sammlung/Lager bei Vorbereitung und Übertragung; fehlende oder nicht abrufbare Dateien brechen den Export ab. Kein Ersatz für ein verschlüsseltes Backup.
 

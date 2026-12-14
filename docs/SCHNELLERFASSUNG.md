@@ -7,6 +7,7 @@ Die Schnellerfassung verbindet die normale Flaschenerfassung am Laptop mit der F
 - Laptop und Smartphone erreichen dieselbe WCM-Instanz im vertrauenswürdigen privaten Netz oder über VPN. Für Kamera und QR-Scanner HTTPS mit einem auf beiden Geräten vertrauenswürdigen Zertifikat verwenden; siehe [Installation und HTTPS](DOCKER_BACKUP.md) und [Let's Encrypt](LETS_ENCRYPT.md).
 - Bereits am Laptop die gemeinsame Netzwerkadresse öffnen, z. B. `https://home-pi.local:3543`. `localhost` verweist auf das jeweils eigene Gerät und ist für einen Kopplungslink zu einem anderen Gerät ungeeignet. Hostname, Port und Protokoll müssen beim Scannen in der App mit deren Adresse übereinstimmen.
 - Bei aktiver Loginpflicht mit demselben WCM-Konto auf beiden Geräten anmelden und einen eventuell erforderlichen Passwortwechsel abschließen. Alternativ können beide Geräte bei deaktivierter Loginpflicht als Gast arbeiten. Der Kopplungs-QR-Code ersetzt keine Anmeldung.
+- Hell-/Dunkelmodus gelten auch in der Schnellerfassung, werden aber pro Browser separat gespeichert. Die Kopplung synchronisiert keine Theme-Einstellungen. Der QR-Code bleibt in beiden Themes bewusst schwarz auf Weiß.
 
 ## Geräte koppeln
 

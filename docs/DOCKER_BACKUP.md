@@ -32,7 +32,7 @@ docker compose up -d --force-recreate app
 docker compose ps
 ```
 
-Anschließend Start/HTTPS auf Zielhardware prüfen; `docker compose pull` übernimmt identische Layer aus dem Cache.
+Anschließend Start/HTTPS auf Zielhardware prüfen; `docker compose pull` übernimmt identische Layer aus dem Cache. Vor einem Update mit erhaltenswerten Daten eine geprüfte Sicherung bereithalten. Der bisherige praktische Backup-/Restore-Nachweis und noch offene Grenzfallprüfungen sind unter [Technische Prüfungen](TECHNISCHE_SCHULDEN.md) dokumentiert.
 
 Benötigt Raspberry Pi OS 64 Bit, Docker Engine, Docker Compose, Git und OpenSSL. Repository über SSH auschecken, wenn es privat ist. Bei privatem GHCR-Package muss Docker mit einem GitHub-Token (classic, `read:packages`) angemeldet sein.
 
