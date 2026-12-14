@@ -1,4 +1,4 @@
-import {hasBottlingDetail} from '../domain/bottling-details.js';
+import {hasBottlingDetail} from '../../../shared/bottling-properties.js';
 import {createDetailViewModel} from './models/detail.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {actionButton, splitActionButton, actionLink} from '../ui/buttons.js';

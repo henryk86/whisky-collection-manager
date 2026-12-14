@@ -1,5 +1,6 @@
 import {bottlingDistilleryIds} from '../../../shared/bottling-distilleries.js';
-export {bottlingDistilleryIds};
+import {countryLabel} from './countries.js';
+export {bottlingDistilleryIds, countryLabel};
 
 /**
  * Geographic origin is a property of the producing distilleries, never of a
@@ -11,56 +12,7 @@ export {bottlingDistilleryIds};
  * @return {string} Trimmed string, or empty text for non-string values.
  */
 const text = value => typeof value === 'string' ? value.trim() : '';
-const countryNames = Object.freeze({
-  'scotland': 'Schottland',
-  'schottland': 'Schottland',
-  'united kingdom': 'Vereinigtes Königreich',
-  'uk': 'Vereinigtes Königreich',
-  'gb': 'Vereinigtes Königreich',
-  'germany': 'Deutschland',
-  'deutschland': 'Deutschland',
-  'ireland': 'Irland',
-  'irland': 'Irland',
-  'northern ireland': 'Nordirland',
-  'nordirland': 'Nordirland',
-  'united states': 'USA',
-  'mexico': 'Mexiko',
-  'sweden': 'Schweden',
-  'canada': 'Kanada',
-  'india': 'Indien',
-  'australia': 'Australien',
-  'france': 'Frankreich',
-  'belgium': 'Belgien',
-  'new zealand': 'Neuseeland',
-  'spain': 'Spanien',
-  'iceland': 'Island',
-  'czechia': 'Tschechien',
-  'south korea': 'Südkorea',
-  'poland': 'Polen',
-  'switzerland': 'Schweiz',
-  'norway': 'Norwegen',
-  'italy': 'Italien',
-  'denmark': 'Dänemark',
-  'south africa': 'Südafrika',
-  'brazil': 'Brasilien',
-  'netherlands': 'Niederlande',
-  'finland': 'Finnland',
-  'wales': 'Wales',
-  'england': 'England',
-  'japan': 'Japan',
-  'taiwan': 'Taiwan',
-  'china': 'China',
-});
-/**
- * Resolves a known country label case-insensitively, preserving unknown country names.
- *
- * @param {*} value Candidate country name.
- * @return {*} Localized country label or the supplied normalized name.
- */
-export function countryLabel(value) {
-  const name = text(value);
-  return countryNames[name.toLocaleLowerCase('en')] || name;
-}
+
 
 
 /**
@@ -101,4 +53,18 @@ export function bottlingOrigins(bottling, distilleries = []) {
  */
 export function bottlingCountryNames(bottling, distilleries) {
   return bottlingOrigins(bottling, distilleries).countries;
+}
+
+/**
+ * Prefers the names of known distilleries, otherwise displays the bottler without a prefix.
+ *
+ * @param {!Object} bottling Bottling with contributor IDs and optional bottler.
+ * @param {*} distilleryNames Callback returning the display names of the bottling's distilleries.
+ * @return {*} Trimmed origin label, or empty text when unknown.
+ */
+export function bottlingOriginLabel(bottling, distilleryNames) {
+  const ids = bottlingDistilleryIds(bottling);
+  const distilleries = ids.length ? String(distilleryNames(bottling) || '').trim() : '';
+  if (distilleries) return distilleries;
+  return typeof bottling.bottler === 'string' ? bottling.bottler.trim() : '';
 }

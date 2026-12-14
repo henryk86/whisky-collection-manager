@@ -1,9 +1,8 @@
 import {bottlingDistilleryIds} from '../../../../shared/bottling-distilleries.js';
-import {distillationYearsOf} from '../../../../shared/bottling-properties.js';
+import {distillationYearsOf, hasBottlingDetail} from '../../../../shared/bottling-properties.js';
 import {buildDistilleryMap} from '../../domain/distillery-map.js';
 import {matchingBottlingSites} from '../../domain/bottling-map-focus.js';
 import {mapBottlingFacts} from '../../domain/map-bottling-meta.js';
-import {hasBottlingDetail} from '../../domain/bottling-details.js';
 import {displayPhotoPath} from '../../../../shared/photo-images.js';
 import {displayedTastingRating} from '../../../../shared/tasting-records.js';
 import {t, formatNumber} from '../../i18n/index.js';

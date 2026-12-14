@@ -1,5 +1,4 @@
-import {getPageSizePreference} from './domain/page-size-preference.js';
-import {getCollectionViewPreference, getCollectionModePreference}
+import {getPageSizePreference, getCollectionViewPreference, getCollectionModePreference}
   from './domain/collection-view-preference.js';
 
 /**

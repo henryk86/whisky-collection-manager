@@ -347,14 +347,7 @@ export function createPhotoEditor({state, showModal, closeModal, action, registe
       session.busy = true;
       syncSliders();
       try {
-        const original = new Image();
-        original.decoding = 'async';
-        original.crossOrigin = 'anonymous';
-        original.src = sourceUrl(photo.path);
-        if (typeof original.decode === 'function') await original.decode();
-        else await new Promise((resolve, reject) => {
-          original.onload = resolve; original.onerror = reject;
-        });
+        const original = await loadSourceImageUrl(sourceUrl(photo.path));
         if (session.generation !== thisGeneration || !root()) return;
         session.originalPreviewData = imageDataFromCanvas(canvasFromImage(original, MAX_PREVIEW_SIDE));
       } catch (error) {

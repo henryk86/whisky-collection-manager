@@ -7,7 +7,7 @@ import {displayedTastingRating, latestTasting}
  * inferred market values.
  */
 import {whiskyTypeName} from './labels.js';
-import {bottlingOrigins, bottlingDistilleryIds} from './distillery-origin.js';
+import {bottlingOrigins, bottlingDistilleryIds, countryLabel} from './distillery-origin.js';
 import {readAnalyticsDate} from './analytics-period.js';
 import {aggregateCasks} from './analytics-casks.js';
 
@@ -172,7 +172,7 @@ const byDay = (rows, dateSelector) => grouped(rows.filter(row => dateDay(dateSel
  */
 export function filterAnalyticsCollection(collection, filters = {}) {
   const distillery = filters.distillery || 'all';
-  const country = filters.country || 'all';
+  const country = countryLabel(filters.country) || 'all';
   const volumeType = filters.volumeType || 'all';
   const status = filters.status || 'all';
   const distilleryLookup = new Map((collection.distilleries || []).map(d => [d.id, d]));

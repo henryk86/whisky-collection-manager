@@ -25,6 +25,19 @@ test(
       await page.locator('[data-help-topic="data"]').click();
       await page.locator('#help-panel-data').waitFor({state: 'visible'});
       assert.match(await page.locator('#help-panel-data').innerText(), /data\/warehouse\.json/);
+      assert.equal(await page.locator('.section-nav-item[aria-current="page"]').getAttribute('data-help-topic'), 'data');
+      assert.equal(await page.locator('[data-section-switch="help"]').inputValue(), 'data');
+      const invalid = await page.evaluate(async () => {
+        const {activateHelpTopic} = await import(new URL('/js/views/help.js', document.baseURI).href);
+        return activateHelpTopic('not-a-topic', document.querySelector('.help-page'));
+      });
+      assert.equal(invalid, false);
+      assert.equal(await page.locator('#help-panel-data').isVisible(), true);
+      await page.setViewportSize({width: 390, height: 844});
+      await page.locator('[data-section-switch="help"]').selectOption('photos');
+      await page.locator('#help-panel-photos').waitFor({state: 'visible'});
+      assert.equal(await page.locator('.section-nav-item[aria-current="page"]').getAttribute('data-help-topic'), 'photos');
+      assert.equal(await page.locator('.help-section:not([hidden])').count(), 1);
       assert.equal(await page.locator('#site-drawer [aria-current="page"]').getAttribute('data-act'), 'goto-help');
     });
   }
@@ -229,6 +242,14 @@ test(
       await openSettingsSection(page, 'backups');
       assert.equal(await page.locator('[data-settings-panel="backups"]').isVisible(), true);
       await openSettingsSection(page, 'distilleries');
+      assert.equal(await page.locator('[data-settings-panel="distilleries"]').isVisible(), true);
+      assert.equal(await page.locator('.settings-page .section-nav-item[aria-current="page"]').getAttribute('data-settings-section'), 'distilleries');
+      assert.equal(await page.locator('[data-section-switch="settings"]').inputValue(), 'distilleries');
+      const unavailable = await page.evaluate(async () => {
+        const {activateSettingsSection} = await import(new URL('/js/views/settings.js', document.baseURI).href);
+        return activateSettingsSection('users', document.querySelector('.settings-page'));
+      });
+      assert.equal(unavailable, false, 'unavailable sections cannot be activated');
       assert.equal(await page.locator('[data-settings-panel="distilleries"]').isVisible(), true);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
       await page.locator('header [data-act="toggle-menu"]').click();

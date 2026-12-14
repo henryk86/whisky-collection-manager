@@ -4,9 +4,9 @@ import {createSelectors} from '../../domain/selectors.js';
 import {storagePath} from '../../domain/warehouse-storage-path.js';
 import {latestTasting} from '../../../../shared/tasting-records.js';
 import {t} from '../../i18n/index.js';
-import {bottlingDetails, hasBottlingDetail}
-  from '../../domain/bottling-details.js';
-import {bottlingOriginLabel} from '../../domain/bottling-origin.js';
+import {bottlingDetails} from '../../domain/bottling-details.js';
+import {hasBottlingDetail} from '../../../../shared/bottling-properties.js';
+import {bottlingOriginLabel} from '../../domain/distillery-origin.js';
 import {bottlingDistilleryIds} from '../../domain/bottling-map-focus.js';
 
 /**

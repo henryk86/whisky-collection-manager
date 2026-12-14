@@ -24,8 +24,7 @@ import {emptyState, panel as contentPanel} from '../ui/content.js';
 import {bottleStatusOptions} from '../domain/labels.js';
 
 import {paginate, homePageUrl} from '../domain/pagination.js';
-import {savePageSizePreference} from '../domain/page-size-preference.js';
-import {saveCollectionModePreference} from '../domain/collection-view-preference.js';
+import {savePageSizePreference, saveCollectionModePreference} from '../domain/collection-view-preference.js';
 
 import {
   TABLE_COLUMNS, loadTableColumns, saveTableColumns, sortForColumn,

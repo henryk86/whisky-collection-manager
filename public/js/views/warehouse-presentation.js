@@ -1,4 +1,5 @@
-import {actionButton, actionLink, fileAction} from '../ui/buttons.js';
+import {actionButton, actionLink} from '../ui/buttons.js';
+import {renderPhotoActions} from '../ui/bottle-photos.js';
 import {storagePath} from '../domain/warehouse-storage-path.js';
 export {storagePath} from '../domain/warehouse-storage-path.js';
 import {composeMarkup} from '../ui/render-plan.js';
@@ -6,7 +7,7 @@ import {createRoomDiagramModel, createShelfPanelModel, warehouseBottleLabel, cre
 /** Warehouse presentation helpers: pure HTML/SVG fragments and display labels.
  * No API writes, navigation or modal state. The controller is in warehouse.js.
  */
-import {cameraIcon, arrowUpIcon, arrowDownIcon, closeIcon, arrowRightIcon, copyIcon, deleteIcon, editIcon, newBottlingIcon, successIcon, warehouseIcon}
+import {arrowUpIcon, arrowDownIcon, closeIcon, arrowRightIcon, copyIcon, deleteIcon, editIcon, newBottlingIcon, successIcon, warehouseIcon}
   from '../ui/action-icons.js';
 import {displayImageUrl} from '../ui/format.js';
 import {bottlePreviewLayout} from '../ui/bottle-preview.js';
@@ -430,10 +431,10 @@ function shelfPanel(w, room, furniture, {managementOnly = false} = {}) {
             photoId: String(photo.id ?? ''),
             closeIcon: closeIcon,
           }))),
-        upload: fileAction({label: t('warehouse.photos.add').replace(/^\+\s*/, ''), icon: newBottlingIcon, mobileLabel: t('detail.actions.addPhotosShort'), className: 'photo-add',
-          attributes: {accept: 'image/jpeg,image/png,image/webp,image/gif', multiple: true, 'data-furniture-photos': String(furniture.id ?? '')}}),
-        capture: fileAction({label: t('cutout.takePhoto'), icon: cameraIcon, className: 'photo-add photo-capture',
-          attributes: {accept: 'image/*', capture: 'environment', 'aria-label': t('cutout.takePhoto'), 'data-furniture-photos': String(furniture.id ?? '')}}),
+        photoActions: renderPhotoActions(
+          {'data-furniture-photos': String(furniture.id ?? '')},
+          {'data-furniture-photos': String(furniture.id ?? '')},
+          {uploadLabel: t('warehouse.photos.add'), extraClass: 'warehouse-furniture-photo-actions'}),
       }) : '',
     warehouseFurnitureCopyButton: actionButton({icon: copyIcon, responsive: true, action: 'warehouse-furniture-copy', label: t('warehouse.furniture.copy'), data: {'id': String(furniture.id ?? '')}}),
     warehouseFurnitureEditButton: actionButton({icon: editIcon, responsive: true, action: 'warehouse-furniture-edit', label: t('common.actions.edit'), data: {'id': String(furniture.id ?? '')}}),

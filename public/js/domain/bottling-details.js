@@ -1,21 +1,7 @@
 import {bottlingDistilleryIds} from '../../../shared/bottling-distilleries.js';
-import {distillationPeriodText} from '../../../shared/bottling-properties.js';
+import {distillationPeriodText, hasBottlingDetail} from '../../../shared/bottling-properties.js';
 import {whiskyTypeLabels} from './labels.js';
 import {bottlingOrigins} from './distillery-origin.js';
-
-/**
- * Only values actually entered for a bottling belong on its read-only detail
- * page.
- *
- * @param {*} value Input value to process.
- * @return {boolean} True if the supplied value belongs on the read-only detail page.
- */
-export function hasBottlingDetail(value) {
-  if (value == null) return false;
-  if (typeof value === 'number') return Number.isFinite(value);
-  if (typeof value === 'string') return value.trim().length > 0 && value.trim() !== '–' && value.trim() !== '-';
-  return false;
-}
 
 /**
  * Formats a full calendar date for display, preferring it over a year-only value.

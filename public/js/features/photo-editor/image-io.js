@@ -1,3 +1,4 @@
+import {loadPhotoImage} from '../image-loader.js';
 import {imageUrl} from '../../ui/format.js';
 import {t} from '../../i18n/index.js';
 
@@ -83,14 +84,6 @@ export async function loadSourceImage(path) {
  * @param {string} url Source resolved by the owning photo controller.
  * @return {Promise<HTMLImageElement>} Decoded source pixels.
  */
-export async function loadSourceImageUrl(url) {
-  const loaded = new Image();
-  loaded.decoding = 'async';
-  loaded.crossOrigin = 'anonymous';
-  loaded.src = url;
-  if (typeof loaded.decode === 'function') await loaded.decode();
-  else await new Promise((resolve, reject) => {
-    loaded.onload = resolve; loaded.onerror = reject;
-  });
-  return loaded;
+export function loadSourceImageUrl(url) {
+  return loadPhotoImage(url, 'photoEditor.error');
 }

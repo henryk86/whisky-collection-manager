@@ -1,3 +1,4 @@
+import {countryTranslationKey} from '../domain/countries.js';
 import {bottleStatusKeysByLabel} from '../domain/labels.js';
 import {createRankBarViewModel, aggregateAnalyticsPeriods, createCompositionViewModel, sortAnalyticsPeriods} from './models/analytics.js';
 import {composeMarkup} from '../ui/render-plan.js';
@@ -80,42 +81,9 @@ const CATEGORY_KEYS = Object.freeze({
  * @param {*} label Label shown to the user.
  * @return {*} Localized category name, falling back to the supplied label.
  */
-export const categoryLabel = label => CATEGORY_KEYS[label] ? t(CATEGORY_KEYS[label]) : label;
+export const categoryLabel = label => Object.hasOwn(CATEGORY_KEYS, label) ? t(CATEGORY_KEYS[label]) : label;
 
-const COUNTRY_KEYS = Object.freeze({
-  'Schottland': 'countries.scotland',
-  'Vereinigtes Königreich': 'countries.unitedKingdom',
-  'Deutschland': 'countries.germany',
-  'Irland': 'countries.ireland',
-  'Nordirland': 'countries.northernIreland',
-  'USA': 'countries.unitedStates',
-  'Mexiko': 'countries.mexico',
-  'Schweden': 'countries.sweden',
-  'Kanada': 'countries.canada',
-  'Indien': 'countries.india',
-  'Australien': 'countries.australia',
-  'Frankreich': 'countries.france',
-  'Belgien': 'countries.belgium',
-  'Neuseeland': 'countries.newZealand',
-  'Spanien': 'countries.spain',
-  'Island': 'countries.iceland',
-  'Tschechien': 'countries.czechia',
-  'Südkorea': 'countries.southKorea',
-  'Polen': 'countries.poland',
-  'Schweiz': 'countries.switzerland',
-  'Norwegen': 'countries.norway',
-  'Italien': 'countries.italy',
-  'Dänemark': 'countries.denmark',
-  'Südafrika': 'countries.southAfrica',
-  'Brasilien': 'countries.brazil',
-  'Niederlande': 'countries.netherlands',
-  'Finnland': 'countries.finland',
-  'Wales': 'countries.wales',
-  'England': 'countries.england',
-  'Japan': 'countries.japan',
-  'Taiwan': 'countries.taiwan',
-  'China': 'countries.china',
-});
+
 
 /**
  * Resolves a country name for the current interface language.
@@ -123,7 +91,10 @@ const COUNTRY_KEYS = Object.freeze({
  * @param {*} name Environment variable or setting name.
  * @return {*} Localized country name, falling back to the category label.
  */
-export const countryName = name => COUNTRY_KEYS[name] ? t(COUNTRY_KEYS[name]) : categoryLabel(name);
+export function countryName(name) {
+  const key = countryTranslationKey(name);
+  return key ? t(key) : categoryLabel(name);
+}
 
 /**
  * Prepares localized no-matching-data message.

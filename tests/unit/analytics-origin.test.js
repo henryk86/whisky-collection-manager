@@ -75,3 +75,25 @@ test(
     assert.equal(result.find(row => row.name === 'Nicht angegeben').count, 1);
   }
 );
+
+test('country aliases share one canonical value and translation key in both languages', async () => {
+  const {countryTranslationKey} = await import('../../public/js/domain/countries.js');
+  const {parseRoute} = await import('../../public/js/navigation/routes.js');
+  const {readFileSync} = await import('node:fs');
+  const de = JSON.parse(readFileSync(new URL('../../public/locales/de.json', import.meta.url), 'utf8'));
+  const en = JSON.parse(readFileSync(new URL('../../public/locales/en.json', import.meta.url), 'utf8'));
+  for (const [key, german] of Object.entries(de).filter(([key]) => key.startsWith('countries.'))) {
+    assert.equal(countryLabel(german), german);
+    assert.equal(countryLabel(en[key]), german);
+    assert.equal(countryTranslationKey(german.toLocaleLowerCase('de')), key);
+    assert.equal(countryTranslationKey(en[key]), key);
+  }
+  assert.equal(countryLabel('  gB  '), 'Vereinigtes Königreich');
+  assert.equal(countryLabel('  constructor  '), 'constructor');
+  assert.equal(countryTranslationKey('constructor'), undefined);
+  assert.equal(countryLabel(null), '');
+  const collection = {distilleries: sites, bottlings: [entry('x', ['ard'], '')]};
+  assert.equal(filterAnalyticsCollection(collection, {country: 'scotland'}).bottles.length, 1);
+  assert.equal(parseRoute('?view=analysis&country=scotland').filters.country, 'Schottland');
+  assert.equal(parseRoute('?view=analysis&country=Kanada').filters.country, 'Kanada');
+});

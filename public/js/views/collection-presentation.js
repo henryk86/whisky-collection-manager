@@ -1,12 +1,11 @@
 import {actionButton} from '../ui/buttons.js';
 import {tagList} from '../ui/tags.js';
 import {entryTags} from '../../../shared/collection-tags.js';
-import {BOTTLING_PROPERTIES} from '../../../shared/bottling-properties.js';
+import {BOTTLING_PROPERTIES, hasBottlingDetail} from '../../../shared/bottling-properties.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {t, currentLanguage} from '../i18n/index.js';
 import {chevronLeftIcon, chevronRightIcon, chevronsLeftIcon, chevronsRightIcon, bottlingCharacteristicIcons} from '../ui/action-icons.js';
 import {inventoryCountGroups} from '../domain/inventory-counts.js';
-import {hasBottlingDetail} from '../domain/bottling-details.js';
 import {visiblePages, PAGE_SIZE_OPTIONS} from '../domain/pagination.js';
 import {glencairnRatingSymbol} from '../ui/glencairn-icon.js';
 import {loadTemplates} from '../ui/templates.js';

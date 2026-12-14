@@ -2,8 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {getBrowserStorage} from '../../public/js/browser-storage.js';
 import {getThemePreference} from '../../public/js/theme/preference.js';
-import {getPageSizePreference, savePageSizePreference} from '../../public/js/domain/page-size-preference.js';
-import {getCollectionViewPreference, saveCollectionViewPreference} from '../../public/js/domain/collection-view-preference.js';
+import {getPageSizePreference, savePageSizePreference, getCollectionViewPreference, saveCollectionViewPreference} from '../../public/js/domain/collection-view-preference.js';
 import {DEFAULT_TABLE_COLUMNS, loadTableColumns, saveTableColumns} from '../../public/js/domain/collection-table-columns.js';
 import {chooseLanguage, initializeLanguage} from '../../public/js/i18n/index.js';
 

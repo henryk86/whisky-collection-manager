@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {bottlingDetails} from '../../public/js/domain/bottling-details.js';
+import {hasBottlingDetail} from '../../shared/bottling-properties.js';
 
 /**
  * Supplies the fixed distillery label used by this fixture.
@@ -74,3 +75,8 @@ test(
     assert.equal(fields['Abgefüllt am'], '2010');
   }
 );
+
+test('shared detail presence predicate preserves numeric zero and ignores placeholders', () => {
+  for (const value of [0, 46.3, '0', ' Talisker ']) assert.equal(hasBottlingDetail(value), true);
+  for (const value of [null, undefined, NaN, Infinity, '', '  ', '-', '–', false, {}]) assert.equal(hasBottlingDetail(value), false);
+});

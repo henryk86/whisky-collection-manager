@@ -1,5 +1,4 @@
-import {distillationYearsOf} from '../../../shared/bottling-properties.js';
-import {hasBottlingDetail} from './bottling-details.js';
+import {distillationYearsOf, hasBottlingDetail} from '../../../shared/bottling-properties.js';
 
 /**
  * Compact, labelled facts for distinguishing similarly named bottlings on the

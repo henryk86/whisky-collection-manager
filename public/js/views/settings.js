@@ -10,7 +10,7 @@ import {newBottlingIcon, downloadIcon, editIcon, successIcon, transferIcon} from
 import {t} from '../i18n/index.js';
 import {settingsInsuranceControls} from './insurance-export-controls.js';
 import {renderBackupSection} from './backups.js';
-import {sectionWorkspace} from '../ui/section-navigation.js';
+import {sectionWorkspace, activateSectionWorkspace} from '../ui/section-navigation.js';
 import {loadTemplates} from '../ui/templates.js';
 
 const renderTemplate = await loadTemplates('settings/settings.html');
@@ -159,17 +159,5 @@ export function createSettingsView(state, auth = {
  * @return {boolean} True if the requested settings section was found and activated.
  */
 export function activateSettingsSection(id, container) {
-  if (!['general', 'backups', 'transfer', 'distilleries', 'tags', 'users'].includes(id) || !container ||
-    !container.querySelector(`[data-settings-panel="${id}"]`)) return false;
-  for (const button of container.querySelectorAll('[data-settings-section]')) {
-    const active = button.dataset.settingsSection === id;
-    button.classList.toggle('active', active);
-    if (active) button.setAttribute('aria-current', 'page');
-    else button.removeAttribute('aria-current');
-  }
-  const select = container.querySelector('[data-section-switch="settings"]');
-  if (select) select.value = id;
-  for (const panel of container.querySelectorAll('[data-settings-panel]'))
-    panel.hidden = panel.dataset.settingsPanel !== id;
-  return true;
+  return activateSectionWorkspace(id, container, 'settings');
 }

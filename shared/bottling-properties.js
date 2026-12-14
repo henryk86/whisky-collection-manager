@@ -80,3 +80,16 @@ export function distillationPeriodText(subject, human = false) {
   const years = distillationYearOnlyOf(subject);
   return [...dates, ...years.map(year => String(year).padStart(4, '0'))].sort().map(value => human && value.length === 10 ? value.split('-').reverse().join('.') : value).join(', ');
 }
+
+/**
+ * Recognizes supplied metadata suitable for display in release and inventory views.
+ *
+ * @param {unknown} value Candidate metadata value.
+ * @return {boolean} True for finite numbers and nonblank strings other than dash placeholders.
+ */
+export function hasBottlingDetail(value) {
+  if (value == null) return false;
+  if (typeof value === 'number') return Number.isFinite(value);
+  if (typeof value === 'string') return value.trim().length > 0 && value.trim() !== '–' && value.trim() !== '-';
+  return false;
+}

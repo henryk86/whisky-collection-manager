@@ -6,6 +6,7 @@ import {t} from '../i18n/index.js';
 import {readAnalyticsDate} from '../domain/analytics-period.js';
 import {loadTemplates} from '../ui/templates.js';
 import {countryName} from './analytics-components.js';
+import {countryLabel} from '../domain/countries.js';
 
 const renderTemplate = await loadTemplates('analytics/analytics.html');
 
@@ -91,7 +92,7 @@ export function filterControls(state, options) {
         ['all', t('analytics.filters.allCountries')],
         ...options.countries.map(c => [c, countryName(c)]),
       ],
-      filters.country || 'all'
+      countryLabel(filters.country) || 'all'
     ),
     volumeFilter: select(
       'volumeType',
