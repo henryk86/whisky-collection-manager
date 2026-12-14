@@ -1,4 +1,4 @@
-import {BOTTLE_STATUSES, BOTTLE_STATUS_DEFINITIONS, isBottleStatus} from '../../../shared/bottle-status.js';
+import {BOTTLE_STATUSES, BOTTLE_STATUS_DEFINITIONS, isBottleStatus, WHISKY_TYPE_LABELS as whiskyTypeLabels} from '../../../shared/bottle-status.js';
 import {t} from '../i18n/index.js';
 
 /**
@@ -19,13 +19,7 @@ export function bottleStatusOptions() {
   return BOTTLE_STATUSES.map(status => [status, bottleStatusText(status)]);
 }
 
-export const whiskyTypeLabels = {
-  single_malt: 'Single Malt Scotch Whisky',
-  single_grain: 'Single Grain Scotch Whisky',
-  blended_malt: 'Blended Malt Scotch Whisky',
-  blended_grain: 'Blended Grain Scotch Whisky',
-  blended_scotch: 'Blended Scotch Whisky',
-};
+export {whiskyTypeLabels};
 /**
  * Resolves the stored whisky category to its display label.
  *

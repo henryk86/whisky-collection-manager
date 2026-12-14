@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {initializeLanguage, currentLanguage} from '../../public/js/i18n/index.js';
+import {createSettingsView} from '../../public/js/views/settings.js';
 import {createAnalyticsView} from '../../public/js/views/analytics.js';
 import {createHomeView} from '../../public/js/views/home.js';
 import {createWarehouseView} from '../../public/js/views/warehouse.js';
@@ -134,6 +135,9 @@ test(
       };
       assert.equal(await initializeLanguage(fetchLocale), 'en');
       assert.equal(currentLanguage(), 'en');
+      const exports = createSettingsView({collection, settingsSection: 'transfer'})();
+      await assertDom(exports, '[data-settings-panel="transfer"] a[href="/api/export/csv?lang=en"][download]');
+      await assertDom(exports, '[data-settings-panel="transfer"] a[href="/api/export/xlsx?lang=en"][download]');
       const state = {
         collection,
         overviewMode: 'bottlings',

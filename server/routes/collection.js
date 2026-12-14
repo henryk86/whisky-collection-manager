@@ -333,9 +333,12 @@ export const collectionRoutes = [
     download: true,
     /**
      * Exports physical inventory and release metadata as CSV.
+     * @param {string[]} _items Unused route captures.
+     * @param {*} _body Unused request body.
+     * @param {import('node:http').IncomingMessage} req Request with the selected application language.
      * @return {ReturnType<typeof exports.exportCsv>} CSV download descriptor.
      */
-    run: () => exports.exportCsv(),
+    run: (_items, _body, req) => exports.exportCsv(new URL(req.url, 'http://localhost').searchParams.get('lang')),
   },
   {
     method: 'GET',
@@ -343,8 +346,11 @@ export const collectionRoutes = [
     download: true,
     /**
      * Exports the common collection list as a native Excel workbook.
+     * @param {string[]} _items Unused route captures.
+     * @param {*} _body Unused request body.
+     * @param {import('node:http').IncomingMessage} req Request with the selected application language.
      * @return {ReturnType<typeof exports.exportXlsx>} Excel download descriptor.
      */
-    run: () => exports.exportXlsx(),
+    run: (_items, _body, req) => exports.exportXlsx(new URL(req.url, 'http://localhost').searchParams.get('lang')),
   },
 ];

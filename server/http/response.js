@@ -1,6 +1,19 @@
 import {prepareCompression, sendContent} from './compression.js';
 
 /**
+ * Encodes a safe HTTP disposition with an ASCII fallback and the UTF-8 name.
+ * @param {string} filename Suggested download name.
+ * @param {boolean=} inline Whether to display the response inline.
+ * @return {string} Content-Disposition header value.
+ */
+export function attachmentDisposition(filename, inline = false) {
+  // HTTP response headers must stay ASCII; the RFC 5987 name preserves umlauts.
+  const fallback = filename.replace(/[^\x20-\x7e]/g, '_').replace(/[\\";\r\n]/g, '_');
+  return `${inline ? 'inline' : 'attachment'}; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
+}
+
+
+/**
  * Consistent JSON responses and downloadable files.
  *
  * @param {!Object} res Outgoing HTTP response.
@@ -44,9 +57,7 @@ export function send(
  */
 export function attachment(response, {filename, type, bytes},
   {inline = false, request} = {}) {
-  // HTTP response headers must stay ASCII; the RFC 5987 name preserves umlauts.
-  const fallback = filename.replace(/[^\x20-\x7e]/g, '_').replace(/[\\";\r\n]/g, '_');
-  const disposition = `${inline ? 'inline' : 'attachment'}; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
+  const disposition = attachmentDisposition(filename, inline);
   const headers = {
     'Content-Type': type,
     'Content-Disposition': disposition,
@@ -98,13 +109,12 @@ export async function fileAttachment(response, {filename, type, path: file,
     if (!stat.isFile() || (expectedSize !== undefined && size !== expectedSize)) {
       throw Object.assign(new Error('Download source differs from the prepared file'), {code: 'ERR_FILE_LENGTH_MISMATCH'});
     }
-    const fallback = filename.replace(/[^\x20-\x7e]/g, '_').replace(/[\\";\r\n]/g, '_');
     const start = range?.start ?? 0, end = range?.end ?? size - 1;
     if (range && (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end < start || end >= size)) throw Error('Invalid download byte range');
     const length = end - start + 1;
     response.writeHead(range ? 206 : 200, {
       'Content-Type': type,
-      'Content-Disposition': `attachment; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+      'Content-Disposition': attachmentDisposition(filename),
       'Content-Length': length,
       ...(etag ? {'ETag': etag, 'Accept-Ranges': 'bytes'} : {}),
       ...(range ? {'Content-Range': `bytes ${start}-${end}/${size}`} : {}),

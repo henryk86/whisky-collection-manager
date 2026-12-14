@@ -7,7 +7,7 @@ import {checkboxInput} from '../ui/fields.js';
 import {tagManagement} from '../ui/tags.js';
 import {headingTitle, pageHeader} from '../ui/headers.js';
 import {newBottlingIcon, downloadIcon, editIcon, successIcon, transferIcon} from '../ui/action-icons.js';
-import {t} from '../i18n/index.js';
+import {currentLanguage, t} from '../i18n/index.js';
 import {settingsInsuranceControls} from './insurance-export-controls.js';
 import {renderBackupSection} from './backups.js';
 import {sectionWorkspace, activateSectionWorkspace} from '../ui/section-navigation.js';
@@ -90,8 +90,8 @@ export function createSettingsView(state, auth = {
       collectionExports: exportActionGroup({id: 'settings-collection-export-formats', label: t('common.actions.export'),
         accessibleLabel: t('common.actions.exportNamed', {name: t('settings.exports.collectionLists')}),
         actions: composeMarkup(
-          actionLink({href: '/api/export/csv', icon: downloadIcon, variant: 'primary', label: t('settings.exports.downloadCsv'), attributes: {download: ''}}),
-          actionLink({href: '/api/export/xlsx', icon: downloadIcon, label: t('settings.exports.downloadXlsx'), attributes: {download: ''}}),
+          actionLink({href: `/api/export/csv?lang=${encodeURIComponent(currentLanguage())}`, icon: downloadIcon, variant: 'primary', label: t('settings.exports.downloadCsv'), attributes: {download: ''}}),
+          actionLink({href: `/api/export/xlsx?lang=${encodeURIComponent(currentLanguage())}`, icon: downloadIcon, label: t('settings.exports.downloadXlsx'), attributes: {download: ''}}),
         )}),
       roomHeading: headingTitle({title: t('settings.exports.rooms')}),
       roomTransfer: actionButton({icon: transferIcon, action: 'warehouse-rooms-transfer', label: t('warehouse.transfer.action')}),

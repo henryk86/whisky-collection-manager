@@ -3,6 +3,7 @@
  * bottling.
  */
 import crypto from 'node:crypto';
+import {WHISKY_TYPE_LABELS} from '../../shared/bottle-status.js';
 import {fail} from './errors.js';
 /**
  * Returns a timestamp suitable for collection audit fields.
@@ -30,11 +31,5 @@ export function creationId(value) {
   }
   return value;
 }
-export const WHISKY_TYPES = [
-  'single_malt',
-  'single_grain',
-  'blended_malt',
-  'blended_grain',
-  'blended_scotch',
-];
+export const WHISKY_TYPES = Object.keys(WHISKY_TYPE_LABELS);
 export {allBottles, findBottle} from '../../shared/collection-selectors.js';

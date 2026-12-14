@@ -29,7 +29,7 @@ test('bottling properties persist through API changes, fixture replacement, CSV 
     const snapshot = (await api('/api/test-fixtures/collection')).data;
     const csv = await (await fetch(server.base + '/api/export/csv')).text();
     for (const label of ['Farbstoff', 'Kühlfiltrierung', 'Fassstärke', 'Einzelfassabfüllung', 'Standardsortiment', 'Label', 'Abgefüllt für', 'Zielmarkt', 'Individuelle Flaschennummer']) assert.ok(csv.includes(label));
-    assert.ok(csv.split('\r\n')[1].endsWith(';"false";"true";"";"false";"Red Label";"Example importer";"Germany";"0042";"true"'));
+    assert.ok(csv.split('\r\n')[1].endsWith(';"Nein";"Ja";"";"Nein";"Red Label";"Example importer";"Germany";"0042";"Ja"'));
     const archive = await fetch(server.base + '/api/export/zip', {headers: {'X-Backup-Admin-Token': token}});
     assert.equal(archive.status, 200);
     const zip = Buffer.from(await archive.arrayBuffer());

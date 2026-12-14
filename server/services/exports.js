@@ -1,6 +1,7 @@
 import {bottlingDistilleryIds} from '../../shared/collection-selectors.js';
-import {BOTTLE_STATUS} from '../../shared/bottle-status.js';
+import {BOTTLE_STATUS_DEFINITIONS, isBottleStatus, VOLUME_TYPE, WHISKY_TYPE_LABELS} from '../../shared/bottle-status.js';
 import {distillationPeriodText} from '../../shared/bottling-properties.js';
+import {exportLocalization} from '../exports/localization.js';
 import {safeWhiskybaseUrl} from '../../shared/bottling-references.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,67 +14,63 @@ import {writeReadableZip, inspectReadableZip} from '../../shared/backup-zip.js';
 import {readBackupPassword} from '../../shared/backup-password.js';
 import {authorizeAdmin} from './backups.js';
 import {fail} from '../domain/errors.js';
-// The CSV/XLSX list format is deliberately German and remains byte-compatible.
-const EXPORT_STATUS_LABELS = Object.freeze({
-  [BOTTLE_STATUS.CLOSED]: 'Geschlossen',
-  [BOTTLE_STATUS.OPEN]: 'Geöffnet',
-  [BOTTLE_STATUS.EMPTY]: 'Leer',
-});
 /**
  * Projects the collection into a common list used by CSV and Excel.
  *
+ * @param {ReturnType<typeof exportLocalization>} locale Selected export language and formatters.
  * @return {Array<Array<string|number|boolean|null|undefined>>} Header and one row per physical bottle.
  */
-function collectionRows() {
+function collectionRows(locale) {
+  const {t, date} = locale;
   const db = read();
   const ds = new Map(db.distilleries.map(d => [d.id, d.name]));
   /** @type {Array<Array<string|number|boolean|null|undefined>>} */
   const rows = [[
-    'Inventarnummer',
-    'Status',
-    'Destillerien',
-    'Whisky-Kategorie',
-    'Marke',
-    'Abfüller',
-    'Zusammensetzung vollständig',
-    'Whiskyname',
-    'Zusatzbezeichnung',
-    'Alter',
-    'Erscheinungsjahr',
-    'Destillationsdatum',
-    'Abfülldatum',
-    'Alkohol %',
-    'Flaschentyp',
-    'Größe ml',
-    'Kaufdatum',
-    'Kaufpreis',
-    'Währung',
-    'Händler',
-    'Kommentar',
-    'Whiskybase',
-    'Flaschenfotos (Pfade)',
-    'Dateianhaenge (Pfade)',
-    'Öffnungsdatum',
-    'Leerdatum',
-    'Abfüllungstags',
-    'Flaschentags',
-    'Farbstoff',
-    'Kühlfiltrierung',
-    'Fassstärke',
-    'Einzelfassabfüllung',
-    'Label',
-    'Abgefüllt für',
-    'Zielmarkt',
-    'Individuelle Flaschennummer',
-    'Standardsortiment',
+    t('forms.bottle.inventoryNumber'),
+    t('forms.bottle.statusLabel'),
+    t('settings.navigation.distilleries'),
+    t('forms.bottling.whiskyCategory'),
+    t('exports.columns.brand'),
+    t('forms.bottling.bottler'),
+    t('exports.columns.compositionComplete'),
+    t('imports.preview.name'),
+    t('exports.columns.subtitle'),
+    t('forms.bottling.ageYears'),
+    t('forms.bottling.releaseYear'),
+    t('forms.bottling.distillationDate'),
+    t('forms.bottling.bottlingDate'),
+    t('exports.columns.abv'),
+    t('forms.bottle.type'),
+    t('exports.columns.volume'),
+    t('forms.bottle.purchaseDate'),
+    t('forms.bottle.purchasePrice'),
+    t('forms.bottle.currency'),
+    t('forms.bottle.seller'),
+    t('detail.fields.comment'),
+    t('exports.columns.whiskybase'),
+    t('exports.columns.photoPaths'),
+    t('exports.columns.documentPaths'),
+    t('forms.bottle.openingDate'),
+    t('forms.bottle.emptyDate'),
+    t('exports.columns.bottlingTags'),
+    t('exports.columns.bottleTags'),
+    t('bottling.properties.coloured.label'),
+    t('bottling.properties.chillFiltered.label'),
+    t('bottling.properties.caskStrength.label'),
+    t('bottling.properties.singleCask.label'),
+    t('forms.bottling.label'),
+    t('forms.bottling.bottledFor'),
+    t('forms.bottling.market'),
+    t('forms.bottle.bottleNumber'),
+    t('bottling.properties.coreRange.label'),
   ]];
   for (const b of db.bottlings) {
     for (const bottle of b.bottles) {
       rows.push([
         bottle.inventoryNumber,
-        EXPORT_STATUS_LABELS[bottle.status],
+        isBottleStatus(bottle.status) ? t(BOTTLE_STATUS_DEFINITIONS[bottle.status].key) : '',
         bottlingDistilleryIds(b).map(id => ds.get(id) || id).join(' | '),
-        b.whiskyType,
+        Object.hasOwn(WHISKY_TYPE_LABELS, b.whiskyType) ? WHISKY_TYPE_LABELS[b.whiskyType] : b.whiskyType,
         b.brand,
         b.bottler,
         b.compositionComplete,
@@ -81,12 +78,12 @@ function collectionRows() {
         b.subtitle,
         b.ageYears,
         b.releaseYear,
-        b.distillationYear != null && !b.distillationDate && !b.distillationDates?.length ? b.distillationYear : distillationPeriodText(b) || null,
-        b.bottlingDate || b.bottlingYear,
+        b.distillationYear != null && !b.distillationDate && !b.distillationDates?.length ? b.distillationYear : distillationPeriodText(b).split(', ').map(value => date(value)).join(', ') || null,
+        date(b.bottlingDate) || b.bottlingYear,
         b.abv,
-        bottle.volumeType === 'sample' ? 'Sample' : 'Normal',
-        bottle.volumeMl ?? (bottle.volumeType === 'sample' ? null : b.volumeMl),
-        bottle.purchaseDate,
+        t(bottle.volumeType === VOLUME_TYPE.SAMPLE ? 'imports.bottles.sample' : 'imports.bottles.standard'),
+        bottle.volumeMl ?? (bottle.volumeType === VOLUME_TYPE.SAMPLE ? null : b.volumeMl),
+        date(bottle.purchaseDate),
         bottle.purchasePrice,
         bottle.currency,
         bottle.merchant,
@@ -99,8 +96,8 @@ function collectionRows() {
           p.cutout?.adjustment?.path,
         ].filter(Boolean)).join(' | '),
         (bottle.files || []).map(f => f.path).join(' | '),
-        bottle.openedAt,
-        bottle.emptiedAt,
+        date(bottle.openedAt),
+        date(bottle.emptiedAt),
         (b.tags || []).join(' | '),
         (bottle.tags || []).join(' | '),
         b.coloured,
@@ -120,25 +117,29 @@ function collectionRows() {
 
 /**
  * Exports the common collection list as semicolon-delimited UTF-8 CSV.
+ * @param {string|null=} language Selected application language.
  * @return {!Object} CSV attachment descriptor.
  */
-export function exportCsv() {
+export function exportCsv(language) {
+  const locale = exportLocalization(language);
   return {
-    filename: 'whisky-sammlung.csv',
+    filename: `${locale.t('exports.collection.filename')}.csv`,
     type: 'text/csv; charset=utf-8',
-    bytes: csv(collectionRows()),
+    bytes: csv(collectionRows(locale), locale),
   };
 }
 
 /**
  * Exports the same collection list as a native Excel workbook.
+ * @param {string|null=} language Selected application language.
  * @return {!Object} XLSX attachment descriptor.
  */
-export function exportXlsx() {
+export function exportXlsx(language) {
+  const locale = exportLocalization(language);
   return {
-    filename: 'whisky-sammlung.xlsx',
+    filename: `${locale.t('exports.collection.filename')}.xlsx`,
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    bytes: xlsx(collectionRows()),
+    bytes: xlsx(collectionRows(locale), {sheetName: locale.t('navigation.collection'), truncatedSuffix: locale.t('exports.collection.truncated')}),
   };
 }
 

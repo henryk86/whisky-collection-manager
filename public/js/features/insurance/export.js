@@ -444,7 +444,7 @@ export async function buildInsuranceExport(state, format, progress = () => {}) {
   const {rows, closed, open, totals} = insuranceInventory(state.collection, state.warehouse, state.insuranceIncludeSamples);
   const timestamp = new Date().toISOString();
   const language = currentLanguage();
-  const archivePaths = format === 'zip' ? insuranceEvidencePaths(rows, language).paths : new Map();
+  const archivePaths = format === 'zip' ? insuranceEvidencePaths(rows, t).paths : new Map();
   const report = new Report(timestamp);
   try {
     await report.loadLogo();
@@ -505,8 +505,8 @@ export async function buildInsuranceExport(state, format, progress = () => {}) {
         }
         const fields = [
           {label: t('forms.bottle.purchasePrice'), value: row.checks.price ? amount(bottle.purchasePrice, bottle.currency) : '', prominent: true},
-          {label: t('insurance.volume'), value: row.volumeMl == null ? '' : `${row.volumeMl} ml`},
-          {label: t('insurance.abv'), value: row.abv == null ? '' : `${row.abv} %`},
+          {label: t('insurance.volume'), value: row.volumeMl == null ? '' : `${new Intl.NumberFormat(language, {maximumFractionDigits: 20}).format(row.volumeMl)} ml`},
+          {label: t('insurance.abv'), value: row.abv == null ? '' : `${new Intl.NumberFormat(language, {maximumFractionDigits: 20}).format(row.abv)} %`},
           {label: t('insurance.date'), value: row.checks.date ? new Intl.DateTimeFormat(currentLanguage(), {dateStyle: 'medium', timeZone: 'UTC'}).format(new Date(`${bottle.purchaseDate}T00:00:00Z`)) : ''},
           {label: t('forms.bottle.seller'), value: bottle.merchant},
           {label: t('insurance.location'), value: row.place?.label},
@@ -544,7 +544,7 @@ export async function buildInsuranceExport(state, format, progress = () => {}) {
       report.pdf.moveTrailingPages(summaryPages, indexPages.length);
     }
     const pdf = report.finish();
-    return {file: pdf, name: `WCM-insurance-${timestamp.slice(0, 10)}-${format}.pdf`, timestamp, language};
+    return {file: pdf, name: `${t('exports.insurance.filename')}-${timestamp.slice(0, 10)}-${t(`exports.insurance.${format}`)}.pdf`, timestamp, language};
   } finally {report.release();}
 }
 

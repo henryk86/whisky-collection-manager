@@ -152,7 +152,7 @@ export function createWarehouseRoomTransfer({modal, request, getWarehouse,
         const bytes = new Blob([JSON.stringify(bundle, null, 2) + '\n'], {type: 'application/json'});
         const url = URL.createObjectURL(bytes);
         try {
-          const link = document.createElement('a'); link.href = url; link.download = `wcm-rooms-${new Date().toISOString().slice(0, 10)}.json`;
+          const link = document.createElement('a'); link.href = url; link.download = `${t('exports.rooms.filename')}-${new Date().toISOString().slice(0, 10)}.json`;
           document.body.appendChild(link); link.click(); link.remove();
         } finally {setTimeout(() => URL.revokeObjectURL(url), 1000);}
         modal.closeModal();

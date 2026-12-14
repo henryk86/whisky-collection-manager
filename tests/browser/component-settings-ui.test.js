@@ -50,8 +50,8 @@ test(
     assert.ok((await domElements(view, '[data-settings-section="transfer"]')).length > 0, 'import/export is reachable from the sidebar');
     state.settingsSection = 'transfer';
     const exports = createSettingsView(state)();
-    await assertDom(exports, '[data-settings-panel="transfer"]:not([hidden]) a[href="/api/export/csv"][download]');
-    await assertDom(exports, '[data-settings-panel="transfer"]:not([hidden]) a[href="/api/export/xlsx"][download]');
+    await assertDom(exports, '[data-settings-panel="transfer"]:not([hidden]) a[href="/api/export/csv?lang=de"][download]');
+    await assertDom(exports, '[data-settings-panel="transfer"]:not([hidden]) a[href="/api/export/xlsx?lang=de"][download]');
     assert.equal((await domElements(exports, '[data-settings-panel="transfer"] [data-act="insurance-export"]')).length, 3);
     assert.equal((await domElements(exports, '[data-settings-panel="transfer"] [data-act="insurance-samples"]')).length, 1);
     assert.equal((await domElements(exports, '[data-act="warehouse-rooms-transfer"]')).length, 1);

@@ -114,7 +114,7 @@ export function createTastingActions({tastingsView, warehouseView, state, naviga
         setTimeout(() => URL.revokeObjectURL(url), 60000);
         const link = document.createElement('a');
         link.href = url;
-        link.download = `Tasting-Flight-${current.date}.pdf`;
+        link.download = `${t('exports.flight.filename')}-${current.date}.pdf`;
         document.body.append(link);
         link.click();
         link.remove();

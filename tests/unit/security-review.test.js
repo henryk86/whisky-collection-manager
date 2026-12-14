@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {csv} from '../../server/exports/csv.js';
+import {exportLocalization} from '../../server/exports/localization.js';
 import {allowedExtensionOrigin} from '../../server/http/request-security.js';
 import {createTranslator, t} from '../../public/js/i18n/index.js';
 
@@ -15,7 +16,7 @@ test(
       '\tcmd',
       '\rformula',
       -5,
-    ]]);
+    ]], exportLocalization('de'));
     assert.ok(output.includes(`"'=HYPERLINK(""https://example.test"")"`));
     assert.ok(output.includes('"\'+SUM(1,1)"'));
     assert.ok(output.includes('"\'-5"'));

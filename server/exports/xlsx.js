@@ -5,14 +5,14 @@ const spreadsheet = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const officeRelations = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const packageRelations = 'http://schemas.openxmlformats.org/package/2006/relationships';
 const maxCellTextLength = 32767;
-const truncatedSuffix = '… [gekürzt]';
 
 /**
  * Encodes a cell as literal SpreadsheetML text, including Excel's escape syntax.
  * @param {string} value Original cell text.
+ * @param {string} truncatedSuffix Localized truncation indicator.
  * @return {string} XML-safe text with control characters and literal escape sequences preserved.
  */
-function text(value) {
+function text(value, truncatedSuffix) {
   if (value.length > maxCellTextLength) {
     let end = maxCellTextLength - truncatedSuffix.length;
     // Do not split a UTF-16 surrogate pair at the truncation boundary.
@@ -37,13 +37,14 @@ function columnName(index) {
  * Encodes a worksheet cell with its real data type. User strings are never formulas.
  * @param {string|number|boolean|null|undefined} value Cell value from the collection list.
  * @param {string} address Cell coordinate.
+ * @param {string} truncatedSuffix Localized truncation indicator.
  * @return {string} SpreadsheetML cell or empty markup for an absent value.
  */
-function cell(value, address) {
+function cell(value, address, truncatedSuffix) {
   if (value == null || value === '') return '';
   if (typeof value === 'number' && Number.isFinite(value)) return `<c r="${address}"><v>${value}</v></c>`;
   if (typeof value === 'boolean') return `<c r="${address}" t="b"><v>${Number(value)}</v></c>`;
-  return `<c r="${address}" t="inlineStr"><is><t xml:space="preserve">${text(String(value))}</t></is></c>`;
+  return `<c r="${address}" t="inlineStr"><is><t xml:space="preserve">${text(String(value), truncatedSuffix)}</t></is></c>`;
 }
 
 /**
@@ -93,17 +94,18 @@ function packageWorkbook(parts) {
 /**
  * Creates a real XLSX workbook with one filterable sheet and frozen headers.
  * @param {Array<Array<string|number|boolean|null|undefined>>} rows Header followed by physical inventory rows.
+ * @param {{sheetName: string, truncatedSuffix: string}} labels Localized worksheet name and truncation marker.
  * @return {Buffer} SpreadsheetML workbook, with text identifiers and numeric values preserved.
  * @throws {RangeError} If Excel's worksheet limits are exceeded.
  */
-export function xlsx(rows) {
+export function xlsx(rows, {sheetName, truncatedSuffix}) {
   if (!rows.length || rows.length > 1048576 || rows.some(row => row.length > 16384)) throw new RangeError('Workbook exceeds worksheet limits');
   const range = `A1:${columnName(rows[0].length - 1)}${rows.length}`;
-  const sheet = rows.map((row, i) => `<row r="${i + 1}">${row.map((value, j) => cell(value, `${columnName(j)}${i + 1}`)).join('')}</row>`).join('');
+  const sheet = rows.map((row, i) => `<row r="${i + 1}">${row.map((value, j) => cell(value, `${columnName(j)}${i + 1}`, truncatedSuffix)).join('')}</row>`).join('');
   return packageWorkbook({
     '[Content_Types].xml': `${declaration}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`,
     '_rels/.rels': `${declaration}<Relationships xmlns="${packageRelations}"><Relationship Id="rId1" Type="${officeRelations}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-    'xl/workbook.xml': `${declaration}<workbook xmlns="${spreadsheet}" xmlns:r="${officeRelations}"><sheets><sheet name="Collection" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    'xl/workbook.xml': `${declaration}<workbook xmlns="${spreadsheet}" xmlns:r="${officeRelations}"><sheets><sheet name="${text(sheetName, truncatedSuffix).replace(/"/g, '&quot;')}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
     'xl/_rels/workbook.xml.rels': `${declaration}<Relationships xmlns="${packageRelations}"><Relationship Id="rId1" Type="${officeRelations}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
     'xl/worksheets/sheet1.xml': `${declaration}<worksheet xmlns="${spreadsheet}"><dimension ref="${range}"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetData>${sheet}</sheetData><autoFilter ref="${range}"/></worksheet>`,
   });

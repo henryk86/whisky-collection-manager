@@ -42,8 +42,8 @@ test('CSV and Excel share physical inventory rows; old JSON transfer routes are 
     const rows = (await csv.text()).split('\r\n').filter(Boolean);
     assert.equal(rows.length, 4);
     assert.match(rows[1], /"000123";"Geschlossen"/);
-    assert.match(rows[1], /"42\.5";"EUR"/);
-    assert.match(rows[1], /"2011, 2012-02-29, 2012-06-08"/);
+    assert.match(rows[1], /"42,5";"EUR"/);
+    assert.match(rows[1], /"2011, 29.02.2012, 08.06.2012"/);
     assert.match(rows[1], /"'=1\+1"/);
     assert.match(rows[2], /"000124"/);
     assert.match(rows[3], /"000125";"Leer"/);
@@ -53,13 +53,14 @@ test('CSV and Excel share physical inventory rows; old JSON transfer routes are 
     assert.match(excel.headers.get('content-disposition'), /\.xlsx/);
     const parts = unzipWorkbook(Buffer.from(await excel.arrayBuffer()));
     assert.equal(parts.size, 5);
+    assert.match(parts.get('xl/workbook.xml'), /name="Sammlung"/);
     assert.match(parts.get('[Content_Types].xml'), /spreadsheetml\.sheet\.main\+xml/);
     const sheet = parts.get('xl/worksheets/sheet1.xml');
     assert.equal((sheet.match(/<row r=/g) || []).length, rows.length);
     assert.match(sheet, /<c r="A2" t="inlineStr"><is><t xml:space="preserve">000123<\/t>/);
     assert.match(sheet, /<c r="R2"><v>42\.5<\/v><\/c>/);
     assert.match(sheet, /Whisky &amp; 山崎/);
-    assert.match(sheet, /2011, 2012-02-29, 2012-06-08/);
+    assert.match(sheet, /2011, 29.02.2012, 08.06.2012/);
     assert.match(sheet, /Release &lt;1&gt;/);
     assert.match(sheet, />=1\+1<\/t>/);
     assert.doesNotMatch(sheet, /<f[ >]/);
@@ -68,6 +69,28 @@ test('CSV and Excel share physical inventory rows; old JSON transfer routes are 
     assert.match(sheet, /Red Label/);
     assert.match(sheet, /<c r="AK2" t="b"><v>1<\/v><\/c>/);
     assert.match(sheet, /<autoFilter ref="A1:AK4"/);
+    const englishCsv = await fetch(base + '/api/export/csv?lang=en');
+    assert.match(englishCsv.headers.get('content-disposition'), /whisky-collection\.csv/);
+    const englishRows = (await englishCsv.text()).split('\r\n');
+    assert.match(englishRows[0], /"Inventory number";"Status";"Distilleries"/);
+    assert.match(englishRows[1], /"000123";"Closed"/);
+    assert.match(englishRows[1], /"42\.5";"EUR"/);
+    assert.match(englishRows[1], /"2011, 02\/29\/2012, 06\/08\/2012"/);
+    assert.match(englishRows[1], /"Standard bottle"/);
+    assert.match(englishRows[1], /"Yes"$/);
+    assert.match(englishRows[3], /"000125";"Empty"/);
+    const englishExcel = await fetch(base + '/api/export/xlsx?lang=en');
+    assert.match(englishExcel.headers.get('content-disposition'), /whisky-collection\.xlsx/);
+    const englishParts = unzipWorkbook(Buffer.from(await englishExcel.arrayBuffer()));
+    assert.match(englishParts.get('xl/workbook.xml'), /name="Collection"/);
+    const englishSheet = englishParts.get('xl/worksheets/sheet1.xml');
+    assert.match(englishSheet, />Inventory number<\/t>/);
+    assert.match(englishSheet, />Closed<\/t>/);
+    assert.match(englishSheet, /<c r="R2"><v>42\.5<\/v><\/c>/);
+    assert.match(englishSheet, /<c r="AK2" t="b"><v>1<\/v><\/c>/);
+    assert.match(englishSheet, /Whisky &amp; 山崎/);
+    assert.match(await (await fetch(base + '/api/export/csv?lang=..%2F..%2Fpackage')).text(), /Inventarnummer/);
+    assert.match(await (await fetch(base + '/api/export/csv?lang=de')).text(), /"42,5";"EUR"/);
     const settings = (await requestJson(base, '/api/collection/settings')).data;
     assert.deepEqual(settings.insuranceCounts, {standard: 1, all: 2});
     assert.equal((await fetch(base + '/api/export/json')).status, 404);
@@ -84,7 +107,7 @@ test('Excel text cells are limited before XML escaping without splitting Unicode
   const boundary = 'x'.repeat(limit - suffix.length - 1) + '🥃' + 'y'.repeat(20);
   const values = ['x'.repeat(limit - 1), 'x'.repeat(limit), 'x'.repeat(limit + 1), 'x'.repeat(40000), boundary,
     '&'.repeat(limit), '_x0001_' + String.fromCharCode(1) + '<>', 42, true, '=1+1'];
-  const sheet = unzipWorkbook(xlsx([values])).get('xl/worksheets/sheet1.xml');
+  const sheet = unzipWorkbook(xlsx([values], {sheetName: 'Sammlung', truncatedSuffix: suffix})).get('xl/worksheets/sheet1.xml');
   const texts = [...sheet.matchAll(/<t xml:space="preserve">(.*?)<\/t>/g)].map(match => match[1]);
   assert.deepEqual(texts.slice(0, 5), [values[0], values[1], 'x'.repeat(limit - suffix.length) + suffix,
     'x'.repeat(limit - suffix.length) + suffix, 'x'.repeat(limit - suffix.length - 1) + suffix]);
@@ -108,6 +131,9 @@ test('oversized Excel comment is marked without changing CSV or stored data', as
     const sheet = unzipWorkbook(Buffer.from(await excel.arrayBuffer())).get('xl/worksheets/sheet1.xml');
     const suffix = '… [gekürzt]';
     assert.equal(sheet.match(/<c r="U2" t="inlineStr"><is><t xml:space="preserve">(.*?)<\/t>/)?.[1], 'x'.repeat(32767 - suffix.length) + suffix);
+    const english = await fetch(ctx.base + '/api/export/xlsx?lang=en');
+    const englishSheet = unzipWorkbook(Buffer.from(await english.arrayBuffer())).get('xl/worksheets/sheet1.xml');
+    assert.match(englishSheet, /… \[truncated\]/);
     const csv = await fetch(ctx.base + '/api/export/csv');
     assert.equal(csv.status, 200);
     assert.ok((await csv.text()).includes(`"${comment}"`));

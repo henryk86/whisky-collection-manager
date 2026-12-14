@@ -134,12 +134,13 @@ function uniqueName(used, stem, extension, limit) {
  * Plans human-readable evidence paths identically in browser and server. Allocation
  * uses stable bottle IDs only as a private tie-breaker, independent of locale sorting.
  * @param {{name: string, bottle: {id: string, inventoryNumber?: string}, photos: {path: string}[], files: {name: string}[]}[]} rows Current physical inventory rows.
- * @param {string} language Export language (German or English).
+ * @param {(key: string) => string} t Export catalog lookup shared by browser and server.
  * @return {{reportName: string, paths: Map<string, {directory: string, photos: string[], documents: string[]}>}} Archive paths keyed by internal bottle ID.
  */
-export function insuranceEvidencePaths(rows, language) {
-  const german = language === 'de';
-  const reportName = german ? 'Versicherungsdokumentation.pdf' : 'Insurance-documentation.pdf';
+export function insuranceEvidencePaths(rows, t) {
+  const reportName = portableName(t('exports.insurance.reportName'), 'Insurance-documentation.pdf');
+  const photoDirectory = portableName(t('detail.actions.addPhotosShort'), 'Photos');
+  const documentDirectory = portableName(t('exports.insurance.documents'), 'Documents');
   const used = new Set([reportName.toUpperCase(), 'MANIFEST.JSON']);
   /** @type {Map<string, {directory: string, photos: string[], documents: string[]}>} */
   const paths = new Map();
@@ -147,19 +148,19 @@ export function insuranceEvidencePaths(rows, language) {
   for (const row of ordered) {
     if (!row.photos.length && !row.files.length) continue;
     const number = row.bottle.inventoryNumber?.trim();
-    const stem = portableName(`${number ? `${number} - ` : ''}${row.name}`, german ? 'Abfüllung' : 'Bottling');
+    const stem = portableName(`${number ? `${number} - ` : ''}${row.name}`, t('forms.bottling.title'));
     const directory = uniqueName(used, stem, '', 88);
     const photos = row.photos.map((photo, index) => {
       const extension = photo.path.match(/\.(?:jpg|jpeg|png|webp|gif)$/i)?.[0] || '';
-      return `${directory}/${german ? 'Fotos' : 'Photos'}/${directory} - ${String(index + 1).padStart(2, '0')}${extension}`;
+      return `${directory}/${photoDirectory}/${directory} - ${String(index + 1).padStart(2, '0')}${extension}`;
     });
     const documentNames = new Set();
     const documents = row.files.map(file => {
-      const name = portableName(file.name, german ? 'Dokument' : 'Document');
+      const name = portableName(file.name, t('exports.insurance.document'));
       const dot = name.lastIndexOf('.');
       const extension = dot > 0 ? boundedName(name.slice(dot), 24) : '';
       const base = extension ? name.slice(0, dot) : name;
-      return `${directory}/${german ? 'Dokumente' : 'Documents'}/${uniqueName(documentNames, base, extension, 100)}`;
+      return `${directory}/${documentDirectory}/${uniqueName(documentNames, base, extension, 100)}`;
     });
     paths.set(row.bottle.id, {directory, photos, documents});
   }
