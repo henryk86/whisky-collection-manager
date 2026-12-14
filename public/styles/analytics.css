@@ -356,8 +356,9 @@
   display: none;
 }
 
-.analytics-cask-group > summary:hover .analytics-bar-label {
-  color: var(--gold);
+.analytics-cask-group > summary:hover .analytics-bar-label,
+.analytics-cask-group > summary:focus-visible .analytics-bar-label {
+  color: var(--ds-color-accent-text);
 }
 
 .analytics-cask-group-label {

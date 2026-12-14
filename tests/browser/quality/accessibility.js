@@ -108,6 +108,7 @@ test('WCAG A/AA automated audit of actual collection views and dialogs', {timeou
       }
     });
     assert.equal(report.length, 68);
-    assert.deepEqual(report.flatMap(item => item.violations.map(rule => `${item.name}/${item.width}/${item.theme}: ${rule.id}`)), [], 'See accessibility.json for affected nodes and manual-review findings');
+    assert.deepEqual(report.flatMap(item => item.violations.flatMap(rule => rule.nodes.map(node =>
+      `${item.name}/${item.width}/${item.theme}: ${rule.id} (${JSON.stringify(node.target)})`))), [], 'See accessibility.json for affected nodes and manual-review findings');
   } finally {fs.writeFileSync('test-artifacts/accessibility.json', JSON.stringify(report, null, 2));}
 });
