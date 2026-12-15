@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createWarehouseFurnitureSelection} from '../../public/js/views/warehouse-furniture-selection-controller.js';
-import {warehouseGroupBounds} from '../../public/js/ui/warehouse-three-scene.js';
+import {groupCameraDirection} from '../../public/js/domain/warehouse-3d-model.js';
+import {frameWarehouseCamera, warehouseGroupBounds} from '../../public/js/ui/warehouse-three-scene.js';
 
 test('group visibility is batched, focus switches keep the original snapshot, and leaving restores it', () => {
   const room = {id: 'room', groups: [{id: 'g1'}, {id: 'g2'}, {id: 'empty'}], furniture: [{id: 'a', groupId: 'g1'}, {id: 'b', groupId: 'g1'}, {id: 'c', groupId: 'g2'}, {id: 'd'}]};
@@ -45,4 +46,50 @@ test('group bounds include all selected parts at their physical position and hei
   assert.deepEqual(warehouseGroupBounds(objects, ['a', 'b']), {min: [0, 0, 1.5], max: [4.5, 4, 6]});
   assert.equal(warehouseGroupBounds(objects, []), null);
   assert.equal(warehouseGroupBounds(objects, ['missing']), null);
+});
+
+
+test('group camera faces each physical front, independent of the selected room corner', () => {
+  for (const [rotation, expected] of [[0, [0, 1]], [90, [-1, 0]], [180, [0, -1]], [270, [1, 0]]]) {
+    for (const corner of ['nw', 'ne', 'se', 'sw']) {
+      assert.deepEqual(groupCameraDirection([{rotation}, {rotation}], corner), expected);
+    }
+  }
+  assert.deepEqual(groupCameraDirection([{}]), [0, 1]);
+  assert.equal(groupCameraDirection([]), null);
+});
+
+test('mixed group fronts choose a common direction and favour the majority when fronts oppose', () => {
+  const diagonal = groupCameraDirection([{rotation: 0}, {rotation: 90}], 'ne');
+  assert.ok(Math.abs(diagonal[0] + Math.SQRT1_2) < 1e-10);
+  assert.ok(Math.abs(diagonal[1] - Math.SQRT1_2) < 1e-10);
+  const weighted = groupCameraDirection([{rotation: 0}, {rotation: 0}, {rotation: 90}]);
+  assert.ok(weighted[0] < 0 && weighted[1] > 0);
+  assert.ok(Math.abs(weighted[1] / -weighted[0] - 2) < 1e-10);
+  assert.deepEqual(groupCameraDirection([{rotation: 0}, {rotation: 180}, {rotation: 180}], 'se'), [0, -1]);
+  const opposing = [{rotation: 90}, {rotation: 270}];
+  assert.deepEqual(groupCameraDirection(opposing, 'nw'), [-1, 0]);
+  assert.deepEqual(groupCameraDirection(opposing, 'se'), [1, 0]);
+  assert.deepEqual(groupCameraDirection([...opposing].reverse(), 'se'), [1, 0]);
+});
+
+test('group projection uses the front direction at centre height and fits the entire group', async () => {
+  const THREE = await import('three');
+  const bounds = {min: [0.2, 0.1, 1], max: [5.7, 2.4, 2.5]};
+  for (const furniture of [[{rotation: 0}], [{rotation: 90}], [{rotation: 180}], [{rotation: 270}], [{rotation: 0}, {rotation: 90}]]) {
+    const direction = groupCameraDirection(furniture, 'ne');
+    for (const aspect of [0.6, 1.8]) {
+      const camera = new THREE.OrthographicCamera();
+      const centre = frameWarehouseCamera(THREE, camera, 6, 5, 2.5, 'ne', aspect, 100, bounds, direction);
+      assert.equal(camera.position.y, centre.y);
+      assert.ok(camera.position.clone().sub(centre).normalize().distanceTo(new THREE.Vector3(direction[0], 0, direction[1])) < 1e-10);
+      for (const x of [bounds.min[0], bounds.max[0]]) for (const y of [bounds.min[1], bounds.max[1]]) for (const z of [bounds.min[2], bounds.max[2]]) {
+        const projected = new THREE.Vector3(x, y, z).project(camera);
+        assert.ok([projected.x, projected.y, projected.z].every(value => Math.abs(value) <= 1), 'group fits the frustum');
+      }
+      const overview = frameWarehouseCamera(THREE, camera, 6, 5, 2.5, 'ne', aspect);
+      assert.ok(camera.position.y > overview.y, 'ordinary room overview remains elevated');
+      assert.ok(camera.position.x > overview.x && camera.position.z < overview.z);
+    }
+  }
 });

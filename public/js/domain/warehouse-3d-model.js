@@ -81,6 +81,32 @@ export function furnitureFront(item) {
 
 
 /**
+ * Finds a horizontal viewing direction that favours the fronts of the group.
+ * Equal perpendicular fronts yield a diagonal view. Opposite fronts cannot
+ * both face an orthographic camera; favour the more frequent orientation on
+ * each axis and use the selected room corner to break ties.
+ *
+ * @param {!Array<!Object>} furniture Furniture records belonging to the group.
+ * @param {string=} corner Preferred room corner for opposing fronts with equal counts.
+ * @return {?number[]} Unit direction from the group toward the camera, or null for an empty group.
+ */
+export function groupCameraDirection(furniture, corner = 'nw') {
+  let east = 0, west = 0, south = 0, north = 0;
+  for (const item of furniture) {
+    const {normal: [x, z]} = furnitureFront(item);
+    if (x > 0) east++;
+    if (x < 0) west++;
+    if (z > 0) south++;
+    if (z < 0) north++;
+  }
+  const [preferredX, preferredZ] = cameraDirection(corner);
+  const x = east > west ? east : west > east ? -west : preferredX * east;
+  const z = south > north ? south : north > south ? -north : preferredZ * south;
+  const length = Math.hypot(x, z);
+  return length ? [x / length || 0, z / length || 0] : null;
+}
+
+/**
  * Resolve a hit in the 3D model to the actual stored compartment. Shelf
  * heights may differ; free clearance above the last shelf is not a bay. A
  * small tolerance includes the physical top/bottom board edges.

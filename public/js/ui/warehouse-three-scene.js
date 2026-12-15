@@ -1,6 +1,6 @@
 import {request} from '../api.js';
 import {t} from '../i18n/index.js';
-import {warehouse3DGeometry, cameraDirection, shelfIdAtHeight}
+import {warehouse3DGeometry, cameraDirection, groupCameraDirection, shelfIdAtHeight}
   from '../domain/warehouse-3d-model.js';
 import {createFurnitureActivation} from './warehouse-furniture-activation.js';
 import {createWarehouseBottleImages, warehouseBottleGeometry, warehouseBottlePriority} from './warehouse-bottle-images.js';
@@ -349,6 +349,7 @@ export function warehouseGroupBounds(objects, ids) {
  * @param {number} aspect Viewport width divided by height.
  * @param {number=} zoom Map scale used for projection.
  * @param {?{min: number[], max: number[]}=} bounds Optional group bounding box.
+ * @param {?number[]=} frontDirection Horizontal direction toward the camera for a frontal group view.
  * @return {*} World-space center vector used as the camera target.
  */
 export function frameWarehouseCamera(
@@ -360,13 +361,14 @@ export function frameWarehouseCamera(
   corner,
   aspect,
   zoom = 100,
-  bounds = null
+  bounds = null,
+  frontDirection = null
 ) {
-  const [sx, sz] = cameraDirection(corner);
+  const [sx, sz] = frontDirection || cameraDirection(corner);
   const min = bounds?.min || [0, -0.1, 0], max = bounds?.max || [roomWidth, maxHeight, roomDepth];
   const centre = bounds ? new THREE.Vector3(...min.map((value, axis) => (value + max[axis]) / 2)) : new THREE.Vector3(roomWidth / 2, maxHeight / 2, roomDepth / 2);
   const distance = (bounds ? Math.max(...max.map((value, axis) => value - min[axis])) : Math.max(roomWidth, roomDepth, maxHeight)) * 2.2 + 4;
-  camera.position.set(centre.x + sx * distance, centre.y + distance * 0.85, centre.z + sz * distance);
+  camera.position.set(centre.x + sx * distance, centre.y + (frontDirection ? 0 : distance * 0.85), centre.z + sz * distance);
   camera.up.set(0, 1, 0);
   camera.lookAt(centre);
   camera.updateMatrixWorld();
@@ -515,6 +517,7 @@ export async function mountWarehouseThree(
   let selectedFurnitureId = focusedId;
   let freePose = cameraState;
   let groupBounds = null;
+  let groupFrontDirection = null;
   const navigation = createWarehouseFreeCamera(THREE, perspective, canvas, movement, cameraChanged);
   const cameraListeners = new AbortController();
   /**
@@ -548,7 +551,8 @@ export async function mountWarehouseThree(
       corner,
       width / height,
       cameraZoom,
-      groupBounds
+      groupBounds,
+      groupFrontDirection
     );
     if (!reset) orbitCamera.position.copy(previousPosition);
     controls.target.copy(reset ? target : previousTarget);
@@ -739,7 +743,7 @@ export async function mountWarehouseThree(
         free, freePose: free ? navigation.pose() : freePose};
     },
     /**
-     * Fits the existing orbit camera to the group's geometry, without remounting.
+     * Fits the existing orbit camera to the group's geometry, facing its furniture fronts.
      * @param {!Array<string>} ids Group member identifiers.
      * @param {number=} groupZoom Selected zoom percentage.
      * @return {boolean} Whether the group could be framed.
@@ -749,6 +753,8 @@ export async function mountWarehouseThree(
       const bounds = warehouseGroupBounds(model.objects, ids);
       if (!bounds) return false;
       groupBounds = bounds;
+      const selected = new Set(ids);
+      groupFrontDirection = groupCameraDirection(room.furniture.filter(item => selected.has(item.id)), corner);
       setFree(false); freePose = null; cameraZoom = groupZoom;
       resize(true);
       return true;
@@ -759,7 +765,7 @@ export async function mountWarehouseThree(
      */
     restoreCameraPose(pose) {
       if (disposed) return;
-      groupBounds = null; setFree(false);
+      groupBounds = null; groupFrontDirection = null; setFree(false);
       if (!pose) {resetCamera(); return;}
       corner = pose.corner;
       cameraZoom = pose.zoom * 100;
