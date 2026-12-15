@@ -633,6 +633,7 @@
   "backup.errors.passwordNotConfigured": "Das Backup-Passwort fehlt oder ist ungültig. Bitte in der Backup-Verwaltung festlegen.",
   "backup.errors.permissionDenied": "Kein Schreib- oder Lesezugriff auf die Backup-Dateien. Berechtigungen prüfen.",
   "backup.errors.profileMissing": "Das zugehörige Backup-Profil existiert nicht mehr.",
+  "backup.errors.commandTimeout": "Zeitlimit des Backup-Prozesses überschritten.",
   "backup.errors.rcloneFailed": "Rclone-Aufruf fehlgeschlagen. Verbindung, Zugangsdaten und Remote-Konfiguration prüfen.",
   "backup.errors.resticFailed": "Restic-Aufruf fehlgeschlagen. Altes Repository und Zugangsdaten prüfen.",
   "backup.errors.snapshotNotFound": "Der ausgewählte Sicherungsstand wurde nicht gefunden.",

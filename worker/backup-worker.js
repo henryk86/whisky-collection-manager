@@ -153,7 +153,7 @@ function jobEnv() {
  * @param {!Object=} options3 Destructured options for this operation.
  * @return {!Promise<*>} Captured subprocess standard output; rejects on failure or timeout.
  */
-export function runCommand(binary, args, {cwd, timeout = 3600000} = {}) {
+export function runCommand(binary, args, {cwd, timeout = 3600000, grace = 15000} = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(binary, args, {cwd, env: jobEnv(), stdio: ['ignore', 'pipe', 'pipe'], shell: false});
     let output = '';
@@ -167,9 +167,25 @@ export function runCommand(binary, args, {cwd, timeout = 3600000} = {}) {
       output = (output + chunk).slice(-120000);
       stderr = (stderr + chunk).slice(-6000);
     });
-    const timer = setTimeout(() => child.kill('SIGKILL'), timeout);
-    child.on('error', err => {
+    let timedOut = false;
+    /** @type {ReturnType<typeof setTimeout>|undefined} */
+    let forceTimer;
+    const timer = setTimeout(() => {
+      if (child.exitCode !== null || child.signalCode !== null) return;
+      timedOut = true;
+      child.kill('SIGTERM');
+      forceTimer = setTimeout(() => {
+        if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+      }, grace);
+    }, timeout);
+    child.once('exit', () => {
       clearTimeout(timer);
+      clearTimeout(forceTimer);
+    });
+    child.on('error', err => {
+      if (timedOut) return; // Keep waiting for close and preserve the forced termination timer.
+      clearTimeout(timer);
+      clearTimeout(forceTimer);
       const failure = /** @type {NodeJS.ErrnoException} */ (err);
       reject(Object.assign(failure, {
         backupCommand: binary,
@@ -178,7 +194,11 @@ export function runCommand(binary, args, {cwd, timeout = 3600000} = {}) {
     });
     child.on('close', (code, signal) => {
       clearTimeout(timer);
-      if (code === 0) resolve(output);
+      clearTimeout(forceTimer);
+      if (timedOut) {
+        const error = backupJobError('backup.errors.commandTimeout');
+        reject(Object.assign(error, {backupDiagnostic: commandFailureDiagnostic(binary, code, signal, 'Zeitlimit ueberschritten')}));
+      } else if (code === 0) resolve(output);
       else {
         const error = backupJobError(binary === 'rclone' ? 'backup.errors.rcloneFailed' : 'backup.errors.resticFailed');
         reject(Object.assign(error, {backupDiagnostic: commandFailureDiagnostic(binary, code, signal, stderr || output.slice(-6000))}));

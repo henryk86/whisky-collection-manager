@@ -633,6 +633,7 @@
   "backup.errors.passwordNotConfigured": "The backup password is missing or invalid. Configure it in backup management.",
   "backup.errors.permissionDenied": "Cannot read or write backup files. Check permissions.",
   "backup.errors.profileMissing": "The associated backup profile no longer exists.",
+  "backup.errors.commandTimeout": "The backup process exceeded its time limit.",
   "backup.errors.rcloneFailed": "Rclone failed. Check the connection, credentials and remote configuration.",
   "backup.errors.resticFailed": "Restic failed. Check the legacy repository and credentials.",
   "backup.errors.snapshotNotFound": "The selected backup snapshot was not found.",
