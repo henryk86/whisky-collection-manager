@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.30.0 - 2026-12-15
+
+- fix: replace system theme monitor icon with half-filled circle
+- feat(ui): add automatic system theme to header toggle
+- test(warehouse): adjust startup budget for furniture groups
+- fix(warehouse): respect manual camera direction during group focus
+- fix(warehouse): align group focus with furniture fronts
+- feat(warehouse): add furniture groups with collective visibility and 3D focus
+
 ## 1.29.4 - 2026-12-14
 
 - fix(security): defer COOP pending browser cache compatibility
