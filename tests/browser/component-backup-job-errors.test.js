@@ -38,8 +38,15 @@ test(
 test('successful backup with retention warning is visible without raw warning text', async () => {
   const html = renderBackupSection({backupUnlocked: true, backupDashboard: {
     profiles: [], targets: [], worker: {online: true}, snapshots: {},
-    jobs: [{id: 'job', type: 'run', state: 'success', warnings: ['backup.warnings.retentionIncomplete', '<script>bad</script>']}],
+    jobs: [{id: 'job', type: 'run', state: 'success', warnings: [
+      'backup.warnings.retentionIncomplete',
+      '<script>unexpected-backup-warning-lower</script>',
+      '<SCRIPT>unexpected-backup-warning-upper</SCRIPT>',
+      'unexpected-backup-warning-plain',
+    ]}],
   }});
-  assert.match(await domText(html), /nicht vollständig bereinigt/);
-  assert.doesNotMatch(await domText(html), /<script>/);
+  const text = await domText(html);
+  assert.match(text, /nicht vollständig bereinigt/);
+  assert.ok(!text.includes('unexpected-backup-warning'));
+  await assertDom(html, 'script', {}, true);
 });
