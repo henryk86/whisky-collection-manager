@@ -2,6 +2,7 @@
  * No backend import from the UI locale catalog is permitted. */
 export const apiErrorFallbacks = Object.freeze({
   "api.errors.editConflict": "This record was changed in the meantime. Your edits were not saved. Compare them with the current record and reopen the form.",
+  "api.errors.invalidFurnitureGroup": "Invalid furniture group or membership.",
   "api.errors.invalidTags": "Invalid tags. Up to 30 tags of 60 characters each are allowed.",
   "api.errors.tagNotFound": "Tag not found.",
   "api.errors.anotherProfileIsAlreadyUsingThisBackupDestinationEachProfileRequiresItsOwnRepository": "Another profile is already using this backup destination. Each profile requires its own repository.",

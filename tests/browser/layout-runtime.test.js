@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {session, seed, openSettingsFromMenu, openSettingsSection}
+import {setThemeMode, session, seed, openSettingsFromMenu, openSettingsSection}
   from './support.js';
 import {requestJson} from '../helpers/server.js';
 
@@ -55,9 +55,9 @@ test(
         );
         assert.equal(values.overflow, false, `${width}: header must not create horizontal overflow`);
       }
-      const original = await page.locator('.theme-toggle').getAttribute('aria-pressed');
+      const original = await page.locator('.theme-toggle').getAttribute('data-theme-mode');
       await page.locator('.theme-toggle').click();
-      assert.notEqual(await page.locator('.theme-toggle').getAttribute('aria-pressed'), original);
+      assert.notEqual(await page.locator('.theme-toggle').getAttribute('data-theme-mode'), original);
       assert.equal(await page.locator('.theme-toggle svg').count(), 1);
     });
   }
@@ -253,10 +253,11 @@ test(
         overlay: getComputedStyle(el.querySelector('.hero-overlay')).backgroundImage,
         copy: el.querySelector('.hero-description')?.textContent?.trim(),
       }));
+      await setThemeMode(page, 'light');
       const light = await hero();
       assert.ok(light.copy?.length > 30);
       assert.equal(light.color, 'rgb(255, 255, 255)');
-      await page.locator('.theme-toggle').click();
+      await setThemeMode(page, 'dark');
       const dark = await hero();
       assert.equal(dark.copy, light.copy);
       assert.equal(dark.color, light.color);
@@ -300,8 +301,9 @@ test(
           canvasBackground: css(canvas).backgroundColor,
         };
       });
+      await setThemeMode(page, 'light');
       const first = await metrics();
-      await page.locator('.theme-toggle').click();
+      await setThemeMode(page, 'dark');
       const second = await metrics();
       assert.notEqual(second.tileFilter, first.tileFilter, 'tile colors follow selected theme');
       if (first.markerShadow !== null) assert.equal(first.markerShadow, 'none');

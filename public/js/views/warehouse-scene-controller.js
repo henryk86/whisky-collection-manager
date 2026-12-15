@@ -19,6 +19,11 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
   let pendingMount = null;
   let poseKey = null;
   let freePose = null;
+  let previousGroupCamera = null;
+  let pendingGroupRestore = null;
+  let groupRoomId = null;
+  let previousGroupZoom = null;
+  let previousGroupCorner = null;
   const fullscreen = typeof document !== 'undefined' && document.documentElement ? createWarehouseFullscreen(document) : null;
 
   /** Disposes the previous scene and invalidates pending asynchronous mounts. */
@@ -42,6 +47,40 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
   function setSceneVisibility(id, visible) {threeHandle?.setFurnitureVisible?.(id, visible);}
 
   /**
+   * Applies all visibility changes together to the mounted scene.
+   * @param {!Array<!Array>} changes Furniture identifiers and visibility.
+   */
+  function setSceneVisibilities(changes) {threeHandle?.setFurnitureVisibilities?.(changes);}
+
+  /**
+   * Fits the camera to the current group, keeping the original pose across group switches.
+   * @param {!Array<string>} ids Group members.
+   * @param {number=} priorZoom Zoom selected before focus, including pending mounts.
+   * @param {string=} priorCorner Corner selected before focus, including pending mounts.
+   */
+  function focusGroup(ids, priorZoom, priorCorner) {
+    if (previousGroupZoom === null && priorZoom !== undefined) previousGroupZoom = priorZoom;
+    if (previousGroupCorner === null && priorCorner !== undefined) previousGroupCorner = priorCorner;
+    if (!previousGroupCamera) {
+      previousGroupCamera = pendingGroupRestore?.roomId === currentRoom()?.id ? pendingGroupRestore.pose : threeHandle?.captureCameraPose?.() || null;
+      pendingGroupRestore = null;
+      groupRoomId = currentRoom()?.id;
+    }
+    threeHandle?.frameGroup?.(ids, state.warehousePlanZoom || 100, state.warehousePlanCorner || 'nw', !state.warehouseGroupManualCorner);
+  }
+
+  /** Restores the camera saved before entering group focus. */
+  function clearGroupFocus() {
+    if (previousGroupCamera) {
+      if (threeHandle) {
+        threeHandle.restoreCameraPose?.(previousGroupCamera);
+        poseKey = `${groupRoomId}:${previousGroupCamera.corner}`;
+      } else pendingGroupRestore = {roomId: groupRoomId, pose: previousGroupCamera};
+    }
+    previousGroupCamera = null; groupRoomId = null; previousGroupZoom = null; previousGroupCorner = null;
+  }
+
+  /**
    * Mounts the visual scene for the selected warehouse section.
    * @param {string} section Active warehouse section.
    * @param {!Object} data Warehouse inventory.
@@ -55,10 +94,14 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
     if (!threeViewport || section !== 'rooms') fullscreen?.bind(null);
     if (threeViewport && section === 'rooms') {
       const room = currentRoom();
+      if (pendingGroupRestore && pendingGroupRestore.roomId !== room.id) pendingGroupRestore = null;
       mountedViewport = threeViewport;
       fullscreen?.bind(/** @type {HTMLElement} */(threeViewport), room.id);
       const corner = WAREHOUSE_CAMERAS.some(([id]) => id === state.warehousePlanCorner) ? state.warehousePlanCorner : 'nw';
-      const nextKey = `${room.id}:${corner}`;
+      // If focus was entered before the scene finished mounting, capture the
+      // pre-focus corner first. The group's requested corner is applied below.
+      const initialCorner = state.warehouseFocusedGroupId && !previousGroupCamera ? previousGroupCorner || corner : corner;
+      const nextKey = `${room.id}:${initialCorner}`;
       if (poseKey !== nextKey) freePose = null;
       poseKey = nextKey;
       const restoredPose = freePose;
@@ -69,7 +112,7 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
         {
           room,
           warehouse: data,
-          corner,
+          corner: initialCorner,
           zoom: state.warehousePlanZoom || 100,
           hiddenIds: [...initialHidden],
           focusedId: state.warehouseFurnitureId,
@@ -86,9 +129,16 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
             if (!threeViewport.querySelector('.warehouse-three-canvas')) fullscreen?.bind(null);
             else fullscreen?.focusCanvas();
             if (!restoredPose) handle?.setZoom?.(state.warehousePlanZoom || 100);
-            for (const furniture of room.furniture) {
-              const nowHidden = (state.warehouseHiddenFurnitureIds || []).includes(furniture.id);
-              if (initialHidden.has(furniture.id) !== nowHidden) handle?.setFurnitureVisible?.(furniture.id, !nowHidden);
+            const changes = room.furniture.filter(furniture => initialHidden.has(furniture.id) !== (state.warehouseHiddenFurnitureIds || []).includes(furniture.id))
+              .map(furniture => [furniture.id, !(state.warehouseHiddenFurnitureIds || []).includes(furniture.id)]);
+            if (changes.length) handle?.setFurnitureVisibilities?.(changes);
+            if (state.warehouseFocusedGroupId) {
+              if (!previousGroupCamera && previousGroupZoom !== null) handle?.setZoom?.(previousGroupZoom);
+              focusGroup(room.furniture.filter(item => item.groupId === state.warehouseFocusedGroupId).map(item => item.id));
+            }
+            else if (pendingGroupRestore?.roomId === room.id) {
+              handle?.restoreCameraPose?.(pendingGroupRestore.pose);
+              pendingGroupRestore = null;
             }
             const hovered = document.querySelector('.warehouse-bulk-item:hover');
             if (hovered) handle?.setHighlightedFurniture?.(/** @type {HTMLElement} */(hovered.querySelector('.warehouse-bulk-open'))?.dataset.id);
@@ -163,5 +213,5 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
     return true;
   }
 
-  return {dispose, mount, attachFurnitureHover, setSceneVisibility, update3DZoom, updateFocusedFurniture};
+  return {dispose, mount, attachFurnitureHover, setSceneVisibility, setSceneVisibilities, focusGroup, clearGroupFocus, update3DZoom, updateFocusedFurniture};
 }

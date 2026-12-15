@@ -34,9 +34,9 @@ export function effectiveTheme(preference, systemDark = false) {
 /**
  * Selects the next theme preference in the user's cycle.
  *
- * @param {string} active Currently effective theme, light or dark.
- * @return {'dark'|'light'} Alternate theme to activate.
+ * @param {string} preference Selected theme preference, not the effective theme.
+ * @return {'dark'|'light'|'system'} Next preference in the light/dark/system cycle.
  */
-export function nextTheme(active) {
-  return active === 'dark' ? 'light' : 'dark';
+export function nextTheme(preference) {
+  return preference === 'light' ? 'dark' : preference === 'dark' ? 'system' : 'light';
 }

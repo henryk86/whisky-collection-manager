@@ -20,6 +20,15 @@ export function editRevision(record) {
 }
 
 /**
+ * Projects the room-local group definitions and membership for independent group edits.
+ * @param {!Object} room Canonical room.
+ * @return {!Object} Metadata covered by the group edit validator.
+ */
+export function furnitureGroupRevisionRecord(room) {
+  return {groups: room.groups || [], members: room.furniture.map(item => [item.id, item.groupId || null])};
+}
+
+/**
  * Derives a deletion validator including child records and attachments.
  * @param {!Object} record Canonical record.
  * @param {*=} context Related state affected by deletion.
@@ -100,5 +109,5 @@ export function editableWarehouse(data) {
     const context = Object.fromEntries(ids.flatMap(id => byShelf.get(id) || []));
     return {...editableRecord(record), deleteRevision: deleteRevision(record, context)};
   };
-  return {...data, rooms: data.rooms.map(room => ({...project(room), furniture: room.furniture.map(furniture => ({...project(furniture), shelves: furniture.shelves.map(project)}))}))};
+  return {...data, rooms: data.rooms.map(room => ({...project(room), groupRevision: editRevision(furnitureGroupRevisionRecord(room)), furniture: room.furniture.map(furniture => ({...project(furniture), shelves: furniture.shelves.map(project)}))}))};
 }

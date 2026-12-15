@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {session} from './support.js';
+import {setThemeMode, session} from './support.js';
 import {requestJson as api} from '../helpers/server.js';
 
 const widths = [320, 390, 768, 960, 961, 1024, 1280, 1440];
@@ -33,7 +33,7 @@ async function availability(page, expected) {
 }
 
 async function theme(page, value) {
-  if (await page.locator('html').getAttribute('data-theme') !== value) await page.locator('[data-act="toggle-theme"]').click();
+  await setThemeMode(page, value);
   await page.mouse.move(10, 200);
   await page.evaluate(() => {document.activeElement?.blur();});
 }

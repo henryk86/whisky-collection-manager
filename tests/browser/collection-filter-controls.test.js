@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
-import {session, seed} from './support.js';
+import {setThemeMode, session, seed} from './support.js';
 
 // Inspect the painted glyphs rather than the pseudo-element's declared size.
 // A block-level customizable select can report the correct height, padding
@@ -40,10 +40,10 @@ test('browser: filter fields match the checkbox picker surface and single select
       const css = getComputedStyle(element);
       return {background: css.backgroundColor, border: css.borderTopColor, color: css.color, radius: css.borderRadius};
     });
-    if (await page.locator('html').getAttribute('data-theme') !== 'dark') await page.locator('header [data-act="toggle-theme"]').click();
+    await setThemeMode(page, 'dark');
     assert.deepEqual(await read(native), await read(picker), 'native select must match multi-select in dark mode');
     for (const theme of ['light', 'dark']) {
-      if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('header [data-act="toggle-theme"]').click();
+      await setThemeMode(page, theme);
       for (const width of [320, 390, 768, 1024, 1440]) {
         await page.setViewportSize({width, height: 900});
         const toggle = name => page.locator(`[data-act="toggle-collection-filter-panel"][data-filter-panel="${name}"]`);

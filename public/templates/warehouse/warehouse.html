@@ -46,14 +46,14 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseBulkSelectAll -->
-<div class="actions warehouse-bulk-actions ds-action-stack-mobile">{{content:warehouseBulkSelectAllButton}}{{content:warehouseBulkClearButton}}{{content:warehouseBulkDeleteButton}}{{content:warehouseBulkEditButton}}
+<div class="actions warehouse-bulk-actions ds-action-stack-mobile">{{content:warehouseBulkSelectAllButton}}{{content:warehouseBulkClearButton}}{{content:warehouseBulkDeleteButton}}{{content:warehouseBulkEditButton}}{{content:warehouseGroupNewButton}}{{content:warehouseGroupAssignButton}}
 </div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehouseBulkPanel -->
 <section class="warehouse-bulk-panel{{attr:compact}}" aria-label="{{attr:layoutOnly}}">
   <div class="warehouse-bulk-head"><strong>{{t:warehouse.furniture.plural}}</strong>{{content:span}}{{content:warehouseShowAll}}</div>
-  <div class="warehouse-bulk-list">{{content:furniture}}</div>
+  <div class="warehouse-bulk-list{{attr:grouped}}">{{content:furniture}}</div>
   {{content:selectionControls}}
 </section>
 <!-- /wcm-template -->
@@ -214,7 +214,7 @@
 
 <!-- wcm-template:warehousePlanWorkspace -->
 <div class="warehouse-plan-workspace">
-  <div class="warehouse-plan-stage">{{content:plan}}</div>{{content:selectionPanel}}</div>
+  <div class="warehouse-plan-stage">{{content:groupFocus}}{{content:plan}}</div>{{content:selectionPanel}}</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:warehousePlanFocusInfo -->
@@ -421,4 +421,44 @@
 
 <!-- wcm-template:askDeleteP3 -->
 <p>{{t:warehouse.shelves.deleteOccupiedConfirmation}}</p>{{content:destructiveFooter}}
+<!-- /wcm-template -->
+
+<!-- wcm-template:warehouseGroupSection -->
+<div class="warehouse-group" data-reconcile-key="group:{{attr:id}}">
+  <details open>
+    <summary class="warehouse-group-summary"><strong>{{content:name}}</strong><small>{{content:count}}</small></summary>
+    <div class="warehouse-group-members">{{content:members}}</div>
+  </details>
+  <div class="warehouse-group-actions">{{content:actions}}</div>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:warehouseUngrouped -->
+<div class="warehouse-group-ungrouped"><strong>{{t:warehouse.groups.ungrouped}}</strong><div class="warehouse-group-members">{{content:members}}</div>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:warehouseGroupFocusBanner -->
+<div class="warehouse-group-focus-banner" {{attrs:hiddenAttributes}}>
+  <div><small>{{t:warehouse.groups.focus}} · <span class="warehouse-group-focus-count">{{content:count}}</span></small><strong class="warehouse-group-focus-name">{{content:name}}</strong>
+  </div>{{content:endButton}}
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:warehouseGroupEditor -->
+<input type="hidden" name="operation" value="{{attr:operation}}">{{content:identity}}
+<fieldset class="warehouse-group-editor">
+  <legend>{{t:warehouse.groups.members}}</legend>{{content:members}}</fieldset>{{content:newGroup}}
+<!-- /wcm-template -->
+
+<!-- wcm-template:warehouseGroupId -->
+<input type="hidden" name="groupId" value="{{attr:id}}">
+<!-- /wcm-template -->
+
+<!-- wcm-template:warehouseGroupMember -->
+<label class="warehouse-group-member"><input
+    type="checkbox"
+    name="furnitureIds"
+    value="{{attr:id}}"
+    {{attrs:checkedAttributes}}><span><strong>{{content:name}}</strong><small>{{content:groupName}}</small></span></label>
 <!-- /wcm-template -->

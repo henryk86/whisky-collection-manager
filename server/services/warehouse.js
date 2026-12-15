@@ -1,5 +1,5 @@
 import {warehouseContours} from '../http/warehouse-contours.js';
-import {requireEditRevision, editableWarehouse, requireDeleteRevision, warehouseDeletionContext} from '../domain/edit-revision.js';
+import {requireEditRevision, furnitureGroupRevisionRecord, editableWarehouse, requireDeleteRevision, warehouseDeletionContext} from '../domain/edit-revision.js';
 import {PublishedWriteError} from '../../shared/durable-files.js';
 /**
  * Physical storage locations and individual bottle allocations. No collection
@@ -173,6 +173,48 @@ export const updateRoom = (id, input, expected) => changeWarehouse(data => {
   };
   for (const furniture of room.furniture) layout({...furniture}, next);
   Object.assign(room, next); return room;
+});
+
+/**
+ * Creates, edits, deletes or assigns a room-local furniture group atomically.
+ * Membership changes never touch shelves, assignments, photos or layout.
+ * @param {string} roomId Room identifier.
+ * @param {*} input Operation and selected furniture IDs.
+ * @param {string=} expected Room revision captured by the editor.
+ * @return {!Promise<!Object>} Affected group or deletion/assignment result.
+ */
+export const changeFurnitureGroups = (roomId, input, expected) => changeWarehouse(data => {
+  const room = roomById(data, roomId);
+  requireEditRevision(furnitureGroupRevisionRecord(room), expected);
+  const groups = room.groups || [];
+  const operation = input?.operation;
+  const group = groups.find(item => item.id === input?.groupId);
+  if (!['create', 'edit', 'delete', 'assign'].includes(operation) ||
+    (operation !== 'create' && !group && !(operation === 'assign' && input.groupId === null)))
+    throw fail('Ungültige Möbelgruppe', 400, 'api.errors.invalidFurnitureGroup');
+  if (operation === 'delete') {
+    room.groups = groups.filter(item => item.id !== group.id);
+    for (const furniture of room.furniture) if (furniture.groupId === group.id) delete furniture.groupId;
+    return {ok: true};
+  }
+  const ids = input.furnitureIds;
+  const known = new Set(room.furniture.map(item => item.id));
+  if (!Array.isArray(ids) || ids.length > room.furniture.length || (operation === 'assign' && !ids.length) || new Set(ids).size !== ids.length || ids.some(id => !known.has(id)))
+    throw fail('Ungültige Möbelgruppe', 400, 'api.errors.invalidFurnitureGroup');
+  const selected = new Set(ids);
+  let target = group;
+  if (operation === 'create') {
+    if (groups.length >= 200) throw fail('Ungültige Möbelgruppe', 400, 'api.errors.invalidFurnitureGroup');
+    target = {id: newId(), name: name(input.name)};
+    room.groups = [...groups, target];
+  } else if (operation === 'edit') {
+    target.name = name(input.name);
+    for (const furniture of room.furniture) if (furniture.groupId === target.id && !selected.has(furniture.id)) delete furniture.groupId;
+  }
+  for (const furniture of room.furniture) if (selected.has(furniture.id)) {
+    if (target) furniture.groupId = target.id; else delete furniture.groupId;
+  }
+  return {group: target || null, count: selected.size};
 });
 
 /**
@@ -625,6 +667,8 @@ export const copyFurniture = (id, input = {}) => changeWarehouse(data => {
       ...source.furniture, ...position,
       name: input.name === undefined ? copiedName(source.furniture.name, targetRoom.furniture) : name(input.name),
     }, targetRoom),
+    // A copy in the same room inherits its group; another room has its own groups.
+    ...(targetRoom === source.room && source.furniture.groupId ? {groupId: source.furniture.groupId} : {}),
     // Furniture copies never inherit the original photo metadata or bytes.
     photos: [],
     shelves: withShelves ? source.furniture.shelves.map(shelf => ({...shelf, id: newId()})) : [],

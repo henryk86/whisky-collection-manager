@@ -29,9 +29,7 @@ export function createWarehouseActions({warehouseView, state, navigate, render})
      * @param {*} button Button control involved in the interaction.
      */
     'warehouse-camera': button => {
-      if (['nw', 'ne', 'se', 'sw'].includes(button.dataset.corner)) {
-        state.warehousePlanCorner = button.dataset.corner; render();
-      }
+      if (warehouseView.selectCameraCorner(button.dataset.corner)) render();
     },
 
     /**
@@ -47,6 +45,48 @@ export function createWarehouseActions({warehouseView, state, navigate, render})
      * @return {number} Number of furniture items made visible.
      */
     'warehouse-show-all': () => warehouseView.showAllFurniture(),
+
+    /**
+     * Toggles all furniture in a group.
+     * @param {!HTMLElement} button Group visibility control.
+     * @return {*} Delegated result.
+     */
+    'warehouse-group-visibility': button => warehouseView.toggleGroupVisibility(button.dataset.id),
+    /**
+     * Frames a furniture group or restores its prior camera view.
+     * @param {!HTMLElement} button Group camera control.
+     * @return {*} Delegated result.
+     */
+    'warehouse-group-focus': button => warehouseView.toggleGroupFocus(button.dataset.id),
+    /** Ends temporary group focus and returns keyboard focus to its control. */
+    'warehouse-group-focus-end': () => {warehouseView.endGroupFocus(true, true);},
+    /**
+     * Creates a group, preserving the checked members when invoked from bulk assignment.
+     * @param {!HTMLElement} button Group creation action.
+     */
+    'warehouse-group-new': button => {
+      const form = /** @type {HTMLFormElement} */ (button.closest('#warehouse-form'));
+      if (form?.dataset.endpoint?.endsWith('/groups')) {
+        warehouseView.openForm('group', undefined, {replaceCurrent: true, groupSelection: new FormData(form).getAll('furnitureIds').map(String)});
+      } else warehouseView.openForm('group');
+    },
+    /**
+     * Opens the group editor for the requested group.
+     * @param {!HTMLElement} button Group editing control.
+     * @return {*} Delegated result.
+     */
+    'warehouse-group-edit': button => warehouseView.openForm('group', button.dataset.id),
+    /**
+     * Opens bulk assignment to a group.
+     * @return {*} Delegated result.
+     */
+    'warehouse-group-assign': () => warehouseView.openForm('group-assign'),
+    /**
+     * Confirms deletion of a group without deleting its members.
+     * @param {!HTMLElement} button Group deletion control.
+     * @return {*} Delegated result.
+     */
+    'warehouse-group-delete': button => warehouseView.deleteGroup(button.dataset.id),
 
     /**
      * Handles the warehouse find interaction.

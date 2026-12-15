@@ -162,6 +162,20 @@ export async function session(callback, activeBrowser = browser, serverOptions =
 }
 
 /**
+ * Selects an explicit theme preference using the shared three-state header button.
+ * @param {*} page Browser page.
+ * @param {'light'|'dark'|'system'} mode Desired theme preference.
+ */
+export async function setThemeMode(page, mode) {
+  const button = page.locator('header [data-act="toggle-theme"]');
+  for (let i = 0; i < 3 && await button.getAttribute('data-theme-mode') !== mode; i++) {
+    await button.click();
+  }
+  assert.equal(await button.getAttribute('data-theme-mode'), mode);
+  if (mode !== 'system') assert.equal(await page.locator('html').getAttribute('data-theme'), mode);
+}
+
+/**
  * Controls settings from menu for support.
  *
  * @param {*} page Page used by this operation.

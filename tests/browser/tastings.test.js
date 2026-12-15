@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {HELP_TOPICS} from '../../public/js/views/help.js';
 import {startTestServer, requestJson} from '../helpers/server.js';
 import {
-  domOnly, chromium, session, openSettingsFromMenu, openSettingsSection,
+  domOnly, chromium, session, setThemeMode, openSettingsFromMenu, openSettingsSection,
   seed, mockDecoder
 } from './support.js';
 test(
@@ -462,10 +462,11 @@ test(
       const columns = await section.locator('.flavor-sliders').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
       assert.equal(columns, 2, 'two grouped slider columns beside the radar chart');
       await section.locator('[data-act="tasting-color"][data-color-key="amber"]').click();
+      await setThemeMode(page, 'light');
       await section.screenshot({path: 'test-artifacts/wcm_0251_tasting_light.png', });
       const color = section.locator('[data-color-key="amber"] .glencairn-liquid');
       const before = await color.evaluate(el => getComputedStyle(el).fill);
-      await page.locator('[data-act="toggle-theme"]').click();
+      await setThemeMode(page, 'dark');
       const after = await section.locator('[data-color-key="amber"] .glencairn-liquid').evaluate(el => getComputedStyle(el).fill);
       assert.equal(before, after, 'whisky colour must not follow the light/dark theme');
       await section.screenshot({path: 'test-artifacts/wcm_0251_tasting_dark.png', });
@@ -732,8 +733,9 @@ test(
       await section.locator('[data-act="flavor-detail-undo"]').click();
       assert.equal(await rating.locator('[data-tasting-score]').inputValue(), '87,5');
       assert.equal(await ratingPanel.locator('[data-act="tasting-rating-clear"]').isEnabled(), true);
+      await setThemeMode(page, 'light');
       await section.screenshot({path: 'test-artifacts/wcm_0253_tasting_light.png', });
-      await page.locator('[data-act="toggle-theme"]').click();
+      await setThemeMode(page, 'dark');
       assert.equal(await rating.locator('.glencairn-rating-fill').count(), 5);
       assert.equal(await rating.locator('[data-tasting-score]').inputValue(), '87,5');
       await section.screenshot({path: 'test-artifacts/wcm_0253_tasting_dark.png', });
@@ -1327,7 +1329,7 @@ test('browser: tasting metadata card keeps title, date, editing and flight posit
     assert.equal(await flightContext.locator('.tasting-flight-step.is-current').count(), 1);
     assert.equal(await flightContext.locator('.tasting-flight-step').last().evaluate(node => node.classList.contains('is-current')), true);
     for (const theme of ['light', 'dark']) {
-      if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('header [data-act="toggle-theme"]').click();
+      await setThemeMode(page, theme);
       for (const width of [320, 390, 768, 1440]) {
         await page.setViewportSize({width, height: 900});
         const layout = await card.evaluate(element => {

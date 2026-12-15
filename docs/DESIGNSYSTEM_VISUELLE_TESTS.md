@@ -50,7 +50,7 @@ Animationen. Das gewünschte Theme wird über die emulierte Systempräferenz
 (`prefers-color-scheme`) gesetzt, sodass der reguläre Theme-Controller den
 Zustand und den Umschalt-Button aktualisiert. Unmittelbar vor und nach jeder
 Aufnahme werden Theme, CSS-Farbschema und (falls vorhanden) der Zustand des
-Theme-Buttons geprüft. Abweichungen sind Aufnahmefehler. Eine direkte
+Theme-Buttons geprüft. Im Auto-Modus muss das Systemsymbol angezeigt werden; der Vergleich mit älteren Basisständen unterstützt weiterhin den bisherigen binären Umschalter. Abweichungen sind Aufnahmefehler. Eine direkte
 Überschreibung der Theme-Attribute für Screenshots findet nicht statt.
 Mehrstufige Aktionen können mit `waitFor` auf eine tatsächlich sichtbare
 Zwischenansicht warten. Beim Wechsel zum 2D-Raumplan wird der gerenderte

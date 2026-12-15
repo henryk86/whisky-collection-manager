@@ -4,7 +4,7 @@ import {composeMarkup} from '../ui/render-plan.js';
 import {headerActions, headingTitle, pageHeader, sectionHeader} from '../ui/headers.js';
 import {sectionWorkspace} from '../ui/section-navigation.js';
 import {WAREHOUSE_CAMERAS} from '../domain/warehouse-3d-model.js';
-import {deleteIcon, editIcon, newBottlingIcon, searchIcon} from '../ui/action-icons.js';
+import {deleteIcon, editIcon, newBottlingIcon, searchIcon, closeIcon} from '../ui/action-icons.js';
 import {renderWarehouseRoomWall} from './warehouse-room-wall.js';
 import {renderWarehouseFinder} from './warehouse-finder.js';
 import {renderWarehouseSelectionPanel} from './warehouse-selection-panel.js';
@@ -154,6 +154,12 @@ export function renderWarehouseWorkspace(model) {
           (planMode === '3d'
             ? renderTemplate('warehousePlanWorkspace', {
               plan: plan,
+              groupFocus: selection.groups?.length ? renderTemplate('warehouseGroupFocusBanner', {
+                hiddenAttributes: selection.focusedGroupId ? {} : {hidden: true},
+                name: selection.groups.find(group => group.id === selection.focusedGroupId)?.name || '',
+                count: t('warehouse.groups.count', {count: selection.items.filter(item => item.furniture.groupId === selection.focusedGroupId).length}),
+                endButton: actionButton({icon: closeIcon, action: 'warehouse-group-focus-end', label: t('warehouse.groups.endFocus'), responsive: true}),
+              }) : '',
               selectionPanel: renderWarehouseSelectionPanel(selection, {isolate: true, compact: true, layoutOnly: true}),
             })
             : composeMarkup(plan, renderWarehouseSelectionPanel(selection, {layoutOnly: true}))),

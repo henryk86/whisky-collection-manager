@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {session} from './support.js';
+import {setThemeMode, session} from './support.js';
 
 test('browser: quick capture uses the shared editorial page heading in both languages and themes', async () => {
   await session(async ({page, open}) => {
@@ -18,9 +18,7 @@ test('browser: quick capture uses the shared editorial page heading in both lang
       assert.equal(await heading.locator('h2 > .heading-period').innerText(), '.');
       assert.equal(await heading.locator('.intro').innerText(), intro);
       for (const theme of ['light', 'dark']) {
-        if (await page.locator('html').getAttribute('data-theme') !== theme) {
-          await page.locator('[data-act="toggle-theme"]').click();
-        }
+        await setThemeMode(page, theme);
         assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
         for (const width of [320, 390, 768, 1024, 1440]) {
           await page.setViewportSize({width, height: 900});

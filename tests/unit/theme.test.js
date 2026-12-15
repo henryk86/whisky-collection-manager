@@ -12,6 +12,7 @@ test('theme defaults to system preference', () => {
       return null;
     },
   }), 'system');
+  assert.equal(getThemePreference({getItem: () => 'system'}), 'system');
   assert.equal(effectiveTheme('system', true), 'dark');
   assert.equal(effectiveTheme('system', false), 'light');
 });
@@ -19,9 +20,10 @@ test('light and dark override system preference', () => {
   assert.equal(effectiveTheme('dark', false), 'dark');
   assert.equal(effectiveTheme('light', true), 'light');
 });
-test('toggle flips light/dark and ignores invalid stored data', () => {
-  assert.equal(nextTheme('dark'), 'light');
+test('theme preference cycles through light, dark and system and ignores invalid stored data', () => {
   assert.equal(nextTheme('light'), 'dark');
+  assert.equal(nextTheme('dark'), 'system');
+  assert.equal(nextTheme('system'), 'light');
   assert.equal(getThemePreference({
     /**
      * Retrieves item from the available state.

@@ -62,7 +62,16 @@ export function validateWarehouse(data) {
       !validNumber(room.height, 1, 100) ||
       !Array.isArray(room.furniture)) throw fail('Ungültiger Lagerraum', 400, "api.errors.invalidStorageRoom");
     if (ids.has(room.id)) throw fail('Doppelte Lager-ID', 400, "api.errors.duplicateStorageID"); ids.add(room.id);
+    // Groups are an additive extension of schema 1: legacy files need no rewrite.
+    const groups = room.groups === undefined ? [] : room.groups;
+    if (!Array.isArray(groups) || groups.length > 200) throw fail('Ungültige Möbelgruppen', 400, 'api.errors.invalidFurnitureGroup');
+    const groupIds = new Set();
+    for (const group of groups) {
+      if (!group || !validText(group.id, 120) || !validText(group.name) || ids.has(group.id)) throw fail('Ungültige Möbelgruppe', 400, 'api.errors.invalidFurnitureGroup');
+      ids.add(group.id); groupIds.add(group.id);
+    }
     for (const furniture of room.furniture) {
+      if (furniture.groupId != null && !groupIds.has(furniture.groupId)) throw fail('Ungültige Möbelgruppe', 400, 'api.errors.invalidFurnitureGroup');
       if (!validText(furniture.id, 120) || !validText(furniture.name) || !FURNITURE_TYPES.includes(furniture.type) ||
         !validNumber(furniture.x, 0, room.width) ||
         !validNumber(furniture.y, 0, room.height) ||

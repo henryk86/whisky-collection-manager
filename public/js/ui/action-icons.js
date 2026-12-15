@@ -35,6 +35,7 @@ export const settingsIcon = renderTemplate('settingsIcon', {settingsIconPaths: s
  */
 export const themeSunIcon = renderTemplate('themeIcon');
 export const themeMoonIcon = renderTemplate('themeIcon2');
+export const themeSystemIcon = renderTemplate('themeSystemIcon');
 
 /**
  * Consistent edit/delete icons for bottlings, physical bottles and attachments.
@@ -49,6 +50,7 @@ export const deleteIcon = renderTemplate('actionIcon3');
 /** Furniture isolation is a separate action from selecting its shelves. */
 export const eyeIcon = renderTemplate('warehouseEyeIcon');
 export const eyeOffIcon = renderTemplate('warehouseEyeIcon2');
+export const warehouseFocusIcon = renderTemplate('warehouseFocusIcon');
 
 /**
  * Traditional malt-kiln pagoda roof for map locations without physical bottles.

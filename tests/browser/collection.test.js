@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {HELP_TOPICS} from '../../public/js/views/help.js';
 import {startTestServer, requestJson} from '../helpers/server.js';
 import {
-  domOnly, chromium, session, openSettingsFromMenu, openSettingsSection,
+  domOnly, chromium, session, setThemeMode, openSettingsFromMenu, openSettingsSection,
   seed, mockDecoder
 } from './support.js';
 test(
@@ -660,6 +660,66 @@ test(
   }
 );
 
+test('browser: header cycles light, dark and auto, including live system changes', async () => {
+  await session(async ({page, open}) => {
+    await page.emulateMedia({colorScheme: 'dark'});
+    await open();
+    if (domOnly) await page.evaluate(() => {
+      const values = new Map();
+      Object.defineProperty(window, 'localStorage', {configurable: true, value: {
+        getItem: key => values.get(key) ?? null,
+        setItem: (key, value) => values.set(key, String(value)),
+      }});
+    });
+    const button = page.locator('header [data-act="toggle-theme"]');
+    /**
+     * Waits for the effective browser theme and verifies the selected mode.
+     * @param {string} mode Expected preference.
+     * @param {string} active Expected theme.
+     */
+    async function expectMode(mode, active) {
+      await page.locator(`html[data-theme="${active}"]`).waitFor();
+      assert.equal(await button.getAttribute('data-theme-mode'), mode);
+      assert.equal(await button.locator('svg').getAttribute('data-theme-icon'), mode);
+      assert.equal(await page.locator('html').evaluate(node => getComputedStyle(node).colorScheme), active);
+      assert.equal(await button.getAttribute('aria-pressed'), null);
+      assert.equal(await button.getAttribute('aria-label'), await button.getAttribute('title'));
+    }
+    await expectMode('system', 'dark');
+    await button.click();
+    await expectMode('light', 'light');
+    assert.equal(await page.evaluate(() => localStorage.getItem('whisky-theme')), 'light');
+    await page.emulateMedia({colorScheme: 'light'});
+    await page.emulateMedia({colorScheme: 'dark'});
+    await expectMode('light', 'light');
+    await button.click();
+    await expectMode('dark', 'dark');
+    assert.equal(await page.evaluate(() => localStorage.getItem('whisky-theme')), 'dark');
+    await page.emulateMedia({colorScheme: 'light'});
+    await expectMode('dark', 'dark');
+    await button.click();
+    await expectMode('system', 'light');
+    assert.equal(await page.evaluate(() => localStorage.getItem('whisky-theme')), 'system');
+    await page.emulateMedia({colorScheme: 'dark'});
+    await expectMode('system', 'dark');
+    await openSettingsFromMenu(page);
+    await expectMode('system', 'dark');
+    if (!domOnly) {
+      await page.reload();
+      await button.waitFor();
+      await expectMode('system', 'dark');
+      await page.emulateMedia({colorScheme: 'light'});
+      await expectMode('system', 'light');
+    }
+    await page.setViewportSize({width: 390, height: 844});
+    await button.focus();
+    await button.press('Enter');
+    await expectMode('light', 'light');
+    await button.press('Space');
+    await expectMode('dark', 'dark');
+  });
+});
+
 test(
   'browser: mobile and desktop share theme SVGs and keep clear logo spacing',
   async () => {
@@ -684,39 +744,33 @@ test(
           iconSize: icon.getBoundingClientRect().width,
         };
       });
-      const initialTheme = await page.locator('html').getAttribute('data-theme');
+      await setThemeMode(page, 'light');
       const svg = themeButton.locator('svg');
-      const firstSvg = await svg.evaluateHandle(node => node.cloneNode(true));
-      await themeButton.click();
-      const secondSvg = await svg.evaluateHandle(node => node.cloneNode(true));
-      assert.equal(await svg.evaluate((node, previous) => node.isEqualNode(previous), firstSvg), false, 'Sun and moon must have distinct shapes');
-      await themeButton.click();
-      assert.equal(await page.locator('html').getAttribute('data-theme'), initialTheme);
-      for (const width of [1366, 960, 740, 450, 390, 360, 320]) {
-        await page.setViewportSize({width, height: 844});
-        const layout = await measure();
-        assert.ok(
-          layout.gap >= (width <= 380 ? 7 : width <= 450 ? 9 : 8),
-          `Logo-to-wordmark spacing at ${width}px: ${layout.gap}px`
-        );
-        assert.ok(layout.brandRight + 1 <= layout.actionsLeft, `No overlap at ${width}px`);
-        assert.equal(layout.overflow, false, `No horizontal overflow at ${width}px`);
-        assert.equal(layout.iconSize, 19, `Identical icon size at ${width}px`);
-        assert.equal(
-          await svg.evaluate((node, expected) => node.isEqualNode(expected), firstSvg),
-          true,
-          `First theme icon is identical at ${width}px`
-        );
-        await themeButton.click();
-        assert.equal(
-          await svg.evaluate((node, expected) => node.isEqualNode(expected), secondSvg),
-          true,
-          `Opposite theme icon is identical at ${width}px`
-        );
+      const icons = new Map();
+      for (const mode of ['light', 'dark', 'system']) {
+        assert.equal(await themeButton.getAttribute('data-theme-mode'), mode);
+        assert.equal(await svg.getAttribute('data-theme-icon'), mode);
+        icons.set(mode, await svg.evaluateHandle(node => node.cloneNode(true)));
         await themeButton.click();
       }
-      await firstSvg.dispose();
-      await secondSvg.dispose();
+      assert.equal(await themeButton.getAttribute('data-theme-mode'), 'light');
+      for (const width of [1366, 960, 740, 450, 390, 360, 320]) {
+        await page.setViewportSize({width, height: 844});
+        for (const mode of ['light', 'dark', 'system']) {
+          const layout = await measure();
+          assert.ok(
+            layout.gap >= (width <= 380 ? 7 : width <= 450 ? 9 : 8),
+            `Logo-to-wordmark spacing at ${width}px: ${layout.gap}px`
+          );
+          assert.ok(layout.brandRight + 1 <= layout.actionsLeft, `No overlap at ${width}px`);
+          assert.equal(layout.overflow, false, `No horizontal overflow at ${width}px`);
+          assert.equal(layout.iconSize, 19, `Identical icon size at ${width}px`);
+          assert.equal(await themeButton.getAttribute('data-theme-mode'), mode);
+          assert.equal(await svg.evaluate((node, expected) => node.isEqualNode(expected), icons.get(mode)), true, `${mode} icon is identical at ${width}px`);
+          await themeButton.click();
+        }
+      }
+      for (const icon of icons.values()) await icon.dispose();
     });
   }
 );
@@ -770,9 +824,10 @@ test(
     await session(async ({page, open}) => {
       await open();
       await page.waitForSelector('.collection-hero');
+      await setThemeMode(page, 'light');
       await page.screenshot({path: 'test-artifacts/desktop-light.png', });
       const beforeTheme = await page.locator('html').getAttribute('data-theme');
-      await page.locator('[data-act="toggle-theme"]').click();
+      await setThemeMode(page, 'dark');
       assert.notEqual(await page.locator('html').getAttribute('data-theme'), beforeTheme);
       await page.screenshot({path: 'test-artifacts/desktop-dark.png', });
       /**
@@ -782,7 +837,7 @@ test(
       const sampleHeroBackground = () => page.locator('.hero-overlay').evaluate(el => getComputedStyle(el).backgroundImage);
       const heroBefore = await sampleHeroBackground();
       assert.match(heroBefore, /rgba\(7, 20, 33, 0\.84\)/, 'Hero overlay must stay dark');
-      await page.locator('[data-act="toggle-theme"]').click();
+      await setThemeMode(page, 'light');
       assert.equal(await sampleHeroBackground(), heroBefore, 'Hero overlay must stay dark when the theme changes');
       await page.setViewportSize({
         width: 390, height: 844,

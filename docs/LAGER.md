@@ -12,6 +12,14 @@
 - Möbel haben X/Y-Position, Breite, Tiefe, Drehung, Unterkante und Höhe. Kollisionen werden sowohl für gedrehte Grundflächen als auch für **überlappende Höhenintervalle** geprüft. Kantenkontakt ist zulässig, Überschreiten der Raumgrenzen nicht.
 - Mehrfachauswahl und Ausblenden sind gesonderte Funktionen. Höhen-/Planebenen erleichtern die Auswahl übereinander platzierter Möbel.
 
+## Möbelgruppen
+
+Unter **Regale & Fächer → Möbel verwalten** lassen sich Möbelgruppen erstellen, umbenennen, zuweisen und löschen. Eine Gruppe gehört genau einem Raum; ein Möbel kann höchstens einer Gruppe angehören. Gruppen können leer sein. Die Mehrfachauswahl ermöglicht die Zuordnung zu einer vorhandenen oder neuen Gruppe beziehungsweise das Entfernen der Gruppenzuordnung. Bei einer Kopie im selben Raum bleibt die Gruppe erhalten, beim Kopieren in einen anderen Raum nicht.
+
+In der 3D-Möbelliste sind Gruppen aufklappbar. Das Augensymbol blendet alle Mitglieder samt Flaschen gemeinsam ein oder aus; bei gemischter Sichtbarkeit werden alle ausgeblendet. Der Gruppenfokus isoliert die Mitglieder und rahmt ihre tatsächlichen 3D-Außenmaße ein. Die Kamera blickt auf Höhe der Gruppenmitte möglichst frontal auf die Möbel: gleiche Ausrichtungen exakt frontal, rechtwinklige Ausrichtungen aus einer gemeinsamen Schrägrichtung und entgegengesetzte Ausrichtungen bevorzugt von der Seite mit mehr gleich ausgerichteten Möbeln (bei Gleichstand entsprechend der gewählten Raumecke). Die Frontausrichtung erfolgt beim Aktivieren des Gruppenfokus. Eine anschließende Auswahl einer Himmelsrichtung (Schaltflächen oder mobile Auswahlliste) hat Vorrang, ohne die Gruppe zu verlassen; die Kamera bleibt auf die Gruppenmaße gerichtet. Bei einem neuen Gruppenfokus wird wieder automatisch frontal ausgerichtet. Orbit-/Freikamera und Zoom bleiben nutzbar. Beim Beenden des Fokus werden die vorherige Sichtbarkeit und Kameraposition wiederhergestellt. Das Anzeigen eines anderen Möbels, „Alle einblenden“, ein Raum-/Ansichtswechsel oder eine Änderung der aktiven Gruppenmitgliedschaft beendet den Fokus. Die 2D-Planung und die Lagerzuordnungen bleiben unverändert.
+
+Die optionalen Felder `rooms[].groups` (`id`, `name`) und `furniture[].groupId` erweitern Schema 1 additiv. Alte Lagerdateien ohne diese Felder sind weiterhin gültig. Gruppen und Mitgliedschaften sind Bestandteil vollständiger Backups und des Raumtransfers; beim Import werden Gruppen- und Möbel-IDs unabhängig neu vergeben. Sichtbarkeit und Fokus sind ausschließlich temporärer UI-Zustand.
+
 ## Möbel, Fächer und Flaschen
 
 - Regale, Hängeregale, Vitrinen, Schränke, Kommoden/Schubladen, Kisten und sonstige Möbel werden unterstützt; ihre Fächer können Front-/Tür-/Schubladenvarianten erhalten.

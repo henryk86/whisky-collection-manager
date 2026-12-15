@@ -47,7 +47,7 @@ Alle Daten werden lokal in versionierten JSON-Dateien gespeichert. WCM eignet si
 | Analysen und Karte | Sammlungs- und Wertauswertungen sowie eine Destilleriekarte mit OpenStreetMap |
 | Datenaustausch | Lokalisierte CSV- und Excel-Listenexporte, Versicherungsreport, generischer externer Import mit bearbeitbarer Vorschau |
 | Datensicherung | Verschlüsselte Backups mit geplanten Sicherungen, verschiedenen Speicherzielen und Wiederherstellung |
-| Oberfläche und Zugriff | Responsive, Deutsch/Englisch, Hell-/Dunkelmodus und optionale Anmeldung mit Nutzerverwaltung |
+| Oberfläche und Zugriff | Responsive, Deutsch/Englisch, Light/Dark/Auto-Modus und optionale Anmeldung mit Nutzerverwaltung |
 
 ## Oberfläche
 

@@ -639,7 +639,9 @@ function captureThemeMatches(theme) {
     const button=document.querySelector('[data-act="toggle-theme"]');
     return matchMedia('(prefers-color-scheme: '+theme+')').matches &&
       root.dataset.theme===theme && getComputedStyle(root).colorScheme===theme &&
-      (!button || button.getAttribute('aria-pressed')===String(theme==='dark'));
+      (!button || (button.hasAttribute('data-theme-mode') ?
+        button.dataset.themeMode==='system' && !!button.querySelector('svg[data-theme-icon="system"]') :
+        button.getAttribute('aria-pressed')===String(theme==='dark')));
   })()`;
 }
 

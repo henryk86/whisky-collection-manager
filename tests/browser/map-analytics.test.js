@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {HELP_TOPICS} from '../../public/js/views/help.js';
 import {startTestServer, requestJson} from '../helpers/server.js';
 import {
-  domOnly, chromium, session, openSettingsFromMenu, openSettingsSection,
+  domOnly, chromium, session, setThemeMode, openSettingsFromMenu, openSettingsSection,
   seed, mockDecoder
 } from './support.js';
 test(
@@ -769,8 +769,9 @@ test(
         markerFilter: getComputedStyle(document.querySelector('.map-marker')).filter,
         controlsBg: getComputedStyle(document.querySelector('.map-controls button')).backgroundColor,
       }));
+      await setThemeMode(page, 'light');
       const initial = await themeStyle();
-      await page.locator('[data-act="toggle-theme"]').click();
+      await setThemeMode(page, 'dark');
       const toggled = await themeStyle();
       assert.notEqual(toggled.theme, initial.theme, 'theme switch must work without leaving the map');
       assert.notEqual(toggled.filter, initial.filter, 'OSM tiles must change appearance');
@@ -785,7 +786,7 @@ test(
       assert.notEqual(toggled.mapBackground, initial.mapBackground, 'map loading background must follow theme');
       assert.notEqual(toggled.controlsBg, initial.controlsBg, 'map controls must follow theme');
       assert.equal(toggled.markerFilter, 'none', 'markers must not be colour-inverted');
-      await page.locator('[data-act="toggle-theme"]').click();
+      await setThemeMode(page, 'light');
       assert.deepEqual(await themeStyle(), initial, 'switching back restores the original map style');
 
       /**

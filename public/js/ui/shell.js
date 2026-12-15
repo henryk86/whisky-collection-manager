@@ -2,7 +2,7 @@ import {composeMarkup} from './render-plan.js';
 import {replaceContent, materialize} from './dom-renderer.js';
 import {actionButton} from './buttons.js';
 import {t} from '../i18n/index.js';
-import {newBottlingIcon, inventoryScanIcon, themeMoonIcon, closeIcon, userIcon, keyIcon, logoutIcon}
+import {newBottlingIcon, inventoryScanIcon, themeSystemIcon, closeIcon, userIcon, keyIcon, logoutIcon}
   from './action-icons.js';
 import {MAIN_PAGES} from '../navigation/pages.js';
 import {reconcileChildren} from './dom-reconcile.js';
@@ -111,7 +111,7 @@ export function createShell({root, state, applyTheme, renderModal, mountContent 
         actionButton({label: t('auth.signIn'), action: 'auth-open-login'}),
       content: content,
       footer: t('ui.shell.footer', {version: state.version ? `v${state.version}` : t('ui.status.unknownVersion'), }),
-      toggleThemeButton: actionButton({size: 'default', action: 'toggle-theme', className: 'header-btn theme-toggle', title: t('ui.theme.toggle'), ariaLabel: t('ui.theme.toggle'), icon: themeMoonIcon, iconOnly: true}),
+      toggleThemeButton: actionButton({size: 'default', action: 'toggle-theme', className: 'header-btn theme-toggle', title: t('ui.theme.toggle'), ariaLabel: t('ui.theme.toggle'), icon: themeSystemIcon, iconOnly: true}),
       scanButton: actionButton({action: 'scan', className: 'header-btn', title: t('collection.actions.scanInventory'), ariaLabel: t('collection.actions.scanInventory'), icon: inventoryScanIcon, label: t('collection.actions.scanInventory'), wrapLabel: true}),
       newButton: actionButton({action: 'new', variant: 'primary', title: t('collection.actions.newBottle'), ariaLabel: t('collection.actions.newBottle'), icon: newBottlingIcon, label: t('collection.actions.newBottle'), wrapLabel: true}),
       toggleMenuButton: actionButton({size: 'default', action: 'toggle-menu', className: 'header-btn menu-button', title: t('ui.navigation.menu'), ariaLabel: t('ui.navigation.openSideMenu'), trustedContent: renderTemplate('back-toggleMenuButton-content'), iconOnly: true, attributes: {'id': 'menu-button', 'aria-expanded': 'false', 'aria-controls': 'site-drawer'}}),
