@@ -296,6 +296,7 @@ export const apiErrorFallbacks = Object.freeze({
   "api.errors.cannotDeleteSelf": "The administrator cannot delete their own account.",
   "api.errors.changeOwnPassword": "Change your own password using Change password.",
   "api.errors.invalidCredentials": "Incorrect username or password.",
+  "api.errors.setupStateChanged": "The initial setup has changed.",
   "api.errors.invalidLoginSetting": "Invalid login setting.",
   "api.errors.invalidUserRole": "Invalid user role.",
   "api.errors.lastActiveAdministrator": "At least one administrator who has completed the password change must remain.",

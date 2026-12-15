@@ -35,7 +35,7 @@ Docker-Container. Es benötigt weder eingehenden HTTP-/HTTPS-Traffic noch Port 8
 
 ## Konfiguration
 
-Im Projektstamm `.env` ergänzen (echten DNS-Namen und E-Mail eintragen):
+Im Projektstamm `.env` ergänzen (echten DNS-Namen und E-Mail eintragen). Die [portable `.env`-Syntax](DOCKER_BACKUP.md#portable-env-syntax) beachten:
 
 ```dotenv
 # Bisheriger Zugriff bleibt auf diesem Port bestehen (Standard: 3543).

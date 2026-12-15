@@ -376,7 +376,15 @@ export async function login(req, body, response) {
   /** @type {import('../domain/login-attempts.js').AttemptOutcome} */
   let outcome = 'aborted';
   try {
-    const user = store().users.find(item => item.username === username);
+    const initial = store();
+    if (setupNoticeId !== undefined) {
+      if (typeof setupNoticeId !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(setupNoticeId)) {
+        outcome = 'failed';
+        throw authError('api.errors.invalidCredentials', 401);
+      }
+      if (initial.loginRequired || initial.setupNoticeId !== setupNoticeId) throw authError('api.errors.setupStateChanged', 409);
+    }
+    const user = initial.users.find(item => item.username === username);
     // Verify against a valid dummy hash even for unknown accounts.
     const check = user || hashDummy;
     const computed = await scrypt(password, Buffer.from(check.salt, 'hex'), 64, SCRYPT_OPTIONS);
@@ -396,8 +404,8 @@ export async function login(req, body, response) {
       // Only the initial administrator can activate protection through this
       // first-run flow. The notice ID is a state guard, not a credential.
       const data = store();
-      if (typeof setupNoticeId !== 'string' || !setupNoticeId || data.setupNoticeId !== setupNoticeId ||
-        data.loginRequired || verifiedUser.username !== 'admin' || verifiedUser.role !== 'admin' || !verifiedUser.mustChangePassword) {
+      if (data.loginRequired || data.setupNoticeId !== setupNoticeId) throw authError('api.errors.setupStateChanged', 409);
+      if (verifiedUser.username !== 'admin' || verifiedUser.role !== 'admin' || !verifiedUser.mustChangePassword) {
         outcome = 'failed';
         throw authError('api.errors.invalidCredentials', 401);
       }

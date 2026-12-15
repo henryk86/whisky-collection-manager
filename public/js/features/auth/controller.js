@@ -485,17 +485,27 @@ export function createAuthController({root, state, render, refresh, applyTheme,
     (async () => {
       if (form.id === 'auth-login-form') {
         const activation = mode === 'setup-activate';
-        state.auth = await request(
-          '/api/auth/login',
-          {
-            method: 'POST',
-            body: JSON.stringify({
-              username: activation ? 'admin' : form.elements.username.value,
-              password: form.elements.password.value,
-              ...(activation ? {setupNoticeId: state.auth.setupNoticeId} : {}),
-            }),
-          }
-        );
+        try {
+          state.auth = await request(
+            '/api/auth/login',
+            {
+              method: 'POST',
+              body: JSON.stringify({
+                username: activation ? 'admin' : form.elements.username.value,
+                password: form.elements.password.value,
+                ...(activation ? {setupNoticeId: state.auth.setupNoticeId} : {}),
+              }),
+            }
+          );
+        } catch (reason) {
+          if (!activation || reason.status !== 409 || reason.code !== 'api.errors.setupStateChanged') throw reason;
+          form.elements.password.value = '';
+          state.auth = await request('/api/auth/session', {cache: 'no-store'});
+          if (state.auth.setupNoticeId) showInitial('setup');
+          else await resume();
+          toast(reason.message);
+          return;
+        }
         form.elements.password.value = '';
         await resume();
       } else if (form.id === 'auth-change-form') {

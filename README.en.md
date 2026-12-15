@@ -132,7 +132,7 @@ Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright
 npm start
 ```
 
-The launcher installs npm dependencies when needed, prepares local AI files and creates a missing `.env` file plus default HTTPS certificates. The first start may therefore require internet access. By default the application is reachable at **`https://localhost:3543`**.
+The launcher installs npm dependencies when needed, prepares local AI files and creates a missing `.env` file plus default HTTPS certificates. The first start may therefore require internet access. By default the application is reachable at **`https://localhost:3543`**. See the [native `.env` syntax](docs/ENTWICKLUNG.md#lokale-umgebungskonfiguration) (German documentation).
 
 Details: [Local development and HTTPS](docs/ENTWICKLUNG.md) · [Offline installation](docs/OFFLINE_RELEASES.md).
 

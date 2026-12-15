@@ -17,7 +17,7 @@ npm run test:visual
 
 ### Lokale Umgebungskonfiguration
 
-Starthelfer und Server verwenden den nativen Node.js-Parser für `.env`. Bereits gesetzte Prozessvariablen (auch leere Werte) haben Vorrang. Innerhalb der Datei gilt die letzte Zuweisung eines Namens; Werte mit einem literalen `#` in Anführungszeichen setzen. Docker Compose verarbeitet seine `.env` weiterhin selbst.
+Starthelfer und Server verwenden den nativen Node.js-Parser für `.env`. Bereits gesetzte Prozessvariablen (auch leere Werte) haben Vorrang. Innerhalb der Datei gilt die letzte Zuweisung eines Namens; Werte mit einem literalen `#` in Anführungszeichen setzen. Bei einem Update von Versionen vor 1.30.1 insbesondere unquotierte `#` in Werten und doppelte Zuweisungen prüfen: Der frühere Parser behielt `#` im Wert und verwendete die erste Zuweisung. Docker Compose und die Installationsskripte verwenden eigene Parser; für gemeinsam genutzte Dateien gilt die [portable Syntax](DOCKER_BACKUP.md#portable-env-syntax).
 
 ### HTTP-Komprimierung
 

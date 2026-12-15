@@ -78,3 +78,43 @@ test('browser: direct first-run activation protects collection before mandatory 
     assert.equal((await requestJson(base, '/api/collection')).status, 401);
   }, undefined, {initialSetupNotice: true});
 });
+
+
+for (const activateProtection of [false, true]) {
+  test(`browser: stale setup activation refreshes the session after ${activateProtection ? 'activation' : 'dismissal'} on another device`, async () => {
+    await session(async ({page, open, peer, base, initialPassword}) => {
+      await open({waitForSetup: true});
+      const second = await peer();
+      await second.open({waitForSetup: true});
+      await second.page.locator('[data-act="auth-setup-activate"]').click();
+      const staleForm = second.page.locator('#auth-login-form');
+      await staleForm.locator('#password').fill(initialPassword);
+      if (activateProtection) {
+        await page.locator('[data-act="auth-setup-activate"]').click();
+        await page.locator('#auth-login-form #password').fill(initialPassword);
+        await page.locator('#auth-login-form button[type="submit"]').click();
+        await page.locator('#auth-change-form').waitFor({state: 'visible'});
+      } else {
+        await page.locator('[data-act="auth-setup-continue"]').click();
+        await page.locator('.site-header').waitFor({state: 'visible'});
+      }
+      assert.equal((await requestJson(base, '/api/auth/session')).data.required, activateProtection);
+      // A failed refresh must not open the collection or resend credentials.
+      await second.page.route('**/api/auth/session', route => route.fulfill({status: 500, json: {}}), {times: 1});
+      await staleForm.locator('button[type="submit"]').click();
+      await staleForm.locator('.auth-error').waitFor({state: 'visible'});
+      assert.equal(await staleForm.locator('#password').inputValue(), '');
+      assert.equal(await second.page.locator('.site-header').count(), 0);
+      await staleForm.locator('#password').fill(initialPassword);
+      await staleForm.locator('button[type="submit"]').click();
+      if (activateProtection) {
+        await staleForm.locator('#username').waitFor({state: 'visible'});
+        assert.equal(await staleForm.locator('#password').inputValue(), '');
+        assert.equal(await second.page.locator('.site-header').count(), 0);
+      } else {
+        await second.page.locator('.site-header').waitFor({state: 'visible'});
+      }
+      await second.page.locator('.toast').waitFor({state: 'visible'});
+    }, undefined, {initialSetupNotice: true});
+  });
+}

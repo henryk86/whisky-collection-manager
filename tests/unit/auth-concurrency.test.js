@@ -15,15 +15,15 @@ test('credential and session revocations take effect across asynchronous authent
     id: 'admin-id', username: 'admin', role: 'admin', mustChangePassword: false,
     salt: '0'.repeat(32), passwordHash: '1'.repeat(128),
   };
-  const replace = () => {
-    fs.writeFileSync(file + '.new', JSON.stringify({schemaVersion: 1, loginRequired: true, users: [user]}));
+  const replace = (overrides = {}) => {
+    fs.writeFileSync(file + '.new', JSON.stringify({schemaVersion: 1, loginRequired: true, users: [user], ...overrides}));
     fs.renameSync(file + '.new', file);
   };
   replace();
   const callbacks = [];
   // Hold the KDF completion at the real service's asynchronous boundary.
   t.mock.method(crypto, 'scrypt', (...args) => callbacks.push(args.at(-1)));
-  const {initializeAuth, login, sessionUser, createUser, authorizeRequest} = await import('../../server/services/auth.js');
+  const {initializeAuth, login, sessionUser, createUser, authorizeRequest, dismissSetupNotice} = await import('../../server/services/auth.js');
   initializeAuth();
   const request = {headers: {}, socket: {remoteAddress: '192.0.2.14'}};
   const cookies = [];
@@ -97,5 +97,48 @@ test('credential and session revocations take effect across asynchronous authent
     releaseBody();
     await assert.rejects(mutation, {status: 401, code: 'api.errors.loginRequired'});
     assert.deepEqual(read().bottlings, []);
+  });
+
+  await t.test('concurrent setup activation preserves the winning state and releases reservations', async () => {
+    const setupNoticeId = '00000000-0000-4000-8000-000000000001';
+    const pendingSetup = {loginRequired: false, setupNoticeId};
+    user.mustChangePassword = true;
+    replace(pendingSetup);
+    const client = {headers: {}, socket: {remoteAddress: '192.0.2.31'}};
+    const issued = [];
+    const reply = {setHeader: (name, value) => issued.push([name, value])};
+    const body = {username: 'admin', password: 'start-password', setupNoticeId};
+    const first = login(client, body, reply);
+    const second = login(client, body, reply);
+    assert.equal(callbacks.length, 2);
+    callbacks.shift()(null, Buffer.from(user.passwordHash, 'hex'));
+    assert.equal((await first).required, true);
+    callbacks.shift()(null, Buffer.from(user.passwordHash, 'hex'));
+    await assert.rejects(second, {status: 409, code: 'api.errors.setupStateChanged'});
+    assert.equal(issued.length, 1);
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).loginRequired, true);
+    for (let index = 0; index < 8; index++) {
+      await assert.rejects(login(client, body, reply), {status: 409});
+      assert.equal(callbacks.length, 0, 'known stale state must not start a KDF');
+    }
+    replace(pendingSetup);
+    const dismissed = login(client, body, reply);
+    assert.equal(callbacks.length, 1);
+    await dismissSetupNotice(client, {setupNoticeId});
+    callbacks.shift()(null, Buffer.from(user.passwordHash, 'hex'));
+    await assert.rejects(dismissed, {status: 409, code: 'api.errors.setupStateChanged'});
+    const afterDismiss = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.equal(afterDismiss.loginRequired, false);
+    assert.equal(afterDismiss.setupNoticeId, undefined);
+    assert.equal(issued.length, 1);
+    replace(pendingSetup);
+    const changed = login(client, body, reply);
+    const oldHash = user.passwordHash;
+    user.passwordHash = '7'.repeat(128);
+    replace(pendingSetup);
+    callbacks.shift()(null, Buffer.from(oldHash, 'hex'));
+    await assert.rejects(changed, {status: 401, code: 'api.errors.invalidCredentials'});
+    assert.equal(issued.length, 1);
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).loginRequired, false);
   });
 });

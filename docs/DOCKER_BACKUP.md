@@ -61,6 +61,12 @@ Das Image ist `ghcr.io/henryk86/whisky-collection-manager:${IMAGE_TAG:-latest}`.
 
 Der Zugriff erfolgt unter `https://home-pi.local:3543` oder `https://192.168.178.40:3543`, sofern Name beziehungsweise IP im Zertifikat enthalten sind. Eigene DNS-Namen und IPs über `.env` anpassen und bei vorhandenem Zertifikat `sh deploy/setup-pi.sh --renew-cert && docker compose restart app` ausführen. Das neue öffentliche Zertifikat auf dem PC erneut importieren; den privaten Schlüssel nie kopieren.
 
+### Portable `.env`-Syntax
+
+Docker Compose, `setup-pi.sh` und `letsencrypt.sh` verwenden eigene Parser. Für die gemeinsam genutzte Datei im Projektstamm die einfache Schreibweise aus `deploy/.env.example` verwenden: eine unquotierte `KEY=value`-Zuweisung pro Zeile, jeden Namen nur einmal, Kommentare auf eigenen Zeilen. Keine Inline-Kommentare, literalen `#` in Werten, Backticks, Variableninterpolation oder mehrzeiligen Werte verwenden. Insbesondere `setup-pi.sh` entfernt umschließende Anführungszeichen nicht; quotierte Werte sind deshalb nicht allgemein portabel. Die Datei enthält Konfiguration, keine ausführbaren Shell-Befehle.
+
+Bei rein nativen Installationen gelten die [Node.js-Syntaxregeln](ENTWICKLUNG.md#lokale-umgebungskonfiguration), insbesondere die Quote-Regel für literale `#`.
+
 ### Host-Allowlist, CSRF und Browser-Sicherheit
 
 Host-Allowlist: `localhost`, `127.0.0.1`, `::1`, `CERT_DNS_NAMES`, `CERT_IP_ADDRESSES` (Compose reicht beide Listen durch); ergänzend `ALLOWED_HOSTS=name1,192.168.1.40` in `.env`, keine Wildcards. Unbekannter Host: HTTP 421. Hostprüfung ist keine Client-Autorisierung. Compose lauscht standardmäßig an allen Host-Schnittstellen: Firewall/Router/VPN auf privates Netz beschränken, inkl. IPv6 und optionalem NGINX-Port.

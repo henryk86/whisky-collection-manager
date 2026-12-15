@@ -339,6 +339,7 @@
   "api.errors.invalidCompositionStatus": "Invalid composition status.",
   "api.errors.invalidCopyOption": "Invalid copy option.",
   "api.errors.invalidCredentials": "Incorrect username or password.",
+  "api.errors.setupStateChanged": "The initial setup has changed.",
   "api.errors.invalidCutout": "Invalid background removal.",
   "api.errors.invalidDateField": "Invalid date: {field}",
   "api.errors.invalidDeletionOption": "Invalid deletion option.",

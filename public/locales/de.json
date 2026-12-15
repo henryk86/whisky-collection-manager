@@ -339,6 +339,7 @@
   "api.errors.invalidCompositionStatus": "Ungültiger Zusammensetzungsstatus.",
   "api.errors.invalidCopyOption": "Ungültige Kopieroption.",
   "api.errors.invalidCredentials": "Benutzername oder Passwort ist nicht korrekt.",
+  "api.errors.setupStateChanged": "Die Ersteinrichtung wurde zwischenzeitlich geändert.",
   "api.errors.invalidCutout": "Ungültige Freistellung",
   "api.errors.invalidDateField": "Ungültiges Datum: {field}",
   "api.errors.invalidDeletionOption": "Ungültige Löschoption",
