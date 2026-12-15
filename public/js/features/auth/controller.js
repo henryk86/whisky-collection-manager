@@ -5,7 +5,7 @@ import {actionButton} from '../../ui/buttons.js';
 import {request} from '../../api.js';
 import {t} from '../../i18n/index.js';
 import {toast} from '../../ui/notifications.js';
-import {passwordVisibilityToggle, togglePasswordVisibility} from '../../ui/password-visibility.js';
+import {passwordVisibilityToggle} from '../../ui/password-visibility.js';
 import {loadTemplates} from '../../ui/templates.js';
 
 const renderTemplate = await loadTemplates('auth/controller.html');
@@ -396,9 +396,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
     else if (act === 'auth-open-change') openChange();
     else if (act === 'auth-cancel') await resume();
     else if (act === 'auth-toggle-required') changeSetting(!state.auth.required);
-    else if (act === 'auth-toggle-password') {
-      togglePasswordVisibility(button);
-    } else if (act === 'auth-confirm-required') {
+    else if (act === 'auth-confirm-required') {
       if (typeof pendingRequired !== 'boolean') return;
       const value = pendingRequired; pendingRequired = null;
       const result = await request('/api/auth/config', {method: 'PATCH', body: JSON.stringify({required: value})});

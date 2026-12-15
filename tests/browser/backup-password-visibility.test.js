@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {session, openSettingsFromMenu, openSettingsSection} from './support.js';
+import {resourcePath} from './performance-metrics.js';
 
 test('browser: backup password fields can be revealed independently without submitting or clearing the form', async () => {
   await session(async ({page, open, base}) => {
+    const requests = [];
+    page.on('request', request => requests.push(resourcePath(request.url())));
     let configured = false;
     const submitted = [];
     await page.route(`${base}/api/backups`, route => route.fulfill({
@@ -34,6 +37,7 @@ test('browser: backup password fields can be revealed independently without subm
       assert.ok(box.width >= 44 && box.height >= 44);
       assert.equal(await toggle.getAttribute('type'), 'button');
     }
+    assert.ok(!requests.includes('/js/features/auth/controller.js'));
     await passwordToggle.click();
     assert.equal(await password.getAttribute('type'), 'text');
     assert.equal(await confirm.getAttribute('type'), 'password');
@@ -82,6 +86,7 @@ test('browser: backup password fields can be revealed independently without subm
     }
     assert.equal(submitted.length, 1, 'resizing must not submit or clear the password form');
     assert.equal(await previous.inputValue(), 'Test-Backup-Password-123');
+    assert.ok(!requests.includes('/js/features/auth/controller.js'), 'Password visibility must not load the account controller');
   });
 });
 
