@@ -107,12 +107,15 @@ function hashFile(file) {
  * @param {string} file Approved original asset path.
  * @param {string} directory Private build-cache directory.
  * @param {string} type Response media type.
+ * @param {boolean} compactJson Whether to serialize a first-party locale JSON without formatting whitespace.
  * @return {FileAsset} Frozen file descriptor and validator.
  */
-function snapshotFile(file, directory, type) {
+function snapshotFile(file, directory, type, compactJson) {
   const temporary = path.join(directory, `.tmp-${crypto.randomUUID()}`);
   try {
-    fs.copyFileSync(file, temporary, fs.constants.COPYFILE_EXCL);
+    if (compactJson) {
+      fs.writeFileSync(temporary, JSON.stringify(JSON.parse(fs.readFileSync(file, 'utf8'))), {flag: 'wx', mode: 0o600});
+    } else fs.copyFileSync(file, temporary, fs.constants.COPYFILE_EXCL);
     const digest = hashFile(temporary);
     const target = path.join(directory, `${digest}.asset`);
     const size = fs.statSync(temporary).size;
@@ -171,11 +174,14 @@ export function createBuildAssets(web, shared, sharedFiles, vendorFiles, allowed
     if (!type) return;
     const identity = fileIdentity(file);
     if (!identity) return;
-    const source = `${file}\0${identity}`;
+    const compactJson = name.startsWith('public/locales/') && type.startsWith('application/json');
+    // Include the representation policy in the manifest identity so upgrades
+    // cannot reuse the old, formatted locale snapshots for unchanged sources.
+    const source = `${file}\0${identity}${compactJson ? '\0compact-json-v1' : ''}`;
     let asset = manifestAsset(Object.hasOwn(previous, name) ? previous[name] : undefined, source, directory, type);
     if (asset) reused++;
     else {
-      asset = snapshotFile(file, directory, type);
+      asset = snapshotFile(file, directory, type, compactJson);
       captured++;
     }
     // Never associate bytes with a source edited while the snapshot was copied.

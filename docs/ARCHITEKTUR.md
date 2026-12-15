@@ -202,6 +202,7 @@ Teilprojektionen niemals als vollständige Sammlung publizieren.
 - Vor HTTP-/HTTPS-Listener: inhaltsadressierten Snapshot vorbereiten; Anzahl übernommener/neuer Dateien und Dauer protokollieren.
 - Privates Manifest: Quellpfad, Dateisystemidentität/-revision, Inhalts-Hash, Snapshot-Identität. Unveränderte reguläre Quell-/Snapshot-Dateien ohne erneutes Lesen/Hashen übernehmen; Abweichung/ungültiges Manifest neu erfassen.
 - `.wcm-build-cache`: reproduzierbare private Blobs, Inhaltsvalidierung und atomare Publikation; nur HTML-Einstieg im Speicher. Alte Blobs beim Start entfernen; ein Serverprozess pro Datenroot.
+- Sprachdateien im Build-Snapshot ohne JSON-Formatierungsleerraum serialisieren; Quelltexte bleiben unverändert. Manifestidentität berücksichtigt die Serialisierungsregel, Inhalts-Hashes und ETags beziehen sich auf die ausgelieferten Bytes.
 - HTML revalidieren; `/build/<sha256>/` für JS, CSS, Templates, Übersetzungen und Bibliotheken unveränderlich. Unversionierte URLs kompatibel. Keine privaten Ressourcen im Snapshot.
 - Lazy-Load-Fehler nach Build-Wechsel: `/build/current` prüfen und Aktualisierung anbieten, keine ungefragte Entwurfsverwerfung.
 - Nur `npm run dev`: direkte Dateiauslieferung, `Cache-Control: no-store`, kein Snapshot-Aufbau/-Schreiben; Zugriffsschutz unverändert.
