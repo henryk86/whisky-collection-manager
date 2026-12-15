@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {session} from './support.js';
+import {resourcePath} from './performance-metrics.js';
 
 for (const [role, roleLabel] of [['admin', 'Administrator'], ['user', 'Nutzer']]) {
   test(`browser: drawer account profile for ${role} has frameless full-width menu actions in both themes`, async () => {
@@ -98,11 +99,21 @@ for (const [role, roleLabel] of [['admin', 'Administrator'], ['user', 'Nutzer']]
 
 test('browser: anonymous drawer retains the sign-in action without an account profile', async () => {
   await session(async ({page, open}) => {
+    const requests = [];
+    page.on('request', request => requests.push(resourcePath(request.url())));
     await open();
+    assert.ok(!requests.includes('/js/features/auth/controller.js'));
     await page.locator('#menu-button').click();
     const drawer = page.locator('#site-drawer');
     assert.equal(await drawer.locator('.auth-drawer-profile').count(), 0);
     await drawer.getByRole('button', {name: 'Anmelden', exact: true}).click();
     await page.locator('#auth-login-form').waitFor({state: 'visible'});
+    assert.equal(requests.filter(path => path === '/js/features/auth/controller.js').length, 1);
+    await page.locator('[data-act="auth-cancel"]').click();
+    await page.locator('.collection-heading').waitFor({state: 'visible'});
+    if (!await drawer.isVisible()) await page.locator('#menu-button').click();
+    await drawer.getByRole('button', {name: 'Anmelden', exact: true}).click();
+    await page.locator('#auth-login-form').waitFor({state: 'visible'});
+    assert.equal(requests.filter(path => path === '/js/features/auth/controller.js').length, 1);
   });
 });

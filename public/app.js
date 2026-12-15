@@ -15,7 +15,7 @@ import {createShell} from './js/ui/shell.js';
 import {toast, reportLoadFailure} from './js/ui/notifications.js';
 import {runAction} from './js/ui/action-result.js';
 import {bindEvents} from './js/events.js';
-import {createAuthController} from './js/features/auth/controller.js';
+import {request} from './js/api.js';
 import {loadTemplates} from './js/ui/templates.js';
 import {lazyController} from './js/ui/lazy-controller.js';
 import {installPhotoLoading} from './js/ui/photo-loading.js';
@@ -83,7 +83,7 @@ function shell(content) {
   captureHeader.sync();
 }
 const viewOptions = {state, selectors, shell, navigate, refresh, editGuard, updateHistory: navigation.updateHistory, ...modal};
-const auth = createAuthController({root, state, render, refresh,
+const authController = lazyController(async () => (await import('./js/features/auth/controller.js')).createAuthController({root, state, render, refresh,
   onSetupResume: consumeExtensionImport,
   /** Clears every private resource across the authentication boundary. */
   resetResources: resetSession,
@@ -91,7 +91,61 @@ const auth = createAuthController({root, state, render, refresh,
   suspendView: () => {captureHeader.stop(); quickCapture.current()?.stop(); routes.cancelPending(); resources.suspendView();},
   /** Restores application ownership only after authentication has finished. */
   resumeView: () => {resources.resumeView();},
-  applyTheme: theme.applyTheme, ...modal});
+  applyTheme: theme.applyTheme, ...modal}));
+
+/**
+ * Validates access before loading private resources. The authentication UI is
+ * needed only for a blocked session or an actual account interaction.
+ * @return {Promise<boolean>} Whether application initialization may proceed.
+ */
+async function initializeAuth() {
+  const session = await request('/api/auth/session');
+  state.auth = session;
+  const mode = session.user?.mustChangePassword ? 'change' :
+    session.required && !session.user ? 'login' :
+    typeof session.setupNoticeId === 'string' && session.setupNoticeId ? 'setup' : null;
+  if (mode) {
+    const controller = await authController.load();
+    if (state.auth === session) controller.showInitial(mode);
+    return false;
+  }
+  resources.resumeView();
+  return true;
+}
+
+const auth = {
+  /**
+   * Loads the account UI before executing a delegated account action.
+   * @param {HTMLElement|SVGElement} button Account action control.
+   * @return {Promise<void>} Completion of the requested action.
+   */
+  async handleAction(button) {
+    const session = state.auth;
+    const controller = await authController.load();
+    if (button.isConnected && state.auth === session) await controller.handleAction(button);
+  },
+  /**
+   * Authentication forms are mounted only by an initialized controller.
+   * @param {Event} event Form submission.
+   * @return {boolean} Whether an authentication form handled the event.
+   */
+  handleSubmit: event => authController.current()?.handleSubmit(event) ?? false,
+  /**
+   * Refreshes the user list when the user management section is selected.
+   * @return {Promise<void>} Completion of the list request.
+   */
+  async loadUsers() {if (state.auth?.canManageUsers) await (await authController.load()).loadUsers();},
+  /**
+   * Ensures the mounted account administration panel has current data.
+   * @return {Promise<void>} Completion of any necessary request.
+   */
+  async ensureUsers() {await authController.current()?.ensureUsers();},
+  /**
+   * Renders user administration after its controller has been loaded.
+   * @return {import('./js/ui/render-plan.js').RenderPlan|string} Account panel or empty text.
+   */
+  usersSection: () => authController.current()?.usersSection() ?? '',
+};
 
 const quickCapture = lazyController(async () => (await import('./js/features/quick-capture.js')).createQuickCaptureView({...viewOptions, modal, captureHeader}));
 const home = lazyController(async () => {
@@ -110,7 +164,8 @@ const home = lazyController(async () => {
 const detail = lazyController(async () => (await import('./js/views/detail.js')).createDetailView({...viewOptions, action}));
 const tastings = lazyController(async () => (await import('./js/views/tastings.js')).createTastingsView({...viewOptions, root}));
 const settingsView = lazyController(async () => {
-  const [{createSettingsView}] = await Promise.all([import('./js/views/settings.js'), settings.load(), backup.load()]);
+  const [{createSettingsView}] = await Promise.all([import('./js/views/settings.js'), settings.load(), backup.load(),
+    state.auth?.canManageUsers ? authController.load() : null]);
   const view = createSettingsView(state, auth);
   return () => {
     shell(view());
@@ -354,8 +409,8 @@ window.addEventListener('hashchange', () => {void consumeExtensionImport().catch
 window.addEventListener('wcm:auth-required', () => {
   resetSession();
   root.replaceChildren();
-  auth.init().then(allowed => {if (allowed) return refresh();}).catch(() => {});
+  initializeAuth().then(allowed => {if (allowed) return refresh();}).catch(() => {});
 });
-auth.init().then(allowed => {
+initializeAuth().then(allowed => {
   return allowed ? refresh().then(consumeExtensionImport) : null;
 }).catch(showFailure);

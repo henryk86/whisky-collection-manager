@@ -200,26 +200,13 @@ export function createAuthController({root, state, render, refresh, applyTheme,
   }
 
   /**
-   * Loads the session and opens login or password-change UI when access is blocked.
-   * @return {!Promise<*>} True if collection initialization may proceed.
+   * Opens the blocking authentication screen selected by the session check.
+   * @param {'login'|'change'|'setup'} initialMode Screen required by the current session.
    */
-  async function init() {
-    state.auth = await request('/api/auth/session');
-    if (state.auth.user?.mustChangePassword) {
-      mode = 'change'; show(); return false;
-    }
-    if (state.auth.required && !state.auth.user) {
-      mode = 'login'; show(); return false;
-    }
-    const setupId = state.auth.setupNoticeId;
-    if (typeof setupId === 'string' && setupId) {
-      mode = 'setup';
-      setupFlow = true;
-      show();
-      return false;
-    }
-    resumeView();
-    return true;
+  function showInitial(initialMode) {
+    mode = initialMode;
+    if (mode === 'setup') setupFlow = true;
+    show();
   }
 
   /**
@@ -568,7 +555,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
     return true;
   }
   return {
-    init,
+    showInitial,
     openLogin,
     openChange,
     resume,
