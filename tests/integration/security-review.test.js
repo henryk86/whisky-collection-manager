@@ -107,6 +107,7 @@ test(
       assert.match(csp, /frame-ancestors 'none'/);
       assert.match(csp, /script-src 'self'/);
       assert.ok(!csp.includes("script-src 'self' 'unsafe-inline'"));
+      assert.match(csp, /style-src 'self' 'unsafe-inline'/, 'dynamic geometry and CSS variables remain permitted');
       assert.ok(csp.includes("'wasm-unsafe-eval'"), 'ONNX WebAssembly is permitted');
       assert.ok(!csp.includes("'unsafe-eval'"), 'unrestricted code evaluation remains forbidden');
       const html = await response.text();
