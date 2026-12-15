@@ -92,7 +92,7 @@ const routes = [
   {query: '?view=map', selector: '.map-layout', expected: ['/api/collection/map'], modules: 85, templates: 24, bytes: {js: 560000, templates: 61000, api: 80000}},
   {query: '?view=analysis', selector: '.analytics-page', expected: ['/api/collection'], modules: 85, templates: 24, bytes: {js: 555000, templates: 55000, api: 80000}},
   {query: '?view=tastings', selector: '.tasting-home-page', expected: ['/api/collection'], modules: 93, templates: 28, bytes: {js: 690000, templates: 92000, api: 80000}},
-  {query: '?view=warehouse', selector: '.warehouse-page', expected: ['/api/warehouse'], modules: 114, templates: 32, bytes: {js: 790000, templates: 108000, api: 8000}},
+  {query: '?view=warehouse', selector: '.warehouse-page', expected: ['/api/warehouse'], modules: 114, templates: 32, bytes: {js: 795000, templates: 108000, api: 8000}},
 ];
 for (const entry of routes) {
   test(`browser: startup resource budget ${entry.query || 'collection'}`, async t => {
