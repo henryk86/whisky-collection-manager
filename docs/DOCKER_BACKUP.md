@@ -153,7 +153,7 @@ Danach den Remote-Namen im Backup-Profil auswählen/eintragen, einen Unterordner
 
 ### Zeitplan und Aufbewahrung
 
-Pro Ziel sind stündliche, tägliche oder wöchentliche Backups möglich. Aufbewahrung nach Tages-, Wochen- und Monatsständen wird pro Ziel verwaltet; der letzte erfolgreich geschriebene Stand bleibt erhalten. Die Anwendung prüft neue ZIPs einschließlich **AES-HMAC-Authentifizierung** vor dem Veröffentlichen. Der Backup-Dienst arbeitet unabhängig vom Browser und benötigt keine offenen Tabs.
+Pro Ziel sind stündliche, tägliche oder wöchentliche Backups möglich. Aufbewahrung nach Tages-, Wochen- und Monatsständen wird pro Ziel verwaltet; der letzte erfolgreich geschriebene Stand bleibt erhalten. Die Anwendung prüft neue ZIPs einschließlich **AES-HMAC-Authentifizierung** vor dem Veröffentlichen. Ein erfolgreich veröffentlichtes Backup bleibt auch bei fehlgeschlagener Retention erfolgreich; der Auftragsverlauf meldet die Warnung. Der Archivbestand wird danach erneut ermittelt, bei Fehlern nicht als aktuell bestätigt ausgegeben. Der Backup-Dienst arbeitet unabhängig vom Browser und benötigt keine offenen Tabs.
 
 **Hinweis:** Sämtliche **neu erzeugten Backup-ZIPs** sind mit AES-256 passwortgeschützt. Das Passwort selbst ist für die Entschlüsselung zwingend notwendig; es wird nicht auf USB oder in der Cloud hinterlegt. Nur Dateinamen innerhalb des ZIPs bleiben sichtbar. Backup-Administrator-Schlüssel und Rclone-Zugangsdaten ebenfalls geheim halten.
 

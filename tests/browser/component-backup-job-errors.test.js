@@ -34,3 +34,12 @@ test(
     );
   }
 );
+
+test('successful backup with retention warning is visible without raw warning text', async () => {
+  const html = renderBackupSection({backupUnlocked: true, backupDashboard: {
+    profiles: [], targets: [], worker: {online: true}, snapshots: {},
+    jobs: [{id: 'job', type: 'run', state: 'success', warnings: ['backup.warnings.retentionIncomplete', '<script>bad</script>']}],
+  }});
+  assert.match(await domText(html), /nicht vollständig bereinigt/);
+  assert.doesNotMatch(await domText(html), /<script>/);
+});

@@ -8,7 +8,7 @@ import {t, currentLanguage} from '../i18n/index.js';
  */
 import {addActionLabel, successIcon, warningIcon, moreIcon, archiveIcon, backupIcon, closeIcon, deleteIcon, downloadIcon, editIcon, keyIcon, lockIcon, newBottlingIcon, resetIcon, unlockIcon, uploadIcon, verifyIcon}
   from '../ui/action-icons.js';
-import {jobErrorText} from '../i18n/job-errors.js';
+import {jobErrorText, jobWarningText} from '../i18n/job-errors.js';
 import {loadTemplates} from '../ui/templates.js';
 import {passwordVisibilityToggle} from '../ui/password-visibility.js';
 import {createProfileViewModel, providerName}
@@ -157,7 +157,8 @@ export function renderBackupSection(state) {
                     actionButton({icon: downloadIcon, action: 'backup-download', label: t('backups.actions.download'), data: {'id': p.id, 'file': s.filename}}) : '',
                   backupPrepareButton: actionButton({icon: uploadIcon, action: 'backup-prepare', label: t('backups.actions.applyBackup'), data: {'id': p.id, 'file': s.id}}),
                 }))),
-            }) : renderTemplate('muted2'),
+            }) : !Object.hasOwn(dash.snapshots || {}, p.id) && last?.warnings?.includes('backup.warnings.inventoryUnavailable') ?
+              renderTemplate('muted4', {message: t('backup.warnings.inventoryUnavailable')}) : renderTemplate('muted2'),
           backupSnapshotsButton: actionButton({icon: archiveIcon, action: 'backup-snapshots', label: t('backups.archives.show'), data: {'id': p.id}}),
           backupTestButton: actionButton({icon: successIcon, action: 'backup-test', label: t('backups.targets.test'), data: {'id': p.id}}),
           backupCheckButton: actionButton({icon: verifyIcon, action: 'backup-check', label: t('backups.actions.verifyIntegrity'), data: {'id': p.id}}),
@@ -167,8 +168,8 @@ export function renderBackupSection(state) {
       })) : renderTemplate('muted3'),
     jobList: jobRows.length ? composeMarkup(jobRows.map(({job: j, profileName}) =>
       renderTemplate('backupJob', {
-        state: j.state,
-        statusIcon: j.state === 'success' ? successIcon : j.state === 'failed' ? warningIcon : moreIcon,
+        state: j.state === 'success' && jobWarningText(j) ? 'warning' : j.state,
+        statusIcon: j.state === 'success' && !jobWarningText(j) ? successIcon : ['success', 'failed'].includes(j.state) ? warningIcon : moreIcon,
         content: ({
           run: t('backups.jobs.run'),
           test: t('backups.jobs.test'),
@@ -180,7 +181,7 @@ export function renderBackupSection(state) {
         name: profileName || t("backups.profiles.remoteProfileLabel"),
         labelTime: labelTime(j.startedAt),
         backupJobError: j.state === 'failed' ? renderTemplate('backupJobError', {jobErrorText: jobErrorText(j), }) : '',
-        muted: j.message ? renderTemplate('muted4', {message: j.message, }) : '',
+        muted: j.message || jobWarningText(j) ? renderTemplate('muted4', {message: [j.message, jobWarningText(j)].filter(Boolean).join(' '), }) : '',
       }))) :
       renderTemplate('muted5'),
     backupLockButton: actionButton({icon: lockIcon, action: 'backup-lock', label: t('backups.security.lock')}),

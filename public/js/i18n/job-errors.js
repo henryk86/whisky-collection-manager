@@ -25,3 +25,13 @@ export function jobErrorText(job) {
   const code = typeof job === 'string' ? apiErrorCode(job) : null;
   return code ? t(code) : t('backups.jobs.failed');
 }
+
+/**
+ * Localizes only known backup warning codes, never raw worker diagnostics.
+ * @param {*} job Backup job status.
+ * @return {string} Localized warnings or empty text.
+ */
+export function jobWarningText(job) {
+  const allowed = ['retentionIncomplete', 'inventoryUnavailable', 'cleanupIncomplete'].map(key => `backup.warnings.${key}`);
+  return Array.isArray(job?.warnings) ? job.warnings.filter(code => allowed.includes(code)).map(code => t(code)).join(' ') : '';
+}

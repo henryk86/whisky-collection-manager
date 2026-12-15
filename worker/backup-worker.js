@@ -14,7 +14,7 @@ import {writeDurableFile, syncDirectory, ensureDurableDirectory, syncFile} from 
 import {backupJobError, serializeBackupJobError}
   from '../shared/backup-job-errors.js';
 import {BACKUP_PASSWORD_FAILURE} from '../shared/backup-password.js';
-import {commandFailureDiagnostic, logBackupJobFailure}
+import {commandFailureDiagnostic, logBackupJobFailure, unexpectedBackupDiagnostic}
   from './backup-diagnostics.js';
 
 import {readBackupControlJson, writeBackupControlJson} from '../shared/backup-control.js';
@@ -330,61 +330,130 @@ export function selectZipRetention(items, retention) {
 }
 
 /**
- * Applies the configured ZIP retention policy and deletes expired local or remote archives.
- *
- * @param {*} profile Backup profile specifying the storage provider and retention limits.
- * @param {*} repo Repository used for the check.
- * @param {*} items Entries to process.
- * @return {!Promise<*>} Completion of retention pruning.
+ * Captures a local target identity and rejects a missing or replaced mount.
+ * @param {Object} profile Backup profile.
+ * @param {string} repo Local backup directory.
+ * @return {string} Canonical path and filesystem identity.
  */
-async function zipPrune(profile, repo, items) {
-  const keep = selectZipRetention(items, profile.retention);
-  for (const item of items) {
-    if (keep.has(item.id)) continue;
-    if (profile.provider === 'local') fs.unlinkSync(path.join(repo, item.filename));
-    else await runCommand('rclone', ['deletefile', `${repo}/${item.filename}`], {timeout: 120000});
-  }
-  return items.filter(item => keep.has(item.id));
+function localTargetIdentity(profile, repo) {
+  if (repositoryFor(profile) !== repo) throw backupJobError('backup.errors.invalidLocalTarget');
+  const stat = fs.statSync(repo, {bigint: true});
+  return `${fs.realpathSync(repo)}:${stat.dev}:${stat.ino}`;
 }
 
 /**
- * Creates and verifies an encrypted ZIP backup from a consistent source snapshot, then applies retention.
- *
+ * Records a safe warning without exposing command output or paths in status.
+ * @param {string[]} warnings Public warning codes.
+ * @param {string} code Stable warning identifier.
+ * @param {unknown} error Technical failure.
+ */
+function recordWarning(warnings, code, error) {
+  if (!warnings.includes(code)) warnings.push(code);
+  console.warn(`[Backup-Worker] ${code}: ${unexpectedBackupDiagnostic(error)}`);
+}
+
+/**
+ * Prunes only after confirming the new archive exists. Individual local
+ * permission failures are recoverable; target or remote failures stop pruning.
+ * @param {Object} profile Backup profile.
+ * @param {string} repo Repository path.
+ * @param {string} filename Newly published archive, always retained.
+ * @param {function(): void} assertTarget Revalidates local target identity.
+ * @param {string[]} warnings Public warning codes.
+ * @return {Promise<void>} Completion of retention attempts.
+ */
+async function zipPrune(profile, repo, filename, assertTarget, warnings) {
+  assertTarget();
+  const items = await zipFilesFor(profile, repo);
+  if (!items.some(item => item.filename === filename)) throw backupJobError('backup.errors.missingFile');
+  const keep = selectZipRetention(items, profile.retention);
+  keep.add(filename);
+  for (const item of items) {
+    if (keep.has(item.id)) continue;
+    assertTarget();
+    if (profile.provider !== 'local') {
+      await runCommand('rclone', ['deletefile', `${repo}/${item.filename}`], {timeout: 120000});
+      continue;
+    }
+    try {fs.unlinkSync(path.join(repo, item.filename));}
+    catch (error) {
+      assertTarget();
+      if (error.code === 'ENOENT') continue;
+      if (!['EACCES', 'EPERM', 'EBUSY', 'EROFS'].includes(error.code)) throw error;
+      recordWarning(warnings, 'backup.warnings.retentionIncomplete', error);
+    }
+  }
+}
+
+/**
+ * Creates and verifies an encrypted ZIP, publishes it, then independently
+ * attempts retention and staging cleanup. A published archive stays successful.
  * @param {*} job Queued backup job and its snapshot identifier.
  * @param {*} profile Backup profile specifying destination provider and retention.
- * @param {*} repo Repository used for the check.
- * @param {*} status Status value determining the next action.
- * @return {!Promise<*>} Backup-job result containing the archive information.
+ * @param {string} repo Repository used for the check.
+ * @param {*} status Worker status record.
+ * @return {Promise<Object>} Backup result with optional warnings.
  */
 async function runZipBackup(job, profile, repo, status) {
   const folder = await ensureSourceSnapshot(job);
   const local = profile.provider === 'local';
   const filename = archiveName(job);
-  if (local && fs.existsSync(path.join(repo, 'config'))) throw backupJobError('backup.errors.legacyTargetForZip');
   const tempFolder = local ? repo : path.join(CONTROL, 'zip-temp', job.id);
-  ensureDurableDirectory(tempFolder);
   const temporary = path.join(tempFolder, `.${filename}.part`);
   const finished = path.join(tempFolder, filename);
+  const warnings = [];
+  let published = false;
+  let identity = '';
+  /** Rechecks the destination before accessing its contents. */
+  const assertTarget = () => {
+    if (local && (!identity || localTargetIdentity(profile, repo) !== identity)) {
+      throw backupJobError('backup.errors.invalidLocalTarget');
+    }
+  };
   try {
+    if (local) {
+      repositoryFor(profile);
+      if (fs.existsSync(path.join(repo, 'config'))) throw backupJobError('backup.errors.legacyTargetForZip');
+    }
+    ensureDurableDirectory(tempFolder);
+    if (local) identity = localTargetIdentity(profile, repo);
     const password = backupPassword();
     writeReadableZip(folder, temporary, password);
-    // Authenticate every AES-256 entry before publishing to the target.
     verifyZipArchive(temporary, password);
+    assertTarget();
     fs.renameSync(temporary, finished);
     syncDirectory(tempFolder);
     if (!local) {
       await runCommand('rclone', ['copyto', finished, `${repo}/${filename}`], {timeout: 3600000});
     }
-    status.snapshots[profile.id] = await zipPrune(profile, repo, await zipFilesFor(profile, repo));
-    return {
-      message: 'AES-256-geschütztes ZIP-Backup erstellt (Sammlung, Bilder und Dokumente)',
-      snapshotCount: status.snapshots[profile.id].length, filename,
-    };
+    published = true;
+    try {await zipPrune(profile, repo, filename, assertTarget, warnings);}
+    catch (error) {recordWarning(warnings, 'backup.warnings.retentionIncomplete', error);}
+    try {
+      assertTarget();
+      const remaining = await zipFilesFor(profile, repo);
+      if (!remaining.some(item => item.filename === filename)) throw backupJobError('backup.errors.missingFile');
+      status.snapshots[profile.id] = remaining;
+    } catch (error) {
+      delete status.snapshots[profile.id];
+      recordWarning(warnings, 'backup.warnings.inventoryUnavailable', error);
+    }
   } finally {
-    fs.rmSync(folder, {recursive: true, force: true});
-    fs.rmSync(temporary, {force: true});
-    if (!local) fs.rmSync(tempFolder, {recursive: true, force: true});
+    for (const resource of [folder, local ? temporary : tempFolder]) {
+      try {
+        if (local && resource === temporary) assertTarget();
+        fs.rmSync(resource, {recursive: resource !== temporary, force: true});
+      } catch (error) {
+        // Never mask the original publication error with cleanup failure.
+        recordWarning(warnings, 'backup.warnings.cleanupIncomplete', error);
+      }
+    }
   }
+  return {
+    message: 'AES-256-geschütztes ZIP-Backup erstellt (Sammlung, Bilder und Dokumente)',
+    snapshotCount: status.snapshots[profile.id]?.length ?? null, filename,
+    ...(published && warnings.length ? {warnings} : {}),
+  };
 }
 
 /**
