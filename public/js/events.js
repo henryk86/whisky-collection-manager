@@ -933,9 +933,7 @@ export function bindEvents(
       warehouseView.selectRoom(target.value, state.selected === 'shelves' ? 'shelves' : 'rooms'); return;
     }
     if (target.id === 'warehouse-plan-corner') {
-      if (['nw', 'ne', 'se', 'sw'].includes(target.value)) {
-        state.warehousePlanCorner = target.value; render();
-      }
+      if (warehouseView.selectCameraCorner(target.value)) render();
       return;
     }
     if (target.id === 'warehouse-plan-layer') {

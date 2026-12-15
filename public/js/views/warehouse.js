@@ -99,7 +99,7 @@ export function createWarehouseView({state, shell, navigate, modal, refresh, edi
 
   const {openFurnitureManager, openFurnitureBulkManager, openShelfDetails, openOccupiedShelfDetails, openBottlePreview} = createWarehouseInspectionController({w, state, currentRoom, modal, attachBottlePhotos});
   const scene = createWarehouseSceneController({state, currentRoom, selectFurniture, openOccupiedShelfDetails});
-  const {selectedFurniture, toggleFurnitureSelection, toggleFurnitureBulkSelection, selectAllFurniture, clearFurnitureSelection, toggleFurnitureVisibility, showAllFurniture, toggleGroupVisibility, toggleGroupFocus, endGroupFocus, prepareGroupFocus} = createWarehouseFurnitureSelection({
+  const {selectedFurniture, toggleFurnitureSelection, toggleFurnitureBulkSelection, selectAllFurniture, clearFurnitureSelection, toggleFurnitureVisibility, showAllFurniture, toggleGroupVisibility, toggleGroupFocus, endGroupFocus, prepareGroupFocus, selectCameraCorner} = createWarehouseFurnitureSelection({
     state, currentRoom, mountContent, setSceneVisibility: scene.setSceneVisibility,
     setSceneVisibilities: scene.setSceneVisibilities, focusGroup: scene.focusGroup, clearGroupFocus: scene.clearGroupFocus,
   });
@@ -313,6 +313,7 @@ export function createWarehouseView({state, shell, navigate, modal, refresh, edi
      */
     openRoomTransfer: () => roomTransfer.openTransfer(undefined),
     update3DZoom: scene.update3DZoom,
+    selectCameraCorner,
     toggleFurnitureVisibility,
     showAllFurniture,
     toggleGroupVisibility,

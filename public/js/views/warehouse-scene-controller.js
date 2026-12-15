@@ -23,6 +23,7 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
   let pendingGroupRestore = null;
   let groupRoomId = null;
   let previousGroupZoom = null;
+  let previousGroupCorner = null;
   const fullscreen = typeof document !== 'undefined' && document.documentElement ? createWarehouseFullscreen(document) : null;
 
   /** Disposes the previous scene and invalidates pending asynchronous mounts. */
@@ -55,15 +56,17 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
    * Fits the camera to the current group, keeping the original pose across group switches.
    * @param {!Array<string>} ids Group members.
    * @param {number=} priorZoom Zoom selected before focus, including pending mounts.
+   * @param {string=} priorCorner Corner selected before focus, including pending mounts.
    */
-  function focusGroup(ids, priorZoom) {
+  function focusGroup(ids, priorZoom, priorCorner) {
     if (previousGroupZoom === null && priorZoom !== undefined) previousGroupZoom = priorZoom;
+    if (previousGroupCorner === null && priorCorner !== undefined) previousGroupCorner = priorCorner;
     if (!previousGroupCamera) {
       previousGroupCamera = pendingGroupRestore?.roomId === currentRoom()?.id ? pendingGroupRestore.pose : threeHandle?.captureCameraPose?.() || null;
       pendingGroupRestore = null;
       groupRoomId = currentRoom()?.id;
     }
-    threeHandle?.frameGroup?.(ids, state.warehousePlanZoom || 100);
+    threeHandle?.frameGroup?.(ids, state.warehousePlanZoom || 100, state.warehousePlanCorner || 'nw', !state.warehouseGroupManualCorner);
   }
 
   /** Restores the camera saved before entering group focus. */
@@ -74,7 +77,7 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
         poseKey = `${groupRoomId}:${previousGroupCamera.corner}`;
       } else pendingGroupRestore = {roomId: groupRoomId, pose: previousGroupCamera};
     }
-    previousGroupCamera = null; groupRoomId = null; previousGroupZoom = null;
+    previousGroupCamera = null; groupRoomId = null; previousGroupZoom = null; previousGroupCorner = null;
   }
 
   /**
@@ -95,7 +98,10 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
       mountedViewport = threeViewport;
       fullscreen?.bind(/** @type {HTMLElement} */(threeViewport), room.id);
       const corner = WAREHOUSE_CAMERAS.some(([id]) => id === state.warehousePlanCorner) ? state.warehousePlanCorner : 'nw';
-      const nextKey = `${room.id}:${corner}`;
+      // If focus was entered before the scene finished mounting, capture the
+      // pre-focus corner first. The group's requested corner is applied below.
+      const initialCorner = state.warehouseFocusedGroupId && !previousGroupCamera ? previousGroupCorner || corner : corner;
+      const nextKey = `${room.id}:${initialCorner}`;
       if (poseKey !== nextKey) freePose = null;
       poseKey = nextKey;
       const restoredPose = freePose;
@@ -106,7 +112,7 @@ export function createWarehouseSceneController({state, currentRoom, selectFurnit
         {
           room,
           warehouse: data,
-          corner,
+          corner: initialCorner,
           zoom: state.warehousePlanZoom || 100,
           hiddenIds: [...initialHidden],
           focusedId: state.warehouseFurnitureId,

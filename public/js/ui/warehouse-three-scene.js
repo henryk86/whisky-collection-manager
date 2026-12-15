@@ -743,18 +743,21 @@ export async function mountWarehouseThree(
         free, freePose: free ? navigation.pose() : freePose};
     },
     /**
-     * Fits the existing orbit camera to the group's geometry, facing its furniture fronts.
+     * Fits the existing orbit camera to the group's geometry using the automatic front or selected corner.
      * @param {!Array<string>} ids Group member identifiers.
      * @param {number=} groupZoom Selected zoom percentage.
+     * @param {string=} groupCorner Selected corner for manual framing or automatic tie-breaking.
+     * @param {boolean=} faceFront Whether automatic frontal framing is enabled.
      * @return {boolean} Whether the group could be framed.
      */
-    frameGroup(ids, groupZoom = 100) {
+    frameGroup(ids, groupZoom = 100, groupCorner = corner, faceFront = true) {
       if (disposed) return false;
       const bounds = warehouseGroupBounds(model.objects, ids);
       if (!bounds) return false;
       groupBounds = bounds;
+      corner = groupCorner;
       const selected = new Set(ids);
-      groupFrontDirection = groupCameraDirection(room.furniture.filter(item => selected.has(item.id)), corner);
+      groupFrontDirection = faceFront ? groupCameraDirection(room.furniture.filter(item => selected.has(item.id)), corner) : null;
       setFree(false); freePose = null; cameraZoom = groupZoom;
       resize(true);
       return true;

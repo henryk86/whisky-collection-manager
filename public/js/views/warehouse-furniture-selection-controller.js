@@ -1,5 +1,6 @@
 import {t} from '../i18n/index.js';
 import {eyeIcon, eyeOffIcon} from '../ui/action-icons.js';
+import {WAREHOUSE_CAMERAS} from '../domain/warehouse-3d-model.js';
 
 /**
  * Owns furniture selection, visibility and their mounted controls.
@@ -117,6 +118,7 @@ export function createWarehouseFurnitureSelection({state, currentRoom, mountCont
     const snapshot = focusSnapshot;
     const groupId = state.warehouseFocusedGroupId;
     focusSnapshot = null; state.warehouseFocusedGroupId = null;
+    state.warehouseGroupManualCorner = false;
     state.warehousePlanZoom = snapshot.zoom;
     state.warehousePlanCorner = snapshot.corner;
     if (restoreScene && room?.id === snapshot.roomId) applyHidden(room, new Set(snapshot.hiddenIds));
@@ -128,6 +130,18 @@ export function createWarehouseFurnitureSelection({state, currentRoom, mountCont
         if (button.dataset.id === groupId) {button.focus(); break;}
       }
     }
+  }
+
+  /**
+   * Records an explicit camera choice, overriding automatic frontal framing until the next group focus.
+   * @param {string} corner Requested room corner.
+   * @return {boolean} Whether the camera choice is valid.
+   */
+  function selectCameraCorner(corner) {
+    if (!WAREHOUSE_CAMERAS.some(([id]) => id === corner)) return false;
+    state.warehousePlanCorner = corner;
+    state.warehouseGroupManualCorner = Boolean(state.warehouseFocusedGroupId);
+    return true;
   }
 
   /** Synchronizes the existing camera toolbar with the restored view preferences. */
@@ -173,12 +187,13 @@ export function createWarehouseFurnitureSelection({state, currentRoom, mountCont
       zoom: state.warehousePlanZoom || 100, corner: state.warehousePlanCorner || 'nw', members: []};
     focusSnapshot.members = members.map(item => item.id);
     state.warehouseFocusedGroupId = id;
+    state.warehouseGroupManualCorner = false;
     state.warehousePlanZoom = 100;
     if (typeof document !== 'undefined') syncCameraControls();
     const hidden = new Set(state.warehouseHiddenFurnitureIds || []);
     for (const item of room.furniture) if (item.groupId === id) hidden.delete(item.id); else hidden.add(item.id);
     applyHidden(room, hidden);
-    focusGroup?.(members.map(item => item.id), focusSnapshot.zoom);
+    focusGroup?.(members.map(item => item.id), focusSnapshot.zoom, focusSnapshot.corner);
   }
 
   /**
@@ -312,5 +327,5 @@ export function createWarehouseFurnitureSelection({state, currentRoom, mountCont
     syncBulkControls();
   }
 
-  return {selectedFurniture, toggleFurnitureSelection, toggleFurnitureBulkSelection, selectAllFurniture, clearFurnitureSelection, toggleFurnitureVisibility, showAllFurniture, toggleGroupVisibility, toggleGroupFocus, endGroupFocus, prepareGroupFocus};
+  return {selectedFurniture, toggleFurnitureSelection, toggleFurnitureBulkSelection, selectAllFurniture, clearFurnitureSelection, toggleFurnitureVisibility, showAllFurniture, toggleGroupVisibility, toggleGroupFocus, endGroupFocus, prepareGroupFocus, selectCameraCorner};
 }

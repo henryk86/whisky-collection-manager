@@ -35,6 +35,24 @@ test('browser: group creation and assignment in furniture manager; isolate and r
     await form.locator('[type="submit"]').click();
     await manager.locator('.warehouse-group .warehouse-bulk-pick').nth(1).waitFor();
     await page.locator('#modal-root .dialog-head [data-act="close-modal"]').click();
+    // Inspect the actual camera used by Three.js, not just the pressed state of
+    // the toolbar. DOM-only runs cannot mount WebGL and still test the controls.
+    if (!domOnly) await page.evaluate(async () => {
+      const THREE = await import('three');
+      const original = THREE.OrthographicCamera.prototype.updateMatrixWorld;
+      THREE.OrthographicCamera.prototype.updateMatrixWorld = function(...args) {
+        original.apply(this, args);
+        window.__warehouseGroupCameraDirection = new THREE.Vector3(0, 0, 1).applyQuaternion(this.quaternion).toArray();
+      };
+    });
+    const assertDirection = async direction => {
+      if (domOnly) return;
+      const length = Math.hypot(...direction);
+      await page.waitForFunction(expected => {
+        const actual = window.__warehouseGroupCameraDirection;
+        return actual?.every((value, i) => Math.abs(value - expected[i]) < 0.001);
+      }, direction.map(value => value / length));
+    };
     await page.locator('.warehouse-tabs [data-section="rooms"]').click();
     const groupSection = page.locator('.warehouse-group');
     const eye = groupSection.locator('[data-act="warehouse-group-visibility"]');
@@ -56,17 +74,39 @@ test('browser: group creation and assignment in furniture manager; isolate and r
     await page.locator('#warehouse-plan-zoom').selectOption('150');
     const canvas = page.locator('.warehouse-three-canvas');
     if (!domOnly) await canvas.waitFor({state: 'visible'});
+    await assertDirection([-1, .85, -1]);
     await focus.click();
     assert.equal(await focus.getAttribute('aria-pressed'), 'true');
     assert.equal(await banner.isVisible(), true);
     assert.equal(await hidden.count(), 1);
     if (await canvas.count()) assert.equal(await canvas.getAttribute('data-hidden-furniture'), racks[2].id);
+    await assertDirection([0, 0, 1]);
+    for (const [corner, x, z] of [['nw', -1, -1], ['ne', 1, -1], ['se', 1, 1], ['sw', -1, 1]]) {
+      const button = page.locator(`[data-act="warehouse-camera"][data-corner="${corner}"]`);
+      await button.click();
+      assert.equal(await button.getAttribute('aria-pressed'), 'true');
+      assert.equal(await focus.getAttribute('aria-pressed'), 'true');
+      assert.equal(await banner.isVisible(), true);
+      assert.equal(await hidden.count(), 1);
+      await assertDirection([x, .85, z]);
+      if (!domOnly) assert.equal(await canvas.getAttribute('data-hidden-furniture'), racks[2].id);
+    }
+    await page.setViewportSize({width: 390, height: 844});
+    await page.locator('#warehouse-plan-corner').selectOption('ne');
+    assert.equal(await page.locator('#warehouse-plan-corner').inputValue(), 'ne');
+    assert.equal(await banner.isVisible(), true);
+    assert.equal(await hidden.count(), 1);
+    await assertDirection([1, .85, -1]);
+    await page.setViewportSize({width: 1366, height: 900});
     await banner.locator('[data-act="warehouse-group-focus-end"]').click();
     assert.equal(await banner.isVisible(), false);
     assert.equal(await page.locator('#warehouse-plan-zoom').inputValue(), '150');
     assert.equal(await hidden.first().getAttribute('data-reconcile-key'), previouslyHidden);
     if (await canvas.count()) assert.equal(await canvas.getAttribute('data-hidden-furniture'), racks[0].id);
+    assert.equal(await page.locator('[data-act="warehouse-camera"][data-corner="nw"]').getAttribute('aria-pressed'), 'true');
+    await assertDirection([-1, .85, -1]);
     await focus.click();
+    await assertDirection([0, 0, 1]);
     await page.locator('[data-act="warehouse-plan-mode"][data-mode="2d"]').click();
     await page.locator('.warehouse-floor').waitFor();
     await page.locator('[data-act="warehouse-plan-mode"][data-mode="3d"]').click();

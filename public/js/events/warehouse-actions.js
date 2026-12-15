@@ -29,9 +29,7 @@ export function createWarehouseActions({warehouseView, state, navigate, render})
      * @param {*} button Button control involved in the interaction.
      */
     'warehouse-camera': button => {
-      if (['nw', 'ne', 'se', 'sw'].includes(button.dataset.corner)) {
-        state.warehousePlanCorner = button.dataset.corner; render();
-      }
+      if (warehouseView.selectCameraCorner(button.dataset.corner)) render();
     },
 
     /**

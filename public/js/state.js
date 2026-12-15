@@ -32,6 +32,7 @@ export function createState(route) {
     warehouseSelectedFurnitureIds: [],
     warehouseHiddenFurnitureIds: [],
     warehouseFocusedGroupId: null,
+    warehouseGroupManualCorner: false,
     warehouseUnassigned: false,
     warehousePlanMode: '3d',
     warehousePlanCorner: 'nw',

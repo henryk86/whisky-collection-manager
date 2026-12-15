@@ -9,7 +9,7 @@ test('group visibility is batched, focus switches keep the original snapshot, an
   const state = {warehouseHiddenFurnitureIds: ['a', 'external'], warehousePlanZoom: 150, warehousePlanCorner: 'se'};
   const updates = [], frames = [];
   let restored = 0;
-  const view = createWarehouseFurnitureSelection({state, currentRoom: () => room, setSceneVisibilities: changes => updates.push(changes), focusGroup: (ids, zoom) => frames.push([ids, zoom]), clearGroupFocus: () => {restored++;}});
+  const view = createWarehouseFurnitureSelection({state, currentRoom: () => room, setSceneVisibilities: changes => updates.push(changes), focusGroup: (ids, zoom, corner) => frames.push([ids, zoom, corner]), clearGroupFocus: () => {restored++;}});
   view.toggleGroupVisibility('g1');
   assert.deepEqual(updates, [[['b', false]]]);
   view.toggleGroupVisibility('g1');
@@ -21,18 +21,37 @@ test('group visibility is batched, focus switches keep the original snapshot, an
   assert.equal(state.warehousePlanZoom, 100);
   assert.deepEqual(new Set(state.warehouseHiddenFurnitureIds), new Set(['c', 'd', 'external']));
   assert.deepEqual(updates.at(-1), [['a', true], ['c', false], ['d', false]]);
+  assert.equal(state.warehouseGroupManualCorner, false);
+  for (const corner of ['se', 'sw', 'nw', 'ne']) {
+    assert.equal(view.selectCameraCorner(corner), true, 'including the already selected corner');
+    assert.equal(state.warehouseGroupManualCorner, true);
+    assert.equal(state.warehousePlanCorner, corner);
+    assert.equal(state.warehouseFocusedGroupId, 'g1');
+    assert.deepEqual(new Set(state.warehouseHiddenFurnitureIds), new Set(['c', 'd', 'external']));
+    view.prepareGroupFocus(room, true);
+    assert.equal(state.warehouseGroupManualCorner, true, 'retained across rendering');
+  }
+  assert.equal(view.selectCameraCorner('invalid'), false);
+  assert.equal(state.warehousePlanCorner, 'ne');
   view.toggleGroupFocus('g2');
+  assert.equal(state.warehouseGroupManualCorner, false, 'new group uses its automatic front');
   assert.equal(restored, 0);
-  assert.deepEqual(frames, [[['a', 'b'], 150], [['c'], 150]]);
+  assert.deepEqual(frames, [[['a', 'b'], 150, 'se'], [['c'], 150, 'se']]);
   assert.deepEqual(new Set(state.warehouseHiddenFurnitureIds), new Set(['a', 'b', 'd', 'external']));
-  state.warehousePlanZoom = 200; state.warehousePlanCorner = 'nw';
+  state.warehousePlanZoom = 200; view.selectCameraCorner('nw');
   view.endGroupFocus();
   assert.equal(restored, 1);
   assert.equal(state.warehouseFocusedGroupId, null);
+  assert.equal(state.warehouseGroupManualCorner, false);
   assert.equal(state.warehousePlanZoom, 150); assert.equal(state.warehousePlanCorner, 'se');
   assert.deepEqual(new Set(state.warehouseHiddenFurnitureIds), new Set(['a', 'external']));
   view.toggleGroupFocus('empty'); assert.equal(state.warehouseFocusedGroupId, null);
-  view.toggleGroupFocus('g1'); view.prepareGroupFocus(room, false);
+  assert.equal(view.selectCameraCorner('se'), true);
+  assert.equal(state.warehouseGroupManualCorner, false, 'normal overview has no override');
+  view.toggleGroupFocus('g1');
+  assert.equal(state.warehouseGroupManualCorner, false);
+  view.selectCameraCorner('sw'); view.prepareGroupFocus(room, false);
+  assert.equal(state.warehouseGroupManualCorner, false);
   assert.equal(restored, 2);
   assert.deepEqual(new Set(state.warehouseHiddenFurnitureIds), new Set(['a', 'external']));
 });
@@ -90,6 +109,26 @@ test('group projection uses the front direction at centre height and fits the en
       const overview = frameWarehouseCamera(THREE, camera, 6, 5, 2.5, 'ne', aspect);
       assert.ok(camera.position.y > overview.y, 'ordinary room overview remains elevated');
       assert.ok(camera.position.x > overview.x && camera.position.z < overview.z);
+    }
+  }
+});
+
+
+test('manual corner projection frames the same group instead of the automatic front or entire room', async () => {
+  const THREE = await import('three');
+  const bounds = {min: [0.2, 0.1, 1], max: [5.7, 2.4, 2.5]};
+  for (const [corner, sx, sz] of [['nw', -1, -1], ['ne', 1, -1], ['se', 1, 1], ['sw', -1, 1]]) {
+    const camera = new THREE.OrthographicCamera();
+    for (const aspect of [0.6, 1.8]) {
+      const target = frameWarehouseCamera(THREE, camera, 8, 7, 3, corner, aspect, 100, bounds);
+      assert.deepEqual(target.toArray(), bounds.min.map((value, axis) => (value + bounds.max[axis]) / 2));
+      assert.equal(Math.sign(camera.position.x - target.x), sx);
+      assert.equal(Math.sign(camera.position.z - target.z), sz);
+      assert.ok(camera.position.y > target.y);
+      for (const x of [bounds.min[0], bounds.max[0]]) for (const y of [bounds.min[1], bounds.max[1]]) for (const z of [bounds.min[2], bounds.max[2]]) {
+        const projected = new THREE.Vector3(x, y, z).project(camera);
+        assert.ok([projected.x, projected.y, projected.z].every(value => Math.abs(value) <= 1), 'group fits the corner view');
+      }
     }
   }
 });
