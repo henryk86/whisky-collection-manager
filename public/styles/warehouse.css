@@ -3182,3 +3182,106 @@ html.warehouse-fullscreen-active {
     min-width: 0;
   }
 }
+
+/* Room-local groups: native disclosure plus independent shared action
+   buttons. */
+.warehouse-group {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+}
+
+.warehouse-group-summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 8px 84px 8px 8px;
+  overflow-wrap: anywhere;
+}
+
+.warehouse-group-summary small {
+  display: block;
+  color: var(--muted);
+  margin-left: 14px;
+}
+
+.warehouse-group-actions {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: flex;
+  gap: 4px;
+}
+
+.warehouse-group-actions .btn[aria-pressed="true"]:last-child {
+  border-color: var(--gold);
+  background: color-mix(in srgb,var(--gold) 15%,var(--paper));
+}
+
+.warehouse-group-members {
+  display: grid;
+  gap: 5px;
+  padding: 0 5px 5px;
+}
+
+.warehouse-group-ungrouped > strong {
+  display: block;
+  padding: 8px 5px;
+}
+
+.warehouse-group-focus-banner:not([hidden]) {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  padding: 5px 8px;
+}
+
+.warehouse-group-focus-banner strong,
+.warehouse-group-focus-banner small,
+.warehouse-group-member small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.warehouse-group-focus-banner small,
+.warehouse-group-member small {
+  color: var(--muted);
+}
+
+.warehouse-group-editor {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.warehouse-group-member {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.warehouse-group-member input {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 900px) {
+  .warehouse-bulk-panel--sidebar .warehouse-bulk-list--grouped {
+    align-items: flex-start;
+  }
+
+  .warehouse-bulk-panel--sidebar .warehouse-bulk-list--grouped > * {
+    flex: 0 0 min(270px, 85%);
+  }
+}

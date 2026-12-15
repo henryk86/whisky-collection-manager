@@ -62,7 +62,7 @@ export function createWarehouseFormController({w, currentRoom, selectedFurniture
    * @param {!Object=} options3 Destructured options for this operation.
    * @return {void} No return value; opens the requested warehouse form.
    */
-  function openForm(kind, id, {replaceCurrent = false} = {}) {
+  function openForm(kind, id, {replaceCurrent = false, groupSelection = null} = {}) {
     const data = w();
     let endpoint = '', method = 'POST', title = '', revision = '';
     let bulkRevisions = null;
@@ -80,6 +80,30 @@ export function createWarehouseFormController({w, currentRoom, selectedFurniture
         field('width', t("warehouse.fields.widthMeters"), item?.width ?? 4, 'number', {step: '0.01', min: '1', max: '100'}),
         field('height', t("warehouse.fields.depthMeters"), item?.height ?? 4, 'number', {step: '0.01', min: '1', max: '100'})
       );
+    } else if (kind === 'group' || kind === 'group-assign') {
+      const room = currentRoom();
+      if (!room) return;
+      const group = room.groups?.find(item => item.id === id);
+      if (id && !group) return;
+      const assigning = kind === 'group-assign';
+      const selected = new Set(group ? room.furniture.filter(item => item.groupId === group.id).map(item => item.id) : groupSelection || selectedFurniture(room));
+      if (assigning && !selected.size) return toast(t('warehouse.selection.noFurniture'), true);
+      revision = room.groupRevision || '';
+      title = assigning ? t('warehouse.groups.assign') : group ? t('warehouse.groups.edit') : t('warehouse.groups.create');
+      endpoint = `/api/warehouse/rooms/${room.id}/groups`; method = 'PATCH';
+      fields = renderTemplate('warehouseGroupEditor', {
+        operation: assigning ? 'assign' : group ? 'edit' : 'create',
+        identity: assigning ? choices('groupId', t('warehouse.groups.name'), [['', t('warehouse.groups.ungrouped')], ...(room.groups || []).map(item => [item.id, item.name])]) : composeMarkup(
+          renderTemplate('warehouseGroupId', {id: group?.id || ''}),
+          field('name', t('warehouse.groups.name'), group?.name || '', 'text', {maxlength: 100})
+        ),
+        members: composeMarkup(room.furniture.map(item => renderTemplate('warehouseGroupMember', {
+          id: item.id, name: item.name,
+          checkedAttributes: selected.has(item.id) ? {checked: true} : {},
+          groupName: room.groups?.find(candidate => candidate.id === item.groupId)?.name || '',
+        }))),
+        newGroup: assigning ? actionButton({icon: newBottlingIcon, action: 'warehouse-group-new', label: t('warehouse.groups.create')}) : '',
+      });
     } else if (kind === 'furniture') {
       const found = findFurniture(data, id);
       const room = found?.room || currentRoom();

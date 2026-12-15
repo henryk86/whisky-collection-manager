@@ -72,8 +72,13 @@ export function createWarehouseMutationController({w, modal, selectedFurniture, 
       } catch (err) {toast(err.message, true);}
       return;
     }
+    const formData = new FormData(form);
     /** @type {Record<string, FormDataEntryValue|number|boolean|null|string[]|Array<{from: number, to: number, front: string, doorLeaves: number|null, glassFrame: boolean|null}>>} */
-    let data = Object.fromEntries(new FormData(form).entries());
+    let data = Object.fromEntries(formData.entries());
+    if (form.dataset.endpoint.endsWith('/groups')) {
+      data.furnitureIds = formData.getAll('furnitureIds').map(String);
+      data.groupId = data.groupId || null;
+    }
     let assignmentCondition = {};
     if (form.classList.contains('warehouse-assignment-form')) {
       try {

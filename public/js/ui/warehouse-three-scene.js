@@ -192,11 +192,28 @@ export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
    */
   function setFurnitureVisible(id, visible) {
     if (!byFurniture.has(id)) return false;
-    if (!visible && highlightedId === id) setHighlightedFurniture(null);
-    if (visible) hiddenFurniture.delete(id); else hiddenFurniture.add(id);
-    for (const mesh of byFurniture.get(id)) mesh.visible = visible;
-    refreshBottleBatches();
+    setFurnitureVisibilities([[id, visible]]);
     return true;
+  }
+
+  /**
+   * Changes several furniture items before rebuilding instanced bottle meshes once.
+   * @param {!Array<!Array>} changes Furniture IDs paired with visibility.
+   * @return {boolean} Whether a known item was changed.
+   */
+  function setFurnitureVisibilities(changes) {
+    let changed = false;
+    for (const [id, visible] of changes) {
+      if (!byFurniture.has(id) || hiddenFurniture.has(id) === !visible) continue;
+      if (visible) hiddenFurniture.delete(id); else hiddenFurniture.add(id);
+      for (const mesh of byFurniture.get(id)) mesh.visible = visible;
+      changed = true;
+    }
+    if (changed) {
+      if (highlightedId && hiddenFurniture.has(highlightedId)) setHighlightedFurniture(null);
+      else refreshBottleBatches();
+    }
+    return changed;
   }
   const floor = new THREE.Mesh(new THREE.BoxGeometry(roomWidth, 0.035, roomDepth), new THREE.MeshBasicMaterial({color: c.floor}));
   floor.position.set(roomWidth / 2, -0.045, roomDepth / 2);
@@ -282,6 +299,7 @@ export function buildWarehouseThreeScene(THREE, room, warehouse, options = {}) {
     setFloorVisible,
     setHighlightedFurniture,
     setFurnitureVisible,
+    setFurnitureVisibilities,
     dispose,
   };
 }
@@ -302,6 +320,24 @@ export function warehouseCameraHalfHeight(projectedWidth, projectedHeight,
 }
 
 /**
+ * Computes the combined world-space bounds of the selected furniture geometry.
+ * @param {!Array<!Object>} objects Scene objects with generated mesh parts.
+ * @param {!Array<string>} ids Selected furniture identifiers.
+ * @return {?{min: number[], max: number[]}} Bounding box, or null for an empty selection.
+ */
+export function warehouseGroupBounds(objects, ids) {
+  const selected = new Set(ids);
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (const item of objects) if (selected.has(item.id)) for (const part of item.parts) {
+    for (let axis = 0; axis < 3; axis++) {
+      min[axis] = Math.min(min[axis], part.center[axis] - part.size[axis] / 2);
+      max[axis] = Math.max(max[axis], part.center[axis] + part.size[axis] / 2);
+    }
+  }
+  return min.every(Number.isFinite) ? {min, max} : null;
+}
+
+/**
  * Fit projected room bounds to the orthographic frustum, independent of zoom.
  *
  * @param {*} THREE Loaded Three.js module providing vector and camera helpers.
@@ -312,6 +348,7 @@ export function warehouseCameraHalfHeight(projectedWidth, projectedHeight,
  * @param {*} corner Corner of the furniture footprint.
  * @param {number} aspect Viewport width divided by height.
  * @param {number=} zoom Map scale used for projection.
+ * @param {?{min: number[], max: number[]}=} bounds Optional group bounding box.
  * @return {*} World-space center vector used as the camera target.
  */
 export function frameWarehouseCamera(
@@ -322,18 +359,20 @@ export function frameWarehouseCamera(
   maxHeight,
   corner,
   aspect,
-  zoom = 100
+  zoom = 100,
+  bounds = null
 ) {
   const [sx, sz] = cameraDirection(corner);
-  const centre = new THREE.Vector3(roomWidth / 2, maxHeight / 2, roomDepth / 2);
-  const distance = Math.max(roomWidth, roomDepth, maxHeight) * 2.2 + 4;
+  const min = bounds?.min || [0, -0.1, 0], max = bounds?.max || [roomWidth, maxHeight, roomDepth];
+  const centre = bounds ? new THREE.Vector3(...min.map((value, axis) => (value + max[axis]) / 2)) : new THREE.Vector3(roomWidth / 2, maxHeight / 2, roomDepth / 2);
+  const distance = (bounds ? Math.max(...max.map((value, axis) => value - min[axis])) : Math.max(roomWidth, roomDepth, maxHeight)) * 2.2 + 4;
   camera.position.set(centre.x + sx * distance, centre.y + distance * 0.85, centre.z + sz * distance);
   camera.up.set(0, 1, 0);
   camera.lookAt(centre);
   camera.updateMatrixWorld();
   const projected = [];
-  for (const x of [0, roomWidth]) for (const y of [-0.1, maxHeight]) for (
-    const z of [0, roomDepth]) {
+  for (const x of [min[0], max[0]]) for (const y of [min[1], max[1]]) for (
+    const z of [min[2], max[2]]) {
     projected.push(new THREE.Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse));
   }
   /**
@@ -475,6 +514,7 @@ export async function mountWarehouseThree(
   let free = false;
   let selectedFurnitureId = focusedId;
   let freePose = cameraState;
+  let groupBounds = null;
   const navigation = createWarehouseFreeCamera(THREE, perspective, canvas, movement, cameraChanged);
   const cameraListeners = new AbortController();
   /**
@@ -507,7 +547,8 @@ export async function mountWarehouseThree(
       model.maxHeight,
       corner,
       width / height,
-      cameraZoom
+      cameraZoom,
+      groupBounds
     );
     if (!reset) orbitCamera.position.copy(previousPosition);
     controls.target.copy(reset ? target : previousTarget);
@@ -672,14 +713,61 @@ export async function mountWarehouseThree(
      * @param {boolean} visible Whether the furniture should remain visible in the scene.
      * @return {boolean} True if the requested furniture visibility was applied.
      */
-    setFurnitureVisible(id, visible) {
-      if (disposed || !model.setFurnitureVisible(id, visible)) return false;
+    setFurnitureVisible(id, visible) {return handle.setFurnitureVisibilities([[id, visible]]);},
+    /**
+     * Applies group or single-item visibility with one scene redraw.
+     * @param {!Array<!Array>} changes Furniture IDs and desired visibility.
+     * @return {boolean} Whether the scene changed.
+     */
+    setFurnitureVisibilities(changes) {
+      if (disposed || !model.setFurnitureVisibilities(changes)) return false;
       canvas.dataset.hiddenFurniture = (room.furniture || []).filter(item =>
         !model.selectables.some(mesh => mesh.userData.furnitureId === item.id && mesh.visible)).map(item => item.id).join(',');
-      if (!visible && canvas.dataset.highlightedFurniture === id) canvas.dataset.highlightedFurniture = '';
+      if (changes.some(([id, visible]) => !visible && canvas.dataset.highlightedFurniture === id)) canvas.dataset.highlightedFurniture = '';
       render();
       refreshTextures();
       return true;
+    },
+    /**
+     * Saves the complete camera pose before entering a temporary group focus.
+     * @return {?Object} Orbit and free-camera state.
+     */
+    captureCameraPose() {
+      if (disposed) return null;
+      return {position: [orbitCamera.position.x, orbitCamera.position.y, orbitCamera.position.z],
+        target: [controls.target.x, controls.target.y, controls.target.z], zoom: orbitCamera.zoom, corner,
+        free, freePose: free ? navigation.pose() : freePose};
+    },
+    /**
+     * Fits the existing orbit camera to the group's geometry, without remounting.
+     * @param {!Array<string>} ids Group member identifiers.
+     * @param {number=} groupZoom Selected zoom percentage.
+     * @return {boolean} Whether the group could be framed.
+     */
+    frameGroup(ids, groupZoom = 100) {
+      if (disposed) return false;
+      const bounds = warehouseGroupBounds(model.objects, ids);
+      if (!bounds) return false;
+      groupBounds = bounds;
+      setFree(false); freePose = null; cameraZoom = groupZoom;
+      resize(true);
+      return true;
+    },
+    /**
+     * Restores the previous orbit or free-camera position and projection.
+     * @param {?Object} pose Captured pose, or null to reset the overview.
+     */
+    restoreCameraPose(pose) {
+      if (disposed) return;
+      groupBounds = null; setFree(false);
+      if (!pose) {resetCamera(); return;}
+      corner = pose.corner;
+      cameraZoom = pose.zoom * 100;
+      resize(true);
+      orbitCamera.position.set(pose.position[0], pose.position[1], pose.position[2]);
+      controls.target.set(pose.target[0], pose.target[1], pose.target[2]);
+      controls.update(); freePose = pose.freePose;
+      if (pose.free) setFree(true); else cameraChanged();
     },
     /**
      * Updates the room highlight and redraws the canvas unless disposed.

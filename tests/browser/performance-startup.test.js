@@ -5,7 +5,7 @@ import {observePayloads, resourcePath, versionedTransfers, startCpuMeasurement, 
 import {requestJson} from '../helpers/server.js';
 
 const detailBytes = {js: 520000, templates: 56000, api: 12000};
-const sharedBytes = {locales: 400000, css: 340000, models: 0};
+const sharedBytes = {locales: 403000, css: 340000, models: 0};
 
 test('browser: direct detail renders before storage and without full collection or unrelated features', async t => {
   await session(async ({page, base, open}) => {

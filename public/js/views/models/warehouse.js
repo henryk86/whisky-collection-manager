@@ -52,7 +52,8 @@ export function createWarehouseSelectionModel(data, state, room) {
     selected: selected.has(furniture.id),
     current: state.warehouseFurnitureId === furniture.id,
   }));
-  return {items, selectedCount: items.filter(item => item.selected).length, hasHidden: items.some(item => !item.visible)};
+  return {items, groups: room?.groups || [], focusedGroupId: state.warehouseFocusedGroupId,
+    selectedCount: items.filter(item => item.selected).length, hasHidden: items.some(item => !item.visible)};
 }
 
 /**

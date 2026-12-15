@@ -101,7 +101,8 @@ export function registerDeferredActionGroups(loader, options, prepareDependencie
   ], async () => (await import('./import-actions.js')).createImportActions({externalImport, editors}), prepareDependencies ? {features: ['externalImport'], resources: ['collection']} : {});
   loader.defer([
     'warehouse-section', 'warehouse-plan-mode', 'warehouse-camera', 'warehouse-visibility-toggle',
-    'warehouse-show-all', 'warehouse-find', 'warehouse-find-location', 'warehouse-return-find',
+    'warehouse-show-all', 'warehouse-group-visibility', 'warehouse-group-focus', 'warehouse-group-focus-end',
+    'warehouse-group-new', 'warehouse-group-edit', 'warehouse-group-assign', 'warehouse-group-delete', 'warehouse-find', 'warehouse-find-location', 'warehouse-return-find',
     'warehouse-find-clear', 'warehouse-find-prev', 'warehouse-find-next', 'warehouse-open-shelves',
     'warehouse-room-new', 'warehouse-rooms-transfer', 'warehouse-room-edit', 'warehouse-room-delete',
     'warehouse-select-room', 'warehouse-furniture-new', 'warehouse-furniture-manage', 'warehouse-furniture-bulk',

@@ -2680,5 +2680,19 @@
   "tastingFlights.detachNamed": "Remove from flight",
   "warehouse.furniture.placeShort": "Storage furniture",
   "warehouse.rooms.unassignedShort": "Unassigned ({count})",
-  "warehouse.shelves.addShort": "Shelf"
+  "warehouse.shelves.addShort": "Shelf",
+  "api.errors.invalidFurnitureGroup": "Invalid furniture group or membership.",
+  "warehouse.groups.create": "Create furniture group",
+  "warehouse.groups.edit": "Edit furniture group",
+  "warehouse.groups.editLabel": "Edit group {name}",
+  "warehouse.groups.deleteLabel": "Delete group {name}",
+  "warehouse.groups.deleteMessage": "Delete group “{name}”? Furniture, shelves and bottles are retained.",
+  "warehouse.groups.assign": "Assign group",
+  "warehouse.groups.name": "Group name",
+  "warehouse.groups.members": "Group members",
+  "warehouse.groups.ungrouped": "Ungrouped",
+  "warehouse.groups.focus": "Group focus",
+  "warehouse.groups.focusLabel": "Focus group {name}",
+  "warehouse.groups.endFocus": "End focus",
+  "warehouse.groups.count": "{count, plural, one {# item} other {# items}}"
 }

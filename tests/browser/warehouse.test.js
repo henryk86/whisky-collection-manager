@@ -1590,7 +1590,7 @@ test(
       await page.locator('#modal-root .warehouse-furniture-bulk-manager').waitFor();
       const bulkButtons =
         await page.locator('#modal-root .warehouse-furniture-bulk-manager .warehouse-bulk-actions .btn').evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().height));
-      assert.equal(bulkButtons.length, 4, 'bulk controls belong in the separate furniture management modal');
+      assert.equal(bulkButtons.length, 6, 'bulk and group controls belong in the separate furniture management modal');
       assert.ok(
         bulkButtons.every(height => Math.abs(height - bulkButtons[0]) < 1),
         `bulk buttons need equal heights ${JSON.stringify(bulkButtons)}`
@@ -1619,7 +1619,7 @@ test(
               return {left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, height: rect.height, text: button.innerText.trim(), fits: button.scrollWidth <= button.clientWidth + 1};
             })};
           });
-          assert.equal(layout.buttons.length, 4);
+          assert.equal(layout.buttons.length, 6);
           assert.ok(layout.buttons.every((button, index) => Math.abs(button.left - layout.left) <= 1 && Math.abs(button.right - layout.right) <= 1 && button.height === 44 && button.fits && button.text.length > 3 && (!index || button.top > layout.buttons[index - 1].bottom)), `${width}/${theme}: ${JSON.stringify(layout)}`);
           await clear.click();
           assert.equal(await remove.isDisabled(), true);

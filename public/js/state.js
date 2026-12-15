@@ -31,6 +31,7 @@ export function createState(route) {
     warehouseFindReturnFlightId: null,
     warehouseSelectedFurnitureIds: [],
     warehouseHiddenFurnitureIds: [],
+    warehouseFocusedGroupId: null,
     warehouseUnassigned: false,
     warehousePlanMode: '3d',
     warehousePlanCorner: 'nw',

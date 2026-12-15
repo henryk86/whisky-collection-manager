@@ -2680,5 +2680,19 @@
   "tastingFlights.detachNamed": "Aus Flight entfernen",
   "warehouse.furniture.placeShort": "Lagermöbel",
   "warehouse.rooms.unassignedShort": "Nicht zugeordnet ({count})",
-  "warehouse.shelves.addShort": "Fach"
+  "warehouse.shelves.addShort": "Fach",
+  "api.errors.invalidFurnitureGroup": "Ungültige Möbelgruppe oder Möbelzuordnung.",
+  "warehouse.groups.create": "Möbelgruppe erstellen",
+  "warehouse.groups.edit": "Möbelgruppe bearbeiten",
+  "warehouse.groups.editLabel": "Gruppe {name} bearbeiten",
+  "warehouse.groups.deleteLabel": "Gruppe {name} löschen",
+  "warehouse.groups.deleteMessage": "Gruppe „{name}“ löschen? Möbel, Fächer und Flaschen bleiben erhalten.",
+  "warehouse.groups.assign": "Gruppe zuweisen",
+  "warehouse.groups.name": "Gruppenname",
+  "warehouse.groups.members": "Zugeordnete Möbel",
+  "warehouse.groups.ungrouped": "Ohne Gruppe",
+  "warehouse.groups.focus": "Gruppenfokus",
+  "warehouse.groups.focusLabel": "Gruppe {name} fokussieren",
+  "warehouse.groups.endFocus": "Fokus beenden",
+  "warehouse.groups.count": "{count} Möbel"
 }

@@ -112,6 +112,18 @@ export const warehouseRoutes = [
     },
   },
   {
+    method: 'PATCH',
+    path: /^\/api\/warehouse\/rooms\/([\w-]+)\/groups$/,
+    /**
+     * Changes a room-local group and membership in a single warehouse write.
+     * @param {string[]} items Captured room ID.
+     * @param {*} body Group operation.
+     * @param {import('node:http').IncomingMessage} req Request with room revision.
+     * @return {ReturnType<typeof warehouse.changeFurnitureGroups>} Mutation result.
+     */
+    run: ([id], body, req) => warehouse.changeFurnitureGroups(id, body, req.headers['if-match']),
+  },
+  {
     method: 'POST',
     path: /^\/api\/warehouse\/rooms\/([\w-]+)\/furniture$/,
     status: 201,

@@ -15,7 +15,7 @@ import {t} from '../i18n/index.js';
 
 import {toast} from '../ui/notifications.js';
 
-import {request} from '../api.js';
+import {request, editCondition} from '../api.js';
 import {createWarehouseSceneController} from './warehouse-scene-controller.js';
 import {routeUrl} from '../navigation/routes.js';
 
@@ -99,8 +99,9 @@ export function createWarehouseView({state, shell, navigate, modal, refresh, edi
 
   const {openFurnitureManager, openFurnitureBulkManager, openShelfDetails, openOccupiedShelfDetails, openBottlePreview} = createWarehouseInspectionController({w, state, currentRoom, modal, attachBottlePhotos});
   const scene = createWarehouseSceneController({state, currentRoom, selectFurniture, openOccupiedShelfDetails});
-  const {selectedFurniture, toggleFurnitureSelection, toggleFurnitureBulkSelection, selectAllFurniture, clearFurnitureSelection, toggleFurnitureVisibility, showAllFurniture} = createWarehouseFurnitureSelection({
+  const {selectedFurniture, toggleFurnitureSelection, toggleFurnitureBulkSelection, selectAllFurniture, clearFurnitureSelection, toggleFurnitureVisibility, showAllFurniture, toggleGroupVisibility, toggleGroupFocus, endGroupFocus, prepareGroupFocus} = createWarehouseFurnitureSelection({
     state, currentRoom, mountContent, setSceneVisibility: scene.setSceneVisibility,
+    setSceneVisibilities: scene.setSceneVisibilities, focusGroup: scene.focusGroup, clearGroupFocus: scene.clearGroupFocus,
   });
   const {selectedBottleIds, toggleBottleSelection, toggleWallBottleSelection, previewSelectedBottle, clearBottleSelection, selectAllBottles, assignSelectedBottles, setUnassignedWallSearch, stepUnassignedWallPage, attachUnassignedTray, trayOptions} = createWarehouseBottleSelection({
     state, w, attachBottlePhotos, openBottlePreview,
@@ -123,6 +124,7 @@ export function createWarehouseView({state, shell, navigate, modal, refresh, edi
     rememberWallScroll();
     unmountBottleDrag?.();
     unmountBottleDrag = null;
+    prepareGroupFocus(w() ? currentRoom() : null, state.selected === 'rooms' && state.warehousePlanMode !== '2d');
     scene.dispose();
     const data = w();
     if (!data) return shell(renderTemplate('hint2'));
@@ -172,6 +174,23 @@ export function createWarehouseView({state, shell, navigate, modal, refresh, edi
   }
 
   const openForm = createWarehouseFormController({w, currentRoom, selectedFurniture, selectedBottleIds, modal, state});
+
+  /**
+   * Removes a group without deleting or moving any furniture or bottles.
+   * @param {string} id Group identifier.
+   * @return {!Promise<void>} Completion of the confirmed group deletion.
+   */
+  async function deleteGroup(id) {
+    const room = currentRoom();
+    const group = room?.groups?.find(item => item.id === id);
+    if (!group || !await modal.confirm(t('warehouse.groups.deleteLabel', {name: group.name}), t('warehouse.groups.deleteMessage', {name: group.name}), t('common.actions.delete'))) return;
+    try {
+      await request(`/api/warehouse/rooms/${room.id}/groups`, {method: 'PATCH', headers: editCondition(room.groupRevision), body: JSON.stringify({operation: 'delete', groupId: id})});
+      try {await refresh();}
+      catch {toast(t('ui.errors.savedButRefreshFailed'), true); return;}
+      toast(t('warehouse.storage.saved'));
+    } catch (error) {toast(error.message, true);}
+  }
 
   /**
    * Switches the shelf editor after checking for and handling unsaved form changes.
@@ -296,6 +315,10 @@ export function createWarehouseView({state, shell, navigate, modal, refresh, edi
     update3DZoom: scene.update3DZoom,
     toggleFurnitureVisibility,
     showAllFurniture,
+    toggleGroupVisibility,
+    toggleGroupFocus,
+    endGroupFocus,
+    deleteGroup,
     openForm,
     showBottleLocation,
     returnToFinder,

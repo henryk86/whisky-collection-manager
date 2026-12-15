@@ -77,8 +77,9 @@ function assertIds(ids, allIds) {
 function exportLayout(room) {
   return {
     id: sourceId(room), name: room.name, width: room.width, height: room.height,
+    ...(room.groups ? {groups: room.groups.map(group => pick(group, ['id', 'name']))} : {}),
     furniture: room.furniture.map(f => ({
-      id: f.id, ...pick(f, furnitureKeys),
+      id: f.id, ...pick(f, furnitureKeys), ...pick(f, ['groupId']),
       doorRanges: (f.doorRanges || []).map(range => pick(range, ['from', 'to', 'front', 'doorLeaves', 'glassFrame'])),
       shelves: f.shelves.map(s => ({id: s.id, ...pick(s, shelfKeys)})),
     })),
@@ -162,7 +163,7 @@ export function planRoomImport(
   const existing = warehouse.rooms || [];
   const roomActions = [];
   const plannedNames = new Set(existing.map(r => key(r.name)));
-  const destinationIds = new Set(existing.flatMap(room => [room.id, ...room.furniture.flatMap(f => [f.id, ...f.shelves.map(s => s.id)]),]));
+  const destinationIds = new Set(existing.flatMap(room => [room.id, ...(room.groups || []).map(group => group.id), ...room.furniture.flatMap(f => [f.id, ...f.shelves.map(s => s.id)]),]));
   const remap = new Map();
   let skippedRooms = 0, replacedRooms = 0, blockedRooms = 0;
   const toAdd = [], toReplace = [];
@@ -193,11 +194,14 @@ export function planRoomImport(
       } while (destinationIds.has(fresh)); destinationIds.add(fresh);
       return fresh;
     };
+    const groups = (source.groups || []).map(group => ({id: makeId(), name: group.name}));
+    const groupIds = new Map((source.groups || []).map((group, index) => [group.id, groups[index].id]));
     const target = {
       id: match ? match.id : makeId(), transferSourceId: source.id,
+      ...(source.groups ? {groups} : {}),
       name: source.name, width: source.width, height: source.height,
       furniture: source.furniture.map(f => ({
-        id: makeId(), ...pick(f, furnitureKeys),
+        id: makeId(), ...pick(f, furnitureKeys), ...(f.groupId ? {groupId: groupIds.get(f.groupId)} : {}),
         doorRanges: (f.doorRanges || []).map(range => pick(range, ['from', 'to', 'front', 'doorLeaves', 'glassFrame'])),
         shelves: f.shelves.map(s => {
           const newShelf = {id: makeId(), ...pick(s, shelfKeys)}; remap.set(s.id, newShelf.id); return newShelf;
