@@ -362,7 +362,7 @@ function recordWarning(warnings, code, error) {
  * @param {Object} profile Backup profile.
  * @param {string} repo Repository path.
  * @param {string} filename Newly published archive, always retained.
- * @param {function(): void} assertTarget Revalidates local target identity.
+ * @param {() => void} assertTarget Revalidates local target identity.
  * @param {string[]} warnings Public warning codes.
  * @return {Promise<void>} Completion of retention attempts.
  */
