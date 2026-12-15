@@ -9,6 +9,7 @@ import os from 'node:os';
 import {spawn, spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {verifyOfflineBundle} from './offline-bundle.js';
+import {readEnvironmentFile} from '../shared/environment-file.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -65,30 +66,6 @@ export function needsNpmCi(root, {production = false} = {}) {
 }
 
 /**
- * Parses environment assignments from the project's optional .env file.
- * @param {string} root Project root containing the environment file.
- * @return {Record<string,string>} Parsed assignments; empty when no file exists.
- */
-function readEnvFile(root) {
-  /** @type {Record<string, string>} */
-  const result = {};
-  const file = path.join(root, '.env');
-  if (!fs.existsSync(file)) return result;
-  for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
-    const match = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
-    if (!match) continue;
-    let value = match[2].trim();
-    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
-      value = value.slice(1, -1);
-    } else {
-      value = value.replace(/\s+#.*$/, '').trim();
-    }
-    result[match[1]] = value;
-  }
-  return result;
-}
-
-/**
  * Checks whether locally configured TLS certificates are usable.
  *
  * @param {*} root Root element or directory.
@@ -96,7 +73,7 @@ function readEnvFile(root) {
  * @return {(string)} Value, or false when the operation cannot proceed.
  */
 export function localTlsStatus(root, env = process.env) {
-  const fileEnv = readEnvFile(root);
+  const fileEnv = readEnvironmentFile(path.join(root, '.env'));
   /**
    * Resolves a startup option, preferring process environment over the environment file.
    * @param {string} key Environment variable name.

@@ -132,6 +132,28 @@ test(
       await worker.processQueue();
       archives = fs.readdirSync(path.join(targets, 'usb/whisky-zip')).filter(f => f.endsWith('.zip'));
       assert.equal(archives.length, 1, 'retention keeps only one per day');
+      const directory = path.join(targets, 'usb/whisky-zip');
+      const blocked = 'whisky-backup-2020-01-01T00-00-00-000-deadbeef.zip';
+      const removable = 'whisky-backup-2020-01-02T00-00-00-000-deadbeef.zip';
+      fs.copyFileSync(path.join(directory, archives[0]), path.join(directory, blocked));
+      fs.copyFileSync(path.join(directory, archives[0]), path.join(directory, removable));
+      const unlink = fs.unlinkSync;
+      try {
+        fs.unlinkSync = file => {
+          if (file === path.join(directory, blocked)) throw Object.assign(new Error('locked'), {code: 'EBUSY'});
+          return unlink(file);
+        };
+        const warningJob = queue('run');
+        await worker.processQueue();
+        const result = worker.getStatus().jobs.find(j => j.id === warningJob);
+        assert.equal(result.state, 'success');
+        assert.deepEqual(result.warnings, ['backup.warnings.retentionIncomplete']);
+        assert.equal(result.snapshotCount, 2);
+        assert.ok(worker.getStatus().snapshots[profileId].some(item => item.filename === blocked));
+        assert.equal(fs.existsSync(path.join(directory, removable)), false);
+        assert.deepEqual(JSON.parse(fs.readFileSync(path.join(control, 'worker-status.json'))).jobs.find(j => j.id === warningJob).warnings, result.warnings);
+      } finally {fs.unlinkSync = unlink;}
+      fs.unlinkSync(path.join(directory, blocked));
       const verify = queue('check');
       const list = queue('snapshots');
       const restore = queue('prepare', {snapshotId: 'latest'});

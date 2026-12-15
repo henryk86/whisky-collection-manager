@@ -15,6 +15,10 @@ npm run test:visual
 
 `npm run hooks:install` installiert optional die lokale Commit-Nachrichtenprüfung. npm-Abhängigkeiten und Modelldateien können beim erstmaligen Setup Internetzugang benötigen. Die Anwendung nutzt native Browser-ES-Module ohne Frontend-Build.
 
+### Lokale Umgebungskonfiguration
+
+Starthelfer und Server verwenden den nativen Node.js-Parser für `.env`. Bereits gesetzte Prozessvariablen (auch leere Werte) haben Vorrang. Innerhalb der Datei gilt die letzte Zuweisung eines Namens; Werte mit einem literalen `#` in Anführungszeichen setzen. Docker Compose verarbeitet seine `.env` weiterhin selbst.
+
 ### HTTP-Komprimierung
 
 Standardmäßig aktiv (auch ohne Reverse-Proxy). Mit `HTTP_COMPRESSION_ENABLED=false` in der nativen `.env` bzw. in der Compose-`.env` abschalten; Container danach neu erstellen, den nativen Server neu starten. Die mitgelieferte Nginx-Konfiguration überlässt die Komprimierung der Anwendung. Eigene Proxys sollen insbesondere keine Authentifizierungs-, Kopplungs- oder Backup-Antworten nachträglich komprimieren.

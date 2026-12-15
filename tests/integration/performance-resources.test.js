@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
+import crypto from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import fs from 'node:fs';
@@ -63,6 +64,35 @@ test('build assets are immutable, entry point and unversioned files revalidate',
     assert.equal((await fetch(ctx.base + prefix + 'public/images/private.png')).status, 404);
     assert.equal((await fetch(ctx.base + '/build/' + '0'.repeat(64) + '/public/app.js')).status, 404);
     assert.equal((await fetch(ctx.base + '/app.js')).headers.get('cache-control'), 'no-cache');
+  } finally {await ctx.stop();}
+});
+
+test('versioned locale responses preserve every translation and fit the decoded startup budget', async t => {
+  const ctx = await startTestServer({prepareAssets: true});
+  try {
+    const prefix = await (await fetch(ctx.base + '/build/current')).text();
+    let total = 0;
+    for (const name of ['de.json', 'en.json', 'index.json']) {
+      const source = fs.readFileSync(`public/locales/${name}`, 'utf8');
+      const url = ctx.base + prefix + `public/locales/${name}`;
+      const response = await fetch(url, {headers: {'Accept-Encoding': 'identity'}});
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('content-type'), 'application/json; charset=utf-8');
+      assert.match(response.headers.get('cache-control'), /immutable/);
+      const bytes = Buffer.from(await response.arrayBuffer());
+      total += bytes.length;
+      assert.deepEqual(JSON.parse(bytes.toString('utf8')), JSON.parse(source));
+      assert.equal(Number(response.headers.get('content-length')), bytes.length);
+      assert.equal(response.headers.get('etag'), `"${crypto.createHash('sha256').update(bytes).digest('hex')}"`);
+      const cached = await fetch(url, {headers: {'Accept-Encoding': 'identity', 'If-None-Match': response.headers.get('etag')}});
+      assert.equal(cached.status, 304);
+      const encoded = await fetch(url, {headers: {'Accept-Encoding': 'gzip'}});
+      assert.equal(encoded.status, 200);
+      assert.deepEqual(Buffer.from(await encoded.arrayBuffer()), bytes);
+      assert.equal(fs.readFileSync(`public/locales/${name}`, 'utf8'), source);
+    }
+    t.diagnostic(`Decoded locale bytes: ${total}/403000`);
+    assert.ok(total <= 403000, `locales decoded bytes: ${total}/403000`);
   } finally {await ctx.stop();}
 });
 

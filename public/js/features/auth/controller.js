@@ -5,7 +5,7 @@ import {actionButton} from '../../ui/buttons.js';
 import {request} from '../../api.js';
 import {t} from '../../i18n/index.js';
 import {toast} from '../../ui/notifications.js';
-import {passwordVisibilityToggle, togglePasswordVisibility} from '../../ui/password-visibility.js';
+import {passwordVisibilityToggle} from '../../ui/password-visibility.js';
 import {loadTemplates} from '../../ui/templates.js';
 
 const renderTemplate = await loadTemplates('auth/controller.html');
@@ -19,11 +19,15 @@ const renderTemplate = await loadTemplates('auth/controller.html');
  * @return {!Object} Authentication lifecycle, user-management rendering and action handlers.
  */
 export function createAuthController({root, state, render, refresh, applyTheme,
-  showModal, closeModal, resetResources, suspendView = () => {}, resumeView = () => {}}) {
+  showModal, closeModal, resetResources, suspendView = () => {}, resumeView = () => {},
+  onSetupResume = async () => {}}) {
   let mode = 'login';
   let pendingDelete = null;
   let pendingRequired = null;
   let pendingUsers = null;
+  let setupFlow = false;
+  let setupDismissPending = false;
+
   /**
    * Resolves an authentication translation key.
    *
@@ -112,6 +116,28 @@ export function createAuthController({root, state, render, refresh, applyTheme,
     if (state.modal) closeModal(true);
     const mandatory = !!state.auth?.user?.mustChangePassword;
     if (mandatory) mode = 'change';
+    if (mode === 'setup') {
+      replaceContent(root, panel(tr('setupNoticeTitle'), renderTemplate('authSetupNotice', {
+        activate: actionButton({icon: lockIcon, label: tr('setupNoticeActivate'), action: 'auth-setup-activate', variant: 'primary'}),
+        errorText: errorText(),
+        skip: actionButton({icon: arrowRightIcon, label: tr('setupNoticeContinue'), action: 'auth-setup-continue'}),
+      })));
+      applyTheme();
+      root.querySelector('[data-act="auth-setup-activate"]')?.focus();
+      return;
+    }
+    if (mode === 'setup-activate') {
+      replaceContent(root, panel(tr('setupNoticeTitle'), renderTemplate('authLoginForm', {
+        field: '',
+        passwordField: field('password', tr('setupNoticePassword'), {autocomplete: 'current-password'}),
+        errorText: errorText(),
+        content: actionButton({icon: closeIcon, label: tr('cancel'), action: 'auth-setup-back', className: 'auth-secondary-action'}),
+        actionButton: actionButton({icon: lockIcon, variant: 'primary', type: 'submit', className: 'auth-submit', label: tr('setupNoticeActivate')}),
+      })));
+      applyTheme();
+      root.querySelector('#password')?.focus();
+      return;
+    }
     if (mode === 'change') {
       const canCancel = !mandatory;
       replaceContent(
@@ -174,19 +200,13 @@ export function createAuthController({root, state, render, refresh, applyTheme,
   }
 
   /**
-   * Loads the session and opens login or password-change UI when access is blocked.
-   * @return {!Promise<*>} True if collection initialization may proceed.
+   * Opens the blocking authentication screen selected by the session check.
+   * @param {'login'|'change'|'setup'} initialMode Screen required by the current session.
    */
-  async function init() {
-    state.auth = await request('/api/auth/session');
-    if (state.auth.user?.mustChangePassword) {
-      mode = 'change'; show(); return false;
-    }
-    if (state.auth.required && !state.auth.user) {
-      mode = 'login'; show(); return false;
-    }
-    resumeView();
-    return true;
+  function showInitial(initialMode) {
+    mode = initialMode;
+    if (mode === 'setup') setupFlow = true;
+    show();
   }
 
   /**
@@ -211,6 +231,10 @@ export function createAuthController({root, state, render, refresh, applyTheme,
     if (state.auth?.user?.mustChangePassword) {mode = 'change'; show(); return;}
     resumeView();
     await refresh();
+    if (setupFlow) {
+      setupFlow = false;
+      await onSetupResume();
+    }
   }
 
   /**
@@ -337,14 +361,42 @@ export function createAuthController({root, state, render, refresh, applyTheme,
    */
   async function handleAction(button) {
     const act = button.dataset.act;
-    if (act === 'auth-open-login') openLogin();
+    if (act === 'auth-setup-activate') {
+      if (setupDismissPending) return;
+      mode = 'setup-activate';
+      show();
+    } else if (act === 'auth-setup-back') {
+      if (root.querySelector('#auth-login-form button[type="submit"]:disabled')) return;
+      mode = 'setup';
+      show();
+    } else if (act === 'auth-setup-continue') {
+      if (setupDismissPending || mode !== 'setup') return;
+      setupDismissPending = true;
+      const form = root.querySelector('.auth-form');
+      const buttons = form.querySelectorAll('button');
+      for (const control of buttons) control.disabled = true;
+      const output = /** @type {HTMLElement} */ (form.querySelector('.auth-error'));
+      output.hidden = true;
+      try {
+        state.auth = await request('/api/auth/setup-dismiss', {
+          method: 'POST', body: JSON.stringify({setupNoticeId: state.auth.setupNoticeId}),
+        });
+        if (state.auth.setupNoticeId) {show(); return;}
+        mode = 'login';
+        await resume();
+      } catch (reason) {
+        if (!form.isConnected) throw reason;
+        error(form, reason);
+      } finally {
+        setupDismissPending = false;
+        for (const control of buttons) control.disabled = false;
+      }
+    } else if (act === 'auth-open-login') openLogin();
     else if (act === 'auth-logout') await logout();
     else if (act === 'auth-open-change') openChange();
     else if (act === 'auth-cancel') await resume();
     else if (act === 'auth-toggle-required') changeSetting(!state.auth.required);
-    else if (act === 'auth-toggle-password') {
-      togglePasswordVisibility(button);
-    } else if (act === 'auth-confirm-required') {
+    else if (act === 'auth-confirm-required') {
       if (typeof pendingRequired !== 'boolean') return;
       const value = pendingRequired; pendingRequired = null;
       const result = await request('/api/auth/config', {method: 'PATCH', body: JSON.stringify({required: value})});
@@ -432,13 +484,15 @@ export function createAuthController({root, state, render, refresh, applyTheme,
     if (output) {output.hidden = true; output.textContent = '';}
     (async () => {
       if (form.id === 'auth-login-form') {
+        const activation = mode === 'setup-activate';
         state.auth = await request(
           '/api/auth/login',
           {
             method: 'POST',
             body: JSON.stringify({
-              username: form.elements.username.value,
+              username: activation ? 'admin' : form.elements.username.value,
               password: form.elements.password.value,
+              ...(activation ? {setupNoticeId: state.auth.setupNoticeId} : {}),
             }),
           }
         );
@@ -499,7 +553,7 @@ export function createAuthController({root, state, render, refresh, applyTheme,
     return true;
   }
   return {
-    init,
+    showInitial,
     openLogin,
     openChange,
     resume,

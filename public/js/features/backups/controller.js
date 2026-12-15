@@ -7,7 +7,7 @@ import {formatMiB} from '../../ui/format.js';
  * Backup admin key is intentionally held in memory only, never in localStorage.
  */
 import {request, httpResponseError} from '../../api.js';
-import {jobErrorText} from '../../i18n/job-errors.js';
+import {jobErrorText, jobWarningText} from '../../i18n/job-errors.js';
 import {toast, startOperationStatus} from '../../ui/notifications.js';
 import {profileForm} from '../../views/backups.js';
 import {loadTemplates} from '../../ui/templates.js';
@@ -351,7 +351,7 @@ export function createBackupController({state, render, showModal, closeModal, re
             catch (error) {toast(error.message, true);}
           } else {
             toast(
-              found.state === 'success' ? (found.message || t("backups.jobs.succeeded")) : jobErrorText(found),
+              found.state === 'success' ? [found.message || t("backups.jobs.succeeded"), jobWarningText(found)].filter(Boolean).join(' ') : jobErrorText(found),
               found.state === 'failed'
             );
           }

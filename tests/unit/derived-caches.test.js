@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import {createPhotoDiskCache} from '../../server/http/photo-disk-cache.js';
@@ -124,4 +125,52 @@ test('unchanged build snapshots reuse the manifest; same-size changes and corrup
   assert.equal(fs.readFileSync(repaired.assets.get('public/app.js').file, 'utf8'), 'export const x = 2;');
   fs.writeFileSync(path.join(dir, 'manifest-v1.json'), '{invalid');
   assert.equal(create().prefix, repaired.prefix);
+});
+
+
+test('locale snapshots replace formatted legacy blobs and reuse compact bytes on restart', t => {
+  const root = temporary(t);
+  const web = path.join(root, 'public'), shared = path.join(root, 'shared'), dir = path.join(root, 'cache');
+  fs.mkdirSync(web); fs.mkdirSync(shared); fs.mkdirSync(dir);
+  fs.mkdirSync(path.join(web, 'locales'));
+  fs.writeFileSync(path.join(web, 'index.html'), '<script type="module" src="/app.js"></script>');
+  fs.writeFileSync(path.join(web, 'app.js'), 'export const original = true;');
+  const file = path.join(web, 'locales', 'de.json');
+  const name = 'public/locales/de.json';
+  const messages = {title: 'A  B', quoted: '"{name}"', newline: 'first\nsecond', unicode: 'Whisky \u00e4'};
+  const formatted = JSON.stringify(messages, null, 2) + '\n';
+  fs.writeFileSync(file, formatted);
+  const identity = file => {
+    const stat = fs.lstatSync(file, {bigint: true});
+    return [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(':');
+  };
+
+  const create = () => createBuildAssets(web, shared, new Set(), {}, () => true, dir);
+  const first = create();
+  const manifestFile = path.join(dir, 'manifest-v1.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+  // Recreate a valid manifest entry written by a pre-compaction server.
+  const digest = crypto.createHash('sha256').update(formatted).digest('hex');
+  const legacy = path.join(dir, `${digest}.asset`);
+  fs.writeFileSync(legacy, formatted);
+  manifest.entries[name] = {source: `${file}\0${identity(file)}`, snapshot: identity(legacy), digest, size: Buffer.byteLength(formatted)};
+  fs.writeFileSync(manifestFile, JSON.stringify(manifest));
+  const migrated = create();
+  assert.equal(migrated.stats.captured, 1);
+  assert.equal(migrated.stats.reused, 2);
+  assert.equal(migrated.prefix, first.prefix);
+  const asset = migrated.assets.get(name);
+  assert.equal(fs.readFileSync(asset.file, 'utf8'), JSON.stringify(messages));
+  assert.deepEqual(JSON.parse(fs.readFileSync(asset.file, 'utf8')), messages);
+  assert.equal(fs.readFileSync(file, 'utf8'), formatted);
+  assert.equal(fs.existsSync(legacy), false);
+  const warm = create();
+  assert.equal(warm.stats.captured, 0);
+  assert.equal(warm.stats.reused, 3);
+  assert.equal(warm.prefix, migrated.prefix);
+  fs.writeFileSync(file, JSON.stringify(messages, null, 4));
+  const whitespace = create();
+  assert.equal(whitespace.prefix, migrated.prefix);
+  fs.writeFileSync(file, JSON.stringify({...messages, title: 'Changed'}, null, 2));
+  assert.notEqual(create().prefix, migrated.prefix);
 });

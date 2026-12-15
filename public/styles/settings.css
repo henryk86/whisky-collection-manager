@@ -207,6 +207,10 @@
   color: var(--ds-color-status-success);
 }
 
+.backup-job-state.warning {
+  color: var(--ds-color-status-warning-text);
+}
+
 .backup-job-state.failed {
   color: var(--ds-color-status-danger);
 }

@@ -266,15 +266,22 @@ export function getDashboard(req) {
       }
     }
   } catch { /* optional target path missing */}
+  const configuredProfiles = profiles().profiles;
+  const snapshots = {...(status.snapshots || {})};
+  for (const profile of configuredProfiles) {
+    if (profile.format === 'zip' && profile.provider !== 'local' && Array.isArray(snapshots[profile.id])) {
+      snapshots[profile.id] = snapshots[profile.id].filter(item => item.publicationVersion === 1);
+    }
+  }
   return {
-    profiles: profiles().profiles,
+    profiles: configuredProfiles,
     targets,
     worker: {
       online: Date.now() - lastUpdate < 120000,
       updatedAt: status.updatedAt || null,
     },
     jobs: Array.isArray(status.jobs) ? status.jobs.slice(0, 50) : [],
-    snapshots: status.snapshots || {},
+    snapshots,
     remotes: Array.isArray(status.remotes) ? status.remotes : [],
     timeZone: status.timeZone || 'Europe/Berlin',
     passwordConfigured: hasBackupPassword(),

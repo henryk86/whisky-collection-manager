@@ -20,12 +20,24 @@ export const authRoutes = [
   },
   {
     method: 'POST',
+    path: /^\/api\/auth\/setup-dismiss$/,
+    /**
+     * Acknowledges only the pending first-run notice for the entire installation.
+     * @param {string[]} _ Unused route captures.
+     * @param {*} body Untrusted JSON containing the public setupNoticeId.
+     * @param {import('node:http').IncomingMessage} req Incoming request used for session metadata.
+     * @return {ReturnType<typeof auth.dismissSetupNotice>} Current authentication status.
+     */
+    run: (_, body, req) => auth.dismissSetupNotice(req, body),
+  },
+  {
+    method: 'POST',
     path: /^\/api\/auth\/login$/,
     /**
      * Authenticates credentials and lets the service set the session cookie.
      *
      * @param {string[]} _ Unused route captures.
-     * @param {*} body Untrusted JSON: Username and password fields.
+     * @param {*} body Untrusted JSON: Username, password and optional first-run setupNoticeId fields.
      * @param {import('node:http').IncomingMessage} req Incoming request used for authorization or request metadata.
      * @param {import('node:http').ServerResponse} res Response whose session cookie is set or expired.
      * @return {ReturnType<typeof auth.login>} Authenticated session status.

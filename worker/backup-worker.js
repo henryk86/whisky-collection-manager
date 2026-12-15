@@ -14,11 +14,12 @@ import {writeDurableFile, syncDirectory, ensureDurableDirectory, syncFile} from 
 import {backupJobError, serializeBackupJobError}
   from '../shared/backup-job-errors.js';
 import {BACKUP_PASSWORD_FAILURE} from '../shared/backup-password.js';
-import {commandFailureDiagnostic, logBackupJobFailure}
+import {commandFailureDiagnostic, logBackupJobFailure, unexpectedBackupDiagnostic}
   from './backup-diagnostics.js';
 
 import {readBackupControlJson, writeBackupControlJson} from '../shared/backup-control.js';
 import {isBackupTargetPath, isBackupRemoteName} from '../shared/backup-targets.js';
+import {publishRemoteZip, listPublishedRemoteZips, deletePublishedRemoteZip, verifyDownloadedRemoteZip} from './remote-zip-publication.js';
 
 const CONTROL = path.resolve(process.env.BACKUP_CONTROL_DIR || '/backup-control');
 const LOCAL_ROOT = path.resolve(process.env.BACKUP_TARGET_ROOT || '/backup-targets');
@@ -153,7 +154,7 @@ function jobEnv() {
  * @param {!Object=} options3 Destructured options for this operation.
  * @return {!Promise<*>} Captured subprocess standard output; rejects on failure or timeout.
  */
-export function runCommand(binary, args, {cwd, timeout = 3600000} = {}) {
+export function runCommand(binary, args, {cwd, timeout = 3600000, grace = 15000, stdoutOnly = false} = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(binary, args, {cwd, env: jobEnv(), stdio: ['ignore', 'pipe', 'pipe'], shell: false});
     let output = '';
@@ -164,12 +165,28 @@ export function runCommand(binary, args, {cwd, timeout = 3600000} = {}) {
     );
     child.stderr.on('data', part => {
       const chunk = part.toString('utf8');
-      output = (output + chunk).slice(-120000);
+      if (!stdoutOnly) output = (output + chunk).slice(-120000);
       stderr = (stderr + chunk).slice(-6000);
     });
-    const timer = setTimeout(() => child.kill('SIGKILL'), timeout);
-    child.on('error', err => {
+    let timedOut = false;
+    /** @type {ReturnType<typeof setTimeout>|undefined} */
+    let forceTimer;
+    const timer = setTimeout(() => {
+      if (child.exitCode !== null || child.signalCode !== null) return;
+      timedOut = true;
+      child.kill('SIGTERM');
+      forceTimer = setTimeout(() => {
+        if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+      }, grace);
+    }, timeout);
+    child.once('exit', () => {
       clearTimeout(timer);
+      clearTimeout(forceTimer);
+    });
+    child.on('error', err => {
+      if (timedOut) return; // Keep waiting for close and preserve the forced termination timer.
+      clearTimeout(timer);
+      clearTimeout(forceTimer);
       const failure = /** @type {NodeJS.ErrnoException} */ (err);
       reject(Object.assign(failure, {
         backupCommand: binary,
@@ -178,7 +195,11 @@ export function runCommand(binary, args, {cwd, timeout = 3600000} = {}) {
     });
     child.on('close', (code, signal) => {
       clearTimeout(timer);
-      if (code === 0) resolve(output);
+      clearTimeout(forceTimer);
+      if (timedOut) {
+        const error = backupJobError('backup.errors.commandTimeout');
+        reject(Object.assign(error, {backupDiagnostic: commandFailureDiagnostic(binary, code, signal, 'Zeitlimit ueberschritten')}));
+      } else if (code === 0) resolve(output);
       else {
         const error = backupJobError(binary === 'rclone' ? 'backup.errors.rcloneFailed' : 'backup.errors.resticFailed');
         reject(Object.assign(error, {backupDiagnostic: commandFailureDiagnostic(binary, code, signal, stderr || output.slice(-6000))}));
@@ -195,6 +216,14 @@ export function runCommand(binary, args, {cwd, timeout = 3600000} = {}) {
  * @return {Promise<*>} Subprocess result.
  */
 const restic = (repo, args, options) => runCommand('restic', ['-r', repo, ...args], options);
+
+/**
+ * Invokes Rclone directly, keeping diagnostic stderr out of machine-readable stdout.
+ * @param {string[]} args Rclone arguments (native remote:path syntax).
+ * @param {{timeout?: number}=} options Command time limit.
+ * @return {Promise<string>} Standard output.
+ */
+const rclone = (args, options) => runCommand('rclone', args, {...options, stdoutOnly: true});
 
 /**
  * Parses snapshots data from JSON input.
@@ -253,13 +282,7 @@ async function zipFilesFor(profile, repo) {
       if (error.code === 'ENOENT') entries = []; else throw error;
     }
   } else {
-    const output = await runCommand('rclone', ['lsjson', '--files-only', repo], {timeout: 120000});
-    let listing;
-    try {listing = JSON.parse(output);} catch {
-      throw backupJobError('backup.errors.invalidRcloneListing');
-    }
-    if (!Array.isArray(listing)) throw backupJobError('backup.errors.invalidRcloneListing');
-    entries = listing.filter(item => ZIP_FILE.test(item.Name) && !item.IsDir).map(item => ({name: item.Name, size: item.Size}));
+    entries = await listPublishedRemoteZips(rclone, repo, ZIP_FILE);
   }
   return entries.sort((a, b) => b.name.localeCompare(a.name)).map(entry => ({
     id: entry.name,
@@ -268,6 +291,7 @@ async function zipFilesFor(profile, repo) {
     time: `${entry.name.slice(14, 24)}T${entry.name.slice(25, 27)}:${entry.name.slice(28, 30)}:${entry.name.slice(31, 33)}.${entry.name[33] === '-' && /\d{3}/.test(entry.name.slice(34, 37)) ? entry.name.slice(34, 37) : '000'}Z`,
     size: entry.size,
     format: 'zip',
+    ...('publicationVersion' in entry ? {publicationVersion: entry.publicationVersion, sha256: entry.sha256} : {}),
   }));
 }
 
@@ -310,61 +334,130 @@ export function selectZipRetention(items, retention) {
 }
 
 /**
- * Applies the configured ZIP retention policy and deletes expired local or remote archives.
- *
- * @param {*} profile Backup profile specifying the storage provider and retention limits.
- * @param {*} repo Repository used for the check.
- * @param {*} items Entries to process.
- * @return {!Promise<*>} Completion of retention pruning.
+ * Captures a local target identity and rejects a missing or replaced mount.
+ * @param {Object} profile Backup profile.
+ * @param {string} repo Local backup directory.
+ * @return {string} Canonical path and filesystem identity.
  */
-async function zipPrune(profile, repo, items) {
-  const keep = selectZipRetention(items, profile.retention);
-  for (const item of items) {
-    if (keep.has(item.id)) continue;
-    if (profile.provider === 'local') fs.unlinkSync(path.join(repo, item.filename));
-    else await runCommand('rclone', ['deletefile', `${repo}/${item.filename}`], {timeout: 120000});
-  }
-  return items.filter(item => keep.has(item.id));
+function localTargetIdentity(profile, repo) {
+  if (repositoryFor(profile) !== repo) throw backupJobError('backup.errors.invalidLocalTarget');
+  const stat = fs.statSync(repo, {bigint: true});
+  return `${fs.realpathSync(repo)}:${stat.dev}:${stat.ino}`;
 }
 
 /**
- * Creates and verifies an encrypted ZIP backup from a consistent source snapshot, then applies retention.
- *
+ * Records a safe warning without exposing command output or paths in status.
+ * @param {string[]} warnings Public warning codes.
+ * @param {string} code Stable warning identifier.
+ * @param {unknown} error Technical failure.
+ */
+function recordWarning(warnings, code, error) {
+  if (!warnings.includes(code)) warnings.push(code);
+  console.warn(`[Backup-Worker] ${code}: ${unexpectedBackupDiagnostic(error)}`);
+}
+
+/**
+ * Prunes only after confirming the new archive exists. Individual local
+ * permission failures are recoverable; target or remote failures stop pruning.
+ * @param {Object} profile Backup profile.
+ * @param {string} repo Repository path.
+ * @param {string} filename Newly published archive, always retained.
+ * @param {() => void} assertTarget Revalidates local target identity.
+ * @param {string[]} warnings Public warning codes.
+ * @return {Promise<void>} Completion of retention attempts.
+ */
+async function zipPrune(profile, repo, filename, assertTarget, warnings) {
+  assertTarget();
+  const items = await zipFilesFor(profile, repo);
+  if (!items.some(item => item.filename === filename)) throw backupJobError('backup.errors.missingFile');
+  const keep = selectZipRetention(items, profile.retention);
+  keep.add(filename);
+  for (const item of items) {
+    if (keep.has(item.id)) continue;
+    assertTarget();
+    if (profile.provider !== 'local') {
+      await deletePublishedRemoteZip(rclone, repo, item.filename);
+      continue;
+    }
+    try {fs.unlinkSync(path.join(repo, item.filename));}
+    catch (error) {
+      assertTarget();
+      if (error.code === 'ENOENT') continue;
+      if (!['EACCES', 'EPERM', 'EBUSY', 'EROFS'].includes(error.code)) throw error;
+      recordWarning(warnings, 'backup.warnings.retentionIncomplete', error);
+    }
+  }
+}
+
+/**
+ * Creates and verifies an encrypted ZIP, publishes it, then independently
+ * attempts retention and staging cleanup. A published archive stays successful.
  * @param {*} job Queued backup job and its snapshot identifier.
  * @param {*} profile Backup profile specifying destination provider and retention.
- * @param {*} repo Repository used for the check.
- * @param {*} status Status value determining the next action.
- * @return {!Promise<*>} Backup-job result containing the archive information.
+ * @param {string} repo Repository used for the check.
+ * @param {*} status Worker status record.
+ * @return {Promise<Object>} Backup result with optional warnings.
  */
 async function runZipBackup(job, profile, repo, status) {
   const folder = await ensureSourceSnapshot(job);
   const local = profile.provider === 'local';
   const filename = archiveName(job);
-  if (local && fs.existsSync(path.join(repo, 'config'))) throw backupJobError('backup.errors.legacyTargetForZip');
   const tempFolder = local ? repo : path.join(CONTROL, 'zip-temp', job.id);
-  ensureDurableDirectory(tempFolder);
   const temporary = path.join(tempFolder, `.${filename}.part`);
   const finished = path.join(tempFolder, filename);
+  const warnings = [];
+  let published = false;
+  let identity = '';
+  /** Rechecks the destination before accessing its contents. */
+  const assertTarget = () => {
+    if (local && (!identity || localTargetIdentity(profile, repo) !== identity)) {
+      throw backupJobError('backup.errors.invalidLocalTarget');
+    }
+  };
   try {
+    if (local) {
+      repositoryFor(profile);
+      if (fs.existsSync(path.join(repo, 'config'))) throw backupJobError('backup.errors.legacyTargetForZip');
+    }
+    ensureDurableDirectory(tempFolder);
+    if (local) identity = localTargetIdentity(profile, repo);
     const password = backupPassword();
     writeReadableZip(folder, temporary, password);
-    // Authenticate every AES-256 entry before publishing to the target.
     verifyZipArchive(temporary, password);
+    assertTarget();
     fs.renameSync(temporary, finished);
     syncDirectory(tempFolder);
     if (!local) {
-      await runCommand('rclone', ['copyto', finished, `${repo}/${filename}`], {timeout: 3600000});
+      await publishRemoteZip(rclone, repo, finished);
     }
-    status.snapshots[profile.id] = await zipPrune(profile, repo, await zipFilesFor(profile, repo));
-    return {
-      message: 'AES-256-geschütztes ZIP-Backup erstellt (Sammlung, Bilder und Dokumente)',
-      snapshotCount: status.snapshots[profile.id].length, filename,
-    };
+    published = true;
+    try {await zipPrune(profile, repo, filename, assertTarget, warnings);}
+    catch (error) {recordWarning(warnings, 'backup.warnings.retentionIncomplete', error);}
+    try {
+      assertTarget();
+      const remaining = await zipFilesFor(profile, repo);
+      if (!remaining.some(item => item.filename === filename)) throw backupJobError('backup.errors.missingFile');
+      status.snapshots[profile.id] = remaining;
+    } catch (error) {
+      delete status.snapshots[profile.id];
+      recordWarning(warnings, 'backup.warnings.inventoryUnavailable', error);
+    }
   } finally {
-    fs.rmSync(folder, {recursive: true, force: true});
-    fs.rmSync(temporary, {force: true});
-    if (!local) fs.rmSync(tempFolder, {recursive: true, force: true});
+    for (const resource of [folder, local ? temporary : tempFolder]) {
+      try {
+        if (local && resource === temporary) assertTarget();
+        fs.rmSync(resource, {recursive: resource !== temporary, force: true});
+      } catch (error) {
+        // Never mask the original publication error with cleanup failure.
+        recordWarning(warnings, 'backup.warnings.cleanupIncomplete', error);
+      }
+    }
   }
+  return {
+    message: 'AES-256-geschütztes ZIP-Backup erstellt (Sammlung, Bilder und Dokumente)',
+    snapshotCount: status.snapshots[profile.id]?.length ?? null, filename,
+    ...(published && warnings.length ? {warnings} : {}),
+  };
 }
 
 /**
@@ -420,7 +513,8 @@ async function prepareZipRestore(job, profile, repo) {
       if (!fs.lstatSync(source).isFile()) throw backupJobError('backup.errors.invalidZipFile');
       fs.copyFileSync(source, target, fs.constants.COPYFILE_EXCL);
     } else {
-      await runCommand('rclone', ['copyto', `${repo}/${selected.filename}`, target], {timeout: 3600000});
+      await rclone(['copyto', `${repo}/${selected.filename}`, target]);
+      await verifyDownloadedRemoteZip(target, selected);
     }
     syncFile(target);
     syncDirectory(folder);
@@ -506,7 +600,9 @@ function backupPassword() {
  * @return {!Promise<(!Object)>} Job result containing a message and any snapshot or restore metadata.
  */
 export async function executeJob(job, profile, status) {
-  const repo = repositoryFor(profile);
+  const repository = repositoryFor(profile);
+  // Restic uses rclone:remote:path; Rclone itself uses remote:path.
+  const repo = profile.provider !== 'local' && (formatOf(profile) === 'zip' || job.type === 'test') ? repository.slice('rclone:'.length) : repository;
   if (job.type === 'test') {
     // Test writes, not just read-only directory listings.
     const probe = `.whisky-write-test-${job.id}`;
@@ -519,8 +615,8 @@ export async function executeJob(job, profile, status) {
       const probePath = path.join(CONTROL, probe);
       fs.writeFileSync(probePath, 'test', {flag: 'wx', mode: 0o600});
       try {
-        await runCommand('rclone', ['copyto', probePath, `${repo}/${probe}`], {timeout: 120000});
-        await runCommand('rclone', ['deletefile', `${repo}/${probe}`], {timeout: 120000});
+        await rclone(['copyto', probePath, `${repo}/${probe}`], {timeout: 120000});
+        await rclone(['deletefile', `${repo}/${probe}`], {timeout: 120000});
       } finally {fs.rmSync(probePath, {force: true});}
     }
     return {message: 'Schreibtest erfolgreich: Backup-Ziel ist bereit'};
@@ -542,7 +638,8 @@ export async function executeJob(job, profile, status) {
         fs.mkdirSync(folder, {recursive: true, mode: 0o700});
         try {
           const file = path.join(folder, item.filename);
-          await runCommand('rclone', ['copyto', `${repo}/${item.filename}`, file]);
+          await rclone(['copyto', `${repo}/${item.filename}`, file]);
+          await verifyDownloadedRemoteZip(file, item);
           verifyZipArchive(file);
         } finally {fs.rmSync(folder, {recursive: true, force: true});}
       }

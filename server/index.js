@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {createRequestHandler} from './app.js';
 import {
   PORT, HOST, HTTPS_ENABLED, HTTP_ENABLED, HTTPS_PORT, HTTPS_CERT_FILE,
-  HTTPS_KEY_FILE, ALLOWED_HOSTS
+  HTTPS_KEY_FILE, ALLOWED_HOSTS, ALLOWED_HOST_SOURCES
 } from './config.js';
 export {createServer} from './app.js';
 /**
@@ -27,7 +27,8 @@ export function startServers({liveAssets = false, developmentRequest} = {}) {
       cert: fs.readFileSync(HTTPS_CERT_FILE),
     };
   }
-  console.log(`Erlaubte Hosts: ${[...ALLOWED_HOSTS].sort().join(', ')} (zusaetzliche Adressen: ALLOWED_HOSTS)`);
+  console.log(`Erlaubte Hosts: ${JSON.stringify([...ALLOWED_HOSTS].sort()).replace(/[\u007f-\u009f\u2028\u2029]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`)}`);
+  console.log(`Host-Konfiguration (Loopback immer erlaubt): ${JSON.stringify(ALLOWED_HOST_SOURCES).replace(/[\u007f-\u009f\u2028\u2029]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`)}`);
   const handler = createRequestHandler({prewarmPhotos: true, liveAssets, developmentRequest});
   // Debug middleware is never loaded by the regular server entrypoint.
   const listenHost = developmentRequest ? '127.0.0.1' : HOST;

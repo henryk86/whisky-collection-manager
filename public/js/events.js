@@ -6,6 +6,7 @@ import {chooseLanguage, t} from './i18n/index.js';
 import {request, sessionRevision, editCondition} from './api.js';
 import {toast, reportLoadFailure} from './ui/notifications.js';
 import {bindExportGroups, bindSplitButtons} from './ui/buttons.js';
+import {togglePasswordVisibility} from './ui/password-visibility-action.js';
 import {bindDualRanges} from './ui/dual-range.js';
 import {preserveManualComposition, suggestSingleDistilleryComposition} from './features/forms/composition.js';
 import {replaceAnalyticsFilters} from './navigation/routes.js';
@@ -678,6 +679,7 @@ export function bindEvents(
       event.preventDefault();
     }
     try {
+      if (button.dataset.act === 'auth-toggle-password' && button instanceof HTMLElement) {togglePasswordVisibility(button); return;}
       if (button.dataset.act.startsWith('auth-')) {await auth.handleAction(button); return;}
       if (preparing.has(button)) return;
       const name = button.dataset.act;

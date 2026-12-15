@@ -64,6 +64,8 @@ function assertNoInsuranceResources(requests) {
 function assertNoActionOnlyResources(requests, collection = false) {
   assert.ok(!requests.some(path => /\/js\/events\/(?:backup|analytics|import|warehouse|tasting|photo-editor)-actions\.js$/.test(path)), 'Action-only modules must not be fetched before an action');
   assert.ok(!requests.includes('/js/features/forms/media-selection.js'), 'Editor media selection must not load before opening an editor');
+  assert.ok(!requests.includes('/js/features/auth/controller.js'), 'Account UI must not load for an unrestricted anonymous session');
+  assert.ok(!requests.includes('/templates/auth/controller.html'), 'Account templates must not load before account interaction');
   if (!collection) assert.ok(!requests.includes('/js/ui/collection-picker.js'), 'Collection picker must not be fetched on unrelated routes');
 }
 
