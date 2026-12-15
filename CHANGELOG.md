@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.30.1 - 2026-12-15
+
+- test: replace backup warning regex with native DOM assertions
+- fix: decouple password visibility from lazy authentication controller
+- test: support null-prototype objects from native env parser
+- fix: lazy-load authentication UI to reduce startup payload
+- fix: correct backup retention callback JSDoc type
+- fix: compact locale JSON in immutable build snapshots
+- fix: verify remote backup publication before retention
+- fix: separate backup publication from retention failures
+- fix: gracefully terminate timed-out backup commands
+- docs: clarify required content security policy exceptions
+- fix: improve allowed host configuration diagnostics
+- refactor: use native Node.js environment file parsing
+- fix: enable login protection directly during first-run setup
+
 ## 1.30.0 - 2026-12-15
 
 - fix: replace system theme monitor icon with half-filled circle
