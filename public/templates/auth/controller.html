@@ -62,6 +62,16 @@
 </form>
 <!-- /wcm-template -->
 
+<!-- wcm-template:authSetupNotice -->
+<div class="auth-form">
+  <p>{{t:auth.setupNoticeDescription}}</p>
+  <p class="muted auth-note">{{t:auth.setupNoticeInstructions}}</p>
+  {{content:errorText}}
+  <div class="actions auth-actions auth-actions--stacked" data-ds-action-toolbar="end">{{content:activate}}
+    {{content:skip}}</div>
+</div>
+<!-- /wcm-template -->
+
 <!-- wcm-template:authLoginForm -->
 <form id="auth-login-form" class="auth-form auth-form-main">
   {{content:field}}

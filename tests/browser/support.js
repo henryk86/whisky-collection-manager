@@ -47,7 +47,7 @@ after(async () => {
 async function openApp(page, base, options = {}) {
   if (!domOnly) {
     await page.goto(`${base}/${options.query || ''}`);
-    await waitForInitialContent(page);
+    await waitForInitialContent(page, options);
     return;
   }
   await page.goto(`about:blank${options.query || ''}`);
@@ -61,15 +61,20 @@ async function openApp(page, base, options = {}) {
   });
   const html = await (await fetch(base)).text();
   await page.setContent(html.replace('<head>', `<head><base href="${base}/">`));
-  await waitForInitialContent(page);
+  await waitForInitialContent(page, options);
 }
 
 /**
  * Waits for the initial route, not merely the shell shown during loading.
  * Images and independently loaded detail storage may still be pending.
  * @param {*} page Playwright page.
+ * @param {{waitForSetup?: boolean}=} options Explicitly expect the first-run notice.
  */
-async function waitForInitialContent(page) {
+async function waitForInitialContent(page, options = {}) {
+  if (options.waitForSetup) {
+    await page.locator('[data-act="auth-setup-continue"]').waitFor({state: 'visible'});
+    return;
+  }
   await page.locator('#app:has(> .site-header) > main:not(:has(> .ds-loading-state))').waitFor({state: 'visible'});
 }
 

@@ -2,11 +2,11 @@
 
 ## Aktivierung und erster Zugang
 
-Loginpflicht standardmäßig **aus**; Nutzerverwaltung immer geschützt. Ohne Loginpflicht kann jedes Gerät, das WCM über das Netz erreicht, die Sammlung lesen und ändern. Die Ersteinrichtung (Serverausgabe) und die Nutzerverwaltung weisen darauf hin; das Ausschalten erfordert eine Bestätigung mit diesem Hinweis. Administrative Backups bleiben zusätzlich geschützt.
+Loginpflicht standardmäßig **aus**; Nutzerverwaltung immer geschützt. Ohne Loginpflicht kann jedes Gerät, das WCM über das Netz erreicht, die Sammlung lesen und ändern. Bei Neuinstallationen weisen die Serverausgabe und ein einmaliger Hinweis pro Installation bis zur Bestätigung oder zum Abschluss des ersten Administrator-Passwortwechsels darauf hin. Der Hinweis bietet die direkte Aktivierung der Loginpflicht nach Eingabe des einmaligen Administrator-Startpassworts oder das bewusste Fortfahren ohne Loginpflicht an. Die Aktivierung wird serverseitig gespeichert; anschließend bleibt der erste Passwortwechsel zwingend. Das Fortfahren schließt den Ersteinrichtungshinweis serverweit in `user.json` ab, ohne die Loginpflicht oder Zugangsdaten zu ändern. Weitere Geräte erhalten keinen erneuten Hinweis. Jedes Gerät mit Zugriff auf die noch ungeschützte Installation kann diese Bestätigung vornehmen. Bestehende Installationen erhalten keinen neuen Hinweis. Die Nutzerverwaltung weist ebenfalls darauf hin; das Ausschalten erfordert eine Bestätigung mit diesem Hinweis. Administrative Backups bleiben zusätzlich geschützt.
 
 1. Startpasswort für `admin` aus einmaliger Serverausgabe lesen (`docker compose logs app`). Zufällig generiert, nur als Hash gespeichert, keine erneute Ausgabe.
 2. **Anmelden**; beim Erstlogin ein neues, nicht triviales Passwort mit mindestens 12 Zeichen setzen. Logs vertraulich behandeln (können das Startpasswort dauerhaft enthalten).
-3. **Einstellungen → Nutzerverwaltung**: Loginpflicht durch authentifizierten Administrator ein-/ausschalten; Bestätigung im Anwendungsdialog.
+3. Falls nicht bereits beim Ersteinrichtungshinweis aktiviert: **Einstellungen → Nutzerverwaltung**: Loginpflicht durch authentifizierten Administrator ein-/ausschalten; Bestätigung im Anwendungsdialog.
 
 ## Konten und Berechtigungen
 

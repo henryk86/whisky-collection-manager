@@ -7,10 +7,10 @@ import path from 'node:path';
  * Every integration test uses an isolated temporary collection and a separate
  * process.
  *
- * @param {{parentDirectory?: string, prepareAssets?: boolean, measureMemory?: boolean, liveAssets?: boolean, debugToolbar?: boolean, debugConfigured?: boolean, production?: boolean}=} options Isolated data root, asset mode and optional memory measurement.
+ * @param {{parentDirectory?: string, prepareAssets?: boolean, measureMemory?: boolean, liveAssets?: boolean, debugToolbar?: boolean, debugConfigured?: boolean, production?: boolean, initialSetupNotice?: boolean}=} options Isolated data root, asset mode and optional memory measurement.
  * @return {!Promise<!Object>} Promise fulfilled when the operation completes.
  */
-export async function startTestServer({parentDirectory = os.tmpdir(), prepareAssets = false, measureMemory = false, liveAssets = false, debugToolbar = false, debugConfigured = false, production = false} = {}) {
+export async function startTestServer({parentDirectory = os.tmpdir(), prepareAssets = false, measureMemory = false, liveAssets = false, debugToolbar = false, debugConfigured = false, production = false, initialSetupNotice = false} = {}) {
   const dir = fs.mkdtempSync(path.join(parentDirectory, 'whisky-test-'));
   const backupControl = process.env.BACKUP_CONTROL_DIR || path.join(dir, 'backup-control');
   fs.mkdirSync(backupControl, {recursive: true});
@@ -44,6 +44,16 @@ export async function startTestServer({parentDirectory = os.tmpdir(), prepareAss
 
   try {
     await restart();
+    if (!initialSetupNotice) {
+      // Ordinary fixtures represent installations that predate the first-run notice.
+      // Keep the actual initial credentials for tests of the password-change flow.
+      const file = path.join(dir, 'data', 'user.json');
+      const store = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (store.setupNoticeId) {
+        delete store.setupNoticeId;
+        fs.writeFileSync(file, JSON.stringify(store, null, 2) + '\n');
+      }
+    }
     return {
       dir,
       get base() {return running?.base;},

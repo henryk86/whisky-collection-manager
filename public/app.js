@@ -84,6 +84,7 @@ function shell(content) {
 }
 const viewOptions = {state, selectors, shell, navigate, refresh, editGuard, updateHistory: navigation.updateHistory, ...modal};
 const auth = createAuthController({root, state, render, refresh,
+  onSetupResume: consumeExtensionImport,
   /** Clears every private resource across the authentication boundary. */
   resetResources: resetSession,
   /** Transfers ownership before mounting authentication UI. */

@@ -18,7 +18,7 @@ import {ensureDurableDirectory, writeDurableFile} from '../../shared/durable-fil
 /** @typedef {import('../domain/auth-store.js').PasswordCredential} PasswordCredential */
 /** @typedef {import('../domain/auth-store.js').StoredUser} StoredUser */
 /** @typedef {import('../domain/auth-store.js').AuthStore} AuthStore */
-/** @typedef {{required: boolean, user: PublicUser|null, canManageUsers: boolean}} SessionInfo */
+/** @typedef {{required: boolean, user: PublicUser|null, canManageUsers: boolean, setupNoticeId?: string}} SessionInfo */
 
 // Node's promisify declaration selects the overload without ScryptOptions.
 const scrypt = /** @type {(password: import('node:crypto').BinaryLike, salt: import('node:crypto').BinaryLike, keylen: number, options: import('node:crypto').ScryptOptions) => Promise<Buffer>} */ (promisify(crypto.scrypt));
@@ -208,7 +208,7 @@ export function initializeAuth() {
     try {
       writeDurableFile(
         FILE,
-        JSON.stringify({schemaVersion: 1, loginRequired: false, users: [user]}, null, 2) + '\n',
+        JSON.stringify({schemaVersion: 1, loginRequired: false, users: [user], setupNoticeId: crypto.randomUUID()}, null, 2) + '\n',
         {exclusive: true}
       );
       console.log(`WCM Erstzugang: Benutzer admin, einmaliges Startpasswort: ${password}`);
@@ -270,7 +270,28 @@ export function sessionInfo(req, touch = true) {
     required: data.loginRequired,
     user: publicUser(user),
     canManageUsers: user?.role === 'admin' && !user.mustChangePassword,
+    ...(!user && !data.loginRequired && data.setupNoticeId ? {setupNoticeId: data.setupNoticeId} : {}),
   };
+}
+
+/**
+ * Completes the pending first-run notice for the installation without changing login settings.
+ * The public notice ID guards against stale requests after a reset or restore; it is not a credential.
+ * @param {AuthRequest} req Request carrying any current session cookie.
+ * @param {*} body Untrusted JSON containing the public setupNoticeId.
+ * @return {Promise<SessionInfo>} Current session state after acknowledgement or a stale-request no-op.
+ */
+export function dismissSetupNotice(req, body) {
+  return serialize(() => {
+    const data = store();
+    const session = sessionInfo(req);
+    if (session.setupNoticeId && body?.setupNoticeId === session.setupNoticeId) {
+      const updated = {...data};
+      delete updated.setupNoticeId;
+      save(updated);
+    }
+    return sessionInfo(req);
+  });
 }
 
 /**
@@ -315,6 +336,7 @@ export function authorizeRequest(req, url) {
     return; // Separate worker-token authorization.
   if (pathname === '/api/version' && req.method === 'GET') return; // Docker healthcheck.
   if (pathname === '/api/auth/session' && req.method === 'GET') return;
+  if (pathname === '/api/auth/setup-dismiss' && req.method === 'POST') return;
   if (pathname === '/api/auth/login' && req.method === 'POST') return;
   if (pathname === '/api/auth/logout' && req.method === 'POST') return;
   if (pathname === '/api/auth/password' && req.method === 'POST') {requireUser(req, false, true); return;}
@@ -333,13 +355,14 @@ export function authorizeRequest(req, url) {
  * Checks credentials with per-account/IP rate limits, creates a bounded in-memory session, and sets the session cookie.
  *
  * @param {AuthRequest} req Request used for the client address and cookie security.
- * @param {*} body Untrusted username and password fields.
+ * @param {*} body Untrusted username, password and optional first-run setupNoticeId fields.
  * @param {AuthResponse} response Response on which Set-Cookie is written.
  * @return {Promise<SessionInfo>} New authenticated session state; rejects with an authentication or rate-limit error.
  */
 export async function login(req, body, response) {
   const username = typeof body?.username === 'string' ? body.username.toLowerCase().trim() : '';
   const password = body?.password;
+  const setupNoticeId = body?.setupNoticeId;
   if (!/^[a-z0-9._-]{3,32}$/.test(username) || typeof password !== 'string' || password.length > 256 || Buffer.byteLength(password, 'utf8') > 256) throw authError('api.errors.invalidCredentials', 401);
   prune();
   const address = (req.socket?.remoteAddress || '').slice(0, 60);
@@ -368,6 +391,18 @@ export async function login(req, body, response) {
     if (!verifiedUser || verifiedUser.salt !== user.salt || verifiedUser.passwordHash !== user.passwordHash) {
       outcome = 'failed';
       throw authError('api.errors.invalidCredentials', 401);
+    }
+    if (setupNoticeId !== undefined) {
+      // Only the initial administrator can activate protection through this
+      // first-run flow. The notice ID is a state guard, not a credential.
+      const data = store();
+      if (typeof setupNoticeId !== 'string' || !setupNoticeId || data.setupNoticeId !== setupNoticeId ||
+        data.loginRequired || verifiedUser.username !== 'admin' || verifiedUser.role !== 'admin' || !verifiedUser.mustChangePassword) {
+        outcome = 'failed';
+        throw authError('api.errors.invalidCredentials', 401);
+      }
+      save({...data, loginRequired: true});
+      sessions.clear();
     }
     outcome = 'accepted';
     const token = crypto.randomBytes(32).toString('hex');
@@ -441,6 +476,7 @@ export async function changePassword(req, body, response) {
     const data = structuredClone(store());
     const updated = data.users.find(item => item.id === user.id);
     Object.assign(updated, change, {mustChangePassword: false});
+    if (user.role === 'admin' && user.mustChangePassword) delete data.setupNoticeId;
     save(data);
     // Rotate session on privilege transition, including first-login flow.
     invalidateUser(user.id);

@@ -9,8 +9,9 @@ Basisadresse: `https://<SERVER-IP>:3543`; Collection `schemaVersion: 12`. Betrie
 
 ### Anmeldung und Nutzerverwaltung
 
-- `GET /api/auth/session`: öffentlich; Status `{required, user, canManageUsers}` (ohne Passwort-Hashes)
-- `POST /api/auth/login`: JSON `{username, password}`; setzt HttpOnly-/SameSite-Cookie, Secure bei HTTPS; 401 bei ungültigen Zugangsdaten, 429 bei ausgeschöpftem Loginversuchs- oder Nebenläufigkeitslimit mit `Retry-After` (Sekunden) und `errorParams.seconds`
+- `GET /api/auth/session`: öffentlich; Status `{required, user, canManageUsers}` (ohne Passwort-Hashes); bei einer Neuinstallation mit offenem Ersteinrichtungshinweis optional `setupNoticeId` (öffentliche, nicht geheime Kennung für den serverweiten Ersteinrichtungshinweis; nur ohne Sitzung und Loginpflicht)
+- `POST /api/auth/setup-dismiss`: öffentlich; JSON `{setupNoticeId}`. Entfernt ausschließlich die passende offene Ersteinrichtungskennung dauerhaft aus `user.json`, sofern Loginpflicht aus und keine Sitzung aktiv ist. Ändert weder Loginpflicht noch Konten oder Sitzungen. Fehlende, veraltete oder bereits bestätigte Kennungen sind ein No-op. Gibt den aktuellen Sitzungsstatus zurück; Host-/Origin-Schutz gilt unverändert.
+- `POST /api/auth/login`: JSON `{username, password}`, optional `setupNoticeId` zur direkten Aktivierung der Loginpflicht ausschließlich bei passender Ersteinrichtungskennung und erfolgreich verifiziertem initialem Administrator mit ausstehendem Passwortwechsel. Die Einstellung wird vor dem Setzen des Sitzungscookies gespeichert; der Passwortwechsel bleibt Pflicht. Ungültige oder veraltete Ersteinrichtungsanfragen liefern 401. Setzt HttpOnly-/SameSite-Cookie, Secure bei HTTPS; 401 bei ungültigen Zugangsdaten, 429 bei ausgeschöpftem Loginversuchs- oder Nebenläufigkeitslimit mit `Retry-After` (Sekunden) und `errorParams.seconds`
 - `POST /api/auth/logout`: beendet die Sitzung; kein JSON-Body erforderlich
 - `POST /api/auth/password`: angemeldet, JSON `{currentPassword, newPassword}`; erzwingt nach Erstlogin einen Passwortwechsel und rotiert das Sitzungstoken
 - `GET /api/auth/users`: Administrator; gibt nur öffentliche Nutzerinformationen zurück
