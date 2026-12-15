@@ -67,7 +67,7 @@ Host-Allowlist: `localhost`, `127.0.0.1`, `::1`, `CERT_DNS_NAMES`, `CERT_IP_ADDR
 
 **Vor Upgrade:** tatsächlich genutzte IPs und DNS-/Router-Namen gegen `CERT_IP_ADDRESSES`, `CERT_DNS_NAMES`, `ALLOWED_HOSTS` prüfen (DHCP/alte Installation). Neue Hosts vorher eintragen. Aktive Allowlist/unbekannte Hosts: `docker compose logs app`.
 
-Nach `.env`-Änderung `docker compose up -d --force-recreate app`; bei neuen SAN-Adressen `sh deploy/setup-pi.sh --renew-cert`. `ALLOWED_HOSTS` ändert kein Zertifikat.
+Nach `.env`-Änderung `docker compose up -d --force-recreate app`; bei neuen SAN-Adressen `sh deploy/setup-pi.sh --renew-cert`. `ALLOWED_HOSTS` ändert kein Zertifikat. Beim Start protokolliert die App die normalisierte wirksame Liste und die Beiträge der drei Konfigurationsvariablen; sie liest dafür nicht die SANs des ausgestellten Zertifikats aus.
 
 **Reverse Proxy:** HTTPS auch zum Backend, unveränderter Browser-`Host`, erlaubter Name und vertrauenswürdiges Backend-Zertifikat. TLS-Terminierung mit HTTP-Backend verursacht 403 bei Browser-Schreibzugriffen (Origin/Protokoll); `X-Forwarded-Proto` wird nicht vertraut. TLS-Prüfung nicht deaktivieren. Loginlimit gilt pro direkter Proxy-IP.
 

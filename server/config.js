@@ -59,9 +59,11 @@ if (HTTPS_ENABLED && HTTP_ENABLED && HTTPS_PORT === PORT) {
  * Loopback is always retained for the Docker healthcheck and backup worker.
  * CERT_* are injected by docker-compose from the same .env used to issue TLS.
  */
+export const ALLOWED_HOST_SOURCES = Object.fromEntries([
+  'ALLOWED_HOSTS', 'CERT_DNS_NAMES', 'CERT_IP_ADDRESSES',
+].map(name => [name, String(process.env[name] || '').split(',')
+  .map(value => value.trim().toLowerCase().replace(/^\[|\]$/g, ''))
+  .filter(Boolean)]));
 export const ALLOWED_HOSTS = new Set([
-  'localhost', '127.0.0.1', '::1',
-  ...['ALLOWED_HOSTS', 'CERT_DNS_NAMES', 'CERT_IP_ADDRESSES'].flatMap(name => String(process.env[name] || '').split(','))
-    .map(value => value.trim().toLowerCase().replace(/^\[|\]$/g, ''))
-    .filter(Boolean),
+  'localhost', '127.0.0.1', '::1', ...Object.values(ALLOWED_HOST_SOURCES).flat(),
 ]);
