@@ -23,6 +23,8 @@ test(
       path.join(projectRoot, 'scripts/offline-bundle.js'),
       path.join(root, 'scripts/offline-bundle.js')
     );
+    fs.mkdirSync(path.join(root, 'shared'));
+    fs.copyFileSync(path.join(projectRoot, 'shared/environment-file.js'), path.join(root, 'shared/environment-file.js'));
     // The two controlled substitutes validate the actual npm/start process
     // flow.
     // No external ONNX download, certificate tool or network is required.

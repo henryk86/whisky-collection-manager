@@ -1,27 +1,10 @@
-import fs from 'node:fs';
+import {readEnvironmentFile} from '../shared/environment-file.js';
 import path from 'node:path';
 // Load configuration before modules access process.env. Existing environment
 // variables take precedence, so CI, containers and test runs can override .env.
 const envPath = path.resolve(process.cwd(), '.env');
-if (fs.existsSync(envPath)) {
-  for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
-    const match = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
-    if (!match) {
-      continue;
-    }
-    const [, key, raw] = match;
-    if (Object.hasOwn(process.env, key)) {
-      continue;
-    }
-    let value = raw.trim();
-    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
-      value = value.slice(1, -1);
-    }
-    else {
-      value = value.replace(/\s+#.*$/, '').trim();
-    }
-    process.env[key] = value;
-  }
+for (const [key, value] of Object.entries(readEnvironmentFile(envPath))) {
+  if (!Object.hasOwn(process.env, key)) process.env[key] = value;
 }
 const configuredPort = Number(process.env.PORT ?? 3100);
 if (!Number.isInteger(configuredPort) || configuredPort < 1 || configuredPort > 65535) {
