@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.30.2 - 2026-12-15
+
+- fix: handle stale first-run setup and document environment syntax
+
 ## 1.30.1 - 2026-12-15
 
 - test: replace backup warning regex with native DOM assertions
