@@ -31,6 +31,10 @@ test('first-run activation persists before password change and survives server r
     assert.equal(activation.data.user.mustChangePassword, true);
     assert.equal(activation.data.canManageUsers, false);
     assert.ok(activation.cookie);
+    const stale = await call('/api/auth/login', 'POST', {username: 'admin', password, setupNoticeId});
+    assert.equal(stale.status, 409);
+    assert.equal(stale.data.errorCode, 'api.errors.setupStateChanged');
+    assert.equal(stale.cookie, undefined);
     const staleDismiss = await call('/api/auth/setup-dismiss', 'POST', {setupNoticeId, required: false});
     assert.equal(staleDismiss.status, 200);
     assert.equal(staleDismiss.data.required, true);
@@ -53,6 +57,9 @@ test('first-run activation persists before password change and survives server r
     assert.equal(changed.data.canManageUsers, true);
     assert.notEqual(changed.cookie, resumed.cookie);
     assert.equal((await call('/api/collection', 'GET', undefined, changed.cookie)).status, 200);
+    const staleAfterChange = await call('/api/auth/login', 'POST', {username: 'admin', password, setupNoticeId});
+    assert.equal(staleAfterChange.status, 409);
+    assert.equal(staleAfterChange.cookie, undefined);
     assert.equal((await call('/api/collection', 'GET', undefined, resumed.cookie)).status, 401);
     assert.equal((await call('/api/collection')).status, 401);
   } finally {
@@ -92,11 +99,53 @@ test('first-run dismissal is installation-wide, idempotent and cannot change log
     assert.deepEqual((await call('/api/auth/session')).data, expected);
     assert.equal((await call('/api/collection')).status, 200);
     const staleActivation = await call('/api/auth/login', {username: 'admin', password: server.initialPassword, setupNoticeId});
-    assert.equal(staleActivation.status, 401);
+    assert.equal(staleActivation.status, 409);
+    assert.equal(staleActivation.data.errorCode, 'api.errors.setupStateChanged');
     await server.restart();
     assert.deepEqual((await call('/api/auth/session')).data, expected);
     assert.deepEqual((await call('/api/auth/setup-dismiss', {setupNoticeId})).data, expected);
     assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), initial);
+  } finally {
+    await server.stop();
+  }
+});
+
+
+test('setup conflicts preserve existing failures and cannot bypass an active login limit', async () => {
+  const server = await startTestServer({initialSetupNotice: true});
+  try {
+    const call = async (url, body) => {
+      const response = await fetch(server.base + url, body === undefined ? {} : {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
+      });
+      return {status: response.status, data: await response.json(), cookie: response.headers.get('set-cookie'), retryAfter: response.headers.get('retry-after')};
+    };
+    const {setupNoticeId} = (await call('/api/auth/session')).data;
+    const password = server.initialPassword;
+    const login = body => call('/api/auth/login', {username: 'admin', password, ...body});
+    const foreign = await login({setupNoticeId: '00000000-0000-4000-8000-000000000001'});
+    assert.equal(foreign.status, 409);
+    assert.equal(foreign.data.errorCode, 'api.errors.setupStateChanged');
+    assert.equal(foreign.cookie, null);
+    assert.equal((await login({setupNoticeId: 'malformed'})).status, 401);
+    for (let index = 0; index < 3; index++) {
+      assert.equal((await login({setupNoticeId, password: 'wrong-password'})).status, 401);
+    }
+    assert.equal((await call('/api/auth/setup-dismiss', {setupNoticeId})).status, 200);
+    for (let index = 0; index < 6; index++) {
+      const stale = await login({setupNoticeId});
+      assert.equal(stale.status, 409);
+      assert.equal(stale.data.errorCode, 'api.errors.setupStateChanged');
+      assert.equal(stale.cookie, null);
+    }
+    assert.equal((await login({password: 'wrong-password'})).status, 401);
+    for (const body of [{setupNoticeId}, {}]) {
+      const locked = await login(body);
+      assert.equal(locked.status, 429);
+      assert.ok(Number(locked.retryAfter) > 0);
+      assert.equal(locked.cookie, null);
+    }
+    assert.deepEqual((await call('/api/auth/session')).data, {required: false, user: null, canManageUsers: false});
   } finally {
     await server.stop();
   }
