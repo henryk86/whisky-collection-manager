@@ -35,6 +35,7 @@ export const settingsIcon = renderTemplate('settingsIcon', {settingsIconPaths: s
  */
 export const themeSunIcon = renderTemplate('themeIcon');
 export const themeMoonIcon = renderTemplate('themeIcon2');
+export const themeSystemIcon = renderTemplate('themeSystemIcon');
 
 /**
  * Consistent edit/delete icons for bottlings, physical bottles and attachments.

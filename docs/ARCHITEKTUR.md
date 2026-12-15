@@ -90,7 +90,7 @@ Zentrale Modal-Verwaltung (`public/js/ui/modal.js`): Stack, Fokus, Escape, Hinte
 | `public/js/features/media-io.js` | Gemeinsame Bildlade- und Dateikonvertierungsfunktionen |
 | `public/js/ui/section-navigation.js` | Darstellung und Aktivierung der gemeinsamen Abschnittsnavigation |
 
-Fachlogik liefert stabile sprachunabhängige IDs; Übersetzung und lokalisierte Formatierung erfolgen an der UI- oder Exportgrenze. CSV/XLSX übernehmen die aktive Sprache über `lang` und verwenden `server/exports/localization.js` mit den vorhandenen Katalogen. Benutzerinhalte, gespeicherte Fachwerte und wiederherstellbare Backup-Formate bleiben unverändert. Eingabealiase und ältere Filterwerte werden an der Eingabegrenze kompatibel aufgelöst. Die Browserpräferenzen für Sprache und Theme sind von Sammlungsdaten getrennt.
+Fachlogik liefert stabile sprachunabhängige IDs; Übersetzung und lokalisierte Formatierung erfolgen an der UI- oder Exportgrenze. CSV/XLSX übernehmen die aktive Sprache über `lang` und verwenden `server/exports/localization.js` mit den vorhandenen Katalogen. Benutzerinhalte, gespeicherte Fachwerte und wiederherstellbare Backup-Formate bleiben unverändert. Eingabealiase und ältere Filterwerte werden an der Eingabegrenze kompatibel aufgelöst. Die Browserpräferenzen für Sprache und Theme sind von Sammlungsdaten getrennt. Der Header-Button durchläuft Light, Dark und Auto (System), zeigt den gewählten Modus an und speichert ihn browserlokal. Auto folgt `prefers-color-scheme` auch während der Nutzung.
 
 ### Geräteübergreifende Schnellerfassung
 

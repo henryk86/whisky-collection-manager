@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {session, seed, openSettingsFromMenu, openSettingsSection} from './support.js';
+import {setThemeMode, session, seed, openSettingsFromMenu, openSettingsSection} from './support.js';
 import {requestJson} from '../helpers/server.js';
 
 test('browser: tags are deliberately assigned, reused, displayed, filtered and managed independently', async () => {
@@ -265,7 +265,7 @@ test('browser: flavor and tag filters share inline panels, apply immediately and
     assert.equal(await more.innerText(), 'Filter');
     await page.locator('[data-act="toggle-collection-filter-panel"][data-filter-panel="general"]').click();
     for (const theme of ['light', 'dark']) {
-      if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('header [data-act="toggle-theme"]').click();
+      await setThemeMode(page, theme);
       for (const width of [320, 390, 768, 1024, 1440, 1920]) {
         await page.setViewportSize({width, height: 900});
         const headingHeights = await page.locator('.collection-mode-toggle,.collection-saved-menu > summary').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().height));
@@ -738,7 +738,7 @@ test('browser: overview facets reuse the floating column picker at every viewpor
       await open({query: `?lang=${language}`});
       await page.locator('[data-act="toggle-collection-filters"]').click();
       for (const theme of ['light', 'dark']) {
-        if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('header [data-act="toggle-theme"]').click();
+        await setThemeMode(page, theme);
         for (const width of [320, 390, 768, 1024, 1440, 1920]) {
           await page.setViewportSize({width, height: 900});
           for (const [panel, key] of [['cask', 'caskGroups'], ['general', 'bottler'], ['inventory', 'volumeMl']]) {
@@ -814,7 +814,7 @@ test('browser: collection fields share subtle pointer focus and stronger keyboar
       return {style: style.outlineStyle, width: style.outlineWidth, offset: style.outlineOffset, color: style.outlineColor, expected, focusVisible: element.matches(':focus-visible')};
     });
     for (const theme of ['light', 'dark']) {
-      if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('header [data-act="toggle-theme"]').click();
+      await setThemeMode(page, theme);
       for (const width of [320, 390, 768, 1024, 1440]) {
         await page.setViewportSize({width, height: 900});
         await rating.click();
@@ -876,7 +876,7 @@ test('browser: purchase date bounds remain readable and currency precedes price'
       assert.equal(await fromPrice.getAttribute('placeholder'), language === 'de' ? 'Von' : 'From');
       assert.equal(await toPrice.getAttribute('placeholder'), language === 'de' ? 'Bis' : 'To');
       for (const theme of ['light', 'dark']) {
-        if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('header [data-act="toggle-theme"]').click();
+        await setThemeMode(page, theme);
         for (const width of [320, 390, 768, 1024, 1101, 1440, 1920]) {
           await page.setViewportSize({width, height: 900});
           const layout = await panel.evaluate(element => {

@@ -47,7 +47,7 @@ All data is stored locally in versioned JSON files. WCM is especially useful for
 | Analytics and map | Collection and value analytics plus an OpenStreetMap distillery map |
 | Data transfer | Localised CSV and Excel list exports, insurance report, generic external import with editable preview |
 | Backup | Encrypted backups with scheduled profiles, different targets and restore support |
-| UI and access | Responsive, German/English, light/dark mode and optional authentication with user management |
+| UI and access | Responsive, German/English, light/dark/auto mode and optional authentication with user management |
 
 ## Screenshots
 

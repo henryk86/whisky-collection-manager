@@ -2,7 +2,7 @@ import {getBrowserStorage} from '../browser-storage.js';
 import {replaceContent} from '../ui/dom-renderer.js';
 import {t} from '../i18n/index.js';
 import {getThemePreference, effectiveTheme, nextTheme} from './preference.js';
-import {themeSunIcon, themeMoonIcon} from '../ui/action-icons.js';
+import {themeSunIcon, themeMoonIcon, themeSystemIcon} from '../ui/action-icons.js';
 /**
  * Theme is a local browser preference, not collection data.
  *
@@ -21,10 +21,12 @@ export function createThemeController(mountContent = replaceContent) {
     document.documentElement.style.colorScheme = active;
     const button = /** @type {HTMLButtonElement|null} */ (document.querySelector('[data-act=toggle-theme]'));
     if (button) {
-      mountContent(button, active === 'dark' ? themeSunIcon : themeMoonIcon);
-      button.title = active === 'dark' ? t("ui.theme.enableLight") : t("ui.theme.enableDark");
+      const icons = {light: themeSunIcon, dark: themeMoonIcon, system: themeSystemIcon};
+      const labels = {light: t('ui.theme.light'), dark: t('ui.theme.dark'), system: t('ui.theme.auto')};
+      mountContent(button, icons[themePreference]);
+      button.setAttribute('data-theme-mode', themePreference);
+      button.title = t('ui.theme.cycle', {current: labels[themePreference], next: labels[nextTheme(themePreference)]});
       button.setAttribute('aria-label', button.title);
-      button.setAttribute('aria-pressed', String(active === 'dark'));
     }
   }
 
@@ -32,7 +34,7 @@ export function createThemeController(mountContent = replaceContent) {
    * Persists the next theme preference and applies it immediately.
    */
   function toggleTheme() {
-    themePreference = nextTheme(effectiveTheme(themePreference, themeMedia.matches));
+    themePreference = nextTheme(themePreference);
     try {
       getBrowserStorage()?.setItem('whisky-theme', themePreference);
     }
