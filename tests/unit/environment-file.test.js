@@ -13,7 +13,8 @@ test('native environment parser supports comments, multiline, CRLF and duplicate
   try {
     assert.deepEqual(readEnvironmentFile(file), {});
     fs.writeFileSync(file, 'export HTTPS_ENABLED=false\r\nA="a#b" # comment\r\nB="first\nsecond"\r\nC=old\r\nC=new\r\n');
-    assert.deepEqual(readEnvironmentFile(file), {HTTPS_ENABLED: 'false', A: 'a#b', B: 'first\nsecond', C: 'new'});
+    // Native parseEnv may return a null-prototype object; compare all own entries.
+    assert.deepEqual({...readEnvironmentFile(file)}, {HTTPS_ENABLED: 'false', A: 'a#b', B: 'first\nsecond', C: 'new'});
     assert.equal(localTlsStatus(root, {}), 'disabled');
     assert.equal(localTlsStatus(root, {HTTPS_ENABLED: ''}), 'configured');
   } finally {fs.rmSync(root, {recursive: true, force: true});}
