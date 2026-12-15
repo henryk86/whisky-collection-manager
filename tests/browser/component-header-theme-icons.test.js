@@ -16,6 +16,9 @@ test(
       assert.ok((await domElements(icon, '[aria-hidden="true"]')).length > 0);
       assert.equal((await domElements(icon, 'svg')).length, 1);
     }
+    await assertDom(themeSystemIcon, 'svg[data-theme-icon="system"] > circle[cx="12"][cy="12"][r="9"]');
+    await assertDom(themeSystemIcon, 'svg[data-theme-icon="system"] > path[fill="currentColor"][stroke="none"][d="M12 3 A9 9 0 0 0 12 21 Z"]');
+    assert.equal((await domElements(themeSystemIcon, 'rect')).length, 0);
     assert.equal(await domEqual(themeMoonIcon, themeSunIcon), false);
     assert.equal(await domEqual(themeMoonIcon, themeSystemIcon), false);
     assert.equal(await domEqual(themeSunIcon, themeSystemIcon), false);
