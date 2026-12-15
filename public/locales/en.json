@@ -636,6 +636,7 @@
   "backup.warnings.retentionIncomplete": "Backup created, but older backups could not be fully pruned.",
   "backup.warnings.inventoryUnavailable": "The current archive inventory could not be confirmed.",
   "backup.warnings.cleanupIncomplete": "Temporary working files could not be fully removed.",
+  "backup.errors.remoteVerificationFailed": "The complete publication of the remote backup could not be verified.",
   "backup.errors.commandTimeout": "The backup process exceeded its time limit.",
   "backup.errors.rcloneFailed": "Rclone failed. Check the connection, credentials and remote configuration.",
   "backup.errors.resticFailed": "Restic failed. Check the legacy repository and credentials.",

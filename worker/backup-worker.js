@@ -19,6 +19,7 @@ import {commandFailureDiagnostic, logBackupJobFailure, unexpectedBackupDiagnosti
 
 import {readBackupControlJson, writeBackupControlJson} from '../shared/backup-control.js';
 import {isBackupTargetPath, isBackupRemoteName} from '../shared/backup-targets.js';
+import {publishRemoteZip, listPublishedRemoteZips, deletePublishedRemoteZip, verifyDownloadedRemoteZip} from './remote-zip-publication.js';
 
 const CONTROL = path.resolve(process.env.BACKUP_CONTROL_DIR || '/backup-control');
 const LOCAL_ROOT = path.resolve(process.env.BACKUP_TARGET_ROOT || '/backup-targets');
@@ -153,7 +154,7 @@ function jobEnv() {
  * @param {!Object=} options3 Destructured options for this operation.
  * @return {!Promise<*>} Captured subprocess standard output; rejects on failure or timeout.
  */
-export function runCommand(binary, args, {cwd, timeout = 3600000, grace = 15000} = {}) {
+export function runCommand(binary, args, {cwd, timeout = 3600000, grace = 15000, stdoutOnly = false} = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(binary, args, {cwd, env: jobEnv(), stdio: ['ignore', 'pipe', 'pipe'], shell: false});
     let output = '';
@@ -164,7 +165,7 @@ export function runCommand(binary, args, {cwd, timeout = 3600000, grace = 15000}
     );
     child.stderr.on('data', part => {
       const chunk = part.toString('utf8');
-      output = (output + chunk).slice(-120000);
+      if (!stdoutOnly) output = (output + chunk).slice(-120000);
       stderr = (stderr + chunk).slice(-6000);
     });
     let timedOut = false;
@@ -215,6 +216,14 @@ export function runCommand(binary, args, {cwd, timeout = 3600000, grace = 15000}
  * @return {Promise<*>} Subprocess result.
  */
 const restic = (repo, args, options) => runCommand('restic', ['-r', repo, ...args], options);
+
+/**
+ * Invokes Rclone directly, keeping diagnostic stderr out of machine-readable stdout.
+ * @param {string[]} args Rclone arguments (native remote:path syntax).
+ * @param {{timeout?: number}=} options Command time limit.
+ * @return {Promise<string>} Standard output.
+ */
+const rclone = (args, options) => runCommand('rclone', args, {...options, stdoutOnly: true});
 
 /**
  * Parses snapshots data from JSON input.
@@ -273,13 +282,7 @@ async function zipFilesFor(profile, repo) {
       if (error.code === 'ENOENT') entries = []; else throw error;
     }
   } else {
-    const output = await runCommand('rclone', ['lsjson', '--files-only', repo], {timeout: 120000});
-    let listing;
-    try {listing = JSON.parse(output);} catch {
-      throw backupJobError('backup.errors.invalidRcloneListing');
-    }
-    if (!Array.isArray(listing)) throw backupJobError('backup.errors.invalidRcloneListing');
-    entries = listing.filter(item => ZIP_FILE.test(item.Name) && !item.IsDir).map(item => ({name: item.Name, size: item.Size}));
+    entries = await listPublishedRemoteZips(rclone, repo, ZIP_FILE);
   }
   return entries.sort((a, b) => b.name.localeCompare(a.name)).map(entry => ({
     id: entry.name,
@@ -288,6 +291,7 @@ async function zipFilesFor(profile, repo) {
     time: `${entry.name.slice(14, 24)}T${entry.name.slice(25, 27)}:${entry.name.slice(28, 30)}:${entry.name.slice(31, 33)}.${entry.name[33] === '-' && /\d{3}/.test(entry.name.slice(34, 37)) ? entry.name.slice(34, 37) : '000'}Z`,
     size: entry.size,
     format: 'zip',
+    ...('publicationVersion' in entry ? {publicationVersion: entry.publicationVersion, sha256: entry.sha256} : {}),
   }));
 }
 
@@ -372,7 +376,7 @@ async function zipPrune(profile, repo, filename, assertTarget, warnings) {
     if (keep.has(item.id)) continue;
     assertTarget();
     if (profile.provider !== 'local') {
-      await runCommand('rclone', ['deletefile', `${repo}/${item.filename}`], {timeout: 120000});
+      await deletePublishedRemoteZip(rclone, repo, item.filename);
       continue;
     }
     try {fs.unlinkSync(path.join(repo, item.filename));}
@@ -424,7 +428,7 @@ async function runZipBackup(job, profile, repo, status) {
     fs.renameSync(temporary, finished);
     syncDirectory(tempFolder);
     if (!local) {
-      await runCommand('rclone', ['copyto', finished, `${repo}/${filename}`], {timeout: 3600000});
+      await publishRemoteZip(rclone, repo, finished);
     }
     published = true;
     try {await zipPrune(profile, repo, filename, assertTarget, warnings);}
@@ -509,7 +513,8 @@ async function prepareZipRestore(job, profile, repo) {
       if (!fs.lstatSync(source).isFile()) throw backupJobError('backup.errors.invalidZipFile');
       fs.copyFileSync(source, target, fs.constants.COPYFILE_EXCL);
     } else {
-      await runCommand('rclone', ['copyto', `${repo}/${selected.filename}`, target], {timeout: 3600000});
+      await rclone(['copyto', `${repo}/${selected.filename}`, target]);
+      await verifyDownloadedRemoteZip(target, selected);
     }
     syncFile(target);
     syncDirectory(folder);
@@ -595,7 +600,9 @@ function backupPassword() {
  * @return {!Promise<(!Object)>} Job result containing a message and any snapshot or restore metadata.
  */
 export async function executeJob(job, profile, status) {
-  const repo = repositoryFor(profile);
+  const repository = repositoryFor(profile);
+  // Restic uses rclone:remote:path; Rclone itself uses remote:path.
+  const repo = profile.provider !== 'local' && (formatOf(profile) === 'zip' || job.type === 'test') ? repository.slice('rclone:'.length) : repository;
   if (job.type === 'test') {
     // Test writes, not just read-only directory listings.
     const probe = `.whisky-write-test-${job.id}`;
@@ -608,8 +615,8 @@ export async function executeJob(job, profile, status) {
       const probePath = path.join(CONTROL, probe);
       fs.writeFileSync(probePath, 'test', {flag: 'wx', mode: 0o600});
       try {
-        await runCommand('rclone', ['copyto', probePath, `${repo}/${probe}`], {timeout: 120000});
-        await runCommand('rclone', ['deletefile', `${repo}/${probe}`], {timeout: 120000});
+        await rclone(['copyto', probePath, `${repo}/${probe}`], {timeout: 120000});
+        await rclone(['deletefile', `${repo}/${probe}`], {timeout: 120000});
       } finally {fs.rmSync(probePath, {force: true});}
     }
     return {message: 'Schreibtest erfolgreich: Backup-Ziel ist bereit'};
@@ -631,7 +638,8 @@ export async function executeJob(job, profile, status) {
         fs.mkdirSync(folder, {recursive: true, mode: 0o700});
         try {
           const file = path.join(folder, item.filename);
-          await runCommand('rclone', ['copyto', `${repo}/${item.filename}`, file]);
+          await rclone(['copyto', `${repo}/${item.filename}`, file]);
+          await verifyDownloadedRemoteZip(file, item);
           verifyZipArchive(file);
         } finally {fs.rmSync(folder, {recursive: true, force: true});}
       }

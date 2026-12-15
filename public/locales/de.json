@@ -636,6 +636,7 @@
   "backup.warnings.retentionIncomplete": "Backup erstellt, aber ältere Sicherungen konnten nicht vollständig bereinigt werden.",
   "backup.warnings.inventoryUnavailable": "Der aktuelle Archivbestand konnte nicht bestätigt werden.",
   "backup.warnings.cleanupIncomplete": "Temporäre Arbeitsdateien konnten nicht vollständig entfernt werden.",
+  "backup.errors.remoteVerificationFailed": "Die vollständige Veröffentlichung des Remote-Backups konnte nicht bestätigt werden.",
   "backup.errors.commandTimeout": "Zeitlimit des Backup-Prozesses überschritten.",
   "backup.errors.rcloneFailed": "Rclone-Aufruf fehlgeschlagen. Verbindung, Zugangsdaten und Remote-Konfiguration prüfen.",
   "backup.errors.resticFailed": "Restic-Aufruf fehlgeschlagen. Altes Repository und Zugangsdaten prüfen.",
