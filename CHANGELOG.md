@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.30.3 - 2026-12-16
+
+- test: fix nginx certificate reload test fixture
+- fix: harden reverse proxy TLS and host validation
+
 ## 1.30.2 - 2026-12-15
 
 - fix: handle stale first-run setup and document environment syntax
