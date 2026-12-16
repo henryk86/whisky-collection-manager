@@ -246,7 +246,7 @@ test(
     const compose = fs.readFileSync(path.join(root, 'docker-compose.yml'), 'utf8');
     const proxy = compose.split('  letsencrypt-proxy:')[1];
     assert.ok(proxy, 'letsencrypt-proxy service exists');
-    for (const [directory, size] of [['/var/cache/nginx', '16m'], ['/var/run',
+    for (const [directory, size] of [['/etc/nginx/conf.d', '1m'], ['/var/cache/nginx', '16m'], ['/var/run',
       '1m'], ['/tmp', '16m']]) {
       assert.ok(
         proxy.includes(

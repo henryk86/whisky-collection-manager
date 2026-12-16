@@ -73,6 +73,10 @@ services:
     # Certbot publishes files as the host Pi user (0700 directories, 0600 key).
     # Run the unprivileged proxy as that same UID/GID to read them safely.
     user: '${LE_PROXY_UID:-1000}:${LE_PROXY_GID:-1000}'
+    environment:
+      LE_DOMAIN: ${LE_DOMAIN:-}
+      LE_HTTPS_PUBLIC_PORT: ${LE_HTTPS_PUBLIC_PORT:-443}
+    entrypoint: [ /bin/sh, /etc/nginx/wcm-entrypoint.sh ]
     depends_on:
       app:
         condition: service_healthy
@@ -84,7 +88,8 @@ services:
     ports:
       - '${LE_HTTPS_PUBLIC_PORT:-443}:8443'
     volumes:
-      - ./deploy/nginx-letsencrypt.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./deploy/nginx-letsencrypt.conf:/etc/nginx/wcm-letsencrypt.conf.template:ro
+      - ./deploy/nginx-letsencrypt-entrypoint.sh:/etc/nginx/wcm-entrypoint.sh:ro
       # /var/run points to /run on Alpine. The writable tmpfs at /var/run
       # would otherwise hide certificate bind mounts under /run.
       - ${WCM_DATA_DIR:?Run sh deploy/setup-pi.sh first}/secrets/certs:/etc/nginx/wcm-certs:ro
@@ -92,6 +97,7 @@ services:
     # Keep NGINX writable paths in memory, owned by the non-root proxy user.
     # Without uid/gid, NGINX cannot create client_temp or its PID file.
     tmpfs:
+      - /etc/nginx/conf.d:rw,nosuid,nodev,size=1m,uid=${LE_PROXY_UID:-1000},gid=${LE_PROXY_GID:-1000},mode=0700
       - /var/cache/nginx:rw,nosuid,nodev,size=16m,uid=${LE_PROXY_UID:-1000},gid=${LE_PROXY_GID:-1000},mode=0700
       - /var/run:rw,nosuid,nodev,size=1m,uid=${LE_PROXY_UID:-1000},gid=${LE_PROXY_GID:-1000},mode=0700
       - /tmp:rw,nosuid,nodev,size=16m,uid=${LE_PROXY_UID:-1000},gid=${LE_PROXY_GID:-1000},mode=0700
