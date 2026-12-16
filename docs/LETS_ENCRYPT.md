@@ -31,7 +31,11 @@ Docker-Container. Es benötigt weder eingehenden HTTP-/HTTPS-Traffic noch Port 8
 
 > Ein gültiges TLS-Zertifikat ist keine Zugangskontrolle. WCM besitzt eine
 > optionale Loginpflicht und ist für private Netze oder VPN vorgesehen,
-> nicht für die direkte Veröffentlichung im Internet.
+> nicht für die direkte Veröffentlichung im Internet. Weder Proxy- noch direkter
+> App-Port dürfen unbeschränkt aus dem Internet erreichbar sein. Alle Clients
+> hinter dem Proxy teilen dessen Anmeldelimits; Fehlversuche können auch
+> Neuanmeldungen anderer Geräte blockieren. Bestehende Sitzungen bleiben
+> unberührt. Siehe [Anmeldebegrenzung](ANMELDUNG.md#speicherung-sicherung-und-sicherheit).
 
 ## Konfiguration
 
@@ -125,9 +129,19 @@ Verzeichnisse, `600` für den privaten Schlüssel). Keine Rechte auf `777`
 und `/etc/nginx/wcm-certs` bereitgestellt. Anders als frühere `/run`-Mounts
 werden sie nicht durch das NGINX-Laufzeit-tmpfs unter `/var/run` verdeckt
 (Alpine: `/var/run` verweist auf `/run`). Die `tmpfs`-Verzeichnisse
-`/var/cache/nginx`, `/var/run` und `/tmp` erhalten die konfigurierten
+`/var/cache/nginx`, `/var/run`, `/tmp` und `/etc/nginx/conf.d` erhalten die konfigurierten
 `LE_PROXY_UID`/`LE_PROXY_GID`; andernfalls schlaegt NGINX beim Anlegen von
 `/var/cache/nginx/client_temp` mit `Permission denied` fehl.
+
+**TLS und Host-Prüfung:** Der Proxy akzeptiert TLS 1.2 nur mit ECDHE und
+AES-GCM oder ChaCha20-Poly1305 sowie TLS 1.3. Er akzeptiert ausschließlich
+`LE_DOMAIN` (ohne Port oder mit `LE_HTTPS_PUBLIC_PORT`), ohne Beachtung der
+Groß-/Kleinschreibung. Andere Hostnamen und IP-Adressen werden am Proxy
+abgewiesen. Die Host-Allowlist und TLS-Einstellungen der direkten App bleiben
+unverändert. Der Proxy erzeugt beim Start seine Konfiguration aus der
+schreibgeschützten Vorlage `deploy/nginx-letsencrypt.conf` im 1-MiB-tmpfs
+`/etc/nginx/conf.d`. Ungültige Einstellungen verhindern den Proxy-Start.
+Die bestehende Zertifikatserneuerung lädt die erzeugte Konfiguration neu.
 
 **HSTS (optional):** HSTS wird standardmäßig nicht gesendet, damit der lokale, selbstsignierte Direktzugang unverändert funktioniert. HSTS gilt für einen Hostnamen über alle Ports, nicht nur für den Reverse Proxy. Wer den Let's-Encrypt-Domainnamen ausschließlich mit vertrauenswürdigem HTTPS verwendet, kann die vorbereitete `add_header Strict-Transport-Security "max-age=86400" always;`-Zeile in `deploy/nginx-letsencrypt.conf` aktivieren und den Proxy neu erstellen. Nicht aktivieren, wenn derselbe Name auch mit einem nicht vertrauenswürdigen lokalen Zertifikat verwendet wird. Kein `includeSubDomains` oder `preload`. Die automatische Certbot-Erneuerung bleibt unverändert.
 
@@ -150,11 +164,14 @@ docker compose up -d --force-recreate app
 docker compose --profile letsencrypt up -d
 ```
 
-Nach der Umstellung von einem bestehenden Proxy mit älteren `/run`-Mounts
-muss der Container neu erstellt werden (bloßes `restart` reicht nicht):
+Nach der Umstellung auf die beim Containerstart erzeugte Proxy-Konfiguration
+oder von einem bestehenden Proxy mit älteren `/run`-Mounts muss der Container
+neu erstellt werden (bloßes `restart` reicht nicht). Ein vorhandenes, weiterhin
+passendes Zertifikat muss dafür nicht neu ausgestellt werden:
 
 ```bash
-docker compose --profile letsencrypt up -d --force-recreate letsencrypt-proxy
+docker compose --profile letsencrypt up -d --no-deps --force-recreate letsencrypt-proxy
+docker compose --profile letsencrypt exec -T letsencrypt-proxy nginx -t
 ```
 
 **Erreichbarkeit:**

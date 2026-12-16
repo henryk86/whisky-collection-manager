@@ -85,6 +85,31 @@ export function verifyDeploymentConfiguration(read = name =>
   requireText(compose, "'${LE_HTTPS_PUBLIC_PORT:-443}:8443'", 'optional public TLS port must be configurable');
   requireText(compose, 'profiles: [letsencrypt]', 'optional TLS must require explicit activation');
   const nginx = read('deploy/nginx-letsencrypt.conf');
+  const proxy = compose.split('  letsencrypt-proxy:')[1];
+  check(proxy, 'optional TLS proxy must exist');
+  const tls12Ciphers = [
+    'ECDHE-ECDSA-AES128-GCM-SHA256',
+    'ECDHE-RSA-AES128-GCM-SHA256',
+    'ECDHE-ECDSA-AES256-GCM-SHA384',
+    'ECDHE-RSA-AES256-GCM-SHA384',
+    'ECDHE-ECDSA-CHACHA20-POLY1305',
+    'ECDHE-RSA-CHACHA20-POLY1305',
+  ].join(':');
+  check(/^\s*ssl_protocols TLSv1\.2 TLSv1\.3;$/m.test(nginx), 'public TLS must allow only TLS 1.2 and 1.3');
+  check(nginx.match(/^\s*ssl_ciphers ([^;]+);$/m)?.[1] === tls12Ciphers, 'TLS 1.2 must allow only ECDHE AEAD ciphers for RSA and ECDSA');
+  requireText(nginx, 'ssl_session_tickets off;', 'public TLS must keep session tickets disabled');
+  requireText(nginx, 'map_hash_bucket_size 1024;', 'proxy host map must support full-length DNS names');
+  requireText(nginx, 'map "$host|$http_host" $wcm_proxy_host_allowed {\n    default 0;', 'proxy host validation must fail closed on both host values');
+  requireText(nginx, '"${LE_DOMAIN}|${LE_DOMAIN}" 1;', 'proxy must accept its configured domain');
+  requireText(nginx, '"${LE_DOMAIN}|${LE_DOMAIN}:${LE_HTTPS_PUBLIC_PORT}" 1;', 'proxy must accept only its configured published port');
+  requireText(nginx, 'if ($wcm_proxy_host_allowed = 0) {\n        return 421;', 'proxy must reject unapproved hosts before forwarding');
+  requireText(nginx, 'proxy_set_header Host $http_host;', 'proxy must preserve original Host for application validation');
+  requireText(proxy, 'LE_DOMAIN: ${LE_DOMAIN:-}', 'proxy domain must be optional outside the letsencrypt profile');
+  requireText(proxy, 'LE_HTTPS_PUBLIC_PORT: ${LE_HTTPS_PUBLIC_PORT:-443}', 'proxy must validate its configured published port');
+  requireText(proxy, 'entrypoint: [ /bin/sh, /etc/nginx/wcm-entrypoint.sh ]', 'proxy must validate and render its configuration before startup');
+  requireText(proxy, './deploy/nginx-letsencrypt.conf:/etc/nginx/wcm-letsencrypt.conf.template:ro', 'proxy template must be mounted read-only');
+  requireText(proxy, './deploy/nginx-letsencrypt-entrypoint.sh:/etc/nginx/wcm-entrypoint.sh:ro', 'proxy entrypoint must be mounted read-only');
+  requireText(proxy, '/etc/nginx/conf.d:rw,nosuid,nodev,size=1m,uid=${LE_PROXY_UID:-1000},gid=${LE_PROXY_GID:-1000},mode=0700', 'generated proxy configuration must stay in a private bounded tmpfs');
   requireText(nginx, 'proxy_http_version 1.1;', 'public proxy must stream chunked uploads to the upstream');
   requireText(nginx, 'proxy_request_buffering off;', 'public proxy must not spool large uploads into the bounded tmpfs');
   requireText(nginx, 'proxy_ssl_verify on', 'public proxy must verify the internal HTTPS certificate');
