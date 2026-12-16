@@ -8,7 +8,8 @@ const pkg = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta
 test(
   'current test status separates completed runs from pending browser CI and does not duplicate release history',
   () => {
-    assert.match(doc, new RegExp(`^# Teststatus .+ v${pkg.version.replace(/\./g, '\\.')}\\n`));
+    const title = doc.match(/^# Teststatus .+? v([^\n]+)\n/);
+    assert.equal(title?.[1], pkg.version);
     assert.match(doc, /npm run check/);
     // A status for another command cannot satisfy the npm test contract.
     const status = doc.match(/`npm test`(?: *\| *|: *)\*\*([^*\n]+)\*\*/);

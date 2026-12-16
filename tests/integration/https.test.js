@@ -9,17 +9,17 @@ import {spawnSync} from 'node:child_process';
 import {once} from 'node:events';
 /**
  * Requests the collection endpoint through a real TLS socket, with explicit
- * certificate verification behavior and no connection pooling.
+ * trust anchor and no connection pooling.
  *
  * @param {number} port TCP port assigned to the HTTPS listener.
- * @param {boolean} rejectUnauthorized Whether to reject untrusted certificates.
+ * @param {Buffer=} ca Trusted test certificate; omitted to use default trust.
  * @return {!Promise<{status: number, body: string}>} HTTP status and response
  *     body; rejects on a TLS or network error.
  */
-async function getHttps(port, rejectUnauthorized) {
+async function getHttps(port, ca) {
   return await new Promise((resolve, reject) => {
     https.get({
-      hostname: '127.0.0.1', port, path: '/api/collection', rejectUnauthorized,
+      hostname: '127.0.0.1', port, path: '/api/collection', ca,
       agent: false,
     }, res => {
       let body = '';
@@ -96,12 +96,13 @@ test(
       assert.ok(servers[0] instanceof https.Server);
       assert.equal(listeners[0], servers[0]);
       const tlsPort = servers[0].address().port;
-      const result = await getHttps(tlsPort, false);
+      const ca = fs.readFileSync(cert);
+      const result = await getHttps(tlsPort, ca);
       assert.equal(result.status, 200);
       assert.ok(Array.isArray(JSON.parse(result.body).bottlings));
       const write = (target, origin) => new Promise((resolve, reject) => {
         const body = JSON.stringify({name: 'HTTPS origin regression'});
-        const req = https.request({hostname: '127.0.0.1', port: tlsPort, path: target, method: 'POST', rejectUnauthorized: false,
+        const req = https.request({hostname: '127.0.0.1', port: tlsPort, path: target, method: 'POST', ca,
           headers: {Host: 'localhost:443', Origin: origin, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body)}},
         res => {res.resume(); res.on('end', () => resolve(res.statusCode));});
         req.on('error', reject);
@@ -111,7 +112,7 @@ test(
       assert.equal(await write('https://localhost/api/bottlings', 'https://localhost'), 201);
       assert.equal(await write('http://localhost/api/bottlings', 'http://localhost'), 421);
       assert.equal(await write('/api/bottlings', 'http://localhost'), 403);
-      await assert.rejects(() => getHttps(tlsPort, true), /certificate|self.signed/i);
+      await assert.rejects(() => getHttps(tlsPort), /certificate|self.signed/i);
     }
     finally {
       await Promise.all(listeners.map(server => new Promise(resolve => {

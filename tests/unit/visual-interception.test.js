@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createVisualInterceptionScope} from '../../scripts/visual-interception.js';
+import {createVisualInterceptionScope, visualUpstreamURL} from '../../scripts/visual-interception.js';
 
 const response = {responseCode: 200, responseHeaders: [], body: 'eA=='};
 const paused = (id, networkId = id) => ({requestId: id, networkId, request: {
@@ -176,4 +176,28 @@ test('visual interception: held fixture requests can be discarded without a term
   await scope.dispose();
   assert.deepEqual(commands, []);
   assert.deepEqual(problems, []);
+});
+
+test('visual upstream accepts only the test server and synthetic capture origin', () => {
+  const base = 'http://127.0.0.1:3100';
+  const capture = 'http://wcm.visual.test';
+  for (const origin of [base, capture]) {
+    for (const path of ['/api/collection?view=full', '//other.example/path?x=1', '/%2F%2Fother.example/path', '/api/photo?url=https%3A%2F%2Fother.example']) {
+      const target = visualUpstreamURL(base, capture, new URL(origin + path));
+      assert.equal(target.origin, base);
+      assert.equal(target.href, base + path);
+    }
+  }
+  for (const url of [
+    'http://127.0.0.1:3101/api/collection',
+    'http://localhost:3100/api/collection',
+    'https://wcm.visual.test/api/collection',
+    'http://wcm.visual.test.other.example/',
+    'http://other.example/?origin=http://wcm.visual.test',
+    'http://wcm.visual.test@other.example/',
+    'http://user:password@wcm.visual.test/',
+    'file:///etc/hosts',
+  ]) {
+    assert.throws(() => visualUpstreamURL(base, capture, new URL(url)), /Unexpected origin/);
+  }
 });

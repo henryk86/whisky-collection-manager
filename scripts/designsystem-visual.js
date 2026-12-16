@@ -21,7 +21,7 @@ import {assessCapture, browserWarning, pixelMode} from './visual-policy.js';
 import {supportsAuthRoleChange} from './visual-capture-pair.js';
 import {scenariosForSide, captureMatrix, expectsGuardedDismissal, openBaseRoomTransfer} from './visual-scenarios.js';
 import {captureOrigin, supportsCapture, seedExtendedFixtures, visualResponses} from './visual-extended-fixtures.js';
-import {createVisualInterceptionScope} from './visual-interception.js';
+import {createVisualInterceptionScope, visualUpstreamURL} from './visual-interception.js';
 import {recordSVGAsset, svgEvidenceExpression, fingerprintSVGRegions} from './visual-svg.js';
 
 // The shared capture harness runs with the target application's checkout as cwd.
@@ -220,12 +220,14 @@ async function until(expression, label, tries = 80) {
  * @return {Promise<void>} Completion of preparing and resolving the intercepted browser request.
  */
 async function intercept({request}, cookie, failConnection, visual, signal, settle) {
-  if (new URL(request.url).hostname === 'tile.openstreetmap.org') {
+  const url = new URL(request.url);
+  if (url.origin === 'https://tile.openstreetmap.org' && !url.username && !url.password) {
     await settle('Fetch.fulfillRequest', {responseCode: 200,
       responseHeaders: [{name: 'Content-Type', value: 'image/svg+xml'}], body: mapTile});
     return;
   }
-  if (failConnection && new URL(request.url).pathname === '/api/auth/session') {
+  const upstream = visualUpstreamURL(server.base, captureOrigin, url);
+  if (failConnection && url.pathname === '/api/auth/session') {
     await settle('Fetch.failRequest', {errorReason: 'ConnectionRefused'});
     return;
   }
@@ -237,7 +239,6 @@ async function intercept({request}, cookie, failConnection, visual, signal, sett
     ]});
     return;
   }
-  const url = new URL(request.url);
   const simulated = visual?.respond(url.pathname, request.method);
   if (simulated && 'hold' in simulated) return; // Disposed with this isolated target.
   if (simulated && 'status' in simulated) {
@@ -249,7 +250,8 @@ async function intercept({request}, cookie, failConnection, visual, signal, sett
   const forwarded = Object.fromEntries(Object.entries(request.headers).filter(([name]) =>
     ['content-type', 'if-match', 'x-backup-admin-token', 'x-backup-zip-password', 'x-wcm-state-delta', 'x-wcm-capture'].includes(name.toLowerCase())));
   if (cookie) forwarded.Cookie = cookie;
-  const response = await fetch(url.origin === captureOrigin ? `${server.base}${url.pathname}${url.search}` : request.url, {
+  const response = await fetch(upstream, {
+    redirect: 'error',
     method: request.method,
     headers: forwarded,
     body: request.method === 'GET' || request.method === 'HEAD' ? undefined : request.postData,

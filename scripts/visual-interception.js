@@ -10,6 +10,27 @@
 /** @typedef {{cancelled: number, expired: number}} InterceptionStats */
 
 /**
+ * Resolves a paused browser URL against the isolated test server. Only the
+ * server's own origin and the synthetic capture origin may reach the upstream.
+ * Path and query are assigned separately so even a path beginning with two
+ * slashes cannot replace the trusted authority.
+ * @param {string} base Address of the locally started test server.
+ * @param {string} captureOrigin Synthetic origin used by paired captures.
+ * @param {URL} url Parsed, untrusted browser request URL.
+ * @return {URL} URL on the isolated test server.
+ * @throws {Error} If the request is outside the capture's trusted origins.
+ */
+export function visualUpstreamURL(base, captureOrigin, url) {
+  const target = new URL(base);
+  if ((url.origin !== target.origin && url.origin !== captureOrigin) || url.username || url.password) {
+    throw new Error('Unexpected origin in visual capture request.');
+  }
+  target.pathname = url.pathname;
+  target.search = url.search;
+  return target;
+}
+
+/**
  * Recognizes only Chromium's terminal error for an expired interception ID.
  * Other invalid-parameter responses are genuine protocol failures.
  * @param {unknown} error CDP command rejection.
