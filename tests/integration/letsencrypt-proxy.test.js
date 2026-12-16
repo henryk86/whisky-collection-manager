@@ -236,7 +236,15 @@ ${['client_body', 'proxy', 'fastcgi', 'uwsgi', 'scgi'].map(name => `    ${name}_
     const wrong = spawnSync('openssl', ['req', '-x509', ...args, '-nodes', '-days', '1', '-subj', '/CN=localhost', '-keyout', wrongKey, '-out', wrongCert], {encoding: 'utf8'});
     assert.equal(wrong.status, 0, wrong.stderr);
     for (const [anchor, expected] of [[wrongCert, 502], [cert, 200]]) {
-      fs.copyFileSync(anchor, trust);
+      // NGINX 1.27.4+ inherits SSL objects on reload when the file inode
+      // and modification time are unchanged. Publish a new inode atomically,
+      // even within the same timestamp tick (as with certificate renewal).
+      const previous = fs.statSync(trust);
+      const replacement = `${trust}.next`;
+      fs.copyFileSync(anchor, replacement, fs.constants.COPYFILE_EXCL);
+      fs.utimesSync(replacement, previous.atime, previous.mtime);
+      fs.renameSync(replacement, trust);
+      assert.notEqual(fs.statSync(trust).ino, previous.ino);
       for (const command of [['-t'], ['-s', 'reload']]) {
         const reload = spawnSync(x.nginx, command, {cwd: x.dir, env, encoding: 'utf8'});
         assert.equal(reload.status, 0, reload.stderr);
