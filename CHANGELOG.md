@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.30.4 - 2026-12-16
+
+- chore: trigger CodeQL analysis
+- test: address CodeQL findings in visual tooling and regression tests
+
 ## 1.30.3 - 2026-12-16
 
 - test: fix nginx certificate reload test fixture
