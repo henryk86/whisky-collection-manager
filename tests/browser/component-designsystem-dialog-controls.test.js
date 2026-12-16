@@ -39,8 +39,12 @@ test(
     assert.equal((await domElements(icon, 'svg')).length, 1);
     assert.throws(() => actionButton({variant: 'unknown'}), RangeError);
     assert.throws(() => actionButton({size: 'massive'}), RangeError);
-    assert.match(await domText(actionButton({label: '<script>hi</script>', action: 'evil" test'})), new RegExp("<script>"));
-    assert.equal((await domElements(actionButton({label: '<script>hi</script>'}), 'script')).length, 0);
+    for (const label of ['<script>hi</script>', '<ScRiPt>hi</ScRiPt>']) {
+      const html = actionButton({label, action: 'evil" test'});
+      assert.ok((await domText(html)).includes(label));
+      await assertDom(html, 'script', {}, true);
+      await assertDom(actionButton({label}), 'script', {}, true);
+    }
   }
 );
 
@@ -69,7 +73,8 @@ test(
     assert.ok((await domElements(withData, '[aria-label="Show <tasting>"]')).length > 0);
     assert.ok((await domElements(withData, '[title="Open & view"]')).length > 0);
     assert.throws(() => actionButton({data: {'foo\" onmouseover': 'bad'}}), RangeError);
-    assert.match(await domText(actionButton({label: '<script>alert(1)</script>'})), new RegExp("<script>alert\\(1\\)<\\/script>"));
+    const label = '<script>alert(1)</script>';
+    assert.ok((await domText(actionButton({label}))).includes(label));
   }
 );
 

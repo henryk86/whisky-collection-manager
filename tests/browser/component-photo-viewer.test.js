@@ -239,21 +239,23 @@ test(
 );
 
 test('photo markup is escaped and old new-tab photo links are gone', async () => {
-  const h = harness({images: ['/images/test.png']});
-  try {
-    h.buttons[0].querySelector = () => ({
-      /**
-       * Retrieves attribute from the available state.
-       *
-       * @param {*} key Key used to select or group values.
-       * @return {*} Result computed from the supplied inputs.
-       */
-      getAttribute: key => key === 'src' ? '/images/test.png' : '"<script>alert(1)</script>',
-    });
-    h.viewer.open(h.buttons[0]);
-    assert.equal((await domElements(h.html, 'script')).length, 0);
-    assert.match(await domText(h.html), new RegExp("<script>"));
-  } finally {h.restore();}
+  for (const label of ['"<script>alert(1)</script>', '"<ScRiPt>alert(1)</ScRiPt>']) {
+    const h = harness({images: ['/images/test.png']});
+    try {
+      h.buttons[0].querySelector = () => ({
+        /**
+         * Retrieves attribute from the available state.
+         *
+         * @param {*} key Key used to select or group values.
+         * @return {*} Result computed from the supplied inputs.
+         */
+        getAttribute: key => key === 'src' ? '/images/test.png' : label,
+      });
+      h.viewer.open(h.buttons[0]);
+      assert.equal((await domElements(h.html, 'script')).length, 0);
+      assert.ok((await domText(h.html)).includes(label));
+    } finally {h.restore();}
+  }
 });
 
 test(

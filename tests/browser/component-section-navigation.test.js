@@ -28,18 +28,21 @@ test(
 );
 
 test('shared section navigation escapes all external values', async () => {
-  const html = sectionWorkspace({
-    sections: [{id: '<id>', label: '<script>'}],
-    activeId: '<id>',
-    action: '<act>',
-    itemAttribute: 'data-section',
-    label: '<nav>',
-    switchKind: 'analytics',
-  }, 'CONTENT');
-  assert.equal((await domElements(html, 'script')).length, 0);
-  assert.equal((await domElements(html, 'id')).length, 0);
-  assert.match(await domText(html), new RegExp("<script>"));
-  assert.match(await domText(html), /CONTENT/);
+  for (const label of ['<script>', '<ScRiPt>']) {
+    const html = sectionWorkspace({
+      sections: [{id: '<id>', label}],
+      activeId: '<id>',
+      action: '<act>',
+      itemAttribute: 'data-section',
+      label: '<nav>',
+      switchKind: 'analytics',
+    }, 'CONTENT');
+    assert.equal((await domElements(html, 'script')).length, 0);
+    assert.equal((await domElements(html, 'id')).length, 0);
+    assert.ok((await domText(html)).includes(label));
+    assert.match(await domText(html), /CONTENT/);
+  }
+
 });
 
 test(

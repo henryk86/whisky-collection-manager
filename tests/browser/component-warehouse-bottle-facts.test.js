@@ -34,7 +34,11 @@ test(
   async () => {
     assert.equal(bottleListFacts({name: 'unknown'}), '');
     await assertDom(bottleRow({assignments: {}, rooms: []}, {id: 'b2', name: 'No facts'}), ".warehouse-bottle-facts", {}, true);
-    assert.match(await domText(bottleListFacts({...bottle, caskType: '<script>'})), new RegExp("<script>"));
+    for (const caskType of ['<script>', '<ScRiPt>']) {
+      const facts = bottleListFacts({...bottle, caskType});
+      assert.ok((await domText(facts)).includes(caskType));
+      await assertDom(facts, 'script', {}, true);
+    }
     const warehouse = {bottles: [bottle], assignments: {}};
     const html = renderUnassignedTray(warehouse);
     await assertDom(html, "details.warehouse-unassigned-tray[aria-label]");

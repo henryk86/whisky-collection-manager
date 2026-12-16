@@ -42,16 +42,19 @@ test(
 test(
   'unassigned staging uses existing bottle selection and safely escapes labels',
   async () => {
-    const warehouse = {
-      bottles: [{id: 'unsafe', name: '<script>alert(1)</script>', number: '123'}, {id: 'placed', name: 'Placed'},], assignments: {placed: 'shelf'},
-    };
-    const html = renderUnassignedTray(warehouse, ['unsafe']);
-    await assertDom(html, ".warehouse-unassigned-bottle.warehouse-wall-bottle.is-selected");
-    assert.ok((await domElements(html, '[data-act="warehouse-bottle-select"][data-id="unsafe"][aria-pressed="true"]')).length > 0);
-    assert.match(await domText(html), new RegExp("<script>"));
-    assert.equal((await domElements(html, 'script')).length, 0);
-    assert.equal((await domElements(html, '[data-id="placed"]')).length, 0);
-    assert.ok((await domElements(html, '[data-act="warehouse-unassigned-next"][disabled]')).length > 0);
+    for (const name of ['<script>alert(1)</script>', '<ScRiPt>alert(1)</ScRiPt>']) {
+      const warehouse = {
+        bottles: [{id: 'unsafe', name, number: '123'}, {id: 'placed', name: 'Placed'},], assignments: {placed: 'shelf'},
+      };
+      const html = renderUnassignedTray(warehouse, ['unsafe']);
+      await assertDom(html, ".warehouse-unassigned-bottle.warehouse-wall-bottle.is-selected");
+      assert.ok((await domElements(html, '[data-act="warehouse-bottle-select"][data-id="unsafe"][aria-pressed="true"]')).length > 0);
+      assert.ok((await domText(html)).includes(name));
+      assert.equal((await domElements(html, 'script')).length, 0);
+      assert.equal((await domElements(html, '[data-id="placed"]')).length, 0);
+      assert.ok((await domElements(html, '[data-act="warehouse-unassigned-next"][disabled]')).length > 0);
+    }
+
   }
 );
 

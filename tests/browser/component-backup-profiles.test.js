@@ -14,36 +14,39 @@ const valid = {
 };
 
 test('backup UI escapes names and errors; never renders credentials', async () => {
-  const malicious = {
-    ...valid, format: 'zip', id: 'fake',
-    name: '<script>alert(1)</script>',
-  };
-  const state = {
-    backupUnlocked: true,
-    backupDashboard: {
-      passwordConfigured: true,
-      profiles: [malicious],
-      jobs: [{
-        state: 'failed',
-        error: '<img src=x onerror=alert(1)>',
-        profileId: 'fake',
-        type: 'run',
-      }],
-      worker: {online: true},
-      snapshots: {},
-      remotes: [],
-      timeZone: 'Europe/Berlin',
-    },
-  };
-  const html = renderBackupSection(state);
-  assert.match(await domText(html), new RegExp("<script>"));
-  await assertDom(html, "script, img[src=\"x\"]", {}, true);
-  assert.ok((await domElements(html, '[data-act="backup-run"]')).length > 0);
-  assert.ok((await domElements(html, '[data-act="backup-restore"]')).length > 0);
-  assert.ok((await domElements(profileForm(malicious, ['dropbox']), '[id="backup-profile-form"]')).length > 0);
-  assert.match(await domText(profileForm({}, [], [{name: 'usb', label: 'USB-Stick'}])), /AES-256-Passwortschutz/);
-  await assertDom(profileForm({}, [], [{name: 'usb', label: 'USB-Stick'}]), 'option[value="usb/whisky-zip"]');
-  await assertDom(renderBackupSection({backupUnlocked: false, backupDashboard: null}), "[id=\"backup-admin-key\"]");
+  for (const name of ['<script>alert(1)</script>', '<ScRiPt>alert(1)</ScRiPt>']) {
+    const malicious = {
+      ...valid, format: 'zip', id: 'fake',
+      name,
+    };
+    const state = {
+      backupUnlocked: true,
+      backupDashboard: {
+        passwordConfigured: true,
+        profiles: [malicious],
+        jobs: [{
+          state: 'failed',
+          error: '<img src=x onerror=alert(1)>',
+          profileId: 'fake',
+          type: 'run',
+        }],
+        worker: {online: true},
+        snapshots: {},
+        remotes: [],
+        timeZone: 'Europe/Berlin',
+      },
+    };
+    const html = renderBackupSection(state);
+    assert.ok((await domText(html)).includes(name));
+    await assertDom(html, "script, img[src=\"x\"]", {}, true);
+    assert.ok((await domElements(html, '[data-act="backup-run"]')).length > 0);
+    assert.ok((await domElements(html, '[data-act="backup-restore"]')).length > 0);
+    assert.ok((await domElements(profileForm(malicious, ['dropbox']), '[id="backup-profile-form"]')).length > 0);
+    assert.match(await domText(profileForm({}, [], [{name: 'usb', label: 'USB-Stick'}])), /AES-256-Passwortschutz/);
+    await assertDom(profileForm({}, [], [{name: 'usb', label: 'USB-Stick'}]), 'option[value="usb/whisky-zip"]');
+    await assertDom(renderBackupSection({backupUnlocked: false, backupDashboard: null}), "[id=\"backup-admin-key\"]");
+  }
+
 });
 
 test(
