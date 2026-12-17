@@ -235,7 +235,7 @@ async function intercept({request}, cookie, failConnection, visual, signal, sett
     await settle('Fetch.fulfillRequest', {responseCode: 204, responseHeaders: [
       {name: 'Access-Control-Allow-Origin', value: '*'},
       {name: 'Access-Control-Allow-Methods', value: 'GET, POST, PUT, PATCH, DELETE, OPTIONS'},
-      {name: 'Access-Control-Allow-Headers', value: 'Content-Type, If-Match, X-Backup-Admin-Token, X-Backup-Zip-Password, X-WCM-State-Delta, X-WCM-Capture'},
+      {name: 'Access-Control-Allow-Headers', value: 'Content-Type, If-Match, X-Backup-Admin-Token, X-Backup-Zip-Password, X-WCM-Backup-Request-Id, X-WCM-State-Delta, X-WCM-Capture'},
     ]});
     return;
   }
@@ -248,7 +248,7 @@ async function intercept({request}, cookie, failConnection, visual, signal, sett
     return;
   }
   const forwarded = Object.fromEntries(Object.entries(request.headers).filter(([name]) =>
-    ['content-type', 'if-match', 'x-backup-admin-token', 'x-backup-zip-password', 'x-wcm-state-delta', 'x-wcm-capture'].includes(name.toLowerCase())));
+    ['content-type', 'if-match', 'x-backup-admin-token', 'x-backup-zip-password', 'x-wcm-backup-request-id', 'x-wcm-state-delta', 'x-wcm-capture'].includes(name.toLowerCase())));
   if (cookie) forwarded.Cookie = cookie;
   const response = await fetch(upstream, {
     redirect: 'error',

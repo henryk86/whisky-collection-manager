@@ -49,7 +49,7 @@ export function createAnalyticsActions({navigate, state, render}) {
      * @return {Promise<void>} Download initiation or localized error notification.
      */
     'insurance-export': async button => {
-      const status = startBackgroundOperation('insurance-export', t('insurance.export'), t('insurance.exportWorking'), 'preparing');
+      const status = startBackgroundOperation('insurance-export', t('insurance.export'), t('insurance.exportWorking'), 'preparing', false, {protectReload: true});
       if (!status) return;
       const epoch = sessionRevision();
       const includeSamples = Boolean(state.insuranceIncludeSamples);

@@ -411,6 +411,14 @@ window.addEventListener('wcm:auth-required', () => {
   root.replaceChildren();
   initializeAuth().then(allowed => {if (allowed) return refresh();}).catch(() => {});
 });
-initializeAuth().then(allowed => {
-  return allowed ? refresh().then(consumeExtensionImport) : null;
+initializeAuth().then(async allowed => {
+  if (!allowed) return null;
+  // Do not load backup-specific code on unrelated cold startups.
+  let pending;
+  try {pending = window.sessionStorage.getItem('wcm:manual-backup');} catch {}
+  if (pending) {
+    const {readManualBackupRecovery} = await import('./js/features/backups/manual-recovery.js');
+    if (readManualBackupRecovery(state.auth?.user?.id ?? null)) toast(t('backups.export.reconnectHint'));
+  }
+  return refresh().then(consumeExtensionImport);
 }).catch(showFailure);

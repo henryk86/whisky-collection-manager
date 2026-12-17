@@ -107,3 +107,132 @@ test('browser: backup uses the common background progress toast and releases it 
     }
   });
 });
+
+// Exercise the real reload and exact download handoff while leaving actual
+// browser file writing to the native-download test above. The received URL
+// is redeemed against the real HTTP server, not a mocked backup service.
+async function observeManualHandoff(page) {
+  await page.addInitScript(() => {
+    window.__manualHandoffs = [];
+    document.addEventListener('click', event => {
+      const link = event.target instanceof Element && event.target.closest('a[download]');
+      if (!link || !link.href.includes('/api/export/zip/jobs/')) return;
+      event.preventDefault();
+      window.__manualHandoffs.push(link.href);
+    }, true);
+  });
+}
+
+async function redeemManualHandoff(page) {
+  await page.waitForFunction(() => window.__manualHandoffs?.length === 1);
+  const [url] = await page.evaluate(() => window.__manualHandoffs);
+  const response = await fetch(url);
+  assert.equal(response.status, 200);
+  assert.ok((await response.arrayBuffer()).byteLength > 0);
+  return new URL(url);
+}
+
+test('browser: manual backup reconnects after reload even before its start response was received', {skip: domOnly, timeout: 45000}, async () => {
+  await session(async ({page, open, base}) => {
+    const token = process.env.BACKUP_ADMIN_TOKEN || 'a'.repeat(64);
+    await observeManualHandoff(page);
+    await open();
+    await openSettingsFromMenu(page);
+    await openSettingsSection(page, 'backups');
+    await page.locator('#backup-admin-key').fill(token);
+    await page.locator('#backup-unlock-form button[type="submit"]').click();
+    let finishStart;
+    let receiveStart;
+    const held = new Promise(resolve => {finishStart = resolve;});
+    const started = new Promise(resolve => {receiveStart = resolve;});
+    let starts = 0;
+    await page.route('**/api/export/zip/jobs', async route => {
+      starts++;
+      const response = await route.fetch();
+      const job = await response.json();
+      receiveStart({job, status: response.status(), requestId: route.request().headers()['x-wcm-backup-request-id']});
+      await held;
+      try {await route.fulfill({response});} catch { /* Reload deliberately discarded the response. */ }
+    });
+    const button = page.locator('[data-act="backup-manual-download"]');
+    try {
+      await button.click();
+      await page.locator('dialog.operation-statuses .operation-minimize').click();
+      const {job, status, requestId} = await started;
+      assert.equal(status, 202);
+      assert.match(requestId, /^[a-f0-9]{32}$/);
+      const record = await page.evaluate(() => JSON.parse(sessionStorage.getItem('wcm:manual-backup')));
+      assert.deepEqual(record, {requestId, owner: null, handedOff: false});
+      assert.ok(!JSON.stringify(record).includes(token));
+      await page.reload({waitUntil: 'domcontentloaded'});
+      finishStart();
+      await page.locator('.settings-page .section-nav-desktop [data-settings-section="backups"]').waitFor();
+      await openSettingsSection(page, 'backups');
+      const unlock = page.locator('#backup-admin-key');
+      await unlock.waitFor();
+      assert.equal(await unlock.inputValue(), '');
+      assert.match(await page.locator('#backup-management').innerText(), /bestehenden Auftrag wiederaufzunehmen/);
+      await unlock.fill(token);
+      await page.locator('#backup-unlock-form button[type="submit"]').click();
+      const url = await redeemManualHandoff(page);
+      assert.equal(url.pathname.split('/')[5], job.id);
+      assert.equal(url.origin, base);
+      await page.locator('[data-act="backup-manual-download"]:not([disabled])').waitFor();
+      assert.equal(starts, 1, 'Reload must not run a second backup');
+      assert.equal(await page.evaluate(() => sessionStorage.getItem('wcm:manual-backup')), null);
+    } finally {finishStart();}
+  });
+});
+
+test('browser: reload after native handoff observes completion without issuing another ticket', {skip: domOnly, timeout: 45000}, async () => {
+  await session(async ({page, open}) => {
+    const token = process.env.BACKUP_ADMIN_TOKEN || 'a'.repeat(64);
+    await observeManualHandoff(page);
+    await open();
+    await openSettingsFromMenu(page);
+    await openSettingsSection(page, 'backups');
+    await page.locator('#backup-admin-key').fill(token);
+    await page.locator('#backup-unlock-form button[type="submit"]').click();
+    let jobId;
+    let requestId;
+    let tickets = 0;
+    let holdCompletion = true;
+    let releaseCompletion;
+    let observedCompletion;
+    const held = new Promise(resolve => {releaseCompletion = resolve;});
+    const completed = new Promise(resolve => {observedCompletion = resolve;});
+    await page.route('**/api/export/zip/jobs', async route => {
+      const response = await route.fetch();
+      jobId = (await response.json()).id;
+      requestId = route.request().headers()['x-wcm-backup-request-id'];
+      await route.fulfill({response});
+    });
+    await page.route('**/api/export/zip/jobs/*/ticket', async route => {tickets++; await route.continue();});
+    await page.route('**/api/export/zip/jobs/*', async route => {
+      const response = await route.fetch();
+      const state = (await response.json()).state;
+      if (holdCompletion && state === 'complete' && new URL(route.request().url()).pathname.endsWith('/' + jobId)) {
+        observedCompletion();
+        await held;
+      }
+      try {await route.fulfill({response});} catch { /* Navigation discarded the old poll. */ }
+    });
+    try {
+      await page.locator('[data-act="backup-manual-download"]').click();
+      await redeemManualHandoff(page);
+      await completed;
+      assert.deepEqual(await page.evaluate(() => JSON.parse(sessionStorage.getItem('wcm:manual-backup'))), {requestId, owner: null, handedOff: true});
+      holdCompletion = false;
+      await page.reload({waitUntil: 'domcontentloaded'});
+      releaseCompletion();
+      await page.locator('.settings-page .section-nav-desktop [data-settings-section="backups"]').waitFor();
+      await openSettingsSection(page, 'backups');
+      await page.locator('#backup-admin-key').fill(token);
+      await page.locator('#backup-unlock-form button[type="submit"]').click();
+      await page.locator('[data-act="backup-manual-download"]:not([disabled])').waitFor();
+      assert.equal(tickets, 1);
+      assert.deepEqual(await page.evaluate(() => window.__manualHandoffs), []);
+      assert.equal(await page.evaluate(() => sessionStorage.getItem('wcm:manual-backup')), null);
+    } finally {releaseCompletion();}
+  });
+});

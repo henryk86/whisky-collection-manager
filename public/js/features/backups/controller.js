@@ -12,6 +12,7 @@ import {toast, startOperationStatus, startBackgroundOperation} from '../../ui/no
 import {replaceContent} from '../../ui/dom-renderer.js';
 import {profileForm, manualBackupButton} from '../../views/backups.js';
 import {loadTemplates} from '../../ui/templates.js';
+import {readManualBackupRecovery, newManualBackupRecovery, rememberManualBackup, forgetManualBackup} from './manual-recovery.js';
 
 const renderTemplate = await loadTemplates('backups/controller.html');
 
@@ -107,6 +108,7 @@ export function createBackupController({state, render, showModal, closeModal, re
       for (const job of state.backupDashboard.jobs || []) {
         if (['queued', 'running'].includes(job.state) && ['run', 'check', 'test', 'snapshots'].includes(job.type)) trackExistingJob(job);
       }
+      if (readManualBackupRecovery(state.auth?.user?.id ?? null)) void downloadManual();
       redraw();
     } catch (err) {
       if (revision !== tokenRevision) return;
@@ -258,22 +260,29 @@ export function createBackupController({state, render, showModal, closeModal, re
   async function downloadManual() {
     if (!token) return toast(t("backups.security.openManagementFirst"), true);
     if (manualController) return;
-    let operation = startBackgroundOperation('backup-manual-download', t('backups.sections.downloadDirectly'), t('backups.export.preparing'), 'preparing');
-    if (!operation) return;
+    const owner = state.auth?.user?.id ?? null;
+    const previous = readManualBackupRecovery(owner);
+    const recovery = previous || newManualBackupRecovery(owner);
+    const persisted = rememberManualBackup(recovery);
+    let operation = startBackgroundOperation('backup-manual-download', t('backups.sections.downloadDirectly'), t('backups.export.preparing'), 'preparing', Boolean(previous), {protectReload: !persisted});
+    if (!operation) {
+      if (!previous) forgetManualBackup(recovery);
+      return;
+    }
     const controller = new AbortController();
     const {signal} = controller;
     signal.addEventListener('abort', () => operation?.close(), {once: true});
     manualController = controller;
-    state.backupManualPhase = 'preparing';
+    state.backupManualPhase = recovery.handedOff ? 'downloading' : 'preparing';
     redrawManual();
     try {
-      const job = await get('/api/export/zip/jobs', {method: 'POST', signal});
-      const endpoint = `/api/export/zip/jobs/${encodeURIComponent(job.id)}`;
-      let status = job;
+      // The correlation is saved before POST. Even when its HTTP response was
+      // lost during a reload, only the matching server job is recovered.
+      let status = previous ?
+        await get(`/api/export/zip/jobs/${recovery.requestId}`, {signal, cache: 'no-store'}) :
+        await get('/api/export/zip/jobs', {method: 'POST', signal, headers: {'X-WCM-Backup-Request-Id': recovery.requestId}});
+      const endpoint = `/api/export/zip/jobs/${encodeURIComponent(status.id)}`;
       while (status.state === 'preparing') {
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        if (signal.aborted) return;
-        status = await get(endpoint, {signal, cache: 'no-store'});
         if (signal.aborted) return;
         const progress = status.progress;
         if (progress && progress.total > 0) {
@@ -282,24 +291,41 @@ export function createBackupController({state, render, showModal, closeModal, re
             percent, processed: formatMiB(progress.processed), total: formatMiB(progress.total),
           }), 'preparing', percent);
         }
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        if (signal.aborted) return;
+        status = await get(endpoint, {signal, cache: 'no-store'});
       }
       if (signal.aborted) return;
-      if (status.state !== 'ready') throw new Error(t('api.errors.manualBackupFailed'));
+      if (status.state === 'complete') {
+        forgetManualBackup(recovery);
+        return;
+      }
+      if (!['ready', 'downloading'].includes(status.state)) throw new Error(t('api.errors.manualBackupFailed'));
       state.backupManualPhase = 'downloading';
       operation.update(t('backups.export.downloading'), 'saving');
-      const {ticket, name} = await get(`${endpoint}/ticket`, {method: 'POST', signal});
-      if (signal.aborted) return;
-      if (typeof ticket !== 'string' || !/^[a-f0-9]{64}$/.test(ticket) || typeof name !== 'string') throw Error(t('backups.export.transferInterrupted'));
-      const link = document.createElement('a');
-      link.href = `${endpoint}/download/${ticket}`;
-      link.download = name;
-      link.referrerPolicy = 'no-referrer';
-      // Like the insurance export, hand over to the native browser download
-      // without keeping the application blocked for the duration of the transfer.
-      operation.close();
-      operation = null;
-      redrawManual();
-      document.body.append(link); link.click(); link.remove();
+      // When the native download was already initiated, only observe it.
+      // Issuing another ticket could invalidate an in-flight browser request.
+      if (status.state === 'ready' && !recovery.handedOff) {
+        const {ticket, name} = await get(`${endpoint}/ticket`, {method: 'POST', signal});
+        if (signal.aborted) return;
+        if (typeof ticket !== 'string' || !/^[a-f0-9]{64}$/.test(ticket) || typeof name !== 'string') throw Error(t('backups.export.transferInterrupted'));
+        const link = document.createElement('a');
+        link.href = `${endpoint}/download/${ticket}`;
+        link.download = name;
+        link.referrerPolicy = 'no-referrer';
+        recovery.handedOff = true;
+        // Transfer initiation and updating its correlation are synchronous.
+        // Never store the ticket itself, even in sessionStorage.
+        if (!rememberManualBackup(recovery)) forgetManualBackup(recovery);
+        operation.close();
+        operation = null;
+        redrawManual();
+        document.body.append(link); link.click(); link.remove();
+      } else {
+        operation.close();
+        operation = null;
+        redrawManual();
+      }
       // The browser streams directly to disk. Poll only the small status response.
       const startDeadline = Date.now() + 60000;
       do {
@@ -309,8 +335,15 @@ export function createBackupController({state, render, showModal, closeModal, re
         if (status.interrupted || (status.state === 'ready' && Date.now() >= startDeadline)) throw Error(t('backups.export.transferInterrupted'));
       } while (status.state === 'ready' || status.state === 'downloading');
       if (status.state !== 'complete') throw Error(t('backups.export.transferInterrupted'));
-    } catch (error) {if (!signal.aborted) {if (operation) operation.fail(error.message); else toast(error.message, true);}}
-    finally {
+      forgetManualBackup(recovery);
+    } catch (error) {
+      if (!signal.aborted) {
+        // Keep the correlation after a transport or authorization failure:
+        // the server may still be preparing the same verified archive.
+        if (!error.cause && ![401, 403, 502, 503, 504].includes(error.status)) forgetManualBackup(recovery);
+        if (operation) operation.fail(error.message); else toast(error.message, true);
+      }
+    } finally {
       operation?.close();
       if (manualController === controller) {
         manualController = null;

@@ -87,3 +87,33 @@ test('browser: background operation controls survive rerender and independent ta
     assert.equal(await tasks.count(), 0);
   });
 });
+
+test('browser: only browser-owned active operations request confirmation before document unload', async () => {
+  await session(async ({page, open}) => {
+    await open();
+    const result = await page.evaluate(async () => {
+      const {startBackgroundOperation, clearBackgroundOperations} = await import(new URL('js/ui/notifications.js', document.querySelector('script[type=module][src]').src).href);
+      const shouldWarn = () => {
+        const event = new Event('beforeunload', {cancelable: true});
+        window.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      const server = startBackgroundOperation('resumable', 'Backup', 'Preparing', 'preparing', true);
+      const serverOnly = shouldWarn();
+      const report = startBackgroundOperation('report', 'Report', 'Preparing', 'preparing', true, {protectReload: true});
+      const reportActive = shouldWarn();
+      const photo = startBackgroundOperation('photo', 'Photo', 'Uploading', 'uploading', false, {minimizable: false, protectReload: true});
+      report.fail('Failed');
+      const photoActive = shouldWarn();
+      photo.close();
+      const allClientWorkDone = shouldWarn();
+      const next = startBackgroundOperation('report', 'Report', 'Preparing', 'preparing', true, {protectReload: true});
+      const nextActive = shouldWarn();
+      clearBackgroundOperations();
+      server.close();
+      next.close();
+      return {serverOnly, reportActive, photoActive, allClientWorkDone, nextActive, afterClear: shouldWarn()};
+    });
+    assert.deepEqual(result, {serverOnly: false, reportActive: true, photoActive: true, allClientWorkDone: false, nextActive: true, afterClear: false});
+  });
+});
