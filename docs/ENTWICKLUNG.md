@@ -69,20 +69,58 @@ sind weiterhin möglich.
 #### OpenPGP-signierte Git-Commits
 
 Git kann im Container oder weiterhin auf dem Host verwendet werden. VS Code
-übernimmt die lokale Git-Konfiguration und unterstützt die Weiterleitung des
-GPG-Agenten. GnuPG ist im Dev-Container-Image installiert. Unter Windows muss
-der vorhandene Schlüssel für das native GnuPG (z. B. Gpg4win/Kleopatra)
-verfügbar sein; eine nur in Git Bash eingerichtete GPG-Umgebung genügt nicht
-unbedingt. Keine privaten Schlüssel in das Image oder Repository kopieren.
+unterstützt die Weiterleitung des GPG-Agenten; GnuPG ist im Dev-Container-Image
+installiert. Der private Schlüssel bleibt auf dem Host.
 
-Nach dem Öffnen des Containers prüfen:
+Unter Windows benötigt die Weiterleitung natives GnuPG (Gpg4win/Kleopatra).
+Die allein mit Git for Windows gelieferte GPG-Umgebung in Git Bash reicht dafür
+nicht aus. Eine funktionierende Git-Bash-Installation muss nicht entfernt werden.
 
-```bash
-gpg --list-secret-keys --keyid-format long
-git config --get user.signingkey
-git config --get commit.gpgsign
-git config --show-origin --get gpg.program
-```
+1. Gpg4win installieren und VS Code vollständig schließen. Eine neue
+   Windows-PowerShell öffnen und mit `Get-Command gpg` prüfen, dass natives
+   GnuPG gefunden wird.
+2. Mit `gpg --list-secret-keys --keyid-format long` prüfen, ob der vorhandene
+   Signaturschlüssel verfügbar ist. Falls nicht, den bestehenden Schlüssel
+   aus Git Bash sicher exportieren und in Gpg4win importieren. Temporäre
+   private Schlüsseldateien ausschließlich außerhalb des Repositorys und
+   Containers aufbewahren und nach erfolgreichem Import entfernen. Es ist
+   kein neuer Schlüssel und keine erneute Registrierung bei GitHub nötig.
+3. In der Windows-PowerShell den Agenten starten und prüfen:
+
+   ```powershell
+   gpgconf --launch gpg-agent
+   gpg-connect-agent "KEYINFO --list" /bye
+   ```
+
+4. VS Code aus dieser PowerShell mit `code .` im Repository starten und
+   den Dev Container öffnen. Falls das Image noch kein GnuPG enthält, einmal
+   neu bauen. Die Einstellung **Forward WSL Services** muss nicht deaktiviert
+   werden; die Signierung wurde mit aktivierter Einstellung erfolgreich geprüft.
+5. Falls der öffentliche Schlüssel im Container fehlt (auch nach einem Rebuild
+   möglich), in der Windows-PowerShell im Repository exportieren:
+
+   ```powershell
+   $key = git config --get user.signingkey
+   gpg --armor --output wcm-signing-public.asc --export $key
+   ```
+
+   Im Container importieren und die temporäre öffentliche Datei entfernen:
+
+   ```bash
+   gpg --import wcm-signing-public.asc
+   rm wcm-signing-public.asc
+   ```
+
+6. Im Container die Konfiguration und Signierung prüfen:
+
+   ```bash
+   git config --get user.signingkey
+   git config --get commit.gpgsign
+   echo "WCM signing test" | gpg --local-user "$(git config --get user.signingkey)" --clearsign
+   ```
+
+   Nach dem nächsten regulären Commit mit `git log -1 --show-signature`
+   und nach dem Push mit dem GitHub-Status **Verified** kontrollieren.
 
 Falls Git auf einen Windows-spezifischen GPG-Programmpfad verweist, im
 Container die globale Git-Konfiguration auf `gpg` setzen:
@@ -93,8 +131,20 @@ git config --global gpg.program gpg
 
 Repository-lokale Git-Einstellungen werden mit dem Host geteilt und sollten
 nicht auf einen nur im Container gültigen Pfad umgestellt werden.
-Falls die Agent-Weiterleitung nicht funktioniert, können Commits weiterhin
-auf dem Host signiert werden. Weitere Hinweise:
+
+Bei `No secret key` trotz importiertem öffentlichen Schlüssel zunächst die
+Agent-Weiterleitung prüfen: `gpg-connect-agent 'KEYINFO --list' /bye` und
+`ps -ef | grep '[g]pg-agent'` im Container sowie die GPG-Meldungen unter
+**Dev Containers: Show Container Log**. Ein lokaler Agent ohne Schlüssel
+ist kein Nachweis einer funktionierenden Weiterleitung. VS Code vollständig
+schließen und aus der PowerShell mit funktionierendem Gpg4win erneut öffnen;
+ein erneuter Rebuild oder Schlüsselimport ist nicht grundsätzlich erforderlich.
+Die genaue Ursache eines zuvor beobachteten Weiterleitungsfehlers wurde nicht
+abschließend festgestellt. Falls die Weiterleitung nicht funktioniert, können
+Commits weiterhin auf dem Host signiert werden. Die Commit-Signierung muss
+nicht deaktiviert werden.
+
+Weitere Hinweise:
 [Git-Zugangsdaten in Dev Containers](https://code.visualstudio.com/remote/advancedcontainers/sharing-git-credentials).
 
 ### Lokale Umgebungskonfiguration
