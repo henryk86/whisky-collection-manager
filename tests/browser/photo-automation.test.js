@@ -67,7 +67,7 @@ test('browser: ordered photo automation settings apply to mobile uploads and pre
       if (index === 3) {
         assert.equal(saved.cutout, undefined);
         assert.equal(saved.adjustment, undefined);
-        await page.locator('.toast.error').filter({hasText: 'automatische Bearbeitung nicht vollständig möglich'}).waitFor();
+        await page.locator('.toast.error, .operation-toast.error').filter({hasText: 'automatische Bearbeitung nicht vollständig möglich'}).waitFor();
       } else {
         assert.equal(Boolean(saved.cutout?.selected), preferences.cutout);
         assert.equal(Boolean(preferences.cutout ? saved.cutout?.adjustment : saved.adjustment), preferences.adjustments);
@@ -165,28 +165,21 @@ test('browser: camera and file uploads show persistent feedback and respect the 
       try {
         const selector = `[data-bottle-photos="${created.bottle.id}"]${index === 0 ? '[capture]' : ':not([capture])'}`;
         await page.locator(selector).setInputFiles(file);
-        const status = page.locator('.operation-status [role="status"]');
-        await status.filter({hasText: 'Foto wird hochgeladen'}).waitFor();
-        assert.equal(await status.isVisible(), true);
-        const overlay = page.locator('dialog.operation-statuses:modal');
-        assert.equal(await overlay.count(), 1);
-        assert.equal(await overlay.locator('h2').textContent(), 'Foto wird verarbeitet');
-        assert.equal(await overlay.getAttribute('aria-label'), 'Foto wird verarbeitet');
-        assert.equal(await overlay.locator('.operation-icon-uploading').isVisible(), true);
+        const modal = page.locator('dialog.operation-statuses:modal');
+        await modal.locator('[role="status"]').filter({hasText: 'Foto wird hochgeladen'}).waitFor();
+        assert.equal(await modal.isVisible(), true);
+        assert.equal(await modal.locator('h2').textContent(), 'Foto wird verarbeitet');
+        assert.equal(await modal.getAttribute('aria-label'), 'Foto wird verarbeitet');
+        assert.equal(await modal.locator('.operation-minimize').count(), 0);
+        assert.equal(await page.locator('.operation-toast-group').count(), 0);
+        const uploadInputs = page.locator(`[data-bottle-photos="${created.bottle.id}"]`);
+        assert.ok(await uploadInputs.evaluateAll(inputs => inputs.every(input => input.disabled)));
         await page.keyboard.press('Escape');
-        await page.mouse.click(2, 2);
-        assert.equal(await overlay.isVisible(), true);
-        assert.equal(await overlay.evaluate(element => {
-          const reference = document.createElement('div');
-          reference.style.backgroundColor = 'var(--ds-color-dialog-backdrop)';
-          element.append(reference);
-          const matches = getComputedStyle(element, '::backdrop').backgroundColor === getComputedStyle(reference).backgroundColor;
-          reference.remove();
-          return matches;
-        }), true);
+        assert.equal(await modal.isVisible(), true);
       } finally {release();}
       await page.locator('.photo-tile').nth(index).waitFor();
       await page.locator('.operation-status').waitFor({state: 'detached'});
+      assert.ok(await page.locator(`[data-bottle-photos="${created.bottle.id}"]`).evaluateAll(inputs => inputs.every(input => !input.disabled)));
       await page.unroute(endpoint);
       const photos = (await requestJson(base, '/api/collection')).data.bottlings[0].bottles[0].photos;
       const saved = photos[index];
@@ -216,6 +209,7 @@ test('browser: photo progress protects the editor, changes icons by stage and re
       window.__photoProgress = startPhotoUploadStatus(2);
     });
     const overlay = page.locator('dialog.operation-statuses:modal');
+    assert.equal(await overlay.locator('.operation-minimize').count(), 0);
     try {
       assert.equal(await overlay.isVisible(), true);
       assert.equal(await overlay.locator('h2').textContent(), 'Fotos werden verarbeitet');

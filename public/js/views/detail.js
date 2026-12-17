@@ -29,7 +29,7 @@ import {bottleStatusText} from '../domain/labels.js';
 
 import {startPhotoUploadStatus, uploadPhotos} from '../features/photos.js';
 import {uploadFiles} from '../features/files.js';
-import {toast} from '../ui/notifications.js';
+import {toast, backgroundOperationAttributes} from '../ui/notifications.js';
 import {attachPhotoSorting} from '../features/photo-order.js';
 import {captureConnection} from '../features/quick-capture-client.js';
 /**
@@ -53,7 +53,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
     const complete = bottling.completionStatus === 'complete';
     const tastingRadar = radar ? flavorChart(radar, {compact: true}) : '';
     const list = composeMarkup(bottleRows.map(({entry, entryPhotos, firstPhoto, storageShelfId, storageName, highlighted}) => {
-      const photoGallery = renderBottlePhotos(entry.id, renderPhotoTiles(entry.id, entry.photos || [], {inventoryNumber: entry.inventoryNumber || ''}));
+      const photoGallery = renderBottlePhotos(entry.id, renderPhotoTiles(entry.id, entry.photos || [], {inventoryNumber: entry.inventoryNumber || ''}), false, backgroundOperationAttributes(`photo-upload:${entry.id}`));
       return renderTemplate('bottle', {
         firstPhoto: firstPhoto ? ' has-photos' : ' without-photos',
         highlightBottleId: highlighted ? ' scanned-bottle' : '',
@@ -355,17 +355,25 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
       const files = [...input.files];
       input.value = '';
       if (!files.length) return true;
-      input.disabled = true;
-      const progress = startPhotoUploadStatus(files.length);
+      const progress = startPhotoUploadStatus(files.length, `photo-upload:${input.dataset.bottlePhotos}`);
+      if (!progress) return true;
       try {
         const settings = state.detailResource?.bottling?.id === state.selected ? state.detailResource.settings : state.collection?.settings;
-        const result = await action(() => uploadPhotos(input.dataset.bottlePhotos, files, {...settings?.photoAutomation, maxSide: settings?.photoMaxSide, displayMaxSide: settings?.photoDisplayMaxSide}, progress.report), {scope: 'collection'});
-        if (result.ok) toast(result.value ? t('settings.photoAutomation.failed', {count: result.value}) :
-          t("detail.notifications.photosSaved", {count: files.length}), Boolean(result.value));
+        const result = await action(() => uploadPhotos(input.dataset.bottlePhotos, files, {...settings?.photoAutomation, maxSide: settings?.photoMaxSide, displayMaxSide: settings?.photoDisplayMaxSide}, progress.report, progress.signal), {
+          scope: 'collection',
+          /**
+           * Reports the failed background upload without replacing another task.
+           * @param {Error} error Failed upload.
+           */
+          onError: error => {progress.fail?.(error.message);},
+        });
+        if (result.ok && !progress.signal?.aborted) {
+          if (result.value) progress.fail?.(t('settings.photoAutomation.failed', {count: result.value}));
+          else toast(t("detail.notifications.photosSaved", {count: files.length}));
+        }
         return result.ok;
       } finally {
         progress.close();
-        input.disabled = false;
       }
     }
     return false;

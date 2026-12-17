@@ -119,8 +119,7 @@
   padding: var(--ds-dialog-padding);
   border: 0;
   border-top: 5px solid var(--ds-color-accent);
-  /* The non-interactive native dialog receives focus; use only the modal
-     frame. */
+  /* The dialog frame is not an interactive control. */
   outline: none;
   background: var(--paper);
   color: var(--ink);
@@ -137,6 +136,48 @@
 
 .operation-statuses h2 {
   margin: 0 0 20px;
+}
+
+.operation-statuses-minimizable {
+  padding-bottom: 6px;
+}
+
+.operation-statuses-minimizable h2:focus {
+  outline: none;
+}
+
+.operation-minimize-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.operation-minimize.toast-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  text-decoration: none;
+}
+
+.operation-minimize:hover {
+  color: var(--gold);
+}
+
+.operation-minimize svg {
+  flex: none;
+}
+
+.operation-modal-progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--gold);
+}
+
+.operation-modal-progress[hidden] {
+  display: none;
 }
 
 .operation-status-list {

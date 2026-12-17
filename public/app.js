@@ -12,7 +12,7 @@ import {createThemeController} from './js/theme/controller.js';
 import {createModal} from './js/ui/modal.js';
 import {createEditGuard, formParticipant, formSnapshot} from './js/ui/edit-guard.js';
 import {createShell} from './js/ui/shell.js';
-import {toast, reportLoadFailure} from './js/ui/notifications.js';
+import {toast, reportLoadFailure, clearBackgroundOperations} from './js/ui/notifications.js';
 import {runAction} from './js/ui/action-result.js';
 import {bindEvents} from './js/events.js';
 import {request} from './js/api.js';
@@ -266,7 +266,7 @@ function resetSession() {
   if (state.modal) modal.closeModal(true);
   backup.current()?.lock(false);
   resources.reset();
-  document.querySelector('.toast')?.remove();
+  clearBackgroundOperations();
 }
 
 /**
@@ -362,8 +362,8 @@ function refresh(scope = 'all') {return resources.refresh(scope);}
  * @param {!Object=} options Resource refresh scope.
  * @return {Promise<*>} Action outcome, including post-commit refresh failure.
  */
-async function action(task, {scope = 'all'} = {}) {
-  return runAction(task, () => refresh(scope), error => toast(error.message, true), () => {
+async function action(task, {scope = 'all', onError = error => toast(error.message, true)} = {}) {
+  return runAction(task, () => refresh(scope), onError, () => {
     setTimeout(() => toast(t('ui.errors.savedButRefreshFailed'), true), 0);
   });
 }

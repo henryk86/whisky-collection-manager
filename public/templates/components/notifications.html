@@ -19,4 +19,37 @@
 </div>
 <p class="operation-status-message" role="status" aria-atomic="true">
 </p>
+<progress
+  class="operation-modal-progress"
+  max="100"
+  hidden
+  aria-label="{{attr:progressLabel}}"></progress>
+<!-- /wcm-template -->
+
+<!-- wcm-template:operationMinimize -->
+<button class="operation-minimize toast-action" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1"/><rect x="12" y="12" width="9" height="8" fill="var(--paper)" rx="1"/></svg>{{text:label}}</button>
+<!-- /wcm-template -->
+
+<!-- wcm-template:operationToastGroup -->
+<button
+  class="toast-action operation-toast-toggle"
+  type="button"
+  aria-expanded="true"
+  aria-controls="operation-toast-list"><span></span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+<div class="operation-toast-list" id="operation-toast-list">
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:backgroundOperation -->
+<div class="operation-toast-text">
+  <strong>{{text:title}}</strong>
+  <p class="operation-status-message" role="status" aria-atomic="true">
+  </p>
+  <progress max="100" hidden aria-label="{{attr:title}}"></progress>
+</div>
+<button
+  class="toast-close"
+  type="button"
+  aria-label="{{attr:closeLabel}}"
+  hidden>{{content:closeIcon}}</button>
 <!-- /wcm-template -->

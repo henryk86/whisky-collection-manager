@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MAIN_PAGES} from '../../public/js/navigation/pages.js';
 import {parseRoute} from '../../public/js/navigation/routes.js';
-import {scenarios, captureMatrix, captureIds, expectsGuardedDismissal, openBaseRoomTransfer} from '../../scripts/visual-scenarios.js';
+import {scenarios, scenariosForSide, hasPlannedScenario, captureMatrix, captureIds, expectsGuardedDismissal, openBaseRoomTransfer} from '../../scripts/visual-scenarios.js';
 
 test('visual catalog has unique screenshot IDs and bounded capture matrices', () => {
   assert.equal(new Set(scenarios.map(scenario => scenario.name)).size, scenarios.length);
@@ -110,7 +110,7 @@ const extendedCoverage = {
   pairing: ['quick-capture-laptop-setup', 'quick-capture-phone-setup', 'quick-capture-phone-code', 'quick-capture-pairing-qr', 'quick-capture-pairing-code', 'quick-capture-paired', 'quick-capture-offline', 'quick-capture-phone-waiting', 'quick-capture-phone-active', 'quick-capture-phone-settings', 'quick-capture-phone-upload-failed', 'modal-capture-retry', 'modal-capture-discard', 'modal-capture-finish-empty', 'modal-capture-disconnect', 'modal-capture-end', 'modal-capture-scanner', 'modal-capture-scanner-camera', 'capture-header-online', 'capture-header-offline', 'capture-header-waiting', 'capture-header-long-name', 'capture-header-receiver'],
   flights: ['modal-flight-proposal', 'modal-flight-no-candidates', 'modal-flight-filtered', 'modal-flight-similar', 'tasting-flight-in-progress', 'tasting-flight-completed', 'tasting-flight-unavailable'],
   photos: ['bottling-multiple-photos-bottles', 'modal-photo-multiple', 'modal-photo-zoom-pan', 'modal-photo-mask', 'modal-photo-original', 'operation-photo-upload'],
-  backup: ['settings-backup-history', 'settings-backup-password', 'modal-backup-cloud', 'modal-backup-unlock-archive', 'modal-backup-preview', 'operation-backup-restore-upload', 'operation-backup-restore-apply', 'modal-backup-cleanup-pending'],
+  backup: ['operation-backup-manual', 'operation-backup-manual-minimized', 'settings-backup-history', 'settings-backup-password', 'modal-backup-cloud', 'modal-backup-unlock-archive', 'modal-backup-preview', 'operation-backup-restore-upload', 'operation-backup-restore-apply', 'modal-backup-cleanup-pending'],
   warehouse: ['warehouse-mixed-2d', 'warehouse-mixed-3d', 'warehouse-mixed-shelves', 'warehouse-3d-fullscreen', 'modal-warehouse-door-ranges', 'modal-warehouse-room-occupied', 'modal-warehouse-bulk-delete', 'warehouse-empty'],
   common: ['modal-scan-camera', 'modal-import-while-editor', 'modal-unsaved-changes', 'modal-edit-conflict', 'collection-filter-no-results', 'collection-pagination', 'toast-error', 'toast-follow-up'],
 };
@@ -128,8 +128,30 @@ test('distinct extended UI contracts are present on the candidate and explicitly
   }
   assert.deepEqual(new Set(catalog.keys()), new Set(Object.values(extendedCoverage).flat()));
   for (const name of ['capture-header-online', 'capture-header-long-name']) assert.equal(captureMatrix(catalog.get(name)).length, 10);
+  for (const name of ['operation-backup-manual', 'operation-backup-manual-minimized']) assert.equal(catalog.get(name).side, 'head');
   assert.equal(catalog.get('modal-scan-camera').camera, true);
   assert.equal(catalog.get('modal-capture-scanner-camera').camera, true);
+});
+
+test('refreshing the base capture plan retains scenarios with base-specific readiness selectors', () => {
+  const initial = scenariosForSide(true);
+  const refreshed = scenariosForSide(true);
+  for (const name of ['operation-photo-upload', 'toast-error']) {
+    const scenario = initial.find(item => item.name === name);
+    const next = refreshed.find(item => item.name === name);
+    assert.ok(scenario?.baseReady, name);
+    assert.notEqual(scenario, next, name);
+    assert.equal(scenario.ready, scenario.baseReady, name);
+    assert.equal(next.ready, scenario.ready, name);
+    assert.equal(hasPlannedScenario(refreshed, name), true, name);
+    assert.deepEqual(captureIds(true).filter(id => id.startsWith(name + '__')), [
+      name + '__390__dark', name + '__1440__light',
+    ]);
+  }
+  assert.equal(hasPlannedScenario(refreshed, 'operation-backup-manual-minimized'), false);
+  assert.equal(hasPlannedScenario(initial, 'quick-capture-laptop-setup'), true);
+  assert.equal(hasPlannedScenario(scenariosForSide(true, ['quick-capture']), 'quick-capture-laptop-setup'), false);
+  assert.equal(hasPlannedScenario(scenariosForSide(false, ['quick-capture']), 'quick-capture-laptop-setup'), true);
 });
 
 test('absent pairing capabilities exclude only associated base captures, never candidate captures', () => {

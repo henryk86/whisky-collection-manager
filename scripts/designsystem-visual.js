@@ -19,7 +19,7 @@ import {startTestServer, requestJson} from '../tests/helpers/server.js';
 import {assertModalBackdrop, comparePNG} from './visual-png.js';
 import {assessCapture, browserWarning, pixelMode} from './visual-policy.js';
 import {supportsAuthRoleChange} from './visual-capture-pair.js';
-import {scenariosForSide, captureMatrix, expectsGuardedDismissal, openBaseRoomTransfer} from './visual-scenarios.js';
+import {scenariosForSide, hasPlannedScenario, captureMatrix, expectsGuardedDismissal, openBaseRoomTransfer} from './visual-scenarios.js';
 import {captureOrigin, supportsCapture, seedExtendedFixtures, visualResponses} from './visual-extended-fixtures.js';
 import {createVisualInterceptionScope, visualUpstreamURL} from './visual-interception.js';
 import {recordSVGAsset, svgEvidenceExpression, fingerprintSVGRegions} from './visual-svg.js';
@@ -1218,10 +1218,21 @@ async function panPhoto() {
  * @return {Promise<void>} Completed interaction check.
  */
 async function checkExtendedOverlay(scenario) {
-  if (scenario.name.startsWith('operation-')) {
+  if ((scenario.name === 'operation-backup-manual-minimized' || (comparisonBase && scenario.name === 'operation-photo-upload')) && await evaluate(`Boolean(document.querySelector('.operation-toast'))`)) {
+    await key('Escape', 'Escape', 27);
+    if (!await evaluate(`Boolean(document.querySelector('.operation-toast')) && !document.querySelector('dialog.operation-statuses:modal')`)) throw new Error('Background progress blocked navigation or disappeared');
+    interactionChecks.push(`${scenario.name}: persistent non-modal progress`);
+  } else if (scenario.name.startsWith('operation-')) {
     await key('Escape', 'Escape', 27);
     if (!await evaluate(`Boolean(document.querySelector('dialog.operation-statuses:modal'))`)) throw new Error('In-flight operation was dismissible');
     interactionChecks.push(`${scenario.name}: native progress modal remains open on Escape`);
+    if (scenario.name === 'operation-photo-upload' && !comparisonBase && await evaluate(`Boolean(document.querySelector('.operation-minimize'))`)) throw new Error('Photo upload must not offer minimization');
+    if (scenario.name === 'operation-backup-manual' && !comparisonBase) {
+      const fits = await evaluate(`(()=>{const b=document.querySelector('.operation-minimize');const r=b.getBoundingClientRect();const d=b.closest('dialog').getBoundingClientRect();return r.height>=44&&r.right<=d.right&&r.left>d.left+d.width/2;})()`);
+      if (!fits) throw new Error('Minimization action does not fit the dialog footer');
+      await evaluate(`document.querySelector('.operation-minimize').click()`);
+      if (!await evaluate(`Boolean(document.querySelector('.operation-toast-group .operation-toast')) && !document.querySelector('dialog.operation-statuses:modal')`)) throw new Error('Minimization did not move progress into the task group');
+    }
   } else if (scenario.name === 'warehouse-3d-fullscreen') {
     await key('Escape', 'Escape', 27);
     await until(`!document.documentElement.classList.contains('warehouse-fullscreen-active')`, 'closed fullscreen');
@@ -1303,7 +1314,7 @@ try {
         console.log('Visual base does not implement account role changes; modal-auth-role is new in the candidate.');
       }
     }
-    if (!plannedScenarios().includes(scenario)) continue;
+    if (!hasPlannedScenario(plannedScenarios(), name)) continue;
     connectionFailure = name === 'connection-failed';
     sessionCookie = scenario.session ? sessions[scenario.session] : '';
     const route = fixtureRoute(scenario.route, fixture);

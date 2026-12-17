@@ -243,6 +243,24 @@ export function setZipPassword(req, input) {
 }
 
 /**
+ * Reads pending non-destructive jobs from the existing durable worker queue.
+ * A job file remains present until the worker has finished it.
+ * @return {{id: string, profileId: string, type: string, createdAt: string, state: string}[]} Active queue descriptors.
+ */
+function pendingBackgroundJobs() {
+  const dir = path.join(CONTROL, 'jobs');
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).flatMap(name => {
+    if (!/^[a-f0-9-]{36}\.json$/.test(name)) return [];
+    try {
+      const job = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+      if (name !== `${job.id}.json` || typeof job.profileId !== 'string' || typeof job.createdAt !== 'string' || !['run', 'check', 'test', 'snapshots'].includes(job.type)) return [];
+      return [{id: job.id, profileId: job.profileId, type: job.type, createdAt: job.createdAt, state: 'queued'}];
+    } catch {return [];} // Worker may have just removed a completed queue file.
+  });
+}
+
+/**
  * Retrieves dashboard for backups.
  *
  * @param {!Object} req Incoming HTTP request.
@@ -273,6 +291,8 @@ export function getDashboard(req) {
       snapshots[profile.id] = snapshots[profile.id].filter(item => item.publicationVersion === 1);
     }
   }
+  const jobs = Array.isArray(status.jobs) ? status.jobs : [];
+  const queued = pendingBackgroundJobs().filter(job => !jobs.some(existing => existing.id === job.id));
   return {
     profiles: configuredProfiles,
     targets,
@@ -280,7 +300,7 @@ export function getDashboard(req) {
       online: Date.now() - lastUpdate < 120000,
       updatedAt: status.updatedAt || null,
     },
-    jobs: Array.isArray(status.jobs) ? status.jobs.slice(0, 50) : [],
+    jobs: [...queued, ...jobs].slice(0, 50),
     snapshots,
     remotes: Array.isArray(status.remotes) ? status.remotes : [],
     timeZone: status.timeZone || 'Europe/Berlin',
@@ -431,6 +451,8 @@ export function queueJob(req, profileId, type, body = {}) {
       : /^(latest|[0-9a-f]{8,64})$/i.test(body?.snapshotId || ''))) throw fail('Ungültige Sicherungs-ID', 400, "api.errors.invalidBackupID");
     job.snapshotId = body.snapshotId;
   }
+  const existing = pendingBackgroundJobs().find(job => job.profileId === profileId && job.type === type);
+  if (existing) return {...existing, queued: true};
   const dir = path.join(CONTROL, 'jobs');
   ensureDurableDirectory(dir);
   writeDurableFile(path.join(dir, `${job.id}.json`), JSON.stringify(job) + '\n');
