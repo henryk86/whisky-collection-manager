@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.31.1 - 2026-12-17
+
+- fix: recover manual backup jobs after page reload and protect active browser operations
+
 ## 1.31.0 - 2026-12-17
 
 - fix: preserve base visual captures with overridden readiness selectors
