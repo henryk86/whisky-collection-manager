@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.31.0 - 2026-12-17
+
+- fix: preserve base visual captures with overridden readiness selectors
+- fix: keep photo upload progress modal non-minimizable
+- feat: allow minimizing operation dialogs into grouped task toast
+- feat: run long-running operations in background toasts
+
 ## 1.30.5 - 2026-12-17
 
 - docs: document OpenPGP signing in Windows dev containers
