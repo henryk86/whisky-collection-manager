@@ -93,20 +93,25 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:previewFile -->
-
-<button
-  type="button"
-  class="inline-link document-preview-link"
-  data-act="preview-file"
-  data-id="{{text:id}}"
-  data-file-id="{{text:fileId}}"
-  data-file-name="{{text:name}}"
-  title="{{text:openPreview}}">{{text:fileLabel}}</button>
-<span class="muted document-size">{{content:formatFileSize}}</span>
-{{content:linkButton}}
-    {{content:evidenceButton}}
-    {{content:deleteFileButton}}
-
+<td class="document-name-cell"><button
+    type="button"
+    class="inline-link document-preview-link"
+    data-act="preview-file"
+    data-id="{{text:id}}"
+    data-file-id="{{text:fileId}}"
+    data-file-name="{{text:name}}"
+    title="{{text:openPreview}}">{{text:fileLabel}}</button><span class="muted document-size document-size-mobile">{{content:formatFileSize}}</span>
+</td>
+<td class="document-size-cell">{{content:formatFileSize}}</td>
+<td class="document-evidence-cell"><label class="document-evidence-control"><input
+      type="checkbox"
+      data-act="mark-purchase-evidence"
+      data-id="{{text:id}}"
+      data-file-id="{{text:fileId}}"{{attrs:evidenceAttributes}}></label>
+</td>
+<td class="document-actions-cell">
+  <div class="document-actions">{{content:linkButton}}{{content:deleteFileButton}}</div>
+</td>
 <!-- /wcm-template -->
 
 <!-- wcm-template:bottle -->

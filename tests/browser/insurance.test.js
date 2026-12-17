@@ -71,7 +71,7 @@ test('browser: insurance checklist, purchase evidence, local PDF and streamed ZI
     await open({query: `?bottling=${created.data.bottling.id}`});
     const mark = page.locator('[data-act="mark-purchase-evidence"]');
     await mark.click();
-    await page.locator('[data-act="mark-purchase-evidence"][aria-pressed="true"]').waitFor();
+    await page.locator('[data-act="mark-purchase-evidence"]:checked').waitFor();
     await page.locator('#menu-button').click();
     await page.locator('#site-drawer [data-act="goto-analysis"]').click();
     await page.locator('[data-act="analytics-section"][data-section="insurance"]').first().click();

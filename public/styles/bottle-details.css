@@ -145,6 +145,7 @@
 
 .document-preview-link {
   overflow-wrap: anywhere;
+  white-space: normal;
   max-width: 100%;
   text-align: left;
   font-size: 13px;
@@ -3177,23 +3178,11 @@
 }
 
 /* Deferred media uses the same gallery and document controls as the detail
-   page. Its file rows obey the existing mobile modal action contract. */
+   page. */
 [data-draft-media-gallery] {
   min-width: 0;
 }
 
 [data-draft-media-gallery]:empty {
   display: none;
-}
-
-[data-draft-media-gallery] .document-preview-link {
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-
-@media (max-width: 740px) {
-  [data-draft-media-gallery] .document-list li > .ds-button {
-    flex: 1 1 100%;
-    width: 100%;
-  }
 }

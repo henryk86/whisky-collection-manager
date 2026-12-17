@@ -127,7 +127,7 @@ function renderField(draft, field) {
     if (list) attachPhotoSorting(null, list, order => reorderDraftPhotos(draft, order));
   }
   if (draft.form.dataset.saving === '1') {
-    for (const button of gallery.querySelectorAll('button')) /** @type {HTMLButtonElement} */ (button).disabled = true;
+    for (const button of gallery.querySelectorAll('button, input[type="checkbox"]')) /** @type {HTMLButtonElement|HTMLInputElement} */ (button).disabled = true;
   }
   if (focusAction && focusId && !focused?.isConnected) {
     const target = [...gallery.querySelectorAll('[data-act]')].find(button => button.getAttribute('data-act') === focusAction && (button.getAttribute('data-photo-id') || button.getAttribute('data-file-id')) === focusId && !button.matches(':disabled'));

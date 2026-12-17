@@ -536,13 +536,27 @@ export function bindEvents(
     ),
     /**
      * Updates the explicitly assigned purpose of an existing attachment.
-     * @param {!HTMLElement} button Attachment designation control.
-     * @return {Promise<*>} Mutation and collection refresh outcome.
+     * @param {!HTMLInputElement} checkbox Attachment designation control.
+     * @return {Promise<void>} Mutation and collection refresh completion.
      */
-    'mark-purchase-evidence': button => editors?.handleDraftAttachmentAction?.(button) || action(() => request(
-      `/api/bottles/${encodeURIComponent(button.dataset.id)}/files/${encodeURIComponent(button.dataset.fileId)}`,
-      {method: 'PATCH', body: JSON.stringify({purchaseEvidence: button.dataset.evidence === 'true'})}
-    ), {scope: 'collection'}),
+    'mark-purchase-evidence': async checkbox => {
+      if (editors?.handleDraftAttachmentAction?.(checkbox)) return;
+      const evidence = checkbox.dataset.evidence === 'true';
+      checkbox.disabled = true;
+      try {
+        const result = await action(() => request(
+          `/api/bottles/${encodeURIComponent(checkbox.dataset.id)}/files/${encodeURIComponent(checkbox.dataset.fileId)}`,
+          {method: 'PATCH', body: JSON.stringify({purchaseEvidence: evidence})}
+        ), {scope: 'collection'});
+        if (result.ok && checkbox.isConnected) {
+          checkbox.defaultChecked = evidence;
+          checkbox.checked = evidence;
+          checkbox.dataset.evidence = String(!evidence);
+        }
+      } finally {
+        if (checkbox.isConnected) checkbox.disabled = false;
+      }
+    },
     /**
      * Opens the file preview for the selected attachment.
      * @param {!HTMLElement} button Triggering action element passed to the controller.
@@ -674,6 +688,9 @@ export function bindEvents(
     // Flaschen im Moebelmanager besitzen einen eigenen Einzel-Detail-Button;
     // nur Doppelklick auf die Fachflaeche oeffnet den Fachinhalt.
     if (button.dataset.act === 'warehouse-shelf-view' && button.classList?.contains('warehouse-wall-bay')) return;
+    // A native checkbox's tentative click must not advertise a persisted
+    // designation before the mutation succeeds. The existing action owns it.
+    if (button.dataset.act === 'mark-purchase-evidence' && button.tagName === 'INPUT') event.preventDefault();
     if (button.tagName === 'A') {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();

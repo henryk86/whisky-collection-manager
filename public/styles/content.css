@@ -275,20 +275,124 @@ img[data-photo-loading][data-photo-visible] {
   }
 }
 
-/* Receipt/document listing is reusable, but preview controls retain their
-   specialised styling in bottle-details.css. */
+/* Documents share the collection table surface and keep the evidence state
+   and the two standard actions in the same row at narrow container widths. */
 .document-list {
   margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 7px;
+  min-width: 0;
+  container-type: inline-size;
 }
 
-.document-list li {
+.document-list table {
+  table-layout: fixed;
+}
+
+.document-list :is(th, td) {
+  padding: 8px 12px;
+  vertical-align: middle;
+}
+
+.document-list tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.document-list .document-size-cell {
+  width: 86px;
+}
+
+.document-list .document-evidence-cell {
+  width: 154px;
+  text-align: center;
+}
+
+.document-list .document-actions-cell {
+  width: 302px;
+  text-align: right;
+}
+
+.document-list .document-size-mobile,
+.document-list .document-label-mobile {
+  display: none;
+}
+
+.document-evidence-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--ds-control-height);
+  min-height: var(--ds-control-height);
+  cursor: pointer;
+}
+
+.document-evidence-control:has(:disabled) {
+  cursor: not-allowed;
+}
+
+.document-actions {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+@container (max-width: 700px) {
+  .document-list :is(th, td) {
+    padding: 6px 5px;
+  }
+
+  .document-list th {
+    letter-spacing: .6px;
+  }
+
+  .document-list .document-size-cell,
+  .document-list .document-label-desktop {
+    display: none;
+  }
+
+  .document-list .document-size-mobile {
+    display: block;
+    margin-top: 3px;
+  }
+
+  .document-list .document-label-mobile {
+    display: inline;
+  }
+
+  .document-list .document-evidence-cell {
+    width: 62px;
+  }
+
+  .document-list .document-actions-cell {
+    width: 102px;
+  }
+
+  .document-actions {
+    gap: 4px;
+  }
+
+  .document-actions .ds-button--responsive {
+    flex: none;
+    width: var(--ds-control-height);
+    min-width: var(--ds-control-height);
+    max-width: var(--ds-control-height);
+    padding: 0;
+  }
+
+  .document-actions .ds-button-label {
+    display: none;
+  }
+}
+
+@container (max-width: 300px) {
+  .document-list :is(th, td) {
+    padding-inline: 4px;
+  }
+
+  .document-list .document-evidence-cell {
+    width: 52px;
+  }
+
+  .document-list .document-actions-cell {
+    width: 100px;
+  }
 }
