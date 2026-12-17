@@ -164,6 +164,51 @@ test('manual download job returns promptly, requires the backup key, and streams
   } finally {await ctx.stop();}
 });
 
+test('manual backup start correlation recovers the exact job without creating another or granting download access', async () => {
+  const ctx = await fixture();
+  try {
+    const endpoint = '/api/export/zip/jobs';
+    const requestId = 'c'.repeat(32);
+    const start = requestId => fetch(ctx.base + endpoint, {method: 'POST', headers: {'X-Backup-Admin-Token': token, 'X-WCM-Backup-Request-Id': requestId}});
+    assert.equal((await start('../not-a-job')).status, 400);
+    const started = await start(requestId);
+    assert.equal(started.status, 202);
+    const job = await started.json();
+    assert.notEqual(job.id, requestId);
+    const retried = await start(requestId);
+    assert.equal(retried.status, 202);
+    assert.equal((await retried.json()).id, job.id);
+    const recoveryPath = endpoint + '/' + requestId;
+    assert.equal((await request(ctx.base, recoveryPath, 'GET', null, 'wrong')).status, 401);
+    assert.equal((await request(ctx.base, endpoint + '/' + 'd'.repeat(32))).status, 404);
+    assert.equal((await request(ctx.base, recoveryPath + '/ticket', 'POST')).status, 404);
+    let status;
+    const deadline = Date.now() + 15000;
+    do {
+      status = await request(ctx.base, recoveryPath);
+      assert.equal(status.status, 200);
+      assert.equal(status.data.id, job.id);
+      if (status.data.state === 'ready') break;
+      await new Promise(resolve => setTimeout(resolve, 50));
+    } while (Date.now() < deadline);
+    assert.equal(status.data.state, 'ready');
+    assert.equal((await start('e'.repeat(32))).status, 409);
+    const ticket = await request(ctx.base, endpoint + '/' + job.id + '/ticket', 'POST');
+    assert.equal(ticket.status, 200);
+    const response = await fetch(ctx.base + endpoint + '/' + job.id + '/download/' + ticket.data.ticket);
+    assert.equal(response.status, 200);
+    await response.arrayBuffer();
+    let completed;
+    do {
+      completed = await request(ctx.base, recoveryPath);
+      if (completed.data.state === 'complete') break;
+      await new Promise(resolve => setTimeout(resolve, 50));
+    } while (Date.now() < deadline);
+    assert.equal(completed.data.id, job.id);
+    assert.equal(completed.data.state, 'complete');
+  } finally {await ctx.stop();}
+});
+
 test('native manual backup download requires a scoped ticket and reports completed transfer', async () => {
   const ctx = await fixture();
   try {

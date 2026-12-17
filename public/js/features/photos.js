@@ -230,7 +230,7 @@ export function startPhotoUploadStatus(count, key) {
     refreshing: t('photoUpload.refreshing'),
   };
   const title = t('photoUpload.title', {count});
-  const background = key ? startBackgroundOperation(key, title, '', 'preparing', false, {minimizable: false}) : null;
+  const background = key ? startBackgroundOperation(key, title, '', 'preparing', false, {minimizable: false, protectReload: true}) : null;
   if (key && !background) return null;
   const status = background || startOperationStatus(title, '', 'preparing');
 

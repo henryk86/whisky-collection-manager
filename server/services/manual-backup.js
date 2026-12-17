@@ -16,7 +16,7 @@ import {requireBackupSpace} from '../../shared/backup-zip.js';
 const EXPIRY_MS = 15 * 60 * 1000;
 const TICKET_EXPIRY_MS = 60 * 1000;
 const WORKER_STALL_MS = 10 * 60 * 1000;
-/** @typedef {{id: string, directory: string, filename: string, destination: string, state: 'preparing'|'ready'|'failed'|'downloading'|'complete', size?: number, progress?: {phase: string, processed: number, total: number}, failure?: string, redeemed?: boolean, ticket?: string, ticketExpires?: number, ticketOwner?: string|null, resumeExpires?: number, interrupted?: boolean, timer?: ReturnType<typeof setTimeout>}} ManualJob */
+/** @typedef {{id: string, requestId?: string, directory: string, filename: string, destination: string, state: 'preparing'|'ready'|'failed'|'downloading'|'complete', size?: number, progress?: {phase: string, processed: number, total: number}, failure?: string, redeemed?: boolean, ticket?: string, ticketExpires?: number, ticketOwner?: string|null, resumeExpires?: number, interrupted?: boolean, timer?: ReturnType<typeof setTimeout>}} ManualJob */
 /** @type {ManualJob|null} */
 let current = null;
 
@@ -96,9 +96,16 @@ function freeze(source) {
  */
 export function startManualBackup(req) {
   authorizeAdmin(req);
+  const rawRequestId = req.headers['x-wcm-backup-request-id'];
+  if (rawRequestId !== undefined && (typeof rawRequestId !== 'string' || !/^[a-f0-9]{32}$/.test(rawRequestId))) throw fail('Invalid backup job ID', 400, 'api.errors.invalidBackupJobID');
+  const requestId = typeof rawRequestId === 'string' ? rawRequestId : undefined;
+  if (requestId && current?.requestId === requestId) return {id: current.id, state: current.state};
   if (current?.state === 'failed' || current?.state === 'complete') discard(current);
   // Retry the same verified snapshot after an interrupted or unclaimed native transfer.
-  if (current?.state === 'ready' && (current.interrupted || current.ticket)) return {id: current.id, state: current.state};
+  if (current?.state === 'ready' && (current.interrupted || current.ticket)) {
+    current.requestId = requestId;
+    return {id: current.id, state: current.state};
+  }
   if (current) throw fail('Manual backup already active', 409, 'api.errors.manualBackupBusy');
   let password;
   try {password = readBackupPassword();}
@@ -108,7 +115,7 @@ export function startManualBackup(req) {
   const timestamp = new Date().toISOString().slice(0, 23).replace(/[:.]/g, '-');
   const source = path.join(directory, 'snapshot');
   /** @type {ManualJob} */
-  const job = {id, directory, filename: `whisky-backup-${timestamp}-${id.slice(0, 8)}.zip`, destination: path.join(directory, 'archive.zip'), state: 'preparing'};
+  const job = {id, requestId, directory, filename: `whisky-backup-${timestamp}-${id.slice(0, 8)}.zip`, destination: path.join(directory, 'archive.zip'), state: 'preparing'};
   current = job;
   try {
     fs.mkdirSync(directory, {mode: 0o700});
@@ -154,11 +161,12 @@ export function startManualBackup(req) {
  * Resolves a job only for an authorized backup administrator.
  * @param {import('node:http').IncomingMessage} req Administrator request.
  * @param {string} id Job identifier.
+ * @param {boolean=} allowRequestId Whether read-only status polling may use the original start correlation.
  * @return {ManualJob} Matching active job.
  */
-function find(req, id) {
+function find(req, id, allowRequestId = false) {
   authorizeAdmin(req);
-  if (!current || current.id !== id) throw fail('Manual backup expired', 404, 'api.errors.preparedBackupNotFound');
+  if (!current || (current.id !== id && (!allowRequestId || current.requestId !== id))) throw fail('Manual backup expired', 404, 'api.errors.preparedBackupNotFound');
   return current;
 }
 
@@ -169,12 +177,12 @@ function find(req, id) {
  * @return {{id: string, state: string, interrupted?: boolean, progress?: {phase: string, processed: number, total: number}}} Job state and transfer interruption, if any.
  */
 export function manualBackupStatus(req, id) {
-  const job = find(req, id);
+  const job = find(req, id, true);
   if (job.state === 'failed') {
     if (job.failure === 'space') throw fail('Insufficient backup storage', 507, 'api.errors.manualBackupSpace');
     throw fail('Manual backup preparation failed', 500, 'api.errors.manualBackupFailed');
   }
-  return {id, state: job.state, ...(job.interrupted ? {interrupted: true} : {}),
+  return {id: job.id, state: job.state, ...(job.interrupted ? {interrupted: true} : {}),
     ...(job.state === 'preparing' && job.progress ? {progress: job.progress} : {})};
 }
 

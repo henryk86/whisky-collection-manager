@@ -1,3 +1,4 @@
+import {readManualBackupRecovery} from '../features/backups/manual-recovery.js';
 import {backgroundOperationAttributes} from '../ui/notifications.js';
 import {createBackupDashboardViewModel} from './models/backups.js';
 import {composeMarkup} from '../ui/render-plan.js';
@@ -101,6 +102,7 @@ export function renderBackupSection(state) {
   if (!state.backupUnlocked || !dash) {
     return renderTemplate('backupManagement', {
       warning: state.backupError ? renderTemplate('warning', {backupError: state.backupError, }) : '',
+      recovery: readManualBackupRecovery(state.auth?.user?.id ?? null) ? renderTemplate('backupRecoveryHint') : '',
       actionButton: actionButton({icon: unlockIcon, variant: 'primary', type: 'submit', label: t('backups.security.openManagement')}),
     });
   }

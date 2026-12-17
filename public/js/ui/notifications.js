@@ -248,12 +248,21 @@ function syncTaskSummary() {
  * @param {string} message Localized initial progress.
  * @param {string} stage Existing visual stage identifier.
  * @param {boolean=} initiallyMinimized Reconnect to already running work without opening a modal.
- * @param {{minimizable?: boolean}=} options Whether the task allows background presentation.
+ * @param {{minimizable?: boolean, protectReload?: boolean}=} options Background presentation and reload guard for browser-owned work.
  * @return {{update: (message: string, stage: string, percent?: number) => void, close: () => void, fail: (message: string) => void, signal: AbortSignal}|null} Task controls, or null if already active.
  */
 export function startBackgroundOperation(key, title, message, stage, initiallyMinimized = false, options = {}) {
   if (backgroundOperations.has(key)) return null;
   const controller = new AbortController();
+  /**
+   * Requests the native confirmation only while browser-owned work is active.
+   * @param {BeforeUnloadEvent} event Document unload attempt.
+   */
+  function beforeUnload(event) {
+    event.preventDefault();
+    event.returnValue = '';
+  }
+  if (options.protectReload) window.addEventListener('beforeunload', beforeUnload);
   const item = document.createElement('div');
   item.className = 'operation-toast operation-status';
   item.setAttribute('aria-label', title);
@@ -298,6 +307,7 @@ export function startBackgroundOperation(key, title, message, stage, initiallyMi
     if (!active) return;
     active = false;
     controller.abort();
+    if (options.protectReload) window.removeEventListener('beforeunload', beforeUnload);
     backgroundOperations.delete(key);
     syncOperationControls(key, false);
     modal?.close();
