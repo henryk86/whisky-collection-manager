@@ -2,7 +2,7 @@
 import {furnitureHeight, shelfLevels, visibleShelfFront} from '../../../../shared/warehouse-compartments.js';
 import {wallFurnitureGroups} from '../../domain/warehouse-wall-layout.js';
 import {unassignedWallPage} from '../../domain/warehouse-unassigned-tray.js';
-import {t} from '../../i18n/index.js';
+import {t, formatNumber} from '../../i18n/index.js';
 
 /** Shared scale, independent of furniture orientation. */
 export const WALL_PIXELS_PER_METRE = 230;
@@ -59,7 +59,7 @@ function shelfModel(item, level, index, widthPx, occupants, selected, focusedBot
   const topPadding = index === 0 && !tiny ? 8 : tiny ? 1 : 3;
   const bottleHeight = Math.max(1, Math.min(72, bayHeight - titleHeight - topPadding - 4 - 5 - 2));
   const bottleWidth = Math.max(10, Math.round(Math.min(bottleHeight * .6, Math.max(12, Math.min(27, widthPx / 5.6)))));
-  const occupancy = shelf.capacity === 0 ? '' : shelf.capacity === null ? `${occupants.length}` : `${occupants.length} / ${shelf.capacity}`;
+  const occupancy = shelf.capacity === 0 ? '' : shelf.capacity === null ? formatNumber(occupants.length) : `${formatNumber(occupants.length)} / ${formatNumber(shelf.capacity)}`;
   // Cabinet uprights and bay padding consume 22px.
   // Fill the physical row before reserving a separate 27px overflow slot.
   const rowWidth = Math.max(0, widthPx - 22);

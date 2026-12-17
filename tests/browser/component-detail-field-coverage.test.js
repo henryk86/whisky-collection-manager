@@ -2,6 +2,7 @@ import {domText, assertDom, domElements, assertDomOrder} from './component-dom.j
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createDetailView} from '../../public/js/views/detail.js';
+import {initializeLanguage} from '../../public/js/i18n/index.js';
 import {bottlingDetails} from '../../public/js/domain/bottling-details.js';
 
 /**
@@ -148,8 +149,8 @@ test(
     assert.match(await domText(html), new RegExp("Meine Notiz\\nZweite Zeile <script>alert\\(1\\)<\\/script>"));
     await assertDom(html, "script", {text: "alert(1)"}, true);
     await assertDom(html, "dt:has(+ dd)", {text: "Flaschentyp", nextText: new RegExp("^Sample / Probeflasche$")});
-    await assertDom(html, "dt:has(+ dd)", {text: "Kauf", nextText: new RegExp("^12\\.0?2\\.2025$")});
-    await assertDom(html, "dt:has(+ dd)", {text: "Preis", nextText: new RegExp("^9\\.95 GBP$")});
+    await assertDom(html, "dt:has(+ dd)", {text: "Kauf", nextText: new RegExp("^12\\.02\\.2025$")});
+    await assertDom(html, "dt:has(+ dd)", {text: "Preis", nextText: new RegExp("^9,95 GBP$")});
     await assertDom(html, "dt:has(+ dd)", {text: "Händler", nextText: new RegExp("^Händler Z$")});
     await assertDom(html, "dt:has(+ dd)", {text: "Füllmenge", nextText: new RegExp("^50 ml$")});
     assert.match(await domText(html), /#000043/);
@@ -227,4 +228,32 @@ test('confirmed characteristics are system tags, ordered before stored tags and 
   assert.equal((await domElements(noPhoto, '.detail-bottling-facts > .tag-list:last-child .tag-chip-system')).length, 4);
   assert.equal((await domElements(noPhoto, '.hero-photo .image-placeholder')).length, 1);
   assert.equal((await domElements(render({bottlingFields: unknown}), '.detail-bottling-facts > .tag-list')).length, 0);
+});
+
+test('bottle detail formats prices and calendar dates in the active application language', async () => {
+  const previousLocation = globalThis.location;
+  const fetchLocale = async () => ({ok: true, json: async () => ({de: 'Deutsch', en: 'English'})});
+  try {
+    for (const [language, labels, dates, prices] of [
+      ['de', ['Kauf', 'Öffnungsdatum', 'Leerdatum', 'Preis'], ['02.03.2026', '03.04.2026', '04.05.2026'], ['19,50 GBP', '0,00 EUR', '1.234,56 GBP']],
+      ['en', ['Purchased', 'Opening date', 'Date emptied', 'Price'], ['02 MAR 2026', '03 APR 2026', '04 MAY 2026'], ['19.50 GBP', '0.00 EUR', '1,234.56 GBP']],
+    ]) {
+      globalThis.location = {search: `?lang=${language}`};
+      assert.equal(await initializeLanguage(fetchLocale), language);
+      for (const [index, purchasePrice] of [19.5, 0, 1234.56].entries()) {
+        const html = render({bottleFields: {
+          purchasePrice, currency: index === 1 ? undefined : 'GBP',
+          purchaseDate: '2026-03-02', openedAt: '2026-04-03', emptiedAt: '2026-05-04',
+        }});
+        const fields = await domElements(html, '.bottle-entry-facts dt');
+        const values = Object.fromEntries(fields.map(field => [field.text, field.nextText]));
+        assert.deepEqual(labels.map(label => values[label]), [...dates, prices[index]]);
+      }
+    }
+  } finally {
+    globalThis.location = {search: '?lang=de'};
+    await initializeLanguage(fetchLocale);
+    if (previousLocation === undefined) delete globalThis.location;
+    else globalThis.location = previousLocation;
+  }
 });

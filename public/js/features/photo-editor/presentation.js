@@ -1,6 +1,6 @@
 import {composeMarkup} from '../../ui/render-plan.js';
 import {actionButton} from '../../ui/buttons.js';
-import {t} from '../../i18n/index.js';
+import {t, formatNumber} from '../../i18n/index.js';
 import {plusIcon, minusIcon, sparkleIcon, resetIcon, closeIcon, successIcon, eyeIcon} from '../../ui/action-icons.js';
 import {PHOTO_ADJUSTMENT_GROUPS} from './adjustments.js';
 import {DEFAULT_MASK_BRUSH_SIZE} from './mask-brush.js';
@@ -86,12 +86,12 @@ export function renderPhotoEditor(photo) {
 }
 
 /**
- * Formats an adjustment value for display using the German decimal convention.
+ * Formats an adjustment value for display using the active locale.
  *
  * @param {*} value Value to process.
- * @return {string} German-formatted numeric field value with at most two fraction digits.
+ * @return {string} Localized numeric field value with at most two fraction digits.
  */
-const formValue = value => Number(value).toLocaleString('de-DE', {maximumFractionDigits: 2});
+const formValue = value => formatNumber(Number(value), {maximumFractionDigits: 2});
 
 
 /**

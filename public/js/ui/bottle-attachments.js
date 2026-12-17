@@ -3,7 +3,7 @@ import {actionButton, actionLink} from './buttons.js';
 import {documentList, documentItem, emptyState} from './content.js';
 import {displayPhotoPath, isReferencePhoto} from '../../../shared/photo-images.js';
 import {displayImageUrl, formatFileSize} from './format.js';
-import {editIcon, closeIcon, deleteIcon, sparkleIcon, downloadIcon, receiptIcon} from './action-icons.js';
+import {editIcon, closeIcon, deleteIcon, sparkleIcon, downloadIcon} from './action-icons.js';
 import {loadTemplates} from './templates.js';
 import {t} from '../i18n/index.js';
 import {renderPhotoOrderControls} from './bottle-photos.js';
@@ -81,19 +81,14 @@ export function renderBottleDocuments(id, files, draft = false) {
     id, fileId: file.id, name: file.name,
     openPreview: t('detail.documents.openPreview'), fileLabel: file.name,
     formatFileSize: formatFileSize(file.size),
-    evidenceButton: actionButton({
-      icon: receiptIcon, responsive: !draft,
-      label: file.purchaseEvidence ? t('insurance.unmarkReceipt') : t('insurance.markReceipt'),
-      action: 'mark-purchase-evidence', data: {id, 'file-id': file.id, evidence: !file.purchaseEvidence},
-      attributes: {'aria-pressed': String(Boolean(file.purchaseEvidence))},
-      disabled: draft && Boolean(file.locked), wrapLabel: draft,
-    }),
+    evidenceAttributes: {checked: Boolean(file.purchaseEvidence), disabled: draft && Boolean(file.locked),
+      'data-evidence': String(!file.purchaseEvidence), 'aria-label': t('detail.documents.evidenceNamed', {name: file.name})},
     deleteFileButton: actionButton({
-      responsive: !draft, label: t('common.actions.delete'), action: 'delete-file', variant: 'destructive',
+      responsive: true, label: t('common.actions.delete'), action: 'delete-file', variant: 'destructive',
       data: {id, 'file-id': file.id}, ariaLabel: t('detail.documents.deleteNamed', {name: file.name}),
       icon: deleteIcon, wrapLabel: true, disabled: draft && Boolean(file.locked),
     }),
-    linkButton: actionLink({responsive: !draft, href: draft ? file.path : `/api/bottles/${encodeURIComponent(id)}/files/${encodeURIComponent(file.id)}`,
+    linkButton: actionLink({responsive: true, href: draft ? file.path : `/api/bottles/${encodeURIComponent(id)}/files/${encodeURIComponent(file.id)}`,
       className: 'document-download', ariaLabel: t('detail.documents.downloadNamed', {name: file.name}), icon: downloadIcon,
       label: t('detail.documents.download'), wrapLabel: true, attributes: {download: file.name}}),
   }))));

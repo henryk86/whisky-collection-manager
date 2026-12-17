@@ -50,7 +50,9 @@ test('browser: draft media accumulates captures, previews, edits and resumes a p
     assert.equal(await page.locator('.document-preview-text').innerText(), 'receipt.txt');
     await page.keyboard.press('Escape');
     await form.waitFor();
-    await form.locator(`[data-act="mark-purchase-evidence"][data-file-id="${receiptId}"]`).click();
+    const mark = form.locator(`[data-act="mark-purchase-evidence"][data-file-id="${receiptId}"]`);
+    await mark.click();
+    assert.equal(await mark.isChecked(), true);
     const expectedOrder = await tiles.evaluateAll(nodes => nodes.map(node => node.dataset.photoId));
     assert.equal((await requestJson(base, '/api/collection')).data.bottlings.length, 0);
     let posts = 0;
@@ -117,12 +119,19 @@ test('browser: draft media uses shared controls at narrow and desktop sizes in b
             const group = node.querySelector('[data-draft-media-gallery] .document-list');
             const dialog = node.closest('.dialog');
             const buttons = [...group.querySelectorAll('.ds-button')].filter(el => el.getBoundingClientRect().width > 0);
+            const checkbox = group.querySelector('input[type="checkbox"]');
+            const checkRect = checkbox.getBoundingClientRect();
+            const checkLabel = checkbox.closest('label').getBoundingClientRect();
             return {dialog: dialog.clientWidth, dialogScroll: dialog.scrollWidth, group: group.clientWidth, groupScroll: group.scrollWidth,
-              controls: buttons.map(el => ({width: el.clientWidth, scroll: el.scrollWidth, height: el.getBoundingClientRect().height, label: el.textContent.trim()}))};
+              checkbox: {width: checkRect.width, target: checkLabel.height, name: checkbox.getAttribute('aria-label')},
+              controls: buttons.map(el => ({width: el.clientWidth, scroll: el.scrollWidth, height: el.getBoundingClientRect().height, label: el.getAttribute('aria-label')}))};
           });
           assert.ok(layout.dialogScroll <= layout.dialog + 1, JSON.stringify({language, theme, width, layout}));
           assert.ok(layout.groupScroll <= layout.group + 1, JSON.stringify({language, theme, width, layout}));
-          assert.equal(layout.controls.length, 3);
+          assert.equal(layout.controls.length, 2);
+          assert.equal(layout.checkbox.width, 18);
+          assert.ok(layout.checkbox.target >= 44);
+          assert.ok(layout.checkbox.name);
           for (const control of layout.controls) {
             assert.ok(control.label.length > 0);
             assert.equal(control.height, 44);

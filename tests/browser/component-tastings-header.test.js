@@ -646,7 +646,7 @@ test(
     await assertDom(html, "[data-act=\"tasting-edit-start\"] > svg.action-icon");
     assert.ok((await domElements(html, '[class="tasting-notes tasting-readonly-notes"]')).length > 0);
     assert.match(await domText(html), new RegExp("Sherry & vanilla"));
-    assert.match(await domText(html), /87\.5 \/ 100/);
+    assert.match(await domText(html), /87,5 \/ 100/);
     assert.ok((await domElements(html, '[class="tasting-readonly-glasses"]')).length > 0);
     assert.ok((await domElements(html, '[class="tasting-readonly-color"]')).length > 0);
     await assertDom(html, "[data-tasting-note], [data-tasting-score], [data-flavor-range], [data-act=\"tasting-delete\"]", {}, true);

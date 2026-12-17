@@ -4,6 +4,7 @@ import {whiskyTypeLabels} from './labels.js';
 import {bottlingOrigins} from './distillery-origin.js';
 import {countryTranslationKey} from './countries.js';
 import {t} from '../i18n/index.js';
+import {formatDate} from '../ui/format.js';
 
 /**
  * Formats a full calendar date for display, preferring it over a year-only value.
@@ -15,7 +16,7 @@ import {t} from '../i18n/index.js';
 function humanDate(date, year) {
   if (hasBottlingDetail(date)) {
     const parts = date.split('-');
-    return parts.length === 3 ? parts.reverse().join('.') : date;
+    return parts.length === 3 ? formatDate(date) : date;
   }
   return year;
 }
@@ -59,7 +60,7 @@ export function bottlingDetails(bottling, distilleryNames, distilleries = []) {
     ['forms.bottling.caskType', bottling.caskType],
     [
       'forms.bottling.distillationDates',
-      distillationPeriodText(bottling, true),
+      distillationPeriodText(bottling, formatDate),
     ],
     ['forms.bottling.bottlingDate', humanDate(bottling.bottlingDate, bottling.bottlingYear)],
     ['forms.bottling.caskNumber', bottling.caskNumber],

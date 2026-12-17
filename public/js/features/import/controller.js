@@ -7,7 +7,7 @@ import {controlSnapshot} from '../../ui/edit-guard.js';
 import {BOTTLING_PROPERTIES} from '../../../../shared/bottling-properties.js';
 import {composeMarkup} from '../../ui/render-plan.js';
 import {appendContent, replaceContent} from '../../ui/dom-renderer.js';
-import {t} from '../../i18n/index.js';
+import {t, formatNumber} from '../../i18n/index.js';
 import {query, queryAll} from '../../ui/dom.js';
 import {whiskyTypeLabels} from '../../domain/labels.js';
 import {toast} from '../../ui/notifications.js';
@@ -20,6 +20,21 @@ import {normalizeImportPayload} from './payload.js';
 import {findReferencedBottling} from '../../domain/bottling-references.js';
 
 const renderTemplate = await loadTemplates('import/controller.html');
+
+/**
+ * Formats import comparison text without changing the incoming or current form value.
+ * @param {string} key Import field identifier.
+ * @param {*} value Incoming or existing field value.
+ * @return {*} Localized presentation value; unspecified fields retain their original text.
+ */
+function importDisplayValue(key, value) {
+  if (value == null || value === '') return value;
+  if (Array.isArray(value)) return value.map(item => importDisplayValue(key, item)).join(', ');
+  if (['distillationDates', 'bottlingDate'].includes(key)) return formatDate(value);
+  if (['ageYears', 'abv', 'volumeMl', 'limitedEditionCount'].includes(key) && Number.isFinite(Number(value))) return formatNumber(Number(value));
+  return value;
+}
+
 
 /**
  * Source-independent import workflow. Existing records can be recognized by
@@ -125,11 +140,11 @@ export function createExternalImport({
       const formData = plural ? new FormData(form) : null;
       const dateValues = key === 'distillationYears' ? readDistillationFormList(formData, 'distillationDates').map(date => date.slice(0, 4)) : [];
       const existing = plural ? [...new Set(readDistillationFormList(formData, key).concat(dateValues))].sort() : [];
-      const old = plural ? (key === 'distillationDates' ? existing.map(date => formatDate(`${date}T00:00:00`)) : existing).join(', ') : form.elements[key]?.value;
+      const old = plural ? existing : form.elements[key]?.value;
       return importChoice({
         field: key, label: IMPORT_FIELD_LABELS[key] || key,
-        value: key === 'whiskyType' ? (whiskyTypeLabels[value] || value) : Array.isArray(value) ? (key === 'distillationDates' ? value.map(date => formatDate(`${date}T00:00:00`)) : value).join(', ') : value,
-        currentValue: old, checked: !old,
+        value: key === 'whiskyType' ? (whiskyTypeLabels[value] || value) : importDisplayValue(key, value),
+        currentValue: importDisplayValue(key, old), checked: plural ? old.length === 0 : !old,
       });
     }));
     const propertyChoices = composeMarkup(BOTTLING_PROPERTIES.filter(key => form.elements[key]).map(key => {

@@ -1,3 +1,4 @@
+import {localizedDate, localizedDateTime, localizedMoney} from '../../../shared/display-format.js';
 import {currentLanguage, formatNumber} from '../i18n/index.js';
 /**
  * Encodes an application-relative stored image path for display.
@@ -24,12 +25,28 @@ export const displayImageUrl = (p, variant = 'display') => p?.startsWith('images
 export const formatValue = n => n == null || n === '' ? '–' : String(n ?? '');
 
 /**
- * Formats a date in the current application language.
- *
- * @param {string|number|Date|null|undefined} val Date value; falsy values indicate missing dates.
- * @return {string} Localized date or the missing-value dash.
+ * Displays a date using the active locale.
+ * @param {string|number|Date|null|undefined} val Calendar date or timestamp.
+ * @return {string} Localized date or dash.
  */
-export const formatDate = val => val ? new Date(val).toLocaleDateString(currentLanguage()) : '–';
+export const formatDate = val => localizedDate(val, currentLanguage());
+
+/**
+ * Displays a timestamp using the active locale.
+ * @param {string|number|Date|null|undefined} val Timestamp.
+ * @param {string=} timeZone Optional timezone.
+ * @param {boolean=} seconds Whether to include seconds.
+ * @return {string} Localized timestamp or dash.
+ */
+export const formatDateTime = (val, timeZone, seconds) => localizedDateTime(val, currentLanguage(), timeZone, seconds);
+
+/**
+ * Displays an amount with two decimals and a trailing currency code.
+ * @param {number} val Amount.
+ * @param {string} currency Currency code or empty text if unknown.
+ * @return {string} Localized monetary amount.
+ */
+export const formatMoney = (val, currency) => localizedMoney(val, currentLanguage(), currency);
 
 
 /**

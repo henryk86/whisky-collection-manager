@@ -1,0 +1,4 @@
+# Only the dependency declarations are needed to build the dev toolchain.
+**
+!package.json
+!package-lock.json

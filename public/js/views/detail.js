@@ -9,7 +9,7 @@ import {
   panel, detailField, detailGrid, emptyState, divider, actionToolbar
 } from '../ui/content.js';
 import {displayPhotoPath} from '../../../shared/photo-images.js';
-import {t} from '../i18n/index.js';
+import {t, formatNumber} from '../i18n/index.js';
 import {renderBottlePhotos, renderBottleDocumentAction} from '../ui/bottle-photos.js';
 import {renderPhotoTiles, renderBottleDocuments, referencePhotoLabels, referencePhotoBadge} from '../ui/bottle-attachments.js';
 import {loadTemplates} from '../ui/templates.js';
@@ -24,7 +24,7 @@ import {
 } from '../ui/action-icons.js';
 import {glencairnRatingSymbol} from '../ui/glencairn-icon.js';
 import {flavorChart} from '../ui/flavor-profile.js';
-import {displayImageUrl, formatValue, formatDate} from '../ui/format.js';
+import {displayImageUrl, formatValue, formatDate, formatMoney} from '../ui/format.js';
 import {bottleStatusText} from '../domain/labels.js';
 
 import {startPhotoUploadStatus, uploadPhotos} from '../features/photos.js';
@@ -75,7 +75,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
         status: entry.status,
         bottleStatusText: bottleStatusText(entry.status),
         badge: entry.volumeType === 'sample' ? renderTemplate('badge') : '',
-        bottleSize: entry.volumeMl != null ? renderTemplate('bottleSize', {volumeMl: entry.volumeMl, }) : '',
+        bottleSize: entry.volumeMl != null ? renderTemplate('bottleSize', {volumeMl: formatNumber(entry.volumeMl), }) : '',
         tags: directTagList(entry.tags || [], true),
         actionToolbar: actionToolbar(
           composeMarkup(
@@ -138,7 +138,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
           entry.purchasePrice != null && entry.purchasePrice !== '' ?
             detailField({
               label: t('detail.meta.priceLabel'),
-              value: `${entry.purchasePrice} ${entry.currency || 'EUR'}`,
+              value: formatMoney(Number(entry.purchasePrice), entry.currency || 'EUR'),
             }) : '',
           storageName != null ? detailField({
             label: t('detail.fields.storageLocation'),
@@ -153,7 +153,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
           entry.volumeMl != null ?
             detailField({
               label: t('detail.meta.volumeLabel'),
-              value: `${entry.volumeMl} ml`,
+              value: `${formatNumber(entry.volumeMl)} ml`,
             }) : '',
           entry.merchant ?
             detailField({
@@ -234,12 +234,15 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
           }),
           "\n    ",
           facts.length ? detailGrid(
-            composeMarkup(facts.map(([label, value, suffix = '']) =>
-              detailField({
+            composeMarkup(facts.map(([label, value, suffix = '']) => {
+              const quantity = typeof value === 'number' && ['forms.bottling.ageYears', 'forms.bottling.abv', 'forms.bottling.nominalVolume', 'detail.facts.labelLimitedEdition'].includes(label);
+              const text = label === 'detail.facts.labelCompositionComplete' ? t(value) : quantity ? formatNumber(value) : formatValue(value);
+              return detailField({
                 label: t(label),
-                value: `${formatValue(label === "detail.facts.labelCompositionComplete" ? t(value) : value)}${suffix ? ` ${String((suffix === "detail.facts.yearSuffix" ? t(suffix) : suffix) ?? '')}` : ''}`,
+                value: `${text}${suffix ? ` ${String((suffix === "detail.facts.yearSuffix" ? t(suffix) : suffix) ?? '')}` : ''}`,
                 valueHtml: true, variant: 'fact',
-              }))),
+              });
+            })),
             {columns: 2, className: 'forms'}
           ) : (!description && !whiskybaseUrl ? emptyState({description: t("detail.empty.noAdditionalInformation")}) : ''),
           description ? renderTemplate('content', {
@@ -290,7 +293,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
                   })
                 )),
               }) : '',
-            rating: latest.rating == null ? t('tasting.unrated') : `${String(latest.rating ?? '')} / 100`,
+            rating: latest.rating == null ? t('tasting.unrated') : `${formatNumber(latest.rating)} / 100`,
             formatDate: formatDate(latest.tastedOn),
             count: t('tastings.count', {count: tastingCount}),
             tastingsOpenButton: actionButton({

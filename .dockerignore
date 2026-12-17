@@ -41,3 +41,6 @@ scripts/dev-debug/
 # Documentation, release archives and CI output are not runtime build inputs.
 /docs/
 /dist/
+
+# VS Code development toolchain, not production runtime.
+/.devcontainer/

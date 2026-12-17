@@ -1,3 +1,4 @@
+import {localizedNumber} from '../../../shared/display-format.js';
 import {resourceUrl} from '../ui/resource-url.js';
 import {getBrowserStorage} from '../browser-storage.js';
 /**
@@ -39,9 +40,9 @@ function formatMessage(template, params, locale) {
     if (!Number.isFinite(value)) return '';
     const forms = Object.fromEntries([...choices.matchAll(/(zero|one|two|few|many|other)\s*\{([^{}]*)\}/gu)].map(([, name, message]) => [name, message]));
     const category = new Intl.PluralRules(locale).select(value);
-    return (forms[category] ?? forms.other ?? '').replace(/#/gu, new Intl.NumberFormat(locale).format(value));
+    return (forms[category] ?? forms.other ?? '').replace(/#/gu, localizedNumber(value, locale));
   });
-  return result.replace(/\{([a-zA-Z]\w*)\}/gu, (match, key) => Object.hasOwn(params, key) ? String(params[key]) : match);
+  return result.replace(/\{([a-zA-Z]\w*)\}/gu, (match, key) => Object.hasOwn(params, key) ? (['count', 'total', 'page'].includes(key) && typeof params[key] === 'number' ? localizedNumber(params[key], locale) : String(params[key])) : match);
 }
 
 /**
@@ -101,10 +102,10 @@ export const availableLanguages = () => languages;
  * Formats a number using the active application locale.
  *
  * @param {number} number Value to display.
- * @param {!Object=} options Intl.NumberFormat options.
+ * @param {Intl.NumberFormatOptions=} options Intl.NumberFormat options.
  * @return {string} Locale-specific number representation.
  */
-export const formatNumber = (number, options) => new Intl.NumberFormat(language, options).format(number);
+export const formatNumber = (number, options) => localizedNumber(number, language, options);
 
 /**
  * Checks the supported language registry key syntax: a two-letter language with

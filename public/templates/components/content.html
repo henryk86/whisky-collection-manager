@@ -49,10 +49,23 @@
 <div class="{{attr:className}}" data-ds-action-toolbar="{{attr:variant}}">{{content:content}}</div>
 <!-- /wcm-template -->
 
-<!-- wcm-template:li -->
-<li>{{content:content}}</li>
+<!-- wcm-template:documentRow -->
+<tr>{{content:content}}</tr>
 <!-- /wcm-template -->
 
 <!-- wcm-template:documentList -->
-<ul class="document-list" data-ds-document-list>{{content:items}}</ul>
+<div class="table-wrap document-list" data-ds-document-list>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">{{t:detail.documents.file}}</th>
+        <th scope="col" class="document-size-cell">{{t:detail.documents.size}}</th>
+        <th scope="col" class="document-evidence-cell"><span class="document-label-desktop">{{t:detail.documents.evidence}}</span><span class="document-label-mobile">{{t:detail.documents.evidenceShort}}</span>
+        </th>
+        <th scope="col" class="document-actions-cell">{{t:detail.documents.actions}}</th>
+      </tr>
+    </thead>
+    <tbody>{{content:items}}</tbody>
+  </table>
+</div>
 <!-- /wcm-template -->

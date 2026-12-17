@@ -1,5 +1,5 @@
 import {actionButton} from '../ui/buttons.js';
-import {t} from '../i18n/index.js';
+import {t, formatNumber} from '../i18n/index.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {headerActions, headingTitle, pageHeader, sectionHeader} from '../ui/headers.js';
 import {sectionWorkspace} from '../ui/section-navigation.js';
@@ -44,15 +44,15 @@ export function renderWarehouseWorkspace(model) {
   if (section === 'overview') {
     content =
       renderTemplate('stats', {
-        length: roomCount,
-        reduce: furnitureCount,
-        assigned: assigned,
-        total: total,
+        length: formatNumber(roomCount),
+        reduce: formatNumber(furnitureCount),
+        assigned: formatNumber(assigned),
+        total: formatNumber(total),
         unlimited: overallCapacity.unlimited ? ` ${t('warehouse.capacity.unlimitedExtra', {count: overallCapacity.unlimited})}` : '',
         shelves: overallCapacity.shelves === 0 ? '–' :
           overallCapacity.unlimited && overallCapacity.defined === 0 ?
             t('warehouse.capacity.open') :
-            `${overallCapacity.defined}${overallCapacity.unlimited ? '+' : ''}`,
+            `${formatNumber(overallCapacity.defined)}${overallCapacity.unlimited ? '+' : ''}`,
         headingTitle: sectionHeader({title: t('warehouse.rooms.yourRooms'), actions: composeMarkup(
           actionButton({action: 'warehouse-find', icon: searchIcon, label: t('warehouse.bottles.unassignedCount', {count: total - assigned})}),
           actionButton({action: 'warehouse-room-new', variant: 'primary', icon: newBottlingIcon, label: t('warehouse.rooms.create')}),

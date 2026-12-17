@@ -3,7 +3,7 @@ import {classifyCask} from './cask-classification.js';
 import {bottlingOrigins, bottlingDistilleryIds} from './distillery-origin.js';
 import {whiskyTypeLabels} from './labels.js';
 import {countryId, countryTranslationKey} from './countries.js';
-import {t} from '../i18n/index.js';
+import {t, formatNumber} from '../i18n/index.js';
 import {storagePath} from './warehouse-storage-path.js';
 import {propertyValueLabel} from './bottling-properties.js';
 import {OVERVIEW_FILTERS} from '../../../shared/collection-overview-filters.js';
@@ -83,7 +83,7 @@ export function overviewValueLabel(key, value, collection, warehouse = null) {
     const translationKey = countryTranslationKey(value);
     return translationKey ? t(translationKey) : value;
   }
-  if (key === 'volumeMl') return `${value} ml`;
+  if (key === 'volumeMl') return `${formatNumber(Number(value))} ml`;
   if (key === 'coreRange') return propertyValueLabel(key, value === 'true' ? true : value === 'false' ? false : null);
   return value;
 }

@@ -373,7 +373,7 @@ function shelfPanel(w, room, furniture, {managementOnly = false} = {}) {
       doorLabel: doorLabel,
       num: num(height),
       heightCm: shelf.heightCm == null ? ` ${t('warehouse.shelves.automaticHeight')}` : '',
-      occupancyLabel: shelf.capacity === 0 ? '' : ` · ${occupied}${shelf.capacity === null ? '' : ` / ${shelf.capacity}`} ${t("forms.bottle.plural")}`,
+      occupancyLabel: shelf.capacity === 0 ? '' : ` · ${formatNumber(occupied)}${shelf.capacity === null ? '' : ` / ${formatNumber(shelf.capacity)}`} ${t("forms.bottle.plural")}`,
       occupants: composeMarkup(occupants.map(b => bottleSymbol(b))),
       warehouseShelfView: overflow ?
         renderTemplate('warehouseShelfView', {

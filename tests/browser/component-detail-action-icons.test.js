@@ -267,14 +267,14 @@ test('bottle actions, split controls and uploads keep the common 44px geometry',
       for (const theme of ['light', 'dark']) {
         await page.evaluate(value => {document.documentElement.dataset.theme = value;}, theme);
         const metrics = await page.locator('#bottle-physical-a').evaluate(card => {
-          const controls = [...card.querySelectorAll('.bottle-entry-actions > .btn, .bottle-entry-actions .ds-split-button > .btn, .document-download, button[data-act="mark-purchase-evidence"], button[data-act="delete-file"], .ds-file-action')];
+          const controls = [...card.querySelectorAll('.bottle-entry-actions > .btn, .bottle-entry-actions .ds-split-button > .btn, .document-download, button[data-act="delete-file"], .ds-file-action')];
           return {
             controls: controls.map(node => ({name: node.textContent.trim() || node.getAttribute('aria-label'), height: node.getBoundingClientRect().height, shared: node.matches('.ds-button, .ds-file-action')})),
             overflow: card.scrollWidth - card.clientWidth,
             special: [...card.querySelectorAll('[data-act="photo-editor-open"], [data-act="move-photo"]')].map(node => node.getBoundingClientRect().height),
           };
         });
-        assert.equal(metrics.controls.length, 10, 'all expected regular controls present');
+        assert.equal(metrics.controls.length, 9, 'all expected regular controls present');
         for (const control of metrics.controls) {
           assert.ok(control.shared, control.name);
           assert.ok(control.height >= 43.9, `${width}/${theme}: ${control.name} = ${control.height}px`);

@@ -180,20 +180,20 @@ export function actionToolbar(content, {className = '', variant = 'inline'} =
 }
 
 /**
- * Wraps prepared document-entry content in a list item.
+ * Wraps prepared document cells in a semantic table row.
  *
  * @param {import('./render-plan.js').RenderContent} content Prepared document entry.
- * @return {!import('./render-plan.js').RenderPlan} List item containing the supplied document entry.
+ * @return {!import('./render-plan.js').RenderPlan} Table row containing the supplied document cells.
  */
 export function documentItem(content) {
-  return renderTemplate('li', {content: content, });
+  return renderTemplate('documentRow', {content: content, });
 }
 
 /**
- * Groups prepared document list items without string concatenation.
+ * Groups prepared document rows in a shared table.
  *
- * @param {import('./render-plan.js').PlanPart[]} items Prepared list-item plans.
- * @return {!import('./render-plan.js').RenderPlan} Document list containing the supplied list items.
+ * @param {import('./render-plan.js').PlanPart[]} items Prepared table-row plans.
+ * @return {!import('./render-plan.js').RenderPlan} Document table containing the supplied rows.
  */
 export function documentList(items) {
   return renderTemplate('documentList', {items: composeMarkup(items), });

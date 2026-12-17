@@ -75,13 +75,13 @@ test(
 );
 
 test(
-  'M4: documents remain one semantic list with original item and action markup',
+  'M4: documents share a semantic table with the original file action markup',
   async () => {
-    const item = documentItem(fixtureMarkup('<button data-act="preview-file">Datei</button><a download>Download</a>'));
+    const item = documentItem(fixtureMarkup('<td><button data-act="preview-file">Datei</button></td><td>12 KB</td><td><input type="checkbox"></td><td><a download>Download</a></td>'));
     const list = documentList([item]);
-    assert.equal((await domElements(list, 'ul')).length, 1);
-    assert.equal((await domElements(list, 'li')).length, 1);
-    assert.ok((await domElements(list, '[class="document-list"][data-ds-document-list]')).length > 0);
+    assert.equal((await domElements(list, 'table')).length, 1);
+    assert.equal((await domElements(list, 'tbody tr')).length, 1);
+    assert.ok((await domElements(list, '.table-wrap.document-list[data-ds-document-list]')).length > 0);
     assert.ok((await domElements(list, '[data-act="preview-file"]')).length > 0);
     await assertDom(list, "a[download]");
   }

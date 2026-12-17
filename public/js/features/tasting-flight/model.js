@@ -1,5 +1,5 @@
 import {distillationYearsOf} from '../../../../shared/bottling-properties.js';
-import {exportDateFormatter} from '../../../../shared/export-date.js';
+import {localizedDate, localizedNumber} from '../../../../shared/display-format.js';
 import {flightEntries, PLAN_LIMIT} from '../../../../shared/tasting-flights.js';
 import {currentLanguage, t} from '../../i18n/index.js';
 import {bottlingDistilleryIds} from '../../domain/distillery-origin.js';
@@ -67,9 +67,8 @@ function singleDistillery(subject, distilleries) {
  * @return {FlightSample} Plain text for a single printed glass position.
  */
 export function flightSheetSample(subject, translate, language, distilleries = []) {
-  const format = new Intl.NumberFormat(language, {maximumFractionDigits: 3, useGrouping: false});
   const age = Number.isFinite(subject.ageYears) && subject.ageYears >= 0 ? translate('tastingFlights.sheetAge', {count: subject.ageYears}) : '';
-  const abv = Number.isFinite(subject.abv) && subject.abv >= 0 ? translate('tastingFlights.sheetAbv', {value: format.format(subject.abv)}) : '';
+  const abv = Number.isFinite(subject.abv) && subject.abv >= 0 ? translate('tastingFlights.sheetAbv', {value: localizedNumber(subject.abv, language, {maximumFractionDigits: 3, useGrouping: false})}) : '';
   const distillation = distillationYearsOf(subject).join('/');
   const bottling = recordedYear(subject.bottlingYear, subject.bottlingDate);
   const years = distillation && bottling ? translate('tastingFlights.sheetBothYears', {distillation, bottling}) :
@@ -96,7 +95,7 @@ export function flightSheetModel(collection, flight) {
   const language = currentLanguage();
   return {
     title: flight.name,
-    date: exportDateFormatter(language).format(new Date(`${flight.date}T00:00:00Z`)),
+    date: localizedDate(flight.date, language),
     samples: subjects.map(subject => flightSheetSample(subject, t, language, collection.distilleries || [])),
     count: t('tastingFlights.sheetCount', {count: subjects.length}),
     brand: t('ui.branding.whiskyCollectionManager'),

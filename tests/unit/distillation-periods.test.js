@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {serializeCollectionFiles, loadCollectionFiles, recoverCollectionTransaction} from '../../server/storage/collection-files.js';
+import {localizedDate} from '../../shared/display-format.js';
 import {distillationYearsOf, distillationDatesOf, distillationPeriodText} from '../../shared/bottling-properties.js';
 import {normalizeBottling} from '../../server/domain/normalization.js';
 import {migrateCollectionToCurrent} from '../../server/storage/migrations.js';
@@ -40,7 +41,7 @@ test('multiple years and exact dates are deduplicated, sorted and never replaced
   assert.equal(release.distillationYear, null);
   assert.equal(release.distillationDate, null);
   assert.equal(distillationPeriodText(release), '2011, 2012-02-29, 2012-06-08, 2014');
-  assert.equal(distillationPeriodText(release, true), '2011, 29.02.2012, 08.06.2012, 2014');
+  assert.equal(distillationPeriodText(release, value => localizedDate(value, 'de')), '2011, 29.02.2012, 08.06.2012, 2014');
   assert.deepEqual(normalizeBottling({name: 'Renamed'}, release).distillationYears, release.distillationYears);
   assert.throws(() => normalizeBottling({distillationYear: 2010}, release));
   assert.throws(() => normalizeBottling({distillationDate: '2010-01-01'}, release));

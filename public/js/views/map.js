@@ -3,7 +3,7 @@ import {createMapSidebarViewModel, createMapMissingModel, createMapDataModel, cr
 import {composeMarkup} from '../ui/render-plan.js';
 import {replaceContent, replaceElement} from '../ui/dom-renderer.js';
 import {pageHeader} from '../ui/headers.js';
-import {t} from '../i18n/index.js';
+import {t, formatNumber} from '../i18n/index.js';
 import {markerDiameter} from '../domain/distillery-map.js';
 import {
   editIcon, locationIcon, pagodaRoofIcon, closedDistilleryIcon, chevronLeftIcon,
@@ -39,7 +39,7 @@ const readAllSitesPreference = () => {
  * @param {*} many Localized plural noun used for all other counts.
  * @return {string} Number followed by the singular label for one, otherwise the plural label.
  */
-const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+const plural = (count, one, many) => `${formatNumber(count)} ${count === 1 ? one : many}`;
 
 /**
  * A compact legend explains the marker styles without duplicating the map's
@@ -283,8 +283,8 @@ export function createMapView({state, shell, modal, settings}) {
     const summary = document.querySelector('.map-summary');
     const locatedCount = summary?.querySelector('[data-map-stat="located"] strong');
     const bottleCount = summary?.querySelector('[data-map-stat="bottles"] strong');
-    if (locatedCount) locatedCount.textContent = String(sites.length);
-    if (bottleCount) bottleCount.textContent = String(bottleTotal);
+    if (locatedCount) locatedCount.textContent = formatNumber(sites.length);
+    if (bottleCount) bottleCount.textContent = formatNumber(bottleTotal);
     let missingCount = /** @type {HTMLElement} */ (summary?.querySelector('[data-map-stat="missing"]'));
     if (!missing.length) missingCount?.remove();
     else {
@@ -295,7 +295,7 @@ export function createMapView({state, shell, modal, settings}) {
         missingCount.append(total, document.createTextNode(` ${t("map.filters.withoutLocation")}`));
         summary.insertBefore(missingCount, summary.querySelector('.map-all-toggle'));
       }
-      missingCount.querySelector('strong').textContent = String(missing.length);
+      missingCount.querySelector('strong').textContent = formatNumber(missing.length);
     }
   }
 
@@ -316,9 +316,9 @@ export function createMapView({state, shell, modal, settings}) {
         className: 'map-heading',
         copyClass: '',
       }),
-      length: sites.length,
-      bottleTotal: bottleTotal,
-      span: missing.length > 0 ? renderTemplate('renderSpan', {length: missing.length, }) : '',
+      length: formatNumber(sites.length),
+      bottleTotal: formatNumber(bottleTotal),
+      span: missing.length > 0 ? renderTemplate('renderSpan', {length: formatNumber(missing.length), }) : '',
       checkedAttributes: showAllDistilleries ? {"checked": true} : {},
       mapCanvasHtml: mapCanvasHtml(),
       mapLegendHtml: mapLegendHtml(showAllDistilleries),

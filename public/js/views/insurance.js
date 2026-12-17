@@ -24,15 +24,15 @@ export function insuranceSection(state) {
   return composeMarkup(
     insuranceScope(Boolean(state.insuranceIncludeSamples)),
     metricGrid([
-      metric(t('insurance.stock'), number(count), `${t('home.status.closed')}: ${data.closed} · ${t('analytics.inventory.openedStatus')}: ${data.open}`),
+      metric(t('insurance.stock'), number(count), `${t('home.status.closed')}: ${number(data.closed)} · ${t('analytics.inventory.openedStatus')}: ${number(data.open)}`),
       metric(t('insurance.value'), data.totals.map(([currency, value]) => money(value, currency)).join(' / ') || '–'),
-      metric(t('insurance.complete'), coverage, `${data.complete} / ${count}`),
+      metric(t('insurance.complete'), coverage, `${number(data.complete)} / ${number(count)}`),
       metric(t('insurance.outstanding'), number(count - data.complete)),
     ]),
     panel(t('insurance.checklist'), renderTemplate('checks', {
       rows: composeMarkup(data.counts.map(({key, count: present}) => renderTemplate('check', {
         label: present === count ? renderTemplate('checkLabel', {label: t(evidenceKeys[key])}) : renderTemplate('checkAction', {label: t(evidenceKeys[key]), key, description: t('insurance.filterMissing', {label: t(evidenceKeys[key]), count: count - present}), pressed: String(missing === key)}),
-        count: `${present} / ${count}`, percent: count ? present / count * 100 : 0,
+        count: `${number(present)} / ${number(count)}`, percent: count ? present / count * 100 : 0,
       }))),
     }), t('insurance.evidenceNote')),
     panel(missing === 'all' ? t('insurance.outstanding') : `${t('insurance.outstanding')} – ${t(evidenceKeys[missing])}`, composeMarkup(

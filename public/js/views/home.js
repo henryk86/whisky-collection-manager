@@ -15,7 +15,7 @@ import {actionButton} from '../ui/buttons.js';
 import {positionCollectionPickers} from '../ui/collection-picker.js';
 import {pageHeader, headingTitle} from '../ui/headers.js';
 
-import {t} from '../i18n/index.js';
+import {t, formatNumber} from '../i18n/index.js';
 import {loadTemplates} from '../ui/templates.js';
 
 const renderTemplate = await loadTemplates('collection/home.html');
@@ -533,10 +533,10 @@ export function createHomeView({
             modeToggle: renderTemplate('collectionModeToggle', {
               bottlingsIcon: bottlingTagIcon,
               ariaPressed: mode === 'bottlings',
-              length: collection.bottlings.length,
+              length: formatNumber(collection.bottlings.length),
               bottlesIcon: bottleTagIcon,
               bottlesModePressed: mode === 'bottles',
-              total: total,
+              total: formatNumber(total),
             }),
           }),
       }),
@@ -549,7 +549,7 @@ export function createHomeView({
         className: 'stat',
         content: renderTemplate('contentSpan', {
           label: label,
-          value: value,
+          value: formatNumber(value),
         }),
       }))),
       activeFilterSummary: (() => {
@@ -595,7 +595,7 @@ export function createHomeView({
               ratingRange: t(
                 'home.filters.ratingRange',
                 {
-                  from: level === 1 ? '0' : `${(level - 1) * 20},1`,
+                  from: level === 1 ? '0' : formatNumber((level - 1) * 20 + .1),
                   to: level * 20,
                 }
               ),
@@ -695,7 +695,7 @@ export function createHomeView({
       paginationTopline: pageData.pageCount > 1 ? renderTemplate(
         'paginationTopline',
         {
-          rangeSummary: t("home.pagination.rangeSummary", {from: pageData.from, to: pageData.to, total: pageData.total, label}),
+          rangeSummary: t("home.pagination.rangeSummary", {from: formatNumber(pageData.from), to: formatNumber(pageData.to), total: pageData.total, label}),
           pageOf: t("home.pagination.pageOf", {page: pageData.page, total: pageData.pageCount}),
           previousPageButton: actionButton({size: 'small', ariaLabel: t('home.pagination.previousPageLabel'), icon: chevronLeftIcon, iconOnly: true, data: {'page-to': Math.max(1, pageData.page - 1)}, disabled: pageData.page === 1}),
           nextPageButton: actionButton({size: 'small', ariaLabel: t('home.pagination.nextPageLabel'), icon: chevronRightIcon, iconOnly: true, data: {'page-to': Math.min(pageData.pageCount, pageData.page + 1)}, disabled: pageData.page === pageData.pageCount}),

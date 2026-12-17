@@ -4,7 +4,7 @@ import {composeMarkup} from '../ui/render-plan.js';
 import {replaceElement} from '../ui/dom-renderer.js';
 import {actionButton} from '../ui/buttons.js';
 import {sectionHeader, headingTitle} from '../ui/headers.js';
-import {t} from '../i18n/index.js';
+import {t, formatNumber} from '../i18n/index.js';
 import {panel} from '../ui/content.js';
 import {request, editCondition} from '../api.js';
 import {toast} from '../ui/notifications.js';
@@ -195,7 +195,7 @@ export function createTastingEditorController({state, shell, navigate, refresh, 
     if (!node) return;
     node.dataset.ratingValue = value == null ? '' : String(value);
     const input = node.querySelector('[data-tasting-score]');
-    if (input) input.value = value == null ? '' : String(value).replace('.', ',');
+    if (input) input.value = value == null ? '' : formatNumber(value, {useGrouping: false});
     commitTasting();
     redrawTasting();
     const selector = value == null ? '[data-act="tasting-rating-clear"]' : `[data-rating-points="${value}"]`;

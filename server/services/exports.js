@@ -78,7 +78,7 @@ function collectionRows(locale) {
         b.subtitle,
         b.ageYears,
         b.releaseYear,
-        b.distillationYear != null && !b.distillationDate && !b.distillationDates?.length ? b.distillationYear : distillationPeriodText(b).split(', ').map(value => date(value)).join(', ') || null,
+        b.distillationYear != null && !b.distillationDate && !b.distillationDates?.length ? b.distillationYear : distillationPeriodText(b, date) || null,
         date(b.bottlingDate) || b.bottlingYear,
         b.abv,
         t(bottle.volumeType === VOLUME_TYPE.SAMPLE ? 'imports.bottles.sample' : 'imports.bottles.standard'),

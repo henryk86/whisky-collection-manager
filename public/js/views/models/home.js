@@ -5,7 +5,7 @@ import {propertyLabel, propertyValueLabel, confirmedCharacteristics} from '../..
 import {displayedTastingRating, latestTasting} from '../../../../shared/tasting-records.js';
 import {bottlingOriginLabel} from '../../domain/distillery-origin.js';
 import {displayPhotoPath} from '../../../../shared/photo-images.js';
-import {t} from '../../i18n/index.js';
+import {t, formatNumber} from '../../i18n/index.js';
 import {paginate} from '../../domain/pagination.js';
 import {availableOverviewDistilleries, collectionOverviewEntries, purchasePrice, latestUpdate}
   from '../../domain/collection-overview.js';
@@ -72,11 +72,11 @@ export function createCollectionEntryModels(entries, selectors, collection = {},
   const {bottles, coverPhoto, distilleryNames} = selectors;
   return entries.map(({bottling, bottle}) => {
     const age = hasBottlingDetail(bottling.ageYears) ? t('home.facts.years', {count: bottling.ageYears}) : '';
-    const abv = hasBottlingDetail(bottling.abv) ? `${bottling.abv} % Vol.` : '';
+    const abv = hasBottlingDetail(bottling.abv) ? `${formatNumber(Number(bottling.abv))} % Vol.` : '';
     const bottleAccessibleName = bottle ? t('home.image.bottleAccessibleName', {name: bottling.fullName ?? bottling.name, number: bottle.inventoryNumber || t('home.inventory.withoutInventoryNumber')}) : null;
     const inventoryNumber = String(bottle?.inventoryNumber ?? '').trim();
     const inventoryLabel = inventoryNumber ? `#${inventoryNumber}` : '';
-    const volume = bottle?.volumeMl != null ? `${String(bottle.volumeMl)} ml` : '';
+    const volume = bottle?.volumeMl != null ? `${formatNumber(bottle.volumeMl)} ml` : '';
     const physicalBottles = bottle ? [bottle] : bottles(bottling.id);
     const origin = bottlingOriginLabel(bottling, distilleryNames);
     const table = createCollectionTableModel({bottling, bottle}, physicalBottles, origin);
@@ -107,7 +107,7 @@ export function createActiveCollectionFilters(state, distilleries) {
     ['1', '2', '3', '4', '5'].includes(state.rating) ? t(
       'home.filters.ratingRange',
       {
-        from: state.rating === '1' ? '0' : `${(Number(state.rating) - 1) * 20},1`,
+        from: state.rating === '1' ? '0' : formatNumber((Number(state.rating) - 1) * 20 + .1),
         to: Number(state.rating) * 20,
       }
     ) : null;

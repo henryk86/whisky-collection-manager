@@ -15,6 +15,138 @@ npm run test:visual
 
 `npm run hooks:install` installiert optional die lokale Commit-Nachrichtenprüfung. npm-Abhängigkeiten und Modelldateien können beim erstmaligen Setup Internetzugang benötigen. Die Anwendung nutzt native Browser-ES-Module ohne Frontend-Build.
 
+### Dev Container für VS Code
+
+Als Alternative zur nativen Entwicklungsumgebung kann das Repository in einem
+Linux-Dev-Container geöffnet werden. Voraussetzung auf dem Host sind Docker
+(z. B. Docker Desktop mit Linux-Containern unter Windows), VS Code und die
+Erweiterung **Dev Containers** (`ms-vscode-remote.remote-containers`).
+
+1. Das Repository in VS Code öffnen.
+2. In der Befehlspalette (`F1`) **Dev Containers: Reopen in Container** wählen.
+3. Den ersten Image-Build und die automatische Installation mittels `npm ci`
+   abwarten. Der erste Build benötigt Internetzugang und mehrere GB Speicher.
+4. Ein Terminal in VS Code öffnen. Dort können die normalen Projektbefehle
+   ohne separate Installation auf dem Host ausgeführt werden:
+
+   ```bash
+   npm run check
+   npm test
+   npm run test:browser
+   npm run test:browser:webkit
+   WHISKY_BROWSER_ENGINE=webkit node --test tests/browser/performance-startup.test.js
+   WHISKY_BROWSER_ENGINE=firefox node --test tests/browser/photo-viewer-zoom.test.js
+   npm run test:visual
+   npm run test:a11y
+   python3 -B -m unittest discover -s tests/unit -p '*_test.py'
+   ```
+
+Der Container verwendet Node.js 26, Linux-Systemwerkzeuge für die
+Integrationstests, Chromium, Firefox und WebKit aus der zum npm-Lock passenden
+Playwright-Installation sowie den Accessibility-Auditor axe-core in der
+CI-Version. Der visuelle Test erhält automatisch den passenden
+Chromium-Pfad. Windows-spezifische Persistenztests, GitHub-Release-Gates und
+Produktions-Docker-Tests benötigen weiterhin ihre jeweiligen Umgebungen.
+Bei Änderungen der npm-Abhängigkeiten `npm ci` im Container ausführen; bei
+Änderungen der Playwright-Version oder des Dev-Container-Images zusätzlich
+**Dev Containers: Rebuild Container** wählen.
+
+Der Quellcode bleibt im geöffneten Arbeitsverzeichnis des Hosts. Für
+`node_modules` verwendet der Container ein separates Docker-Volume; dadurch
+bleiben native Windows-Installationen unverändert. Der Container benutzt
+keinen gemounteten Docker-Socket und startet weder Produktionsdienste noch die
+App automatisch. Die bisherige lokale `.env` und die Daten im Arbeitsverzeichnis
+werden nicht automatisch geändert oder isoliert: für unabhängige Testdaten
+eine separate Arbeitskopie oder einen eigenen `WHISKY_DATA_DIR` verwenden,
+unter Linux mit entsprechenden Pfaden.
+
+Für den Entwicklungsserver einmal `npm start` ausführen und beenden, danach
+`npm run dev` verwenden. VS Code leitet die Standardports 3100 (HTTP, falls
+aktiviert) und 3543 (HTTPS) lokal weiter; vorhandene TLS- und Host-Prüfungen
+bleiben unverändert. Native Startbefehle und die Produktions-Docker-Installation
+sind weiterhin möglich.
+
+#### OpenPGP-signierte Git-Commits
+
+Git kann im Container oder weiterhin auf dem Host verwendet werden. VS Code
+unterstützt die Weiterleitung des GPG-Agenten; GnuPG ist im Dev-Container-Image
+installiert. Der private Schlüssel bleibt auf dem Host.
+
+Unter Windows benötigt die Weiterleitung natives GnuPG (Gpg4win/Kleopatra).
+Die allein mit Git for Windows gelieferte GPG-Umgebung in Git Bash reicht dafür
+nicht aus. Eine funktionierende Git-Bash-Installation muss nicht entfernt werden.
+
+1. Gpg4win installieren und VS Code vollständig schließen. Eine neue
+   Windows-PowerShell öffnen und mit `Get-Command gpg` prüfen, dass natives
+   GnuPG gefunden wird.
+2. Mit `gpg --list-secret-keys --keyid-format long` prüfen, ob der vorhandene
+   Signaturschlüssel verfügbar ist. Falls nicht, den bestehenden Schlüssel
+   aus Git Bash sicher exportieren und in Gpg4win importieren. Temporäre
+   private Schlüsseldateien ausschließlich außerhalb des Repositorys und
+   Containers aufbewahren und nach erfolgreichem Import entfernen. Es ist
+   kein neuer Schlüssel und keine erneute Registrierung bei GitHub nötig.
+3. In der Windows-PowerShell den Agenten starten und prüfen:
+
+   ```powershell
+   gpgconf --launch gpg-agent
+   gpg-connect-agent "KEYINFO --list" /bye
+   ```
+
+4. VS Code aus dieser PowerShell mit `code .` im Repository starten und
+   den Dev Container öffnen. Falls das Image noch kein GnuPG enthält, einmal
+   neu bauen. Die Einstellung **Forward WSL Services** muss nicht deaktiviert
+   werden; die Signierung wurde mit aktivierter Einstellung erfolgreich geprüft.
+5. Falls der öffentliche Schlüssel im Container fehlt (auch nach einem Rebuild
+   möglich), in der Windows-PowerShell im Repository exportieren:
+
+   ```powershell
+   $key = git config --get user.signingkey
+   gpg --armor --output wcm-signing-public.asc --export $key
+   ```
+
+   Im Container importieren und die temporäre öffentliche Datei entfernen:
+
+   ```bash
+   gpg --import wcm-signing-public.asc
+   rm wcm-signing-public.asc
+   ```
+
+6. Im Container die Konfiguration und Signierung prüfen:
+
+   ```bash
+   git config --get user.signingkey
+   git config --get commit.gpgsign
+   echo "WCM signing test" | gpg --local-user "$(git config --get user.signingkey)" --clearsign
+   ```
+
+   Nach dem nächsten regulären Commit mit `git log -1 --show-signature`
+   und nach dem Push mit dem GitHub-Status **Verified** kontrollieren.
+
+Falls Git auf einen Windows-spezifischen GPG-Programmpfad verweist, im
+Container die globale Git-Konfiguration auf `gpg` setzen:
+
+```bash
+git config --global gpg.program gpg
+```
+
+Repository-lokale Git-Einstellungen werden mit dem Host geteilt und sollten
+nicht auf einen nur im Container gültigen Pfad umgestellt werden.
+
+Bei `No secret key` trotz importiertem öffentlichen Schlüssel zunächst die
+Agent-Weiterleitung prüfen: `gpg-connect-agent 'KEYINFO --list' /bye` und
+`ps -ef | grep '[g]pg-agent'` im Container sowie die GPG-Meldungen unter
+**Dev Containers: Show Container Log**. Ein lokaler Agent ohne Schlüssel
+ist kein Nachweis einer funktionierenden Weiterleitung. VS Code vollständig
+schließen und aus der PowerShell mit funktionierendem Gpg4win erneut öffnen;
+ein erneuter Rebuild oder Schlüsselimport ist nicht grundsätzlich erforderlich.
+Die genaue Ursache eines zuvor beobachteten Weiterleitungsfehlers wurde nicht
+abschließend festgestellt. Falls die Weiterleitung nicht funktioniert, können
+Commits weiterhin auf dem Host signiert werden. Die Commit-Signierung muss
+nicht deaktiviert werden.
+
+Weitere Hinweise:
+[Git-Zugangsdaten in Dev Containers](https://code.visualstudio.com/remote/advancedcontainers/sharing-git-credentials).
+
 ### Lokale Umgebungskonfiguration
 
 Starthelfer und Server verwenden den nativen Node.js-Parser für `.env`. Bereits gesetzte Prozessvariablen (auch leere Werte) haben Vorrang. Innerhalb der Datei gilt die letzte Zuweisung eines Namens; Werte mit einem literalen `#` in Anführungszeichen setzen. Bei einem Update von Versionen vor 1.30.1 insbesondere unquotierte `#` in Werten und doppelte Zuweisungen prüfen: Der frühere Parser behielt `#` im Wert und verwendete die erste Zuweisung. Docker Compose und die Installationsskripte verwenden eigene Parser; für gemeinsam genutzte Dateien gilt die [portable Syntax](DOCKER_BACKUP.md#portable-env-syntax).
@@ -89,7 +221,7 @@ allgemeinen visuellen CI-Vergleich zu ersetzen.
 - UI-Views und Ereignisse: `public/js/views/`, `public/js/events.js`; Zuständigkeiten des Designsystems in [Designsystem-Entwicklung](DESIGNSYSTEM_ENTWICKLUNG.md).
 - API und serverseitige Anwendungsfälle: `server/routes/` (fachbezogene Endpunktdefinitionen), `server/services/`, `server/domain/`; JSON-Zugriff: `server/storage/`. Neue Endpunkte im zuständigen Fachmodul definieren und neue Module in `server/routes/index.js` registrieren. Sicherheitsprüfungen und allgemeine HTTP-Antwortlogik bleiben zentral.
 - Domänenreine Logik: `shared/` und `public/js/domain/`; kein DOM in `shared/`.
-- Sprachtexte: `public/locales/de.json` und `en.json`, im Renderer `t(key)`; in Fachlogik stabile englische IDs und vorhandene fachbezogene Konstanten statt Anzeigenamen verwenden. Benutzereingaben unverändert als Text-/Attributdaten an den RenderPlan binden; nicht vorab HTML-escapen oder später dekodieren. Keine fest einkodierten GUI-Texte. CSV/XLSX verwenden dieselben Kataloge serverseitig über `server/exports/localization.js`, andere benutzerlesbare Exporte die aktive UI-Sprache. Gespeicherte IDs, Originalinhalte und Backup-/Importformate nicht lokalisieren. Die Prüfung `check-i18n.js` erkennt unter anderem bekannte fest einkodierte deutsche Anzeigetexte; sie ist keine vollständige Spracherkennung.
+- Sprachtexte: `public/locales/de.json` und `en.json`, im Renderer `t(key)`; in Fachlogik stabile englische IDs und vorhandene fachbezogene Konstanten statt Anzeigenamen verwenden. Benutzereingaben unverändert als Text-/Attributdaten an den RenderPlan binden; nicht vorab HTML-escapen oder später dekodieren. Keine fest einkodierten GUI-Texte. CSV/XLSX verwenden dieselben Kataloge serverseitig über `server/exports/localization.js`, andere benutzerlesbare Exporte die aktive UI-Sprache. Anzeigewerte über die gemeinsamen Formatierer in `shared/display-format.js` (UI: `public/js/ui/format.js` und `formatNumber` aus i18n) lokalisieren: vollständige Kalenderdaten DE `DD.MM.YYYY`, EN `DD MMM YYYY` mit Großbuchstaben; Geldbeträge in der Anzeige mit zwei Nachkommastellen und nachgestelltem Währungscode. Jahreszahlen und Identifikatoren nicht gruppieren. CSV-Zahlen bleiben ungegruppiert und erhalten ihre gespeicherte Präzision, XLSX-Zahlen bleiben numerische Zellen. Gespeicherte IDs, Originalinhalte und Backup-/Importformate nicht lokalisieren. Die Prüfung `check-i18n.js` erkennt unter anderem bekannte fest einkodierte deutsche Anzeigetexte; sie ist keine vollständige Spracherkennung.
 - Gemeinsame Fachregeln und Komponenten zuerst in den bestehenden zuständigen Modulen suchen (siehe [Architektur](ARCHITEKTUR.md#gemeinsame-fachregeln-und-internationalisierung)). Keine parallelen Klassifikationen, Statusdefinitionen oder Editoren einführen. Unabhängige Vertrauensgrenzen bleiben auch bei gemeinsamen Validierungsfunktionen erhalten.
 - CSS: gemeinsame Komponenten/Tokens unter `public/styles/`, Fachstile nur für spezielle Ansichten. Den äußeren Seitenrahmen nicht pro Fachansicht redefinieren.
 - Lager: `server/services/warehouse.js`, `public/js/views/warehouse.js`, `public/js/views/warehouse-presentation.js`, `public/styles/warehouse.css`.

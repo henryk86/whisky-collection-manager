@@ -4,7 +4,7 @@ import {actionButton} from '../ui/buttons.js';
 import {composeMarkup, RenderPlan} from '../ui/render-plan.js';
 import {wallFurnitureGroups} from '../domain/warehouse-wall-layout.js';
 import {renderUnassignedTray} from './warehouse-unassigned-tray.js';
-import {t} from '../i18n/index.js';
+import {t, formatNumber} from '../i18n/index.js';
 import {bottleSymbol, num} from './warehouse-presentation.js';
 import {loadTemplates} from '../ui/templates.js';
 import {createWarehouseWallViewModel} from './models/warehouse-wall.js';
@@ -54,7 +54,7 @@ function renderShelf(bay) {
     occupancy: bay.occupancy ? ` · ${String(bay.occupancy ?? '')}` : '',
     preview: composeMarkup(bay.bottles.map(renderBottle)),
     warehouseShelfOverflow: bay.hiddenCount ? renderTemplate('warehouseShelfOverflow', {
-      ariaLabel: t('warehouse.shelves.moreBottles', {count: bay.hiddenCount}), hiddenCount: bay.hiddenCount,
+      ariaLabel: t('warehouse.shelves.moreBottles', {count: bay.hiddenCount}), hiddenCount: formatNumber(bay.hiddenCount),
     }) : '',
     content: bay.empty ? (bay.unavailable ? renderTemplate('warehouseWallNoSpace') : renderTemplate('hint')) : '',
   });

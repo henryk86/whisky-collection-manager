@@ -1,7 +1,7 @@
 import {createBackupDashboardViewModel} from './models/backups.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {actionButton} from '../ui/buttons.js';
-import {t, currentLanguage} from '../i18n/index.js';
+import {t} from '../i18n/index.js';
 /**
  * One place for manual, scheduled and restorative backups. All archives are
  * ZIP.
@@ -9,6 +9,7 @@ import {t, currentLanguage} from '../i18n/index.js';
 import {addActionLabel, successIcon, warningIcon, moreIcon, archiveIcon, backupIcon, closeIcon, deleteIcon, downloadIcon, editIcon, keyIcon, lockIcon, newBottlingIcon, resetIcon, unlockIcon, uploadIcon, verifyIcon}
   from '../ui/action-icons.js';
 import {jobErrorText, jobWarningText} from '../i18n/job-errors.js';
+import {formatDateTime, formatMiB} from '../ui/format.js';
 import {loadTemplates} from '../ui/templates.js';
 import {passwordVisibilityToggle} from '../ui/password-visibility.js';
 import {createProfileViewModel, providerName}
@@ -23,7 +24,7 @@ const renderTemplate = await loadTemplates('backups/backups.html');
  * @param {*} value Value to process.
  * @return {*} Localized timestamp, or the not-yet-executed label.
  */
-const labelTime = value => value ? new Date(value).toLocaleString(currentLanguage()) : t("backups.status.notYet");
+const labelTime = value => value ? formatDateTime(value) : t("backups.status.notYet");
 
 /**
  * Formats a backup schedule according to its frequency, time and weekday.
@@ -152,7 +153,7 @@ export function renderBackupSection(state) {
               snapshots: composeMarkup(snapshots.map(s =>
                 renderTemplate('backupSnapshot', {
                   labelTime: labelTime(s.time),
-                  size: s.size ? ` · ${String(((s.size / 1048576).toFixed(1)) ?? '')} MiB` : '',
+                  size: s.size ? ` · ${formatMiB(s.size)} MiB` : '',
                   backupDownload: !legacy && p.provider === 'local' ?
                     actionButton({icon: downloadIcon, action: 'backup-download', label: t('backups.actions.download'), data: {'id': p.id, 'file': s.filename}}) : '',
                   backupPrepareButton: actionButton({icon: uploadIcon, action: 'backup-prepare', label: t('backups.actions.applyBackup'), data: {'id': p.id, 'file': s.id}}),
