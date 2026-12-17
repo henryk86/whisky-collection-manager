@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.31.2 - 2026-12-17
+
+- fix: use consistent cancel icon for background operations
+- fix: create fresh manual backups after interrupted downloads
+- fix: support cancellation of long-running operations
+- fix: derive visual comparison scenarios dynamically from each revision
+
 ## 1.31.1 - 2026-12-17
 
 - fix: recover manual backup jobs after page reload and protect active browser operations
