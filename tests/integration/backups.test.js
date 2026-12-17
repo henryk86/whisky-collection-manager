@@ -339,6 +339,9 @@ test(
       assert.equal(repeat.data.id, run.data.id, 'Duplicate starts reuse the pending job');
       const queued = (await request(ctx.base, '/api/backups')).data.jobs.find(job => job.id === run.data.id);
       assert.equal(queued.state, 'queued', 'Authorized dashboards expose pending jobs for reattachment');
+      assert.equal((await request(ctx.base, `/api/backups/jobs/${run.data.id}`, 'DELETE', undefined, 'bad')).status, 401);
+      assert.equal((await request(ctx.base, `/api/backups/jobs/${run.data.id}`, 'DELETE')).data.state, 'cancelling');
+      assert.equal((await request(ctx.base, '/api/backups')).data.jobs.find(job => job.id === run.data.id).state, 'cancelling');
       const check = await request(ctx.base, `/api/backups/${first.data.id}/check`, 'POST', {});
       assert.notEqual(check.data.id, run.data.id, 'A different operation remains available');
 
@@ -346,6 +349,7 @@ test(
       assert.equal(invalidRestore.status, 400);
       const restore = await request(ctx.base, `/api/backups/${first.data.id}/prepare`, 'POST', {snapshotId: 'latest'});
       assert.equal(restore.status, 202);
+      assert.equal((await request(ctx.base, `/api/backups/jobs/${restore.data.id}`, 'DELETE')).status, 409);
       const deleted = await request(ctx.base, `/api/backups/${second.data.id}`, 'DELETE');
       assert.equal(deleted.data.repositoryDeleted, false);
       assert.equal((await request(ctx.base, '/api/backups')).data.profiles.length, 2);

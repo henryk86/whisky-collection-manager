@@ -16,7 +16,7 @@ import {requireBackupSpace} from '../../shared/backup-zip.js';
 const EXPIRY_MS = 15 * 60 * 1000;
 const TICKET_EXPIRY_MS = 60 * 1000;
 const WORKER_STALL_MS = 10 * 60 * 1000;
-/** @typedef {{id: string, requestId?: string, directory: string, filename: string, destination: string, state: 'preparing'|'ready'|'failed'|'downloading'|'complete', size?: number, progress?: {phase: string, processed: number, total: number}, failure?: string, redeemed?: boolean, ticket?: string, ticketExpires?: number, ticketOwner?: string|null, resumeExpires?: number, interrupted?: boolean, timer?: ReturnType<typeof setTimeout>}} ManualJob */
+/** @typedef {{id: string, requestId?: string, directory: string, filename: string, destination: string, state: 'preparing'|'ready'|'failed'|'downloading'|'complete'|'cancelled', worker?: Worker, cancelling?: boolean, size?: number, progress?: {phase: string, processed: number, total: number}, failure?: string, redeemed?: boolean, ticket?: string, ticketExpires?: number, ticketOwner?: string|null, resumeExpires?: number, interrupted?: boolean, timer?: ReturnType<typeof setTimeout>}} ManualJob */
 /** @type {ManualJob|null} */
 let current = null;
 
@@ -100,12 +100,10 @@ export function startManualBackup(req) {
   if (rawRequestId !== undefined && (typeof rawRequestId !== 'string' || !/^[a-f0-9]{32}$/.test(rawRequestId))) throw fail('Invalid backup job ID', 400, 'api.errors.invalidBackupJobID');
   const requestId = typeof rawRequestId === 'string' ? rawRequestId : undefined;
   if (requestId && current?.requestId === requestId) return {id: current.id, state: current.state};
-  if (current?.state === 'failed' || current?.state === 'complete') discard(current);
-  // Retry the same verified snapshot after an interrupted or unclaimed native transfer.
-  if (current?.state === 'ready' && (current.interrupted || current.ticket)) {
-    current.requestId = requestId;
-    return {id: current.id, state: current.state};
-  }
+  if (current?.state === 'failed' || current?.state === 'complete' || current?.state === 'cancelled') discard(current);
+  // Only the original correlation or native range URL may resume an archive.
+  // A new explicit start must capture the current data, not reuse an old ZIP.
+  if (current?.state === 'ready' && (current.interrupted || current.ticket)) discard(current);
   if (current) throw fail('Manual backup already active', 409, 'api.errors.manualBackupBusy');
   let password;
   try {password = readBackupPassword();}
@@ -121,6 +119,7 @@ export function startManualBackup(req) {
     fs.mkdirSync(directory, {mode: 0o700});
     freeze(source);
     const worker = new Worker(new URL('../exports/manual-backup-worker.js', import.meta.url), {workerData: {source, destination: job.destination, password}});
+    job.worker = worker;
     worker.on('error', error => console.error('Manual backup worker failed', error));
     const timeout = setTimeout(() => {void worker.terminate();}, WORKER_STALL_MS);
     timeout.unref();
@@ -134,6 +133,8 @@ export function startManualBackup(req) {
     });
     worker.once('exit', code => {
       clearTimeout(timeout);
+      job.worker = undefined;
+      if (job.cancelling) return;
       try {fs.rmSync(source, {recursive: true, force: true});}
       catch (error) {console.error('Manual backup snapshot cleanup failed', error);}
       job.state = 'failed';
@@ -168,6 +169,27 @@ function find(req, id, allowRequestId = false) {
   authorizeAdmin(req);
   if (!current || (current.id !== id && (!allowRequestId || current.requestId !== id))) throw fail('Manual backup expired', 404, 'api.errors.preparedBackupNotFound');
   return current;
+}
+
+/**
+ * Stops archive preparation and removes its private files before acknowledging.
+ * @param {import('node:http').IncomingMessage} req Administrator request.
+ * @param {string} id Canonical job identifier.
+ * @return {Promise<{id: string, state: string}>} Confirmed terminal state.
+ */
+export async function cancelManualBackup(req, id) {
+  const job = find(req, id);
+  if (job.state === 'cancelled') return {id, state: job.state};
+  if (!['preparing', 'ready'].includes(job.state)) throw fail('Manual backup no longer cancellable', 409, 'api.errors.manualBackupBusy');
+  job.cancelling = true;
+  clearTimeout(job.timer);
+  // Prevent a previously issued native ticket from starting a transfer.
+  job.state = 'preparing';
+  if (job.worker) await job.worker.terminate();
+  fs.rmSync(job.directory, {recursive: true, force: true});
+  job.state = 'cancelled';
+  expire(job);
+  return {id, state: job.state};
 }
 
 /**

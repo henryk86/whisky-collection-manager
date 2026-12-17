@@ -106,7 +106,7 @@ export function createBackupController({state, render, showModal, closeModal, re
       state.backupUnlocked = true;
       state.backupError = '';
       for (const job of state.backupDashboard.jobs || []) {
-        if (['queued', 'running'].includes(job.state) && ['run', 'check', 'test', 'snapshots'].includes(job.type)) trackExistingJob(job);
+        if (['queued', 'running', 'cancelling'].includes(job.state) && ['run', 'check', 'test', 'snapshots'].includes(job.type)) trackExistingJob(job);
       }
       if (readManualBackupRecovery(state.auth?.user?.id ?? null)) void downloadManual();
       redraw();
@@ -264,13 +264,31 @@ export function createBackupController({state, render, showModal, closeModal, re
     const previous = readManualBackupRecovery(owner);
     const recovery = previous || newManualBackupRecovery(owner);
     const persisted = rememberManualBackup(recovery);
-    let operation = startBackgroundOperation('backup-manual-download', t('backups.sections.downloadDirectly'), t('backups.export.preparing'), 'preparing', Boolean(previous), {protectReload: !persisted});
+    const controller = new AbortController();
+    const {signal} = controller;
+    /** @type {Promise<*>} */
+    let started;
+    /** @type {Promise<void>|null} */
+    let cancellation = null;
+    /**
+     * Requests actual server termination, never just closes the notification.
+     * @return {Promise<void>} Server-confirmed termination.
+     */
+    function cancel() {
+      cancellation = (async () => {
+        const job = await started;
+        await get(`/api/export/zip/jobs/${encodeURIComponent(job.id)}`, {method: 'DELETE'});
+        forgetManualBackup(recovery);
+        controller.abort();
+        toast(t('ui.operationCancelled'));
+      })();
+      return cancellation.catch(error => {cancellation = null; throw error;});
+    }
+    let operation = startBackgroundOperation('backup-manual-download', t('backups.sections.downloadDirectly'), t('backups.export.preparing'), 'preparing', Boolean(previous), {protectReload: !persisted, cancel: recovery.handedOff ? undefined : cancel});
     if (!operation) {
       if (!previous) forgetManualBackup(recovery);
       return;
     }
-    const controller = new AbortController();
-    const {signal} = controller;
     signal.addEventListener('abort', () => operation?.close(), {once: true});
     manualController = controller;
     state.backupManualPhase = recovery.handedOff ? 'downloading' : 'preparing';
@@ -278,9 +296,10 @@ export function createBackupController({state, render, showModal, closeModal, re
     try {
       // The correlation is saved before POST. Even when its HTTP response was
       // lost during a reload, only the matching server job is recovered.
-      let status = previous ?
-        await get(`/api/export/zip/jobs/${recovery.requestId}`, {signal, cache: 'no-store'}) :
-        await get('/api/export/zip/jobs', {method: 'POST', signal, headers: {'X-WCM-Backup-Request-Id': recovery.requestId}});
+      started = previous ?
+        get(`/api/export/zip/jobs/${recovery.requestId}`, {signal, cache: 'no-store'}) :
+        get('/api/export/zip/jobs', {method: 'POST', signal, headers: {'X-WCM-Backup-Request-Id': recovery.requestId}});
+      let status = await started;
       const endpoint = `/api/export/zip/jobs/${encodeURIComponent(status.id)}`;
       while (status.state === 'preparing') {
         if (signal.aborted) return;
@@ -296,7 +315,9 @@ export function createBackupController({state, render, showModal, closeModal, re
         status = await get(endpoint, {signal, cache: 'no-store'});
       }
       if (signal.aborted) return;
-      if (status.state === 'complete') {
+      if (cancellation) await cancellation.catch(() => {});
+      if (signal.aborted) return;
+      if (status.state === 'cancelled' || status.state === 'complete') {
         forgetManualBackup(recovery);
         return;
       }
@@ -307,6 +328,8 @@ export function createBackupController({state, render, showModal, closeModal, re
       // Issuing another ticket could invalidate an in-flight browser request.
       if (status.state === 'ready' && !recovery.handedOff) {
         const {ticket, name} = await get(`${endpoint}/ticket`, {method: 'POST', signal});
+        if (signal.aborted) return;
+        if (cancellation) await cancellation.catch(() => {});
         if (signal.aborted) return;
         if (typeof ticket !== 'string' || !/^[a-f0-9]{64}$/.test(ticket) || typeof name !== 'string') throw Error(t('backups.export.transferInterrupted'));
         const link = document.createElement('a');
@@ -337,6 +360,7 @@ export function createBackupController({state, render, showModal, closeModal, re
       if (status.state !== 'complete') throw Error(t('backups.export.transferInterrupted'));
       forgetManualBackup(recovery);
     } catch (error) {
+      if (cancellation) await cancellation.catch(() => {});
       if (!signal.aborted) {
         // Keep the correlation after a transport or authorization failure:
         // the server may still be preparing the same verified archive.
@@ -389,12 +413,13 @@ export function createBackupController({state, render, showModal, closeModal, re
    * @param {string} id Profile identifier.
    * @param {string} type Backup operation.
    * @param {boolean=} initiallyMinimized Whether this job was already running on unlock.
+   * @param {(() => Promise<void>)=} cancel Request cancellation of the real queued job.
    * @return {ReturnType<typeof startBackgroundOperation>} Progress controls or an existing-task rejection.
    */
-  function backgroundJobStatus(id, type, initiallyMinimized = false) {
+  function backgroundJobStatus(id, type, initiallyMinimized = false, cancel) {
     const labels = {run: 'backups.jobs.run', check: 'backups.jobs.check', test: 'backups.jobs.test', snapshots: 'backups.jobs.snapshots'};
     const profile = state.backupDashboard?.profiles?.find(item => item.id === id);
-    return startBackgroundOperation(`backup-job:${type}:${id}`, [t(labels[type]), profile?.name].filter(Boolean).join(' · '), t('backups.jobs.started'), 'preparing', initiallyMinimized);
+    return startBackgroundOperation(`backup-job:${type}:${id}`, [t(labels[type]), profile?.name].filter(Boolean).join(' · '), t('backups.jobs.started'), 'preparing', initiallyMinimized, {cancel});
   }
 
   /**
@@ -406,11 +431,17 @@ export function createBackupController({state, render, showModal, closeModal, re
    */
   async function queueBackgroundJob(id, type, body) {
     if (!token) return;
-    const operation = backgroundJobStatus(id, type);
+    /** @type {Promise<*>} */
+    let queuedJob;
+    const operation = backgroundJobStatus(id, type, false, async () => {
+      const queued = await queuedJob;
+      await get(`/api/backups/jobs/${encodeURIComponent(queued.id)}`, {method: 'DELETE'});
+    });
     if (!operation) return;
     const revision = tokenRevision;
     try {
-      const queued = await get(`/api/backups/${encodeURIComponent(id)}/${type}`, {method: 'POST', body: JSON.stringify(body)});
+      queuedJob = get(`/api/backups/${encodeURIComponent(id)}/${type}`, {method: 'POST', body: JSON.stringify(body)});
+      const queued = await queuedJob;
       if (revision !== tokenRevision) {operation.close(); return;}
       backgroundJobs.set(queued.id, operation);
       ensureBackgroundPolling();
@@ -422,12 +453,15 @@ export function createBackupController({state, render, showModal, closeModal, re
 
   /**
    * Reconnects to server jobs that are still active after unlocking management.
-   * @param {{id: string, profileId: string, type: string}} job Dashboard record.
+   * @param {{id: string, profileId: string, type: string, state?: string}} job Dashboard record.
    */
   function trackExistingJob(job) {
     if (backgroundJobs.has(job.id)) return;
-    const operation = backgroundJobStatus(job.profileId, job.type, true);
+    const operation = backgroundJobStatus(job.profileId, job.type, true, async () => {
+      await get(`/api/backups/jobs/${encodeURIComponent(job.id)}`, {method: 'DELETE'});
+    });
     if (!operation) return;
+    if (job.state === 'cancelling') operation.setCancelling();
     backgroundJobs.set(job.id, operation);
     ensureBackgroundPolling();
   }
@@ -444,10 +478,14 @@ export function createBackupController({state, render, showModal, closeModal, re
         if (revision !== tokenRevision) return;
         for (const [id, operation] of backgroundJobs) {
           const found = state.backupDashboard?.jobs?.find(job => job.id === id);
-          if (!found || !['success', 'failed'].includes(found.state)) continue;
+          if (found?.state === 'cancelling') operation.setCancelling();
+          if (!found || !['success', 'failed', 'cancelled'].includes(found.state)) continue;
           backgroundJobs.delete(id);
           if (found.state === 'failed') operation.fail(jobErrorText(found));
-          else {
+          else if (found.state === 'cancelled') {
+            operation.close();
+            toast(t('ui.operationCancelled'));
+          } else {
             operation.close();
             toast([found.message || t('backups.jobs.succeeded'), jobWarningText(found)].filter(Boolean).join(' '));
           }

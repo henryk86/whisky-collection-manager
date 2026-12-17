@@ -190,7 +190,7 @@ export function renderBackupSection(state) {
         name: profileName || t("backups.profiles.remoteProfileLabel"),
         labelTime: labelTime(j.startedAt),
         backupJobError: j.state === 'failed' ? renderTemplate('backupJobError', {jobErrorText: jobErrorText(j), }) : '',
-        muted: j.message || jobWarningText(j) ? renderTemplate('muted4', {message: [j.message, jobWarningText(j)].filter(Boolean).join(' '), }) : '',
+        muted: j.state === 'cancelled' || j.state === 'cancelling' ? renderTemplate('muted4', {message: t(j.state === 'cancelled' ? 'ui.operationCancelled' : 'ui.operationCancelling')}) : j.message || jobWarningText(j) ? renderTemplate('muted4', {message: [j.message, jobWarningText(j)].filter(Boolean).join(' '), }) : '',
       }))) :
       renderTemplate('muted5'),
     backupLockButton: actionButton({icon: lockIcon, action: 'backup-lock', label: t('backups.security.lock')}),

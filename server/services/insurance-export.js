@@ -148,6 +148,19 @@ export async function prepareInsuranceExport(req, includeSamples) {
 }
 
 /**
+ * Discards the staged report before streaming begins.
+ * @param {string} id Prepared export identifier.
+ * @return {{cancelled: boolean}} Confirmed cleanup.
+ */
+export function cancelInsuranceExport(id) {
+  if (!prepared || prepared.id !== id) throw fail('Insurance export expired', 404, 'api.errors.fileNotFound');
+  fs.rmSync(prepared.report, {force: true});
+  clearTimeout(prepared.timer);
+  prepared = null;
+  return {cancelled: true};
+}
+
+/**
  * Streams a ZIP64 attachment directly into the native browser download. The
  * HTTP length is known in advance; neither proxy nor browser needs to build a Blob.
  * @param {string} id One-use random download capability.

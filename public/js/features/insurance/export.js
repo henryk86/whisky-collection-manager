@@ -76,9 +76,11 @@ class Report {
   /**
    * Initializes a paginated A4 report with a fixed snapshot time.
    * @param {string} timestamp Snapshot creation time in ISO format.
+   * @param {AbortSignal=} signal Cancellation of report creation.
    */
-  constructor(timestamp) {
+  constructor(timestamp, signal) {
     this.timestamp = timestamp;
+    this.signal = signal;
     this.pdf = new TextPdf();
     this.canvas = document.createElement('canvas');
     this.photoCanvas = document.createElement('canvas');
@@ -98,7 +100,7 @@ class Report {
    */
   async loadLogo() {
     const image = new Image();
-    const url = URL.createObjectURL(await (await resource(resourceUrl('/assets/logo.svg'))).blob());
+    const url = URL.createObjectURL(await (await resource(resourceUrl('/assets/logo.svg'), {signal: this.signal})).blob());
     const canvas = this.photoCanvas;
     try {
       image.src = url;
@@ -194,6 +196,8 @@ class Report {
    */
   async renderIndex(pages, detailPages) {
     for (const entries of pages) {
+      await new Promise(resolve => setTimeout(resolve, 0));
+      this.signal?.throwIfAborted();
       await this.next();
       this.text(t('insurance.pdfIndex'), LEFT, COMPACT_TOP + 54, 54, false, PRINT.navy, true);
       const headerY = COMPACT_TOP + 84;
@@ -339,6 +343,8 @@ class Report {
     /** @type {[string, number][]} */
     const entries = [...rooms, [t('insurance.pdfTotal'), total]];
     for (const [roomIndex, [room, count]] of entries.entries()) {
+      if (roomIndex % 10 === 0) await new Promise(resolve => setTimeout(resolve, 0));
+      this.signal?.throwIfAborted();
       const isTotal = roomIndex === entries.length - 1;
       const lines = this.lines(String(room), CONTENT_WIDTH - 280, 27, isTotal);
       for (const [index, line] of lines.entries()) {
@@ -438,15 +444,17 @@ class Report {
  * @param {!Object} state Application snapshot and sample inclusion option.
  * @param {string} format One of summary, detail or zip.
  * @param {(current: number, total: number)=>void=} progress Actual completed/processing row count.
+ * @param {AbortSignal=} signal Cancellation of report creation.
  * @return {Promise<{file: Blob, name: string, timestamp: string, language: string}>} Completed export; errors abort the entire download.
  */
-export async function buildInsuranceExport(state, format, progress = () => {}) {
+export async function buildInsuranceExport(state, format, progress = () => {}, signal) {
+  signal?.throwIfAborted();
   if (!['summary', 'detail', 'zip'].includes(format)) throw Error(t('insurance.exportFailed'));
   const {rows, closed, open, totals} = insuranceInventory(state.collection, state.warehouse, state.insuranceIncludeSamples);
   const timestamp = new Date().toISOString();
   const language = currentLanguage();
   const archivePaths = format === 'zip' ? insuranceEvidencePaths(rows, t).paths : new Map();
-  const report = new Report(timestamp);
+  const report = new Report(timestamp, signal);
   try {
     await report.loadLogo();
     await report.next();
@@ -479,6 +487,7 @@ export async function buildInsuranceExport(state, format, progress = () => {}) {
       for (const [index, row] of rows.entries()) {
         progress(index + 1, rows.length);
         if (index % 10 === 0) await new Promise(resolve => setTimeout(resolve, 0));
+        signal?.throwIfAborted();
         const bottle = row.bottle;
         report.reference = '';
         await report.next();
@@ -498,7 +507,7 @@ export async function buildInsuranceExport(state, format, progress = () => {}) {
           try {
             await report.ensure(640);
             photoPage = report.page;
-            const response = await resource(photoUrl(row.photos[0].path));
+            const response = await resource(photoUrl(row.photos[0].path), {signal});
             photoBottom = await report.photo(await response.blob(), report.y);
           } catch (error) {
             throw Error(t('insurance.photoExportFailed', {bottle: bottle.inventoryNumber || row.name}), {cause: error});
@@ -544,6 +553,7 @@ export async function buildInsuranceExport(state, format, progress = () => {}) {
       await report.renderIndex(indexPages, detailPages);
       report.pdf.moveTrailingPages(summaryPages, indexPages.length);
     }
+    signal?.throwIfAborted();
     const pdf = report.finish();
     return {file: pdf, name: `${t('exports.insurance.filename')}-${timestamp.slice(0, 10)}-${t(`exports.insurance.${format}`)}.pdf`, timestamp, language};
   } finally {report.release();}
@@ -553,10 +563,11 @@ export async function buildInsuranceExport(state, format, progress = () => {}) {
  * Reads fresh inventory and warehouse revisions rather than exporting stale
  * in-memory data after another device changes the collection.
  * @param {boolean} includeSamples Requested inventory scope.
+ * @param {AbortSignal=} signal Cancellation of snapshot retrieval.
  * @return {Promise<{collection: Object, warehouse: Object, insuranceIncludeSamples: boolean, collectionETag: string, warehouseETag: string}>} Server snapshot and validators.
  */
-export async function insuranceSnapshot(includeSamples) {
-  const [collection, warehouse] = await Promise.all([resource('/api/collection'), resource('/api/warehouse')]);
+export async function insuranceSnapshot(includeSamples, signal) {
+  const [collection, warehouse] = await Promise.all([resource('/api/collection', {signal}), resource('/api/warehouse', {signal})]);
   return {
     collection: await collection.json(), warehouse: await warehouse.json(),
     insuranceIncludeSamples: includeSamples,
@@ -585,4 +596,13 @@ export async function prepareInsuranceZip(snapshot, report) {
   const {id, name} = await response.json();
   if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id) || typeof name !== 'string') throw Error(t('insurance.exportFailed'));
   return {url: `/api/insurance/export/${id}`, name};
+}
+
+/**
+ * Removes a staged insurance report before handing off the native download.
+ * @param {string} url Prepared export URL.
+ * @return {Promise<void>} Server cleanup completion.
+ */
+export async function cancelInsuranceZip(url) {
+  await resource(url, {method: 'DELETE'});
 }

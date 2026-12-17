@@ -149,8 +149,10 @@
 .operation-minimize-footer {
   display: flex;
   justify-content: flex-end;
+  gap: 16px;
 }
 
+.operation-cancel.toast-action,
 .operation-minimize.toast-action {
   display: inline-flex;
   align-items: center;
@@ -162,10 +164,12 @@
   text-decoration: none;
 }
 
+.operation-cancel:hover,
 .operation-minimize:hover {
   color: var(--gold);
 }
 
+.operation-cancel svg,
 .operation-minimize svg {
   flex: none;
 }

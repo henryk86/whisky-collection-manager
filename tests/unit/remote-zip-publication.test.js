@@ -115,3 +115,18 @@ test('ambiguous duplicate remote names fail closed before retention', async () =
   const listing = JSON.stringify([{Name: filename, Size: 100}, {Name: filename, Size: 100}]);
   await assert.rejects(listPublishedRemoteZips(async () => listing, repo, pattern), {backupJobCode: 'backup.errors.invalidRcloneListing'});
 });
+
+test('remote cancellation removes only the unpublished partial object', async () => {
+  await withArchive(async file => {
+    const {command, objects} = fixture({fault(args, objects) {
+      if (args[0] === 'copyto') {
+        objects.set(`${archive}.part`, Buffer.from('partial'));
+        throw new DOMException('Cancel', 'AbortError');
+      }
+    }});
+    const old = `${repo}/old.zip`;
+    objects.set(old, Buffer.from('keep'));
+    await assert.rejects(publishRemoteZip(command, repo, file, {check() {}, command}), {name: 'AbortError'});
+    assert.deepEqual([...objects.keys()], [old]);
+  });
+});

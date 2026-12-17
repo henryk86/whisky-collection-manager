@@ -68,9 +68,10 @@ export function toast(message, error = false, mountContent = replaceContent, fol
  * @param {string} message Initial status message.
  * @param {string} stage Initial visual stage identifier.
  * @param {(() => void)=} minimize Explicit opt-in to a background presentation.
+ * @param {HTMLButtonElement=} cancelButton Optional shared cancellation control.
  * @return {{update: (message: string, stage: string, percent?: number) => void, close: () => void}} Progress controls.
  */
-export function startOperationStatus(title, message, stage, minimize) {
+export function startOperationStatus(title, message, stage, minimize, cancelButton) {
   let group = minimize ? null : /** @type {HTMLDialogElement} */ (document.querySelector('dialog.operation-statuses:not(.operation-statuses-minimizable)'));
   if (!group) {
     group = document.createElement('dialog');
@@ -87,6 +88,7 @@ export function startOperationStatus(title, message, stage, minimize) {
       footer.className = 'operation-minimize-footer';
       replaceContent(footer, renderTemplate('operationMinimize', {label: t('ui.minimizeOperation')}));
       footer.querySelector('button').addEventListener('click', minimize);
+      if (cancelButton) footer.prepend(cancelButton);
       group.append(footer);
     }
     // Do not dismiss an in-flight write, or let Escape close an underlying editor.
@@ -248,8 +250,8 @@ function syncTaskSummary() {
  * @param {string} message Localized initial progress.
  * @param {string} stage Existing visual stage identifier.
  * @param {boolean=} initiallyMinimized Reconnect to already running work without opening a modal.
- * @param {{minimizable?: boolean, protectReload?: boolean}=} options Background presentation and reload guard for browser-owned work.
- * @return {{update: (message: string, stage: string, percent?: number) => void, close: () => void, fail: (message: string) => void, signal: AbortSignal}|null} Task controls, or null if already active.
+ * @param {{minimizable?: boolean, protectReload?: boolean, cancel?: () => Promise<void>|void}=} options Background presentation and reload guard for browser-owned work.
+ * @return {{update: (message: string, stage: string, percent?: number) => void, close: () => void, fail: (message: string) => void, signal: AbortSignal, setCancelling: () => void}|null} Task controls, or null if already active.
  */
 export function startBackgroundOperation(key, title, message, stage, initiallyMinimized = false, options = {}) {
   if (backgroundOperations.has(key)) return null;
@@ -270,6 +272,33 @@ export function startBackgroundOperation(key, title, message, stage, initiallyMi
   const text = item.querySelector('.operation-status-message');
   const progress = /** @type {HTMLProgressElement} */ (item.querySelector('progress'));
   let active = true;
+  let cancelling = false;
+  const cancelButton = document.createElement('button');
+  cancelButton.type = 'button';
+  cancelButton.className = 'operation-cancel toast-action';
+  replaceContent(cancelButton, renderTemplate('operationCancel', {icon: renderTemplate('toastSvg'), label: t('common.actions.cancel')}));
+  cancelButton.hidden = !options.cancel;
+  /** Displays cancellation until the owning operation reports its actual terminal state. */
+  function setCancelling() {
+    cancelling = true;
+    cancelButton.disabled = true;
+    text.textContent = t('ui.operationCancelling');
+    progress.hidden = true;
+    modal?.update(t('ui.operationCancelling'), 'preparing');
+  }
+
+  cancelButton.addEventListener('click', async () => {
+    if (!active || cancelling || !options.cancel) return;
+    setCancelling();
+    try {await options.cancel();}
+    catch (error) {
+      if (!active) return;
+      cancelling = false;
+      cancelButton.disabled = false;
+      update(message, stage);
+      toast(error.message, true);
+    }
+  });
   /** @type {ReturnType<typeof startOperationStatus>|null} */
   let modal = null;
 
@@ -281,6 +310,7 @@ export function startBackgroundOperation(key, title, message, stage, initiallyMi
     modal = null;
     const list = operationToastList();
     list.prepend(item);
+    if (options.cancel) item.querySelector('.operation-toast-text').append(cancelButton);
     const group = list.closest('.operation-toast-group');
     group.removeAttribute('data-collapsed');
     syncTaskSummary();
@@ -294,7 +324,7 @@ export function startBackgroundOperation(key, title, message, stage, initiallyMi
    * @param {number=} percent Measured percentage for the current phase.
    */
   function update(message, stage, percent) {
-    if (!active) return;
+    if (!active || cancelling) return;
     item.dataset.stage = stage;
     text.textContent = message;
     progress.hidden = !Number.isFinite(percent);
@@ -306,6 +336,7 @@ export function startBackgroundOperation(key, title, message, stage, initiallyMi
   function release() {
     if (!active) return;
     active = false;
+    cancelButton.remove();
     controller.abort();
     if (options.protectReload) window.removeEventListener('beforeunload', beforeUnload);
     backgroundOperations.delete(key);
@@ -344,9 +375,9 @@ export function startBackgroundOperation(key, title, message, stage, initiallyMi
   syncOperationControls(key, true);
   const minimizable = options.minimizable !== false;
   if (initiallyMinimized && minimizable) showAsToast();
-  else modal = startOperationStatus(title, message, stage, minimizable ? showAsToast : undefined);
+  else modal = startOperationStatus(title, message, stage, minimizable ? showAsToast : undefined, options.cancel ? cancelButton : undefined);
   update(message, stage);
-  return {update, close, fail, signal: controller.signal};
+  return {update, close, fail, signal: controller.signal, setCancelling};
 }
 
 /** Cancels session-owned operations and removes their private status messages. */

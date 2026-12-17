@@ -83,17 +83,35 @@ async function verifyRemote(command, remoteFile, file, size, sha256, requireDige
  * @param {RemoteCommand} command Rclone invocation.
  * @param {string} repo Rclone remote directory (without Restic prefix).
  * @param {string} file Local verified archive.
+ * @param {{check: () => void, command: RemoteCommand}=} cancellation Cancellable staging only, before final publication.
  * @return {Promise<void>} Publication confirmed by marker read-back.
  */
-export async function publishRemoteZip(command, repo, file) {
+export async function publishRemoteZip(command, repo, file, cancellation) {
   const filename = path.basename(file);
   const remoteFile = `${repo}/${filename}`;
   const partial = `${remoteFile}.part`;
   const markerFile = `${file}${MARKER_SUFFIX}`;
   const size = fs.statSync(file).size;
   const sha256 = await archiveDigest(file);
-  await command(['copyto', file, partial, '--immutable']);
-  await verifyRemote(command, partial, file, size, sha256, false);
+  cancellation?.check();
+  try {
+    const stagingCommand = cancellation?.command || command;
+    await stagingCommand(['copyto', file, partial, '--immutable']);
+    await verifyRemote(stagingCommand, partial, file, size, sha256, false);
+    cancellation?.check();
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      // The subprocess has stopped. Remove only this job's unpublished staging object.
+      const listing = parseListing(await command(['lsjson', '--files-only', repo], {timeout: 120000}));
+      if (!Array.isArray(listing)) throw backupJobError('backup.errors.invalidRcloneListing');
+      if (listing.some(entry => entry.Name === `${filename}.part`)) {
+        await command(['deletefile', partial], {timeout: 120000});
+      }
+    }
+    throw error;
+  }
+  // From here, finish the verified publication and retention rather than
+  // risking an unmarked final object or a partially applied retention policy.
   await command(['moveto', partial, remoteFile, '--immutable']);
   await verifyRemote(command, remoteFile, file, size, sha256, true);
   fs.writeFileSync(markerFile, JSON.stringify({version: 1, filename, size, sha256}), {flag: 'wx', mode: 0o600});

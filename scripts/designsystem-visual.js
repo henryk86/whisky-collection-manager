@@ -18,8 +18,8 @@ import {setTimeout as pause} from 'node:timers/promises';
 import {startTestServer, requestJson} from '../tests/helpers/server.js';
 import {assertModalBackdrop, comparePNG} from './visual-png.js';
 import {assessCapture, browserWarning, pixelMode} from './visual-policy.js';
-import {supportsAuthRoleChange} from './visual-capture-pair.js';
-import {scenariosForSide, hasPlannedScenario, captureMatrix, expectsGuardedDismissal, openBaseRoomTransfer} from './visual-scenarios.js';
+import {supportsAuthRoleChange, loadCheckoutScenarios} from './visual-capture-pair.js';
+import {scenariosForCheckout, captureMatrix, expectsGuardedDismissal} from './visual-scenarios.js';
 import {captureOrigin, supportsCapture, seedExtendedFixtures, visualResponses} from './visual-extended-fixtures.js';
 import {createVisualInterceptionScope, visualUpstreamURL} from './visual-interception.js';
 import {recordSVGAsset, svgEvidenceExpression, fingerprintSVGRegions} from './visual-svg.js';
@@ -87,15 +87,15 @@ const problems = [];
 const warnings = [];
 const results = [];
 const interactionChecks = [];
-/** @type {string[]} Independently verified feature absences in the base checkout. */
-const unavailableBaseFeatures = [];
+// Capture the target revision's own declared states with the common runner.
+const targetScenarios = scenariosForCheckout(comparisonBase ? await loadCheckoutScenarios(ROOT) : undefined);
 
 /**
  * Selects the full capture plan, or an explicitly local focused subset.
  * @return {!Array<!Object>} Scenarios required in this run.
  */
 function plannedScenarios() {
-  return scenariosForSide(comparisonBase, unavailableBaseFeatures).filter(scenario => (!debugOnly || scenario.debug) && (!tableOnly || tableScenarios.includes(scenario.name)) && (!extendedOnly || scenario.extended) && (!selectedNames.length || selectedNames.includes(scenario.name)));
+  return targetScenarios.filter(scenario => (!debugOnly || scenario.debug) && (!tableOnly || tableScenarios.includes(scenario.name)) && (!extendedOnly || scenario.extended) && (!selectedNames.length || selectedNames.includes(scenario.name)));
 }
 
 /**
@@ -137,12 +137,7 @@ async function startDebugVisualServer() {
   await server.stop();
   server = await startTestServer({liveAssets: true, debugToolbar: true});
   const response = await fetch(`${server.base}/__wcm_debug/info`);
-  if (comparisonBase && response.status === 404 && !existsSync(path.join(ROOT, 'scripts/dev-debug/server.js'))) {
-    unavailableBaseFeatures.push('debug-toolbar');
-    console.log('Visual base does not implement the developer toolbar; debug scenarios are new in the candidate.');
-  } else {
-    if (!response.ok || (await response.json()).mode !== 'development') throw new Error('Debug toolbar capability probe failed');
-  }
+  if (!response.ok || (await response.json()).mode !== 'development') throw new Error('Debug toolbar capability probe failed');
 }
 
 /**
@@ -1227,7 +1222,7 @@ async function checkExtendedOverlay(scenario) {
     if (!await evaluate(`Boolean(document.querySelector('dialog.operation-statuses:modal'))`)) throw new Error('In-flight operation was dismissible');
     interactionChecks.push(`${scenario.name}: native progress modal remains open on Escape`);
     if (scenario.name === 'operation-photo-upload' && !comparisonBase && await evaluate(`Boolean(document.querySelector('.operation-minimize'))`)) throw new Error('Photo upload must not offer minimization');
-    if (scenario.name === 'operation-backup-manual' && !comparisonBase) {
+    if (scenario.name === 'operation-backup-manual') {
       const fits = await evaluate(`(()=>{const b=document.querySelector('.operation-minimize');const r=b.getBoundingClientRect();const d=b.closest('dialog').getBoundingClientRect();return r.height>=44&&r.right<=d.right&&r.left>d.left+d.width/2;})()`);
       if (!fits) throw new Error('Minimization action does not fit the dialog footer');
       await evaluate(`document.querySelector('.operation-minimize').click()`);
@@ -1264,7 +1259,7 @@ try {
       source: 'corrected Phase-5 UI baseline', browser: browserVersion,
       snapshotClock, timezone: 'Europe/Berlin', locale: 'de-DE',
       dimensions: {widths, height: HEIGHT, scale: 1}, themes,
-      scenarios: scenariosForSide(comparisonBase, unavailableBaseFeatures).map(({name}) => name),
+      scenarios: targetScenarios.map(({name}) => name),
       captureIds: plannedIds(),
       note: 'Arial/sans-serif fallback, animation/transition and caret suppression only during capture',
     }, null, 2) + '\n');
@@ -1272,12 +1267,9 @@ try {
   let fixture = {};
   let extended = false;
   let sessions;
-  if (plannedScenarios().some(scenario => scenario.baseFeature?.startsWith('quick-capture'))) {
-    for (const [feature, suffix] of [['quick-capture', ''], ['quick-capture-header', '/status']]) {
-      if (!await supportsCapture(server.base, suffix)) {
-        if (!comparisonBase) throw new Error(`Missing candidate API: ${feature}`);
-        unavailableBaseFeatures.push(feature);
-      }
+  for (const [feature, suffix] of [['quick-capture', ''], ['quick-capture-header', '/status']]) {
+    if (plannedScenarios().some(scenario => scenario.baseFeature === feature) && !await supportsCapture(server.base, suffix)) {
+      throw new Error(`Missing API required by the target catalog: ${feature}`);
     }
   }
   let debugServerStarted = false;
@@ -1309,12 +1301,10 @@ try {
     }
     if (scenario.session && !sessions) {
       sessions = await seedAuthSessions();
-      if (comparisonBase && !await supportsAuthRoleChange(server.base, sessions.admin)) {
-        unavailableBaseFeatures.push('auth-user-role');
-        console.log('Visual base does not implement account role changes; modal-auth-role is new in the candidate.');
+      if (plannedScenarios().some(scenario => scenario.baseFeature === 'auth-user-role') && !await supportsAuthRoleChange(server.base, sessions.admin)) {
+        throw new Error('Missing API required by the target catalog: auth-user-role');
       }
     }
-    if (!hasPlannedScenario(plannedScenarios(), name)) continue;
     connectionFailure = name === 'connection-failed';
     sessionCookie = scenario.session ? sessions[scenario.session] : '';
     const route = fixtureRoute(scenario.route, fixture);
@@ -1322,28 +1312,7 @@ try {
     const modalScenario = name.startsWith('modal-');
     const menuScenario = name.startsWith('menu-');
     try {
-      if (comparisonBase && name === 'modal-warehouse-transfer') {
-        const entry = await openBaseRoomTransfer(async (entry, action) => {
-          await render(fixtureRoute(entry.route, fixture), entry.ready, entry.actions, scenario, fixture);
-          // Presence, not visibility: a hidden or disabled existing action is
-          // a failure when opening it, not evidence that the feature is absent.
-          return await evaluate(`Boolean(document.querySelector(${JSON.stringify(action)}))`);
-        }, async (action, ready) => {
-          const expression = visibleElement(action);
-          await until(`(${expression}) && !(${expression}).disabled`, action);
-          await evaluate(`(${expression}).click()`);
-          await settleCapture();
-          await until(visibleElement(ready), ready);
-        });
-        if (entry === null) {
-          unavailableBaseFeatures.push(scenario.baseFeature);
-          const warning = 'Visual base has no room-transfer entry in settings, room plans or warehouse overview; only candidate captures are required.';
-          warnings.push(warning);
-          console.log(`VISUAL NOTICE: ${warning}`);
-          continue;
-        }
-        console.log(`Visual base room-transfer entry: ${entry}`);
-      } else await render(route, ready, actions, scenario, fixture);
+      await render(route, ready, actions, scenario, fixture);
       if (name === 'modal-flight-expanded') await expandFlightPlanner();
     } catch (error) {
       problems.push(`${name}: ${error.message}`);
@@ -1496,7 +1465,6 @@ try {
     locale: 'de-DE',
     viewportWidths: widths,
     expectedIds: plannedIds(),
-    unavailableBaseFeatures,
     themes,
     interactionChecks,
     interceptionStats,

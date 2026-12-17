@@ -154,7 +154,7 @@ function jobEnv() {
  * @param {!Object=} options3 Destructured options for this operation.
  * @return {!Promise<*>} Captured subprocess standard output; rejects on failure or timeout.
  */
-export function runCommand(binary, args, {cwd, timeout = 3600000, grace = 15000, stdoutOnly = false} = {}) {
+export function runCommand(binary, args, {cwd, timeout = 3600000, grace = 15000, stdoutOnly = false, job} = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(binary, args, {cwd, env: jobEnv(), stdio: ['ignore', 'pipe', 'pipe'], shell: false});
     let output = '';
@@ -169,24 +169,38 @@ export function runCommand(binary, args, {cwd, timeout = 3600000, grace = 15000,
       stderr = (stderr + chunk).slice(-6000);
     });
     let timedOut = false;
+    let cancelled = false;
     /** @type {ReturnType<typeof setTimeout>|undefined} */
     let forceTimer;
     const timer = setTimeout(() => {
-      if (child.exitCode !== null || child.signalCode !== null) return;
+      if (cancelled || child.exitCode !== null || child.signalCode !== null) return;
       timedOut = true;
       child.kill('SIGTERM');
       forceTimer = setTimeout(() => {
         if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
       }, grace);
     }, timeout);
+    const cancelTimer = job ? setInterval(() => {
+      if (cancelled || timedOut || child.exitCode !== null || child.signalCode !== null) return;
+      try {checkCancellation(job);}
+      catch {
+        cancelled = true;
+        child.kill('SIGTERM');
+        forceTimer = setTimeout(() => {
+          if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+        }, grace);
+      }
+    }, 250) : undefined;
     child.once('exit', () => {
+      clearInterval(cancelTimer);
       clearTimeout(timer);
       clearTimeout(forceTimer);
     });
     child.on('error', err => {
-      if (timedOut) return; // Keep waiting for close and preserve the forced termination timer.
+      if (timedOut || cancelled) return; // Keep waiting for close and preserve the forced termination timer.
       clearTimeout(timer);
       clearTimeout(forceTimer);
+      clearInterval(cancelTimer);
       const failure = /** @type {NodeJS.ErrnoException} */ (err);
       reject(Object.assign(failure, {
         backupCommand: binary,
@@ -194,9 +208,11 @@ export function runCommand(binary, args, {cwd, timeout = 3600000, grace = 15000,
       }));
     });
     child.on('close', (code, signal) => {
+      clearInterval(cancelTimer);
       clearTimeout(timer);
       clearTimeout(forceTimer);
-      if (timedOut) {
+      if (cancelled) reject(new DOMException('Backup job cancelled', 'AbortError'));
+      else if (timedOut) {
         const error = backupJobError('backup.errors.commandTimeout');
         reject(Object.assign(error, {backupDiagnostic: commandFailureDiagnostic(binary, code, signal, 'Zeitlimit ueberschritten')}));
       } else if (code === 0) resolve(output);
@@ -206,6 +222,16 @@ export function runCommand(binary, args, {cwd, timeout = 3600000, grace = 15000,
       }
     });
   });
+}
+
+/**
+ * Stops a job at a safe checkpoint when the app has requested cancellation.
+ * @param {{id: string, type: string}} job Worker job.
+ * @throws {Error} AbortError when a cancellable job has a durable request.
+ */
+function checkCancellation(job) {
+  if (['run', 'check', 'test', 'snapshots'].includes(job.type) && SAFE_ID.test(job.id) &&
+      fs.existsSync(path.join(CONTROL, 'jobs', `${job.id}.cancel`))) throw new DOMException('Backup job cancelled', 'AbortError');
 }
 
 /**
@@ -220,7 +246,7 @@ const restic = (repo, args, options) => runCommand('restic', ['-r', repo, ...arg
 /**
  * Invokes Rclone directly, keeping diagnostic stderr out of machine-readable stdout.
  * @param {string[]} args Rclone arguments (native remote:path syntax).
- * @param {{timeout?: number}=} options Command time limit.
+ * @param {{timeout?: number, job?: Object}=} options Command time limit and optional cancellable read job.
  * @return {Promise<string>} Standard output.
  */
 const rclone = (args, options) => runCommand('rclone', args, {...options, stdoutOnly: true});
@@ -229,10 +255,11 @@ const rclone = (args, options) => runCommand('rclone', args, {...options, stdout
  * Parses snapshots data from JSON input.
  *
  * @param {*} repo Repository used for the check.
+ * @param {Object=} job Optional cancellable read job.
  * @return {!Promise<*>} Recent backup snapshot descriptors, newest first.
  */
-async function snapshots(repo) {
-  const raw = await restic(repo, ['snapshots', '--json'], {timeout: 120000});
+async function snapshots(repo, job) {
+  const raw = await restic(repo, ['snapshots', '--json'], {timeout: 120000, job});
   let entries;
   try {entries = JSON.parse(raw);} catch {
     throw backupJobError('backup.errors.invalidResticListing');
@@ -269,9 +296,10 @@ function archiveName(job) {
  * Enumerates ZIP archives and their metadata in the selected local or remote target.
  * @param {Object} profile Backup profile.
  * @param {string} repo Resolved target repository.
+ * @param {Object=} job Optional cancellable read job.
  * @return {Promise<Object[]>} Discovered ZIP archive records.
  */
-async function zipFilesFor(profile, repo) {
+async function zipFilesFor(profile, repo, job) {
   let entries;
   if (profile.provider === 'local') {
     try {
@@ -282,7 +310,7 @@ async function zipFilesFor(profile, repo) {
       if (error.code === 'ENOENT') entries = []; else throw error;
     }
   } else {
-    entries = await listPublishedRemoteZips(rclone, repo, ZIP_FILE);
+    entries = await listPublishedRemoteZips((args, options) => rclone(args, {...options, job}), repo, ZIP_FILE);
   }
   return entries.sort((a, b) => b.name.localeCompare(a.name)).map(entry => ({
     id: entry.name,
@@ -407,6 +435,7 @@ async function runZipBackup(job, profile, repo, status) {
   const finished = path.join(tempFolder, filename);
   const warnings = [];
   let published = false;
+  let cancelled = false;
   let identity = '';
   /** Rechecks the destination before accessing its contents. */
   const assertTarget = () => {
@@ -422,13 +451,25 @@ async function runZipBackup(job, profile, repo, status) {
     ensureDurableDirectory(tempFolder);
     if (local) identity = localTargetIdentity(profile, repo);
     const password = backupPassword();
-    writeReadableZip(folder, temporary, password);
-    verifyZipArchive(temporary, password);
+    checkCancellation(job);
+    writeReadableZip(folder, temporary, password, undefined, () => checkCancellation(job));
+    verifyZipArchive(temporary, password, job);
+    checkCancellation(job);
     assertTarget();
     fs.renameSync(temporary, finished);
     syncDirectory(tempFolder);
     if (!local) {
-      await publishRemoteZip(rclone, repo, finished);
+      await publishRemoteZip(rclone, repo, finished, {
+        /** Stops before the final remote publication. */
+        check: () => {checkCancellation(job);},
+        /**
+         * Runs a cancellable staging command.
+         * @param {string[]} args Rclone arguments.
+         * @param {{timeout?: number}=} options Command options.
+         * @return {Promise<string>} Command output after termination.
+         */
+        command: (args, options) => rclone(args, {...options, job}),
+      });
     }
     published = true;
     try {await zipPrune(profile, repo, filename, assertTarget, warnings);}
@@ -442,16 +483,25 @@ async function runZipBackup(job, profile, repo, status) {
       delete status.snapshots[profile.id];
       recordWarning(warnings, 'backup.warnings.inventoryUnavailable', error);
     }
+  } catch (error) {
+    cancelled = error.name === 'AbortError';
+    throw error;
   } finally {
+    let cleanupFailure;
     for (const resource of [folder, local ? temporary : tempFolder]) {
       try {
-        if (local && resource === temporary) assertTarget();
+        if (local && resource === temporary) {
+          if (!identity) continue;
+          assertTarget();
+        }
         fs.rmSync(resource, {recursive: resource !== temporary, force: true});
       } catch (error) {
+        cleanupFailure = error;
         // Never mask the original publication error with cleanup failure.
         recordWarning(warnings, 'backup.warnings.cleanupIncomplete', error);
       }
     }
+    if (cancelled && cleanupFailure) throw cleanupFailure;
   }
   return {
     message: 'AES-256-geschütztes ZIP-Backup erstellt (Sammlung, Bilder und Dokumente)',
@@ -564,11 +614,12 @@ async function ensureSourceSnapshot(job) {
  *
  * @param {*} file File resource to read, write or inspect.
  * @param {*=} password Password or secret supplied by the caller.
+ * @param {{id: string, type: string}=} job Optional cancellable verification job.
  */
-function verifyZipArchive(file, password = backupPassword()) {
-  try {inspectReadableZip(file, null, password);}
+function verifyZipArchive(file, password = backupPassword(), job) {
+  try {inspectReadableZip(file, null, password, () => {if (job) checkCancellation(job);});}
   catch (error) {
-    if (error.code) throw error;
+    if (error.code || error.name === 'AbortError') throw error;
     throw backupJobError('backup.errors.zipVerificationFailed');
   }
 }
@@ -600,6 +651,7 @@ function backupPassword() {
  * @return {!Promise<(!Object)>} Job result containing a message and any snapshot or restore metadata.
  */
 export async function executeJob(job, profile, status) {
+  checkCancellation(job);
   const repository = repositoryFor(profile);
   // Restic uses rclone:remote:path; Rclone itself uses remote:path.
   const repo = profile.provider !== 'local' && (formatOf(profile) === 'zip' || job.type === 'test') ? repository.slice('rclone:'.length) : repository;
@@ -619,6 +671,7 @@ export async function executeJob(job, profile, status) {
         await rclone(['deletefile', `${repo}/${probe}`], {timeout: 120000});
       } finally {fs.rmSync(probePath, {force: true});}
     }
+    checkCancellation(job);
     return {message: 'Schreibtest erfolgreich: Backup-Ziel ist bereit'};
   }
   if (job.type === 'prepare') {
@@ -629,29 +682,33 @@ export async function executeJob(job, profile, status) {
     return runZipBackup(job, profile, repo, status);
   }
   if (job.type === 'check' && formatOf(profile) === 'zip') {
-    const archives = await zipFilesFor(profile, repo);
+    const archives = await zipFilesFor(profile, repo, job);
     if (!archives.length) throw backupJobError('backup.errors.noZipArchives');
     for (const item of archives) {
-      if (profile.provider === 'local') verifyZipArchive(path.join(repo, item.filename));
+      checkCancellation(job);
+      if (profile.provider === 'local') verifyZipArchive(path.join(repo, item.filename), undefined, job);
       else {
         const folder = path.join(CONTROL, 'zip-temp', job.id);
         fs.mkdirSync(folder, {recursive: true, mode: 0o700});
         try {
           const file = path.join(folder, item.filename);
-          await rclone(['copyto', `${repo}/${item.filename}`, file]);
+          await rclone(['copyto', `${repo}/${item.filename}`, file], {job});
           await verifyDownloadedRemoteZip(file, item);
-          verifyZipArchive(file);
+          verifyZipArchive(file, undefined, job);
         } finally {fs.rmSync(folder, {recursive: true, force: true});}
       }
     }
+    checkCancellation(job);
     return {message: `${archives.length} ZIP-Datei(en) inklusive AES-Authentifizierung kontrolliert`, };
   }
   if (job.type === 'check') {
-    await restic(repo, ['check'], {timeout: 3600000});
+    await restic(repo, ['check'], {timeout: 3600000, job});
+    checkCancellation(job);
     return {message: 'Restic-Repository geprüft (Struktur/Metadaten)'};
   }
   if (job.type === 'snapshots') {
-    status.snapshots[profile.id] = formatOf(profile) === 'zip' ? await zipFilesFor(profile, repo) : await snapshots(repo);
+    status.snapshots[profile.id] = formatOf(profile) === 'zip' ? await zipFilesFor(profile, repo, job) : await snapshots(repo, job);
+    checkCancellation(job);
     return {message: `${status.snapshots[profile.id].length} Sicherungsstände geladen`, };
   }
   if (job.type === 'restore') {
@@ -748,6 +805,9 @@ export function createWorker() {
       scheduleDue();
       const dir = path.join(CONTROL, 'jobs');
       ensureDurableDirectory(dir);
+      for (const name of fs.readdirSync(dir)) {
+        if (name.endsWith('.cancel') && SAFE_ID.test(name.slice(0, -7)) && !fs.existsSync(path.join(dir, `${name.slice(0, -7)}.json`))) fs.rmSync(path.join(dir, name), {force: true});
+      }
       const files = fs.readdirSync(dir).filter(f => SAFE_ID.test(f.replace(/\.json$/, '')) && f.endsWith('.json')).sort();
       for (const file of files) {
         const full = path.join(dir, file);
@@ -773,19 +833,21 @@ export function createWorker() {
             }
           );
         } catch (error) {
-          const diagnostic = serializeBackupJobError(error);
-          Object.assign(
-            log,
-            {
+          if (error.name === 'AbortError') {
+            Object.assign(log, {state: 'cancelled', finishedAt: new Date().toISOString()});
+          } else {
+            const diagnostic = serializeBackupJobError(error);
+            Object.assign(log, {
               state: 'failed',
               finishedAt: new Date().toISOString(),
               ...diagnostic,
-            }
-          );
-          logBackupJobFailure(job.id, diagnostic, error);
+            });
+            logBackupJobFailure(job.id, diagnostic, error);
+          }
         } finally {
-          fs.unlinkSync(full);
           flush();
+          fs.unlinkSync(full);
+          fs.rmSync(path.join(dir, `${job.id}.cancel`), {force: true});
         }
       }
     } finally {busy = false; flush();}

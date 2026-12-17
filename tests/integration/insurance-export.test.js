@@ -68,7 +68,13 @@ test('insurance export streams original photos, receipts, manifest and PDF; excl
     const {id: token, name} = await staged.json();
     assert.equal(name, 'WCM-versicherung-2026-11-29.zip');
     assert.equal((await prepare(ctx.base, 'standard', snapshot)).status, 409);
-    const response = await fetch(`${ctx.base}/api/insurance/export/${token}`);
+    const discarded = await fetch(`${ctx.base}/api/insurance/export/${token}`, {method: 'DELETE', headers: {Origin: ctx.base}});
+    assert.equal(discarded.status, 200);
+    assert.equal((await fetch(`${ctx.base}/api/insurance/export/${token}`)).status, 404);
+    const replacement = await prepare(ctx.base, 'standard', snapshot);
+    assert.equal(replacement.status, 201);
+    const {id: replacementId} = await replacement.json();
+    const response = await fetch(`${ctx.base}/api/insurance/export/${replacementId}`);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('x-accel-buffering'), 'no');
     assert.equal(response.headers.get('cache-control'), 'no-store');
