@@ -1,7 +1,7 @@
 import {loadPhotoImage, readBlobAsDataUrl} from './media-io.js';
 import {t} from '../i18n/index.js';
 import {request} from '../api.js';
-import {startOperationStatus} from '../ui/notifications.js';
+import {startOperationStatus, startBackgroundOperation} from '../ui/notifications.js';
 import {imageUrl} from '../ui/format.js';
 const MAX_UPLOAD_BYTES = 10_000_000;
 
@@ -197,15 +197,16 @@ export async function uploadPreparedPhoto(bottleId, original, report = () => {},
  * @param {!Array<*>} files Files selected for the operation.
  * @param {{cutout?: boolean, adjustments?: boolean, maxSide?: number|null, displayMaxSide?: number}=} preferences Collection-wide automation and resize options.
  * @param {(stage: string, index: number) => void=} report Visual stage identifier and zero-based file index.
+ * @param {AbortSignal=} signal Authentication-bound cancellation.
  * @return {!Promise<number>} Number of photos saved but not fully processed.
  */
-export async function uploadPhotos(bottleId, files, preferences = {}, report = () => {}) {
+export async function uploadPhotos(bottleId, files, preferences = {}, report = () => {}, signal) {
   let failed = 0;
   for (const [index, file] of files.entries()) {
-    const photo = await uploadOriginalPhoto(bottleId, file, preferences, stage => report(stage, index));
+    const photo = await uploadOriginalPhoto(bottleId, file, preferences, stage => report(stage, index), signal);
     if (preferences.cutout === true || preferences.adjustments === true) {
-      try {await automatePhoto(bottleId, photo, preferences, stage => report(stage, index));}
-      catch {failed++;} // The original has already been committed. Never retry its POST.
+      try {await automatePhoto(bottleId, photo, preferences, stage => report(stage, index), signal);}
+      catch {signal?.throwIfAborted(); failed++;} // The original has already been committed. Never retry its POST.
     }
   }
   if (files.length) report('refreshing', files.length - 1);
@@ -216,9 +217,10 @@ export async function uploadPhotos(bottleId, files, preferences = {}, report = (
  * Creates a photo upload indicator shared by camera, file selection and editor forms.
  * The caller closes it after the action and its subsequent view refresh finish.
  * @param {number} count Number of selected images.
- * @return {{report: (stage: string, index: number) => void, close: () => void}} Status controls.
+ * @param {string=} key Background task identity for an already persisted bottle; omit for an editor save.
+ * @return {{report: (stage: string, index: number) => void, close: () => void, signal?: AbortSignal, fail?: (message: string) => void}|null} Status controls, or null for a duplicate background task.
  */
-export function startPhotoUploadStatus(count) {
+export function startPhotoUploadStatus(count, key) {
   const messages = {
     preparing: t('photoUpload.preparing'),
     uploading: t('photoUpload.uploading'),
@@ -227,7 +229,9 @@ export function startPhotoUploadStatus(count) {
     saving: t('photoEditor.saving'),
     refreshing: t('photoUpload.refreshing'),
   };
-  const status = startOperationStatus(t('photoUpload.title', {count}), '', 'preparing');
+  const title = t('photoUpload.title', {count});
+  const status = key ? startBackgroundOperation(key, title, '', 'preparing') : startOperationStatus(title, '', 'preparing');
+  if (!status) return null;
 
   /**
    * Displays the current stage and, for batches, the actual file position.
@@ -239,5 +243,5 @@ export function startPhotoUploadStatus(count) {
     status.update(count > 1 ? t('photoUpload.batch', {current: index + 1, count, message}) : message, stage);
   }
   report('preparing', 0);
-  return {report, close: status.close};
+  return {report, close: status.close, ...("signal" in status ? {signal: status.signal, fail: status.fail} : {})};
 }

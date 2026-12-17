@@ -57,10 +57,11 @@ export function renderBottleDocumentAction(attributes) {
  * @param {string} id Physical bottle identifier.
  * @param {import('./render-plan.js').RenderPlan|string} photos Photo gallery.
  * @param {boolean=} disabled Whether the shared file controls are temporarily unavailable.
+ * @param {import('./render-plan.js').AttributeMap=} operationAttributes Additional attributes for a background upload.
  * @return {import('./render-plan.js').RenderPlan} Gallery and upload controls.
  */
-export function renderBottlePhotos(id, photos, disabled = false) {
-  const attributes = {disabled, 'data-bottle-photos': id};
+export function renderBottlePhotos(id, photos, disabled = false, operationAttributes = {}) {
+  const attributes = {disabled, ...operationAttributes, 'data-bottle-photos': id};
   return renderTemplate('bottlePhotos', {gallery: renderBottlePhotoList(id, photos), actions: renderPhotoActions(attributes, attributes)});
 }
 

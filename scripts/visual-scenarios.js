@@ -135,7 +135,7 @@ const extendedScenarios = [
   view('modal-photo-zoom-pan', multiDetail, '[data-act="photo-zoom-reset"]:not(:disabled)', {actions: ['.hero-photo-open', '[data-act="photo-zoom-in"]', '[data-act="photo-zoom-in"]', '[data-act="photo-zoom-in"]'], panPhoto: true, matrix: 'secondary'}),
   view('modal-photo-mask', multiDetail, '[data-photo-editor-mask-tools]:not([hidden])', {actions: ['[data-act="photo-editor-open"]', '#photo-editor-tab-cutout'], matrix: 'primary'}),
   view('modal-photo-original', multiDetail, '[data-photo-editor-existing-cutout]', {actions: ['[data-act="photo-editor-open"]', '#photo-editor-tab-cutout', '[data-act="photo-editor-toggle-cutout"]'], matrix: 'secondary', guardedDismissal: true}),
-  view('operation-photo-upload', multiDetail, 'dialog.operation-statuses[open] [data-stage="uploading"]', {actions: [photoUpload], responseCase: 'photo-hold', overlay: true, matrix: 'secondary'}),
+  view('operation-photo-upload', multiDetail, '.operation-toast[data-stage="uploading"]', {baseReady: '.operation-toast[data-stage="uploading"], dialog.operation-statuses[open] [data-stage="uploading"]', actions: [photoUpload], responseCase: 'photo-hold', overlay: true, matrix: 'secondary'}),
   view('settings-backup-history', settings, '.backup-job-list [role="listitem"]', {actions: unlock, responseCase: 'backup-history'}),
   view('settings-backup-password', settings, '#backup-password-previous', {actions: [...unlock, '.backup-encryption details summary'], responseCase: 'backup-history', matrix: 'secondary'}),
   view('modal-backup-cloud', settings, '[data-backup-cloud]:not([hidden])', {actions: [...unlock, '[data-act="backup-new"]', {fill: '#backup-profile-form [name="provider"]', value: 'dropbox'}], guardedDismissal: true, matrix: 'secondary'}),
@@ -157,7 +157,7 @@ const extendedScenarios = [
   view('modal-edit-conflict', multiDetail, '[data-edit-resolution] [data-edit-choice]', {actions: ['[data-act="edit-bottling"]', {fill: '#bottling-form [name="name"]', value: 'Lokaler Entwurf'}, {remoteEdit: true}, '#bottling-form button[type="submit"]'], guardedDismissal: true, matrix: 'secondary'}),
   view('collection-filter-no-results', '/', '.empty-state', {actions: [{fill: '#search', value: 'Kein Treffer 2026'}], matrix: 'secondary'}),
   view('collection-pagination', '/?page=2', '.pagination-topline', {matrix: 'secondary'}),
-  view('toast-error', multiDetail, '.toast.error', {actions: [photoUpload], responseCase: 'photo-failure', overlay: true, matrix: 'secondary'}),
+  view('toast-error', multiDetail, '.operation-toast.error', {baseReady: '.operation-toast.error, .toast.error', actions: [photoUpload], responseCase: 'photo-failure', overlay: true, matrix: 'secondary'}),
   view('toast-follow-up', '/', '.toast-with-action .toast-action', {notification: 'follow-up', overlay: true, matrix: 'secondary'}),
 ].map(scenario => ({...scenario, extended: true}));
 
@@ -289,7 +289,8 @@ export function captureMatrix(scenario) {
  */
 export function scenariosForSide(comparisonBase = false, unavailableBaseFeatures = []) {
   return scenarios.filter(scenario => scenarioApplies(scenario.side, comparisonBase) &&
-    (!comparisonBase || !unavailableBaseFeatures.includes(scenario.baseFeature)));
+    (!comparisonBase || !unavailableBaseFeatures.includes(scenario.baseFeature)))
+    .map(scenario => comparisonBase && scenario.baseReady ? {...scenario, ready: scenario.baseReady} : scenario);
 }
 
 /**

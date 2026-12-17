@@ -20,7 +20,7 @@ test('browser: manual backup downloads the verified ZIP natively and releases it
     const [download] = await Promise.all([
       page.waitForEvent('download'), button.click(),
     ]);
-    assert.equal(await page.locator('dialog.operation-statuses').count(), 0, 'Preparation overlay closes before the native download');
+    assert.equal(await page.locator('.operation-toast').count(), 0, 'Preparation overlay closes before the native download');
     const url = new URL(download.url());
     assert.equal(url.origin, base);
     assert.match(url.pathname, /^\/api\/export\/zip\/jobs\/[\w-]+\/download\/[a-f0-9]{64}$/);
@@ -36,7 +36,7 @@ test('browser: manual backup downloads the verified ZIP natively and releases it
 });
 
 
-test('browser: backup uses the common export progress modal and releases it on failure', {skip: domOnly}, async () => {
+test('browser: backup uses the common background progress toast and releases it on failure', {skip: domOnly}, async () => {
   await session(async ({page, open, base}) => {
     await open();
     await openSettingsFromMenu(page);
@@ -66,18 +66,25 @@ test('browser: backup uses the common export progress modal and releases it on f
         await route.fulfill({status: 500, json: {errorCode: 'api.errors.manualBackupFailed'}});
       }
     });
-    const overlay = page.locator('dialog.operation-statuses:modal');
+    const overlay = page.locator('.operation-toast');
     const status = overlay.locator('.operation-status-message[role="status"]');
     try {
       await button.click();
       await overlay.waitFor();
-      assert.equal(await overlay.locator('h2').textContent(), 'Manuelles Backup');
+      assert.equal(await overlay.locator('strong').textContent(), 'Manuelles Backup');
       assert.equal(await overlay.getAttribute('aria-label'), 'Manuelles Backup');
       assert.equal(await status.textContent(), 'Backup wird erstellt und geprüft …');
       assert.equal(await button.isDisabled(), true);
       assert.equal(await page.locator('#backup-manual-progress').count(), 0);
       await page.keyboard.press('Escape');
       assert.equal(await overlay.isVisible(), true);
+      assert.equal(await page.locator('dialog.operation-statuses:modal').count(), 0);
+      await page.locator('header [data-act="toggle-menu"]').click();
+      await page.locator('#site-drawer [data-act="goto-home"]').click();
+      await overlay.waitFor();
+      await openSettingsFromMenu(page);
+      await openSettingsSection(page, 'backups');
+      assert.equal(await button.isDisabled(), true);
       releaseStart();
       await status.filter({hasText: 'Backup wird verschlüsselt 25 % (1 / 4 MiB)'}).waitFor();
       assert.equal(await status.textContent(), 'Backup wird verschlüsselt\n25\u00a0% (1 / 4\u00a0MiB)');
@@ -86,8 +93,10 @@ test('browser: backup uses the common export progress modal and releases it on f
       await status.filter({hasText: 'Backup wird geprüft 50 % (2 / 4 MiB)'}).waitFor();
       assert.equal(await status.textContent(), 'Backup wird geprüft\n50\u00a0% (2 / 4\u00a0MiB)');
       releaseFailure();
-      await page.locator('dialog.operation-statuses').waitFor({state: 'detached'});
-      await page.locator('.toast.error').waitFor();
+      await overlay.locator('[role="alert"]').waitFor();
+      assert.equal(await overlay.locator('.toast-close').isVisible(), true);
+      await overlay.locator('.toast-close').click();
+      await overlay.waitFor({state: 'detached'});
       await page.locator('[data-act="backup-manual-download"]:not([disabled])').waitFor();
     } finally {
       releaseStart(); releaseVerify(); releaseFailure();

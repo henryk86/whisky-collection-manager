@@ -289,6 +289,14 @@ test(
       const run = await request(ctx.base, `/api/backups/${first.data.id}/run`, 'POST', {});
       assert.equal(run.status, 202);
       assert.equal(fs.existsSync(path.join(ctx.control, 'jobs', `${run.data.id}.json`)), true);
+      const repeat = await request(ctx.base, `/api/backups/${first.data.id}/run`, 'POST', {});
+      assert.equal(repeat.status, 202);
+      assert.equal(repeat.data.id, run.data.id, 'Duplicate starts reuse the pending job');
+      const queued = (await request(ctx.base, '/api/backups')).data.jobs.find(job => job.id === run.data.id);
+      assert.equal(queued.state, 'queued', 'Authorized dashboards expose pending jobs for reattachment');
+      const check = await request(ctx.base, `/api/backups/${first.data.id}/check`, 'POST', {});
+      assert.notEqual(check.data.id, run.data.id, 'A different operation remains available');
+
       const invalidRestore = await request(ctx.base, `/api/backups/${first.data.id}/prepare`, 'POST', {snapshotId: '../../secret'});
       assert.equal(invalidRestore.status, 400);
       const restore = await request(ctx.base, `/api/backups/${first.data.id}/prepare`, 'POST', {snapshotId: 'latest'});

@@ -20,3 +20,17 @@
 <p class="operation-status-message" role="status" aria-atomic="true">
 </p>
 <!-- /wcm-template -->
+
+<!-- wcm-template:backgroundOperation -->
+<div class="operation-toast-text">
+  <strong>{{text:title}}</strong>
+  <p class="operation-status-message" role="status" aria-atomic="true">
+  </p>
+  <progress max="100" hidden aria-label="{{attr:title}}"></progress>
+</div>
+<button
+  class="toast-close"
+  type="button"
+  aria-label="{{attr:closeLabel}}"
+  hidden>{{content:closeIcon}}</button>
+<!-- /wcm-template -->

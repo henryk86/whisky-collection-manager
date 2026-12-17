@@ -2096,6 +2096,7 @@
   "ui.confirmations.deletePhoto": "Foto löschen",
   "ui.confirmations.deletePhotoQuestion": "Dieses Foto endgültig löschen?",
   "ui.confirmations.photoDeleted": "Foto gelöscht",
+  "ui.backgroundTasks": "Laufende Aufgaben ({count})",
   "ui.errors.applicationUpdated": "Die Anwendung wurde aktualisiert. Bitte ungespeicherte Eingaben sichern und die Seite neu laden.",
   "ui.errors.reloadApplication": "Seite neu laden",
   "ui.errors.retry": "Erneut versuchen",

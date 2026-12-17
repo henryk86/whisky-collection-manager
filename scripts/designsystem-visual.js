@@ -1218,7 +1218,11 @@ async function panPhoto() {
  * @return {Promise<void>} Completed interaction check.
  */
 async function checkExtendedOverlay(scenario) {
-  if (scenario.name.startsWith('operation-')) {
+  if (scenario.name === 'operation-photo-upload' && (!comparisonBase || await evaluate(`Boolean(document.querySelector('.operation-toast'))`))) {
+    await key('Escape', 'Escape', 27);
+    if (!await evaluate(`Boolean(document.querySelector('.operation-toast')) && !document.querySelector('dialog.operation-statuses:modal')`)) throw new Error('Background progress blocked navigation or disappeared');
+    interactionChecks.push(`${scenario.name}: persistent non-modal progress`);
+  } else if (scenario.name.startsWith('operation-')) {
     await key('Escape', 'Escape', 27);
     if (!await evaluate(`Boolean(document.querySelector('dialog.operation-statuses:modal'))`)) throw new Error('In-flight operation was dismissible');
     interactionChecks.push(`${scenario.name}: native progress modal remains open on Escape`);

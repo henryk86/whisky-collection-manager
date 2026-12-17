@@ -8,8 +8,9 @@ import {formatMiB, formatDateTime} from '../../ui/format.js';
  */
 import {request, httpResponseError} from '../../api.js';
 import {jobErrorText, jobWarningText} from '../../i18n/job-errors.js';
-import {toast, startOperationStatus} from '../../ui/notifications.js';
-import {profileForm} from '../../views/backups.js';
+import {toast, startOperationStatus, startBackgroundOperation} from '../../ui/notifications.js';
+import {replaceContent} from '../../ui/dom-renderer.js';
+import {profileForm, manualBackupButton} from '../../views/backups.js';
 import {loadTemplates} from '../../ui/templates.js';
 
 const renderTemplate = await loadTemplates('backups/controller.html');
@@ -29,6 +30,13 @@ export function createBackupController({state, render, showModal, closeModal, re
   let watchedOperation = null;
   /** @type {AbortController|null} */
   let manualController = null;
+  /** @type {Map<string, NonNullable<ReturnType<typeof startBackgroundOperation>>>} */
+  const backgroundJobs = new Map();
+  /** @type {ReturnType<typeof setInterval>|null} */
+  let backgroundTimer = null;
+  let backgroundPolling = false;
+  let tokenRevision = 0;
+
   /**
    * Sends a backup API request with the current administrator token.
    *
@@ -45,21 +53,32 @@ export function createBackupController({state, render, showModal, closeModal, re
    */
   function redraw() {if (state.page === 'settings' && !state.modal && !restoreRequestActive) render();}
 
+  /** Updates the manual backup action without replacing any other settings inputs. */
+  function redrawManual() {
+    const target = document.querySelector('#backup-manual-controls .actions');
+    if (target) replaceContent(target, manualBackupButton(Boolean(state.backupDashboard?.passwordConfigured), state.backupManualPhase));
+  }
+
   /**
    * Reloads the backup dashboard and locks management if the server rejects the token.
    *
    * @param {boolean=} quiet Suppress the success notification during automatic refreshes.
+   * @param {boolean=} background Avoid replacing a user-edited settings form while polling.
    * @return {!Promise<*>} Completion of the dashboard refresh attempt.
    */
-  async function refresh(quiet = false) {
+  async function refresh(quiet = false, background = false) {
     if (!token) return;
+    const revision = tokenRevision;
     try {
-      state.backupDashboard = await get('/api/backups');
+      const dashboard = await get('/api/backups');
+      if (revision !== tokenRevision) return;
+      state.backupDashboard = dashboard;
       state.backupError = '';
       state.backupUnlocked = true;
-      redraw();
+      if (!background || (state.settingsSection === 'backups' && !document.querySelector('#backup-management input:not([type=hidden]):is(:focus)') && !Array.from(document.querySelectorAll('#backup-management input[type=password], #backup-management input[type=file]')).some(input => input instanceof HTMLInputElement && input.value))) redraw();
       if (!quiet) toast(t("backups.status.refreshed"));
     } catch (err) {
+      if (revision !== tokenRevision) return;
       if (err.code === 'api.errors.backupManagementIsLockedAdministratorKeyRequired' || err.status === 401 || err.code === 'api.errors.adminRequired') lock();
       else {
         state.backupError = err.message; if (!quiet) toast(err.message, true);
@@ -78,12 +97,19 @@ export function createBackupController({state, render, showModal, closeModal, re
     const entered = /** @type {HTMLFormElement & {elements: {token: HTMLInputElement}}} */ (event.target).elements.token.value;
     if (!entered) return;
     token = entered;
+    const revision = ++tokenRevision;
     try {
-      state.backupDashboard = await get('/api/backups');
+      const dashboard = await get('/api/backups');
+      if (revision !== tokenRevision) return;
+      state.backupDashboard = dashboard;
       state.backupUnlocked = true;
       state.backupError = '';
+      for (const job of state.backupDashboard.jobs || []) {
+        if (['queued', 'running'].includes(job.state) && ['run', 'check', 'test', 'snapshots'].includes(job.type)) trackExistingJob(job);
+      }
       redraw();
     } catch (err) {
+      if (revision !== tokenRevision) return;
       token = '';
       state.backupError = err.message;
       state.backupUnlocked = false;
@@ -96,7 +122,12 @@ export function createBackupController({state, render, showModal, closeModal, re
    * @param {boolean=} redrawView Whether to update the visible settings page.
    */
   function lock(redrawView = true) {
+    tokenRevision++;
     token = '';
+    for (const operation of backgroundJobs.values()) operation.close();
+    backgroundJobs.clear();
+    if (backgroundTimer) clearInterval(backgroundTimer);
+    backgroundTimer = null;
     restorePassword = '';
     manualController?.abort();
     manualController = null;
@@ -227,14 +258,15 @@ export function createBackupController({state, render, showModal, closeModal, re
   async function downloadManual() {
     if (!token) return toast(t("backups.security.openManagementFirst"), true);
     if (manualController) return;
+    let operation = startBackgroundOperation('backup-manual-download', t('backups.sections.downloadDirectly'), t('backups.export.preparing'), 'preparing');
+    if (!operation) return;
     const controller = new AbortController();
     const {signal} = controller;
+    signal.addEventListener('abort', () => operation?.close(), {once: true});
     manualController = controller;
     state.backupManualPhase = 'preparing';
-    redraw();
-    let operation;
+    redrawManual();
     try {
-      operation = startOperationStatus(t('backups.sections.downloadDirectly'), t('backups.export.preparing'), 'preparing');
       const job = await get('/api/export/zip/jobs', {method: 'POST', signal});
       const endpoint = `/api/export/zip/jobs/${encodeURIComponent(job.id)}`;
       let status = job;
@@ -248,7 +280,7 @@ export function createBackupController({state, render, showModal, closeModal, re
           const percent = Math.floor(100 * progress.processed / progress.total);
           operation.update(t(progress.phase === 'verifying' ? 'backups.export.verifyingProgress' : 'backups.export.encryptingProgress', {
             percent, processed: formatMiB(progress.processed), total: formatMiB(progress.total),
-          }), 'preparing');
+          }), 'preparing', percent);
         }
       }
       if (signal.aborted) return;
@@ -266,7 +298,7 @@ export function createBackupController({state, render, showModal, closeModal, re
       // without keeping the application blocked for the duration of the transfer.
       operation.close();
       operation = null;
-      redraw();
+      redrawManual();
       document.body.append(link); link.click(); link.remove();
       // The browser streams directly to disk. Poll only the small status response.
       const startDeadline = Date.now() + 60000;
@@ -277,13 +309,13 @@ export function createBackupController({state, render, showModal, closeModal, re
         if (status.interrupted || (status.state === 'ready' && Date.now() >= startDeadline)) throw Error(t('backups.export.transferInterrupted'));
       } while (status.state === 'ready' || status.state === 'downloading');
       if (status.state !== 'complete') throw Error(t('backups.export.transferInterrupted'));
-    } catch (error) {if (!signal.aborted) toast(error.message, true);}
+    } catch (error) {if (!signal.aborted) {if (operation) operation.fail(error.message); else toast(error.message, true);}}
     finally {
       operation?.close();
       if (manualController === controller) {
         manualController = null;
         state.backupManualPhase = '';
-        redraw();
+        redrawManual();
       }
     }
   }
@@ -297,6 +329,7 @@ export function createBackupController({state, render, showModal, closeModal, re
    * @return {!Promise<*>} Completion of queueing the backup job and starting its status polling.
    */
   async function job(id, type, body = {}) {
+    if (['run', 'check', 'test', 'snapshots'].includes(type)) return queueBackgroundJob(id, type, body);
     let operation = null;
     try {
       if (type === 'prepare') operation = startOperationStatus(t('backups.actions.restoreBackup'), t('backups.restore.preparingArchive'), 'preparing');
@@ -316,6 +349,81 @@ export function createBackupController({state, render, showModal, closeModal, re
       operation = null;
       toast(err.message, true);
     } finally {operation?.close();}
+  }
+
+  /**
+   * Creates the shared background notification for a profile operation.
+   * @param {string} id Profile identifier.
+   * @param {string} type Backup operation.
+   * @return {ReturnType<typeof startBackgroundOperation>} Progress controls or an existing-task rejection.
+   */
+  function backgroundJobStatus(id, type) {
+    const labels = {run: 'backups.jobs.run', check: 'backups.jobs.check', test: 'backups.jobs.test', snapshots: 'backups.jobs.snapshots'};
+    const profile = state.backupDashboard?.profiles?.find(item => item.id === id);
+    return startBackgroundOperation(`backup-job:${type}:${id}`, [t(labels[type]), profile?.name].filter(Boolean).join(' · '), t('backups.jobs.started'), 'preparing');
+  }
+
+  /**
+   * Queues a safe background job with a single-flight guard across navigation.
+   * @param {string} id Profile identifier.
+   * @param {string} type Backup operation.
+   * @param {!Object} body Job parameters.
+   * @return {Promise<void>} Completion of queueing.
+   */
+  async function queueBackgroundJob(id, type, body) {
+    if (!token) return;
+    const operation = backgroundJobStatus(id, type);
+    if (!operation) return;
+    const revision = tokenRevision;
+    try {
+      const queued = await get(`/api/backups/${encodeURIComponent(id)}/${type}`, {method: 'POST', body: JSON.stringify(body)});
+      if (revision !== tokenRevision) {operation.close(); return;}
+      backgroundJobs.set(queued.id, operation);
+      ensureBackgroundPolling();
+    } catch (error) {
+      if (revision === tokenRevision) operation.fail(error.message);
+      else operation.close();
+    }
+  }
+
+  /**
+   * Reconnects to server jobs that are still active after unlocking management.
+   * @param {{id: string, profileId: string, type: string}} job Dashboard record.
+   */
+  function trackExistingJob(job) {
+    if (backgroundJobs.has(job.id)) return;
+    const operation = backgroundJobStatus(job.profileId, job.type);
+    if (!operation) return;
+    backgroundJobs.set(job.id, operation);
+    ensureBackgroundPolling();
+  }
+
+  /** Polls all independent backup jobs without replacing another task's watcher. */
+  function ensureBackgroundPolling() {
+    if (backgroundTimer) return;
+    backgroundTimer = setInterval(async () => {
+      if (backgroundPolling || !token) return;
+      backgroundPolling = true;
+      const revision = tokenRevision;
+      try {
+        await refresh(true, true);
+        if (revision !== tokenRevision) return;
+        for (const [id, operation] of backgroundJobs) {
+          const found = state.backupDashboard?.jobs?.find(job => job.id === id);
+          if (!found || !['success', 'failed'].includes(found.state)) continue;
+          backgroundJobs.delete(id);
+          if (found.state === 'failed') operation.fail(jobErrorText(found));
+          else {
+            operation.close();
+            toast([found.message || t('backups.jobs.succeeded'), jobWarningText(found)].filter(Boolean).join(' '));
+          }
+        }
+        if (!backgroundJobs.size) {
+          clearInterval(backgroundTimer);
+          backgroundTimer = null;
+        }
+      } finally {backgroundPolling = false;}
+    }, 2000);
   }
 
   /** Stops job polling and releases the progress overlay owned by the watched job. */

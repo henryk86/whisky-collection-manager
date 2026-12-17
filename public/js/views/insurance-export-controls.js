@@ -3,6 +3,7 @@ import {t} from '../i18n/index.js';
 import {actionButton, exportActionGroup} from '../ui/buttons.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {actionToolbar} from '../ui/content.js';
+import {backgroundOperationAttributes} from '../ui/notifications.js';
 import {loadTemplates} from '../ui/templates.js';
 import {countInsuranceStock} from '../../../shared/insurance-inventory.js';
 
@@ -25,9 +26,9 @@ export function insuranceScope(includeSamples) {
  */
 export function insuranceExportActions(count, id = 'insurance-export-formats') {
   return actionToolbar(exportActionGroup({id, label: t('common.actions.export'), accessibleLabel: t('common.actions.exportNamed', {name: t('insurance.export')}), disabled: !count, actions: composeMarkup([
-    actionButton({icon: downloadIcon, label: t('insurance.summaryPdf'), action: 'insurance-export', data: {format: 'summary'}, variant: 'primary', disabled: !count}),
-    actionButton({icon: downloadIcon, label: t('insurance.detailPdf'), action: 'insurance-export', data: {format: 'detail'}, disabled: !count}),
-    actionButton({icon: downloadIcon, label: t('insurance.packageZip'), action: 'insurance-export', data: {format: 'zip'}, disabled: !count}),
+    actionButton({icon: downloadIcon, label: t('insurance.summaryPdf'), action: 'insurance-export', data: {format: 'summary'}, variant: 'primary', attributes: backgroundOperationAttributes('insurance-export', !count)}),
+    actionButton({icon: downloadIcon, label: t('insurance.detailPdf'), action: 'insurance-export', data: {format: 'detail'}, attributes: backgroundOperationAttributes('insurance-export', !count)}),
+    actionButton({icon: downloadIcon, label: t('insurance.packageZip'), action: 'insurance-export', data: {format: 'zip'}, attributes: backgroundOperationAttributes('insurance-export', !count)}),
   ])}), {className: 'analytics-insurance-export-actions'});
 }
 

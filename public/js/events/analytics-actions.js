@@ -1,6 +1,7 @@
+import {sessionRevision} from '../api.js';
 import {isBottleStatus} from '../../../shared/bottle-status.js';
 import {t} from '../i18n/index.js';
-import {toast, startOperationStatus, reportLoadFailure} from '../ui/notifications.js';
+import {startBackgroundOperation, reportLoadFailure} from '../ui/notifications.js';
 import {replaceContent} from '../ui/dom-renderer.js';
 import {replaceAnalyticsFilters} from '../navigation/routes.js';
 import {CASK_PHASES} from '../domain/cask-classification.js';
@@ -11,7 +12,6 @@ import {CASK_PHASES} from '../domain/cask-classification.js';
  * @return {!Object} Action handlers keyed by action name.
  */
 export function createAnalyticsActions({navigate, state, render}) {
-  let exporting = false;
   return {
     /**
      * Navigates to the analytics subsection specified by the action.
@@ -49,18 +49,16 @@ export function createAnalyticsActions({navigate, state, render}) {
      * @return {Promise<void>} Download initiation or localized error notification.
      */
     'insurance-export': async button => {
-      if (exporting) return;
-      exporting = true;
-      button.disabled = true;
-      button.setAttribute('aria-busy', 'true');
-      let status;
+      const status = startBackgroundOperation('insurance-export', t('insurance.export'), t('insurance.exportWorking'), 'preparing');
+      if (!status) return;
+      const epoch = sessionRevision();
+      const includeSamples = Boolean(state.insuranceIncludeSamples);
+      const format = button.dataset.format;
       try {
-        status = startOperationStatus(t('insurance.export'), t('insurance.exportWorking'), 'preparing');
         const {buildInsuranceExport, insuranceSnapshot, prepareInsuranceZip} = await import('../features/insurance/export.js');
-        const snapshot = await insuranceSnapshot(Boolean(state.insuranceIncludeSamples));
-        const format = button.dataset.format;
+        const snapshot = await insuranceSnapshot(includeSamples);
         const report = await buildInsuranceExport(snapshot, format, (current, total) =>
-          status.update(t('insurance.exportProgress', {current, total}), 'preparing'));
+          status.update(t('insurance.exportProgress', {current, total}), 'preparing', total ? 100 * current / total : undefined));
         let url, name;
         if (format === 'zip') {
           status.update(t('insurance.exportPreparingZip'), 'saving');
@@ -70,8 +68,8 @@ export function createAnalyticsActions({navigate, state, render}) {
           name = report.name;
           setTimeout(() => URL.revokeObjectURL(url), 60000);
         }
+        if (sessionRevision() !== epoch) return;
         status.close();
-        status = null;
         const link = document.createElement('a');
         link.href = url;
         link.download = name;
@@ -79,14 +77,12 @@ export function createAnalyticsActions({navigate, state, render}) {
         link.click();
         link.remove();
       } catch (error) {
+        if (sessionRevision() !== epoch) return;
         console.error('Insurance export failed', error);
         if (error instanceof TypeError || error?.code === 'WCM_BUILD_EXPIRED') await reportLoadFailure(error);
-        else toast(error?.message || t('insurance.exportFailed'), true);
+        else status.fail(error?.message || t('insurance.exportFailed'));
       } finally {
-        status?.close();
-        exporting = false;
-        button.disabled = false;
-        button.removeAttribute('aria-busy');
+        status.close();
       }
     },
     /**
