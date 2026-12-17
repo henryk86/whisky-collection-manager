@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
-import {capturePair, captureSide, scenarioApplies} from '../../scripts/visual-capture-pair.js';
+import {capturePair, captureSide, loadCheckoutScenarios} from '../../scripts/visual-capture-pair.js';
 
 test('both application checkouts use the candidate harness without replacing the base', () => {
   const directory = mkdtempSync(path.join(tmpdir(), 'wcm-capture-pair-'));
@@ -109,13 +109,21 @@ test('independent capture jobs publish only their own side using the candidate h
   }
 });
 
-test('intentional new and removed scenarios retain explicit comparison sides', () => {
-  assert.equal(scenarioApplies(undefined, true), true);
-  assert.equal(scenarioApplies(undefined, false), true);
-  assert.equal(scenarioApplies('base', true), true);
-  assert.equal(scenarioApplies('base', false), false);
-  assert.equal(scenarioApplies('head', true), false);
-  assert.equal(scenarioApplies('head', false), true);
+test('catalog loading reads each real checkout independently and rejects missing exports', async () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'wcm-visual-catalog-'));
+  try {
+    for (const name of ['base', 'head', 'invalid']) {
+      const root = path.join(directory, name);
+      mkdirSync(path.join(root, 'scripts'), {recursive: true});
+      writeFileSync(path.join(root, 'package.json'), '{"type":"module"}');
+      writeFileSync(path.join(root, 'scripts/visual-scenarios.js'), name === 'invalid' ? 'export const invalid = [];' :
+        `export const scenarios = [{name: '${name}-state', route: '/', ready: '.ready'}];`);
+    }
+    assert.equal((await loadCheckoutScenarios(path.join(directory, 'base')))[0].name, 'base-state');
+    assert.equal((await loadCheckoutScenarios(path.join(directory, 'head')))[0].name, 'head-state');
+    await assert.rejects(loadCheckoutScenarios(path.join(directory, 'invalid')), /Missing visual scenario catalog/);
+    await assert.rejects(loadCheckoutScenarios(path.join(directory, 'missing')), /Cannot find module/);
+  } finally {rmSync(directory, {recursive: true, force: true});}
 });
 
 test('role capability probe accepts only the explicit endpoint absence or invalid role response', async () => {

@@ -2,17 +2,19 @@
 import {spawnSync} from 'node:child_process';
 import {cpSync, mkdirSync, copyFileSync} from 'node:fs';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 
 /**
- * Selects shared scenarios and explicitly side-specific transitional scenarios.
- * Local captures use the head scenario set.
- * @param {'base'|'head'|undefined} side Optional scenario scope.
- * @param {boolean} comparisonBase Whether the target is the PR base.
- * @return {boolean} Whether to run the scenario.
+ * Reads the declarative scenario catalog from the actual application checkout.
+ * A missing or malformed module is a blocking error, not an empty base.
+ * @param {string} root Target application checkout.
+ * @return {Promise<!Array<!Object>>} Catalog exported by that revision.
  */
-export function scenarioApplies(side, comparisonBase) {
-  return side === undefined || side === (comparisonBase ? 'base' : 'head');
+export async function loadCheckoutScenarios(root) {
+  const location = pathToFileURL(path.resolve(root, 'scripts/visual-scenarios.js'));
+  const {scenarios} = await import(location.href);
+  if (!Array.isArray(scenarios)) throw new Error('Missing visual scenario catalog: ' + location.href);
+  return scenarios;
 }
 
 /**

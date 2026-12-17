@@ -2,14 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MAIN_PAGES} from '../../public/js/navigation/pages.js';
 import {parseRoute} from '../../public/js/navigation/routes.js';
-import {scenarios, scenariosForSide, hasPlannedScenario, captureMatrix, captureIds, expectsGuardedDismissal, openBaseRoomTransfer} from '../../scripts/visual-scenarios.js';
+import {scenarios, scenariosForCheckout, captureMatrix, captureIds, expectsGuardedDismissal} from '../../scripts/visual-scenarios.js';
 
 test('visual catalog has unique screenshot IDs and bounded capture matrices', () => {
   assert.equal(new Set(scenarios.map(scenario => scenario.name)).size, scenarios.length);
-  for (const comparisonBase of [true, false]) {
-    const ids = captureIds(comparisonBase);
-    assert.equal(new Set(ids).size, ids.length);
-  }
+  const ids = captureIds();
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(scenarios.every(scenario => !Object.hasOwn(scenario, 'side') && !Object.hasOwn(scenario, 'baseReady')), 'No release-specific side or readiness flags in the active catalog');
   for (const scenario of scenarios) {
     const matrix = captureMatrix(scenario);
     assert.ok(matrix.length >= 2 && matrix.length <= 10, scenario.name);
@@ -33,9 +32,7 @@ test('2D room plan actions wait for the rendered plan before using its controls'
   const furniture = planScenarios.find(scenario => scenario.name === 'modal-furniture');
   assert.equal(furniture.actions[2], '[data-act="warehouse-furniture-new"]');
   assert.equal(furniture.ready, '#warehouse-form');
-  for (const base of [true, false]) {
-    assert.equal(captureIds(base).filter(id => id.startsWith('modal-furniture__')).length, 4);
-  }
+  assert.equal(captureIds().filter(id => id.startsWith('modal-furniture__')).length, 4);
 });
 
 test('visual catalog explicitly covers drawer roles, page sections, menus and distinct dialogs', () => {
@@ -58,28 +55,17 @@ test('visual catalog explicitly covers drawer roles, page sections, menus and di
   ]) assert.ok(names.has(name), name);
 });
 
-test('verified absent role API removes only two base captures; candidate and supported base retain both', () => {
-  const absent = ['auth-user-role'];
-  const base = captureIds(true);
-  const unsupported = captureIds(true, absent);
-  const head = captureIds(false);
-  assert.deepEqual(base.filter(id => !unsupported.includes(id)), ['modal-auth-role__390__dark', 'modal-auth-role__1440__light']);
-  assert.deepEqual(captureIds(false, absent), head);
-  assert.deepEqual(captureIds(true, ['unknown-feature']), base);
-  assert.ok(head.includes('modal-auth-role__390__dark'));
-  assert.ok(head.includes('modal-auth-role__1440__light'));
-});
-
-test('all debug panels have both themes and only an independently absent base feature excludes them', () => {
+test('role and debug captures belong to the actual catalog and are all required', () => {
+  const ids = captureIds();
+  assert.ok(ids.includes('modal-auth-role__390__dark'));
+  assert.ok(ids.includes('modal-auth-role__1440__light'));
   const debug = scenarios.filter(scenario => scenario.debug);
   assert.equal(debug.length, 7);
-  assert.ok(debug.every(scenario => scenario.baseFeature === 'debug-toolbar'));
-  const expected = captureIds().filter(id => id.startsWith('menu-debug-'));
-  assert.equal(expected.length, 18);
-  assert.deepEqual(captureIds(true).filter(id => !captureIds(true, ['debug-toolbar']).includes(id)), expected);
-  assert.deepEqual(captureIds(false, ['debug-toolbar']), captureIds(false));
+  assert.equal(ids.filter(id => id.startsWith('menu-debug-')).length, 18);
+  const oldCatalog = scenarios.filter(scenario => !scenario.debug && scenario.name !== 'modal-auth-role');
+  const oldIds = new Set(captureIds(oldCatalog));
+  assert.deepEqual(ids.filter(id => !oldIds.has(id)), ids.filter(id => id.startsWith('modal-auth-role__') || id.startsWith('menu-debug-')));
 });
-
 
 test('dirty visual scenarios require explicit discard on the candidate and guarded base', () => {
   const dirty = scenarios.filter(scenario => scenario.guardedDismissal).map(scenario => scenario.name);
@@ -128,88 +114,47 @@ test('distinct extended UI contracts are present on the candidate and explicitly
   }
   assert.deepEqual(new Set(catalog.keys()), new Set(Object.values(extendedCoverage).flat()));
   for (const name of ['capture-header-online', 'capture-header-long-name']) assert.equal(captureMatrix(catalog.get(name)).length, 10);
-  for (const name of ['operation-backup-manual', 'operation-backup-manual-minimized']) assert.equal(catalog.get(name).side, 'head');
+  for (const name of ['operation-backup-manual', 'operation-backup-manual-minimized']) assert.equal(captureIds().filter(id => id.startsWith(name + '__')).length, 2);
   assert.equal(catalog.get('modal-scan-camera').camera, true);
   assert.equal(catalog.get('modal-capture-scanner-camera').camera, true);
 });
 
-test('refreshing the base capture plan retains scenarios with base-specific readiness selectors', () => {
-  const initial = scenariosForSide(true);
-  const refreshed = scenariosForSide(true);
-  for (const name of ['operation-photo-upload', 'toast-error']) {
-    const scenario = initial.find(item => item.name === name);
-    const next = refreshed.find(item => item.name === name);
-    assert.ok(scenario?.baseReady, name);
-    assert.notEqual(scenario, next, name);
-    assert.equal(scenario.ready, scenario.baseReady, name);
-    assert.equal(next.ready, scenario.ready, name);
-    assert.equal(hasPlannedScenario(refreshed, name), true, name);
-    assert.deepEqual(captureIds(true).filter(id => id.startsWith(name + '__')), [
-      name + '__390__dark', name + '__1440__light',
-    ]);
-  }
-  assert.equal(hasPlannedScenario(refreshed, 'operation-backup-manual-minimized'), false);
-  assert.equal(hasPlannedScenario(initial, 'quick-capture-laptop-setup'), true);
-  assert.equal(hasPlannedScenario(scenariosForSide(true, ['quick-capture']), 'quick-capture-laptop-setup'), false);
-  assert.equal(hasPlannedScenario(scenariosForSide(false, ['quick-capture']), 'quick-capture-laptop-setup'), true);
+test('legacy head scenarios become ordinary shared captures in the next release', () => {
+  const backup = scenarios.filter(scenario => ['operation-backup-manual', 'operation-backup-manual-minimized'].includes(scenario.name));
+  const previousRelease = backup.map(scenario => ({...scenario, side: 'head'}));
+  const oldIds = captureIds(previousRelease);
+  assert.equal(oldIds.length, 4);
+  assert.deepEqual(oldIds, captureIds(backup));
+  assert.deepEqual(scenariosForCheckout(previousRelease), previousRelease);
 });
 
-test('absent pairing capabilities exclude only associated base captures, never candidate captures', () => {
-  for (const feature of ['quick-capture', 'quick-capture-header']) {
-    const expected = scenarios.filter(scenario => scenario.baseFeature === feature).flatMap(scenario => captureMatrix(scenario).map(([width, theme]) => `${scenario.name}__${width}__${theme}`));
-    const base = captureIds(true);
-    assert.ok(expected.length > 0);
-    assert.deepEqual(base.filter(id => !captureIds(true, [feature]).includes(id)), expected);
-    assert.deepEqual(captureIds(false, [feature]), captureIds(false));
-  }
+test('each revision retains its own route, selectors, actions and capture dimensions', () => {
+  const current = scenarios.find(scenario => scenario.name === 'modal-warehouse-transfer');
+  const previous = {...current, route: '/?view=warehouse', ready: '.legacy-transfer', actions: ['.legacy-action'], matrix: 'primary', baseReady: '.older-predecessor'};
+  assert.deepEqual(scenariosForCheckout([previous]), [previous]);
+  assert.equal(current.route, '/?view=settings');
+  assert.deepEqual(current.actions, ['[data-settings-section="transfer"]', '[data-act="warehouse-rooms-transfer"]']);
+  assert.equal(current.ready, '#modal-root #warehouse-room-transfer #warehouse-room-export-form');
+  assert.equal(captureIds([current]).length, 2);
+  assert.equal(captureIds([previous]).length, 4);
 });
 
-const transferScenario = scenarios.find(scenario => scenario.name === 'modal-warehouse-transfer');
-const transferAction = '[data-act="warehouse-rooms-transfer"]';
-const settingsTransferRoute = '/?view=settings';
-const legacyTransferRoute = '/?view=warehouse&section=rooms&room={roomId}';
-const overviewTransferRoute = '/?view=warehouse';
-
-test('candidate room-transfer capture requires the settings entry and the actual export form', () => {
-  assert.equal(transferScenario.route, settingsTransferRoute);
-  assert.deepEqual(transferScenario.actions, ['[data-settings-section="transfer"]', transferAction]);
-  assert.equal(transferScenario.ready, '#modal-root #warehouse-room-transfer #warehouse-room-export-form');
-  assert.deepEqual(captureIds(false, ['warehouse-room-transfer']), captureIds(false));
+test('adding and removing arbitrary future scenarios needs no release flags', () => {
+  const shared = {name: 'shared-state', route: '/', ready: '.shared', matrix: 'secondary'};
+  const removed = {...shared, name: 'removed-state'};
+  const introduced = {...shared, name: 'future-state'};
+  const formerPredecessor = {...shared, name: 'older-state', side: 'base'};
+  const before = captureIds([shared, removed, formerPredecessor]);
+  const after = captureIds([shared, introduced]);
+  assert.deepEqual(before.filter(id => !after.includes(id)), ['removed-state__390__dark', 'removed-state__1440__light']);
+  assert.deepEqual(after.filter(id => !before.includes(id)), ['future-state__390__dark', 'future-state__1440__light']);
+  assert.equal(before.filter(id => after.includes(id)).length, 2);
 });
 
-test('base room-transfer capture supports current, legacy and overview entry points with the same screenshot IDs', async () => {
-  for (const [available, expectedProbes] of [
-    [settingsTransferRoute, [settingsTransferRoute]],
-    [legacyTransferRoute, [settingsTransferRoute, legacyTransferRoute]],
-    [overviewTransferRoute, [settingsTransferRoute, legacyTransferRoute, overviewTransferRoute]],
-  ]) {
-    const probes = [];
-    const opened = [];
-    const entry = await openBaseRoomTransfer(async (entry, action) => {
-      probes.push(entry.route);
-      assert.equal(action, transferAction);
-      assert.ok(entry.ready);
-      return entry.route === available;
-    }, async (action, ready) => {opened.push({action, ready});});
-    assert.equal(entry, available);
-    assert.deepEqual(probes, expectedProbes);
-    assert.deepEqual(opened, [{action: transferAction, ready: transferScenario.ready}]);
-  }
-  const ids = ['modal-warehouse-transfer__390__dark', 'modal-warehouse-transfer__1440__light'];
-  for (const base of [true, false]) assert.deepEqual(captureIds(base).filter(id => id.startsWith('modal-warehouse-transfer__')), ids);
-});
-
-test('only confirmed absence of every base entry permits skipping the room-transfer captures', async () => {
-  const probes = [];
-  assert.equal(await openBaseRoomTransfer(async entry => {probes.push(entry.route); return false;}, async () => {assert.fail('Absent action must not be opened');}), null);
-  assert.deepEqual(probes, [settingsTransferRoute, legacyTransferRoute, overviewTransferRoute]);
-  const base = captureIds(true);
-  assert.deepEqual(base.filter(id => !captureIds(true, ['warehouse-room-transfer']).includes(id)), ['modal-warehouse-transfer__390__dark', 'modal-warehouse-transfer__1440__light']);
-});
-
-test('base room-transfer rendering and dialog failures are not swallowed or treated as absent', async () => {
-  await assert.rejects(openBaseRoomTransfer(async () => {throw new Error('page failed');}, async () => {assert.fail('Unexpected open');}), /page failed/);
-  const probes = [];
-  await assert.rejects(openBaseRoomTransfer(async entry => {probes.push(entry.route); return true;}, async () => {throw new Error('dialog failed');}), /dialog failed/);
-  assert.deepEqual(probes, [settingsTransferRoute]);
+test('empty, malformed or duplicate catalogs fail instead of hiding screenshots', () => {
+  const valid = {name: 'valid-state', route: '/', ready: '.ready'};
+  assert.throws(() => scenariosForCheckout([]), /empty visual scenario catalog/);
+  assert.throws(() => scenariosForCheckout([valid, valid]), /duplicate visual scenario/);
+  assert.throws(() => scenariosForCheckout([{...valid, ready: ''}]), /Invalid/);
+  assert.throws(() => scenariosForCheckout([{...valid, side: 'base'}]), /Empty visual capture plan/);
 });

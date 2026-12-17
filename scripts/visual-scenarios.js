@@ -1,5 +1,4 @@
 /** Declarative visual coverage: unique UI states, not every combination of data. */
-import {scenarioApplies} from './visual-capture-pair.js';
 
 const detail = '/?bottling={fullId}';
 const tasting = `${detail}&tasting={tastingId}`;
@@ -28,10 +27,9 @@ const settingsTab = id => `[data-settings-section="${id}"]`;
 /**
  * A visual scenario opens a real application route and operates its controls.
  * Actions are CSS selectors or explicit readiness, input, keyboard, file or hash steps. The ready selector
- * must be visible, not merely present in a hidden panel. `side` can explicitly
- * restrict a transitional scenario to base or head. `guardedDismissal` marks
- * scenarios that deliberately retain an unsaved draft. `baseFeature` permits an
- * explicitly verified absent feature on the base only, never on the candidate.
+ * must be visible, not merely present in a hidden panel. Each checkout owns
+ * its scenario definitions. `guardedDismissal` marks retained unsaved drafts;
+ * `baseFeature` identifies capability probes, not exclusions from the plan.
  * @param {string} name Stable screenshot prefix.
  * @param {string} route Route with optional fixture substitutions.
  * @param {string} ready Required visible element.
@@ -55,31 +53,6 @@ function settingsView(id, options = {}) {
 const roomTransferAction = '[data-act="warehouse-rooms-transfer"]';
 const roomTransferReady = '#modal-root #warehouse-room-transfer #warehouse-room-export-form';
 const roomTransferSettings = {route: settings, ready: '[data-settings-panel="transfer"]:not([hidden])', actions: [settingsTab('transfer')]};
-
-// Probe the current entry first, even on the base: after the migration is
-// merged, future comparisons must not depend on the old warehouse toolbar.
-const roomTransferBaseEntries = [roomTransferSettings,
-  {route: rooms, ready: planReady, actions: plan},
-  {route: '/?view=warehouse', ready: '.warehouse-room-card', actions: []},
-];
-
-/**
- * Opens the same room-transfer scenario on a comparison base, regardless of
- * where that revision exposes the action. The probe must finish rendering the
- * entry page before checking for the action. Only confirmed absence permits
- * fallback; a failing page or a present but broken action is still an error.
- * @param {(entry: {route: string, ready: string, actions: (string|{waitFor: string})[]}, action: string) => Promise<boolean>} probe Render and inspect an entry page.
- * @param {(action: string, ready: string) => Promise<void>} open Open the action and wait for the export form.
- * @return {Promise<string|null>} Successful entry route, or null if every entry is absent.
- */
-export async function openBaseRoomTransfer(probe, open) {
-  for (const entry of roomTransferBaseEntries) {
-    if (!await probe(entry, roomTransferAction)) continue;
-    await open(roomTransferAction, roomTransferReady);
-    return entry.route;
-  }
-  return null;
-}
 
 const capture = '/?view=quick-capture';
 const multiDetail = '/?bottling={multiId}';
@@ -135,9 +108,9 @@ const extendedScenarios = [
   view('modal-photo-zoom-pan', multiDetail, '[data-act="photo-zoom-reset"]:not(:disabled)', {actions: ['.hero-photo-open', '[data-act="photo-zoom-in"]', '[data-act="photo-zoom-in"]', '[data-act="photo-zoom-in"]'], panPhoto: true, matrix: 'secondary'}),
   view('modal-photo-mask', multiDetail, '[data-photo-editor-mask-tools]:not([hidden])', {actions: ['[data-act="photo-editor-open"]', '#photo-editor-tab-cutout'], matrix: 'primary'}),
   view('modal-photo-original', multiDetail, '[data-photo-editor-existing-cutout]', {actions: ['[data-act="photo-editor-open"]', '#photo-editor-tab-cutout', '[data-act="photo-editor-toggle-cutout"]'], matrix: 'secondary', guardedDismissal: true}),
-  view('operation-photo-upload', multiDetail, 'dialog.operation-statuses[open] [data-stage="uploading"]', {baseReady: '.operation-toast[data-stage="uploading"], dialog.operation-statuses[open] [data-stage="uploading"]', actions: [photoUpload], responseCase: 'photo-hold', overlay: true, matrix: 'secondary'}),
-  view('operation-backup-manual', settings, 'dialog.operation-statuses[open] [data-stage="preparing"]', {side: 'head', actions: [...unlock, '[data-act="backup-manual-download"]'], responseCase: 'backup-manual-hold', overlay: true, matrix: 'secondary'}),
-  view('operation-backup-manual-minimized', settings, '.operation-toast-group .operation-toast[data-stage="preparing"]', {side: 'head', actions: [...unlock, '[data-act="backup-manual-download"]', '.operation-minimize'], responseCase: 'backup-manual-hold', overlay: true, matrix: 'secondary'}),
+  view('operation-photo-upload', multiDetail, 'dialog.operation-statuses[open] [data-stage="uploading"]', {actions: [photoUpload], responseCase: 'photo-hold', overlay: true, matrix: 'secondary'}),
+  view('operation-backup-manual', settings, 'dialog.operation-statuses[open] [data-stage="preparing"]', {actions: [...unlock, '[data-act="backup-manual-download"]'], responseCase: 'backup-manual-hold', overlay: true, matrix: 'secondary'}),
+  view('operation-backup-manual-minimized', settings, '.operation-toast-group .operation-toast[data-stage="preparing"]', {actions: [...unlock, '[data-act="backup-manual-download"]', '.operation-minimize'], responseCase: 'backup-manual-hold', overlay: true, matrix: 'secondary'}),
   view('settings-backup-history', settings, '.backup-job-list [role="listitem"]', {actions: unlock, responseCase: 'backup-history'}),
   view('settings-backup-password', settings, '#backup-password-previous', {actions: [...unlock, '.backup-encryption details summary'], responseCase: 'backup-history', matrix: 'secondary'}),
   view('modal-backup-cloud', settings, '[data-backup-cloud]:not([hidden])', {actions: [...unlock, '[data-act="backup-new"]', {fill: '#backup-profile-form [name="provider"]', value: 'dropbox'}], guardedDismissal: true, matrix: 'secondary'}),
@@ -159,7 +132,7 @@ const extendedScenarios = [
   view('modal-edit-conflict', multiDetail, '[data-edit-resolution] [data-edit-choice]', {actions: ['[data-act="edit-bottling"]', {fill: '#bottling-form [name="name"]', value: 'Lokaler Entwurf'}, {remoteEdit: true}, '#bottling-form button[type="submit"]'], guardedDismissal: true, matrix: 'secondary'}),
   view('collection-filter-no-results', '/', '.empty-state', {actions: [{fill: '#search', value: 'Kein Treffer 2026'}], matrix: 'secondary'}),
   view('collection-pagination', '/?page=2', '.pagination-topline', {matrix: 'secondary'}),
-  view('toast-error', multiDetail, '.operation-toast.error', {baseReady: '.operation-toast.error, .toast.error', actions: [photoUpload], responseCase: 'photo-failure', overlay: true, matrix: 'secondary'}),
+  view('toast-error', multiDetail, '.operation-toast.error', {actions: [photoUpload], responseCase: 'photo-failure', overlay: true, matrix: 'secondary'}),
   view('toast-follow-up', '/', '.toast-with-action .toast-action', {notification: 'follow-up', overlay: true, matrix: 'secondary'}),
 ].map(scenario => ({...scenario, extended: true}));
 
@@ -283,37 +256,36 @@ export function captureMatrix(scenario) {
 }
 
 /**
- * Selects scenarios for the comparison side. Only independently verified
- * missing base features may exclude their explicitly associated scenarios.
- * @param {boolean=} comparisonBase Whether the base checkout is selected.
- * @param {string[]=} unavailableBaseFeatures Feature identifiers independently verified absent from the base.
- * @return {!Array<!Object>} Required scenarios for this checkout.
+ * Validates and selects the scenarios declared by the actual target checkout.
+ * Legacy "head" entries belong to that checkout now, irrespective of its
+ * role in a later PR. Legacy "base" entries described its former predecessor
+ * and were never part of its own capture set.
+ * @param {!Array<!Object>=} catalog Target revision's scenario catalog.
+ * @return {!Array<!Object>} Required scenarios, retaining their own route, actions, readiness and matrix.
  */
-export function scenariosForSide(comparisonBase = false, unavailableBaseFeatures = []) {
-  return scenarios.filter(scenario => scenarioApplies(scenario.side, comparisonBase) &&
-    (!comparisonBase || !unavailableBaseFeatures.includes(scenario.baseFeature)))
-    .map(scenario => comparisonBase && scenario.baseReady ? {...scenario, ready: scenario.baseReady} : scenario);
+export function scenariosForCheckout(catalog = scenarios) {
+  if (!Array.isArray(catalog) || !catalog.length) throw new Error('Missing or empty visual scenario catalog.');
+  const names = new Set();
+  for (const scenario of catalog) {
+    if (!scenario || typeof scenario.name !== 'string' || !/^[a-z0-9-]+$/.test(scenario.name) || names.has(scenario.name) ||
+        typeof scenario.route !== 'string' || typeof scenario.ready !== 'string' || !scenario.ready ||
+        (scenario.actions !== undefined && !Array.isArray(scenario.actions))) {
+      throw new Error('Invalid or duplicate visual scenario: ' + scenario?.name);
+    }
+    names.add(scenario.name);
+  }
+  const plan = catalog.filter(scenario => scenario.side !== 'base');
+  if (!plan.length) throw new Error('Empty visual capture plan.');
+  return plan;
 }
 
 /**
- * Checks whether a scenario remains in the current capture plan. Base-specific
- * readiness overrides can produce a new object for the same scenario.
- * @param {!Array<!Object>} plan Current capture plan.
- * @param {string} name Stable scenario identifier.
- * @return {boolean} Whether the scenario is still required.
- */
-export function hasPlannedScenario(plan, name) {
-  return plan.some(scenario => scenario.name === name);
-}
-
-/**
- * Returns the complete screenshot IDs expected for one comparison side.
- * @param {boolean=} comparisonBase Whether the base checkout is selected.
- * @param {string[]=} unavailableBaseFeatures Feature identifiers independently verified absent from the base.
+ * Returns the complete screenshot IDs expected for a checkout's own catalog.
+ * @param {!Array<!Object>=} catalog Target revision's scenario catalog.
  * @return {string[]} Unique planned screenshot identifiers.
  */
-export function captureIds(comparisonBase = false, unavailableBaseFeatures = []) {
-  return scenariosForSide(comparisonBase, unavailableBaseFeatures)
+export function captureIds(catalog = scenarios) {
+  return scenariosForCheckout(catalog)
     .flatMap(scenario => captureMatrix(scenario).map(([width, theme]) => `${scenario.name}__${width}__${theme}`));
 }
 
