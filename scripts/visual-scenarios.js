@@ -296,6 +296,17 @@ export function scenariosForSide(comparisonBase = false, unavailableBaseFeatures
 }
 
 /**
+ * Checks whether a scenario remains in the current capture plan. Base-specific
+ * readiness overrides can produce a new object for the same scenario.
+ * @param {!Array<!Object>} plan Current capture plan.
+ * @param {string} name Stable scenario identifier.
+ * @return {boolean} Whether the scenario is still required.
+ */
+export function hasPlannedScenario(plan, name) {
+  return plan.some(scenario => scenario.name === name);
+}
+
+/**
  * Returns the complete screenshot IDs expected for one comparison side.
  * @param {boolean=} comparisonBase Whether the base checkout is selected.
  * @param {string[]=} unavailableBaseFeatures Feature identifiers independently verified absent from the base.

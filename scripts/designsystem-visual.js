@@ -19,7 +19,7 @@ import {startTestServer, requestJson} from '../tests/helpers/server.js';
 import {assertModalBackdrop, comparePNG} from './visual-png.js';
 import {assessCapture, browserWarning, pixelMode} from './visual-policy.js';
 import {supportsAuthRoleChange} from './visual-capture-pair.js';
-import {scenariosForSide, captureMatrix, expectsGuardedDismissal, openBaseRoomTransfer} from './visual-scenarios.js';
+import {scenariosForSide, hasPlannedScenario, captureMatrix, expectsGuardedDismissal, openBaseRoomTransfer} from './visual-scenarios.js';
 import {captureOrigin, supportsCapture, seedExtendedFixtures, visualResponses} from './visual-extended-fixtures.js';
 import {createVisualInterceptionScope, visualUpstreamURL} from './visual-interception.js';
 import {recordSVGAsset, svgEvidenceExpression, fingerprintSVGRegions} from './visual-svg.js';
@@ -1314,7 +1314,7 @@ try {
         console.log('Visual base does not implement account role changes; modal-auth-role is new in the candidate.');
       }
     }
-    if (!plannedScenarios().includes(scenario)) continue;
+    if (!hasPlannedScenario(plannedScenarios(), name)) continue;
     connectionFailure = name === 'connection-failed';
     sessionCookie = scenario.session ? sessions[scenario.session] : '';
     const route = fixtureRoute(scenario.route, fixture);

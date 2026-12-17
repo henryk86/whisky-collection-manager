@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MAIN_PAGES} from '../../public/js/navigation/pages.js';
 import {parseRoute} from '../../public/js/navigation/routes.js';
-import {scenarios, captureMatrix, captureIds, expectsGuardedDismissal, openBaseRoomTransfer} from '../../scripts/visual-scenarios.js';
+import {scenarios, scenariosForSide, hasPlannedScenario, captureMatrix, captureIds, expectsGuardedDismissal, openBaseRoomTransfer} from '../../scripts/visual-scenarios.js';
 
 test('visual catalog has unique screenshot IDs and bounded capture matrices', () => {
   assert.equal(new Set(scenarios.map(scenario => scenario.name)).size, scenarios.length);
@@ -131,6 +131,27 @@ test('distinct extended UI contracts are present on the candidate and explicitly
   for (const name of ['operation-backup-manual', 'operation-backup-manual-minimized']) assert.equal(catalog.get(name).side, 'head');
   assert.equal(catalog.get('modal-scan-camera').camera, true);
   assert.equal(catalog.get('modal-capture-scanner-camera').camera, true);
+});
+
+test('refreshing the base capture plan retains scenarios with base-specific readiness selectors', () => {
+  const initial = scenariosForSide(true);
+  const refreshed = scenariosForSide(true);
+  for (const name of ['operation-photo-upload', 'toast-error']) {
+    const scenario = initial.find(item => item.name === name);
+    const next = refreshed.find(item => item.name === name);
+    assert.ok(scenario?.baseReady, name);
+    assert.notEqual(scenario, next, name);
+    assert.equal(scenario.ready, scenario.baseReady, name);
+    assert.equal(next.ready, scenario.ready, name);
+    assert.equal(hasPlannedScenario(refreshed, name), true, name);
+    assert.deepEqual(captureIds(true).filter(id => id.startsWith(name + '__')), [
+      name + '__390__dark', name + '__1440__light',
+    ]);
+  }
+  assert.equal(hasPlannedScenario(refreshed, 'operation-backup-manual-minimized'), false);
+  assert.equal(hasPlannedScenario(initial, 'quick-capture-laptop-setup'), true);
+  assert.equal(hasPlannedScenario(scenariosForSide(true, ['quick-capture']), 'quick-capture-laptop-setup'), false);
+  assert.equal(hasPlannedScenario(scenariosForSide(false, ['quick-capture']), 'quick-capture-laptop-setup'), true);
 });
 
 test('absent pairing capabilities exclude only associated base captures, never candidate captures', () => {
