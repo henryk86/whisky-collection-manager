@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.31.3 - 2026-12-17
+
+- fix: preserve derived image caches across manual backups
+
 ## 1.31.2 - 2026-12-17
 
 - fix: use consistent cancel icon for background operations
