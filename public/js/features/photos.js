@@ -230,8 +230,9 @@ export function startPhotoUploadStatus(count, key) {
     refreshing: t('photoUpload.refreshing'),
   };
   const title = t('photoUpload.title', {count});
-  const status = key ? startBackgroundOperation(key, title, '', 'preparing') : startOperationStatus(title, '', 'preparing');
-  if (!status) return null;
+  const background = key ? startBackgroundOperation(key, title, '', 'preparing') : null;
+  if (key && !background) return null;
+  const status = background || startOperationStatus(title, '', 'preparing');
 
   /**
    * Displays the current stage and, for batches, the actual file position.
@@ -243,5 +244,5 @@ export function startPhotoUploadStatus(count, key) {
     status.update(count > 1 ? t('photoUpload.batch', {current: index + 1, count, message}) : message, stage);
   }
   report('preparing', 0);
-  return {report, close: status.close, ...("signal" in status ? {signal: status.signal, fail: status.fail} : {})};
+  return {report, close: status.close, ...(background ? {signal: background.signal, fail: background.fail} : {})};
 }

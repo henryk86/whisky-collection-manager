@@ -67,20 +67,33 @@ export function toast(message, error = false, mountContent = replaceContent, fol
  * @param {string} title Accessible and visible operation heading.
  * @param {string} message Initial status message.
  * @param {string} stage Initial visual stage identifier.
- * @return {{update: (message: string, stage: string) => void, close: () => void}} Progress controls.
+ * @param {(() => void)=} minimize Explicit opt-in to a background presentation.
+ * @return {{update: (message: string, stage: string, percent?: number) => void, close: () => void}} Progress controls.
  */
-export function startOperationStatus(title, message, stage) {
-  let group = /** @type {HTMLDialogElement} */ (document.querySelector('dialog.operation-statuses'));
+export function startOperationStatus(title, message, stage, minimize) {
+  let group = minimize ? null : /** @type {HTMLDialogElement} */ (document.querySelector('dialog.operation-statuses:not(.operation-statuses-minimizable)'));
   if (!group) {
     group = document.createElement('dialog');
     group.className = 'operation-statuses';
     group.setAttribute('aria-label', title);
     replaceContent(group, renderTemplate('operationFrame', {title}));
+    if (minimize) {
+      group.classList.add('operation-statuses-minimizable');
+      // Announce the heading on entry; don't make the optional action look preselected.
+      const heading = group.querySelector('h2');
+      heading.tabIndex = -1;
+      heading.setAttribute('autofocus', '');
+      const footer = document.createElement('div');
+      footer.className = 'operation-minimize-footer';
+      replaceContent(footer, renderTemplate('operationMinimize', {label: t('ui.minimizeOperation')}));
+      footer.querySelector('button').addEventListener('click', minimize);
+      group.append(footer);
+    }
     // Do not dismiss an in-flight write, or let Escape close an underlying editor.
     group.addEventListener('cancel', event => event.preventDefault());
     group.addEventListener('keydown', event => {
       event.stopPropagation();
-      if (event.key === 'Escape' || event.key === 'Tab') event.preventDefault();
+      if (event.key === 'Escape' || (!minimize && event.key === 'Tab')) event.preventDefault();
     });
     group.addEventListener('wheel', event => event.preventDefault(), {passive: false});
     group.addEventListener('touchmove', event => event.preventDefault(), {passive: false});
@@ -89,18 +102,22 @@ export function startOperationStatus(title, message, stage) {
   const list = group.querySelector('.operation-status-list');
   const item = document.createElement('div');
   item.className = 'operation-status';
-  replaceContent(item, renderTemplate('operationItem'));
+  replaceContent(item, renderTemplate('operationItem', {progressLabel: title}));
   const text = item.querySelector('.operation-status-message');
+  const progress = /** @type {HTMLProgressElement} */ (item.querySelector('progress'));
   list.append(item);
 
   /**
    * Announces the actual processing stage without replacing the live region.
    * @param {string} message Localized stage description.
    * @param {string} stage Visual stage identifier independent of language.
+   * @param {number=} percent Measured progress percentage, if available.
    */
-  function update(message, stage) {
+  function update(message, stage, percent) {
     item.dataset.stage = stage;
     text.textContent = message;
+    progress.hidden = !Number.isFinite(percent);
+    if (!progress.hidden) progress.value = Math.max(0, Math.min(100, percent));
   }
 
   /** Removes this operation and closes the overlay when no work remains. */
@@ -190,39 +207,50 @@ function cleanupTaskStack() {
   stack.remove();
 }
 
-/** Updates the compact task switch without changing normal notifications. */
-function syncTaskSummary() {
+/**
+ * Returns the single group for all minimized tasks, independently of ordinary toasts.
+ * @return {Element} Group's task list.
+ */
+function operationToastList() {
   const stack = notificationStack();
-  let toggle = stack.querySelector('.operation-toast-toggle');
-  if (!backgroundOperations.size) {
-    toggle?.remove();
-    stack.removeAttribute('data-collapsed');
-    return;
-  }
-  if (!(toggle instanceof HTMLButtonElement)) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'toast-action operation-toast-toggle';
-    button.addEventListener('click', () => {
-      button.setAttribute('aria-expanded', String(!stack.toggleAttribute('data-collapsed')));
+  let group = stack.querySelector('.operation-toast-group');
+  if (!group) {
+    group = document.createElement('div');
+    group.className = 'operation-toast-group';
+    replaceContent(group, renderTemplate('operationToastGroup'));
+    const toggle = group.querySelector('.operation-toast-toggle');
+    toggle.addEventListener('click', () => {
+      toggle.setAttribute('aria-expanded', String(!group.toggleAttribute('data-collapsed')));
     });
-    toggle = button;
+    stack.prepend(group);
   }
-  toggle.textContent = t('ui.backgroundTasks', {count: backgroundOperations.size});
-  toggle.setAttribute('aria-expanded', String(!stack.hasAttribute('data-collapsed')));
-  stack.prepend(toggle);
+  return group.querySelector('.operation-toast-list');
+}
+
+/** Updates only the visible minimized-task count, retaining dismissible failures. */
+function syncTaskSummary() {
+  const group = document.querySelector('.operation-toast-group');
+  if (!group) return;
+  const count = group.querySelectorAll('.operation-toast:not(.error)').length;
+  const toggle = /** @type {HTMLButtonElement} */ (group.querySelector('.operation-toast-toggle'));
+  toggle.hidden = !count;
+  toggle.querySelector('span').textContent = count === 1 ? t('ui.backgroundTask') : t('ui.backgroundTasks', {count});
+  if (!count) group.removeAttribute('data-collapsed');
+  toggle.setAttribute('aria-expanded', String(!group.hasAttribute('data-collapsed')));
+  cleanupTaskStack();
 }
 
 /**
- * Starts a persistent, non-modal task. The operation key prevents duplicate
- * launches even when navigation has replaced the originating controls.
+ * Starts a task in the shared progress modal with explicit minimization into
+ * the persistent group. The task identity and guards survive either presentation.
  * @param {string} key Stable operation identity.
  * @param {string} title Localized heading.
  * @param {string} message Localized initial progress.
  * @param {string} stage Existing visual stage identifier.
+ * @param {boolean=} initiallyMinimized Reconnect to already running work without opening a modal.
  * @return {{update: (message: string, stage: string, percent?: number) => void, close: () => void, fail: (message: string) => void, signal: AbortSignal}|null} Task controls, or null if already active.
  */
-export function startBackgroundOperation(key, title, message, stage) {
+export function startBackgroundOperation(key, title, message, stage, initiallyMinimized = false) {
   if (backgroundOperations.has(key)) return null;
   const controller = new AbortController();
   const item = document.createElement('div');
@@ -232,6 +260,22 @@ export function startBackgroundOperation(key, title, message, stage) {
   const text = item.querySelector('.operation-status-message');
   const progress = /** @type {HTMLProgressElement} */ (item.querySelector('progress'));
   let active = true;
+  /** @type {ReturnType<typeof startOperationStatus>|null} */
+  let modal = null;
+
+  /** Moves the existing task presentation into the group without releasing its guard. */
+  function showAsToast() {
+    if (!active) return;
+    const keyboardMinimize = Boolean(modal && document.activeElement?.matches('.operation-minimize:focus-visible'));
+    modal?.close();
+    modal = null;
+    const list = operationToastList();
+    list.prepend(item);
+    const group = list.closest('.operation-toast-group');
+    group.removeAttribute('data-collapsed');
+    syncTaskSummary();
+    if (keyboardMinimize) /** @type {HTMLButtonElement} */ (group.querySelector('.operation-toast-toggle')).focus();
+  }
 
   /**
    * Displays the current stage and an optional measured progress percentage.
@@ -245,6 +289,7 @@ export function startBackgroundOperation(key, title, message, stage) {
     text.textContent = message;
     progress.hidden = !Number.isFinite(percent);
     if (!progress.hidden) progress.value = Math.max(0, Math.min(100, percent));
+    modal?.update(message, stage, percent);
   }
 
   /** Releases the task's single-flight guard and its currently mounted controls. */
@@ -254,7 +299,8 @@ export function startBackgroundOperation(key, title, message, stage) {
     controller.abort();
     backgroundOperations.delete(key);
     syncOperationControls(key, false);
-    syncTaskSummary();
+    modal?.close();
+    modal = null;
   }
 
   /** Removes the progress notification after completion or cancellation. */
@@ -262,7 +308,7 @@ export function startBackgroundOperation(key, title, message, stage) {
     if (!active) return;
     release();
     item.remove();
-    cleanupTaskStack();
+    syncTaskSummary();
   }
 
   /**
@@ -279,13 +325,15 @@ export function startBackgroundOperation(key, title, message, stage) {
     text.textContent = message;
     const closeButton = /** @type {HTMLButtonElement} */ (item.querySelector('.toast-close'));
     closeButton.hidden = false;
-    closeButton.addEventListener('click', () => {item.remove(); cleanupTaskStack();}, {once: true});
+    closeButton.addEventListener('click', () => {item.remove(); syncTaskSummary();}, {once: true});
+    if (!item.isConnected) operationToastList().prepend(item);
+    syncTaskSummary();
   }
   backgroundOperations.set(key, close);
   syncOperationControls(key, true);
+  if (initiallyMinimized) showAsToast();
+  else modal = startOperationStatus(title, message, stage, showAsToast);
   update(message, stage);
-  notificationStack().prepend(item);
-  syncTaskSummary();
   return {update, close, fail, signal: controller.signal};
 }
 

@@ -764,29 +764,69 @@ tr.clickable:hover {
   pointer-events: none;
 }
 
-.toast-stack[data-collapsed] > .operation-toast:not(.error) {
+.operation-toast-group {
+  width: 100%;
+  border-left: 3px solid var(--gold);
+  background: var(--navy);
+  color: var(--ds-color-toast-color);
+  box-shadow: 0 12px 32px var(--ds-color-toast-box-shadow);
+  pointer-events: auto;
+}
+
+.operation-toast-group[data-collapsed]:not(:has(.operation-toast.error)) {
+  width: max-content;
+  max-width: 100%;
+}
+
+.operation-toast-group:not(:has(.operation-toast:not(.error))) {
+  border-left-color: var(--ds-color-toast-error-border);
+}
+
+.operation-toast-group[data-collapsed] .operation-toast:not(.error) {
   display: none;
 }
 
 .operation-toast-toggle.toast-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 16px;
+  font-size: 13px;
   text-decoration: none;
-  padding: 8px 12px;
-  pointer-events: auto;
-  background: var(--navy);
-  color: var(--ds-color-toast-color);
-  box-shadow: 0 4px 12px var(--ds-color-toast-box-shadow);
 }
 
-:root[data-theme="dark"] .operation-toast-toggle.toast-action {
-  background: var(--ds-color-toast-background);
+.operation-toast-toggle:hover {
+  background: var(--ds-color-toast-close-hover);
 }
 
-.toast-stack > .operation-toast {
+.operation-toast-toggle[hidden] {
+  display: none;
+}
+
+.operation-toast-toggle svg {
+  flex: none;
+}
+
+.operation-toast-toggle[aria-expanded="false"] svg {
+  transform: rotate(180deg);
+}
+
+.operation-toast-toggle:not([hidden]) + .operation-toast-list > .operation-toast,
+.operation-toast-list > .operation-toast + .operation-toast {
+  border-top: 1px solid var(--ds-color-toast-close-hover);
+}
+
+.operation-toast-list > .operation-toast {
   width: 100%;
   display: flex;
   text-align: left;
   align-items: flex-start;
   gap: 12px;
+  padding: 16px;
+  border-left: none;
+  box-shadow: none;
 }
 
 .operation-toast:not(.error)::before {

@@ -165,9 +165,10 @@ test('browser: camera and file uploads show persistent feedback and respect the 
       try {
         const selector = `[data-bottle-photos="${created.bottle.id}"]${index === 0 ? '[capture]' : ':not([capture])'}`;
         await page.locator(selector).setInputFiles(file);
-        const status = page.locator('.operation-status [role="status"]');
-        await status.filter({hasText: 'Foto wird hochgeladen'}).waitFor();
-        assert.equal(await status.isVisible(), true);
+        const modal = page.locator('dialog.operation-statuses:modal');
+        await modal.locator('[role="status"]').filter({hasText: 'Foto wird hochgeladen'}).waitFor();
+        assert.equal(await modal.isVisible(), true);
+        await modal.locator('.operation-minimize').click();
         const overlay = page.locator('.operation-toast');
         assert.equal(await overlay.count(), 1);
         assert.equal(await overlay.locator('strong').textContent(), 'Foto wird verarbeitet');
@@ -211,6 +212,7 @@ test('browser: photo progress protects the editor, changes icons by stage and re
       window.__photoProgress = startPhotoUploadStatus(2);
     });
     const overlay = page.locator('dialog.operation-statuses:modal');
+    assert.equal(await overlay.locator('.operation-minimize').count(), 0);
     try {
       assert.equal(await overlay.isVisible(), true);
       assert.equal(await overlay.locator('h2').textContent(), 'Fotos werden verarbeitet');

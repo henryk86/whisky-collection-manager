@@ -109,7 +109,7 @@ test('each main navigation destination has a candidate full-page capture', () =>
 const extendedCoverage = {
   pairing: ['quick-capture-laptop-setup', 'quick-capture-phone-setup', 'quick-capture-phone-code', 'quick-capture-pairing-qr', 'quick-capture-pairing-code', 'quick-capture-paired', 'quick-capture-offline', 'quick-capture-phone-waiting', 'quick-capture-phone-active', 'quick-capture-phone-settings', 'quick-capture-phone-upload-failed', 'modal-capture-retry', 'modal-capture-discard', 'modal-capture-finish-empty', 'modal-capture-disconnect', 'modal-capture-end', 'modal-capture-scanner', 'modal-capture-scanner-camera', 'capture-header-online', 'capture-header-offline', 'capture-header-waiting', 'capture-header-long-name', 'capture-header-receiver'],
   flights: ['modal-flight-proposal', 'modal-flight-no-candidates', 'modal-flight-filtered', 'modal-flight-similar', 'tasting-flight-in-progress', 'tasting-flight-completed', 'tasting-flight-unavailable'],
-  photos: ['bottling-multiple-photos-bottles', 'modal-photo-multiple', 'modal-photo-zoom-pan', 'modal-photo-mask', 'modal-photo-original', 'operation-photo-upload'],
+  photos: ['bottling-multiple-photos-bottles', 'modal-photo-multiple', 'modal-photo-zoom-pan', 'modal-photo-mask', 'modal-photo-original', 'operation-photo-upload', 'operation-photo-upload-minimized'],
   backup: ['settings-backup-history', 'settings-backup-password', 'modal-backup-cloud', 'modal-backup-unlock-archive', 'modal-backup-preview', 'operation-backup-restore-upload', 'operation-backup-restore-apply', 'modal-backup-cleanup-pending'],
   warehouse: ['warehouse-mixed-2d', 'warehouse-mixed-3d', 'warehouse-mixed-shelves', 'warehouse-3d-fullscreen', 'modal-warehouse-door-ranges', 'modal-warehouse-room-occupied', 'modal-warehouse-bulk-delete', 'warehouse-empty'],
   common: ['modal-scan-camera', 'modal-import-while-editor', 'modal-unsaved-changes', 'modal-edit-conflict', 'collection-filter-no-results', 'collection-pagination', 'toast-error', 'toast-follow-up'],
@@ -128,6 +128,7 @@ test('distinct extended UI contracts are present on the candidate and explicitly
   }
   assert.deepEqual(new Set(catalog.keys()), new Set(Object.values(extendedCoverage).flat()));
   for (const name of ['capture-header-online', 'capture-header-long-name']) assert.equal(captureMatrix(catalog.get(name)).length, 10);
+  assert.equal(catalog.get('operation-photo-upload-minimized').side, 'head');
   assert.equal(catalog.get('modal-scan-camera').camera, true);
   assert.equal(catalog.get('modal-capture-scanner-camera').camera, true);
 });

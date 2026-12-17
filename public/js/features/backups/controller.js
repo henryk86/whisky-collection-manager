@@ -355,12 +355,13 @@ export function createBackupController({state, render, showModal, closeModal, re
    * Creates the shared background notification for a profile operation.
    * @param {string} id Profile identifier.
    * @param {string} type Backup operation.
+   * @param {boolean=} initiallyMinimized Whether this job was already running on unlock.
    * @return {ReturnType<typeof startBackgroundOperation>} Progress controls or an existing-task rejection.
    */
-  function backgroundJobStatus(id, type) {
+  function backgroundJobStatus(id, type, initiallyMinimized = false) {
     const labels = {run: 'backups.jobs.run', check: 'backups.jobs.check', test: 'backups.jobs.test', snapshots: 'backups.jobs.snapshots'};
     const profile = state.backupDashboard?.profiles?.find(item => item.id === id);
-    return startBackgroundOperation(`backup-job:${type}:${id}`, [t(labels[type]), profile?.name].filter(Boolean).join(' · '), t('backups.jobs.started'), 'preparing');
+    return startBackgroundOperation(`backup-job:${type}:${id}`, [t(labels[type]), profile?.name].filter(Boolean).join(' · '), t('backups.jobs.started'), 'preparing', initiallyMinimized);
   }
 
   /**
@@ -392,7 +393,7 @@ export function createBackupController({state, render, showModal, closeModal, re
    */
   function trackExistingJob(job) {
     if (backgroundJobs.has(job.id)) return;
-    const operation = backgroundJobStatus(job.profileId, job.type);
+    const operation = backgroundJobStatus(job.profileId, job.type, true);
     if (!operation) return;
     backgroundJobs.set(job.id, operation);
     ensureBackgroundPolling();

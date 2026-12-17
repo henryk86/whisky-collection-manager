@@ -70,6 +70,10 @@ test('browser: backup uses the common background progress toast and releases it 
     const status = overlay.locator('.operation-status-message[role="status"]');
     try {
       await button.click();
+      const modal = page.locator('dialog.operation-statuses:modal');
+      await modal.waitFor();
+      assert.equal(await modal.getAttribute('aria-label'), 'Manuelles Backup');
+      await modal.locator('.operation-minimize').click();
       await overlay.waitFor();
       assert.equal(await overlay.locator('strong').textContent(), 'Manuelles Backup');
       assert.equal(await overlay.getAttribute('aria-label'), 'Manuelles Backup');

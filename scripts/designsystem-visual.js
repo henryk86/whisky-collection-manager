@@ -1218,7 +1218,7 @@ async function panPhoto() {
  * @return {Promise<void>} Completed interaction check.
  */
 async function checkExtendedOverlay(scenario) {
-  if (scenario.name === 'operation-photo-upload' && (!comparisonBase || await evaluate(`Boolean(document.querySelector('.operation-toast'))`))) {
+  if (scenario.name.startsWith('operation-photo-upload') && await evaluate(`Boolean(document.querySelector('.operation-toast'))`)) {
     await key('Escape', 'Escape', 27);
     if (!await evaluate(`Boolean(document.querySelector('.operation-toast')) && !document.querySelector('dialog.operation-statuses:modal')`)) throw new Error('Background progress blocked navigation or disappeared');
     interactionChecks.push(`${scenario.name}: persistent non-modal progress`);
@@ -1226,6 +1226,12 @@ async function checkExtendedOverlay(scenario) {
     await key('Escape', 'Escape', 27);
     if (!await evaluate(`Boolean(document.querySelector('dialog.operation-statuses:modal'))`)) throw new Error('In-flight operation was dismissible');
     interactionChecks.push(`${scenario.name}: native progress modal remains open on Escape`);
+    if (scenario.name === 'operation-photo-upload' && !comparisonBase) {
+      const fits = await evaluate(`(()=>{const b=document.querySelector('.operation-minimize');const r=b.getBoundingClientRect();const d=b.closest('dialog').getBoundingClientRect();return r.height>=44&&r.right<=d.right&&r.left>d.left+d.width/2;})()`);
+      if (!fits) throw new Error('Minimization action does not fit the dialog footer');
+      await evaluate(`document.querySelector('.operation-minimize').click()`);
+      if (!await evaluate(`Boolean(document.querySelector('.operation-toast-group .operation-toast')) && !document.querySelector('dialog.operation-statuses:modal')`)) throw new Error('Minimization did not move progress into the task group');
+    }
   } else if (scenario.name === 'warehouse-3d-fullscreen') {
     await key('Escape', 'Escape', 27);
     await until(`!document.documentElement.classList.contains('warehouse-fullscreen-active')`, 'closed fullscreen');
