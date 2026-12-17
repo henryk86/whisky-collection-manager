@@ -1,0 +1,35 @@
+{
+  "name": "Whisky Collection Manager – Development",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "remoteUser": "node",
+  "containerUser": "node",
+  "runArgs": [
+    "--init",
+    "--shm-size=1g"
+  ],
+  "mounts": [
+    "type=volume,source=wcm-dev-node-modules-${devcontainerId},target=${containerWorkspaceFolder}/node_modules,volume-nocopy"
+  ],
+  "postCreateCommand": "sudo chown -R \"$(id -u):$(id -g)\" node_modules && npm ci --include=dev",
+  "forwardPorts": [3100, 3543],
+  "portsAttributes": {
+    "3100": {
+      "label": "WCM HTTP (if enabled)",
+      "protocol": "http"
+    },
+    "3543": {
+      "label": "WCM HTTPS",
+      "protocol": "https"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "bash"
+      }
+    }
+  }
+}

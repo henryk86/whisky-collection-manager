@@ -15,6 +15,57 @@ npm run test:visual
 
 `npm run hooks:install` installiert optional die lokale Commit-Nachrichtenprüfung. npm-Abhängigkeiten und Modelldateien können beim erstmaligen Setup Internetzugang benötigen. Die Anwendung nutzt native Browser-ES-Module ohne Frontend-Build.
 
+### Dev Container für VS Code
+
+Als Alternative zur nativen Entwicklungsumgebung kann das Repository in einem
+Linux-Dev-Container geöffnet werden. Voraussetzung auf dem Host sind Docker
+(z. B. Docker Desktop mit Linux-Containern unter Windows), VS Code und die
+Erweiterung **Dev Containers** (`ms-vscode-remote.remote-containers`).
+
+1. Das Repository in VS Code öffnen.
+2. In der Befehlspalette (`F1`) **Dev Containers: Reopen in Container** wählen.
+3. Den ersten Image-Build und die automatische Installation mittels `npm ci`
+   abwarten. Der erste Build benötigt Internetzugang und mehrere GB Speicher.
+4. Ein Terminal in VS Code öffnen. Dort können die normalen Projektbefehle
+   ohne separate Installation auf dem Host ausgeführt werden:
+
+   ```bash
+   npm run check
+   npm test
+   npm run test:browser
+   npm run test:browser:webkit
+   WHISKY_BROWSER_ENGINE=webkit node --test tests/browser/performance-startup.test.js
+   WHISKY_BROWSER_ENGINE=firefox node --test tests/browser/photo-viewer-zoom.test.js
+   npm run test:visual
+   npm run test:a11y
+   python3 -B -m unittest discover -s tests/unit -p '*_test.py'
+   ```
+
+Der Container verwendet Node.js 26, Linux-Systemwerkzeuge für die
+Integrationstests, Chromium, Firefox und WebKit aus der zum npm-Lock passenden
+Playwright-Installation sowie den Accessibility-Auditor axe-core in der
+CI-Version. Der visuelle Test erhält automatisch den passenden
+Chromium-Pfad. Windows-spezifische Persistenztests, GitHub-Release-Gates und
+Produktions-Docker-Tests benötigen weiterhin ihre jeweiligen Umgebungen.
+Bei Änderungen der npm-Abhängigkeiten `npm ci` im Container ausführen; bei
+Änderungen der Playwright-Version oder des Dev-Container-Images zusätzlich
+**Dev Containers: Rebuild Container** wählen.
+
+Der Quellcode bleibt im geöffneten Arbeitsverzeichnis des Hosts. Für
+`node_modules` verwendet der Container ein separates Docker-Volume; dadurch
+bleiben native Windows-Installationen unverändert. Der Container benutzt
+keinen gemounteten Docker-Socket und startet weder Produktionsdienste noch die
+App automatisch. Die bisherige lokale `.env` und die Daten im Arbeitsverzeichnis
+werden nicht automatisch geändert oder isoliert: für unabhängige Testdaten
+eine separate Arbeitskopie oder einen eigenen `WHISKY_DATA_DIR` verwenden,
+unter Linux mit entsprechenden Pfaden.
+
+Für den Entwicklungsserver einmal `npm start` ausführen und beenden, danach
+`npm run dev` verwenden. VS Code leitet die Standardports 3100 (HTTP, falls
+aktiviert) und 3543 (HTTPS) lokal weiter; vorhandene TLS- und Host-Prüfungen
+bleiben unverändert. Native Startbefehle und die Produktions-Docker-Installation
+sind weiterhin möglich.
+
 ### Lokale Umgebungskonfiguration
 
 Starthelfer und Server verwenden den nativen Node.js-Parser für `.env`. Bereits gesetzte Prozessvariablen (auch leere Werte) haben Vorrang. Innerhalb der Datei gilt die letzte Zuweisung eines Namens; Werte mit einem literalen `#` in Anführungszeichen setzen. Bei einem Update von Versionen vor 1.30.1 insbesondere unquotierte `#` in Werten und doppelte Zuweisungen prüfen: Der frühere Parser behielt `#` im Wert und verwendete die erste Zuweisung. Docker Compose und die Installationsskripte verwenden eigene Parser; für gemeinsam genutzte Dateien gilt die [portable Syntax](DOCKER_BACKUP.md#portable-env-syntax).
