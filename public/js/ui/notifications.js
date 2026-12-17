@@ -241,16 +241,17 @@ function syncTaskSummary() {
 }
 
 /**
- * Starts a task in the shared progress modal with explicit minimization into
- * the persistent group. The task identity and guards survive either presentation.
+ * Starts a guarded task in the shared progress modal. Eligible tasks can be
+ * minimized into the persistent group without releasing their identity or guards.
  * @param {string} key Stable operation identity.
  * @param {string} title Localized heading.
  * @param {string} message Localized initial progress.
  * @param {string} stage Existing visual stage identifier.
  * @param {boolean=} initiallyMinimized Reconnect to already running work without opening a modal.
+ * @param {{minimizable?: boolean}=} options Whether the task allows background presentation.
  * @return {{update: (message: string, stage: string, percent?: number) => void, close: () => void, fail: (message: string) => void, signal: AbortSignal}|null} Task controls, or null if already active.
  */
-export function startBackgroundOperation(key, title, message, stage, initiallyMinimized = false) {
+export function startBackgroundOperation(key, title, message, stage, initiallyMinimized = false, options = {}) {
   if (backgroundOperations.has(key)) return null;
   const controller = new AbortController();
   const item = document.createElement('div');
@@ -331,8 +332,9 @@ export function startBackgroundOperation(key, title, message, stage, initiallyMi
   }
   backgroundOperations.set(key, close);
   syncOperationControls(key, true);
-  if (initiallyMinimized) showAsToast();
-  else modal = startOperationStatus(title, message, stage, showAsToast);
+  const minimizable = options.minimizable !== false;
+  if (initiallyMinimized && minimizable) showAsToast();
+  else modal = startOperationStatus(title, message, stage, minimizable ? showAsToast : undefined);
   update(message, stage);
   return {update, close, fail, signal: controller.signal};
 }

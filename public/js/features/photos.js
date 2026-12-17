@@ -217,8 +217,8 @@ export async function uploadPhotos(bottleId, files, preferences = {}, report = (
  * Creates a photo upload indicator shared by camera, file selection and editor forms.
  * The caller closes it after the action and its subsequent view refresh finish.
  * @param {number} count Number of selected images.
- * @param {string=} key Background task identity for an already persisted bottle; omit for an editor save.
- * @return {{report: (stage: string, index: number) => void, close: () => void, signal?: AbortSignal, fail?: (message: string) => void}|null} Status controls, or null for a duplicate background task.
+ * @param {string=} key Guarded upload identity for an already persisted bottle; omit for an editor save.
+ * @return {{report: (stage: string, index: number) => void, close: () => void, signal?: AbortSignal, fail?: (message: string) => void}|null} Status controls, or null for a duplicate guarded upload.
  */
 export function startPhotoUploadStatus(count, key) {
   const messages = {
@@ -230,7 +230,7 @@ export function startPhotoUploadStatus(count, key) {
     refreshing: t('photoUpload.refreshing'),
   };
   const title = t('photoUpload.title', {count});
-  const background = key ? startBackgroundOperation(key, title, '', 'preparing') : null;
+  const background = key ? startBackgroundOperation(key, title, '', 'preparing', false, {minimizable: false}) : null;
   if (key && !background) return null;
   const status = background || startOperationStatus(title, '', 'preparing');
 

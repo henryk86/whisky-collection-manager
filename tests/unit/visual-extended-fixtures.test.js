@@ -29,6 +29,10 @@ test('fixture responses are limited to explicitly declared routes and isolated p
   const upload = visualResponses({responseCase: 'photo-hold'}, fixture);
   assert.deepEqual(upload.respond('/api/bottles/one/photos', 'POST'), {hold: true});
   assert.equal(upload.respond('/api/bottles/one/photos', 'GET'), null);
+  const manual = visualResponses({responseCase: 'backup-manual-hold'}, fixture);
+  assert.equal(manual.respond('/api/backups', 'GET').body.passwordConfigured, true);
+  assert.deepEqual(manual.respond('/api/export/zip/jobs', 'POST'), {hold: true});
+  assert.equal(manual.respond('/api/export/zip/jobs', 'GET'), null);
   const prepare = visualResponses({responseCase: 'backup-prepare'}, fixture);
   assert.equal(prepare.respond('/api/backups/profile/prepare', 'POST').status, 202);
   assert.equal(prepare.respond('/api/backups', 'GET').body.jobs[0].id, 'visual-prepare');

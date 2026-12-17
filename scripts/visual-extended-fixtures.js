@@ -159,13 +159,14 @@ export function visualResponses(scenario, fixture) {
       if (mode === 'photo-failure') return {status: 503, body: {errorCode: 'api.errors.tooManyPendingImagesPleaseTryAgainLater'}};
     }
     if (mode === 'warehouse-empty' && method === 'GET' && url === '/api/warehouse') return {status: 200, body: {rooms: [], assignments: {}, bottles: []}};
-    if (['backup-history', 'backup-prepare'].includes(mode)) {
+    if (['backup-history', 'backup-prepare', 'backup-manual-hold'].includes(mode)) {
       const id = fixture.backupProfileId;
       if (url === '/api/backups' && method === 'GET') {
         const body = {...fixture.dashboard, passwordConfigured: true, worker: {online: mode === 'backup-prepare'}, snapshots: {[id]: [{id: fixture.archiveName, filename: fixture.archiveName, time, size: 1600000000}]}, jobs: [{id: 'visual-failed', profileId: id, type: 'run', state: 'failed', startedAt: time, errorCode: 'backup.errors.mountMarkerMissing'}, {id: 'visual-success', profileId: id, type: 'run', state: 'success', startedAt: time}]};
         if (prepared) body.jobs.unshift({id: 'visual-prepare', profileId: id, type: 'prepare', state: 'success', startedAt: time, importId: result.id, filename: fixture.archiveName});
         return {status: 200, body};
       }
+      if (mode === 'backup-manual-hold' && url === '/api/export/zip/jobs' && method === 'POST') return {hold: true};
       if (url === `/api/backups/${id}/prepare` && method === 'POST') {prepared = true; return {status: 202, body: {id: 'visual-prepare'}};}
       if (url === `/api/backups/${id}/snapshots` && method === 'POST') return {status: 202, body: {id: 'visual-success'}};
     }

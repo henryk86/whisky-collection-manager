@@ -168,21 +168,18 @@ test('browser: camera and file uploads show persistent feedback and respect the 
         const modal = page.locator('dialog.operation-statuses:modal');
         await modal.locator('[role="status"]').filter({hasText: 'Foto wird hochgeladen'}).waitFor();
         assert.equal(await modal.isVisible(), true);
-        await modal.locator('.operation-minimize').click();
-        const overlay = page.locator('.operation-toast');
-        assert.equal(await overlay.count(), 1);
-        assert.equal(await overlay.locator('strong').textContent(), 'Foto wird verarbeitet');
-        assert.equal(await overlay.getAttribute('aria-label'), 'Foto wird verarbeitet');
-        assert.equal(await page.locator('dialog.operation-statuses:modal').count(), 0);
+        assert.equal(await modal.locator('h2').textContent(), 'Foto wird verarbeitet');
+        assert.equal(await modal.getAttribute('aria-label'), 'Foto wird verarbeitet');
+        assert.equal(await modal.locator('.operation-minimize').count(), 0);
+        assert.equal(await page.locator('.operation-toast-group').count(), 0);
         const uploadInputs = page.locator(`[data-bottle-photos="${created.bottle.id}"]`);
         assert.ok(await uploadInputs.evaluateAll(inputs => inputs.every(input => input.disabled)));
-        await page.locator('header [data-act="toggle-menu"]').click();
-        assert.equal(await page.locator('#site-drawer').isVisible(), true);
         await page.keyboard.press('Escape');
-        assert.equal(await overlay.isVisible(), true);
+        assert.equal(await modal.isVisible(), true);
       } finally {release();}
       await page.locator('.photo-tile').nth(index).waitFor();
       await page.locator('.operation-status').waitFor({state: 'detached'});
+      assert.ok(await page.locator(`[data-bottle-photos="${created.bottle.id}"]`).evaluateAll(inputs => inputs.every(input => !input.disabled)));
       await page.unroute(endpoint);
       const photos = (await requestJson(base, '/api/collection')).data.bottlings[0].bottles[0].photos;
       const saved = photos[index];
