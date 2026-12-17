@@ -883,6 +883,14 @@ export function bindEvents(
       editors.updateDraftMediaSelection(target);
       return;
     }
+    if (target.matches?.('input[data-cask-files], input[data-cask-editor-files]')) {
+      void casks.handleUploadChange(event);
+      return;
+    }
+    if (target.matches?.('#cask-form [name=kind], #cask-form [name=expected]')) {
+      casks.handleFieldChange(event);
+      return;
+    }
     if (target.matches?.('input[data-bottle-files], input[data-bottle-photos]')) {
       if (state.page === 'quick-capture') quickCapture.handleUploadChange(event);
       else void detail.handleUploadChange(event);

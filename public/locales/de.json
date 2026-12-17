@@ -2725,6 +2725,7 @@
   "cask.eyebrow": "DEINE FÄSSER IM BLICK",
   "cask.intro": "Fässer, Fassanteile und Abfüllungen – behalte deine Beteiligungen im Überblick.",
   "cask.collection": "Sammlung",
+  "cask.collectionHint": "Noch nicht abgefüllt? Fässer und Beteiligungen verwalten.",
   "cask.addContract": "Beteiligung hinzufügen",
   "cask.contract": "Beteiligung",
   "cask.details": "Details",

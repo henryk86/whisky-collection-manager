@@ -63,11 +63,16 @@ export function createFilePreview({modal, state}) {
     const fileId = button.dataset.fileId;
     const name = button.dataset.fileName;
     const local = draftAttachment(button);
-    const url = local ? local.entry.path : `/api/bottles/${encodeURIComponent(bottleId)}/files/${encodeURIComponent(fileId)}`;
+    const caskDraft = button.dataset.documentOwner === 'cask-draft' && Boolean(button.closest('#cask-form'));
+    const owner = button.dataset.documentOwner === 'cask' ? 'cask' : 'bottle';
+    const base = owner === 'cask' ? '/api/cask-participations' : '/api/bottles';
+    const draftUrl = caskDraft && button.dataset.documentPreviewUrl?.startsWith('blob:') ? button.dataset.documentPreviewUrl : null;
+    if (caskDraft && !draftUrl) return;
+    const url = draftUrl || (local ? local.entry.path : `${base}/${encodeURIComponent(bottleId)}/files/${encodeURIComponent(fileId)}`);
     const preview = documentPreviewKind(name);
     // The existing CSP intentionally forbids blob PDF frames. Do not upload a
     // temporary server file merely to preview it before saving.
-    const deferredPdf = Boolean(local && preview.kind === 'pdf');
+    const deferredPdf = Boolean((local || caskDraft) && preview.kind === 'pdf');
     modal.showModal(
       name,
       renderTemplate('documentPreviewStage', {

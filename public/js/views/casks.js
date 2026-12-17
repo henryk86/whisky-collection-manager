@@ -1,22 +1,35 @@
 import {newCreationId} from '../domain/creation-id.js';
-import {fileAccept, validateFile} from '../features/files.js';
+import {validateFile} from '../features/files.js';
 import {request} from '../api.js';
 import {t, formatNumber, currentLanguage} from '../i18n/index.js';
 import {loadTemplates} from '../ui/templates.js';
 import {composeMarkup} from '../ui/render-plan.js';
+import {replaceContent} from '../ui/dom-renderer.js';
 import {pageHeader, sectionHeader, backNavigation} from '../ui/headers.js';
 import {actionButton, actionLink} from '../ui/buttons.js';
-import {plusIcon, editIcon, deleteIcon, downloadIcon, successIcon, chevronRightIcon} from '../ui/action-icons.js';
+import {plusIcon, editIcon, deleteIcon, successIcon, chevronRightIcon} from '../ui/action-icons.js';
 import {panel, detailField, detailGrid, emptyState} from '../ui/content.js';
+import {renderDocumentAttachments} from '../ui/bottle-attachments.js';
+import {renderBottleDocumentAction} from '../ui/bottle-photos.js';
+import {toast} from '../ui/notifications.js';
 import {areaInput, textInput, selectInput} from '../ui/fields.js';
 import {modalFooter} from '../ui/modal-layout.js';
-import {formatDate, formatMoney, formatFileSize} from '../ui/format.js';
+import {formatDate} from '../ui/format.js';
 import {readBlobAsDataUrl} from '../features/media-io.js';
 
 const renderTemplate = await loadTemplates('casks/casks.html');
 const endpoint = '/api/cask-participations';
 const kinds = ['bottles', 'fraction', 'full'];
 const phases = ['maturing', 'bottled', 'completed', 'cancelled'];
+
+/** Displays money using the same numeric locale and currency-code placement as WCM.
+ * @param {number} value Monetary amount.
+ * @param {string} currency ISO currency code.
+ * @return {string} Localized amount and currency.
+ */
+function formatMoney(value, currency) {
+  return `${formatNumber(value, {minimumFractionDigits: 2, maximumFractionDigits: 2})} ${currency || 'EUR'}`;
+}
 
 /** Returns the localized field and editor labels for the current language.
  * @param {string} key Internal label identifier.
@@ -57,7 +70,7 @@ function date(value) {
  * @param {!Object} position Cask position.
  * @return {number} Delivered units.
  */
-function count(position) {return position.deliveries.reduce((sum, item) => sum + item.bottleIds.length, 0);}
+function count(position) {return (position.deliveries || []).reduce((sum, item) => sum + item.bottleIds.length, 0);}
 
 /** Formats the entitlement and the recorded delivery quantity.
  * @param {!Object} position Cask position.
@@ -105,11 +118,14 @@ function share(position) {
  * @param {!Object} options Application view dependencies.
  * @return {!Object} View interface.
  */
-export function createCaskView({state, shell, navigate, showModal, closeModal, confirmAction, action}) {
+export function createCaskView({state, shell, navigate, showModal, closeModal, confirmAction, registerCleanup, action}) {
   /** Returns the active cask projection or a safe empty state.
    * @return {!Object} Current independent projection.
    */
   function data() {return state.caskResource || {contracts: [], distilleries: [], bottlings: []};}
+
+  // Pending documents belong to their modal form, never a global collection record.
+  const pendingDocuments = new WeakMap();
 
   /** Renders a delegated action scoped to the current contract and position.
    * @param {string} mode Action identifier.
@@ -160,19 +176,44 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
       status: status(position), received: quantity(position) + ' ' + t('cask.bottlesReceived'),
       facts: facts([['distillery', distillery?.name], ['caskNumber', position.caskNumber], ['caskType', position.caskType], ['distilledOn', date(position.distilledOn)], ['expectedOn', date(position.expectedOn)], ['bottledOn', date(position.bottledOn)], ['price', position.price == null ? '' : formatMoney(position.price, contract.currency)], ['volume', position.volume == null ? '' : formatNumber(position.volume) + ' l'], ['fill', position.fill == null ? '' : formatNumber(position.fill) + ' l'], ['fillAbv', position.fillAbv == null ? '' : formatNumber(position.fillAbv) + ' %'], ['storage', position.storage], ['notes', position.notes]].filter(([key, value]) => ['caskType', 'distilledOn', 'expectedOn', 'price'].includes(key) || Boolean(value && value !== '–'))),
       deliveries: composeMarkup(deliveries),
-      actions: composeMarkup(button('remove-position', t('cask.delete'), contract, position.id, {icon: deleteIcon, variant: 'text'}), button('receive', t('cask.receive'), contract, position.id, {icon: plusIcon, variant: 'secondary', disabled: ['completed', 'cancelled'].includes(phase(position))})),
+      actions: composeMarkup(button('remove-position', t('cask.delete'), contract, position.id, {icon: deleteIcon, variant: 'text'}), button('receive', t('cask.receive'), contract, position.id, {icon: plusIcon, variant: 'secondary', disabled: ['completed', 'cancelled'].includes(phase(position)) || (position.expected != null && count(position) >= position.expected)})),
     })});
   }
 
-  /** Renders the contract detail in the established responsive panel layout.
+  /** Renders contract metadata, casks and attachments in the same stacked
+   * section/panel structure used by WCM's other detail views.
    * @param {!Object} contract Current contract.
    * @return {!import('../ui/render-plan.js').RenderPlan} Detail content.
    */
   function detail(contract) {
+    const received = contract.positions.reduce((sum, item) => sum + count(item), 0);
     return renderTemplate('detail', {
-      contract: panel({content: composeMarkup(sectionHeader({title: t('cask.contract'), actions: button('edit-contract', t('cask.edit'), contract, '', {icon: editIcon, responsive: true})}), facts([['provider', contract.provider], ['reference', contract.reference], ['acquiredOn', date(contract.acquiredOn)], ['price', contract.price == null ? '' : formatMoney(contract.price, contract.currency)], ['expected', expectedCount(contract.positions) === null ? '–' : formatNumber(expectedCount(contract.positions))], ['received', formatNumber(contract.positions.reduce((sum, item) => sum + count(item), 0))], ['notes', contract.notes]]), button('remove-contract', t('cask.deleteContract'), contract, '', {variant: 'text', icon: deleteIcon}))}),
-      positions: renderTemplate('stack', {items: composeMarkup(sectionHeader({title: t('cask.positions') + ' (' + formatNumber(contract.positions.length) + ')', actions: button('add-position', t('cask.addPosition'), contract, '', {icon: plusIcon, responsive: true})}), contract.positions.length ? contract.positions.map(position => positionCard(contract, position)) : emptyState({description: t('cask.emptyPositions')}))}),
-      documents: panel({content: composeMarkup(sectionHeader({title: t('cask.documents'), actions: button('add-file', t('cask.addFile'), contract, '', {icon: plusIcon, responsive: true})}), contract.files.length ? contract.files.map(file => renderTemplate('document', {name: file.name, size: formatFileSize(file.size), actions: composeMarkup(actionLink({href: endpoint + '/' + contract.id + '/files/' + file.id, label: t('cask.download'), icon: downloadIcon, iconOnly: true}), button('remove-file', t('cask.delete'), contract, file.id, {icon: deleteIcon, iconOnly: true}))})) : emptyState({description: t('cask.emptyFiles')}))}),
+      contractHeading: sectionHeader({
+        title: t('cask.contract'),
+        className: 'ds-heading-actions-stack-mobile', actionsBare: true,
+        actions: button('edit-contract', t('cask.edit'), contract, '', {icon: editIcon, responsive: true}),
+      }),
+      contract: panel({content: composeMarkup(
+        facts([['provider', contract.provider], ['reference', contract.reference], ['acquiredOn', date(contract.acquiredOn)],
+          ['price', contract.price == null ? '' : formatMoney(contract.price, contract.currency)],
+          ['expected', expectedCount(contract.positions) === null ? '–' : formatNumber(expectedCount(contract.positions))],
+          ['received', formatNumber(received)], ['notes', contract.notes]]),
+        renderTemplate('contractActions', {actions: button('remove-contract', t('cask.deleteContract'), contract, '', {variant: 'text', icon: deleteIcon})})
+      )}),
+      positionsHeading: sectionHeader({
+        title: t('cask.positions') + ' (' + formatNumber(contract.positions.length) + ')',
+        className: 'ds-heading-actions-stack-mobile', actionsBare: true,
+        actions: button('add-position', t('cask.addPosition'), contract, '', {icon: plusIcon, variant: 'primary'}),
+      }),
+      positions: renderTemplate('stack', {items: contract.positions.length ?
+        composeMarkup(contract.positions.map(position => positionCard(contract, position))) :
+        emptyState({description: t('cask.emptyPositions')})}),
+      documentsHeading: sectionHeader({
+        title: t('cask.documents') + ' (' + formatNumber(contract.files.length) + ')',
+        className: 'ds-heading-actions-stack-mobile', actionsBare: true,
+        actions: renderBottleDocumentAction({'data-cask-files': contract.id}),
+      }),
+      documents: panel({content: renderDocumentAttachments(contract.id, contract.files, {owner: 'cask'})}),
     });
   }
 
@@ -181,42 +222,194 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
    */
   function render() {
     const contract = data().contracts.find(item => item.id === state.selected);
+    const contracts = data().contracts;
+    const overview = contract ? '' : composeMarkup(
+      sectionHeader({
+        title: t('cask.contractCount', {count: contracts.length}),
+        description: t('cask.positionCount', {count: contracts.reduce((sum, item) => sum + item.positions.length, 0)}),
+        layout: 'tasting-panel-heading',
+        className: 'ds-heading-actions-stack-mobile',
+        actionsBare: true,
+        actions: button('add-contract', t('cask.addContract'), {}, '', {icon: plusIcon, variant: 'primary'}),
+      }),
+      renderTemplate('stack', {
+        items: contracts.length ? composeMarkup(contracts.map(card)) : emptyState({description: t('cask.emptyContracts')}),
+      })
+    );
     shell(renderTemplate('page', {
-      header: contract ? pageHeader({title: contract.name, preTitle: backNavigation('goto-casks', t('cask.title')), intro: contract.provider}) : pageHeader({title: t('cask.title'), eyebrow: t('cask.eyebrow'), intro: t('cask.intro'), preTitle: backNavigation('goto-home', t('cask.collection')), actions: button('add-contract', t('cask.addContract'), {}, '', {icon: plusIcon, variant: 'primary'})}),
-      body: contract ? detail(contract) : composeMarkup(data().contracts.length ? renderTemplate('summary', {count: t('cask.contractCount', {count: data().contracts.length}), positions: t('cask.positionCount', {count: data().contracts.reduce((sum, item) => sum + item.positions.length, 0)})}) : '', renderTemplate('stack', {items: data().contracts.length ? composeMarkup(data().contracts.map(card)) : emptyState({description: t('cask.emptyContracts')})})),
+      backNavigation: contract ? backNavigation('goto-casks', t('cask.title')) : '',
+      header: contract ? pageHeader({
+        title: contract.name,
+        intro: contract.provider,
+        className: 'analytics-page-heading',
+        period: false,
+      }) : pageHeader({
+        title: t('cask.title'),
+        eyebrow: t('cask.eyebrow'),
+        intro: t('cask.intro'),
+        className: 'analytics-page-heading',
+      }),
+      body: contract ? detail(contract) : overview,
     }));
   }
 
-  /** Constructs form controls for one editor.
+  /** Constructs standard design-system fields for a modal editor.
    * @param {string} mode Editor mode.
    * @param {!Object} contract Owning contract.
    * @param {!Object} position Existing position, if applicable.
-   * @return {import('../ui/render-plan.js').RenderPlan|string} Controls.
+   * @return {import('../ui/render-plan.js').RenderPlan|string} Form controls.
    */
   function editorFields(mode, contract, position) {
     const editingPosition = mode.includes('position');
     const record = editingPosition ? position : contract;
-    /** Returns an input for the selected editor record.
+    /** Returns an input for this editor record.
      * @param {string} key Field identifier.
      * @param {!Object=} options Input options.
      * @return {!import('../ui/render-plan.js').RenderPlan} Labeled input.
      */
-    const field = (key, options = {}) => textInput(label(key), key, record[key] ?? '', options);
+    const field = (key, options = {}) => textInput(label(key), key, record[key] ?? '', {
+      maxlength: ['name', 'provider', 'reference', 'caskNumber', 'caskType', 'storage'].includes(key) ? 180 :
+        ['distilledOn', 'expectedOn'].includes(key) ? 10 : undefined, ...options,
+    });
     const numeric = {type: 'number', min: 0, step: 'any'};
     const approximate = {description: t('cask.dateHint')};
-    if (mode === 'add-file') return renderTemplate('fileInput', {attributes: {accept: fileAccept}});
-    if (mode === 'receive') return composeMarkup(
-      selectInput(t('cask.targetBottling'), 'bottlingId', [['', t('cask.newBottling')], ...data().bottlings.map(b => [b.id, b.name])]),
-      textInput(t('cask.name'), 'name', position.name, {description: t('cask.newNameHint')}),
-      textInput(t('cask.count'), 'count', position.expected == null ? 1 : Math.min(1000, position.expected - count(position)), {type: 'number', min: 1, max: Math.min(1000, position.expected == null ? 1000 : position.expected - count(position)), step: 1, required: true}),
-      textInput(t('cask.bottleVolume'), 'volumeMl', 700, {...numeric, min: 1}),
-      textInput(t('cask.bottlePrice'), 'price', '', {...numeric, disabled: !contract.currency}));
-    if (!editingPosition) return composeMarkup(field('name', {required: true, full: true}), field('provider'), field('reference'), field('acquiredOn', {type: 'date'}), field('price', numeric), field('currency', {maxlength: 3, placeholder: 'EUR'}), areaInput(t('cask.notes'), 'notes', record.notes || ''));
-    return composeMarkup(field('name', {required: true, full: true}), selectInput(t('cask.kind'), 'kind', kinds.map(kind => [kind, kindLabel(kind)]), record.kind || 'bottles'),
-      field('percent', {...numeric, max: 100, description: t('cask.percentHint')}), field('expected', {...numeric, min: 1, step: 1, description: t('cask.expectedHint')}),
+    if (mode === 'receive') {
+      const remaining = position.expected == null ? 1000 : Math.max(0, position.expected - count(position));
+      return composeMarkup(
+        selectInput(t('cask.targetBottling'), 'bottlingId', [['', t('cask.newBottling')], ...data().bottlings.map(b => [b.id, b.name])]),
+        textInput(t('cask.name'), 'name', position.name, {description: t('cask.newNameHint')}),
+        textInput(t('cask.count'), 'count', 1, {type: 'number', min: 1, max: Math.min(1000, remaining), step: 1, required: true}),
+        textInput(t('cask.bottleVolume'), 'volumeMl', 700, {type: 'number', min: 1, max: 100000, step: 1}),
+        textInput(t('cask.bottlePrice'), 'price', '', {...numeric, disabled: !contract.currency})
+      );
+    }
+    if (!editingPosition) return composeMarkup(
+      field('name', {required: true, full: true}),
+      field('provider'), field('reference'), field('acquiredOn', {type: 'date'}),
+      textInput(label('currency'), 'currency', record.currency || 'EUR', {maxlength: 3, required: true}),
+      field('price', {...numeric, step: '0.01'}),
+      areaInput(t('cask.notes'), 'notes', record.notes || ''),
+      renderTemplate('editorDocuments', {
+        action: renderBottleDocumentAction({'data-cask-editor-files': '', 'aria-label': t('cask.addFile')}),
+      })
+    );
+    const kind = record.kind || 'bottles';
+    return composeMarkup(
+      field('name', {required: true, full: true}),
+      selectInput(t('cask.kind'), 'kind', kinds.map(value => [value, kindLabel(value)]), kind),
+      renderTemplate('conditionalField', {kind: 'fraction', hiddenAttributes: kind === 'fraction' ? {} : {hidden: true},
+        field: textInput(label('percent'), 'percent', record.percent ?? '', {...numeric, min: 0.0001, max: 99.9999, required: kind === 'fraction',
+          disabled: kind !== 'fraction', description: t('cask.percentHint')})}),
+      textInput(label('expected'), 'expected', record.expected ?? '', {type: 'number', min: Math.max(1, count(position)), max: 100000, step: 1,
+        required: kind === 'bottles', description: t('cask.expectedHint')}),
       selectInput(t('cask.status'), 'phase', phases.map(value => [value, phaseLabel(value)]), record.phase || 'maturing'),
       selectInput(t('cask.distillery'), 'distilleryId', [['', '–'], ...data().distilleries.map(item => [item.id, item.name])], record.distilleryId),
-      field('caskNumber'), field('caskType'), field('distilledOn', approximate), field('expectedOn', approximate), field('bottledOn', {type: 'date'}), field('price', {...numeric, disabled: !contract.currency}), field('volume', numeric), field('fill', numeric), field('fillAbv', {...numeric, max: 100}), field('storage'), areaInput(t('cask.notes'), 'notes', record.notes || ''));
+      field('caskNumber'), field('caskType'), field('distilledOn', approximate), field('expectedOn', approximate),
+      field('bottledOn', {type: 'date'}), field('price', {...numeric, disabled: !contract.currency, step: '0.01'}),
+      field('volume', {...numeric, max: 100000}), field('fill', {...numeric, max: 100000}), field('fillAbv', {...numeric, max: 100}), field('storage'),
+      areaInput(t('cask.notes'), 'notes', record.notes || '')
+    );
+  }
+
+  /** Keeps entitlement validation and visible fields aligned with the API.
+   * @param {HTMLFormElement} form Position editor.
+   * @return {void} No return value.
+   */
+  function syncKind(form) {
+    const kind = /** @type {HTMLSelectElement|null} */ (form.querySelector('[name=kind]'))?.value;
+    if (!kind) return;
+    const percent = /** @type {HTMLInputElement} */ (form.querySelector('[name=percent]'));
+    const expected = /** @type {HTMLInputElement} */ (form.querySelector('[name=expected]'));
+    const wrapper = /** @type {HTMLElement} */ (form.querySelector('[data-cask-condition="fraction"]'));
+    wrapper.hidden = kind !== 'fraction';
+    percent.disabled = kind !== 'fraction';
+    percent.required = kind === 'fraction';
+    expected.required = kind === 'bottles';
+    const completed = /** @type {HTMLOptionElement|null} */ (form.querySelector('[name=phase] option[value=completed]'));
+    if (completed) {
+      const position = data().contracts.find(item => item.id === form.dataset.id)?.positions.find(item => item.id === form.dataset.position);
+      const received = position ? count(position) : 0;
+      const target = expected.value === '' ? null : Number(expected.value);
+      completed.disabled = target !== null && target !== received;
+      if (completed.disabled && completed.selected) /** @type {HTMLSelectElement} */ (form.querySelector('[name=phase]')).value = 'maturing';
+    }
+  }
+
+  /** Reads the latest cask edit revision after each independently committed file.
+   * @param {string} id Contract identifier.
+   * @return {Promise<string>} Current edit validator.
+   */
+  async function currentRevision(id) {
+    const latest = await request(endpoint);
+    const contract = latest.contracts.find(entry => entry.id === id);
+    if (!contract) throw Error(t('api.errors.caskParticipationNotFound'));
+    return contract.revision;
+  }
+
+  /** Uploads selected documents sequentially, respecting whole-contract ETags.
+   * The same stable file IDs are reused if the modal save is retried.
+   * @param {string} id Contract identifier.
+   * @param {!Array<!Object>} entries File drafts.
+   * @return {Promise<number>} Files confirmed in the current call.
+   */
+  async function uploadDocuments(id, entries) {
+    for (const entry of entries) if (!entry.uploaded) validateFile(entry.file);
+    let saved = 0;
+    let revision = await currentRevision(id);
+    for (const entry of entries.filter(item => !item.uploaded)) {
+      try {
+        const data = await readBlobAsDataUrl(entry.file, () => Error(t('cask.fileReadError')));
+        await request(`${endpoint}/${encodeURIComponent(id)}/files`, {method: 'POST', headers: {'If-Match': revision},
+          body: JSON.stringify({filename: entry.file.name, data, creationId: entry.id})});
+        entry.uploaded = true;
+        saved++;
+        if (entries.some(item => !item.uploaded)) revision = await currentRevision(id);
+      } catch (error) {
+        throw Error(t('errors.files.partiallySaved', {saved, total: entries.filter(item => !item.uploaded).length + saved, error: error.message}));
+      }
+    }
+    return saved;
+  }
+
+  /** Displays selected form documents without uploading before a valid save.
+   * @param {HTMLFormElement} form Current modal form.
+   * @return {void} No return value.
+   */
+  function renderPendingDocuments(form) {
+    const target = form.querySelector('[data-cask-selected-files]');
+    if (!target) return;
+    const files = pendingDocuments.get(form) || [];
+    const fingerprint = /** @type {HTMLInputElement|null} */ (form.querySelector('[name=pendingDocumentsFingerprint]'));
+    if (fingerprint) fingerprint.value = files.map(entry => entry.id).join(',');
+    const result = files.length ? renderDocumentAttachments('', files.map(entry => ({
+      id: entry.id, name: entry.file.name, size: entry.file.size, path: entry.path, uploaded: entry.uploaded,
+    })), {owner: 'cask-draft'}) : '';
+    // Existing WCM render plans are inserted through the shared DOM renderer.
+    replaceContent(target, result);
+  }
+
+  /** Collects repeated file selections into one form-local draft list.
+   * @param {HTMLInputElement} input Shared file chooser.
+   * @return {void} No return value.
+   */
+  function selectDraftDocuments(input) {
+    const form = /** @type {HTMLFormElement|null} */ (input.closest('#cask-form'));
+    const files = [...input.files];
+    input.value = '';
+    if (!form || !files.length || form.dataset.saving === '1') return;
+    const entries = pendingDocuments.get(form) || [];
+    if (!pendingDocuments.has(form)) {
+      registerCleanup?.(() => {
+        for (const entry of pendingDocuments.get(form) || []) URL.revokeObjectURL(entry.path);
+        pendingDocuments.delete(form);
+      });
+    }
+    for (const file of files) {
+      try {validateFile(file); entries.push({id: newCreationId(), file, path: URL.createObjectURL(file), uploaded: false});}
+      catch (error) {toast(error.message, true);}
+    }
+    pendingDocuments.set(form, entries);
+    renderPendingDocuments(form);
   }
 
   /** Opens an editor with a stable retry identifier and snapshot revision.
@@ -226,12 +419,18 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
    * @return {void} No return value.
    */
   function openEditor(mode, contract = {}, position = {}) {
-    const title = {'add-contract': 'addContract', 'edit-contract': 'edit', 'add-position': 'addPosition', 'edit-position': 'edit', 'add-file': 'addFile', receive: 'receive'}[mode];
+    const title = {'add-contract': 'addContract', 'edit-contract': 'edit', 'add-position': 'addPosition', 'edit-position': 'edit', receive: 'receive'}[mode];
     showModal(label(title), renderTemplate('form', {
       attributes: {'data-operation': mode, 'data-id': contract.id || '', 'data-position': position.id || '', 'data-revision': contract.revision || '', 'data-creation-id': newCreationId()},
       fields: editorFields(mode, contract, position),
       footer: modalFooter(composeMarkup(actionButton({label: t('common.actions.cancel'), action: 'close-modal'}), actionButton({label: t('cask.save'), icon: successIcon, variant: 'primary', type: 'submit'}))),
     }), true);
+    // The completed option cannot be chosen before a known entitlement has
+    // actually arrived. Initialize the same rule used on subsequent changes.
+    if (mode.endsWith('position') && typeof document !== 'undefined') {
+      const form = /** @type {HTMLFormElement|null} */ (document.querySelector('#modal-root #cask-form'));
+      if (form) syncKind(form);
+    }
   }
 
   /** Dispatches a scoped control without accepting identifiers from another contract.
@@ -240,6 +439,15 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
    */
   function handleAction(control) {
     const {mode, id, child} = control.dataset;
+    if (mode === 'remove-draft-file') {
+      const form = control.closest('#cask-form');
+      if (!form || form.dataset.saving === '1') return;
+      const entries = pendingDocuments.get(form) || [];
+      for (const entry of entries) if (entry.id === id && !entry.uploaded) URL.revokeObjectURL(entry.path);
+      pendingDocuments.set(form, entries.filter(item => item.id !== id || item.uploaded));
+      renderPendingDocuments(form);
+      return;
+    }
     const contract = data().contracts.find(item => item.id === id);
     if (mode === 'add-contract') return openEditor(mode);
     if (!contract) return;
@@ -256,10 +464,45 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
     return openEditor(mode, contract, position);
   }
 
-  /** Persists the active editor using the revision captured at open time.
+  /** Handles either shared native file picker without an extra upload dialog.
+   * @param {Event} event Delegated input change.
+   * @return {Promise<boolean>} Whether upload succeeded.
+   */
+  async function handleUploadChange(event) {
+    const input = /** @type {HTMLInputElement} */ (event.target);
+    if (input.matches('input[data-cask-editor-files]')) {
+      selectDraftDocuments(input);
+      return true;
+    }
+    if (!input.matches('input[data-cask-files]')) return false;
+    const files = [...input.files];
+    input.value = '';
+    if (!files.length) return true;
+    const contract = data().contracts.find(item => item.id === input.dataset.caskFiles);
+    if (!contract) return false;
+    input.disabled = true;
+    try {
+      const entries = files.map(file => ({id: newCreationId(), file, uploaded: false}));
+      const result = await action(() => uploadDocuments(contract.id, entries), {scope: 'collection'});
+      if (result.ok) toast(t('detail.notifications.filesSaved', {count: result.value}));
+      return result.ok;
+    } finally {input.disabled = false;}
+  }
+
+  /** Synchronizes entitlement controls after the shared select changes.
+   * @param {Event} event Form field change.
+   * @return {void} No return value.
+   */
+  function handleFieldChange(event) {
+    const target = /** @type {HTMLElement} */ (event.target);
+    if (target.matches?.('#cask-form [name=kind], #cask-form [name=expected]')) syncKind(target.closest('#cask-form'));
+  }
+
+  /** Persists the editor and then all selected attachments, without repeating
+   * a successfully created contract or uploaded files on retry.
    * @param {HTMLFormElement} form Active modal form.
    * @param {boolean=} leave Navigation guard is saving before leaving.
-   * @return {Promise<boolean>} Whether durable persistence succeeded.
+   * @return {Promise<boolean>} Whether persistence succeeded.
    */
   async function save(form, leave = false) {
     if (!form.reportValidity()) return false;
@@ -267,31 +510,56 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
     const submit = /** @type {HTMLButtonElement} */ (form.querySelector('[type=submit]'));
     if (submit.disabled) return false;
     submit.disabled = true;
+    form.dataset.saving = '1';
     try {
       const input = /** @type {Record<string, *>} */ (Object.fromEntries(new FormData(form)));
       for (const key of ['price', 'percent', 'expected', 'volume', 'fill', 'fillAbv', 'count', 'volumeMl']) {
         if (Object.hasOwn(input, key)) input[key] = input[key] === '' ? null : Number(input[key]);
       }
       input.creationId = creationId;
-      const base = endpoint + (id ? '/' + id : '');
-      const suffix = operation === 'add-position' ? '/positions' : operation === 'edit-position' ? '/positions/' + position : operation === 'receive' ? '/positions/' + position + '/deliveries' : operation === 'add-file' ? '/files' : '';
+      for (const entry of pendingDocuments.get(form) || []) if (!entry.uploaded) validateFile(entry.file);
+      if (Object.hasOwn(input, 'currency')) input.currency = String(input.currency).trim().toUpperCase();
+      delete input.documents;
+      delete input.pendingDocumentsFingerprint;
+      const contracts = operation === 'add-contract' || operation === 'edit-contract';
+      const suffix = operation === 'add-position' ? '/positions' : operation === 'edit-position' ? '/positions/' + position :
+        operation === 'receive' ? '/positions/' + position + '/deliveries' : '';
       const result = await action(async () => {
-        if (operation === 'add-file') {
-          const file = /** @type {File} */ (input.file);
-          validateFile(file);
-          input.filename = file.name;
-          input.data = await readBlobAsDataUrl(file, () => Error(t('cask.fileReadError')));
-          delete input.file;
+        let contractId = form.dataset.savedId || id;
+        if (form.dataset.metadataSaved !== '1') {
+          const saved = await request(endpoint + (id ? '/' + id : '') + suffix, {
+            method: operation.startsWith('edit-') ? 'PATCH' : 'POST',
+            headers: revision ? {'If-Match': revision} : {}, body: JSON.stringify(input),
+          });
+          contractId = contracts && operation === 'add-contract' ? saved.id : contractId;
+          if (contracts) {
+            form.dataset.savedId = contractId;
+            form.dataset.metadataSaved = '1';
+          }
         }
-        return request(base + suffix, {method: operation.startsWith('edit-') ? 'PATCH' : 'POST', headers: revision ? {'If-Match': revision} : {}, body: JSON.stringify(input)});
-      });
+        if (contracts) await uploadDocuments(contractId, pendingDocuments.get(form) || []);
+        return contractId;
+      }, {scope: 'collection'});
       if (result.ok && !leave) {
         closeModal();
-        if (operation === 'add-contract') await navigate('casks', result.value.id);
+        if (operation === 'add-contract') await navigate('casks', result.value);
       }
       return result.ok;
-    } finally {submit.disabled = false;}
+    } finally {
+      submit.disabled = false;
+      delete form.dataset.saving;
+      if (form.isConnected && form.dataset.metadataSaved === '1') {
+        const remaining = (pendingDocuments.get(form) || []).some(entry => !entry.uploaded);
+        if (remaining) {
+          form.dataset.draftMetadataLocked = '1';
+          for (const control of form.querySelectorAll('input:not([type=file]):not([type=hidden]), textarea, select')) {
+            /** @type {HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement} */ (control).disabled = true;
+          }
+        }
+      }
+      if (form.isConnected) renderPendingDocuments(form);
+    }
   }
 
-  return {render, handleAction, save};
+  return {render, handleAction, handleUploadChange, handleFieldChange, save};
 }

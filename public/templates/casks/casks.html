@@ -1,5 +1,9 @@
 <!-- wcm-template:page -->
-<div class="cask-page">{{content:header}}{{content:body}}</div>
+<div class="analytics-page cask-page">
+  {{content:backNavigation}}
+  {{content:header}}
+  {{content:body}}
+</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:stack -->
@@ -31,11 +35,29 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:detail -->
-<div class="cask-detail-grid">
-  <div class="cask-contract">{{content:contract}}</div>
-  <div class="cask-positions">{{content:positions}}</div>
-  <div class="cask-documents">{{content:documents}}</div>
+<div class="cask-detail-sections">
+  <section>{{content:contractHeading}}{{content:contract}}</section>
+  <section>{{content:positionsHeading}}{{content:positions}}</section>
+  <section>{{content:documentsHeading}}{{content:documents}}</section>
 </div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:contractActions -->
+<div class="cask-contract-actions">{{content:actions}}</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:editorDocuments -->
+<div class="cask-editor-documents full">
+  <span class="cask-editor-documents-label">{{t:cask.documents}}</span>
+  {{content:action}}
+  <input type="hidden" name="pendingDocumentsFingerprint" value="">
+  <div data-cask-selected-files aria-live="polite">
+  </div>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:conditionalField -->
+<div data-cask-condition="{{attr:kind}}" {{attrs:hiddenAttributes}}>{{content:field}}</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:position -->
@@ -60,17 +82,4 @@
   {{content:fields}}
   {{content:footer}}
 </form>
-<!-- /wcm-template -->
-
-<!-- wcm-template:fileInput -->
-<label class="form-field full"><span>{{t:cask.document}}</span><input
-    type="file"
-    name="file"
-    {{attrs:attributes}}
-    required></label>
-<!-- /wcm-template -->
-
-<!-- wcm-template:summary -->
-<div class="cask-summary"><strong>{{text:count}}</strong><span class="muted">{{text:positions}}</span>
-</div>
 <!-- /wcm-template -->

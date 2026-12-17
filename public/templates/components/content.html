@@ -60,12 +60,16 @@
       <tr>
         <th scope="col">{{t:detail.documents.file}}</th>
         <th scope="col" class="document-size-cell">{{t:detail.documents.size}}</th>
-        <th scope="col" class="document-evidence-cell"><span class="document-label-desktop">{{t:detail.documents.evidence}}</span><span class="document-label-mobile">{{t:detail.documents.evidenceShort}}</span>
-        </th>
+        {{content:evidenceHeader}}
         <th scope="col" class="document-actions-cell">{{t:detail.documents.actions}}</th>
       </tr>
     </thead>
     <tbody>{{content:items}}</tbody>
   </table>
 </div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:documentEvidenceHeader -->
+<th scope="col" class="document-evidence-cell"><span class="document-label-desktop">{{t:detail.documents.evidence}}</span><span class="document-label-mobile">{{t:detail.documents.evidenceShort}}</span>
+        </th>
 <!-- /wcm-template -->

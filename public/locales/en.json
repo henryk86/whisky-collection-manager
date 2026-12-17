@@ -2725,6 +2725,7 @@
   "cask.eyebrow": "YOUR CASKS AT A GLANCE",
   "cask.intro": "Casks, shares and bottlings – keep track of your participations.",
   "cask.collection": "Collection",
+  "cask.collectionHint": "Not yet bottled? Manage casks and participations.",
   "cask.addContract": "Add participation",
   "cask.contract": "Participation",
   "cask.details": "Details",

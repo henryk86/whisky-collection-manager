@@ -761,3 +761,25 @@ tr.clickable:focus-visible {
   overflow-wrap: anywhere;
   white-space: normal;
 }
+
+/* Contextual entry for unbottled holdings. Keep it separate from the
+   collection's bottling/bottle mode switch and saved-view controls. */
+.collection-related-links {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--ds-space-3);
+  margin: 0 0 var(--ds-space-4);
+  font-size: var(--ds-type-ui-sm);
+}
+
+.collection-related-links .ds-button--text {
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .collection-related-links {
+    justify-content: flex-start;
+  }
+}

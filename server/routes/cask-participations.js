@@ -89,6 +89,14 @@ export const caskParticipationRoutes = [
     run: ([id], body, req) => services.uploadContractFile(id, body, req.headers['if-match']),
   },
   {
+    method: 'GET', path: /^\/api\/cask-participations\/([\w-]+)\/files\/([\w-]+)\/preview$/, inlinePdf: true,
+    /** Previews an authorized cask PDF with the same validation as bottle documents.
+     * @param {string[]} ids Contract and document captures.
+     * @return {ReturnType<typeof services.previewContractPdf>} PDF descriptor.
+     */
+    run: ([id, file]) => services.previewContractPdf(id, file),
+  },
+  {
     method: 'GET', path: /^\/api\/cask-participations\/([\w-]+)\/files\/([\w-]+)$/, download: true,
     /** Downloads an owned document.
      * @param {string[]} ids Contract and file captures.

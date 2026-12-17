@@ -11,7 +11,7 @@ import {statusText, inventoryBadges, collectionPhoto, collectionTableCell, colle
 import {createCollectionViewModel, createCollectionEntryModels, createActiveCollectionFilters} from './models/home.js';
 import {composeMarkup} from '../ui/render-plan.js';
 
-import {actionButton} from '../ui/buttons.js';
+import {actionButton, actionLink} from '../ui/buttons.js';
 import {positionCollectionPickers} from '../ui/collection-picker.js';
 import {pageHeader, headingTitle} from '../ui/headers.js';
 
@@ -530,7 +530,6 @@ export function createHomeView({
         actions:
           renderTemplate('collectionHeadingActions', {
             savedViews: savedViewsMenuHtml(),
-            caskButton: actionButton({label: t('cask.title'), action: 'goto-casks'}),
             modeToggle: renderTemplate('collectionModeToggle', {
               bottlingsIcon: bottlingTagIcon,
               ariaPressed: mode === 'bottlings',
@@ -540,6 +539,11 @@ export function createHomeView({
               total: formatNumber(total),
             }),
           }),
+      }),
+      caskLink: renderTemplate('collectionCaskLink', {
+        action: actionLink({href: '/?view=casks', action: 'goto-casks', label: t('cask.title'),
+          variant: 'text', icon: chevronRightIcon}),
+        hint: t('cask.collectionHint'),
       }),
       content: composeMarkup([
         [t("analytics.inventory.bottlings"), collection.bottlings.length],

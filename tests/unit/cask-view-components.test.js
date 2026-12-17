@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createCaskView} from '../../public/js/views/casks.js';
+import {renderDocumentAttachments} from '../../public/js/ui/bottle-attachments.js';
+import {RenderPlan, SLOT, slotValue, scalarBinding} from '../../public/js/ui/render-plan.js';
+import {t} from '../../public/js/i18n/index.js';
+
+/** Recursively validates template bindings and yields the actual component plans.
+ * @param {*} value Render content or a nested plan sequence.
+ * @return {RenderPlan[]} Validated plans in display order.
+ */
+function plans(value) {
+  if (!(value instanceof RenderPlan)) return [];
+  const result = [value];
+  if (value.parts) return result.concat(value.parts.flatMap(plans));
+  for (const [, mode, key] of value.source.matchAll(SLOT)) {
+    if (mode === 't') {
+      assert.notEqual(t(key), key, `untranslated template: ${key}`);
+      continue;
+    }
+    const child = slotValue(value, mode, key);
+    if (mode === 'content') result.push(...plans(child));
+    else if (mode === 'attrs') assert.ok(child && typeof child === 'object' && !Array.isArray(child), key);
+    else scalarBinding(value, mode, key);
+  }
+  return result;
+}
+
+/** Returns a cask controller with stable, isolated model fixtures.
+ * @param {!Object=} initial Contract values for the detail view.
+ * @return {!Object} Render and modal capture methods.
+ */
+function fixture(initial = {}) {
+  const record = {
+    id: 'contract-id', name: 'Fassbundle', provider: 'Club', price: 250, currency: 'EUR', reference: 'Share 2',
+    positions: [{id: 'position-id', name: 'Fass 1', kind: 'bottles', expected: 2, phase: 'maturing',
+      percent: null, deliveries: [], expectedOn: '2029'}],
+    files: [{id: 'document-id', name: 'share.pdf', size: 15}], ...initial,
+  };
+  const state = {selected: null, caskResource: {contracts: [record], distilleries: [], bottlings: []}};
+  let page;
+  let modal;
+  const view = createCaskView({state, shell: value => {page = value;}, showModal: (_title, value) => {modal = value;}, navigate: () => {}});
+  return {state, view, page: () => page, modal: () => modal};
+}
+
+test('cask page and detail reuse the shared headers and all template slots resolve', () => {
+  const current = fixture();
+  current.view.render();
+  assert.ok(plans(current.page()).length > 15);
+  current.state.selected = 'contract-id';
+  current.view.render();
+  assert.ok(plans(current.page()).length > 40);
+  assert.ok(plans(current.page()).some(plan => plan.values.ownerAttributes?.['data-document-owner'] === 'cask'));
+});
+
+test('cask editor really defaults to EUR and contract documents use the shared multiple-file action', () => {
+  const current = fixture();
+  current.view.handleAction({dataset: {mode: 'add-contract'}});
+  const parts = plans(current.modal());
+  assert.ok(parts.some(plan => plan.values.props?.name === 'currency' && plan.values.value === 'EUR'));
+  assert.ok(parts.some(plan => plan.values.attributes?.['data-cask-editor-files'] === '' && plan.values.attributes?.multiple === true));
+  for (const mode of ['edit-contract', 'add-position', 'edit-position', 'receive']) {
+    current.view.handleAction({dataset: {mode, id: 'contract-id', child: 'position-id'}});
+    assert.ok(plans(current.modal()).length > 15, mode);
+  }
+});
+
+test('bottle and cask document rows share the renderer while keeping actions isolated', () => {
+  const files = [{id: 'document-id', name: 'file.txt', size: 123}];
+  const cask = plans(renderDocumentAttachments('contract-id', files, {owner: 'cask'}));
+  assert.ok(cask.some(plan => plan.values.ownerAttributes?.['data-document-owner'] === 'cask'));
+  assert.ok(cask.some(plan => plan.values.typeAttributes?.href === '/api/cask-participations/contract-id/files/document-id'));
+  assert.ok(cask.some(plan => plan.values.dataActAttributes?.['data-act'] === 'cask-action'));
+  const bottle = plans(renderDocumentAttachments('bottle-id', files));
+  assert.ok(bottle.some(plan => plan.values.typeAttributes?.href === '/api/bottles/bottle-id/files/document-id'));
+  assert.ok(bottle.some(plan => plan.values.evidenceAttributes?.checked === false));
+});

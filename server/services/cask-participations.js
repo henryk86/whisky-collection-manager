@@ -222,6 +222,19 @@ export function downloadContractFile(id, fileId) {
   return {filename: file.name, type: 'application/octet-stream', bytes: readDocument(file.path)};
 }
 
+/** Returns a cask PDF through the same safe inline preview contract as bottle documents.
+ * @param {string} id Owning cask participation.
+ * @param {string} fileId Document identifier.
+ * @return {!Object} Validated PDF download descriptor.
+ */
+export function previewContractPdf(id, fileId) {
+  const file = downloadContractFile(id, fileId);
+  if (!/\.pdf$/i.test(file.filename) || !file.bytes.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+    throw fail('PDF preview unavailable', 415, 'api.errors.fileNotFound');
+  }
+  return {...file, type: 'application/pdf'};
+}
+
 /** Removes metadata before deleting the private file.
  * @param {string} id Contract ID.
  * @param {string} fileId Attachment ID.

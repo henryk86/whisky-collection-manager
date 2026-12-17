@@ -72,24 +72,40 @@ export function renderPhotoTiles(id, photos, {draft = false, inventoryNumber = '
  * Renders the existing document rows with immediate or deferred actions.
  * @param {string} id Physical bottle or draft identity.
  * @param {!Array<Object>} files Documents.
- * @param {boolean=} draft Whether the documents are still form-local.
+ * @param {{owner?: 'bottle'|'cask'|'cask-draft', draft?: boolean}=} options Owner and draft mode.
  * @return {import('./render-plan.js').RenderPlan|string} Shared document rows.
  */
-export function renderBottleDocuments(id, files, draft = false) {
+export function renderDocumentAttachments(id, files, {owner = 'bottle', draft = false} = {}) {
+  const cask = owner !== 'bottle';
+  const caskDraft = owner === 'cask-draft';
   if (!files.length) return emptyState({description: t('detail.empty.noAttachments')});
   return documentList(files.map(file => documentItem(renderTemplate('previewFile', {
     id, fileId: file.id, name: file.name,
+    ownerAttributes: cask ? {'data-document-owner': owner, ...(caskDraft ? {'data-document-preview-url': file.path} : {})} : {},
+    status: caskDraft && file.uploaded ? renderTemplate('draftDocumentSaved', {text: t('forms.media.saved')}) : '',
+    evidence: cask ? '' : renderTemplate('documentEvidence', {id, fileId: file.id,
+      evidenceAttributes: {checked: Boolean(file.purchaseEvidence), disabled: draft && Boolean(file.locked),
+        'data-evidence': String(!file.purchaseEvidence), 'aria-label': t('detail.documents.evidenceNamed', {name: file.name})}}),
     openPreview: t('detail.documents.openPreview'), fileLabel: file.name,
     formatFileSize: formatFileSize(file.size),
-    evidenceAttributes: {checked: Boolean(file.purchaseEvidence), disabled: draft && Boolean(file.locked),
-      'data-evidence': String(!file.purchaseEvidence), 'aria-label': t('detail.documents.evidenceNamed', {name: file.name})},
     deleteFileButton: actionButton({
-      responsive: true, label: t('common.actions.delete'), action: 'delete-file', variant: 'destructive',
-      data: {id, 'file-id': file.id}, ariaLabel: t('detail.documents.deleteNamed', {name: file.name}),
-      icon: deleteIcon, wrapLabel: true, disabled: draft && Boolean(file.locked),
+      responsive: true, label: t('common.actions.delete'), action: cask ? 'cask-action' : 'delete-file', variant: 'destructive',
+      data: caskDraft ? {mode: 'remove-draft-file', id: file.id} : cask ? {mode: 'remove-file', id, child: file.id} : {id, 'file-id': file.id}, ariaLabel: t('detail.documents.deleteNamed', {name: file.name}),
+      icon: deleteIcon, wrapLabel: true, disabled: caskDraft ? Boolean(file.uploaded) : draft && Boolean(file.locked),
     }),
-    linkButton: actionLink({responsive: true, href: draft ? file.path : `/api/bottles/${encodeURIComponent(id)}/files/${encodeURIComponent(file.id)}`,
+    linkButton: actionLink({responsive: true, href: draft || caskDraft ? file.path : `/api/${cask ? 'cask-participations' : 'bottles'}/${encodeURIComponent(id)}/files/${encodeURIComponent(file.id)}`,
       className: 'document-download', ariaLabel: t('detail.documents.downloadNamed', {name: file.name}), icon: downloadIcon,
       label: t('detail.documents.download'), wrapLabel: true, attributes: {download: file.name}}),
-  }))));
+  }))), {evidence: !cask});
+}
+
+/**
+ * Renders physical bottle documents.
+ * @param {string} id Bottle identifier.
+ * @param {!Array<Object>} files Documents.
+ * @param {boolean=} draft Draft mode.
+ * @return {import('./render-plan.js').RenderPlan|string} Shared document rows.
+ */
+export function renderBottleDocuments(id, files, draft = false) {
+  return renderDocumentAttachments(id, files, {draft});
 }

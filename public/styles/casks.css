@@ -26,32 +26,45 @@
 }
 
 .cask-table-row,
-.cask-file,
-.cask-detail-grid > div {
+.cask-file {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.cask-detail-grid {
+.cask-detail-sections {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  grid-template-rows: max-content 1fr;
-  grid-template-areas: "contract positions" "documents positions";
-  align-items: start;
-  align-content: start;
-  gap: 16px;
+  gap: var(--ds-space-6);
+  min-width: 0;
 }
 
-.cask-contract {
-  grid-area: contract;
+.cask-detail-sections > section {
+  min-width: 0;
 }
 
-.cask-positions {
-  grid-area: positions;
+.cask-contract-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--ds-space-4);
 }
 
-.cask-documents {
-  grid-area: documents;
+.cask-editor-documents {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ds-space-3);
+}
+
+.cask-editor-documents-label {
+  font-weight: 600;
+}
+
+.cask-editor-documents [data-cask-selected-files] {
+  width: 100%;
+  min-width: 0;
+}
+
+[data-cask-condition][hidden] {
+  display: none;
 }
 
 .cask-statusline,
@@ -155,14 +168,6 @@
   border-top: 1px solid var(--ds-color-border);
 }
 
-@media (max-width: 850px) {
-  .cask-detail-grid {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto;
-    grid-template-areas: "contract" "positions" "documents";
-  }
-}
-
 @media (max-width: 600px) {
   .cask-meta strong {
     margin-left: 0;
@@ -175,9 +180,6 @@
 }
 
 .cask-card-head,
-.cask-position .section-head,
-.cask-contract .section-head,
-.cask-documents .section-head,
-.cask-positions > .cask-stack > .section-head {
+.cask-position .section-head {
   margin: 0 0 var(--ds-space-4);
 }
