@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.30.5 - 2026-12-17
+
+- docs: document OpenPGP signing in Windows dev containers
+- chore: support OpenPGP signing in dev container
+- chore: add VS Code development container
+- fix: display purchase evidence in document table
+- fix: unify localized date and number display
+- fix: localize bottle prices and dates
+
 ## 1.30.4 - 2026-12-16
 
 - chore: trigger CodeQL analysis
