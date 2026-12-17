@@ -101,11 +101,9 @@ export function startManualBackup(req) {
   const requestId = typeof rawRequestId === 'string' ? rawRequestId : undefined;
   if (requestId && current?.requestId === requestId) return {id: current.id, state: current.state};
   if (current?.state === 'failed' || current?.state === 'complete' || current?.state === 'cancelled') discard(current);
-  // Retry the same verified snapshot after an interrupted or unclaimed native transfer.
-  if (current?.state === 'ready' && (current.interrupted || current.ticket)) {
-    current.requestId = requestId;
-    return {id: current.id, state: current.state};
-  }
+  // Only the original correlation or native range URL may resume an archive.
+  // A new explicit start must capture the current data, not reuse an old ZIP.
+  if (current?.state === 'ready' && (current.interrupted || current.ticket)) discard(current);
   if (current) throw fail('Manual backup already active', 409, 'api.errors.manualBackupBusy');
   let password;
   try {password = readBackupPassword();}

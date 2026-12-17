@@ -680,7 +680,7 @@
   "backups.export.downloading": "Downloading backup…",
   "backups.export.downloadProtected": "Download backup",
   "backups.export.reconnectHint": "Manual backup: unlock Backup Management again to reconnect to the existing job.",
-  "backups.export.transferInterrupted": "The backup transfer was interrupted or did not start. Please retry the download.",
+  "backups.export.transferInterrupted": "The backup transfer was interrupted or did not start. Please start a new backup.",
   "backups.export.encryptedZipDescription": "Complete AES-256 encrypted ZIP backup of the collection, images and documents.",
   "backups.export.zipFilenameLabel": "Whisky backup (.zip)",
   "backups.jobs.check": "Check",

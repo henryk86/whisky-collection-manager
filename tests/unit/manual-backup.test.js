@@ -147,7 +147,6 @@ test('native backup transfer uses scoped tickets and resumes the verified archiv
     assert.deepEqual(manualBackupStatus(req, job.id), {id: job.id, state: 'ready', interrupted: true});
     assert.deepEqual(fs.readFileSync(file), expected);
     assert.equal((await fetch(url + first.ticket)).status, 404, 'consumed ticket cannot be replayed');
-    assert.deepEqual(startManualBackup(req), {id: job.id, state: 'ready'}, 'retry must reuse the verified archive');
     const invalid = await fetch(url + first.ticket, {headers: {range: `bytes=${expected.length}-`}});
     assert.equal(invalid.status, 416);
     assert.equal(invalid.headers.get('content-range'), `bytes */${expected.length}`);
@@ -214,6 +213,53 @@ test('native backup transfer uses scoped tickets and resumes the verified archiv
       Date.now = () => completedAt + 15 * 60 * 1000;
       assert.equal((await fetch(url + fresh.ticket, {headers: {range: 'bytes=1-'}})).status, 404);
     } finally {Date.now = clock;}
+  } finally {server.close(); await once(server, 'close');}
+});
+
+test('a new manual backup after an interrupted download captures changed data and invalidates the old ticket', async () => {
+  const image = path.join(root, 'images', 'fresh-snapshot.jpg');
+  const unrelated = path.join(root, 'backups', 'existing-backup.zip');
+  writeDurableFile(image, 'before interruption');
+  const initialRequest = {headers: {...req.headers, 'x-wcm-backup-request-id': randomBytes(16).toString('hex')}};
+  const job = startManualBackup(initialRequest);
+  const deadline = Date.now() + 15000;
+  while (manualBackupStatus(req, job.id).state === 'preparing' && Date.now() < deadline) await delay(25);
+  assert.equal(manualBackupStatus(req, job.id).state, 'ready');
+  const {ticket} = issueManualBackupTicket(req, job.id);
+  const server = http.createServer((request, response) => {
+    void downloadNativeManualBackup(request, job.id, ticket, response).catch(error => {
+      if (response.headersSent || response.destroyed) response.destroy();
+      else {response.writeHead(error.status || 500); response.end();}
+    });
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const url = `http://127.0.0.1:${server.address().port}/`;
+    const partial = await fetch(url, {headers: {range: 'bytes=0-127'}});
+    assert.equal(partial.status, 206);
+    await partial.arrayBuffer();
+    while (manualBackupStatus(req, job.id).state === 'downloading') await delay(10);
+    assert.deepEqual(manualBackupStatus(req, job.id), {id: job.id, state: 'ready', interrupted: true});
+    assert.deepEqual(startManualBackup(initialRequest), {id: job.id, state: 'ready'}, 'same start correlation remains idempotent');
+
+    writeDurableFile(image, 'changed after interruption');
+    const nextRequest = {headers: {...req.headers, 'x-wcm-backup-request-id': randomBytes(16).toString('hex')}};
+    const next = startManualBackup(nextRequest);
+    assert.notEqual(next.id, job.id);
+    assert.equal(next.state, 'preparing');
+    assert.equal(fs.existsSync(path.join(root, 'backups', `.manual-backup-${job.id}`)), false);
+    assert.equal((await fetch(url, {headers: {range: 'bytes=128-'}})).status, 404);
+    assert.equal(fs.readFileSync(unrelated, 'utf8'), 'keep');
+    const nextDeadline = Date.now() + 15000;
+    while (manualBackupStatus(req, next.id).state === 'preparing' && Date.now() < nextDeadline) await delay(25);
+    assert.equal(manualBackupStatus(req, next.id).state, 'ready');
+    const extracted = path.join(root, 'fresh-snapshot-extracted');
+    fs.mkdirSync(extracted);
+    inspectReadableZip(path.join(root, 'backups', `.manual-backup-${next.id}`, 'archive.zip'), extracted, password);
+    assert.equal(fs.readFileSync(path.join(extracted, 'images', 'fresh-snapshot.jpg'), 'utf8'), 'changed after interruption');
+    // Let subsequent tests start their own job, as after an abandoned handoff.
+    issueManualBackupTicket(req, next.id);
   } finally {server.close(); await once(server, 'close');}
 });
 
