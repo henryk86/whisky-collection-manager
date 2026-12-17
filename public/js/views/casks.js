@@ -60,7 +60,7 @@ function kindLabel(value) {
  * @return {string} Display date with its original precision.
  */
 function date(value) {
-  if (!value) return '–';
+  if (!value) return '';
   if (value.length === 4) return value;
   if (value.length === 7) return new Intl.DateTimeFormat(currentLanguage(), {month: 'long', year: 'numeric', timeZone: 'UTC'}).format(new Date(value + '-01T00:00:00Z'));
   return formatDate(value);
@@ -76,7 +76,7 @@ function count(position) {return (position.deliveries || []).reduce((sum, item) 
  * @param {!Object} position Cask position.
  * @return {string} Display quantity.
  */
-function quantity(position) {return formatNumber(count(position)) + ' / ' + (position.expected == null ? '–' : formatNumber(position.expected));}
+function quantity(position) {return formatNumber(count(position)) + (position.expected == null ? '' : ' / ' + formatNumber(position.expected));}
 
 /** Sums contractual entitlement, retaining uncertainty for an unknown yield.
  * @param {!Object[]} positions Contract positions.
@@ -141,10 +141,11 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
 
   /** Renders labeled information without exposing raw markup.
    * @param {Array<Array<*>>} values Label suffix and formatted value pairs.
-   * @return {!import('../ui/render-plan.js').RenderPlan} Detail grid.
+   * @return {import('../ui/render-plan.js').RenderPlan|string} Detail grid or empty content.
    */
   function facts(values) {
-    return detailGrid(composeMarkup(values.map(([key, value]) => detailField({label: label(key), value: value || '–'}))), {columns: 2, tag: 'dl'});
+    const present = values.filter(([, value]) => value != null && !['', '–', '-'].includes(String(value).trim()));
+    return present.length ? detailGrid(composeMarkup(present.map(([key, value]) => detailField({label: label(key), value}))), {columns: 2, tag: 'dl'}) : '';
   }
 
   /** Renders the overview contract card.
@@ -155,8 +156,9 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
     return panel({className: 'cask-card', content: renderTemplate('card', {
       header: sectionHeader({title: contract.name, description: [contract.provider, contract.reference].filter(Boolean).join(' · '), className: 'cask-card-head', actions: button('open', t('cask.details'), contract, '', {icon: chevronRightIcon, responsive: true})}),
       meta: t('cask.positionCount', {count: contract.positions.length}) + ' · ' + (expectedCount(contract.positions) === null ? t('cask.unknownYield') : t('cask.expectedCount', {count: expectedCount(contract.positions)})),
-      price: contract.price == null ? '–' : formatMoney(contract.price, contract.currency),
-      rows: composeMarkup(contract.positions.length ? contract.positions.map(position => renderTemplate('row', {name: position.name, share: [position.caskNumber, position.caskType, share(position)].filter(Boolean).join(' · '), date: date(position.expectedOn), received: quantity(position), status: status(position)})) : [emptyState({description: t('cask.emptyPositions')})]),
+      dateHeading: contract.positions.some(position => position.expectedOn) ? renderTemplate('dateHeading', {}) : '',
+      price: contract.price == null ? '' : renderTemplate('cardPrice', {price: formatMoney(contract.price, contract.currency)}),
+      rows: composeMarkup(contract.positions.length ? contract.positions.map(position => renderTemplate('row', {name: position.name, share: [position.caskNumber, position.caskType, share(position)].filter(Boolean).join(' · '), date: position.expectedOn ? renderTemplate('rowDate', {date: date(position.expectedOn)}) : '', received: quantity(position), status: status(position)})) : [emptyState({description: t('cask.emptyPositions')})]),
     })});
   }
 
@@ -174,7 +176,7 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
     return panel({className: 'cask-position', content: renderTemplate('position', {
       header: sectionHeader({title: position.name, description: share(position), className: 'cask-card-head', actions: button('edit-position', t('cask.edit'), contract, position.id, {icon: editIcon, responsive: true})}),
       status: status(position), received: quantity(position) + ' ' + t('cask.bottlesReceived'),
-      facts: facts([['distillery', distillery?.name], ['caskNumber', position.caskNumber], ['caskType', position.caskType], ['distilledOn', date(position.distilledOn)], ['expectedOn', date(position.expectedOn)], ['bottledOn', date(position.bottledOn)], ['price', position.price == null ? '' : formatMoney(position.price, contract.currency)], ['volume', position.volume == null ? '' : formatNumber(position.volume) + ' l'], ['fill', position.fill == null ? '' : formatNumber(position.fill) + ' l'], ['fillAbv', position.fillAbv == null ? '' : formatNumber(position.fillAbv) + ' %'], ['storage', position.storage], ['notes', position.notes]].filter(([key, value]) => ['caskType', 'distilledOn', 'expectedOn', 'price'].includes(key) || Boolean(value && value !== '–'))),
+      facts: facts([['distillery', distillery?.name], ['caskNumber', position.caskNumber], ['caskType', position.caskType], ['distilledOn', date(position.distilledOn)], ['expectedOn', date(position.expectedOn)], ['bottledOn', date(position.bottledOn)], ['price', position.price == null ? '' : formatMoney(position.price, contract.currency)], ['volume', position.volume == null ? '' : formatNumber(position.volume) + ' l'], ['fill', position.fill == null ? '' : formatNumber(position.fill) + ' l'], ['fillAbv', position.fillAbv == null ? '' : formatNumber(position.fillAbv) + ' %'], ['storage', position.storage], ['notes', position.notes]]),
       deliveries: composeMarkup(deliveries),
       actions: composeMarkup(button('remove-position', t('cask.delete'), contract, position.id, {icon: deleteIcon, variant: 'text'}), button('receive', t('cask.receive'), contract, position.id, {icon: plusIcon, variant: 'secondary', disabled: ['completed', 'cancelled'].includes(phase(position)) || (position.expected != null && count(position) >= position.expected)})),
     })});
@@ -196,7 +198,7 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
       contract: panel({content: composeMarkup(
         facts([['provider', contract.provider], ['reference', contract.reference], ['acquiredOn', date(contract.acquiredOn)],
           ['price', contract.price == null ? '' : formatMoney(contract.price, contract.currency)],
-          ['expected', expectedCount(contract.positions) === null ? '–' : formatNumber(expectedCount(contract.positions))],
+          ['expected', expectedCount(contract.positions) === null ? '' : formatNumber(expectedCount(contract.positions))],
           ['received', formatNumber(received)], ['notes', contract.notes]]),
         renderTemplate('contractActions', {actions: button('remove-contract', t('cask.deleteContract'), contract, '', {variant: 'text', icon: deleteIcon})})
       )}),

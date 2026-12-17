@@ -183,3 +183,13 @@
 .cask-position .section-head {
   margin: 0 0 var(--ds-space-4);
 }
+
+@media (min-width: 701px) {
+  .cask-received-cell {
+    grid-column: 3;
+  }
+
+  .cask-status-cell {
+    grid-column: 4;
+  }
+}

@@ -11,10 +11,10 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:card -->
-{{content:header}}<div class="cask-meta"><span>{{text:meta}}</span><strong>{{text:price}}</strong>
+{{content:header}}<div class="cask-meta"><span>{{text:meta}}</span>{{content:price}}
 </div>
 <div class="cask-table">
-  <div class="cask-table-head"><span>{{t:cask.position}}</span><span>{{t:cask.expectedOn}}</span><span>{{t:cask.received}}</span><span>{{t:cask.status}}</span>
+  <div class="cask-table-head"><span>{{t:cask.position}}</span>{{content:dateHeading}}<span class="cask-received-cell">{{t:cask.received}}</span><span class="cask-status-cell">{{t:cask.status}}</span>
   </div>
   {{content:rows}}
 </div>
@@ -24,9 +24,9 @@
 <div class="cask-table-row">
   <div><strong>{{text:name}}</strong><span class="muted cask-sub">{{text:share}}</span>
   </div>
-  <div><span class="cask-mobile-label">{{t:cask.expectedOn}}</span>{{text:date}}</div>
-  <div><span class="cask-mobile-label">{{t:cask.received}}</span>{{text:received}}</div>
-  <div>{{content:status}}</div>
+  {{content:date}}
+  <div class="cask-received-cell"><span class="cask-mobile-label">{{t:cask.received}}</span>{{text:received}}</div>
+  <div class="cask-status-cell">{{content:status}}</div>
 </div>
 <!-- /wcm-template -->
 
@@ -82,4 +82,16 @@
   {{content:fields}}
   {{content:footer}}
 </form>
+<!-- /wcm-template -->
+
+<!-- wcm-template:cardPrice -->
+<strong>{{text:price}}</strong>
+<!-- /wcm-template -->
+
+<!-- wcm-template:rowDate -->
+<div><span class="cask-mobile-label">{{t:cask.expectedOn}}</span>{{text:date}}</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:dateHeading -->
+<span>{{t:cask.expectedOn}}</span>
 <!-- /wcm-template -->

@@ -76,3 +76,22 @@ test('bottle and cask document rows share the renderer while keeping actions iso
   assert.ok(bottle.some(plan => plan.values.typeAttributes?.href === '/api/bottles/bottle-id/files/document-id'));
   assert.ok(bottle.some(plan => plan.values.evidenceAttributes?.checked === false));
 });
+
+test('missing cask values omit complete detail fields and overview date cells', () => {
+  const current = fixture({provider: '', reference: ' ', price: null,
+    positions: [{id: 'position-id', name: 'Fass 1', kind: 'full', expected: null,
+      phase: 'maturing', percent: 100, deliveries: [], volume: 0}]});
+  current.view.render();
+  const overview = plans(current.page());
+  assert.ok(!overview.some(plan => plan.source.includes('cask-mobile-label') && plan.source.includes('{{text:date}}')));
+  assert.ok(!overview.some(plan => plan.source === '<span>{{t:cask.expectedOn}}</span>'));
+  current.state.selected = 'contract-id';
+  current.view.render();
+  const detail = plans(current.page());
+  const labels = detail.filter(plan => plan.values.labelTag === 'dt').map(plan => plan.values.label);
+  for (const key of ['provider', 'reference', 'price', 'expected', 'expectedOn', 'distilledOn', 'caskType']) {
+    assert.ok(!labels.includes(t('cask.' + key)), key);
+  }
+  assert.ok(labels.includes(t('cask.volume')));
+  assert.ok(labels.includes(t('cask.received')));
+});
