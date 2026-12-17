@@ -9,7 +9,7 @@ import {
   panel, detailField, detailGrid, emptyState, divider, actionToolbar
 } from '../ui/content.js';
 import {displayPhotoPath} from '../../../shared/photo-images.js';
-import {t} from '../i18n/index.js';
+import {t, formatNumber} from '../i18n/index.js';
 import {renderBottlePhotos, renderBottleDocumentAction} from '../ui/bottle-photos.js';
 import {renderPhotoTiles, renderBottleDocuments, referencePhotoLabels, referencePhotoBadge} from '../ui/bottle-attachments.js';
 import {loadTemplates} from '../ui/templates.js';
@@ -138,7 +138,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
           entry.purchasePrice != null && entry.purchasePrice !== '' ?
             detailField({
               label: t('detail.meta.priceLabel'),
-              value: `${entry.purchasePrice} ${entry.currency || 'EUR'}`,
+              value: `${formatNumber(Number(entry.purchasePrice), {minimumFractionDigits: 2, maximumFractionDigits: 2})} ${entry.currency || 'EUR'}`,
             }) : '',
           storageName != null ? detailField({
             label: t('detail.fields.storageLocation'),

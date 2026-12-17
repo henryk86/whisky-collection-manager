@@ -24,12 +24,28 @@ export const displayImageUrl = (p, variant = 'display') => p?.startsWith('images
 export const formatValue = n => n == null || n === '' ? '–' : String(n ?? '');
 
 /**
- * Formats a date in the current application language.
+ * Formats a date in the current application language. German uses two-digit
+ * days and months; English uses a day-first date with an uppercase month name.
+ * ISO calendar dates retain their recorded day in every time zone.
  *
  * @param {string|number|Date|null|undefined} val Date value; falsy values indicate missing dates.
  * @return {string} Localized date or the missing-value dash.
  */
-export const formatDate = val => val ? new Date(val).toLocaleDateString(currentLanguage()) : '–';
+export function formatDate(val) {
+  if (!val) return '–';
+  const date = new Date(val);
+  const language = currentLanguage();
+  const calendarDate = typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(val);
+  /** @type {Intl.DateTimeFormatOptions} */
+  const options = calendarDate ? {timeZone: 'UTC'} : {};
+  if (language === 'en') {
+    return date.toLocaleDateString('en-GB', {...options, day: '2-digit', month: 'short', year: 'numeric'}).toUpperCase();
+  }
+  if (language === 'de') {
+    return date.toLocaleDateString(language, {...options, day: '2-digit', month: '2-digit', year: 'numeric'});
+  }
+  return date.toLocaleDateString(language, options);
+}
 
 
 /**
