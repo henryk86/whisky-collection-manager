@@ -66,6 +66,37 @@ aktiviert) und 3543 (HTTPS) lokal weiter; vorhandene TLS- und Host-Prüfungen
 bleiben unverändert. Native Startbefehle und die Produktions-Docker-Installation
 sind weiterhin möglich.
 
+#### OpenPGP-signierte Git-Commits
+
+Git kann im Container oder weiterhin auf dem Host verwendet werden. VS Code
+übernimmt die lokale Git-Konfiguration und unterstützt die Weiterleitung des
+GPG-Agenten. GnuPG ist im Dev-Container-Image installiert. Unter Windows muss
+der vorhandene Schlüssel für das native GnuPG (z. B. Gpg4win/Kleopatra)
+verfügbar sein; eine nur in Git Bash eingerichtete GPG-Umgebung genügt nicht
+unbedingt. Keine privaten Schlüssel in das Image oder Repository kopieren.
+
+Nach dem Öffnen des Containers prüfen:
+
+```bash
+gpg --list-secret-keys --keyid-format long
+git config --get user.signingkey
+git config --get commit.gpgsign
+git config --show-origin --get gpg.program
+```
+
+Falls Git auf einen Windows-spezifischen GPG-Programmpfad verweist, im
+Container die globale Git-Konfiguration auf `gpg` setzen:
+
+```bash
+git config --global gpg.program gpg
+```
+
+Repository-lokale Git-Einstellungen werden mit dem Host geteilt und sollten
+nicht auf einen nur im Container gültigen Pfad umgestellt werden.
+Falls die Agent-Weiterleitung nicht funktioniert, können Commits weiterhin
+auf dem Host signiert werden. Weitere Hinweise:
+[Git-Zugangsdaten in Dev Containers](https://code.visualstudio.com/remote/advancedcontainers/sharing-git-credentials).
+
 ### Lokale Umgebungskonfiguration
 
 Starthelfer und Server verwenden den nativen Node.js-Parser für `.env`. Bereits gesetzte Prozessvariablen (auch leere Werte) haben Vorrang. Innerhalb der Datei gilt die letzte Zuweisung eines Namens; Werte mit einem literalen `#` in Anführungszeichen setzen. Bei einem Update von Versionen vor 1.30.1 insbesondere unquotierte `#` in Werten und doppelte Zuweisungen prüfen: Der frühere Parser behielt `#` im Wert und verwendete die erste Zuweisung. Docker Compose und die Installationsskripte verwenden eigene Parser; für gemeinsam genutzte Dateien gilt die [portable Syntax](DOCKER_BACKUP.md#portable-env-syntax).

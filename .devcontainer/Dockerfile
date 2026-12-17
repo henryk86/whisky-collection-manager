@@ -6,7 +6,7 @@ USER root
 # The native and deployment integration tests need more than the npm modules.
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        bash ca-certificates curl gettext-base git nginx openssl python3 rclone sudo unzip zip \
+        bash ca-certificates curl gettext-base git gnupg2 nginx openssl python3 rclone sudo unzip zip \
     && rm -rf /var/lib/apt/lists/* \
     && printf 'node ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/wcm-node \
     && chmod 0440 /etc/sudoers.d/wcm-node
