@@ -3,13 +3,13 @@ import {tagList} from '../ui/tags.js';
 import {entryTags} from '../../../shared/collection-tags.js';
 import {BOTTLING_PROPERTIES, hasBottlingDetail} from '../../../shared/bottling-properties.js';
 import {composeMarkup} from '../ui/render-plan.js';
-import {t, currentLanguage} from '../i18n/index.js';
+import {t, formatNumber} from '../i18n/index.js';
 import {chevronLeftIcon, chevronRightIcon, chevronsLeftIcon, chevronsRightIcon, bottlingCharacteristicIcons} from '../ui/action-icons.js';
 import {inventoryCountGroups} from '../domain/inventory-counts.js';
 import {visiblePages, PAGE_SIZE_OPTIONS} from '../domain/pagination.js';
 import {glencairnRatingSymbol} from '../ui/glencairn-icon.js';
 import {loadTemplates} from '../ui/templates.js';
-import {displayImageUrl} from '../ui/format.js';
+import {displayImageUrl, formatDate, formatMoney} from '../ui/format.js';
 
 const renderTemplate = await loadTemplates('collection/home.html');
 
@@ -51,7 +51,7 @@ export function overviewField(value, suffix = '') {
 export function overviewFacts(bottling) {
   return [
     hasBottlingDetail(bottling.ageYears) ? t('home.facts.years', {count: bottling.ageYears}) : '',
-    overviewField(bottling.abv, ' % Vol.'),
+    hasBottlingDetail(bottling.abv) ? `${formatNumber(Number(bottling.abv))} % Vol.` : '',
   ].filter(Boolean);
 }
 
@@ -88,7 +88,7 @@ export function collectionTableCell(columnId, model) {
     case 'inventory': value = bottle?.inventoryNumber ? `#${String(bottle.inventoryNumber ?? '')}` : t('imports.bottles.noInventoryNumber'); break;
     case 'distillery': value = String(origin ?? ''); break;
     case 'age': value = overviewField(bottling.ageYears); break;
-    case 'abv': value = overviewField(bottling.abv, ' %'); break;
+    case 'abv': value = hasBottlingDetail(bottling.abv) ? `${formatNumber(Number(bottling.abv))} %` : ''; break;
     case 'characteristics': {
       const confirmed = new Map(model.characteristics.map(({key, label}) => [key, label]));
       value = renderTemplate('tableCharacteristics', {
@@ -108,7 +108,7 @@ export function collectionTableCell(columnId, model) {
         t(
           'home.table.scoreValue',
           {
-            score: new Intl.NumberFormat(currentLanguage() === 'de' ? 'de-DE' : 'en-US', {maximumFractionDigits: 2}).format(Number(score)),
+            score: formatNumber(Number(score), {maximumFractionDigits: 2}),
           }
         );
       break;
@@ -119,12 +119,9 @@ export function collectionTableCell(columnId, model) {
         statusText: statusText(bottle.status),
       }) : ''; break;
     case 'type': value = bottle ? t(bottle.volumeType === 'sample' ? 'imports.bottles.sample' : 'imports.bottles.standard') : ''; break;
-    case 'size': value = bottle?.volumeMl != null ? `${String(bottle.volumeMl ?? '')} ml` : ''; break;
+    case 'size': value = bottle?.volumeMl != null ? `${formatNumber(bottle.volumeMl)} ml` : ''; break;
     case 'price': {
-      value = price ? new Intl.NumberFormat(
-        currentLanguage() === 'de' ? 'de-DE' : 'en-US',
-        {style: 'currency', currency: price.currency}
-      ).format(price.value) : '–';
+      value = price ? formatMoney(price.value, price.currency) : '–';
       break;
     }
     case 'caskType': return renderTemplate('caskTableCell', {value: overviewField(bottling.caskType)});
@@ -132,9 +129,13 @@ export function collectionTableCell(columnId, model) {
     case 'tasted': {
       const date = columnId === 'updated' ? updated : tasted;
       value = date && Number.isFinite(new Date(date).getTime()) ?
-        String((new Date(date).toLocaleDateString(currentLanguage())) ?? '') : '–';
+        formatDate(date) : '–';
       break;
     }
+    case 'purchaseDate':
+    case 'openedAt':
+    case 'emptiedAt': value = bottle?.[columnId] ? formatDate(bottle[columnId]) : ''; break;
+    case 'limitedEditionCount': value = hasBottlingDetail(bottling.limitedEditionCount) ? formatNumber(Number(bottling.limitedEditionCount)) : ''; break;
     default: value = overviewField(model.extraFields?.[columnId]);
   }
   return renderTemplate('td', {value: value, });
@@ -154,8 +155,8 @@ export function collectionCardRating(bottling, photoId = null) {
   const unique = String(photoId || bottling.id || 'bottling').replace(/[^a-zA-Z0-9_-]/g, '-');
   const glasses = composeMarkup(fills.map((fill, i) => glencairnRatingSymbol({fill, id: `overview-rating-${unique}-${i}`})));
   return renderTemplate('collectionCardRating', {
-    ratingScore: t('home.filters.ratingScore', {score: String(safe).replace('.', ','), }),
-    title: t('home.filters.ratingScore', {score: String(safe).replace('.', ','), }),
+    ratingScore: t('home.filters.ratingScore', {score: formatNumber(safe), }),
+    title: t('home.filters.ratingScore', {score: formatNumber(safe), }),
     glasses: glasses,
   });
 }
@@ -187,9 +188,9 @@ export function pagerHtml({page, pageCount, total, from, to}, selectedSize,
   const pages = composeMarkup(visiblePages(page, pageCount).map(number =>
     number === '…'
       ? renderTemplate('paginationEllipsis')
-      : actionButton({size: 'small', className: 'pagination-button' + String(number === page ? ' current' : ''), ariaLabel: t("home.pagination.pageLabel", {page: number}), trustedContent: number, data: {'page-to': number}, attributes: {...(number === page ? {"aria-current": "page"} : {})}})));
+      : actionButton({size: 'small', className: 'pagination-button' + String(number === page ? ' current' : ''), ariaLabel: t("home.pagination.pageLabel", {page: number}), trustedContent: formatNumber(Number(number)), data: {'page-to': number}, attributes: {...(number === page ? {"aria-current": "page"} : {})}})));
   return renderTemplate('collectionPagination', {
-    rangeSummary: t("home.pagination.rangeSummary", {from, to, total, label}),
+    rangeSummary: t("home.pagination.rangeSummary", {from: formatNumber(from), to: formatNumber(to), total, label}),
     button: button(1, chevronsLeftIcon, t('home.pagination.first'), page === 1),
     previousPageButton: button(Math.max(1, page - 1), chevronLeftIcon, t('home.pagination.previous'), page === 1),
     pages: pages,

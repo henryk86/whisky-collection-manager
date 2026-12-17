@@ -1,7 +1,8 @@
 import {insuranceInventory, insuranceEvidencePaths} from '../../domain/insurance.js';
-import {currentLanguage, t} from '../../i18n/index.js';
+import {currentLanguage, t, formatNumber} from '../../i18n/index.js';
 import {httpResponseError} from '../../api.js';
 import {TextPdf, wrapReportText, renderGlyph} from './pdf.js';
+import {formatDate, formatDateTime, formatMoney} from '../../ui/format.js';
 import {resourceUrl} from '../../ui/resource-url.js';
 
 /**
@@ -38,7 +39,7 @@ function photoUrl(path) {
  * @return {string} Localized purchase price.
  */
 function amount(value, currency) {
-  return new Intl.NumberFormat(currentLanguage(), {style: 'currency', currency}).format(value);
+  return formatMoney(value, currency);
 }
 
 /**
@@ -137,7 +138,7 @@ class Report {
     }
     this.pdf.rect(LEFT, first ? 150 : 78, CONTENT_WIDTH, first ? 3 : 2, PRINT.gold);
     this.pdf.rect(LEFT, 1658, CONTENT_WIDTH, 2, PRINT.gold);
-    const date = new Intl.DateTimeFormat(currentLanguage(), {dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC'}).format(new Date(this.timestamp));
+    const date = formatDateTime(this.timestamp, 'UTC', false);
     this.text(`${t('insurance.snapshot')}: ${date}`, LEFT, 1696, 20, false, PRINT.muted);
     const pageLabel = t('insurance.pdfPage', {page: this.page});
     this.text(pageLabel, RIGHT - this.measure(pageLabel, 20), 1696, 20, false, PRINT.muted);
@@ -505,9 +506,9 @@ export async function buildInsuranceExport(state, format, progress = () => {}) {
         }
         const fields = [
           {label: t('forms.bottle.purchasePrice'), value: row.checks.price ? amount(bottle.purchasePrice, bottle.currency) : '', prominent: true},
-          {label: t('insurance.volume'), value: row.volumeMl == null ? '' : `${new Intl.NumberFormat(language, {maximumFractionDigits: 20}).format(row.volumeMl)} ml`},
-          {label: t('insurance.abv'), value: row.abv == null ? '' : `${new Intl.NumberFormat(language, {maximumFractionDigits: 20}).format(row.abv)} %`},
-          {label: t('insurance.date'), value: row.checks.date ? new Intl.DateTimeFormat(currentLanguage(), {dateStyle: 'medium', timeZone: 'UTC'}).format(new Date(`${bottle.purchaseDate}T00:00:00Z`)) : ''},
+          {label: t('insurance.volume'), value: row.volumeMl == null ? '' : `${formatNumber(row.volumeMl)} ml`},
+          {label: t('insurance.abv'), value: row.abv == null ? '' : `${formatNumber(row.abv)} %`},
+          {label: t('insurance.date'), value: row.checks.date ? formatDate(bottle.purchaseDate) : ''},
           {label: t('forms.bottle.seller'), value: bottle.merchant},
           {label: t('insurance.location'), value: row.place?.label},
           {label: t('forms.bottling.label'), value: row.label},

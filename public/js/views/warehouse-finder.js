@@ -3,7 +3,7 @@ import {arrowRightIcon, locationIcon, warehouseIcon} from '../ui/action-icons.js
 import {actionLink, actionButton} from '../ui/buttons.js';
 import {composeMarkup} from '../ui/render-plan.js';
 /** Compact results for locating an actual physical bottle, not bulk editing. */
-import {t} from '../i18n/index.js';
+import {t, formatNumber} from '../i18n/index.js';
 import {displayImageUrl} from '../ui/format.js';
 import {routeUrl} from '../navigation/routes.js';
 import {loadTemplates} from '../ui/templates.js';
@@ -27,7 +27,7 @@ export function renderWarehouseFinderResults({items, total, page, pages}) {
     const photo = bottle.photoPath ? renderTemplate('img', {src: String(displayImageUrl(bottle.photoPath, 'thumb') ?? ''), }) : renderTemplate('img2');
     const inventory = bottle.number ? `#${String(bottle.number ?? '')} · ` : '';
     const status = bottleStatusText(bottle.status, '');
-    const volume = bottle.volumeMl != null ? `${String(bottle.volumeMl ?? '')} ml` : '';
+    const volume = bottle.volumeMl != null ? `${formatNumber(bottle.volumeMl)} ml` : '';
     const type = bottle.volumeType === 'sample' ? t('forms.bottle.sampleBottle') : '';
     const meta = [volume, type, status].filter(Boolean).join(' · ');
     const details = bottle.bottlingId

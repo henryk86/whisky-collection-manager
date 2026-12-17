@@ -1,6 +1,6 @@
 import {composeMarkup} from '../../ui/render-plan.js';
 import {actionButton} from '../../ui/buttons.js';
-import {t} from '../../i18n/index.js';
+import {t, formatNumber} from '../../i18n/index.js';
 import {inventoryScanIcon, closeIcon, sparkleIcon, successIcon} from '../../ui/action-icons.js';
 import {textInput, selectInput, areaInput} from '../../ui/fields.js';
 import {bottleStatusOptions, whiskyTypeName}
@@ -40,10 +40,10 @@ export function createBottleForm({state, selectors}) {
         t('forms.bottling.ageYears'),
         owner.ageYears == null ? '' : t('home.facts.years', {count: owner.ageYears}),
       ],
-      [t('forms.bottling.abv'), owner.abv == null ? '' : `${owner.abv} % Vol.`],
+      [t('forms.bottling.abv'), owner.abv == null ? '' : `${formatNumber(owner.abv)} % Vol.`],
       [
         t('forms.bottling.nominalVolume'),
-        owner.volumeMl == null ? '' : `${owner.volumeMl} ml`,
+        owner.volumeMl == null ? '' : `${formatNumber(owner.volumeMl)} ml`,
       ],
     ].filter(([, value]) => value);
     const context = renderTemplate('bottlingContext', {

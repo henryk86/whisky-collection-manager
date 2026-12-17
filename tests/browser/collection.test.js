@@ -2253,7 +2253,7 @@ test('browser: physical collection cards place inventory badges inside the photo
     const unnumbered = page.locator('.whisky-card').filter({hasText: 'Unnumbered bottle'});
     assert.equal(await unnumbered.count(), 1);
     assert.equal(await unnumbered.locator('.collection-card-inventory').count(), 0);
-    assert.equal(await card.locator('.card-body .card-facts').textContent(), '700 ml · 25 Jahre · 52.1 % Vol.');
+    assert.equal(await card.locator('.card-body .card-facts').textContent(), '700 ml · 25 Jahre · 52,1 % Vol.');
     assert.doesNotMatch(await card.locator('.card-body').textContent(), /000002/);
     for (const theme of ['light', 'dark']) {
       await page.evaluate(value => {document.documentElement.dataset.theme = value;}, theme);

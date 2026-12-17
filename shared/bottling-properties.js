@@ -72,13 +72,13 @@ export function distillationYearOnlyOf(subject) {
 /**
  * Preserve year-only precision and show exact dates without repeating their years.
  * @param {Parameters<typeof distillationYearsOf>[0]} subject Release metadata.
- * @param {boolean=} human Whether to render dates in DD.MM.YYYY format.
+ * @param {((date: string) => string|null|undefined)=} formatDate Optional localized date formatter; otherwise retain ISO dates.
  * @return {string} Chronological list of dates and uncovered years.
  */
-export function distillationPeriodText(subject, human = false) {
+export function distillationPeriodText(subject, formatDate) {
   const dates = distillationDatesOf(subject);
   const years = distillationYearOnlyOf(subject);
-  return [...dates, ...years.map(year => String(year).padStart(4, '0'))].sort().map(value => human && value.length === 10 ? value.split('-').reverse().join('.') : value).join(', ');
+  return [...dates, ...years.map(year => String(year).padStart(4, '0'))].sort().map(value => formatDate && value.length === 10 ? formatDate(value) : value).join(', ');
 }
 
 /**

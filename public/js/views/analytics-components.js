@@ -3,8 +3,9 @@ import {UNKNOWN_CURRENCY} from '../domain/analytics.js';
 import {createRankBarViewModel, aggregateAnalyticsPeriods, createCompositionViewModel, sortAnalyticsPeriods} from './models/analytics.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {headingTitle} from '../ui/headers.js';
-import {t, currentLanguage} from '../i18n/index.js';
+import {t, formatNumber} from '../i18n/index.js';
 import {emptyState, panel as contentPanel} from '../ui/content.js';
+import {formatMoney} from '../ui/format.js';
 import {loadTemplates} from '../ui/templates.js';
 
 const renderTemplate = await loadTemplates('analytics/analytics.html');
@@ -15,7 +16,7 @@ const renderTemplate = await loadTemplates('analytics/analytics.html');
  * @param {*} v Value to evaluate.
  * @return {string} Localized numeric label with at most one decimal place, or a dash for non-finite values.
  */
-export const number = v => Number.isFinite(v) ? new Intl.NumberFormat(currentLanguage(), {maximumFractionDigits: 1}).format(v) : '–';
+export const number = v => Number.isFinite(v) ? formatNumber(v, {maximumFractionDigits: 1}) : '–';
 
 /**
  * Formats an amount in the requested currency or uses the unknown-currency fallback.
@@ -26,11 +27,8 @@ export const number = v => Number.isFinite(v) ? new Intl.NumberFormat(currentLan
  */
 export const money = (v, currency) => {
   if (!Number.isFinite(v)) return '–';
-  if (currency === UNKNOWN_CURRENCY || !/^[A-Z]{3}$/.test(currency)) return t("analytics.finance.unknownCurrency", {amount: number(v)});
-  try {
-    return new Intl.NumberFormat(currentLanguage(), {style: 'currency', currency, maximumFractionDigits: 2}).format(v);
-  }
-  catch {return `${number(v)} ${currency}`;}
+  if (currency === UNKNOWN_CURRENCY || !/^[A-Z]{3}$/.test(currency)) return t("analytics.finance.unknownCurrency", {amount: formatMoney(v, '')});
+  return formatMoney(v, currency);
 };
 
 /**
@@ -208,7 +206,7 @@ export function composition(rows, {drill = null} = {}) {
     });
   }));
   return renderTemplate('analyticsComposition', {
-    ariaLabel: String((segments.map(({row}) => `${row.displayName ?? categoryLabel(row)}: ${row.count}`).join(', ')) ?? ''),
+    ariaLabel: String((segments.map(({row}) => `${row.displayName ?? categoryLabel(row)}: ${number(row.count)}`).join(', ')) ?? ''),
     slices: slices.join(','),
     number: number(total),
     legend: legend,

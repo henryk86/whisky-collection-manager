@@ -1,5 +1,6 @@
 import {request, sessionRevision} from '../api.js';
 import {t, currentLanguage} from '../i18n/index.js';
+import {formatDateTime} from '../ui/format.js';
 import {loadTemplates} from '../ui/templates.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {panel, detailGrid, detailField, actionToolbar, emptyState, loadingState} from '../ui/content.js';
@@ -265,7 +266,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
           detailField({label: t('quickCapture.sessionOwner'), value: session.owner || t('quickCapture.guestOwner')}),
           detailField({label: t('quickCapture.laptop'), value: t(session.producerOnline ? 'quickCapture.deviceOnline' : 'quickCapture.deviceOffline')}),
           detailField({label: t('quickCapture.phone'), value: session.device ? [session.device.name || captureDeviceLabel(session.device.type), t(session.device.online ? 'quickCapture.deviceOnline' : 'quickCapture.deviceOffline')].join(' · ') : t('quickCapture.notPaired')}),
-          detailField({label: t('quickCapture.sessionExpires'), value: new Intl.DateTimeFormat(currentLanguage(), {dateStyle: 'medium', timeStyle: 'short'}).format(session.expires)}),
+          detailField({label: t('quickCapture.sessionExpires'), value: formatDateTime(session.expires, undefined, false)}),
           detailField({label: t('quickCapture.sessionQueue'), value: t('quickCapture.summary', {done: session.completed, pending: session.pending})}),
         ]), {columns: 2, tag: 'dl'}),
         actions: actionToolbar(actionButton({icon: logoutIcon, label: t('quickCapture.end'), action: 'quick-capture-manage-end', variant: 'destructive', data: {id: session.id}, disabled: managementBusy})),

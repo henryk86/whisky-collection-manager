@@ -1,3 +1,4 @@
+import {localizedDate, localizedDateTime, localizedMoney} from '../../../shared/display-format.js';
 import {currentLanguage, formatNumber} from '../i18n/index.js';
 /**
  * Encodes an application-relative stored image path for display.
@@ -24,28 +25,28 @@ export const displayImageUrl = (p, variant = 'display') => p?.startsWith('images
 export const formatValue = n => n == null || n === '' ? '–' : String(n ?? '');
 
 /**
- * Formats a date in the current application language. German uses two-digit
- * days and months; English uses a day-first date with an uppercase month name.
- * ISO calendar dates retain their recorded day in every time zone.
- *
- * @param {string|number|Date|null|undefined} val Date value; falsy values indicate missing dates.
- * @return {string} Localized date or the missing-value dash.
+ * Displays a date using the active locale.
+ * @param {string|number|Date|null|undefined} val Calendar date or timestamp.
+ * @return {string} Localized date or dash.
  */
-export function formatDate(val) {
-  if (!val) return '–';
-  const date = new Date(val);
-  const language = currentLanguage();
-  const calendarDate = typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(val);
-  /** @type {Intl.DateTimeFormatOptions} */
-  const options = calendarDate ? {timeZone: 'UTC'} : {};
-  if (language === 'en') {
-    return date.toLocaleDateString('en-GB', {...options, day: '2-digit', month: 'short', year: 'numeric'}).toUpperCase();
-  }
-  if (language === 'de') {
-    return date.toLocaleDateString(language, {...options, day: '2-digit', month: '2-digit', year: 'numeric'});
-  }
-  return date.toLocaleDateString(language, options);
-}
+export const formatDate = val => localizedDate(val, currentLanguage());
+
+/**
+ * Displays a timestamp using the active locale.
+ * @param {string|number|Date|null|undefined} val Timestamp.
+ * @param {string=} timeZone Optional timezone.
+ * @param {boolean=} seconds Whether to include seconds.
+ * @return {string} Localized timestamp or dash.
+ */
+export const formatDateTime = (val, timeZone, seconds) => localizedDateTime(val, currentLanguage(), timeZone, seconds);
+
+/**
+ * Displays an amount with two decimals and a trailing currency code.
+ * @param {number} val Amount.
+ * @param {string} currency Currency code or empty text if unknown.
+ * @return {string} Localized monetary amount.
+ */
+export const formatMoney = (val, currency) => localizedMoney(val, currentLanguage(), currency);
 
 
 /**

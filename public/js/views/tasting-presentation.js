@@ -2,7 +2,7 @@ import {bottlingDistilleryIds} from '../../../shared/collection-selectors.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {actionButton} from '../ui/buttons.js';
 import {headingTitle, pageHeader, backNavigation} from '../ui/headers.js';
-import {t} from '../i18n/index.js';
+import {t, formatNumber} from '../i18n/index.js';
 import {detailField, detailGrid, actionToolbar} from '../ui/content.js';
 import {formatDate, displayImageUrl} from '../ui/format.js';
 import {flavorChart} from '../ui/flavor-profile.js';
@@ -34,7 +34,7 @@ export function createTastingPresentation({state, selectors}) {
       `${t('forms.bottling.ageYears')}: ${t('home.facts.years', {count: bottling.ageYears})}` : '',
     owned && typeof bottling?.caskType === 'string' && bottling.caskType.trim() ? `${t('forms.bottling.caskType')}: ${bottling.caskType.trim()}` : '',
     bottling?.abv != null && bottling.abv !== '' ?
-      `${t('forms.bottling.abv')}: ${String(bottling.abv).replace('.', ',')} % Vol.` : '',
+      `${t('forms.bottling.abv')}: ${formatNumber(Number(bottling.abv))} % Vol.` : '',
     !owned && bottling?.bottler ? `${t('forms.bottling.bottler')}: ${bottling.bottler}` : '',
     !owned && bottling?.releaseYear != null && bottling.releaseYear !== '' ?
       `${t('forms.bottling.releaseYear')}: ${bottling.releaseYear}` : '',
@@ -158,7 +158,7 @@ export function createTastingPresentation({state, selectors}) {
    * @param {*} record Record to validate or persist.
    * @return {string} Localized unrated label or formatted rating followed by the 100-point scale.
    */
-  const tastingRating = record => record.rating == null ? t('tasting.unrated') : `${String(record.rating)} / 100`;
+  const tastingRating = record => record.rating == null ? t('tasting.unrated') : `${formatNumber(record.rating)} / 100`;
 
   /**
    * Prepares displayed scalar value or muted missing-value indicator.

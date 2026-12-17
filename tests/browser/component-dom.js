@@ -26,8 +26,9 @@ async function componentPage() {
   page = await browser.newPage();
   lifecycle = createRouteLifecycle(async (request, signal) => {
     const url = new URL(request.url());
-    if (url.origin !== origin || !/^\/(?:style\.css|(?:js\/|locales\/|styles\/)[\w./-]+|templates\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.html)$/.test(url.pathname) || url.pathname.includes('..')) return null;
-    const body = await readFile(new URL(`../../public${url.pathname}`, import.meta.url), {signal});
+    const sharedFormat = url.pathname === '/shared/display-format.js';
+    if (url.origin !== origin || !sharedFormat && !/^\/(?:style\.css|(?:js\/|locales\/|styles\/)[\w./-]+|templates\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.html)$/.test(url.pathname) || url.pathname.includes('..')) return null;
+    const body = await readFile(new URL(`../..${sharedFormat ? '' : '/public'}${url.pathname}`, import.meta.url), {signal});
     const contentType = url.pathname.endsWith('.css') ? 'text/css' : url.pathname.endsWith('.json') ? 'application/json' : url.pathname.endsWith('.html') ? 'text/html' : 'text/javascript';
     return {body, headers: {'Access-Control-Allow-Origin': '*'}, contentType};
   });

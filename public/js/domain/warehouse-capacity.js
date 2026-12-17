@@ -1,4 +1,4 @@
-import {t} from '../i18n/index.js';
+import {t, formatNumber} from '../i18n/index.js';
 
 /**
  * Capacity is expressed in physical bottle slots, never litres or floor area.
@@ -52,5 +52,5 @@ export function capacityLabel(summary) {
   if (summary.shelves === 0) return t('warehouse.capacity.noShelves');
   if (summary.unlimited === 0) return t('warehouse.capacity.defined', {count: summary.defined});
   if (summary.defined === 0) return t('warehouse.capacity.onlyUnlimited', {count: summary.unlimited});
-  return t('warehouse.capacity.partialUnlimited', {count: summary.unlimited, places: summary.defined});
+  return t('warehouse.capacity.partialUnlimited', {count: summary.unlimited, places: formatNumber(summary.defined)});
 }

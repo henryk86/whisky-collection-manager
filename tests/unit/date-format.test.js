@@ -27,3 +27,20 @@ test('calendar dates use the application language and do not shift in other time
     else globalThis.location = previousLocation;
   }
 });
+
+
+test('display formatters agree on dates, timestamps, fractional quantities and monetary amounts', async () => {
+  const {localizedDate, localizedDateTime, localizedNumber, localizedMoney} = await import('../../shared/display-format.js');
+  assert.equal(localizedDate('2026-09-02', 'de'), '02.09.2026');
+  assert.equal(localizedDate('2026-09-02', 'en'), '02 SEP 2026');
+  assert.equal(localizedDate('0001-01-02', 'de'), '02.01.0001');
+  assert.equal(localizedDate('0001-01-02', 'en'), '02 JAN 0001');
+  assert.equal(localizedDateTime('2026-03-02T13:15:12Z', 'de', 'UTC'), '02.03.2026, 13:15:12');
+  assert.match(localizedDateTime('2026-03-02T13:15:12Z', 'en', 'UTC'), /^02 MAR 2026, /);
+  assert.equal(localizedDate('invalid', 'en'), '–');
+  assert.equal(localizedNumber(1234.56789, 'de'), '1.234,56789');
+  assert.equal(localizedNumber(1234.56789, 'en'), '1,234.56789');
+  assert.equal(localizedMoney(1234.5, 'de', 'GBP'), '1.234,50 GBP');
+  assert.equal(localizedMoney(1234.5, 'en', 'GBP'), '1,234.50 GBP');
+  assert.equal(localizedMoney(0, 'en', 'EUR'), '0.00 EUR');
+});

@@ -2,7 +2,7 @@ import {arrowRightIcon, closeIcon, deleteIcon, downloadIcon, uploadIcon, verifyI
 import {composeMarkup} from '../../ui/render-plan.js';
 import {actionButton} from '../../ui/buttons.js';
 import {t} from '../../i18n/index.js';
-import {formatMiB} from '../../ui/format.js';
+import {formatMiB, formatDateTime} from '../../ui/format.js';
 /**
  * Backup admin key is intentionally held in memory only, never in localStorage.
  */
@@ -407,7 +407,7 @@ export function createBackupController({state, render, showModal, closeModal, re
         bottlings: result.bottlings,
         bottles: result.bottles,
         distilleries: result.distilleries,
-        restoredAssets: t("features.backups.restoredAssets", {count: result.files, size: (result.bytes / 1048576).toFixed(1)}),
+        restoredAssets: t("features.backups.restoredAssets", {count: result.files, size: formatMiB(result.bytes)}),
         closeModalButton: actionButton({
           icon: closeIcon,
           label: t("common.actions.cancel"),
@@ -637,7 +637,7 @@ export function createBackupController({state, render, showModal, closeModal, re
             renderTemplate('restoreOption', {
               id: s.id,
               shortId: s.shortId,
-              toLocaleString: new Date(s.time).toLocaleString('de-DE'),
+              toLocaleString: formatDateTime(s.time),
             }))) :
           renderTemplate('restoreOption2'),
         closeModalButton: actionButton({

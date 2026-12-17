@@ -3,6 +3,7 @@ import {shelfLevels, visibleShelfFront, doorRangeForIndex, furnitureHeight} from
 import {storagePath} from '../../domain/warehouse-storage-path.js';
 import {displayedTastingRating} from '../../../../shared/tasting-records.js';
 import {t, formatNumber} from '../../i18n/index.js';
+import {formatDate, formatMoney} from '../../ui/format.js';
 
 /**
  * Prepares the scaled floor-plan geometry and occupancy independently of SVG.
@@ -108,6 +109,7 @@ export function createBottlePreviewFacts(w, bottle, bottling, physicalBottle) {
   // The live warehouse resource includes every fact needed by this preview.
   const release = bottling || bottle;
   const physical = physicalBottle || bottle;
+  const rating = bottling ? displayedTastingRating(bottling) : bottle.rating;
   return [
     [
       t('forms.bottle.inventoryNumber'),
@@ -136,15 +138,15 @@ export function createBottlePreviewFacts(w, bottle, bottling, physicalBottle) {
       t('forms.bottling.abv'),
       release?.abv == null ? null : `${formatNumber(release.abv)} % Vol.`,
     ],
-    [t('forms.bottle.purchaseDate'), physical?.purchaseDate],
-    [t('forms.bottle.openingDate'), physical?.openedAt],
-    [t('forms.bottle.emptyDate'), physical?.emptiedAt],
+    [t('forms.bottle.purchaseDate'), physical?.purchaseDate ? formatDate(physical.purchaseDate) : null],
+    [t('forms.bottle.openingDate'), physical?.openedAt ? formatDate(physical.openedAt) : null],
+    [t('forms.bottle.emptyDate'), physical?.emptiedAt ? formatDate(physical.emptiedAt) : null],
     [
       t('forms.bottle.purchasePrice'),
       physical?.purchasePrice == null ? null :
-        `${formatNumber(physical.purchasePrice)} ${physical.currency || 'EUR'}`,
+        formatMoney(physical.purchasePrice, physical.currency || 'EUR'),
     ],
     [t('forms.bottle.seller'), physical?.merchant],
-    [t('forms.bottle.rating'), bottling ? displayedTastingRating(bottling) : bottle.rating],
+    [t('forms.bottle.rating'), rating == null ? null : formatNumber(rating)],
   ].filter(([, value]) => value !== null && value !== undefined && value !== '');
 }

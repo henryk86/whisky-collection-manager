@@ -1,5 +1,5 @@
 import {composeMarkup} from './render-plan.js';
-import {t} from '../i18n/index.js';
+import {t, formatNumber} from '../i18n/index.js';
 import {glencairnRatingSymbol} from './glencairn-icon.js';
 import {loadTemplates} from './templates.js';
 
@@ -15,7 +15,7 @@ const renderTemplate = await loadTemplates('components/glencairn-rating.html');
  */
 export function glencairnRating(rating) {
   const safe = rating == null ? null : Math.max(0, Math.min(100, Number(rating)));
-  const inputValue = safe == null ? '' : String(safe).replace('.', ',');
+  const inputValue = safe == null ? '' : formatNumber(safe, {useGrouping: false});
   return renderTemplate('tastingRating', {
     ratingValue: safe ?? '',
     rating: t('tasting.rating'),
