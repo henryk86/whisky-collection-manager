@@ -25,6 +25,8 @@ export const apiErrorFallbacks = Object.freeze({
     "Bottle type belongs to a physical bottle, not a bottling.",
   "api.errors.bottleTypeOnPhysicalBottle": "Bottle type belongs to the physical bottle.",
   "api.errors.bottlingBottleListIsMissing": "Bottling bottle list is missing.",
+  "api.errors.caskParticipationNotFound": "Cask participation not found.",
+  "api.errors.invalidCaskParticipation": "Invalid cask participation or delivery quantity.",
   "api.errors.bottlingNotFound": "Bottling not found.",
   "api.errors.bottlingReferencesAnUnknownDistillery": "Bottling references an unknown distillery.",
   "api.errors.bottlingSelectionRequired": "Select exactly one bottling.",

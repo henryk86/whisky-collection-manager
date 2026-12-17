@@ -1,0 +1,76 @@
+<!-- wcm-template:page -->
+<div class="cask-page">{{content:header}}{{content:body}}</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:stack -->
+<div class="cask-stack">{{content:items}}</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:card -->
+{{content:header}}<div class="cask-meta"><span>{{text:meta}}</span><strong>{{text:price}}</strong>
+</div>
+<div class="cask-table">
+  <div class="cask-table-head"><span>{{t:cask.position}}</span><span>{{t:cask.expectedOn}}</span><span>{{t:cask.received}}</span><span>{{t:cask.status}}</span>
+  </div>
+  {{content:rows}}
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:row -->
+<div class="cask-table-row">
+  <div><strong>{{text:name}}</strong><span class="muted cask-sub">{{text:share}}</span>
+  </div>
+  <div><span class="cask-mobile-label">{{t:cask.expectedOn}}</span>{{text:date}}</div>
+  <div><span class="cask-mobile-label">{{t:cask.received}}</span>{{text:received}}</div>
+  <div>{{content:status}}</div>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:status -->
+<span class="badge {{attr:className}}">{{text:label}}</span>
+<!-- /wcm-template -->
+
+<!-- wcm-template:detail -->
+<div class="cask-detail-grid">
+  <div class="cask-contract">{{content:contract}}</div>
+  <div class="cask-positions">{{content:positions}}</div>
+  <div class="cask-documents">{{content:documents}}</div>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:position -->
+{{content:header}}
+<div class="cask-statusline">{{content:status}}<strong>{{text:received}}</strong>
+</div>
+{{content:facts}}
+{{content:deliveries}}
+<div class="cask-actions">{{content:actions}}</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:document -->
+<div class="cask-file">
+  <div><strong>{{text:name}}</strong><span class="cask-sub muted">{{text:size}}</span>
+  </div>
+  <div class="cask-actions">{{content:actions}}</div>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:form -->
+<form id="cask-form" class="forms" {{attrs:attributes}}>
+  {{content:fields}}
+  {{content:footer}}
+</form>
+<!-- /wcm-template -->
+
+<!-- wcm-template:fileInput -->
+<label class="form-field full"><span>{{t:cask.document}}</span><input
+    type="file"
+    name="file"
+    {{attrs:attributes}}
+    required></label>
+<!-- /wcm-template -->
+
+<!-- wcm-template:summary -->
+<div class="cask-summary"><strong>{{text:count}}</strong><span class="muted">{{text:positions}}</span>
+</div>
+<!-- /wcm-template -->

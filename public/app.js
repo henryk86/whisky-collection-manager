@@ -161,6 +161,7 @@ const home = lazyController(async () => {
   bindCollectionPickers(root);
   return view;
 });
+const casks = lazyController(async () => (await import('./js/views/casks.js')).createCaskView({...viewOptions, action}));
 const detail = lazyController(async () => (await import('./js/views/detail.js')).createDetailView({...viewOptions, action}));
 const tastings = lazyController(async () => (await import('./js/views/tastings.js')).createTastingsView({...viewOptions, root}));
 const settingsView = lazyController(async () => {
@@ -238,7 +239,7 @@ const resources = createResourceManager({state, navigate,
   isPageVisible: () => !root.querySelector('.auth-page'),
 });
 const routes = createRouteLoader({state, root, shell, showFailure, resources,
-  controllers: {home, detail, tastings, settingsView, help, analytics, warehouse, map, quickCapture}});
+  controllers: {home, detail, tastings, settingsView, help, analytics, warehouse, map, quickCapture, casks}});
 const actionLoader = createActionLoader({state, ensureResources: resources.ensureFullResources,
   controllers: {editors, externalImport, photoEditor, photoViewer, filePreview, warehouse, tastings, backup, settings, scanner, quickCapture}});
 
@@ -398,7 +399,7 @@ bindEvents(root, {
    */
   resolveCode: (value, assign) => codeResolver.current()(value, assign),
   warehouseView: warehouse.methods, detail: detail.methods, tastingsView: tastings.methods,
-  home: home.methods, mapView: map.methods, auth, quickCapture: quickCapture.methods,
+  home: home.methods, mapView: map.methods, auth, quickCapture: quickCapture.methods, casks: casks.methods,
   /**
    * Retries the failed detail storage lookup through normal refresh.
    * @return {Promise<void>} Completion of the primary refresh.

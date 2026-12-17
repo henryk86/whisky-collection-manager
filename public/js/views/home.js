@@ -530,6 +530,7 @@ export function createHomeView({
         actions:
           renderTemplate('collectionHeadingActions', {
             savedViews: savedViewsMenuHtml(),
+            caskButton: actionButton({label: t('cask.title'), action: 'goto-casks'}),
             modeToggle: renderTemplate('collectionModeToggle', {
               bottlingsIcon: bottlingTagIcon,
               ariaPressed: mode === 'bottlings',

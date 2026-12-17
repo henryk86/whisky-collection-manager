@@ -15,6 +15,7 @@ export function createState(route) {
     collection: null,
     mapResource: null,
     settingsResource: null,
+    caskResource: null,
     detailResource: null,
     detailStorage: null,
     detailStorageStatus: 'idle',

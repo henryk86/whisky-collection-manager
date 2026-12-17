@@ -83,6 +83,10 @@ export function parseRoute(search) {
       selected: focusBottling && /^[a-zA-Z0-9-]{1,100}$/.test(focusBottling) ? focusBottling : null,
     };
   }
+  if (params.get('view') === 'casks') {
+    const id = params.get('participation');
+    return {page: 'casks', selected: id && /^[a-zA-Z0-9-]{1,100}$/.test(id) ? id : null};
+  }
   if (params.get('view') === 'quick-capture') return {page: 'quick-capture', selected: null};
   if (params.get('view') === 'help') return {page: 'help', selected: null};
   if (params.get('view') === 'settings') {
@@ -156,6 +160,7 @@ export function routeUrl(page, selected, filters = {}) {
     }
     return '/?' + params.toString();
   }
+  if (page === 'casks') return '/?view=casks' + (selected ? '&participation=' + encodeURIComponent(selected) : '');
   if (page === 'quick-capture') return '/?view=quick-capture';
   if (page === 'help') return '/?view=help';
   if (page === 'settings') {

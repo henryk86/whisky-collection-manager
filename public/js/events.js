@@ -49,6 +49,7 @@ export function bindEvents(
     actionLoader = null,
     retryDetailStorage = null,
     quickCapture = null,
+    casks = null,
   }
 ) {
   /**
@@ -288,6 +289,10 @@ export function bindEvents(
      * @return {void|Promise<void>} Completion of navigation.
      */
     'goto-home': () => navigate('home', null, {resetPagination: true}),
+    /** Opens the cask overview or detail. @param {HTMLElement} button Navigation control. @return {void|Promise<void>} Navigation. */
+    'goto-casks': button => navigate('casks', button.dataset.id || null),
+    /** Dispatches a cask-page action. @param {HTMLElement} button Action control. @return {*} Action result. */
+    'cask-action': button => casks.handleAction(button),
     /**
      * Opens the global tasting and flight overview.
      * @return {void} Navigation is synchronous; no result is consumed.
@@ -815,6 +820,7 @@ export function bindEvents(
     else if (form.id === 'backup-profile-form') saved = await backup.save(event);
     else if (form.id === 'photo-automation-form') saved = await settings.savePhotoAutomation(event);
     else if (form.id === 'collection-settings-form') saved = await settings.saveCollectionSettings(event);
+    else if (form.id === 'cask-form') saved = await casks.save(form, leave);
     else if (form.id === 'distillery-form') saved = await settings.saveDistillery(event);
     else saved = await editors.handleForm(event, leave);
     return saved === true;
@@ -828,7 +834,7 @@ export function bindEvents(
       void quickCapture.join(target).catch(reportLoadFailure);
       return;
     }
-    if (target.matches('#bottling-form, #bottle-form, #warehouse-form, #backup-profile-form, #photo-automation-form, #collection-settings-form, #distillery-form')) {
+    if (target.matches('#bottling-form, #bottle-form, #warehouse-form, #backup-profile-form, #photo-automation-form, #collection-settings-form, #distillery-form, #cask-form')) {
       event.preventDefault();
       const pending = modal.runFormSave ? modal.runFormSave(target) : saveEditorForm(target);
       pending.catch(error => toast(error.message, true));

@@ -1,5 +1,5 @@
 /** Independent data requirements for each route. */
-export const projectionEndpoints = Object.freeze({mapResource: '/api/collection/map', settingsResource: '/api/collection/settings'});
+export const projectionEndpoints = Object.freeze({mapResource: '/api/collection/map', settingsResource: '/api/collection/settings', caskResource: '/api/cask-participations'});
 
 /**
  * Flights with a plan display physical storage locations, including a retained
@@ -20,6 +20,7 @@ export function flightNeedsWarehouse(state, collection) {
 export function routeResources(state) {
   switch (state.page) {
     case 'help': case 'quick-capture': return [];
+    case 'casks': return ['caskResource'];
     case 'map': return ['mapResource'];
     case 'settings': return ['settingsResource'];
     case 'warehouse': return ['warehouse'];
@@ -42,6 +43,6 @@ export function routeKey(state) {return JSON.stringify([state.page, state.select
  * @param {!Object} state Application state.
  */
 export function resetResourceState(state) {
-  for (const kind of ['collection', 'warehouse', 'mapResource', 'settingsResource', 'detailResource', 'detailStorage']) state[kind] = null;
+  for (const kind of ['collection', 'warehouse', 'mapResource', 'settingsResource', 'caskResource', 'detailResource', 'detailStorage']) state[kind] = null;
   state.detailStorageStatus = 'idle';
 }

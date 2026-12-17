@@ -193,6 +193,7 @@ export function createResourceManager({state, loadRoute, renderPage, navigate, i
     if (scope !== 'warehouse') {
       if (state.page !== 'map') state.mapResource = null;
       if (state.page !== 'settings') state.settingsResource = null;
+      if (state.page !== 'casks') state.caskResource = null;
       if (state.page !== 'detail') state.detailResource = null;
     }
     if (state.page === 'detail') {
@@ -210,7 +211,7 @@ export function createResourceManager({state, loadRoute, renderPage, navigate, i
     const reusable = new Set();
     if (isCurrent('collection')) reusable.add('collection');
     if (state.warehouse && published.get('warehouseLayout') === resourceDomainRevision('warehouseLayout') && serverSnapshotCurrent(state.warehouse, true)) reusable.add('warehouse');
-    const projections = [...required].filter(kind => kind === 'mapResource' || kind === 'settingsResource');
+    const projections = [...required].filter(kind => Object.hasOwn(projectionEndpoints, kind));
     const loaded = await Promise.allSettled([
       loadResources(resources, requestCachedJson, scope, [...required], reusable),
       ready,

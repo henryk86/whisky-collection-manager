@@ -41,6 +41,7 @@ Alle Daten werden lokal in versionierten JSON-Dateien gespeichert. WCM eignet si
 | Abfüllungseigenschaften | Farbstoff, Kühlfiltrierung, Fassstärke, Einzelfassabfüllung und Standardsortiment erfassen und filtern, auch mit unbekanntem Zustand; bestätigte Merkmale in Sammlungs- und Detailansichten | Mehrere Destillationsjahre und exakte Destillationsdaten werden strukturiert erfasst; unbekannte Tage bleiben unbekannt.
 | Verkostungen | Unabhängig oder einer Abfüllung zugeordnet; Bewertungen mit Kommentar, Geschmacksprofil sowie Notizen zu Nase, Geschmack und Abgang |
 | Tasting-Flights | Mehrere Planungsstrategien, gemeinsame Flight-Notiz, Verfügbarkeitsfilter und optimierte Verkostungsreihenfolge, druckbare Tasting-Unterlagen als PDF (3–6 Proben) mit optionalen Verkostungsnotizseiten und QR-Links zum Flight bzw. zu vorhandenen Einzelverkostungen |
+| Fassverwaltung | Fassanteile, ganze Fässer und Fassbundles inklusive Dokumenten, erwarteter Abfüllung und Teillieferungen; physische Flaschen erst bei Lieferung übernehmen |
 | Lager | Räume, Möbel und Fächer, Umlagerungen, Flaschensuche und Raumpläne in 2D und 3D |
 | Fotos und Nachweise | Flaschenfotos bearbeiten und sortieren, optionale lokale KI-Freistellung; Dokumente je physischer Flasche mit Vorschau und Download |
 | Versicherungsdokumentation | Nachweisvollständigkeit pro physischer Flasche, Kaufnachweis-Markierungen, PDF-Berichte und ZIP-Paket mit Originalen |

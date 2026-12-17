@@ -1,0 +1,242 @@
+import {read, change} from '../storage/collection-store.js';
+import {contractFields, positionFields, receivedCount} from '../domain/cask-participations.js';
+import {creationId, uid, now} from '../domain/collection.js';
+import {deleteRevision, requireDeleteRevision} from '../domain/edit-revision.js';
+import {fail} from '../domain/errors.js';
+import {normalizeBottling} from '../domain/normalization.js';
+import {appendPhysicalBottle} from '../domain/create-physical-bottle.js';
+import {suggestNumber} from '../domain/inventory.js';
+import {saveDocument, readDocument, deleteDocument} from '../storage/documents.js';
+import {PublishedWriteError} from '../../shared/durable-files.js';
+
+/** @typedef {import('../../shared/types.js').CaskParticipation} Contract */
+/** @typedef {import('../../shared/types.js').Collection} Collection */
+
+/** Resolves a contract from a serialized collection snapshot.
+ * @param {Collection} collection Transaction working copy.
+ * @param {string} id Contract ID.
+ * @return {Contract} Owning contract.
+ */
+function find(collection, id) {
+  const contract = collection.caskParticipations?.find(item => item.id === id);
+  if (!contract) throw fail('Cask participation not found', 404, 'api.errors.caskParticipationNotFound');
+  return contract;
+}
+
+/** Looks up a position within the requested contract.
+ * @param {Contract} contract Owning contract.
+ * @param {string} id Position ID.
+ * @return {import('../../shared/types.js').CaskPosition} Position.
+ */
+function position(contract, id) {
+  const result = contract.positions.find(item => item.id === id);
+  if (!result) throw fail('Cask position not found', 404, 'api.errors.caskParticipationNotFound');
+  return result;
+}
+
+/** Requires a strong whole-contract validator for any edit or deletion.
+ * @param {Contract} contract Current contract including positions and files.
+ * @param {string|undefined} expected If-Match header.
+ */
+function condition(contract, expected) {
+  if (!expected) throw fail('Missing cask revision', 412, 'api.errors.editConflict');
+  requireDeleteRevision(contract, expected);
+}
+
+/** Projects contracts with a whole-record edit validator and catalog choices.
+ * @return {!Object} Independent resource for the cask page.
+ */
+export function getCaskParticipations() {
+  const collection = read();
+  return {contracts: (collection.caskParticipations || []).map(item => ({...item, revision: deleteRevision(item)})),
+    distilleries: collection.distilleries.map(({id, name}) => ({id, name})),
+    bottlings: collection.bottlings.map(({id, name}) => ({id, name}))};
+}
+
+/** Creates an empty contract with a retry-safe client identifier.
+ * @param {!Object} input Contract form values.
+ * @return {Promise<Contract>} Committed contract.
+ */
+export function createContract(input) {
+  return change(collection => {
+    const id = creationId(input.creationId);
+    collection.caskParticipations ??= [];
+    const existing = collection.caskParticipations.find(item => item.id === id);
+    if (existing) return existing;
+    const contract = {...contractFields(input), id, positions: [], files: []};
+    collection.caskParticipations.push(contract);
+    return contract;
+  });
+}
+
+/** Updates contract metadata independently of the server-owned child lists.
+ * @param {string} id Contract ID.
+ * @param {!Object} input Contract form values.
+ * @param {string|undefined} expected Saved revision.
+ * @return {Promise<Contract>} Updated contract.
+ */
+export function editContract(id, input, expected) {
+  return change(collection => {
+    const contract = find(collection, id);
+    condition(contract, expected);
+    Object.assign(contract, contractFields({...contract, ...input}));
+    return contract;
+  });
+}
+
+/** Deletes a contract; historical inventory deliveries are never deleted.
+ * @param {string} id Contract ID.
+ * @param {string|undefined} expected Saved revision.
+ * @return {Promise<{ok:boolean}>} Confirmation after metadata removal.
+ */
+export async function removeContract(id, expected) {
+  const paths = await change(collection => {
+    const contract = find(collection, id);
+    condition(contract, expected);
+    collection.caskParticipations = collection.caskParticipations.filter(item => item.id !== id);
+    return contract.files.map(file => file.path);
+  });
+  for (const path of paths) {
+    try {deleteDocument(path);} catch (error) {console.error('Cask document cleanup failed', error);}
+  }
+  return {ok: true};
+}
+
+/** Creates or updates a cask without accepting client-supplied receipt history.
+ * @param {string} id Contract ID.
+ * @param {string|null} positionId Existing position or null when adding.
+ * @param {!Object} input Position form values.
+ * @param {string|undefined} expected Saved revision.
+ * @return {Promise<Contract>} Updated contract.
+ */
+export function savePosition(id, positionId, input, expected) {
+  return change(collection => {
+    const contract = find(collection, id);
+    const newId = positionId || creationId(input.creationId);
+    if (!positionId && contract.positions.some(item => item.id === newId)) return contract;
+    condition(contract, expected);
+    const fields = positionFields(positionId ? {...position(contract, positionId), ...input} : input);
+    if (fields.distilleryId && !collection.distilleries.some(item => item.id === fields.distilleryId)) throw fail('Invalid distillery', 400, 'api.errors.invalidCaskParticipation');
+    if (positionId) Object.assign(position(contract, positionId), fields);
+    else contract.positions.push({...fields, id: newId, deliveries: []});
+    return contract;
+  });
+}
+
+/** Removes a position, leaving already collected inventory unchanged.
+ * @param {string} id Contract ID.
+ * @param {string} positionId Cask ID.
+ * @param {string|undefined} expected Saved revision.
+ * @return {Promise<Contract>} Updated contract.
+ */
+export function removePosition(id, positionId, expected) {
+  return change(collection => {
+    const contract = find(collection, id);
+    condition(contract, expected);
+    position(contract, positionId);
+    contract.positions = contract.positions.filter(item => item.id !== positionId);
+    return contract;
+  });
+}
+
+/** Atomically records a delivery and creates inventory with centrally allocated numbers.
+ * @param {string} id Contract ID.
+ * @param {string} positionId Position ID.
+ * @param {!Object} input Count, target release or new release details and optional per-bottle price.
+ * @param {string|undefined} expected Saved revision.
+ * @return {Promise<import('../../shared/types.js').CaskDelivery>} Receipt linked to the created bottles.
+ */
+export function receiveBottles(id, positionId, input, expected) {
+  return change(collection => {
+    const contract = find(collection, id);
+    const cask = position(contract, positionId);
+    const deliveryId = creationId(input.creationId);
+    const existing = cask.deliveries.find(item => item.id === deliveryId);
+    if (existing) return existing;
+    condition(contract, expected);
+    const count = input.count;
+    if (!Number.isSafeInteger(count) || count < 1 || count > 1000 || ['cancelled', 'completed'].includes(cask.phase) ||
+        (cask.expected !== null && receivedCount(cask) + count > cask.expected)) throw fail('Invalid delivery quantity or state', 400, 'api.errors.invalidCaskParticipation');
+    const price = input.price ?? null;
+    if (price !== null && (typeof price !== 'number' || !Number.isFinite(price) || price < 0 || !contract.currency)) throw fail('Invalid delivery price', 400, 'api.errors.invalidCaskParticipation');
+    const volumeMl = input.volumeMl ?? null;
+    if (volumeMl !== null && (typeof volumeMl !== 'number' || !Number.isFinite(volumeMl) || volumeMl <= 0 || volumeMl > 100000)) throw fail('Invalid bottle size', 400, 'api.errors.invalidCaskParticipation');
+    let bottling = collection.bottlings.find(item => item.id === input.bottlingId);
+    if (input.bottlingId && !bottling) throw fail('Bottling not found', 404, 'api.errors.bottlingNotFound');
+    if (!bottling) {
+      const distilled = cask.distilledOn;
+      const fields = normalizeBottling({name: input.name, distilleryIds: collection.distilleries.some(item => item.id === cask.distilleryId) ? [cask.distilleryId] : [], caskNumber: cask.caskNumber, caskType: cask.caskType,
+        ...(distilled.length === 10 ? {distillationDate: distilled} : distilled ? {distillationYear: Number(distilled.slice(0, 4))} : {}),
+        ...(cask.bottledOn ? {bottlingDate: cask.bottledOn} : {}), volumeMl, bottler: contract.provider}, {}, collection);
+      bottling = {...fields, id: uid(), bottles: [], tastings: [], createdAt: now(), updatedAt: now()};
+      collection.bottlings.push(bottling);
+    }
+    const bottleIds = [];
+    for (let i = 0; i < count; i++) {
+      const bottle = appendPhysicalBottle(collection, bottling, {inventoryNumber: suggestNumber(collection), status: 'closed', volumeMl,
+        purchasePrice: price, currency: contract.currency || null, purchaseDate: contract.acquiredOn || null}, uid());
+      bottleIds.push(bottle.id);
+    }
+    const receipt = {id: deliveryId, bottlingId: bottling.id, bottleIds, date: now().slice(0, 10)};
+    cask.deliveries.push(receipt);
+    if (cask.phase === 'maturing') cask.phase = 'bottled';
+    return receipt;
+  });
+}
+
+/** Publishes a validated document before referencing it in the contract.
+ * @param {string} id Contract ID.
+ * @param {!Object} input Document transfer.
+ * @param {string|undefined} expected Saved revision.
+ * @return {Promise<!Object>} Attachment metadata.
+ */
+export async function uploadContractFile(id, input, expected) {
+  let storedPath;
+  try {
+    return await change(collection => {
+      const contract = find(collection, id);
+      const fileId = creationId(input.creationId);
+      const existing = contract.files.find(file => file.id === fileId);
+      if (existing) return existing;
+      condition(contract, expected);
+      const file = saveDocument(id, input);
+      storedPath = file.path;
+      file.id = fileId;
+      contract.files.push(file);
+      return file;
+    });
+  } catch (error) {
+    if (storedPath && !(error instanceof PublishedWriteError)) deleteDocument(storedPath);
+    throw error;
+  }
+}
+
+/** Downloads only a document owned by the requested contract.
+ * @param {string} id Contract ID.
+ * @param {string} fileId Attachment ID.
+ * @return {!Object} Attachment download descriptor.
+ */
+export function downloadContractFile(id, fileId) {
+  const file = find(read(), id).files.find(item => item.id === fileId);
+  if (!file) throw fail('File not found', 404, 'api.errors.fileNotFound');
+  return {filename: file.name, type: 'application/octet-stream', bytes: readDocument(file.path)};
+}
+
+/** Removes metadata before deleting the private file.
+ * @param {string} id Contract ID.
+ * @param {string} fileId Attachment ID.
+ * @param {string|undefined} expected Saved revision.
+ * @return {Promise<{ok:boolean}>} Deletion confirmation.
+ */
+export async function removeContractFile(id, fileId, expected) {
+  const path = await change(collection => {
+    const contract = find(collection, id);
+    condition(contract, expected);
+    const file = contract.files.find(item => item.id === fileId);
+    if (!file) throw fail('File not found', 404, 'api.errors.fileNotFound');
+    contract.files = contract.files.filter(item => item.id !== fileId);
+    return file.path;
+  });
+  try {deleteDocument(path);} catch (error) {console.error('Cask document cleanup failed', error);}
+  return {ok: true};
+}

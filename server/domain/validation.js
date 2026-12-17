@@ -18,6 +18,7 @@ import {
 } from '../../shared/tasting-flights.js';
 import {normalizeSavedViews} from '../../shared/collection-saved-views.js';
 import {isDocumentPath} from '../storage/documents.js';
+import {validateCaskParticipations} from './cask-participations.js';
 /**
  * Checks whether object applies.
  *
@@ -693,6 +694,7 @@ export function validate(collection) {
       "api.errors.invalidReservedInventoryNumber"
     );
   }
+  validateCaskParticipations(collection, documentPaths);
   return collection;
 }
 

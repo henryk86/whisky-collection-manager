@@ -80,6 +80,14 @@ function validateMedia(root, collection, warehouse) {
       }
     }
   }
+  for (const contract of collection.caskParticipations || []) {
+    for (const document of contract.files) {
+      const stat = requireMedia(root, document.path);
+      if (stat.size !== document.size || fileDigest(path.join(root, document.path)) !== document.sha256.toLowerCase()) {
+        throw fail('Invalid cask document digest or size', 400, 'api.errors.invalidRestoreMedia');
+      }
+    }
+  }
   for (const room of warehouse.rooms) {
     for (const furniture of room.furniture) {
       for (const photo of furniture.photos || []) requireImage(root, photo.path);

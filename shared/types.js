@@ -154,6 +154,38 @@
  * @property {string} createdAt
  * @property {string} updatedAt
  *
+ * @typedef {Object} CaskContractFields
+ * @property {string} name
+ * @property {string} provider
+ * @property {string} reference
+ * @property {string} acquiredOn
+ * @property {number|null} price
+ * @property {string} currency
+ * @property {string} notes
+ *
+ * @typedef {Object} CaskPositionFields
+ * @property {string} name
+ * @property {'bottles'|'fraction'|'full'} kind
+ * @property {number|null} percent
+ * @property {number|null} expected
+ * @property {'maturing'|'bottled'|'completed'|'cancelled'} phase
+ * @property {string} distilleryId
+ * @property {string} caskNumber
+ * @property {string} caskType
+ * @property {string} distilledOn
+ * @property {string} expectedOn
+ * @property {string} bottledOn
+ * @property {number|null} price
+ * @property {number|null} volume
+ * @property {number|null} fill
+ * @property {number|null} fillAbv
+ * @property {string} storage
+ * @property {string} notes
+ *
+ * @typedef {{id:string,bottlingId:string,bottleIds:string[],date:string}} CaskDelivery
+ * @typedef {CaskPositionFields & {id:string,deliveries:CaskDelivery[]}} CaskPosition
+ * @typedef {CaskContractFields & {id:string,positions:CaskPosition[],files:BottleFile[]}} CaskParticipation
+ *
  * @typedef {Object} Collection
  * @property {12} schemaVersion
  * @property {number} nextInventoryNumber
@@ -163,6 +195,7 @@
  * collection-wide preferences; older archives omit this.
  * @property {Distillery[]} distilleries
  * @property {Bottling[]} bottlings
+ * @property {CaskParticipation[]} [caskParticipations] Optional additive cask contracts, independent of physical inventory.
  * @property {StandaloneTasting[]} externalTastings Standalone
  * tastings of unowned whisky, excluded from inventory and analytics.
  * @property {TastingFlight[]} tastingFlights Ordered session

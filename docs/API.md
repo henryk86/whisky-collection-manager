@@ -388,6 +388,35 @@ Optionale Wiederholungsidentität: `POST /api/bottlings`, `POST /api/bottles`, `
 
 `volumeType` gehört zu `POST /api/bottles`, `PATCH /api/bottles/:id` und der `firstBottle`-Eigenschaft beim Erstellen einer Abfüllung. Erlaubt sind `standard` und `sample`. `volumeMl` beschreibt bei einer physischen Flasche ihre tatsächliche Größe in ml; unabhängig davon kann die Abfüllung eine Hersteller-Nennfüllmenge (`bottlings[].volumeMl`) speichern. `PATCH /api/bottlings/:id` akzeptiert keinen `volumeType` mehr.
 
+## Fassverwaltung
+
+Die eigenständige Ressource `GET /api/cask-participations` enthält `contracts` mit
+Positionen, Lieferhistorie, Dokumentmetadaten und einer starken `revision` sowie
+die Katalogoptionen `distilleries` und `bottlings`. Die normale Sammlungsprojektion
+enthält keine Fassbeteiligungen. Erst die Übernahme tatsächlich erhaltener Flaschen
+legt physische Inventareinträge an.
+
+| Methode | Pfad (unter `/api/cask-participations`) | Funktion |
+| --- | --- | --- |
+| POST | `/` | Beteiligung anlegen |
+| PATCH / DELETE | `/{id}` | Stammdaten bearbeiten / Beteiligung löschen |
+| POST | `/{id}/positions` | Fass hinzufügen |
+| PATCH / DELETE | `/{id}/positions/{position}` | Fass bearbeiten / löschen |
+| POST | `/{id}/positions/{position}/deliveries` | Flaschen übernehmen |
+| POST | `/{id}/files` | Dokument anhängen |
+| GET / DELETE | `/{id}/files/{file}` | Dokument herunterladen / löschen |
+
+Schreiboperationen an bestehenden Beteiligungen benötigen den bei GET gelieferten
+`If-Match`-Wert. Parallele Änderungen erzeugen 412. Neuanlagen und Lieferungen
+unterstützen eine vom Client erzeugte UUID v4 als `creationId` für sichere
+Wiederholungen. Stammdaten enthalten Name, Anbieter, Referenz, Erwerbsdatum,
+Preis, Währung und Notizen. Positionen verwenden `kind: bottles | fraction | full`,
+`percent`, `expected` (bei unbekannter Ausbeute null), `phase` und optionale
+Fassdaten. Lieferungen akzeptieren `count` (1–1000), eine bestehende `bottlingId`
+oder den Namen `name` einer neuen Abfüllung sowie optional `volumeMl` und
+`price` je Flasche. Inventarnummern werden serverseitig zugewiesen. Bereits
+übernommene Flaschen bleiben bei Löschung der Beteiligung erhalten.
+
 ## Kompatibilität
 
 Inventarnummern sind Strings, nicht Zahlen. Veraltetes `labelCode` wird bei neuen API-Anfragen abgewiesen. `labelType` gehört nicht zu den beschreibbaren Feldern. Alte Sammlungen werden beim Import/Start einschließlich Schema 3 durch den Migrationspfad auf Schema 12 angehoben; neue Daten verwenden ausschließlich `inventoryNumber`.
