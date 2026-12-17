@@ -276,7 +276,7 @@ export function startBackgroundOperation(key, title, message, stage, initiallyMi
   const cancelButton = document.createElement('button');
   cancelButton.type = 'button';
   cancelButton.className = 'operation-cancel toast-action';
-  replaceContent(cancelButton, renderTemplate('operationCancel', {label: t('common.actions.cancel')}));
+  replaceContent(cancelButton, renderTemplate('operationCancel', {icon: renderTemplate('toastSvg'), label: t('common.actions.cancel')}));
   cancelButton.hidden = !options.cancel;
   /** Displays cancellation until the owning operation reports its actual terminal state. */
   function setCancelling() {
