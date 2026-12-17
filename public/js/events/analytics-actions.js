@@ -1,7 +1,7 @@
 import {sessionRevision} from '../api.js';
 import {isBottleStatus} from '../../../shared/bottle-status.js';
 import {t} from '../i18n/index.js';
-import {startBackgroundOperation, reportLoadFailure} from '../ui/notifications.js';
+import {startBackgroundOperation, reportLoadFailure, toast} from '../ui/notifications.js';
 import {replaceContent} from '../ui/dom-renderer.js';
 import {replaceAnalyticsFilters} from '../navigation/routes.js';
 import {CASK_PHASES} from '../domain/cask-classification.js';
@@ -49,20 +49,32 @@ export function createAnalyticsActions({navigate, state, render}) {
      * @return {Promise<void>} Download initiation or localized error notification.
      */
     'insurance-export': async button => {
-      const status = startBackgroundOperation('insurance-export', t('insurance.export'), t('insurance.exportWorking'), 'preparing', false, {protectReload: true});
+      const controller = new AbortController();
+      const {signal} = controller;
+      /** Stops the underlying report generation. */
+      const cancel = () => {controller.abort();};
+      const status = startBackgroundOperation('insurance-export', t('insurance.export'), t('insurance.exportWorking'), 'preparing', false, {protectReload: true, cancel});
       if (!status) return;
+      status.signal.addEventListener('abort', () => controller.abort(), {once: true});
       const epoch = sessionRevision();
       const includeSamples = Boolean(state.insuranceIncludeSamples);
       const format = button.dataset.format;
       try {
-        const {buildInsuranceExport, insuranceSnapshot, prepareInsuranceZip} = await import('../features/insurance/export.js');
-        const snapshot = await insuranceSnapshot(includeSamples);
+        const {buildInsuranceExport, insuranceSnapshot, prepareInsuranceZip, cancelInsuranceZip} = await import('../features/insurance/export.js');
+        const snapshot = await insuranceSnapshot(includeSamples, signal);
         const report = await buildInsuranceExport(snapshot, format, (current, total) =>
-          status.update(t('insurance.exportProgress', {current, total}), 'preparing', total ? 100 * current / total : undefined));
+          status.update(t('insurance.exportProgress', {current, total}), 'preparing', total ? 100 * current / total : undefined), signal);
+        signal.throwIfAborted();
         let url, name;
         if (format === 'zip') {
           status.update(t('insurance.exportPreparingZip'), 'saving');
           ({url, name} = await prepareInsuranceZip(snapshot, report));
+          // Finish the upload so its server identifier is available for cleanup.
+          if (signal.aborted) {
+            await cancelInsuranceZip(url);
+            if (sessionRevision() === epoch) toast(t('ui.operationCancelled'));
+            return;
+          }
         } else {
           url = URL.createObjectURL(report.file);
           name = report.name;
@@ -78,6 +90,10 @@ export function createAnalyticsActions({navigate, state, render}) {
         link.remove();
       } catch (error) {
         if (sessionRevision() !== epoch) return;
+        if (signal.aborted && (error.name === 'AbortError' || error.cause?.name === 'AbortError')) {
+          toast(t('ui.operationCancelled'));
+          return;
+        }
         console.error('Insurance export failed', error);
         if (error instanceof TypeError || error?.code === 'WCM_BUILD_EXPIRED') await reportLoadFailure(error);
         else status.fail(error?.message || t('insurance.exportFailed'));

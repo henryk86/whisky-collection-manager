@@ -845,6 +845,13 @@ tr.clickable:hover {
   flex: 1;
 }
 
+.operation-toast .operation-cancel.toast-action {
+  display: flex;
+  width: fit-content;
+  margin: 8px 0 0 auto;
+  color: inherit;
+}
+
 .operation-toast .operation-status-message {
   min-height: 0;
   margin-top: 4px;

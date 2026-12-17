@@ -300,7 +300,7 @@ export function getDashboard(req) {
       online: Date.now() - lastUpdate < 120000,
       updatedAt: status.updatedAt || null,
     },
-    jobs: [...queued, ...jobs].slice(0, 50),
+    jobs: [...queued, ...jobs].slice(0, 50).map(job => ['queued', 'running'].includes(job.state) && ID.test(job.id) && fs.existsSync(path.join(CONTROL, 'jobs', `${job.id}.cancel`)) ? {...job, state: 'cancelling'} : job),
     snapshots,
     remotes: Array.isArray(status.remotes) ? status.remotes : [],
     timeZone: status.timeZone || 'Europe/Berlin',
@@ -457,6 +457,21 @@ export function queueJob(req, profileId, type, body = {}) {
   ensureDurableDirectory(dir);
   writeDurableFile(path.join(dir, `${job.id}.json`), JSON.stringify(job) + '\n');
   return {...job, queued: true};
+}
+
+/**
+ * Persists cancellation for a non-destructive queued or running job.
+ * The worker alone acknowledges termination after cleanup.
+ * @param {!Object} req Administrator request.
+ * @param {string} id Job identifier.
+ * @return {{id: string, state: string}} Cancellation request status.
+ */
+export function cancelJob(req, id) {
+  authorizeAdmin(req);
+  if (!ID.test(id) || !pendingBackgroundJobs().some(job => job.id === id)) throw fail('Backup job no longer active', 409, 'api.errors.invalidBackupJobID');
+  const marker = path.join(CONTROL, 'jobs', `${id}.cancel`);
+  writeDurableFile(marker, '');
+  return {id, state: 'cancelling'};
 }
 
 /**

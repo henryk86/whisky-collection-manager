@@ -236,3 +236,41 @@ test('browser: reload after native handoff observes completion without issuing a
     } finally {releaseCompletion();}
   });
 });
+
+test('browser: cancelling manual backup before start response stops the real server job and releases the action', {skip: domOnly}, async () => {
+  await session(async ({page, open, base, dir}) => {
+    const token = process.env.BACKUP_ADMIN_TOKEN || 'a'.repeat(64);
+    await open();
+    await openSettingsFromMenu(page);
+    await openSettingsSection(page, 'backups');
+    await page.locator('#backup-admin-key').fill(token);
+    await page.locator('#backup-unlock-form button[type="submit"]').click();
+    let release, receive;
+    const held = new Promise(resolve => {release = resolve;});
+    const started = new Promise(resolve => {receive = resolve;});
+    await page.route('**/api/export/zip/jobs', async route => {
+      const response = await route.fetch();
+      receive(await response.json());
+      await held;
+      await route.fulfill({response});
+    });
+    try {
+      const button = page.locator('[data-act="backup-manual-download"]');
+      await button.click();
+      const job = await started;
+      const modal = page.locator('dialog.operation-statuses:modal');
+      await modal.locator('.operation-minimize').click();
+      const task = page.locator('.operation-toast');
+      await task.locator('.operation-cancel').click();
+      assert.equal(await task.locator('.operation-status-message').textContent(), 'Abbruch läuft …');
+      assert.equal(await button.isDisabled(), true);
+      release();
+      await task.waitFor({state: 'detached'});
+      await page.locator('[data-act="backup-manual-download"]:not([disabled])').waitFor();
+      const response = await fetch(`${base}/api/export/zip/jobs/${job.id}`, {headers: {'X-Backup-Admin-Token': token}});
+      assert.equal((await response.json()).state, 'cancelled');
+      assert.equal(fs.existsSync(path.join(dir, 'backups', `.manual-backup-${job.id}`)), false);
+      assert.equal(await page.evaluate(() => sessionStorage.getItem('wcm:manual-backup')), null);
+    } finally {release();}
+  });
+});

@@ -2099,6 +2099,8 @@
   "ui.confirmations.photoDeleted": "Foto gelöscht",
   "ui.backgroundTask": "1 laufende Aufgabe",
   "ui.backgroundTasks": "{count} laufende Aufgaben",
+  "ui.operationCancelling": "Abbruch läuft …",
+  "ui.operationCancelled": "Aufgabe abgebrochen.",
   "ui.minimizeOperation": "Minimieren",
   "ui.errors.applicationUpdated": "Die Anwendung wurde aktualisiert. Bitte ungespeicherte Eingaben sichern und die Seite neu laden.",
   "ui.errors.reloadApplication": "Seite neu laden",

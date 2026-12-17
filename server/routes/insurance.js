@@ -1,4 +1,4 @@
-import {prepareInsuranceExport, downloadInsuranceExport} from '../services/insurance-export.js';
+import {cancelInsuranceExport, prepareInsuranceExport, downloadInsuranceExport} from '../services/insurance-export.js';
 
 /** @type {import('./contract.js').ApiRoute[]} */
 export const insuranceRoutes = [
@@ -12,6 +12,15 @@ export const insuranceRoutes = [
      * @return {ReturnType<typeof prepareInsuranceExport>} Prepared download.
      */
     run: ([scope], _body, req) => prepareInsuranceExport(req, scope === 'all'),
+  },
+  {
+    method: 'DELETE', path: /^\/api\/insurance\/export\/([a-f0-9-]{36})$/, skipBody: true,
+    /**
+     * Removes an unclaimed insurance export.
+     * @param {string[]} captures Prepared export identifier.
+     * @return {ReturnType<typeof cancelInsuranceExport>} Cleanup result.
+     */
+    run: ([id]) => cancelInsuranceExport(id),
   },
   {
     method: 'GET', path: /^\/api\/insurance\/export\/([a-f0-9-]{36})$/, streamDownload: true,

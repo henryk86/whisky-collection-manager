@@ -85,6 +85,7 @@ test(
       'APP_INTERNAL_URL',
     ].map(key => [key, process.env[key]]));
     let server;
+    let cancelDuringSnapshot = false;
     try {
       server = http.createServer((req, res) => {
         if (req.headers['x-backup-worker-token'] !== token || req.method !== 'POST') {
@@ -94,6 +95,7 @@ test(
         create(control, `staging/${id}/data/collection.json`, '{"schemaVersion":7}');
         create(control, `staging/${id}/images/pic.png`, 'photo');
         create(control, `staging/${id}/documents/bill.pdf`, 'invoice');
+        if (cancelDuringSnapshot) create(control, `jobs/${id}.cancel`, '');
         res.setHeader('Content-Type', 'application/json'); res.end('{}');
       });
       await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -128,6 +130,19 @@ test(
       let archives = fs.readdirSync(path.join(targets, 'usb/whisky-zip')).filter(f => f.endsWith('.zip'));
       assert.equal(archives.length, 1);
       assert.equal(inspectReadableZip(path.join(targets, 'usb/whisky-zip', archives[0]), null, zipPass).files, 4);
+      const cancelled = queue('run');
+      create(control, `jobs/${cancelled}.cancel`, '');
+      await worker.processQueue();
+      assert.equal(worker.getStatus().jobs.find(j => j.id === cancelled).state, 'cancelled');
+      assert.equal(fs.existsSync(path.join(control, 'jobs', `${cancelled}.json`)), false);
+      assert.deepEqual(fs.readdirSync(path.join(targets, 'usb/whisky-zip')).filter(f => f.endsWith('.zip')), archives);
+      cancelDuringSnapshot = true;
+      const active = queue('run');
+      await worker.processQueue();
+      cancelDuringSnapshot = false;
+      assert.equal(worker.getStatus().jobs.find(j => j.id === active).state, 'cancelled');
+      assert.equal(fs.existsSync(path.join(control, 'staging', active)), false);
+      assert.deepEqual(fs.readdirSync(path.join(targets, 'usb/whisky-zip')).filter(f => f.endsWith('.zip')), archives);
       const second = queue('run');
       await worker.processQueue();
       archives = fs.readdirSync(path.join(targets, 'usb/whisky-zip')).filter(f => f.endsWith('.zip'));

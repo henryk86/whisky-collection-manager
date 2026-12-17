@@ -23,7 +23,7 @@ fs.writeFileSync(passwordFile, password + '\n', {mode: 0o600});
 const {initialize} = await import('../../server/storage/collection-store.js');
 const {initializeAuth, login, changeUserRole} = await import('../../server/services/auth.js');
 const {initWarehouse} = await import('../../server/storage/warehouse-store.js');
-const {startManualBackup, manualBackupStatus, downloadManualBackup, cleanManualBackups, issueManualBackupTicket, downloadNativeManualBackup} = await import('../../server/services/manual-backup.js');
+const {cancelManualBackup, startManualBackup, manualBackupStatus, downloadManualBackup, cleanManualBackups, issueManualBackupTicket, downloadNativeManualBackup} = await import('../../server/services/manual-backup.js');
 const req = {headers: {'x-backup-admin-token': token}};
 
 test('manual backup prepares off-thread, preserves published media, authorizes and cleans one-use downloads', async () => {
@@ -285,6 +285,19 @@ test('native backup tickets are bound to the issuing administrator when login is
       assert.equal((await fetch(url, {headers: {...resume, cookie}})).status, 403);
     } finally {server.close(); await once(server, 'close');}
   } finally {writeDurableFile(file, original);}
+});
+
+test('manual cancellation waits for worker termination and removes only its private archive', async () => {
+  const job = startManualBackup(req);
+  await assert.rejects(cancelManualBackup({headers: {}}, job.id), {status: 401});
+  assert.equal((await cancelManualBackup(req, job.id)).state, 'cancelled');
+  assert.equal(manualBackupStatus(req, job.id).state, 'cancelled');
+  assert.equal(fs.existsSync(path.join(root, 'backups', `.manual-backup-${job.id}`)), false);
+  assert.throws(() => issueManualBackupTicket(req, job.id), {status: 409});
+  assert.equal(fs.readFileSync(path.join(root, 'backups', 'existing-backup.zip'), 'utf8'), 'keep');
+  const next = startManualBackup(req);
+  assert.notEqual(next.id, job.id);
+  await cancelManualBackup(req, next.id);
 });
 
 test.after(() => fs.rmSync(root, {recursive: true, force: true}));

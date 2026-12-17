@@ -1,6 +1,6 @@
 import * as backups from '../services/backups.js';
 import * as exports from '../services/exports.js';
-import {startManualBackup, manualBackupStatus, downloadManualBackup, issueManualBackupTicket, downloadNativeManualBackup} from '../services/manual-backup.js';
+import {cancelManualBackup, startManualBackup, manualBackupStatus, downloadManualBackup, issueManualBackupTicket, downloadNativeManualBackup} from '../services/manual-backup.js';
 
 /**
  * Backup profiles, job scheduling, archive downloads and the separately authenticated worker endpoint.
@@ -140,6 +140,28 @@ export const backupsRoutes = [
      * @return {ReturnType<typeof manualBackupStatus>} Job status.
      */
     run: ([id], _body, req) => manualBackupStatus(req, id),
+  },
+  {
+    method: 'DELETE', path: /^\/api\/backups\/jobs\/([a-f0-9-]{36})$/, skipBody: true,
+    /**
+     * Requests cancellation of a queued or running backup job.
+     * @param {string[]} args Job identifier.
+     * @param {*} _body Unused body.
+     * @param {import('node:http').IncomingMessage} req Administrator request.
+     * @return {ReturnType<typeof backups.cancelJob>} Request status.
+     */
+    run: ([id], _body, req) => backups.cancelJob(req, id),
+  },
+  {
+    method: 'DELETE', path: /^\/api\/export\/zip\/jobs\/([\w-]+)$/, skipBody: true,
+    /**
+     * Cancels a manual backup before native download.
+     * @param {string[]} args Job identifier.
+     * @param {*} _body Unused body.
+     * @param {import('node:http').IncomingMessage} req Administrator request.
+     * @return {ReturnType<typeof cancelManualBackup>} Confirmed cancellation.
+     */
+    run: ([id], _body, req) => cancelManualBackup(req, id),
   },
   {
     method: 'POST',

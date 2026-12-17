@@ -117,3 +117,27 @@ test('browser: only browser-owned active operations request confirmation before 
     assert.deepEqual(result, {serverOnly: false, reportActive: true, photoActive: true, allClientWorkDone: false, nextActive: true, afterClear: false});
   });
 });
+
+test('browser: cancelling a minimized operation keeps its guard until the owner confirms completion', async () => {
+  await session(async ({page, open}) => {
+    await open();
+    await page.setViewportSize({width: 390, height: 844});
+    await page.evaluate(async () => {
+      const {startBackgroundOperation} = await import(new URL('js/ui/notifications.js', document.querySelector('script[type=module][src]').src).href);
+      window.__cancelTask = startBackgroundOperation('cancel-test', 'Backup', 'Preparing', 'preparing', false, {
+        cancel: () => {window.__cancelRequested = true;},
+      });
+    });
+    const modal = page.locator('dialog.operation-statuses:modal');
+    await modal.locator('.operation-cancel').waitFor();
+    await modal.locator('.operation-minimize').click();
+    const item = page.locator('.operation-toast');
+    await item.locator('.operation-cancel').click();
+    assert.equal(await page.evaluate(() => window.__cancelRequested), true);
+    assert.equal(await item.locator('.operation-cancel').isDisabled(), true);
+    await page.evaluate(() => window.__cancelTask.update('Still preparing', 'preparing'));
+    assert.equal(await item.locator('.operation-status-message').textContent(), 'Abbruch läuft …');
+    await page.evaluate(() => window.__cancelTask.close());
+    assert.equal(await item.count(), 0);
+  });
+});
