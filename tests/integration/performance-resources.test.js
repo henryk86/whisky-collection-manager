@@ -136,7 +136,11 @@ test('photo variants are private derived WebP and leave originals unchanged', as
     // A fresh Node process must find the persistent thumbnail without opening
     // the original raster. Any accidental read of that file fails this probe.
     const original = path.join(ctx.dir, upload.data.path);
-    execFileSync(process.execPath, ['--input-type=module', '-e', `
+    const linked = path.join(ctx.dir, 'backup-photo-link');
+    fs.linkSync(original, linked);
+    for (const phase of ['linked', 'unlinked']) {
+      if (phase === 'unlinked') fs.unlinkSync(linked);
+      execFileSync(process.execPath, ['--input-type=module', '-e', `
       import fs from 'node:fs/promises';
       import assert from 'node:assert/strict';
       const file = process.argv[1];
@@ -149,9 +153,18 @@ test('photo variants are private derived WebP and leave originals unchanged', as
       const asset = await getPhotoVariant(file, 'thumb');
       assert.equal(asset?.type, 'image/webp');
       assert.equal(asset.bytes.toString('base64'), process.argv[2]);
-    `, original, bytes.toString('base64')], {env: {...process.env, WHISKY_DATA_DIR: ctx.dir}, timeout: 15000});
+      `, original, bytes.toString('base64')], {env: {...process.env, WHISKY_DATA_DIR: ctx.dir}, timeout: 15000});
+    }
     assert.equal((await fetch(ctx.base + '/.wcm-photo-cache/' + cachedFile)).status, 404);
     assert.equal((await fetch(url + '?variant=thumb', {headers: {'If-None-Match': image.headers.get('etag')}})).status, 304);
+    const replacement = await sharp({create: {width: 320, height: 640, channels: 4, background: {r: 12, g: 34, b: 56, alpha: 0.5}}}).png().toBuffer();
+    fs.writeFileSync(original + '.replacement', replacement);
+    fs.renameSync(original + '.replacement', original);
+    const changed = await fetch(url + '?variant=thumb', {headers: {'If-None-Match': image.headers.get('etag')}});
+    assert.equal(changed.status, 200);
+    assert.notEqual(changed.headers.get('etag'), image.headers.get('etag'));
+    const dimensions = await sharp(Buffer.from(await changed.arrayBuffer())).metadata();
+    assert.deepEqual([dimensions.width, dimensions.height], [240, 480]);
   } finally {await ctx.stop();}
 });
 

@@ -10,6 +10,7 @@ import {readWarehouse, warehouseETag} from '../storage/warehouse-store.js';
 import {read, readPhotoDisplayMaxSide, collectionETag} from '../storage/collection-store.js';
 import {IMAGE_DIR, PHOTO_CACHE_DIR} from '../storage/paths.js';
 import {createPhotoDiskCache} from './photo-disk-cache.js';
+import {mediaSourceVersion} from '../storage/derived-cache.js';
 import {createPhotoWorkQueue} from './photo-work-queue.js';
 import {setTimeout as delay} from 'node:timers/promises';
 
@@ -80,15 +81,15 @@ async function convert(bytes, extension, side) {
 }
 
 /**
- * Binds the cache lookup to a specific source file version. Nanosecond stat
- * metadata detects replacements even when byte size and mtime are restored.
+ * Binds the cache lookup to the atomically published source file version
+ * and conversion recipe, independently of manual backup hardlinks.
  * @param {string} file Canonical authorized source path.
  * @param {import('node:fs').BigIntStats} stat Current regular source file metadata.
  * @param {number} side Output side in pixels.
  * @return {string} SHA-256 source identity and recipe digest.
  */
 function sourceIdentity(file, stat, side) {
-  return crypto.createHash('sha256').update(JSON.stringify([RECIPE, file, String(stat.dev), String(stat.ino), String(stat.size), String(stat.mtimeNs), String(stat.ctimeNs), side])).digest('hex');
+  return crypto.createHash('sha256').update(JSON.stringify([RECIPE, file, ...mediaSourceVersion(stat), side])).digest('hex');
 }
 
 /**
