@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {ROOT, IMAGE_DIR, PHOTO_CACHE_DIR} from '../storage/paths.js';
-import {ensurePrivateCacheDirectory} from '../storage/derived-cache.js';
+import {ensurePrivateCacheDirectory, mediaSourceVersion} from '../storage/derived-cache.js';
 import {writeDurableFile} from '../../shared/durable-files.js';
 import {createPhotoWorkQueue} from './photo-work-queue.js';
 import {photoConverter} from './photo-variants.js';
@@ -106,8 +106,7 @@ async function contour(candidate) {
     const stat = await fs.lstat(canonical, {bigint: true});
     const format = path.extname(canonical).slice(1).toLowerCase();
     if (!stat.isFile() || stat.size > 20n * 1024n * 1024n || !['png', 'webp'].includes(format)) return null;
-    const key = crypto.createHash('sha256').update(JSON.stringify([canonical, String(stat.dev), String(stat.ino),
-      String(stat.size), String(stat.mtimeNs), String(stat.ctimeNs)])).digest('hex');
+    const key = crypto.createHash('sha256').update(JSON.stringify([canonical, ...mediaSourceVersion(stat)])).digest('hex');
     let value = cache.get(key);
     if (value) {cache.delete(key); cache.set(key, value);}
     else {

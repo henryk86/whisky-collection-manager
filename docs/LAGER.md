@@ -8,7 +8,7 @@
 - 3D ist die voreingestellte interaktive Raumansicht; der 2D-Plan ermöglicht Positionieren und Auswählen. Das Raster zeigt 10 cm mit Markierungen für 50 cm/1 m; Verschieben rastet nicht zwangsweise ein.
 - 3D-Flaschenmaße: Cutout-Kontur und Nennfüllmenge, runder Querschnitt, 70 % Füllanteil am Außenvolumen; ohne geeigneten Cutout volumenabhängige Ersatzmaße.
 - Flaschenanordnung: variable Reihen, 5 mm Padding je Seite (1 cm Abstand); bei Platzmangel nur proportionale Verkleinerung. Keine Änderung von Fachkapazität oder Lagerzuordnung; kein Maßnachweis.
-- Konturanalyse: serverseitig aus Bild bis 256 px, begrenzter reproduzierbarer Cache je Dateiversion. Erstaufruf kann länger dauern. Texturgrenzen: **Einstellungen → Allgemein → 3D-Lagerdarstellung**.
+- Konturanalyse: serverseitig aus Bild bis 256 px, begrenzter reproduzierbarer Cache je Dateiversion. Die Kontur- und Bildvarianten-Caches verwenden Gerät, Inode, Dateigröße und Änderungszeit der Bilddaten; Backup-Hardlinks ändern die Cache-Identität nicht. Medien werden von WCM atomar ersetzt, nicht direkt im bestehenden Inode überschrieben. Erstaufruf nach einer Bildänderung oder einer Umstellung der Cache-Schlüssel kann länger dauern. Texturgrenzen: **Einstellungen → Allgemein → 3D-Lagerdarstellung**.
 - Möbel haben X/Y-Position, Breite, Tiefe, Drehung, Unterkante und Höhe. Kollisionen werden sowohl für gedrehte Grundflächen als auch für **überlappende Höhenintervalle** geprüft. Kantenkontakt ist zulässig, Überschreiten der Raumgrenzen nicht.
 - Mehrfachauswahl und Ausblenden sind gesonderte Funktionen. Höhen-/Planebenen erleichtern die Auswahl übereinander platzierter Möbel.
 

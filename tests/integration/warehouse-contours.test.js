@@ -58,12 +58,27 @@ test('room contours measure real alpha, reuse the persisted index after restart,
     const index = path.join(ctx.dir, '.wcm-photo-cache', 'warehouse-contours-v1.json');
     const cached = fs.readFileSync(index);
     const mtime = fs.statSync(index).mtimeMs;
+    const source = path.join(ctx.dir, photo.data.path);
+    const linked = path.join(ctx.dir, 'backup-photo-link');
+    // A real manual snapshot uses hardlinks; neither creating nor removing
+    // them may invalidate the persisted contour of unchanged source bytes.
+    fs.linkSync(source, linked);
+    assert.deepEqual((await api(ctx.base, endpoint)).data, first.data);
+    assert.deepEqual(fs.readFileSync(index), cached);
+    fs.unlinkSync(linked);
     await ctx.restart();
     assert.deepEqual((await api(ctx.base, endpoint)).data, first.data);
     assert.deepEqual(fs.readFileSync(index), cached);
     assert.equal(fs.statSync(index).mtimeMs, mtime, 'cache hit does not rewrite the index');
-    // Replace the source while the process is stopped: stale statistics must not be used.
-    await ctx.restart(() => fs.writeFileSync(path.join(ctx.dir, photo.data.path), Buffer.from('not a PNG')));
+    // Atomic replacement, even with the same byte length and a restored
+    // modification time, must not reuse the previous source's statistics.
+    await ctx.restart(() => {
+      const previous = fs.statSync(source);
+      const replacement = source + '.replacement';
+      fs.writeFileSync(replacement, Buffer.alloc(original.length));
+      fs.utimesSync(replacement, previous.atime, previous.mtime);
+      fs.renameSync(replacement, source);
+    });
     assert.deepEqual((await api(ctx.base, endpoint)).data, {});
   } finally {await ctx.stop();}
 });
