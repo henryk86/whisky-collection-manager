@@ -13,21 +13,25 @@
 <!-- wcm-template:card -->
 {{content:header}}<div class="cask-meta"><span>{{text:meta}}</span>{{content:price}}
 </div>
-<div class="cask-table">
-  <div class="cask-table-head"><span>{{t:cask.position}}</span>{{content:dateHeading}}<span class="cask-received-cell">{{t:cask.received}}</span><span class="cask-status-cell">{{t:cask.status}}</span>
-  </div>
-  {{content:rows}}
+{{content:table}}
+<!-- /wcm-template -->
+
+<!-- wcm-template:table -->
+<div class="table-wrap cask-table">
+  <table>
+    <thead><tr><th scope="col">{{t:cask.position}}</th>{{content:dateHeading}}<th scope="col">{{t:cask.received}}</th><th scope="col">{{t:cask.status}}</th></tr></thead>
+    <tbody>{{content:rows}}</tbody>
+  </table>
 </div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:row -->
-<div class="cask-table-row">
-  <div><strong>{{text:name}}</strong><span class="muted cask-sub">{{text:share}}</span>
-  </div>
+<tr class="cask-table-row">
+  <td><strong>{{text:name}}</strong><span class="muted cask-sub">{{text:share}}</span></td>
   {{content:date}}
-  <div class="cask-received-cell"><span class="cask-mobile-label">{{t:cask.received}}</span>{{text:received}}</div>
-  <div class="cask-status-cell">{{content:status}}</div>
-</div>
+  <td>{{text:received}}</td>
+  <td>{{content:status}}</td>
+</tr>
 <!-- /wcm-template -->
 
 <!-- wcm-template:status -->
@@ -40,10 +44,6 @@
   <section>{{content:positionsHeading}}{{content:positions}}</section>
   <section>{{content:documentsHeading}}{{content:documents}}</section>
 </div>
-<!-- /wcm-template -->
-
-<!-- wcm-template:contractActions -->
-<div class="cask-contract-actions">{{content:actions}}</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:editorDocuments -->
@@ -64,16 +64,17 @@
 {{content:header}}
 <div class="cask-statusline">{{content:status}}<strong>{{text:received}}</strong>
 </div>
+{{content:separator}}
 {{content:facts}}
 {{content:deliveries}}
-<div class="cask-actions">{{content:actions}}</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:document -->
+{{content:separator}}
 <div class="cask-file">
   <div><strong>{{text:name}}</strong><span class="cask-sub muted">{{text:size}}</span>
   </div>
-  <div class="cask-actions">{{content:actions}}</div>
+  {{content:actions}}
 </div>
 <!-- /wcm-template -->
 
@@ -89,9 +90,9 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:rowDate -->
-<div><span class="cask-mobile-label">{{t:cask.expectedOn}}</span>{{text:date}}</div>
+<td>{{text:date}}</td>
 <!-- /wcm-template -->
 
 <!-- wcm-template:dateHeading -->
-<span>{{t:cask.expectedOn}}</span>
+<th scope="col">{{t:cask.expectedOn}}</th>
 <!-- /wcm-template -->

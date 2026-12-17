@@ -83,8 +83,8 @@ test('missing cask values omit complete detail fields and overview date cells', 
       phase: 'maturing', percent: 100, deliveries: [], volume: 0}]});
   current.view.render();
   const overview = plans(current.page());
-  assert.ok(!overview.some(plan => plan.source.includes('cask-mobile-label') && plan.source.includes('{{text:date}}')));
-  assert.ok(!overview.some(plan => plan.source === '<span>{{t:cask.expectedOn}}</span>'));
+  assert.ok(!overview.some(plan => plan.source === '<td>{{text:date}}</td>'));
+  assert.ok(!overview.some(plan => plan.source === '<th scope="col">{{t:cask.expectedOn}}</th>'));
   current.state.selected = 'contract-id';
   current.view.render();
   const detail = plans(current.page());
@@ -94,4 +94,22 @@ test('missing cask values omit complete detail fields and overview date cells', 
   }
   assert.ok(labels.includes(t('cask.volume')));
   assert.ok(labels.includes(t('cask.received')));
+});
+
+test('cask actions appear in shared heading groups instead of panel footers', () => {
+  const current = fixture();
+  current.state.selected = 'contract-id';
+  current.view.render();
+  const detail = plans(current.page());
+  const groups = detail.filter(plan => plan.source.includes('ds-header-actions'));
+  const modes = group => plans(group).filter(plan => plan.values.dataAttributes?.['data-mode']).map(plan => plan.values.dataAttributes['data-mode']);
+  assert.ok(groups.some(group => JSON.stringify(modes(group)) === JSON.stringify(['edit-contract', 'remove-contract'])));
+  assert.ok(groups.some(group => JSON.stringify(modes(group)) === JSON.stringify(['receive', 'edit-position', 'remove-position'])));
+  for (const mode of ['remove-contract', 'remove-position']) {
+    const buttons = detail.filter(plan => plan.values.dataAttributes?.['data-mode'] === mode);
+    assert.equal(buttons.length, 1);
+    assert.match(buttons[0].values.classes, /\bdanger\b/);
+    assert.match(buttons[0].values.classes, /\bds-button--responsive\b/);
+  }
+  assert.ok(!detail.some(plan => plan.source.includes('cask-contract-actions')));
 });
