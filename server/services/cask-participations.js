@@ -254,7 +254,7 @@ export function setContractImage(id, fileId, role, expected) {
       throw fail('Not a supported image', 400, 'api.errors.invalidCaskParticipation');
     }
     for (const item of contract.files) delete item.role;
-    if (role) file.role = role;
+    if (role === 'primaryImage') file.role = role;
     return contract;
   });
 }
