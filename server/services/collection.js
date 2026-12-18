@@ -6,7 +6,7 @@ import {suggestNumber} from '../domain/inventory.js';
 /**
  * Retrieves collection for collection.
  *
- * @return {import('../../shared/types.js').Collection} Current validated collection snapshot.
+ * @return {import('../../shared/types.js').CollectionResponse} Current collection response with derived metadata.
  */
 export function getCollection() {
   return collectionMetadata(read());

@@ -33,7 +33,7 @@ export function externalTastingMetadata(record) {
 /**
  * Projects the complete collection response and state-delta baseline from canonical storage.
  * @param {import('../../shared/types.js').Collection} collection Validated logical collection.
- * @return {import('../../shared/types.js').Collection} Response snapshot with derived release labels.
+ * @return {import('../../shared/types.js').CollectionResponse} Response snapshot with derived release labels and cask count.
  */
 export function collectionMetadata(collection) {
   const {caskParticipations, ...inventory} = collection;

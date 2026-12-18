@@ -203,6 +203,11 @@
  * groups; no duplication of individual notes.
  */
 /**
+ * Public collection response with a compact cask count instead of the full private contracts.
+ * The count is derived at response time and must never be persisted as collection data.
+ * @typedef {Omit<Collection, 'caskParticipations'> & {caskParticipationCount: number}} CollectionResponse
+ */
+/**
  * Compact authenticated quick-capture header projection, independent of the bottle editor.
  * @typedef {{role: 'producer'|'receiver', paired: boolean, device: {name: string, type: string, online: boolean}|null, pending: number}} CaptureHeaderStatus
  */
