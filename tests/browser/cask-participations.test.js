@@ -13,6 +13,7 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     await page.locator('.cask-page.analytics-page').waitFor();
     const heading = page.locator('.cask-page > .ds-page-header');
     assert.equal(await page.locator('.cask-page.analytics-page').count(), 1);
+    assert.equal(await page.locator('.cask-page .cask-stack.ds-section-stack').count(), 1, 'contract cards use the shared section stack');
     assert.equal(await heading.locator('.eyebrow').innerText(), 'DEINE ANTEILE IM BLICK');
     assert.equal(await heading.locator('h2').innerText(), 'Fassanteile.');
     assert.equal(await heading.locator('.intro').innerText(), 'Vom einzelnen Flaschenanspruch bis zum ganzen Fass – alle deine Beteiligungen an einem Ort.');
@@ -32,6 +33,26 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     assert.equal(await page.locator('.cask-page .ds-section-header [data-mode="add-contract"]').count(), 1);
     await page.locator('[data-mode="add-contract"]').click();
     let form = page.locator('#cask-form');
+    const checkEditorFooter = async () => {
+      const footer = form.locator(':scope > .ds-modal-footer');
+      assert.equal(await form.locator(':scope > .forms').count(), 1, 'form fields use the same grid wrapper as the bottle editor');
+      assert.equal(await form.locator('.forms .ds-modal-footer').count(), 0, 'footer must not occupy a form-grid column');
+      assert.equal(await footer.getAttribute('class'), 'actions ds-modal-footer ds-modal-footer--form');
+      assert.equal(await footer.locator(':scope > button').count(), 2);
+      assert.equal(await footer.locator('[data-act="close-modal"] svg').count(), 1, 'cancel uses the shared close icon');
+      assert.equal(await footer.locator('button[type="submit"] svg').count(), 1, 'save uses the shared success icon');
+      const desktop = await footer.evaluate(node => ({
+        width: node.getBoundingClientRect().width,
+        align: getComputedStyle(node).justifyContent,
+        gap: Number.parseFloat(getComputedStyle(node).marginTop),
+        buttons: [...node.children].map(element => ({height: element.getBoundingClientRect().height, width: element.getBoundingClientRect().width})),
+      }));
+      assert.ok(desktop.width > 500, 'footer spans both form columns');
+      assert.equal(desktop.align, 'flex-end');
+      assert.equal(desktop.gap, 23, 'footer uses the existing form-footer spacing');
+      assert.ok(desktop.buttons.every(button => button.height === 44), 'shared buttons retain their 44 px height');
+    };
+    await checkEditorFooter();
     await form.locator('[name=name]').fill('Fassbundle');
     await form.locator('[name=provider]').fill('Whisky Club');
     assert.equal(await form.locator('[name=currency]').inputValue(), 'EUR', 'EUR must be a value, not just a placeholder');
@@ -45,6 +66,14 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     assert.equal(await form.locator('[data-cask-selected-files] .document-list tbody tr').count(), 3);
     assert.match(await form.locator('[data-cask-selection-summary]').innerText(), /share\.pdf.*invoice\.txt.*correspondence\.eml/);
     await page.setViewportSize({width: 390, height: 900});
+    const mobileFooter = await form.locator(':scope > .ds-modal-footer').evaluate(node => {
+      const buttons = [...node.children].map(element => element.getBoundingClientRect());
+      return {footerWidth: node.getBoundingClientRect().width, buttonWidths: buttons.map(item => item.width), buttonTops: buttons.map(item => item.top),
+        heights: buttons.map(item => item.height)};
+    });
+    assert.ok(mobileFooter.buttonWidths.every(width => Math.abs(width - mobileFooter.footerWidth) < 1), 'modal actions use full mobile width');
+    assert.ok(mobileFooter.buttonTops[1] > mobileFooter.buttonTops[0], 'shared dialog footer stacks actions on mobile');
+    assert.ok(mobileFooter.heights.every(height => height === 44));
     const selectedWidth = await form.locator('[data-cask-selected-files] .document-list').evaluate(node => node.getBoundingClientRect().width);
     assert.ok(selectedWidth > 200, 'the draft document table must not collapse inside the editor');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
@@ -54,6 +83,11 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     assert.equal(await page.locator('.cask-page > .ds-back-nav--inline').count(), 1);
     assert.equal(await heading.locator('h2').innerText(), 'Fassbundle');
     assert.equal(await heading.locator('.heading-period').count(), 0);
+    await page.locator('[data-mode="edit-contract"]').click();
+    form = page.locator('#cask-form');
+    await checkEditorFooter();
+    await form.locator('[data-act="close-modal"]').click();
+    assert.equal(await page.locator('.cask-detail-sections.ds-section-stack').count(), 1, 'contract details use the shared section stack');
     assert.equal(await page.locator('.cask-detail-sections [data-document-owner="cask"]').count(), 3);
     const documentSection = page.locator('.cask-detail-sections .ds-document-section');
     assert.equal(await documentSection.locator('.document-add').count(), 1);
@@ -65,6 +99,7 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     await page.locator('#modal-root [data-act="close-modal"]').click();
     await page.locator('[data-mode="add-position"]').click();
     form = page.locator('#cask-form');
+    await checkEditorFooter();
     assert.equal(await form.locator('[name=expected]').getAttribute('required'), '', 'bottle entitlement requires a visible quantity');
     assert.equal(await form.locator('[data-cask-condition="fraction"]').isHidden(), true);
     await form.locator('[name=name]').fill('Fass A');
@@ -75,10 +110,15 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     await form.locator('[type=submit]').click();
     await page.locator('.cask-position').waitFor();
     assert.equal(await page.locator('.cask-position .tasting-panel-heading').count(), 1);
+    await page.locator('[data-mode="edit-position"]').first().click();
+    form = page.locator('#cask-form');
+    await checkEditorFooter();
+    await form.locator('[data-act="close-modal"]').click();
     assert.equal(await page.locator('.cask-position').first().locator('[data-ds-divider]').count(), 1,
       'a known expected bottling date has a fact section with its separator');
     await page.locator('[data-mode="add-position"]').click();
     form = page.locator('#cask-form');
+    await checkEditorFooter();
     await form.locator('[name=kind]').selectOption('full');
     assert.equal(await form.locator('[name=expected]').getAttribute('required'), null, 'whole cask yield may be unknown');
     await form.locator('[name=name]').fill('Whole cask');

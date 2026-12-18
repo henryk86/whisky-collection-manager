@@ -7,7 +7,7 @@ import {composeMarkup} from '../ui/render-plan.js';
 import {replaceContent} from '../ui/dom-renderer.js';
 import {pageHeader, sectionHeader, backNavigation, headingMeta} from '../ui/headers.js';
 import {actionButton, actionLink} from '../ui/buttons.js';
-import {plusIcon, editIcon, deleteIcon, successIcon, chevronRightIcon} from '../ui/action-icons.js';
+import {plusIcon, editIcon, deleteIcon, closeIcon, successIcon, chevronRightIcon} from '../ui/action-icons.js';
 import {panel, detailField, detailGrid, emptyState, divider, actionToolbar} from '../ui/content.js';
 import {renderDocumentAttachments} from '../ui/bottle-attachments.js';
 import {renderBottleDocumentAction} from '../ui/bottle-photos.js';
@@ -470,7 +470,10 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
     showModal(label(title), renderTemplate('form', {
       attributes: {'data-operation': mode, 'data-id': contract.id || '', 'data-position': position.id || '', 'data-revision': contract.revision || '', 'data-creation-id': newCreationId()},
       fields: editorFields(mode, contract, position),
-      footer: modalFooter(composeMarkup(actionButton({label: t('common.actions.cancel'), action: 'close-modal'}), actionButton({label: t('cask.save'), icon: successIcon, variant: 'primary', type: 'submit'}))),
+      footer: modalFooter(composeMarkup(
+        actionButton({label: t('common.actions.cancel'), icon: closeIcon, action: 'close-modal'}),
+        actionButton({label: t('common.actions.save'), icon: successIcon, variant: 'primary', type: 'submit'}),
+      ), {className: 'ds-modal-footer--form'}),
     }), true);
     // The completed option cannot be chosen before a known entitlement has
     // actually arrived. Initialize the same rule used on subsequent changes.

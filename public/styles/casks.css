@@ -9,13 +9,6 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.cask-stack,
-.cask-detail-sections {
-  display: grid;
-  gap: var(--ds-space-6);
-  min-width: 0;
-}
-
 .cask-detail-sections > section {
   min-width: 0;
 }

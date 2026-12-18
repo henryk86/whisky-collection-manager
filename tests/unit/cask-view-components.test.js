@@ -60,9 +60,15 @@ test('cask editor really defaults to EUR and contract documents use the shared m
   const parts = plans(current.modal());
   assert.ok(parts.some(plan => plan.values.props?.name === 'currency' && plan.values.value === 'EUR'));
   assert.ok(parts.some(plan => plan.values.attributes?.['data-cask-editor-files'] === '' && plan.values.attributes?.multiple === true));
-  for (const mode of ['edit-contract', 'add-position', 'edit-position', 'receive']) {
+  for (const mode of ['add-contract', 'edit-contract', 'add-position', 'edit-position', 'receive']) {
     current.view.handleAction({dataset: {mode, id: 'contract-id', child: 'position-id'}});
-    assert.ok(plans(current.modal()).length > 15, mode);
+    const editor = plans(current.modal());
+    assert.ok(editor.length > 15, mode);
+    assert.ok(editor.some(plan => plan.source.includes('<div class="forms">{{content:fields}}</div>')), `${mode}: form grid must not contain the footer`);
+    const footer = editor.find(plan => plan.source.includes('ds-modal-footer{{attr:className}}'));
+    assert.equal(footer?.values.className, ' ds-modal-footer--form', `${mode}: shared editor footer`);
+    const actions = editor.filter(plan => plan.values.typeAttributes?.type === 'submit' || plan.values.dataActAttributes?.['data-act'] === 'close-modal');
+    assert.equal(actions.length, 2, `${mode}: cancel and submit use the shared button renderer`);
   }
 });
 
