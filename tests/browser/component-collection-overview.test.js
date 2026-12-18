@@ -185,7 +185,7 @@ test(
         assert.equal((await domElements(toolbar, `select[id="filter-${id}"]`)).length, 1, `existing ${id} selector remains available`);
       }
       assert.equal((await domElements(toolbar, '#collection-tag-filter select')).length, 2);
-      assert.ok((await domElements(toolbar, '[data-flavor-profile-status]')).length > 0, 'profile status lives in the inline flavor panel');
+      assert.equal((await domElements(toolbar, '[data-flavor-profile-status]')).length, 0, 'flavor editor is loaded only when its tab is opened');
       assert.ok((await domElements(toolbar, '[data-act="toggle-collection-filters"][aria-expanded="false"]')).length > 0);
       assert.ok((await domElements(toolbar, '[id="collection-filter-extra"]')).length > 0);
       assert.equal((await domElements(toolbar, '#filter-sort, [data-act="toggle-view"]')).length, 0);

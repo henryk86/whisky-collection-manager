@@ -153,7 +153,20 @@ test(
     assert.equal((await domElements(html, `${tabs} svg`)).length, 0);
     assert.equal((await domElements(html, '#collection-saved-views > summary svg.collection-menu-chevron')).length, 1);
     await assertDom(html, "[aria-hidden=\"true\"]", {text: "⌄"}, true);
-    assert.ok((await domElements(html, '[data-flavor-profile-status]')).length > 0);
+    assert.equal((await domElements(html, '[data-flavor-profile-status]')).length, 0, 'unopened flavor editor does not load at startup');
+    const previousDocument = globalThis.document;
+    try {
+      globalThis.document = {querySelector: () => null, querySelectorAll: () => [], getElementById: () => null};
+      home.handleClick({dataset: {act: 'toggle-collection-filters'}});
+      home.handleClick({dataset: {act: 'toggle-collection-filter-panel', filterPanel: 'flavor'}});
+      for (let attempt = 0; attempt < 30 && (await domElements(html, '[data-flavor-profile-status]')).length === 0; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+    } finally {
+      if (previousDocument === undefined) delete globalThis.document;
+      else globalThis.document = previousDocument;
+    }
+    assert.ok((await domElements(html, '[data-flavor-profile-status]')).length > 0, 'flavor controls appear when their tab is opened');
     assert.ok((await domElements(html, '[value="with"][data-flavor-profile-status]')).length > 0);
     assert.equal((await domElements(html, 'input[type="range"][data-flavor-axis="smoky"][data-flavor-part="min"]'))[0].value, '6');
     assert.ok((await domElements(html, 'select[id="collection-add-flavor-axis"]')).length > 0);
