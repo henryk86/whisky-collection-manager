@@ -521,8 +521,9 @@ export function createHomeView({
         actions:
           renderTemplate('collectionHeadingActions', {
             savedViews: savedViewsMenuHtml(),
+            caskHint: t('cask.collectionHint'),
             caskLink: actionLink({href: '/?view=casks', action: 'goto-casks', label: t('cask.title'),
-              variant: 'text', icon: chevronRightIcon}),
+              variant: 'secondary', icon: chevronRightIcon}),
             modeToggle: renderTemplate('collectionModeToggle', {
               bottlingsIcon: bottlingTagIcon,
               ariaPressed: mode === 'bottlings',

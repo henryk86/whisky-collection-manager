@@ -7,8 +7,26 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     await open();
     // The collection view loads asynchronously after the shared shell is mounted.
     await page.locator('.collection-heading-actions [data-act="goto-casks"]').waitFor();
+    const drawerLinkColors = await page.locator('.site-nav').evaluate(nav => {
+      const root = document.documentElement;
+      const originalTheme = root.getAttribute('data-theme');
+      root.setAttribute('data-theme', 'dark');
+      const colors = [...nav.querySelectorAll('a')].map(link => getComputedStyle(link).color);
+      if (originalTheme === null) root.removeAttribute('data-theme');
+      else root.setAttribute('data-theme', originalTheme);
+      return colors;
+    });
+    assert.ok(drawerLinkColors.length > 0);
+    assert.ok(drawerLinkColors.every(color => color === 'rgb(255, 255, 255)'), 'dark drawer links use white text and icons');
     assert.equal(await page.locator('.collection-heading-actions [data-act="goto-casks"]').count(), 1);
     assert.equal(await page.locator('.collection-related-links').count(), 0, 'no extra cask row below the KPI tiles');
+    assert.equal(await page.locator('.collection-heading-actions-secondary .collection-cask-hint').innerText(),
+      'Noch nicht abgefüllt? Fässer und Beteiligungen verwalten.');
+    assert.equal(await page.locator('.collection-heading-actions-secondary [data-act="goto-casks"]').count(), 1);
+    const caskLink = page.locator('.collection-heading-actions-secondary [data-act="goto-casks"]');
+    assert.ok((await caskLink.getAttribute('class')).includes('ds-button'), 'cask action uses the shared button renderer');
+    assert.equal((await caskLink.getAttribute('class')).includes('ds-button--text'), false, 'cask action is a standard button in both themes');
+    assert.equal(await caskLink.evaluate(element => getComputedStyle(element).minHeight), '44px', 'standard link has the shared minimum action height');
     const actionLayout = await page.locator('.collection-heading-actions').evaluate(node => {
       const primary = node.querySelector('.collection-heading-actions-primary').getBoundingClientRect();
       const link = node.querySelector('[data-act="goto-casks"]').getBoundingClientRect();

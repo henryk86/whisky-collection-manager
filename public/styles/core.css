@@ -2130,8 +2130,13 @@ tr.clickable:hover {
   gap: 8px;
 }
 
-.collection-heading-actions > .ds-button--text {
-  min-height: 0;
+.collection-heading-actions-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
 }
 
 .collection-filter-active-label {
@@ -2489,7 +2494,8 @@ tr.clickable:hover {
     align-items: flex-start;
   }
 
-  .collection-heading-actions-primary {
+  .collection-heading-actions-primary,
+  .collection-heading-actions-secondary {
     justify-content: flex-start;
   }
 
