@@ -5,7 +5,7 @@ import {t} from '../../i18n/index.js';
  * The combined marker number is never used as a physical bottle count.
  *
  * @param {number} total Combined map-marker count.
- * @param {number} open Unfulfilled cask claims in that total.
+ * @param {number=} open Unfulfilled cask claims in that total.
  * @return {string} Localized stock description.
  */
 export function mapStockLabel(total, open = 0) {
