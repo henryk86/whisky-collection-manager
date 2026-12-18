@@ -15,10 +15,10 @@ import {TABLE_COLUMNS} from '../../domain/collection-table-columns.js';
 
 /**
  * Prepares home presentation data without rendering or mutating state.
- * @param {!Object} state Collection filters.
+ * @param {!Object} state Current collection and filters.
  * @param {!Object} selectors Collection selectors.
  * @param {!Object} columnSelection Selected columns.
- * @return {!Object} Presentation data.
+ * @return {!Object} Prepared presentation data.
  */
 export function createCollectionViewModel(state, selectors, columnSelection) {
   const collection = state.collection;
@@ -62,11 +62,11 @@ export function createCollectionViewModel(state, selectors, columnSelection) {
 
 /**
  * Prepares visible collection entries, photo precedence and summary fields.
- * @param {!Array<!Object>} entries Visible entries.
- * @param {!Object} selectors Collection selectors.
- * @param {!Object=} collection Collection.
- * @param {?Object=} warehouse Storage state.
- * @return {!Array<!Object>} Row models.
+ * @param {!Array<!Object>} entries Paginated collection entries.
+ * @param {!Object} selectors Inventory and cover-photo selectors.
+ * @param {!Object=} collection Current collection.
+ * @param {?Object=} warehouse Current warehouse snapshot.
+ * @return {!Array<!Object>} Presentation records for cards and table rows.
  */
 export function createCollectionEntryModels(entries, selectors, collection = {}, warehouse = null) {
   const {bottles, coverPhoto, distilleryNames} = selectors;
@@ -97,9 +97,9 @@ export function createCollectionEntryModels(entries, selectors, collection = {},
 
 /**
  * Prepares the active filter labels displayed in the collection toolbar.
- * @param {!Object} state Collection filters.
+ * @param {!Object} state Current filter selections.
  * @param {!Array<!Object>} distilleries Available distilleries.
- * @return {!Array<!Array<*>>} Filter labels.
+ * @return {!Array<!Array<*>>} Filter key, value label and category label.
  */
 export function createActiveCollectionFilters(state, distilleries) {
   const distillery = distilleries.find(item => item.id === state.distillery);
@@ -159,10 +159,10 @@ export function createActiveCollectionFilters(state, distilleries) {
 
 /**
  * Computes table values once per inventory entry instead of once per cell.
- * @param {!Object} entry Inventory row.
- * @param {!Array<!Object>} displayedBottles Bottles.
- * @param {string} origin Origin.
- * @return {!Object} Presentation data.
+ * @param {!Object} entry Bottling and optional physical bottle.
+ * @param {!Array<!Object>} displayedBottles Inventory represented by the row.
+ * @param {string} origin Resolved distillery and origin label.
+ * @return {!Object} Prepared table facts and source records.
  */
 export function createCollectionTableModel(entry, displayedBottles, origin) {
   const {bottling, bottle} = entry;
@@ -176,8 +176,8 @@ export function createCollectionTableModel(entry, displayedBottles, origin) {
 
 /**
  * Calculates the five rating glass fills from a tasting score.
- * @param {!Object} bottling Bottling.
- * @return {?Object} Data.
+ * @param {!Object} bottling Bottling with tasting records.
+ * @return {?Object} Clamped score and fill percentages, or null if unrated.
  */
 export function createCollectionRatingModel(bottling) {
   const score = displayedTastingRating(bottling);

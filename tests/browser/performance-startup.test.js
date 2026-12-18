@@ -109,6 +109,7 @@ for (const entry of routes) {
       assert.deepEqual(data.sort(), [...entry.expected].sort());
       if (!['?view=settings', '?view=analysis'].includes(entry.query)) assertNoInsuranceResources(requests);
       assertNoActionOnlyResources(requests, !entry.query);
+      if (!entry.query) assert.ok(!requests.includes('/js/views/collection-flavor-controller.js'), 'Taste-profile editor loads only after opening its filter tab');
       assertBudget(requests, entry.modules, entry.templates, message => t.diagnostic(message));
       await assertPayloadBudget(payloads, entry.bytes, cpu, t);
       if (!domOnly) {

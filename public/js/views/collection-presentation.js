@@ -20,8 +20,8 @@ import {statusText, createCollectionRatingModel} from './models/home.js';
  * The count labels represent mutually exclusive bottle types. Sample bottles
  * are not displayed again in the Standardflaschen count.
  *
- * @param {*} physicalBottles Inventory bottles.
- * @return {import('../ui/render-plan.js').RenderPlan|string} Inventory badges.
+ * @param {*} physicalBottles Physical bottle records grouped by standard/sample type and opened/closed status.
+ * @return {import('../ui/render-plan.js').RenderPlan|string} Inventory status and quantity badges for the represented bottles (or scalar/empty text when no plan is needed).
  */
 export function inventoryBadges(physicalBottles) {
   return composeMarkup(inventoryCountGroups(physicalBottles).map(group => renderTemplate('badge', {
@@ -34,9 +34,9 @@ export function inventoryBadges(physicalBottles) {
 /**
  * Only supplied details are shown on cards and in the overview table.
  *
- * @param {*} value Input.
- * @param {string=} suffix Optional unit.
- * @return {string} Formatted field.
+ * @param {*} value Input value to process.
+ * @param {string=} suffix Text appended only when a value is available, such as a unit.
+ * @return {string} Known metadata with its supplied suffix, or empty text when missing.
  */
 export function overviewField(value, suffix = '') {
   return hasBottlingDetail(value) ? `${String(value ?? '')}${suffix}` : '';
@@ -45,8 +45,8 @@ export function overviewField(value, suffix = '') {
 /**
  * Collects the available age and alcohol-strength facts for a bottling card.
  *
- * @param {*} bottling Bottling.
- * @return {!Array<*>} Bottling facts.
+ * @param {*} bottling Bottling record being inspected or updated.
+ * @return {!Array<*>} Resulting entries in their output order.
  */
 export function overviewFacts(bottling) {
   return [
@@ -59,9 +59,9 @@ export function overviewFacts(bottling) {
  * Shares the native lazy thumbnail and missing-photo illustration between
  * collection cards and table rows. The caller has already selected the
  * effective bottle/cover derivative, so no additional resource lookup is needed.
- * @param {string|null|undefined} photo Cover path.
- * @param {string} name Accessible name.
- * @return {import('../ui/render-plan.js').RenderPlan} Photo preview.
+ * @param {string|null|undefined} photo Effective stored photo path, if present.
+ * @param {string} name Displayed bottling name for the accessible photo label.
+ * @return {import('../ui/render-plan.js').RenderPlan} Photo or static placeholder.
  */
 export function collectionPhoto(photo, name) {
   return photo ? renderTemplate('img', {
@@ -74,9 +74,9 @@ export function collectionPhoto(photo, name) {
  * Render a single table cell. The same field definitions power both table
  * modes.
  *
- * @param {string} columnId Column ID.
- * @param {!Object} model Inventory row.
- * @return {!Object} Table cell.
+ * @param {string} columnId Identifier of the configured collection table column.
+ * @param {!Object} model Prepared inventory row.
+ * @return {!Object} Table cell render plan.
  */
 export function collectionTableCell(columnId, model) {
   const {bottling, bottle, displayedBottles, origin, score, price, updated, tasted} = model;
@@ -144,9 +144,9 @@ export function collectionTableCell(columnId, model) {
 /**
  * Compact, non-interactive rating shown inside the photo frame.
  *
- * @param {!Object} bottling Bottling.
- * @param {null=} photoId Identifier.
- * @return {import('../ui/render-plan.js').RenderPlan|string} Rating.
+ * @param {!Object} bottling Bottling record being processed.
+ * @param {null=} photoId Identifier of the photo.
+ * @return {import('../ui/render-plan.js').RenderPlan|string} Glencairn rating summary for a rated bottling (or scalar/empty text when no plan is needed).
  */
 export function collectionCardRating(bottling, photoId = null) {
   const model = createCollectionRatingModel(bottling);
@@ -165,10 +165,10 @@ export function collectionCardRating(bottling, photoId = null) {
  * Render only the necessary page controls; page content is loaded from local
  * JSON.
  *
- * @param {!Object} options Page state.
- * @param {*} selectedSize Page size.
- * @param {string=} mode Collection mode.
- * @return {!import('../ui/render-plan.js').RenderPlan} Pagination.
+ * @param {!Object} options Optional configuration for the operation.
+ * @param {*} selectedSize Current number of items displayed per page.
+ * @param {string=} mode Requested display mode or configuration variant.
+ * @return {!import('../ui/render-plan.js').RenderPlan} Collection pagination, result range and page-size controls.
  */
 export function pagerHtml({page, pageCount, total, from, to}, selectedSize,
   mode = 'bottlings') {
@@ -177,11 +177,11 @@ export function pagerHtml({page, pageCount, total, from, to}, selectedSize,
   /**
    * Prepares pagination button with target page and disabled state.
    *
-   * @param {*} target Target.
-   * @param {*} label Label.
-   * @param {*} title Title.
-   * @param {boolean=} disabled Disable at boundary.
-   * @return {!import('../ui/render-plan.js').RenderPlan} Page button.
+   * @param {*} target Target of the operation.
+   * @param {*} label Label shown to the user.
+   * @param {*} title Title displayed or stored by this operation.
+   * @param {boolean=} disabled Whether the pagination action is unavailable at the current page boundary.
+   * @return {!import('../ui/render-plan.js').RenderPlan} Pagination button with target page and disabled state.
    */
   const button = (target, label, title, disabled = false) =>
     actionButton({size: 'small', className: 'pagination-button', ariaLabel: title, icon: label, iconOnly: true, data: {'page-to': target}, disabled: disabled});

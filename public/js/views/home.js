@@ -6,7 +6,6 @@ import {propertyLabel, propertyOptions} from '../domain/bottling-properties.js';
 import {tagList} from '../ui/tags.js';
 import {entryTags, collectionTags, tagKey, TAG_LIMIT} from '../../../shared/collection-tags.js';
 import {createSavedViewsController} from './collection-saved-views-controller.js';
-import {createCollectionFlavorController} from './collection-flavor-controller.js';
 import {statusText, inventoryBadges, collectionPhoto, collectionTableCell, collectionCardRating, pagerHtml} from './collection-presentation.js';
 import {createCollectionViewModel, createCollectionEntryModels, createActiveCollectionFilters} from './models/home.js';
 import {composeMarkup} from '../ui/render-plan.js';
@@ -35,8 +34,8 @@ import {
 /**
  * Creates the event-delegated collection overview.
  *
- * @param {!Object} options Dependencies.
- * @return {!Object} Collection view.
+ * @param {!Object} options Collection view dependencies.
+ * @return {!Object} Collection navigation, filters and display controls.
  */
 export function createHomeView({
   state,
@@ -61,12 +60,33 @@ export function createHomeView({
   const personalColumns = loadTableColumns();
   const columnSelection = {bottlings: [...personalColumns.bottlings], bottles: [...personalColumns.bottles]};
   const {openSaveView, saveCurrentView, updateCurrentView, renameCurrentView, confirmRenameView, deleteCurrentView, applySavedView, savedViewsMenuHtml} = createSavedViewsController({state, columnSelection, personalColumns, refresh, home, showModal, closeModal, confirmModal, updatePageUrl, registerEditor});
-  const {flavorEditorHtml, addFlavorCriterion, removeFlavorCriterion, changeFlavorCriterion, changeFlavorStatus} = createCollectionFlavorController({state, applyFilters});
+  /** @type {ReturnType<typeof import('./collection-flavor-controller.js').createCollectionFlavorController>|null} */
+  let flavorController = null;
+  let flavorLoad = null;
+
+  /**
+   * Loads the taste-profile editor when its filter tab is first selected.
+   * The controller and its templates are unnecessary during collection startup.
+   * @return {Promise<void>} Completes when the editor is available for rendering.
+   */
+  async function loadFlavorEditor() {
+    if (flavorController) return;
+    if (!flavorLoad) {
+      flavorLoad = import('./collection-flavor-controller.js').then(({createCollectionFlavorController}) => {
+        flavorController = createCollectionFlavorController({state, applyFilters});
+        if (state.page === 'home' && filtersExpanded && activeFilterPanel === 'flavor') home();
+      }).catch(error => {
+        flavorLoad = null;
+        throw error;
+      });
+    }
+    await flavorLoad;
+  }
 
   /**
    * Updates pagination and display mode in the URL.
    *
-   * @param {boolean=} replace Replace history.
+   * @param {boolean=} replace Replace history rather than push.
    */
   function updatePageUrl(replace = false) {
     const url = homePageUrl(state.pageNumber, state.overviewMode);
@@ -79,7 +99,7 @@ export function createHomeView({
   /**
    * Navigates to a valid page and scrolls to the collection.
    *
-   * @param {*} target Page.
+   * @param {*} target Requested page.
    */
   function changePage(target) {
     const next = paginate(activeList, target, activePageSize).page;
@@ -103,7 +123,7 @@ export function createHomeView({
   /**
    * Handles collection toolbar, pagination and column controls.
    *
-   * @param {*} button Action target.
+   * @param {*} button Delegated action control.
    */
   function handleClick(button) {
     if (state.page !== 'home') return;
@@ -119,6 +139,7 @@ export function createHomeView({
       if (!filtersExpanded || !['general', 'cask', 'inventory', 'flavor', 'tags'].includes(panel)) return;
       activeFilterPanel = panel;
       tagSearch = '';
+      if (panel === 'flavor') void loadFlavorEditor();
       home();
       focusFilterTrigger(panel);
       return;
@@ -228,7 +249,7 @@ export function createHomeView({
   /**
    * Updates filters, display preferences and columns.
    *
-   * @param {*} input Control.
+   * @param {*} input Input to process.
    */
   function handleChange(input) {
     if (state.page !== 'home') return;
@@ -252,12 +273,12 @@ export function createHomeView({
       if (changeExtendedFilter(state, input)) applyFilters();
       return;
     }
-    if (input.dataset?.flavorProfileStatus != null) {changeFlavorStatus(input.value); return;}
+    if (input.dataset?.flavorProfileStatus != null) {flavorController?.changeFlavorStatus(input.value); return;}
     if (input.id === 'collection-add-flavor-axis') {
-      addFlavorCriterion(input.value);
+      flavorController?.addFlavorCriterion(input.value);
       return;
     }
-    if (input.dataset?.flavorAxis) {changeFlavorCriterion(input); return;}
+    if (input.dataset?.flavorAxis) {flavorController?.changeFlavorCriterion(input); return;}
     if (input.id === 'pagination-size') {
       state.pageSize = Number(input.value);
       savePageSizePreference(state.pageSize);
@@ -293,7 +314,7 @@ export function createHomeView({
   /**
    * Handles the input interaction.
    *
-   * @param {*} input Control.
+   * @param {*} input Input element or value to inspect.
    */
   function handleInput(input) {
     if (state.page !== 'home') return;
@@ -314,7 +335,7 @@ export function createHomeView({
 
   /**
    * Applies a filter, resets pagination and restores focus.
-   * @param {string=} focusSelector Focus control.
+   * @param {string=} focusSelector Control to focus after rendering.
    */
   function applyFilters(focusSelector) {
     state.pageNumber = 1;
@@ -325,7 +346,7 @@ export function createHomeView({
 
   /**
    * Focuses the trigger for the specified inline panel.
-   * @param {string} panel Panel ID.
+   * @param {string} panel Panel identifier.
    */
   function focusFilterTrigger(panel) {
     /** @type {HTMLElement|null} */ (document.querySelector(`[data-act="toggle-collection-filter-panel"][data-filter-panel="${panel}"]`))?.focus();
@@ -333,7 +354,7 @@ export function createHomeView({
 
   /**
    * Closes the open filter panel without changing active criteria.
-   * @return {boolean} Closed state.
+   * @return {boolean} Whether a panel was closed.
    */
   function closeFilterPanel() {
     if (!filtersExpanded) return false;
@@ -347,10 +368,10 @@ export function createHomeView({
 
   /**
    * Renders the common trigger for an extended filter.
-   * @param {string} panel Panel ID.
-   * @param {string} title Value.
-   * @param {number} count Value.
-   * @return {import('../ui/render-plan.js').RenderPlan} Data.
+   * @param {string} panel Panel identifier.
+   * @param {string} title Localized filter title.
+   * @param {number} count Active criterion count.
+   * @return {import('../ui/render-plan.js').RenderPlan} Filter trigger.
    */
   function filterPanelToggle(panel, title, count) {
     return renderTemplate('collectionFilterPanelToggle', {
@@ -361,10 +382,10 @@ export function createHomeView({
 
   /**
    * Builds a shared inline filter panel.
-   * @param {string} panel Panel ID.
-   * @param {string} title Value.
-   * @param {import('../ui/render-plan.js').RenderContent} content Value.
-   * @return {import('../ui/render-plan.js').RenderPlan} Data.
+   * @param {string} panel Panel identifier.
+   * @param {string} title Localized filter title.
+   * @param {import('../ui/render-plan.js').RenderContent} content Filter-specific controls.
+   * @return {import('../ui/render-plan.js').RenderPlan} Shared panel markup.
    */
   function filterPanel(panel, title, content) {
     return renderTemplate('collectionFilterPanel', {
@@ -375,8 +396,8 @@ export function createHomeView({
 
   /**
    * Renders the inline collection tag filter.
-   * @param {import('../../../shared/types.js').Collection} collection Collection.
-   * @return {import('../ui/render-plan.js').RenderPlan} Data.
+   * @param {import('../../../shared/types.js').Collection} collection Current inventory.
+   * @return {import('../ui/render-plan.js').RenderPlan} Inline filter controls.
    */
   function tagFilterPanel(collection) {
     const selected = new Set((state.tags || []).map(tagKey));
@@ -550,8 +571,8 @@ export function createHomeView({
         const active = createActiveCollectionFilters(state, distilleries);
         /**
          * Counts selected extra criteria in a filter panel.
-         * @param {string} panel Panel ID.
-         * @return {number} Data.
+         * @param {string} panel Panel identifier.
+         * @return {number} Number of active criteria.
          */
         const panelCount = panel => active.filter(([key]) => key.startsWith('overview:') && OVERVIEW_FILTERS[key.split(':')[1]]?.panel === panel).length;
         const generalCount = active.filter(([key]) => ['completion', 'distillery', 'rating', ...BOTTLING_PROPERTIES].includes(key)).length + panelCount('general');
@@ -606,7 +627,7 @@ export function createHomeView({
           sampleAttributes: state.volumeType === 'sample' ? {"selected": true} : {},
           flavorFilterButton: filterPanelToggle('flavor', t('home.filters.flavorSection'), flavorCount),
           tagFilterButton: filterPanelToggle('tags', t('tags.title'), tagCount),
-          flavorFilterPanel: filterPanel('flavor', t('collection.flavor.title'), flavorEditorHtml()),
+          flavorFilterPanel: filterPanel('flavor', t('collection.flavor.title'), flavorController?.flavorEditorHtml() || ''),
           tagFilterPanel: filterPanel('tags', t('tags.title'), tagFilterPanel(collection)),
           collectionFilterActive: active.length ? renderTemplate(
             'collectionFilterActive',
@@ -764,9 +785,9 @@ export function createHomeView({
   home.confirmRenameView = confirmRenameView;
   home.deleteCurrentView = deleteCurrentView;
   home.closeFilterPanel = closeFilterPanel;
-  home.changeFlavorStatus = changeFlavorStatus;
+  home.changeFlavorStatus = value => flavorController?.changeFlavorStatus(value);
   home.applySavedView = applySavedView;
-  home.removeFlavorCriterion = removeFlavorCriterion;
+  home.removeFlavorCriterion = axis => flavorController?.removeFlavorCriterion(axis);
   home.planFromSelection = planFromSelection;
   return home;
 }
