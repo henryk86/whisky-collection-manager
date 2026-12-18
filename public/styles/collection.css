@@ -763,15 +763,46 @@ tr.clickable:focus-visible {
   white-space: normal;
 }
 
-/* Keep the shared three-way navigation within narrow collection headers. */
-@media (max-width: 480px) {
+/* Mobile collection navigation uses the full row. Keep the original icons,
+   labels and counts inline; allow wrapping only when a cell is too narrow. */
+@media (max-width: 767px) {
+  .collection-heading-actions-primary {
+    width: 100%;
+  }
+
+  .collection-heading .collection-mode-toggle {
+    flex: 1 1 100%;
+  }
+
+  .collection-mode-toggle {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
   .collection-mode-toggle > button {
+    flex-wrap: wrap;
     gap: 3px;
-    padding-inline: 5px;
+    min-width: 0;
+    padding-inline: 3px;
     font-size: 11px;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
   }
 
   .collection-mode-toggle > button > svg {
-    display: none;
+    display: block;
+    width: 17px;
+    height: 17px;
+    flex: 0 0 17px;
+  }
+}
+
+@media (max-width: 380px) {
+  .collection-mode-toggle > button {
+    gap: 2px;
+    padding-inline: 1px;
+    font-size: 10px;
   }
 }
