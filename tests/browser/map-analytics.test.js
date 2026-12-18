@@ -296,7 +296,7 @@ test(
       await emptyMarker.waitFor({state: 'visible'});
       assert.equal(await emptyMarker.locator('.map-pagoda-icon').count(), 1,
         'focusing an empty distillery reveals its pagoda marker, even if the overview showed only clusters');
-      assert.match(await page.locator('.map-site-heading').innerText(), /0 Abfüllungen · 0 Flaschen/);
+      assert.match(await page.locator('.map-site-heading').innerText(), /0 Abfüllungen · ohne Flaschen/);
       assert.equal(await page.locator('.map-empty-site').isVisible(), true);
       assert.equal(await page.locator('#map-bottling-search').count(), 0);
       await emptyMarker.click();
