@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {session} from './support.js';
+import {session, domOnly} from './support.js';
 
 test('browser: create cask bundle, receive bottles, revisit and fit mobile detail', async () => {
   await session(async ({page, open}) => {
@@ -10,6 +10,7 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     assert.equal(await page.locator('.collection-related-links [data-act="goto-casks"]').count(), 1);
     assert.equal(await page.locator('.collection-heading-actions [data-act="goto-casks"]').count(), 0);
     await page.locator('[data-act="goto-casks"]').click();
+    await page.locator('.cask-page.analytics-page').waitFor();
     const heading = page.locator('.cask-page > .ds-page-header');
     assert.equal(await page.locator('.cask-page.analytics-page').count(), 1);
     assert.equal(await heading.locator('.eyebrow').innerText(), 'DEINE FÄSSER IM BLICK');
@@ -31,11 +32,22 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     ]);
     await picker.setInputFiles([{name: 'correspondence.eml', mimeType: 'text/plain', buffer: Buffer.from('Subject: Ownership')}]);
     assert.equal(await form.locator('[data-cask-selected-files] .document-list tbody tr').count(), 3);
+    assert.match(await form.locator('[data-cask-selection-summary]').innerText(), /share\.pdf.*invoice\.txt.*correspondence\.eml/);
+    await page.setViewportSize({width: 390, height: 900});
+    const selectedWidth = await form.locator('[data-cask-selected-files] .document-list').evaluate(node => node.getBoundingClientRect().width);
+    assert.ok(selectedWidth > 200, 'the draft document table must not collapse inside the editor');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    await page.setViewportSize({width: 1366, height: 900});
     await form.locator('[type=submit]').click();
+    await page.locator('.cask-page > .ds-back-nav--inline').waitFor();
     assert.equal(await page.locator('.cask-page > .ds-back-nav--inline').count(), 1);
     assert.equal(await heading.locator('h2').innerText(), 'Fassbundle');
     assert.equal(await heading.locator('.heading-period').count(), 0);
     assert.equal(await page.locator('.cask-detail-sections [data-document-owner="cask"]').count(), 3);
+    const documentSection = page.locator('.cask-detail-sections .ds-document-section');
+    assert.equal(await documentSection.locator('.document-add').count(), 1);
+    assert.equal(await documentSection.locator('.document-add').evaluate(node => node.previousElementSibling.matches('[data-ds-document-list]')), true,
+      'the cask document action follows the shared table, as it does for bottles');
     await page.locator('.cask-detail-sections [data-file-name="invoice.txt"]').click();
     await page.locator('.document-preview-text').waitFor();
     assert.match(await page.locator('.document-preview-text').innerText(), /Acquired share/);
@@ -52,7 +64,8 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     await form.locator('[type=submit]').click();
     await page.locator('.cask-position').waitFor();
     assert.equal(await page.locator('.cask-position .tasting-panel-heading').count(), 1);
-    assert.equal(await page.locator('.cask-position [data-ds-divider]').count(), 0, 'empty cask facts must not leave a separator');
+    assert.equal(await page.locator('.cask-position').first().locator('[data-ds-divider]').count(), 1,
+      'a known expected bottling date has a fact section with its separator');
     await page.locator('[data-mode="add-position"]').click();
     form = page.locator('#cask-form');
     await form.locator('[name=kind]').selectOption('full');
@@ -60,6 +73,8 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     await form.locator('[name=name]').fill('Whole cask');
     await form.locator('[type=submit]').click();
     await page.locator('.cask-position').nth(1).waitFor();
+    assert.equal(await page.locator('.cask-position').nth(1).locator('[data-ds-divider]').count(), 0,
+      'a position without facts or deliveries must not show a divider');
     await page.locator('[data-mode="receive"]').first().click();
     await form.locator('[name=count]').fill('1');
     await form.locator('[type=submit]').click();
@@ -67,13 +82,24 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     assert.match(await page.locator('.cask-statusline').first().innerText(), /1 \/ 2/);
     await page.locator('input[data-cask-files]').setInputFiles([{name: 'receipt.csv', mimeType: 'text/csv', buffer: Buffer.from('receipt,one')}]);
     await page.locator('.cask-detail-sections [data-document-owner="cask"]').nth(3).waitFor();
-    await page.setViewportSize({width: 390, height: 900});
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
-    await page.reload();
-    await page.locator('.cask-status-partial').waitFor();
+    for (const width of [390, 320]) {
+      await page.setViewportSize({width, height: 900});
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+      assert.equal(await documentSection.locator('.document-add').evaluate(node => Number.parseFloat(getComputedStyle(node).fontSize)), 14);
+      assert.equal(await page.locator('[data-mode="add-position"]').evaluate(node => Number.parseFloat(getComputedStyle(node).fontSize)), 14);
+      const pickerWidth = await documentSection.locator('.document-add').evaluate(node => node.getBoundingClientRect().width);
+      const sectionWidth = await documentSection.evaluate(node => node.getBoundingClientRect().width -
+        Number.parseFloat(getComputedStyle(node).paddingLeft) - Number.parseFloat(getComputedStyle(node).paddingRight));
+      assert.ok(Math.abs(pickerWidth * 2 + 8 - sectionWidth) < 3, 'mobile file chooser uses the shared half-width rule');
+    }
+    // DOM-only mode uses about:blank and cannot reload its bridged document.
+    if (!domOnly) {
+      await page.reload();
+      await page.locator('.cask-status-partial').waitFor();
+    }
     assert.equal(await page.locator('.cask-detail-sections [data-document-owner="cask"]').count(), 4);
     await page.locator('[data-act="goto-casks"]').click();
-    await page.locator('.cask-table-row').waitFor();
+    await page.locator('.cask-table-row').first().waitFor();
     assert.equal(await heading.locator('.eyebrow').innerText(), 'DEINE FÄSSER IM BLICK');
     assert.equal(await page.locator('.cask-page > .ds-back-nav').count(), 0);
     assert.match((await page.locator('.cask-table-row').allInnerTexts()).join(' '), /Fass A/);

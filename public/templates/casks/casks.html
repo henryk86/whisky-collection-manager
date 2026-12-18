@@ -57,8 +57,12 @@
   <span>{{t:cask.documents}}</span>
   {{content:action}}
   <input type="hidden" name="pendingDocumentsFingerprint" value="">
-  <div data-cask-selected-files aria-live="polite">
+  <div class="draft-media-selection" aria-live="polite">
+    <span data-cask-selection-summary>{{t:forms.bottle.noFilesSelected}}</span>
   </div>
+  <div data-cask-selected-files>
+  </div>
+  <small class="hint">{{t:forms.bottle.attachmentTypesAndLimit}}</small>
 </div>
 <!-- /wcm-template -->
 

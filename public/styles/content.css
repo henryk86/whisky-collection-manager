@@ -275,6 +275,21 @@ img[data-photo-loading][data-photo-visible] {
   }
 }
 
+/* All document sections place the native file chooser beneath their shared
+   document table, including bottle details and cask participations. */
+.ds-document-section > .document-add {
+  display: flex;
+  justify-content: flex-start;
+  max-width: 720px;
+  margin-top: 10px;
+}
+
+@media (max-width: 680px) {
+  .ds-document-section > .document-add {
+    justify-content: center;
+  }
+}
+
 /* Documents share the collection table surface and keep the evidence state
    and the two standard actions in the same row at narrow container widths. */
 .document-list {

@@ -1003,6 +1003,15 @@ input:is([type="checkbox"], [type="radio"]):focus-visible {
   align-self: flex-start;
 }
 
+/* Readable mobile action labels are a shared control rule, not a feature
+   override. Small/icon controls retain their explicit compact variant. */
+@media (max-width: 740px) {
+  .btn:not(.small, .ds-button--icon),
+  .ds-file-action {
+    font-size: var(--ds-type-body);
+  }
+}
+
 /* Responsive actions opt in; their accessible name is independent of the
    visible label. */
 .ds-button-mobile-label {

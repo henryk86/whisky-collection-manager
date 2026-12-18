@@ -238,10 +238,11 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
         panel({content: emptyState({description: t('cask.emptyPositions')})})}),
       documentsHeading: sectionHeader({
         title: t('cask.documents') + ' (' + formatNumber(contract.files.length) + ')',
-        className: 'ds-heading-actions-stack-mobile', actionsBare: true,
-        actions: renderBottleDocumentAction({'data-cask-files': contract.id}),
       }),
-      documents: panel({content: renderDocumentAttachments(contract.id, contract.files, {owner: 'cask'})}),
+      documents: panel({className: 'ds-document-section', content: composeMarkup(
+        renderDocumentAttachments(contract.id, contract.files, {owner: 'cask'}),
+        renderBottleDocumentAction({'data-cask-files': contract.id}),
+      )}),
     });
   }
 
@@ -409,6 +410,8 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
     const files = pendingDocuments.get(form) || [];
     const fingerprint = /** @type {HTMLInputElement|null} */ (form.querySelector('[name=pendingDocumentsFingerprint]'));
     if (fingerprint) fingerprint.value = files.map(entry => entry.id).join(',');
+    const summary = form.querySelector('[data-cask-selection-summary]');
+    if (summary) summary.textContent = files.length ? files.map(entry => entry.file.name).join(', ') : t('forms.bottle.noFilesSelected');
     const result = files.length ? renderDocumentAttachments('', files.map(entry => ({
       id: entry.id, name: entry.file.name, size: entry.file.size, path: entry.path, uploaded: entry.uploaded,
     })), {owner: 'cask-draft'}) : '';

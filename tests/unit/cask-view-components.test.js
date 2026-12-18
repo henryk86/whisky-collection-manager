@@ -106,6 +106,12 @@ test('cask actions appear in shared heading groups instead of panel footers', ()
   const modes = group => plans(group).filter(plan => plan.values.dataAttributes?.['data-mode']).map(plan => plan.values.dataAttributes['data-mode']);
   assert.ok(headingGroups.some(group => JSON.stringify(modes(group)) === JSON.stringify(['edit-contract', 'remove-contract'])));
   assert.ok(toolbars.some(group => JSON.stringify(modes(group)) === JSON.stringify(['receive', 'edit-position', 'remove-position'])));
+  const documentPanels = detail.filter(plan => plan.values.className === 'panel ds-document-section');
+  assert.equal(documentPanels.length, 1);
+  const documentParts = plans(documentPanels[0]);
+  assert.ok(documentParts.some(plan => plan.values.ownerAttributes?.['data-document-owner'] === 'cask'));
+  assert.ok(documentParts.some(plan => plan.values.attributes?.['data-cask-files'] === '' || plan.values.attributes?.['data-cask-files'] === 'contract-id'));
+  assert.ok(!headingGroups.some(group => plans(group).some(plan => plan.values.attributes?.['data-cask-files'])));
   for (const mode of ['remove-contract', 'remove-position']) {
     const buttons = detail.filter(plan => plan.values.dataAttributes?.['data-mode'] === mode);
     assert.equal(buttons.length, 1);
