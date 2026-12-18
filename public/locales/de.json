@@ -2741,6 +2741,7 @@
   "cask.addPosition": "Fass hinzufügen",
   "cask.expectedOn": "Vsl. Abfüllung",
   "cask.received": "Erhalten",
+  "cask.deliveryDate": "Übernommen am",
   "cask.status": "Status",
   "cask.kind": "Art der Beteiligung",
   "cask.kind.bottles": "Flaschenanspruch",

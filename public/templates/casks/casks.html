@@ -19,7 +19,12 @@
 <!-- wcm-template:table -->
 <div class="table-wrap cask-table">
   <table>
-    <thead><tr><th scope="col">{{t:cask.position}}</th>{{content:dateHeading}}<th scope="col">{{t:cask.received}}</th><th scope="col">{{t:cask.status}}</th></tr></thead>
+    <thead>
+      <tr>
+        <th scope="col">{{t:cask.position}}</th>{{content:dateHeading}}<th scope="col">{{t:cask.received}}</th>
+        <th scope="col">{{t:cask.status}}</th>
+      </tr>
+    </thead>
     <tbody>{{content:rows}}</tbody>
   </table>
 </div>
@@ -27,7 +32,8 @@
 
 <!-- wcm-template:row -->
 <tr class="cask-table-row">
-  <td><strong>{{text:name}}</strong><span class="muted cask-sub">{{text:share}}</span></td>
+  <td><strong>{{text:name}}</strong><span class="muted cask-sub">{{text:share}}</span>
+  </td>
   {{content:date}}
   <td>{{text:received}}</td>
   <td>{{content:status}}</td>
@@ -47,8 +53,8 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:editorDocuments -->
-<div class="cask-editor-documents full">
-  <span class="cask-editor-documents-label">{{t:cask.documents}}</span>
+<div class="form-field full" role="group" aria-label="{{t:cask.documents}}">
+  <span>{{t:cask.documents}}</span>
   {{content:action}}
   <input type="hidden" name="pendingDocumentsFingerprint" value="">
   <div data-cask-selected-files aria-live="polite">
@@ -64,18 +70,34 @@
 {{content:header}}
 <div class="cask-statusline">{{content:status}}<strong>{{text:received}}</strong>
 </div>
-{{content:separator}}
 {{content:facts}}
 {{content:deliveries}}
 <!-- /wcm-template -->
 
-<!-- wcm-template:document -->
-{{content:separator}}
-<div class="cask-file">
-  <div><strong>{{text:name}}</strong><span class="cask-sub muted">{{text:size}}</span>
-  </div>
-  {{content:actions}}
+<!-- wcm-template:deliveryTable -->
+<div class="table-wrap cask-table">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">{{t:cask.targetBottling}}</th>
+        <th scope="col">{{t:cask.received}}</th>
+        <th scope="col">{{t:cask.deliveryDate}}</th>
+        <th scope="col">{{t:detail.documents.actions}}</th>
+      </tr>
+    </thead>
+    <tbody>{{content:rows}}</tbody>
+  </table>
 </div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:deliveryRow -->
+<tr>
+  <td><strong>{{text:name}}</strong>
+  </td>
+  <td>{{text:received}}</td>
+  <td>{{text:date}}</td>
+  <td>{{content:actions}}</td>
+</tr>
 <!-- /wcm-template -->
 
 <!-- wcm-template:form -->

@@ -5,6 +5,8 @@ import {session} from './support.js';
 test('browser: create cask bundle, receive bottles, revisit and fit mobile detail', async () => {
   await session(async ({page, open}) => {
     await open();
+    // The collection view loads asynchronously after the shared shell is mounted.
+    await page.locator('.collection-related-links [data-act="goto-casks"]').waitFor();
     assert.equal(await page.locator('.collection-related-links [data-act="goto-casks"]').count(), 1);
     assert.equal(await page.locator('.collection-heading-actions [data-act="goto-casks"]').count(), 0);
     await page.locator('[data-act="goto-casks"]').click();
@@ -14,6 +16,7 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     assert.match(await heading.locator('h2').innerText(), /^Fassverwaltung/);
     assert.equal(await heading.locator('[data-mode="add-contract"]').count(), 0);
     assert.equal(await page.locator('.cask-page > .ds-back-nav').count(), 0);
+    assert.equal(await page.locator('.cask-page [data-ds-empty-state="collection"]').count(), 1);
     assert.equal(await page.locator('.cask-page .ds-section-header [data-mode="add-contract"]').count(), 1);
     await page.locator('[data-mode="add-contract"]').click();
     let form = page.locator('#cask-form');
@@ -44,10 +47,12 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     await form.locator('[name=name]').fill('Fass A');
     await form.locator('[name=expected]').fill('2');
     await form.locator('[name=expectedOn]').fill('2026-12');
-    assert.equal(await form.locator('[name=phase] option[value=completed]').isDisabled(), true,
+    assert.equal(await form.locator('[name=phase] option[value=completed]').getAttribute('disabled'), '',
       'completion must not be selectable before an expected delivery');
     await form.locator('[type=submit]').click();
     await page.locator('.cask-position').waitFor();
+    assert.equal(await page.locator('.cask-position .tasting-panel-heading').count(), 1);
+    assert.equal(await page.locator('.cask-position [data-ds-divider]').count(), 0, 'empty cask facts must not leave a separator');
     await page.locator('[data-mode="add-position"]').click();
     form = page.locator('#cask-form');
     await form.locator('[name=kind]').selectOption('full');
@@ -71,6 +76,6 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     await page.locator('.cask-table-row').waitFor();
     assert.equal(await heading.locator('.eyebrow').innerText(), 'DEINE FÄSSER IM BLICK');
     assert.equal(await page.locator('.cask-page > .ds-back-nav').count(), 0);
-    assert.match(await page.locator('.cask-table-row').innerText(), /Fass A/);
+    assert.match((await page.locator('.cask-table-row').allInnerTexts()).join(' '), /Fass A/);
   });
 });

@@ -101,10 +101,11 @@ test('cask actions appear in shared heading groups instead of panel footers', ()
   current.state.selected = 'contract-id';
   current.view.render();
   const detail = plans(current.page());
-  const groups = detail.filter(plan => plan.source.includes('ds-header-actions'));
+  const headingGroups = detail.filter(plan => plan.source.includes('ds-header-actions'));
+  const toolbars = detail.filter(plan => plan.source.includes('data-ds-action-toolbar'));
   const modes = group => plans(group).filter(plan => plan.values.dataAttributes?.['data-mode']).map(plan => plan.values.dataAttributes['data-mode']);
-  assert.ok(groups.some(group => JSON.stringify(modes(group)) === JSON.stringify(['edit-contract', 'remove-contract'])));
-  assert.ok(groups.some(group => JSON.stringify(modes(group)) === JSON.stringify(['receive', 'edit-position', 'remove-position'])));
+  assert.ok(headingGroups.some(group => JSON.stringify(modes(group)) === JSON.stringify(['edit-contract', 'remove-contract'])));
+  assert.ok(toolbars.some(group => JSON.stringify(modes(group)) === JSON.stringify(['receive', 'edit-position', 'remove-position'])));
   for (const mode of ['remove-contract', 'remove-position']) {
     const buttons = detail.filter(plan => plan.values.dataAttributes?.['data-mode'] === mode);
     assert.equal(buttons.length, 1);

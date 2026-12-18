@@ -2741,6 +2741,7 @@
   "cask.addPosition": "Add cask",
   "cask.expectedOn": "Expected bottling",
   "cask.received": "Received",
+  "cask.deliveryDate": "Received on",
   "cask.status": "Status",
   "cask.kind": "Type of participation",
   "cask.kind.bottles": "Bottle entitlement",
