@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {collectionModeToggle} from '../../public/js/ui/collection-mode-toggle.js';
 import {collectionMetadata} from '../../server/domain/bottling-metadata.js';
 import {resourceDelta, applyResourceDelta} from '../../shared/resource-delta.js';
@@ -36,4 +37,9 @@ test('cask participation count stays current in incremental collection updates',
   const delta = resourceDelta('collection', before, after);
   assert.equal(delta.values.caskParticipationCount, 3);
   assert.equal(applyResourceDelta(before, delta).caskParticipationCount, 3);
+});
+
+test('saved view selector precedes the collection mode anchor in the header', () => {
+  const template = readFileSync(new URL('../../public/templates/collection/home.html', import.meta.url), 'utf8');
+  assert.match(template, /collection-heading-actions-primary[^>]*>\{\{content:savedViews\}\}\{\{content:modeToggle\}\}/);
 });
