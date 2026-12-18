@@ -114,3 +114,35 @@
     flex: none;
   }
 }
+
+/* The three destination links cannot share the title row on narrow screens.
+   Give navigation its own row and let every label and count fit its cell. */
+@media (max-width: 1024px) {
+  .cask-page > .ds-page-header:has(> .collection-mode-toggle) {
+    flex-wrap: wrap;
+  }
+
+  .cask-page > .ds-page-header > .collection-mode-toggle {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    flex: 0 0 100%;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .cask-page > .ds-page-header > .collection-mode-toggle > button {
+    flex-wrap: wrap;
+    gap: 3px;
+    min-width: 0;
+    padding-inline: 5px;
+    text-align: center;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 480px) {
+  .cask-page > .ds-page-header > .collection-mode-toggle > button {
+    font-size: 11px;
+    line-height: 1.3;
+  }
+}

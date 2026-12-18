@@ -91,6 +91,29 @@ test('browser: collection and cask overview share a three-section navigation', a
     await page.locator('[data-collection-mode="casks"]').click();
     await page.locator('.cask-page [data-collection-mode="casks"][aria-pressed="true"]').waitFor();
     assert.equal(await page.locator('.collection-cask-hint').count(), 0);
+    for (const width of [320, 390, 740, 900, 1024, 1366]) {
+      await page.setViewportSize({width, height: 850});
+      const layout = await page.locator('.cask-page > .ds-page-header').evaluate(header => {
+        const copy = header.querySelector('.page-heading-copy').getBoundingClientRect();
+        const navigation = header.querySelector('.collection-mode-toggle').getBoundingClientRect();
+        const buttons = [...header.querySelectorAll('.collection-mode-toggle > button')].map(button => {
+          const rect = button.getBoundingClientRect();
+          return {left: rect.left, right: rect.right, width: rect.width, scrollWidth: button.scrollWidth};
+        });
+        return {copy: {left: copy.left, right: copy.right, top: copy.top, bottom: copy.bottom},
+          navigation: {left: navigation.left, right: navigation.right, top: navigation.top, bottom: navigation.bottom},
+          buttons};
+      });
+      assert.ok(layout.navigation.left >= 0 && layout.navigation.right <= width + 1,
+        `${width}px: cask navigation must fit viewport`);
+      assert.ok(layout.buttons.every((button, index) => button.scrollWidth <= button.width + 2 &&
+        (!index || layout.buttons[index - 1].right <= button.left + 1)),
+      `${width}px: cask navigation buttons must not overflow or overlap`);
+      assert.ok(layout.copy.bottom <= layout.navigation.top + 1 ||
+        layout.copy.right <= layout.navigation.left + 1,
+      `${width}px: cask navigation must not overlap heading`);
+    }
+    await page.setViewportSize({width: 1366, height: 850});
     await page.locator('.cask-page [data-collection-mode="bottles"]').click();
     await page.locator('[data-collection-mode="bottles"][aria-pressed="true"]').waitFor();
     assert.equal(new URL(page.url()).searchParams.get('mode'), 'bottles');
