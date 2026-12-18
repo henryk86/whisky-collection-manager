@@ -20,22 +20,15 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     assert.ok(drawerLinkColors.every(color => color === 'rgb(255, 255, 255)'), 'dark drawer links use white text and icons');
     assert.equal(await page.locator('.collection-heading-actions [data-act="goto-casks"]').count(), 1);
     assert.equal(await page.locator('.collection-related-links').count(), 0, 'no extra cask row below the KPI tiles');
-    assert.equal(await page.locator('.collection-heading-actions-secondary .collection-cask-hint').innerText(),
-      'Noch nicht abgefüllt? Fässer und Beteiligungen verwalten.');
-    assert.equal(await page.locator('.collection-heading-actions-secondary [data-act="goto-casks"]').count(), 1);
-    const caskLink = page.locator('.collection-heading-actions-secondary [data-act="goto-casks"]');
-    assert.ok((await caskLink.getAttribute('class')).includes('ds-button'), 'cask action uses the shared button renderer');
-    assert.equal((await caskLink.getAttribute('class')).includes('ds-button--text'), false, 'cask action is a standard button in both themes');
-    assert.equal(await caskLink.evaluate(element => getComputedStyle(element).minHeight), '44px', 'standard link has the shared minimum action height');
-    const actionLayout = await page.locator('.collection-heading-actions').evaluate(node => {
-      const primary = node.querySelector('.collection-heading-actions-primary').getBoundingClientRect();
-      const link = node.querySelector('[data-act="goto-casks"]').getBoundingClientRect();
-      const header = node.closest('.ds-page-header').getBoundingClientRect();
-      return {primaryBottom: primary.bottom, linkTop: link.top, linkBottom: link.bottom, headerBottom: header.bottom};
-    });
-    assert.ok(actionLayout.linkTop >= actionLayout.primaryBottom, 'cask link occupies the second header action row');
-    assert.ok(actionLayout.linkBottom <= actionLayout.headerBottom, 'cask link fits within the shared page header');
-    await page.locator('[data-act="goto-casks"]').click();
+    assert.equal(await page.locator('.collection-cask-hint').count(), 0, 'obsolete cask hint is removed');
+    const caskNavigation = page.locator('.collection-mode-toggle [data-collection-mode="casks"]');
+    assert.equal(await caskNavigation.count(), 1, 'cask entry is part of the shared segmented navigation');
+    assert.equal(await caskNavigation.getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.locator('.collection-heading-actions-secondary [data-act="goto-casks"]').count(), 0,
+      'no redundant secondary cask action remains');
+    assert.equal(await page.locator('.collection-mode-toggle [data-navigation-anchor]').count(), 0,
+      'the navigation itself owns the anchor');
+    await caskNavigation.click();
     await page.locator('.cask-page.analytics-page').waitFor();
     const heading = page.locator('.cask-page > .ds-page-header');
     assert.equal(await page.locator('.cask-page.analytics-page').count(), 1);
