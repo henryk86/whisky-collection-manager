@@ -130,8 +130,8 @@ export function createTileMap(
           site.caskPositions?.length ? "map.marker.siteTitleWithCasks" : "map.marker.siteTitle",
           {
             name: site.name,
-            bottlings: formatNumber(site.bottlingCount),
-            casks: formatNumber(site.caskPositions?.length || 0),
+            bottlings: `${formatNumber(site.bottlingCount)} ${site.bottlingCount === 1 ? t('forms.bottling.title') : t('analytics.inventory.bottlings')}`,
+            casks: t('cask.positionCount', {count: site.caskPositions?.length || 0}),
             stock: mapStockLabel(site.bottleCount, site.openEntitlements),
             status: site.status === 'closed' ? t('home.status.closed') :
               site.status === 'reopened' ? t('features.status.reopened') :

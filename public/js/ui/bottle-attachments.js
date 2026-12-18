@@ -89,9 +89,10 @@ export function renderDocumentAttachments(id, files, {owner = 'bottle', draft = 
     openPreview: t('detail.documents.openPreview'), fileLabel: file.name,
     formatFileSize: formatFileSize(file.size),
     primaryImageAction: owner === 'cask' && /^image\/(?:jpeg|png|webp|gif)$/.test(file.mimeType) ? actionButton({
-      responsive: true, label: t(file.role === 'primaryImage' ? 'cask.removePrimaryImage' : 'cask.setPrimaryImage'),
+      variant: 'icon', iconOnly: true, icon: file.role === 'primaryImage' ? '★' : '☆',
+      label: t(file.role === 'primaryImage' ? 'cask.removePrimaryImage' : 'cask.setPrimaryImage'),
       action: 'cask-action', data: {mode: file.role === 'primaryImage' ? 'clear-primary-image' : 'set-primary-image', id, child: file.id},
-      icon: editIcon, wrapLabel: true,
+      attributes: {'aria-pressed': file.role === 'primaryImage'},
     }) : '',
     deleteFileButton: actionButton({
       responsive: true, label: t('common.actions.delete'), action: cask ? 'cask-action' : 'delete-file', variant: 'destructive',

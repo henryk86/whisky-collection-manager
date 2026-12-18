@@ -166,7 +166,7 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
     const file = contract.files.find(item => item.role === 'primaryImage');
     if (!file) return '';
     const url = `${endpoint}/${encodeURIComponent(contract.id)}/files/${encodeURIComponent(file.id)}/image`;
-    return renderTemplate('cover', {imageUrl: url, alt: file.name});
+    return renderTemplate('cover', {imageUrl: url, alt: file.name, title: contract.name});
   }
 
   /** Renders the overview contract card.

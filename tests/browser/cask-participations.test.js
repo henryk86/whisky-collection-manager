@@ -230,6 +230,7 @@ test('browser: existing certificate becomes the participation image in detail an
     assert.equal(await page.locator('.cask-detail-sections .cask-cover').count(), 0);
     const select = page.locator('.ds-document-section [data-mode=set-primary-image]');
     assert.equal(await select.count(), 1);
+    assert.equal(await select.getAttribute('aria-pressed'), 'false');
     await select.click();
     const cover = page.locator('.cask-detail-sections .cask-cover img');
     await cover.waitFor();
@@ -238,8 +239,11 @@ test('browser: existing certificate becomes the participation image in detail an
     assert.equal(await cover.evaluate(img => img.decode().then(() => img.naturalWidth)), 2, 'selected image is decodable in the browser');
     await page.locator('.cask-detail-sections [data-cask-cover]').click({force: true, timeout: 5000});
     await page.locator('.photo-lightbox').waitFor();
+    assert.match(await page.locator('.dialog .dialog-head').innerText(), /Finglassie/);
     await page.locator('.dialog .dialog-head [data-act=close-modal]').click();
-    assert.equal(await page.locator('.ds-document-section [data-mode=clear-primary-image]').count(), 1);
+    const activeStar = page.locator('.ds-document-section [data-mode=clear-primary-image]');
+    assert.equal(await activeStar.count(), 1);
+    assert.equal(await activeStar.getAttribute('aria-pressed'), 'true');
     await page.locator('.ds-back-nav [data-act=goto-casks]').click();
     const overview = page.locator('.cask-card .cask-cover img');
     await overview.waitFor();

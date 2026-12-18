@@ -307,7 +307,7 @@ test(
       await page.locator('#map-site-select').selectOption(kilchoman.id);
       const stockedMarker = page.locator('.map-markers .map-marker.map-stock-visual[aria-label^="Kilchoman:"]');
       await stockedMarker.waitFor({state: 'visible'});
-      assert.match(await stockedMarker.getAttribute('aria-label'), /1 Flaschen/);
+      assert.match(await stockedMarker.getAttribute('aria-label'), /1 Abfüllung, 1 Flasche/);
 
       await page.setViewportSize({width: 390, height: 820});
       assert.equal(await page.getByRole('switch', {name: 'Alle Destillerien anzeigen'}).isVisible(), true);
