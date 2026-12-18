@@ -43,6 +43,7 @@ export function createState(route) {
     authUsers: null,
     page: route.page,
     selected: route.selected,
+    mapFocusType: route.mapFocusType || 'bottling',
     tastingId: route.tastingId || null,
     flightId: route.flightId || null,
     search: '',

@@ -77,10 +77,13 @@ export function parseRoute(search) {
     };
   }
   if (params.get('view') === 'map') {
+    const focusCask = params.get('focusCask');
     const focusBottling = params.get('focusBottling');
+    const focus = focusCask || focusBottling;
     return {
       page: 'map',
-      selected: focusBottling && /^[a-zA-Z0-9-]{1,100}$/.test(focusBottling) ? focusBottling : null,
+      selected: focus && /^[a-zA-Z0-9-]{1,100}$/.test(focus) ? focus : null,
+      mapFocusType: focusCask ? 'cask' : 'bottling',
     };
   }
   if (params.get('view') === 'casks') {
@@ -168,7 +171,7 @@ export function routeUrl(page, selected, filters = {}) {
   }
   if (page === 'map') {
     return selected && /^[a-zA-Z0-9-]{1,100}$/.test(selected)
-      ? '/?view=map&focusBottling=' + encodeURIComponent(selected)
+      ? '/?view=map&' + (filters.mapFocusType === 'cask' ? 'focusCask=' : 'focusBottling=') + encodeURIComponent(selected)
       : '/?view=map';
   }
   return '/';

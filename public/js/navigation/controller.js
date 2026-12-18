@@ -31,7 +31,7 @@ export function createNavigation({state, render, closeModal,
    *
    * @param {string} page Target application page.
    * @param {?string=} selected Selected record or section identifier for that page.
-   * @param {{replace?: boolean, resetPagination?: boolean, highlightBottleId?: ?string, tastingId?: ?string, flightId?: ?string}=} options3 Navigation options; resetPagination applies only to a deliberate collection entry.
+   * @param {{replace?: boolean, resetPagination?: boolean, highlightBottleId?: ?string, tastingId?: ?string, flightId?: ?string, mapFocusType?: string}=} options3 Navigation options; resetPagination applies only to a deliberate collection entry.
    * @return {void|Promise<void>} Completion if the destination loads asynchronously.
    */
   function navigate(
@@ -42,21 +42,22 @@ export function createNavigation({state, render, closeModal,
       resetPagination = false,
       highlightBottleId = null,
       tastingId = null,
-      flightId = null
+      flightId = null,
+      mapFocusType = 'bottling'
     } = {}
   ) {
     if (traversal) return;
-    return guarded(() => commitRoute(page, selected, {replace, resetPagination, highlightBottleId, tastingId, flightId}));
+    return guarded(() => commitRoute(page, selected, {replace, resetPagination, highlightBottleId, tastingId, flightId, mapFocusType}));
   }
 
   /**
    * Applies an authorized route change and advances its same-document history index.
    * @param {string} page Target route.
    * @param {?string} selected Selected record.
-   * @param {{replace: boolean, resetPagination: boolean, highlightBottleId: ?string, tastingId: ?string, flightId: ?string}} options Navigation options.
+   * @param {{replace: boolean, resetPagination: boolean, highlightBottleId: ?string, tastingId: ?string, flightId: ?string, mapFocusType: string}} options Navigation options.
    * @return {void|Promise<void>} Completion of the route render.
    */
-  function commitRoute(page, selected, {replace, resetPagination, highlightBottleId, tastingId, flightId}) {
+  function commitRoute(page, selected, {replace, resetPagination, highlightBottleId, tastingId, flightId, mapFocusType}) {
     // A deliberate entry to the collection starts on page one. Contextual
     // return navigation keeps the current pagination and collection settings.
     if (page === 'home' && resetPagination) state.pageNumber = 1;
@@ -67,7 +68,7 @@ export function createNavigation({state, render, closeModal,
         {
           roomId: state.warehouseRoomId,
           furnitureId: state.warehouseFurnitureId,
-        } : ['tasting', 'external-tasting'].includes(page) ? {tastingId, flightId} : state.analyticsFilters
+        } : ['tasting', 'external-tasting'].includes(page) ? {tastingId, flightId} : page === 'map' ? {mapFocusType} : state.analyticsFilters
     );
     updateHistory(url, replace);
     if (state.modal) {
@@ -75,6 +76,7 @@ export function createNavigation({state, render, closeModal,
     }
     state.page = page;
     state.selected = selected;
+    state.mapFocusType = page === 'map' ? mapFocusType : 'bottling';
     state.tastingId = ['tasting', 'external-tasting'].includes(page) ? tastingId : null;
     state.flightId = ['tasting', 'external-tasting'].includes(page) ? flightId : null;
     state.highlightBottleId = highlightBottleId;
@@ -108,6 +110,7 @@ export function createNavigation({state, render, closeModal,
     const route = parseRoute(browser.location.search);
     state.page = route.page;
     state.selected = route.selected;
+    state.mapFocusType = route.mapFocusType || 'bottling';
     state.tastingId = route.tastingId || null;
     state.flightId = route.flightId || null;
     if (route.page === 'analytics') state.analyticsFilters = route.filters;

@@ -1,5 +1,6 @@
 import {replaceContent} from '../../ui/dom-renderer.js';
 import {t, formatNumber} from '../../i18n/index.js';
+import {mapStockLabel} from './stock-label.js';
 /** A small self-contained, interactive OpenStreetMap raster viewer.
  * Downloads ONLY tiles in the current viewport (no prefetch/offline cache).
  * The browser honours tile.openstreetmap.org's HTTP cache and Referer policy.
@@ -102,7 +103,7 @@ export function createTileMap(
         marker.style.width = `${diameter}px`;
         marker.style.height = `${diameter}px`;
         marker.textContent = formatNumber(group.bottleCount);
-        marker.title = t("map.marker.clusterTitle", {bottles: formatNumber(group.bottleCount), distilleries: formatNumber(count)});
+        marker.title = t('map.marker.clusterTitle', {stock: mapStockLabel(group.bottleCount, group.sites.reduce((sum, site) => sum + (site.openEntitlements || 0), 0)), distilleries: formatNumber(count)});
         marker.setAttribute('aria-label', marker.title);
         marker.addEventListener('click', event => {
           if (Date.now() - lastDrag < 260) {event.preventDefault(); return;}
@@ -126,12 +127,12 @@ export function createTileMap(
         marker.style.width = `${diameter}px`;
         marker.style.height = `${diameter}px`;
         marker.title = t(
-          "map.marker.siteTitle",
+          site.caskPositions?.length ? "map.marker.siteTitleWithCasks" : "map.marker.siteTitle",
           {
             name: site.name,
             bottlings: formatNumber(site.bottlingCount),
             casks: formatNumber(site.caskPositions?.length || 0),
-            bottles: formatNumber(site.bottleCount),
+            stock: mapStockLabel(site.bottleCount, site.openEntitlements),
             status: site.status === 'closed' ? t('home.status.closed') :
               site.status === 'reopened' ? t('features.status.reopened') :
                 site.status === 'active' ? t('map.status.active') : t('features.distilleries.unknownStatus'),

@@ -271,7 +271,7 @@ export async function removeContractFile(id, fileId, expected) {
     const contract = find(collection, id);
     const file = contract.files.find(item => item.id === fileId);
     if (!file) throw fail('File not found', 404, 'api.errors.fileNotFound');
-    requireDeleteRevision(file, expected);
+    requireDeleteRevision(contract, expected);
     contract.files = contract.files.filter(item => item.id !== fileId);
     return file.path;
   });

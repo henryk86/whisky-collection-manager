@@ -52,14 +52,15 @@ export function createMapMissingModel(missing, search) {
 export function createMapDataModel(state, showAllDistilleries, selectedId, priorFocusId) {
   const resource = state.mapResource || state.collection;
   const {located: sites, missing} = buildDistilleryMap(resource, {includeAllDistilleries: showAllDistilleries});
-  const relatedBottling = state.selected ? resource.bottlings.find(entry => entry.id === state.selected) || null : null;
-  const relatedCask = !relatedBottling && state.selected ? (resource.caskParticipations || []).find(entry => entry.id === state.selected) || null : null;
+  const relatedKind = state.mapFocusType === 'cask' ? 'cask' : 'bottling';
+  const relatedBottling = relatedKind === 'bottling' && state.selected ? resource.bottlings.find(entry => entry.id === state.selected) || null : null;
+  const relatedCask = relatedKind === 'cask' && state.selected ? (resource.caskParticipations || []).find(entry => entry.id === state.selected) || null : null;
   const relatedSites = relatedBottling ? matchingBottlingSites(relatedBottling, sites, missing) : relatedCask ?
     [...sites, ...missing].filter(site => relatedCask.positions.some(position => position.distilleryId === site.id)) : [];
   const firstRelated = relatedSites.find(site => site.location)?.id || null;
-  if (priorFocusId !== (relatedBottling?.id || relatedCask?.id)) selectedId = firstRelated;
+  if (priorFocusId !== (state.selected ? relatedKind + ':' + state.selected : null)) selectedId = firstRelated;
   if (!sites.some(site => site.id === selectedId)) selectedId = relatedBottling || relatedCask ? firstRelated : (sites.find(site => site.bottleCount > 0)?.id || sites[0]?.id || null);
-  return {sites, missing, relatedBottling: relatedBottling || relatedCask, relatedSites, selectedId, priorFocusId: relatedBottling?.id || relatedCask?.id || null, bottleTotal: sites.reduce((sum, site) => sum + site.bottleCount, 0)};
+  return {sites, missing, relatedBottling: relatedBottling || relatedCask, relatedKind, relatedSites, selectedId, priorFocusId: state.selected ? relatedKind + ':' + state.selected : null, bottleTotal: sites.reduce((sum, site) => sum + site.bottleCount, 0)};
 }
 
 /**

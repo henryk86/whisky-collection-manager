@@ -495,14 +495,14 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
     if (mode === 'add-contract') return openEditor(mode);
     if (!contract) return;
     if (mode === 'open') return navigate('casks', id);
-    if (mode === 'map') return navigate('map', id);
+    if (mode === 'map') return navigate('map', id, {mapFocusType: 'cask'});
     const position = contract.positions.find(item => item.id === child);
     if (mode.startsWith('remove-')) {
       const suffix = mode === 'remove-contract' ? '' : mode === 'remove-file' ? '/files/' + child : '/positions/' + child;
       return confirmAction(t('cask.delete'), t(mode === 'remove-file' ? 'cask.deleteFileHint' : 'cask.deleteHint'), async () => {
         const outcome = await action(() => request(endpoint + '/' + id + suffix, {method: 'DELETE', headers: {'If-Match': mode === 'remove-contract' ? contract.deleteRevision :
           mode === 'remove-position' ? position.deleteRevision :
-            contract.files.find(item => item.id === child)?.deleteRevision}}));
+            contract.deleteRevision}}));
         if (outcome.ok && mode === 'remove-contract') await navigate('casks', null);
         return outcome.ok;
       });

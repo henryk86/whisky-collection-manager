@@ -47,7 +47,6 @@ test('cask contracts: bundle, full cask, guarded partial receipt, retry, documen
     const bottles = (await collection()).bottlings[0].bottles;
     assert.equal(bottles.length, 2);
     assert.equal(new Set(bottles.map(item => item.inventoryNumber)).size, 2);
-    revision = (await current()).positions[0].editRevision;
     revision = (await current()).editRevision;
     const beforeDocuments = (await current()).deleteRevision;
     const document = await send(url + '/files', 'POST', {filename: 'certificate.txt', data: 'data:text/plain;base64,Y2VydGlmaWNhdGU='}, revision);
@@ -83,7 +82,7 @@ test('cask contracts: bundle, full cask, guarded partial receipt, retry, documen
       assert.throws(() => validatePreview(extracted), {status: 400});
     });
     assert.equal((await current()).positions[0].deliveries.length, 2);
-    const removed = await send(url + '/files/' + pdf.data.id, 'DELETE', undefined, (await current()).files.find(file => file.id === pdf.data.id).deleteRevision);
+    const removed = await send(url + '/files/' + pdf.data.id, 'DELETE', undefined, (await current()).deleteRevision);
     assert.equal(removed.status, 200);
     assert.equal((await current()).files.length, 1);
     assert.equal((await fetch(ctx.base + url + '/files/' + pdf.data.id + '/preview')).status, 404);

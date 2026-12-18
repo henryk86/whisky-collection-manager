@@ -207,3 +207,21 @@ test('missing map sites are filtered and limited without mutating the source lis
   assert.equal(createMapMissingModel(missing, 'DISTILLERY').more, 2);
   assert.equal(missing.length, 20);
 });
+
+
+test('map focus keeps cask and bottling with identical IDs separate', async () => {
+  const {createMapDataModel} = await import('../../public/js/views/models/map.js');
+  const resource = {
+    distilleries: [{id: 'one', name: 'One', latitude: 55, longitude: -6}, {id: 'two', name: 'Two', latitude: 56, longitude: -5}],
+    bottlings: [{id: 'same', name: 'Bottling', distilleryIds: ['one'], bottleCount: 1}],
+    caskParticipations: [{id: 'same', name: 'Participation', positions: [{id: 'p', distilleryId: 'two', expected: 2, received: 0, phase: 'maturing'}]}],
+  };
+  const bottling = createMapDataModel({mapResource: resource, selected: 'same', mapFocusType: 'bottling'}, false, null, null);
+  const cask = createMapDataModel({mapResource: resource, selected: 'same', mapFocusType: 'cask'}, false, null, bottling.priorFocusId);
+  assert.equal(bottling.selectedId, 'one');
+  assert.equal(cask.selectedId, 'two');
+  assert.equal(cask.relatedKind, 'cask');
+  assert.equal(cask.relatedBottling.name, 'Participation');
+  assert.deepEqual(cask.relatedSites.map(site => site.id), ['two']);
+  assert.notEqual(cask.priorFocusId, bottling.priorFocusId);
+});

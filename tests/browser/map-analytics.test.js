@@ -366,7 +366,7 @@ test(
       const cluster = page.locator('.map-marker-cluster');
       await cluster.waitFor({state: 'visible'});
       assert.equal(await cluster.innerText(), '4', 'cluster marker sums three Ardbeg and one Lagavulin bottles');
-      assert.match(await cluster.getAttribute('aria-label'), /4 Flaschen und offene Ansprüche · 2 Destillerien/);
+      assert.match(await cluster.getAttribute('aria-label'), /4 Flaschen · 2 Destillerien/);
       const initialZoom = Number((await page.locator('.map-zoom-level').innerText()).replace('Zoom ', ''));
       await cluster.click();
       const nextZoom = Number((await page.locator('.map-zoom-level').innerText()).replace('Zoom ', ''));
@@ -439,7 +439,7 @@ test(
       assert.equal(await page.locator('#site-drawer').isVisible(), false);
       assert.equal(await page.locator('.map-marker').count(), 2);
       const marker = page.locator('.map-marker[aria-label^="Kilchoman:"]');
-      assert.match(await marker.getAttribute('aria-label'), /2 Abfüllungen, 0 Fasspositionen, 4 Flaschen und offene Ansprüche/);
+      assert.match(await marker.getAttribute('aria-label'), /2 Abfüllungen, 4 Flaschen/);
       assert.match(await page.locator('.map-zoom-level').innerText(), /Zoom (?:8|9|10|11|12)/);
       assert.equal(await page.locator('.map-attribution').isVisible(), true);
       await page.locator('#map-site-select').selectOption(kilchoman.id);

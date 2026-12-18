@@ -5,6 +5,7 @@ import {replaceContent, replaceElement} from '../ui/dom-renderer.js';
 import {pageHeader} from '../ui/headers.js';
 import {t, formatNumber} from '../i18n/index.js';
 import {markerDiameter} from '../domain/distillery-map.js';
+import {mapStockLabel} from '../features/map/stock-label.js';
 import {
   editIcon, locationIcon, pagodaRoofIcon, closedDistilleryIcon, chevronLeftIcon,
   chevronRightIcon
@@ -107,6 +108,7 @@ export function createMapView({state, shell, modal, settings, navigate}) {
   let bottleTotal = 0;
   let showAllDistilleries = readAllSitesPreference();
   let relatedBottling = null;
+  let relatedKind = 'bottling';
   let relatedSites = [];
   let priorFocusId = null;
 
@@ -126,6 +128,7 @@ export function createMapView({state, shell, modal, settings, navigate}) {
         id: site.id,
       })));
     return renderTemplate('mapRelatedBottling', {
+      relatedGroupLabel: t(relatedKind === 'cask' ? 'map.cask.locations' : 'map.bottling.locations'),
       locationsFor: t("map.bottling.locationsFor", {name: relatedBottling.fullName ?? relatedBottling.name}),
       mapRelatedSites: entries ? renderTemplate('mapRelatedSites', {entries: entries, }) : renderTemplate('hint'),
     });
@@ -148,15 +151,14 @@ export function createMapView({state, shell, modal, settings, navigate}) {
           id: site.id,
           selectedAttributes: site.id === selectedId ? {"selected": true} : {},
           name: site.name,
-          bottleCount: site.bottleCount ? plural(site.bottleCount, t('map.statistics.countUnitSingular'), t('map.statistics.countUnitPlural')) : t("map.filters.withoutBottlesLowercase"),
+          bottleCount: mapStockLabel(site.bottleCount, site.openEntitlements),
         }))) : renderTemplate('sidebarHtmlOption3'),
       mapSiteHeading: selected ?
         renderTemplate('mapSiteHeading', {
           name: selected.name,
           plural: plural(selected.bottlingCount, t('forms.bottling.title'), t('analytics.inventory.bottlings')) +
             (selected.caskPositions?.length ? ' · ' + t('cask.positionCount', {count: selected.caskPositions.length}) : ''),
-          bottleCountLabel: plural(selected.bottleCount, t('map.statistics.countUnitSingular'), t('map.statistics.countUnitPlural')) +
-            (selected.openEntitlements ? ' (' + t('cask.expectedCount', {count: selected.openEntitlements}) + ')' : ''),
+          bottleCountLabel: mapStockLabel(selected.bottleCount, selected.openEntitlements),
           status: selected.status === 'closed' ? t("home.status.closed") :
             selected.status === 'reopened' ? t("map.status.reopened") :
               selected.status === 'active' ? t("map.status.active") : t("features.distilleries.unknownStatus"),
@@ -260,7 +262,7 @@ export function createMapView({state, shell, modal, settings, navigate}) {
    * Rebuilds map site data and resolves the current and previous focus against it.
    */
   function syncSites() {
-    ({sites, missing, relatedBottling, relatedSites, selectedId, priorFocusId, bottleTotal} = createMapDataModel(state, showAllDistilleries, selectedId, priorFocusId));
+    ({sites, missing, relatedBottling, relatedKind, relatedSites, selectedId, priorFocusId, bottleTotal} = createMapDataModel(state, showAllDistilleries, selectedId, priorFocusId));
   }
 
   /**

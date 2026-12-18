@@ -303,7 +303,7 @@ Bei aktiver Loginpflicht setzen die administrativen Backup-Routen und der manuel
 | `GET /api/export/zip/jobs/:id` | 200 mit `{id, state}` und optional `progress: {phase, processed, total}` während der Vorbereitung bzw. `interrupted: true` nach Unterbrechung; Zustände `preparing`, `ready`, `downloading`, `complete`, `cancelled`; Fehler bei fehlgeschlagener Vorbereitung. |
 | `DELETE /api/export/zip/jobs/:id` | 200 nach Abbruch eines eigenen manuellen Jobs; verlangt dieselbe Administrator- und Backup-Berechtigung wie der Start. Ein bereits abgeschlossener oder unbekannter Auftrag wird gemäß Jobstatus abgewiesen. |
 | `DELETE /api/backups/jobs/:id` | Abbruch eines laufenden geplanten Backup-Jobs mit Administrator- und Backup-Berechtigung. |
-| `DELETE /api/insurance/export/:id` | Abbruch eines Versicherungs-Exportauftrags mit Administrator- und Backup-Berechtigung. |
+| `DELETE /api/insurance/export/:id` | Abbruch eines vorbereiteten Versicherungsexports mit derselben allgemeinen API-Anmeldung wie beim Start (bei Loginpflicht gültige Sitzung, ohne zusätzliche Admin-/Backup-Berechtigung). Der Export ist serverweit einmalig; jeder entsprechend angemeldete Benutzer mit der Export-ID kann ihn abbrechen. |
 | `POST /api/export/zip/jobs/:id/ticket` | 200 mit `{ticket, name}` für ein Archiv im Zustand `ready`; ersetzt ein früher ausgestelltes Ticket. |
 | `GET /api/export/zip/jobs/:id/download` | 200 (bzw. 206 bei gültigem Range-Header); direkter autorisierter Download. Nach vollständigem Transfer wird das Archiv entfernt. |
 | `GET /api/export/zip/jobs/:id/download/:ticket` | 200 bzw. 206; verwendet das Ticket statt des Backup-Administrator-Schlüssels. |
@@ -419,7 +419,9 @@ mit dem in GET gelieferten `editRevision`-Wert (auch als kommaseparierte
 ETag-Liste). Metadaten einer Beteiligung, Metadaten jeder Fassposition,
 Lieferungen und Dokumente sind unabhängig versioniert; andere Positionen
 oder Uploads invalidieren keine Metadatenrevision. DELETE akzeptiert
-`deleteRevision` der betroffenen Beteiligung bzw. Position.
+`deleteRevision` der betroffenen Beteiligung bzw. Position; bei Dokumenten
+wird wie bei Flaschen der `deleteRevision`-Wert der übergeordneten
+Beteiligung geprüft.
 Das Löschen einer Fassposition mit Lieferbelegen und das Löschen ihrer
 übergeordneten Beteiligung sind zum Schutz der unveränderlichen Belege
 nicht zulässig (HTTP 409, `api.errors.caskHasDeliveries`). Fehlende Header

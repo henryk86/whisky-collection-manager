@@ -1,4 +1,5 @@
 import {cancelInsuranceExport, prepareInsuranceExport, downloadInsuranceExport} from '../services/insurance-export.js';
+import {authorizeRequest} from '../services/auth.js';
 
 /** @type {import('./contract.js').ApiRoute[]} */
 export const insuranceRoutes = [
@@ -18,9 +19,14 @@ export const insuranceRoutes = [
     /**
      * Removes an unclaimed insurance export.
      * @param {string[]} captures Prepared export identifier.
+     * @param {*} _body Unused body.
+     * @param {import('node:http').IncomingMessage} req Authenticated request.
      * @return {ReturnType<typeof cancelInsuranceExport>} Cleanup result.
      */
-    run: ([id]) => cancelInsuranceExport(id),
+    run: ([id], _body, req) => {
+      authorizeRequest(req, new URL('/api/insurance/export', 'http://localhost'));
+      return cancelInsuranceExport(id);
+    },
   },
   {
     method: 'GET', path: /^\/api\/insurance\/export\/([a-f0-9-]{36})$/, streamDownload: true,
