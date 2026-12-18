@@ -43,7 +43,9 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     });
     assert.equal(introLines, 1, 'the overview introduction fits on one line at desktop width');
     assert.equal(await heading.locator('[data-mode="add-contract"]').count(), 0);
-    assert.equal(await page.locator('.cask-page > .ds-back-nav [data-act="goto-home"]').count(), 1);
+    assert.equal(await page.locator('.cask-page > .ds-back-nav [data-act="goto-home"]').count(), 0, 'overview navigation uses the shared collection toggle');
+    assert.equal(await page.locator('.cask-page .collection-mode-toggle [data-collection-mode="casks"][aria-pressed="true"]').count(), 1,
+      'cask shares are the active section of the shared navigation');
     assert.equal(await page.locator('.cask-page [data-ds-empty-state="collection"]').count(), 1);
     const statistics = page.locator('.cask-page > .stats > .stat');
     assert.equal(await statistics.count(), 4, 'participations, casks, bottles and transfers use the shared KPI panels');
@@ -186,8 +188,10 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     await page.locator('[data-act="goto-casks"]').click();
     await page.locator('.cask-table-row').first().waitFor();
     assert.equal(await heading.locator('.eyebrow').innerText(), 'DEINE ANTEILE IM BLICK');
-    assert.equal(await page.locator('.cask-page > .ds-back-nav [data-act="goto-home"]').count(), 1);
-    assert.deepEqual(await statistics.locator('strong').allTextContents(), ['1', '2']);
+    assert.equal(await page.locator('.cask-page > .ds-back-nav [data-act="goto-home"]').count(), 0, 'overview navigation uses the shared collection toggle');
+    assert.equal(await page.locator('.cask-page .collection-mode-toggle [data-collection-mode="casks"][aria-pressed="true"]').count(), 1,
+      'cask shares are the active section of the shared navigation');
+    assert.deepEqual(await statistics.locator('strong').allTextContents(), ['1', '2', '2', '1']);
     const kpiColumns = await statistics.evaluateAll(cards => cards.map(card => {
       const rect = card.getBoundingClientRect();
       return {x: rect.x, width: rect.width, y: rect.y};
