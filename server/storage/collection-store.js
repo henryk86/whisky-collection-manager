@@ -18,13 +18,13 @@ import {COLLECTION_FILES, loadCollectionFiles, recoverCollectionTransaction, wri
 const seedFile = new URL('../../seed/distillery.json', import.meta.url);
 
 /**
- * Creates the initial schema-9 collection with curated distilleries.
+ * Creates the initial schema-13 collection with curated distilleries.
  *
  * @return {import('../../shared/types.js').Collection} New collection state;
  * the seed catalog is loaded from disk.
  */
 export const empty = () => ({
-  schemaVersion: 12,
+  schemaVersion: 13,
   nextInventoryNumber: 1,
   reservedInventoryNumbers: [],
   settings: {establishedYear: null, },
@@ -120,7 +120,7 @@ export function initialize() {
   const migration = loadCollectionFiles(DATA_DIR);
   if (migration.changed) {
     // No modifications until the migration is valid and a complete original snapshot is safe.
-    const backup = path.join(BACKUP_DIR, `pre-schema12-${Date.now()}-${crypto.randomUUID()}.json`);
+    const backup = path.join(BACKUP_DIR, `pre-schema13-${Date.now()}-${crypto.randomUUID()}.json`);
     if (migration.legacySnapshot !== undefined) {
       writeDurableFile(backup, migration.legacySnapshot, {exclusive: true});
     } else {

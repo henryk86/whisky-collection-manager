@@ -351,8 +351,8 @@ function migrateDistillationPeriods(collection) {
 /**
  * Upgrade historical collections without discarding inventory, distilleries,
  * physical bottles, media references, settings or any warehouse data. Only
- * pre-schema-5 sensory data is intentionally not carried forward. Schemas 5 through 11
- * are upgraded losslessly to schema 12. The input is never changed; validation runs
+ * pre-schema-5 sensory data is intentionally not carried forward. Schemas 5 through 12
+ * are upgraded losslessly to schema 13. The input is never changed; validation runs
  * before any file is replaced.
  *
  * @param {*} source Untrusted collection document, validated for a supported schema before migration.
@@ -360,15 +360,22 @@ function migrateDistillationPeriods(collection) {
  */
 export function migrateCollectionToCurrent(source) {
   assert(
-    source && typeof source === 'object' && !Array.isArray(source) && Number.isSafeInteger(source.schemaVersion) && source.schemaVersion >= 1 && source.schemaVersion <= 12,
+    source && typeof source === 'object' && !Array.isArray(source) && Number.isSafeInteger(source.schemaVersion) && source.schemaVersion >= 1 && source.schemaVersion <= 13,
     'Unbekannte oder neuere Sammlungsversion: vorhandene Daten bleiben unverändert',
     400,
     "api.errors.unsupportedCollectionVersion"
   );
   const collection = structuredClone(source);
-  if (collection.schemaVersion === 12) {
+  if (collection.schemaVersion === 13) {
     validate(collection);
     return {collection, changed: false, conflicts: []};
+  }
+  if (collection.schemaVersion === 12) {
+    // Cask participations were already supported as an optional extension in
+    // schema 12. Preserve the complete payload, including any existing contracts.
+    collection.schemaVersion = 13;
+    validate(collection);
+    return {collection, changed: true, conflicts: []};
   }
   if (collection.schemaVersion >= 5) {
     // v5 -> v6 adds optional ratingComment; v6 -> v7 adds optional
@@ -377,7 +384,7 @@ export function migrateCollectionToCurrent(source) {
     // v10 -> v11 adds optional label, bottledFor, market, coreRange and bottleNumber. Preserve
     // metadata, including explicit flags from transitional installations.
     migrateDistillationPeriods(collection);
-    collection.schemaVersion = 12;
+    collection.schemaVersion = 13;
     validate(collection);
     return {collection, changed: true, conflicts: []};
   }
@@ -403,7 +410,7 @@ export function migrateCollectionToCurrent(source) {
   collection.externalTastings = [];
   collection.tastingFlights = [];
   migrateDistillationPeriods(collection);
-  collection.schemaVersion = 12;
+  collection.schemaVersion = 13;
   validate(collection);
   return {collection, changed: true, conflicts: previous.conflicts};
 }

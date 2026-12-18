@@ -48,7 +48,7 @@ Node.js-Server, native Browser-ES-Module, JSON-Persistenz; kein Frontend-Framewo
 
 ## Persistenz
 
-- `collection.json`: **Schema 12**, Abfüllungen, physische Flaschen, Fotos/Nachweise als Metadaten, abfüllungsbezogene Verkostungen unter `bottlings[].tastings[]`, optionale `tags: string[]` direkt an Abfüllungen und physischen Flaschen. Der Tag-Katalog wird abgeleitet; globale Änderungen einschließlich gespeicherter Filter erfolgen in einer Collection-Transaktion.
+- `collection.json`: **Schema 13**, Abfüllungen, physische Flaschen, Fotos/Nachweise als Metadaten, abfüllungsbezogene Verkostungen unter `bottlings[].tastings[]`, optionale `tags: string[]` direkt an Abfüllungen und physischen Flaschen. Der Tag-Katalog wird abgeleitet; globale Änderungen einschließlich gespeicherter Filter erfolgen in einer Collection-Transaktion.
 - `settings.json`, `tastingFlights.json`, `distilleries.json`: jeweils **Schema 1**; `externalTastings.json`: **Schema 2**. Sammlungseinstellungen, externe Verkostungen, Flights und Destillerien liegen in getrennten Dateien. Die Sammlungs-API führt die fünf Dateien zu einer vollständigen Sammlung zusammen.
 - `warehouse.json`: **Schema 1**, Räume, Möbel, Fächer und Zuweisungen anhand stabiler IDs; getrennt von der Sammlung.
 - `user.json`: optionale Login- und Kontenverwaltung; nicht im Repository veröffentlichen.
@@ -213,6 +213,6 @@ Der Abfüllungs- und Flascheneditor sammelt native Dateiauswahlen in einem formu
 
 Darstellungsvertrag, Cache, Konvertierung und Fehlerfälle: [Anzeigevarianten](PHOTO_FREISTELLUNG.md#anzeigevarianten).
 
-### Fassverwaltung
+### Fassanteile
 
-Die optionale Eigenschaft `caskParticipations` in der Kernsammlung enthält Beteiligungen mit mehreren Fasspositionen, Dokumentreferenzen und unveränderlichen Lieferbelegen. Sie bleibt bis zur ersten Nutzung vollständig optional (Schema 12). Die Übernahme physischer Flaschen und der Lieferbeleg werden gemeinsam in einer serialisierten Sammlungstransaktion veröffentlicht; Fehler erzeugen keine Teilübernahmen. Vertragsdokumente liegen wie Flaschendokumente im privaten Dokumentverzeichnis und werden bei der Backup-Wiederherstellung auf Größe und SHA-256 geprüft.
+Die optionale Eigenschaft `caskParticipations` in der Kernsammlung enthält Beteiligungen mit mehreren Fasspositionen, Dokumentreferenzen und unveränderlichen Lieferbelegen. Sie bleibt bis zur ersten Nutzung vollständig optional (Schema 13). Die Übernahme physischer Flaschen und der Lieferbeleg werden gemeinsam in einer serialisierten Sammlungstransaktion veröffentlicht; Fehler erzeugen keine Teilübernahmen. Vertragsdokumente liegen wie Flaschendokumente im privaten Dokumentverzeichnis und werden bei der Backup-Wiederherstellung auf Größe und SHA-256 geprüft.

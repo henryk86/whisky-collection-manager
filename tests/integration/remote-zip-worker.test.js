@@ -70,7 +70,7 @@ test('remote worker publishes confirmed archives, blocks direct unmarked restore
   const originals = Object.fromEntries(Object.keys(overrides).map(key => [key, process.env[key]]));
   const server = http.createServer((req, res) => {
     if (req.headers['x-backup-worker-token'] !== token) {res.writeHead(403); res.end(); return;}
-    write(control, `staging/${req.url.split('/').at(-1)}/data/collection.json`, '{"schemaVersion":12}');
+    write(control, `staging/${req.url.split('/').at(-1)}/data/collection.json`, '{"schemaVersion":13}');
     res.end('{}');
   });
   try {

@@ -13,8 +13,9 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     await page.locator('.cask-page.analytics-page').waitFor();
     const heading = page.locator('.cask-page > .ds-page-header');
     assert.equal(await page.locator('.cask-page.analytics-page').count(), 1);
-    assert.equal(await heading.locator('.eyebrow').innerText(), 'DEINE FÄSSER IM BLICK');
-    assert.match(await heading.locator('h2').innerText(), /^Fassverwaltung/);
+    assert.equal(await heading.locator('.eyebrow').innerText(), 'DEINE ANTEILE IM BLICK');
+    assert.equal(await heading.locator('h2').innerText(), 'Fassanteile.');
+    assert.equal(await heading.locator('.intro').innerText(), 'Vom einzelnen Flaschenanspruch bis zum ganzen Fass – alle deine Beteiligungen an einem Ort.');
     assert.equal(await heading.locator('[data-mode="add-contract"]').count(), 0);
     assert.equal(await page.locator('.cask-page > .ds-back-nav').count(), 0);
     assert.equal(await page.locator('.cask-page [data-ds-empty-state="collection"]').count(), 1);
@@ -100,7 +101,7 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     assert.equal(await page.locator('.cask-detail-sections [data-document-owner="cask"]').count(), 4);
     await page.locator('[data-act="goto-casks"]').click();
     await page.locator('.cask-table-row').first().waitFor();
-    assert.equal(await heading.locator('.eyebrow').innerText(), 'DEINE FÄSSER IM BLICK');
+    assert.equal(await heading.locator('.eyebrow').innerText(), 'DEINE ANTEILE IM BLICK');
     assert.equal(await page.locator('.cask-page > .ds-back-nav').count(), 0);
     assert.match((await page.locator('.cask-table-row').allInnerTexts()).join(' '), /Fass A/);
   });

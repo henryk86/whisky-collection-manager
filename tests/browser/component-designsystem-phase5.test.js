@@ -97,7 +97,7 @@ test(
   async () => {
     let html = '';
     const state = {
-      collection: {schemaVersion: 12, bottlings: [], distilleries: []},
+      collection: {schemaVersion: 13, bottlings: [], distilleries: []},
       selected: 'overview', analyticsFilters: {}, analyticsPeriod: 'month',
     };
     createAnalyticsView({

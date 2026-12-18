@@ -1,5 +1,5 @@
 /**
- * Documentation contracts for the JSON format (schemaVersion 12).
+ * Documentation contracts for the JSON format (schemaVersion 13).
  * These JSDoc types do not add runtime validation or a build step.
  * Runtime validation lives in server/domain/validation.js.
  * Optional metadata is intentionally omitted from minimal examples.
@@ -187,7 +187,7 @@
  * @typedef {CaskContractFields & {id:string,positions:CaskPosition[],files:BottleFile[]}} CaskParticipation
  *
  * @typedef {Object} Collection
- * @property {12} schemaVersion
+ * @property {13} schemaVersion
  * @property {number} nextInventoryNumber
  * @property {string[]} reservedInventoryNumbers Historical numbers skipped
  * by automatic suggestions; may be manually reassigned once free.

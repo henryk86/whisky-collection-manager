@@ -97,7 +97,7 @@ export function validPhotoMaxSide(value) {
  */
 export function validate(collection) {
   assert(
-    isObject(collection) && collection.schemaVersion === 12,
+    isObject(collection) && collection.schemaVersion === 13,
     'Ungültige oder nicht unterstützte JSON-Schemaversion',
     400,
     "api.errors.invalidOrUnsupportedJSONSchemaVersion"
