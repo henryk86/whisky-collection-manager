@@ -72,7 +72,7 @@ export function mapLegendHtml(showAllDistilleries = false) {
     });
   const samples = composeMarkup([1, 10, 100].map(count =>
     renderTemplate('mapLegendItem', {
-      plural: plural(count, t("forms.bottle.title"), t("forms.bottle.plural")),
+      plural: plural(count, t('map.statistics.countUnitSingular'), t('map.statistics.countUnitPlural')),
       stockExample: stockExample(count, 'map-legend-stock-icon'),
     })));
   const emptySites = showAllDistilleries ?
@@ -96,7 +96,7 @@ export function mapLegendHtml(showAllDistilleries = false) {
  * @param {!Object} options Optional configuration for the operation.
  * @return {!Object} Map view rendering, site selection and interactive-map lifecycle operations.
  */
-export function createMapView({state, shell, modal, settings}) {
+export function createMapView({state, shell, modal, settings, navigate}) {
   let tileMap = null;
   let selectedId = null;
   let search = '';
@@ -148,23 +148,31 @@ export function createMapView({state, shell, modal, settings}) {
           id: site.id,
           selectedAttributes: site.id === selectedId ? {"selected": true} : {},
           name: site.name,
-          bottleCount: site.bottleCount ? plural(site.bottleCount, t("forms.bottle.title"), t("forms.bottle.plural")) : t("map.filters.withoutBottlesLowercase"),
+          bottleCount: site.bottleCount ? plural(site.bottleCount, t('map.statistics.countUnitSingular'), t('map.statistics.countUnitPlural')) : t("map.filters.withoutBottlesLowercase"),
         }))) : renderTemplate('sidebarHtmlOption3'),
       mapSiteHeading: selected ?
         renderTemplate('mapSiteHeading', {
           name: selected.name,
-          plural: plural(selected.bottlingCount, t("forms.bottling.title"), t("analytics.inventory.bottlings")),
-          bottleCountLabel: plural(selected.bottleCount, t("forms.bottle.title"), t("forms.bottle.plural")),
+          plural: plural(selected.bottlingCount, t('forms.bottling.title'), t('analytics.inventory.bottlings')) +
+            (selected.caskPositions?.length ? ' · ' + t('cask.positionCount', {count: selected.caskPositions.length}) : ''),
+          bottleCountLabel: plural(selected.bottleCount, t('map.statistics.countUnitSingular'), t('map.statistics.countUnitPlural')) +
+            (selected.openEntitlements ? ' (' + t('cask.expectedCount', {count: selected.openEntitlements}) + ')' : ''),
           status: selected.status === 'closed' ? t("home.status.closed") :
             selected.status === 'reopened' ? t("map.status.reopened") :
               selected.status === 'active' ? t("map.status.active") : t("features.distilleries.unknownStatus"),
           approximate: selected.location?.approximate ? t("features.map.approximateLocation") : '',
-          formField: selected.bottlingCount ?
+          formField: (selected.bottlingCount || selected.caskPositions?.length) ?
             renderTemplate('formField', {
               search: search,
               bottlingsAtSite: t("map.bottling.bottlingsAtSite", {name: String(selected.name ?? '')}),
               length: entries.length ? composeMarkup(entries.map(({entry, facts}) =>
-                renderTemplate('mapBottlingLink', {
+                entry.type === 'cask' ? renderTemplate('mapCaskLink', {
+                  contractId: entry.contractId,
+                  name: entry.name,
+                  provider: entry.provider || entry.subtitle,
+                  claim: entry.expected === null ? t('cask.unknownYield') :
+                    t('cask.expectedCount', {count: entry.bottleCount}),
+                }) : renderTemplate('mapBottlingLink', {
                   id: entry.id,
                   name: entry.name,
                   mapBottlingFacts: facts ? renderTemplate('mapBottlingFacts', {mapBottlingFacts: facts, }) : '',
@@ -395,6 +403,7 @@ export function createMapView({state, shell, modal, settings}) {
       page += target.dataset.mapPage === 'next' ? 1 : -1;
       renderSidebar();
     } else if (target.dataset.mapBottling) void openBottlingPreview(target.dataset.mapBottling);
+    else if (target.dataset.mapCask) void navigate('casks', target.dataset.mapCask);
     else if (target.dataset.mapEdit) settings.promptDistillery(target.dataset.mapEdit);
   }
 

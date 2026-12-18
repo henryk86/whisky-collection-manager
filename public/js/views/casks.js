@@ -1,20 +1,20 @@
 import {newCreationId} from '../domain/creation-id.js';
 import {validateFile} from '../features/files.js';
 import {request} from '../api.js';
-import {t, formatNumber, currentLanguage} from '../i18n/index.js';
+import {t, formatNumber} from '../i18n/index.js';
 import {loadTemplates} from '../ui/templates.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {replaceContent} from '../ui/dom-renderer.js';
 import {pageHeader, sectionHeader, backNavigation, headingMeta} from '../ui/headers.js';
 import {actionButton, actionLink} from '../ui/buttons.js';
-import {plusIcon, editIcon, deleteIcon, closeIcon, successIcon, chevronRightIcon} from '../ui/action-icons.js';
+import {plusIcon, editIcon, deleteIcon, closeIcon, successIcon, chevronRightIcon, locationIcon} from '../ui/action-icons.js';
 import {panel, detailField, detailGrid, emptyState, divider, actionToolbar} from '../ui/content.js';
 import {renderDocumentAttachments} from '../ui/bottle-attachments.js';
 import {renderBottleDocumentAction} from '../ui/bottle-photos.js';
 import {toast} from '../ui/notifications.js';
 import {areaInput, textInput, selectInput} from '../ui/fields.js';
 import {modalFooter} from '../ui/modal-layout.js';
-import {formatDate} from '../ui/format.js';
+import {formatDate, formatMoney, formatPartialDate} from '../ui/format.js';
 import {readBlobAsDataUrl} from '../features/media-io.js';
 import {metric, metricGrid} from './analytics-components.js';
 
@@ -22,15 +22,6 @@ const renderTemplate = await loadTemplates('casks/casks.html');
 const endpoint = '/api/cask-participations';
 const kinds = ['bottles', 'fraction', 'full'];
 const phases = ['maturing', 'bottled', 'completed', 'cancelled'];
-
-/** Displays money using the same numeric locale and currency-code placement as WCM.
- * @param {number} value Monetary amount.
- * @param {string} currency ISO currency code.
- * @return {string} Localized amount and currency.
- */
-function formatMoney(value, currency) {
-  return `${formatNumber(value, {minimumFractionDigits: 2, maximumFractionDigits: 2})} ${currency || 'EUR'}`;
-}
 
 /** Returns the localized field and editor labels for the current language.
  * @param {string} key Internal label identifier.
@@ -56,16 +47,11 @@ function kindLabel(value) {
   return t(({bottles: 'cask.kind.bottles', fraction: 'cask.kind.fraction', full: 'cask.kind.full'})[value]);
 }
 
-/** Formats an exact or intentionally approximate calendar date.
- * @param {string} value Stored ISO date or prefix.
- * @return {string} Display date with its original precision.
+/** Preserves the stored precision of a calendar date.
+ * @param {string} value ISO calendar date or prefix.
+ * @return {string} Display date, or empty content if unset.
  */
-function date(value) {
-  if (!value) return '';
-  if (value.length === 4) return value;
-  if (value.length === 7) return new Intl.DateTimeFormat(currentLanguage(), {month: 'long', year: 'numeric', timeZone: 'UTC'}).format(new Date(value + '-01T00:00:00Z'));
-  return formatDate(value);
-}
+function date(value) {return value ? formatPartialDate(value) : '';}
 
 /** Counts delivered physical bottles, including historical inventory.
  * @param {!Object} position Cask position.
@@ -289,6 +275,8 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
       header: contract ? pageHeader({
         title: contract.name,
         preTitle: headingMeta({kicker: contractDistilleries(contract, data().distilleries)}),
+        actions: contract.positions.some(item => item.distilleryId && data().distilleries.some(d => d.id === item.distilleryId)) ?
+          button('map', t('detail.actions.showOnMap'), contract, '', {icon: locationIcon, responsive: true}) : '',
         intro: contract.provider,
         className: 'analytics-page-heading',
         period: false,
@@ -384,35 +372,24 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
     }
   }
 
-  /** Reads the latest cask edit revision after each independently committed file.
-   * @param {string} id Contract identifier.
-   * @return {Promise<string>} Current edit validator.
-   */
-  async function currentRevision(id) {
-    const latest = await request(endpoint);
-    const contract = latest.contracts.find(entry => entry.id === id);
-    if (!contract) throw Error(t('api.errors.caskParticipationNotFound'));
-    return contract.revision;
-  }
-
-  /** Uploads selected documents sequentially, respecting whole-contract ETags.
-   * The same stable file IDs are reused if the modal save is retried.
+  /** Uploads selected documents using the metadata validator captured once.
+   * Files are not part of that validator, so independent files never invalidate it.
    * @param {string} id Contract identifier.
    * @param {!Array<!Object>} entries File drafts.
-   * @return {Promise<number>} Files confirmed in the current call.
+   * @param {string=} revision Optional metadata revision of the contract.
+   * @return {Promise<number>} Confirmed file uploads.
    */
-  async function uploadDocuments(id, entries) {
+  async function uploadDocuments(id, entries, revision) {
     for (const entry of entries) if (!entry.uploaded) validateFile(entry.file);
     let saved = 0;
-    let revision = await currentRevision(id);
     for (const entry of entries.filter(item => !item.uploaded)) {
       try {
         const data = await readBlobAsDataUrl(entry.file, () => Error(t('cask.fileReadError')));
-        await request(`${endpoint}/${encodeURIComponent(id)}/files`, {method: 'POST', headers: {'If-Match': revision},
+        await request(`${endpoint}/${encodeURIComponent(id)}/files`, {method: 'POST',
+          headers: revision ? {'If-Match': revision} : {},
           body: JSON.stringify({filename: entry.file.name, data, creationId: entry.id})});
         entry.uploaded = true;
         saved++;
-        if (entries.some(item => !item.uploaded)) revision = await currentRevision(id);
       } catch (error) {
         throw Error(t('errors.files.partiallySaved', {saved, total: entries.filter(item => !item.uploaded).length + saved, error: error.message}));
       }
@@ -472,7 +449,7 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
   function openEditor(mode, contract = {}, position = {}) {
     const title = {'add-contract': 'addContract', 'edit-contract': 'edit', 'add-position': 'addPosition', 'edit-position': 'edit', receive: 'receive'}[mode];
     showModal(label(title), renderTemplate('form', {
-      attributes: {'data-operation': mode, 'data-id': contract.id || '', 'data-position': position.id || '', 'data-revision': contract.revision || '', 'data-creation-id': newCreationId()},
+      attributes: {'data-operation': mode, 'data-id': contract.id || '', 'data-position': position.id || '', 'data-revision': mode === 'edit-position' || mode === 'receive' ? position.editRevision || '' : contract.editRevision || '', 'data-creation-id': newCreationId()},
       fields: editorFields(mode, contract, position),
       footer: modalFooter(composeMarkup(
         actionButton({label: t('common.actions.cancel'), icon: closeIcon, action: 'close-modal'}),
@@ -506,11 +483,14 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
     if (mode === 'add-contract') return openEditor(mode);
     if (!contract) return;
     if (mode === 'open') return navigate('casks', id);
+    if (mode === 'map') return navigate('map', id);
     const position = contract.positions.find(item => item.id === child);
     if (mode.startsWith('remove-')) {
       const suffix = mode === 'remove-contract' ? '' : mode === 'remove-file' ? '/files/' + child : '/positions/' + child;
       return confirmAction(t('cask.delete'), t(mode === 'remove-file' ? 'cask.deleteFileHint' : 'cask.deleteHint'), async () => {
-        const outcome = await action(() => request(endpoint + '/' + id + suffix, {method: 'DELETE', headers: {'If-Match': contract.revision}}));
+        const outcome = await action(() => request(endpoint + '/' + id + suffix, {method: 'DELETE', headers: {'If-Match': mode === 'remove-contract' ? contract.deleteRevision :
+          mode === 'remove-position' ? position.deleteRevision :
+            contract.files.find(item => item.id === child)?.deleteRevision}}));
         if (outcome.ok && mode === 'remove-contract') await navigate('casks', null);
         return outcome.ok;
       });
@@ -537,7 +517,7 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
     input.disabled = true;
     try {
       const entries = files.map(file => ({id: newCreationId(), file, uploaded: false}));
-      const result = await action(() => uploadDocuments(contract.id, entries), {scope: 'collection'});
+      const result = await action(() => uploadDocuments(contract.id, entries, contract.editRevision), {scope: 'collection'});
       if (result.ok) toast(t('detail.notifications.filesSaved', {count: result.value}));
       return result.ok;
     } finally {input.disabled = false;}
@@ -591,7 +571,8 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
             form.dataset.metadataSaved = '1';
           }
         }
-        if (contracts) await uploadDocuments(contractId, pendingDocuments.get(form) || []);
+        if (contracts) await uploadDocuments(contractId, pendingDocuments.get(form) || [],
+          operation === 'edit-contract' ? revision : undefined);
         return contractId;
       }, {scope: 'collection'});
       if (result.ok && !leave) {

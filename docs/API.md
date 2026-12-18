@@ -299,8 +299,11 @@ Bei aktiver Loginpflicht setzen die administrativen Backup-Routen und der manuel
 
 | Methode und Pfad | Antwort / Berechtigung |
 | --- | --- |
-| `POST /api/export/zip/jobs` | 202 mit `{id, state}`; startet die Hintergrund-Erstellung bzw. liefert eine wiederverwendbare geprüfte Momentaufnahme nach einem abgebrochenen oder nicht begonnenen Download. |
-| `GET /api/export/zip/jobs/:id` | 200 mit `{id, state}` und optional `progress: {phase, processed, total}` während der Vorbereitung bzw. `interrupted: true` nach Unterbrechung; Zustände `preparing`, `ready`, `downloading`, `complete`; Fehler bei fehlgeschlagener Vorbereitung. |
+| `POST /api/export/zip/jobs` | 202 mit `{id, state}`; ein neuer expliziter Start erstellt eine aktuelle Momentaufnahme. Nur dieselbe `X-WCM-Backup-Request-Id` darf den bestehenden Auftrag wiederaufnehmen; ein wartender `ready`-Job ohne gültiges Ticket wird mit 409 abgewiesen. |
+| `GET /api/export/zip/jobs/:id` | 200 mit `{id, state}` und optional `progress: {phase, processed, total}` während der Vorbereitung bzw. `interrupted: true` nach Unterbrechung; Zustände `preparing`, `ready`, `downloading`, `complete`, `cancelled`; Fehler bei fehlgeschlagener Vorbereitung. |
+| `DELETE /api/export/zip/jobs/:id` | 200 nach Abbruch eines eigenen manuellen Jobs; verlangt dieselbe Administrator- und Backup-Berechtigung wie der Start. Ein bereits abgeschlossener oder unbekannter Auftrag wird gemäß Jobstatus abgewiesen. |
+| `DELETE /api/backups/jobs/:id` | Abbruch eines laufenden geplanten Backup-Jobs mit Administrator- und Backup-Berechtigung. |
+| `DELETE /api/insurance/export/:id` | Abbruch eines Versicherungs-Exportauftrags mit Administrator- und Backup-Berechtigung. |
 | `POST /api/export/zip/jobs/:id/ticket` | 200 mit `{ticket, name}` für ein Archiv im Zustand `ready`; ersetzt ein früher ausgestelltes Ticket. |
 | `GET /api/export/zip/jobs/:id/download` | 200 (bzw. 206 bei gültigem Range-Header); direkter autorisierter Download. Nach vollständigem Transfer wird das Archiv entfernt. |
 | `GET /api/export/zip/jobs/:id/download/:ticket` | 200 bzw. 206; verwendet das Ticket statt des Backup-Administrator-Schlüssels. |
@@ -391,7 +394,7 @@ Optionale Wiederholungsidentität: `POST /api/bottlings`, `POST /api/bottles`, `
 ## Fassverwaltung
 
 Die eigenständige Ressource `GET /api/cask-participations` enthält `contracts` mit
-Positionen, Lieferhistorie, Dokumentmetadaten und einer starken `revision` sowie
+Positionen, Lieferhistorie, Dokumentmetadaten und getrennten `editRevision`-/`deleteRevision`-Validatoren (auch je Position) sowie
 die Katalogoptionen `distilleries` und `bottlings`. Die normale Sammlungsprojektion
 enthält keine Fassbeteiligungen. Erst die Übernahme tatsächlich erhaltener Flaschen
 legt physische Inventareinträge an.
@@ -406,8 +409,17 @@ legt physische Inventareinträge an.
 | POST | `/{id}/files` | Dokument anhängen |
 | GET / DELETE | `/{id}/files/{file}` | Dokument herunterladen / löschen |
 
-Schreiboperationen an bestehenden Beteiligungen benötigen den bei GET gelieferten
-`If-Match`-Wert. Parallele Änderungen erzeugen 412. Neuanlagen und Lieferungen
+Änderungen an bestehenden Beteiligungen akzeptieren den optionalen Header `If-Match`
+mit dem in GET gelieferten `editRevision`-Wert (auch als kommaseparierte
+ETag-Liste). Metadaten einer Beteiligung, Metadaten jeder Fassposition,
+Lieferungen und Dokumente sind unabhängig versioniert; andere Positionen
+oder Uploads invalidieren keine Metadatenrevision. DELETE akzeptiert
+`deleteRevision` der betroffenen Beteiligung bzw. Position. Fehlende Header
+bleiben für ältere API-Clients zulässig; ein tatsächlich abweichender Header
+liefert 412. Neue Fassdokumente liegen in einem typisierten Unterordner
+(`documents/cask-<id>/`); bestehende ältere Dokumentpfade bleiben lesbar.
+Die UUID-Namensräume von Abfüllungen, Flaschen, Beteiligungen und Positionen
+sind unabhängig. Neuanlagen und Lieferungen
 unterstützen eine vom Client erzeugte UUID v4 als `creationId` für sichere
 Wiederholungen. Stammdaten enthalten Name, Anbieter, Referenz, Erwerbsdatum,
 Preis, Währung und Notizen. Positionen verwenden `kind: bottles | fraction | full`,
@@ -415,7 +427,11 @@ Preis, Währung und Notizen. Positionen verwenden `kind: bottles | fraction | fu
 Fassdaten. Lieferungen akzeptieren `count` (1–1000), eine bestehende `bottlingId`
 oder den Namen `name` einer neuen Abfüllung sowie optional `volumeMl` und
 `price` je Flasche. Inventarnummern werden serverseitig zugewiesen. Bereits
-übernommene Flaschen bleiben bei Löschung der Beteiligung erhalten.
+übernommene Flaschen bleiben bei Löschung der Beteiligung erhalten. Bei der
+Übernahme einer monatsgenauen Destillation (`YYYY-MM`) kann das aktuelle
+Abfüllungsmodell nur das Destillationsjahr speichern; der Monat wird nicht in
+`distillationDate` übertragen. Das Ursprungsdatum bleibt in der Fassposition
+unverändert erhalten.
 
 ## Kompatibilität
 
@@ -424,6 +440,12 @@ Inventarnummern sind Strings, nicht Zahlen. Veraltetes `labelCode` wird bei neue
 ## Kartenseite und Destilleriestandorte
 
 Die vorhandenen Endpunkte `GET /api/collection`, `POST /api/distilleries` und `PATCH /api/distilleries/:id` unterstützen bei Destillerien **optionale numerische Felder** `latitude` (-90 bis 90) und `longitude` (-180 bis 180). Beide müssen zusammen gesetzt oder mit `null` gelöscht werden. Namen und IDs bleiben unverändert; ältere Sammlungen und ZIP-Backups ohne Koordinaten bleiben kompatibel.
+
+Die Kartenprojektion `GET /api/collection/map` enthält außerdem kompakte
+Fasspositionen mit Destillenzuordnung und offener Anspruchsmenge. Marker zählen
+physische Flaschen plus noch offene Ansprüche (bei unbekannter Menge 1,
+bei abgeschlossenen/stornierten Positionen 0); bereits übernommene Flaschen
+werden nicht erneut als offene Ansprüche gezählt.
 
 `POST /api/map/find-distillery` mit `{ "name": "Kilchoman" }` startet **nur nach Benutzeraktion** eine externe OpenStreetMap-Nominatim-Suche und gibt bis zu fünf Kandidaten der Form `{ "name": "…", "latitude": 55.7869, "longitude": -6.4308 }` zurück. Dies verändert die Sammlung **nicht**: Erst nach Auswahl und separatem `PATCH /api/distilleries/:id` werden Koordinaten gespeichert. Die Suche ist auf eine Anfrage pro 1,2 Sekunden begrenzt, cached Ergebnisse 24 Stunden und kann bei Nichtverfügbarkeit `503`, bei zu rascher Folge `429` liefern. OSM-Nutzungsbedingungen: https://operations.osmfoundation.org/policies/nominatim/.
 

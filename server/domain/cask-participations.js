@@ -101,17 +101,18 @@ export function receivedCount(position) {
 export function validateCaskParticipations(collection, documentPaths) {
   if (collection.caskParticipations === undefined) return;
   valid(Array.isArray(collection.caskParticipations) && collection.caskParticipations.length <= 10000);
-  const ids = new Set(collection.bottlings.flatMap(b => [b.id, ...b.bottles.map(item => item.id)]));
+  const contractIds = new Set();
+  const positionIds = new Set();
   const receipts = new Set();
   const linked = new Set();
   for (const contract of collection.caskParticipations) {
-    valid(contract && uuid(contract.id) && !ids.has(contract.id));
-    ids.add(contract.id);
+    valid(contract && uuid(contract.id) && !contractIds.has(contract.id));
+    contractIds.add(contract.id);
     valid(Object.entries(contractFields(contract)).every(([key, value]) => contract[key] === value));
     valid(Array.isArray(contract.positions) && contract.positions.length <= 1000 && Array.isArray(contract.files) && contract.files.length <= 1000);
     for (const position of contract.positions) {
-      valid(position && uuid(position.id) && !ids.has(position.id));
-      ids.add(position.id);
+      valid(position && uuid(position.id) && !positionIds.has(position.id));
+      positionIds.add(position.id);
       valid(Object.entries(positionFields(position)).every(([key, value]) => position[key] === value));
       valid(position.price === null || Boolean(contract.currency));
       valid(Array.isArray(position.deliveries));
@@ -129,7 +130,7 @@ export function validateCaskParticipations(collection, documentPaths) {
     }
     const files = new Set();
     for (const file of contract.files) {
-      valid(file && uuid(file.id) && !files.has(file.id) && isDocumentPath(file.path, contract.id) && !documentPaths.has(file.path));
+      valid(file && uuid(file.id) && !files.has(file.id) && (isDocumentPath(file.path, `cask-${contract.id}`) || isDocumentPath(file.path, contract.id)) && !documentPaths.has(file.path));
       valid(typeof file.name === 'string' && file.name.length > 0 && file.name.length <= 180 && !/[\\/\x00-\x1f\x7f]/.test(file.name));
       valid(Number.isSafeInteger(file.size) && file.size > 0 && file.size <= MAX_DOCUMENT_BYTES && typeof file.mimeType === 'string' && file.mimeType.length < 150 && /^[a-f0-9]{64}$/i.test(file.sha256) && Number.isFinite(Date.parse(file.uploadedAt)));
       files.add(file.id);

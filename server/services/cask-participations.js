@@ -1,7 +1,7 @@
 import {read, change} from '../storage/collection-store.js';
 import {contractFields, positionFields, receivedCount} from '../domain/cask-participations.js';
 import {creationId, uid, now} from '../domain/collection.js';
-import {deleteRevision, requireDeleteRevision} from '../domain/edit-revision.js';
+import {editRevision, deleteRevision, requireEditRevision, requireDeleteRevision} from '../domain/edit-revision.js';
 import {fail} from '../domain/errors.js';
 import {normalizeBottling} from '../domain/normalization.js';
 import {appendPhysicalBottle} from '../domain/create-physical-bottle.js';
@@ -34,13 +34,20 @@ function position(contract, id) {
   return result;
 }
 
-/** Requires a strong whole-contract validator for any edit or deletion.
- * @param {Contract} contract Current contract including positions and files.
- * @param {string|undefined} expected If-Match header.
+/** Applies the existing optional metadata validator without including child edits.
+ * @param {Contract} contract Owning participation.
+ * @param {string|undefined} expected Optional If-Match header.
  */
 function condition(contract, expected) {
-  if (!expected) throw fail('Missing cask revision', 412, 'api.errors.editConflict');
-  requireDeleteRevision(contract, expected);
+  requireEditRevision({...contractFields(contract), id: contract.id}, expected);
+}
+
+/** Checks a position's metadata independently from other positions and receipts.
+ * @param {import('../../shared/types.js').CaskPosition} item Position being edited.
+ * @param {string|undefined} expected Optional If-Match header.
+ */
+function positionCondition(item, expected) {
+  requireEditRevision({...positionFields(item), id: item.id}, expected);
 }
 
 /** Projects contracts with a whole-record edit validator and catalog choices.
@@ -48,7 +55,12 @@ function condition(contract, expected) {
  */
 export function getCaskParticipations() {
   const collection = read();
-  return {contracts: (collection.caskParticipations || []).map(item => ({...item, revision: deleteRevision(item)})),
+  return {contracts: (collection.caskParticipations || []).map(item => ({...item, editRevision: editRevision({...contractFields(item), id: item.id}),
+    deleteRevision: deleteRevision(item),
+    positions: item.positions.map(position => ({...position,
+      editRevision: editRevision({...positionFields(position), id: position.id}),
+      deleteRevision: deleteRevision(position)})),
+    files: item.files.map(file => ({...file, deleteRevision: deleteRevision(file)}))})),
     distilleries: collection.distilleries.map(({id, name}) => ({id, name})),
     bottlings: collection.bottlings.map(({id, name}) => ({id, name}))};
 }
@@ -92,7 +104,7 @@ export function editContract(id, input, expected) {
 export async function removeContract(id, expected) {
   const paths = await change(collection => {
     const contract = find(collection, id);
-    condition(contract, expected);
+    requireDeleteRevision(contract, expected);
     collection.caskParticipations = collection.caskParticipations.filter(item => item.id !== id);
     return contract.files.map(file => file.path);
   });
@@ -114,7 +126,8 @@ export function savePosition(id, positionId, input, expected) {
     const contract = find(collection, id);
     const newId = positionId || creationId(input.creationId);
     if (!positionId && contract.positions.some(item => item.id === newId)) return contract;
-    condition(contract, expected);
+    if (positionId) positionCondition(position(contract, positionId), expected);
+    else condition(contract, expected);
     const fields = positionFields(positionId ? {...position(contract, positionId), ...input} : input);
     if (fields.distilleryId && !collection.distilleries.some(item => item.id === fields.distilleryId)) throw fail('Invalid distillery', 400, 'api.errors.invalidCaskParticipation');
     if (positionId) Object.assign(position(contract, positionId), fields);
@@ -132,8 +145,7 @@ export function savePosition(id, positionId, input, expected) {
 export function removePosition(id, positionId, expected) {
   return change(collection => {
     const contract = find(collection, id);
-    condition(contract, expected);
-    position(contract, positionId);
+    requireDeleteRevision(position(contract, positionId), expected);
     contract.positions = contract.positions.filter(item => item.id !== positionId);
     return contract;
   });
@@ -153,7 +165,7 @@ export function receiveBottles(id, positionId, input, expected) {
     const deliveryId = creationId(input.creationId);
     const existing = cask.deliveries.find(item => item.id === deliveryId);
     if (existing) return existing;
-    condition(contract, expected);
+    positionCondition(cask, expected);
     const count = input.count;
     if (!Number.isSafeInteger(count) || count < 1 || count > 1000 || ['cancelled', 'completed'].includes(cask.phase) ||
         (cask.expected !== null && receivedCount(cask) + count > cask.expected)) throw fail('Invalid delivery quantity or state', 400, 'api.errors.invalidCaskParticipation');
@@ -198,8 +210,8 @@ export async function uploadContractFile(id, input, expected) {
       const fileId = creationId(input.creationId);
       const existing = contract.files.find(file => file.id === fileId);
       if (existing) return existing;
-      condition(contract, expected);
-      const file = saveDocument(id, input);
+      // Attachments are independently editable and do not depend on parent metadata.
+      const file = saveDocument(`cask-${id}`, input);
       storedPath = file.path;
       file.id = fileId;
       contract.files.push(file);
@@ -244,9 +256,9 @@ export function previewContractPdf(id, fileId) {
 export async function removeContractFile(id, fileId, expected) {
   const path = await change(collection => {
     const contract = find(collection, id);
-    condition(contract, expected);
     const file = contract.files.find(item => item.id === fileId);
     if (!file) throw fail('File not found', 404, 'api.errors.fileNotFound');
+    requireDeleteRevision(file, expected);
     contract.files = contract.files.filter(item => item.id !== fileId);
     return file.path;
   });

@@ -1011,6 +1011,10 @@ input:is([type="checkbox"], [type="radio"]):focus-visible {
   .btn:not(.small, .ds-button--icon),
   .ds-file-action {
     font-size: var(--ds-type-body);
+    box-sizing: border-box;
+    height: var(--ds-button-height);
+    padding-block: 4px;
+    line-height: 1.1;
   }
 }
 

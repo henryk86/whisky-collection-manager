@@ -26,6 +26,25 @@ export function localizedDate(value, language, timeZone) {
 }
 
 /**
+ * Formats an ISO calendar date while preserving year-only and month-only precision.
+ * Full dates retain the application's established German/English presentation.
+ * @param {string|null|undefined} value Calendar year, year-month, or exact ISO date.
+ * @param {string} language Application language.
+ * @return {string} Localized calendar text or the missing-value marker.
+ */
+export function localizedPartialDate(value, language) {
+  if (!value) return '–';
+  if (/^\d{4}$/u.test(value)) return value;
+  if (/^\d{4}-(0[1-9]|1[0-2])$/u.test(value)) {
+    const date = new Date(`${value}-01T00:00:00Z`);
+    const english = /^en(?:-|$)/u.test(language);
+    return new Intl.DateTimeFormat(english ? 'en-GB' : language,
+      {month: 'long', year: 'numeric', timeZone: 'UTC'}).format(date);
+  }
+  return localizedDate(value, language);
+}
+
+/**
  * Displays a timestamp with the same date format and a localized clock time.
  * @param {string|number|Date|null|undefined} value Timestamp.
  * @param {string} language Application locale.

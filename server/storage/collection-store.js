@@ -282,7 +282,11 @@ export function readDistilleryRecord(id) {
  */
 export function readMapProjection() {
   loadCurrent();
-  return structuredClone({distilleries: cached.distilleries, bottlings: cached.bottlings.map(b => ({
+  return structuredClone({distilleries: cached.distilleries, caskParticipations: (cached.caskParticipations || []).map(contract => ({
+    id: contract.id, name: contract.name, provider: contract.provider,
+    positions: contract.positions.map(position => ({id: position.id, name: position.name, distilleryId: position.distilleryId,
+      expected: position.expected, phase: position.phase, received: position.deliveries.reduce((sum, delivery) => sum + delivery.bottleIds.length, 0)})),
+  })), bottlings: cached.bottlings.map(b => ({
     id: b.id, name: b.name, subtitle: b.subtitle, distilleryIds: b.distilleryIds,
     ageYears: b.ageYears, abv: b.abv, distillationYear: b.distillationYear, distillationYears: b.distillationYears, distillationDates: b.distillationDates,
     bottlingYear: b.bottlingYear, releaseYear: b.releaseYear, bottleCount: b.bottles.length,

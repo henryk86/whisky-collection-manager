@@ -186,7 +186,7 @@ const settings = lazyController(async () => (await import('./js/features/setting
 }));
 const map = lazyController(async () => {
   const [{createMapView}, controller] = await Promise.all([import('./js/views/map.js'), settings.load()]);
-  return createMapView({state, shell, modal, settings: controller});
+  return createMapView({state, shell, modal, settings: controller, navigate});
 });
 const photoEditor = lazyController(async () => (await import('./js/features/photo-editor/controller.js')).createPhotoEditor({state, ...modal, action, capture: quickCapture.methods}));
 const backup = lazyController(async () => (await import('./js/features/backups/controller.js')).createBackupController({state, render, ...modal}));

@@ -130,6 +130,7 @@ export function createTileMap(
           {
             name: site.name,
             bottlings: formatNumber(site.bottlingCount),
+            casks: formatNumber(site.caskPositions?.length || 0),
             bottles: formatNumber(site.bottleCount),
             status: site.status === 'closed' ? t('home.status.closed') :
               site.status === 'reopened' ? t('features.status.reopened') :
