@@ -6,9 +6,17 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
   await session(async ({page, open}) => {
     await open();
     // The collection view loads asynchronously after the shared shell is mounted.
-    await page.locator('.collection-related-links [data-act="goto-casks"]').waitFor();
-    assert.equal(await page.locator('.collection-related-links [data-act="goto-casks"]').count(), 1);
-    assert.equal(await page.locator('.collection-heading-actions [data-act="goto-casks"]').count(), 0);
+    await page.locator('.collection-heading-actions [data-act="goto-casks"]').waitFor();
+    assert.equal(await page.locator('.collection-heading-actions [data-act="goto-casks"]').count(), 1);
+    assert.equal(await page.locator('.collection-related-links').count(), 0, 'no extra cask row below the KPI tiles');
+    const actionLayout = await page.locator('.collection-heading-actions').evaluate(node => {
+      const primary = node.querySelector('.collection-heading-actions-primary').getBoundingClientRect();
+      const link = node.querySelector('[data-act="goto-casks"]').getBoundingClientRect();
+      const header = node.closest('.ds-page-header').getBoundingClientRect();
+      return {primaryBottom: primary.bottom, linkTop: link.top, linkBottom: link.bottom, headerBottom: header.bottom};
+    });
+    assert.ok(actionLayout.linkTop >= actionLayout.primaryBottom, 'cask link occupies the second header action row');
+    assert.ok(actionLayout.linkBottom <= actionLayout.headerBottom, 'cask link fits within the shared page header');
     await page.locator('[data-act="goto-casks"]').click();
     await page.locator('.cask-page.analytics-page').waitFor();
     const heading = page.locator('.cask-page > .ds-page-header');
@@ -24,7 +32,7 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     });
     assert.equal(introLines, 1, 'the overview introduction fits on one line at desktop width');
     assert.equal(await heading.locator('[data-mode="add-contract"]').count(), 0);
-    assert.equal(await page.locator('.cask-page > .ds-back-nav').count(), 0);
+    assert.equal(await page.locator('.cask-page > .ds-back-nav [data-act="goto-home"]').count(), 1);
     assert.equal(await page.locator('.cask-page [data-ds-empty-state="collection"]').count(), 1);
     const statistics = page.locator('.cask-page > .stats > .stat');
     assert.equal(await statistics.count(), 2, 'participations and casks use the shared KPI panels');
@@ -48,7 +56,7 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
         buttons: [...node.children].map(element => ({height: element.getBoundingClientRect().height, width: element.getBoundingClientRect().width})),
       }));
       assert.ok(desktop.width > 500, 'footer spans both form columns');
-      assert.equal(desktop.align, 'flex-end');
+      assert.ok(['flex-end', 'flow-end'].includes(desktop.align), 'logical and physical flex-end alignments are equivalent');
       assert.equal(desktop.gap, 23, 'footer uses the existing form-footer spacing');
       assert.ok(desktop.buttons.every(button => button.height === 44), 'shared buttons retain their 44 px height');
     };
@@ -79,8 +87,8 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     await page.setViewportSize({width: 1366, height: 900});
     await form.locator('[type=submit]').click();
-    await page.locator('.cask-page > .ds-back-nav--inline').waitFor();
-    assert.equal(await page.locator('.cask-page > .ds-back-nav--inline').count(), 1);
+    await page.locator('.cask-page [data-mode="edit-contract"]').waitFor();
+    assert.equal(await page.locator('.cask-page > .ds-back-nav--inline [data-act="goto-casks"]').count(), 1);
     assert.equal(await heading.locator('h2').innerText(), 'Fassbundle');
     assert.equal(await heading.locator('.heading-period').count(), 0);
     await page.locator('[data-mode="edit-contract"]').click();
@@ -152,7 +160,7 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     await page.locator('[data-act="goto-casks"]').click();
     await page.locator('.cask-table-row').first().waitFor();
     assert.equal(await heading.locator('.eyebrow').innerText(), 'DEINE ANTEILE IM BLICK');
-    assert.equal(await page.locator('.cask-page > .ds-back-nav').count(), 0);
+    assert.equal(await page.locator('.cask-page > .ds-back-nav [data-act="goto-home"]').count(), 1);
     assert.deepEqual(await statistics.locator('strong').allTextContents(), ['1', '2']);
     const kpiColumns = await statistics.evaluateAll(cards => cards.map(card => {
       const rect = card.getBoundingClientRect();

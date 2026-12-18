@@ -336,7 +336,10 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:collectionHeadingActions -->
-<div class="collection-heading-actions">{{content:modeToggle}}{{content:savedViews}}</div>
+<div class="collection-heading-actions">
+  <div class="collection-heading-actions-primary">{{content:modeToggle}}{{content:savedViews}}</div>
+  {{content:caskLink}}
+</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:collectionDisplayControls -->
@@ -499,12 +502,6 @@
 </div>
 <!-- /wcm-template -->
 
-<!-- wcm-template:collectionCaskLink -->
-<nav class="collection-related-links" aria-label="{{t:cask.title}}">
-  <span class="muted">{{text:hint}}</span>{{content:action}}
-</nav>
-<!-- /wcm-template -->
-
 <!-- wcm-template:collectionHero -->
 <section class="collection-hero">
   <div class="hero-media" aria-hidden="true">
@@ -531,7 +528,6 @@
 <div class="stats">
   {{content:content}}
 </div>
-{{content:caskLink}}
 {{content:activeFilterSummary}}<div class="collection-results-heading">
   <span class="collection-results-count">{{text:count}}</span>
   <div class="collection-results-actions">{{content:view}}{{content:displayControls}}</div>

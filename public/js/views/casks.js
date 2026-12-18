@@ -281,7 +281,8 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
       })
     );
     shell(renderTemplate('page', {
-      backNavigation: contract ? backNavigation('goto-casks', t('cask.title')) : '',
+      backNavigation: contract ? backNavigation('goto-casks', t('cask.title')) :
+        backNavigation('goto-home', t('detail.navigation.backToCollection')),
       header: contract ? pageHeader({
         title: contract.name,
         preTitle: headingMeta({kicker: contractDistilleries(contract, data().distilleries)}),

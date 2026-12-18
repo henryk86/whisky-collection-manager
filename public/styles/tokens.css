@@ -58,7 +58,7 @@
   --ds-field-focus-offset: calc(-1 * var(--ds-field-focus-width));
   --ds-focus-choice-offset: 2px;
   --ds-color-header-action-border: #52677b;
-  --ds-color-header-action-text: #f2eadd;
+  --ds-color-header-action-text: var(--ds-color-header-text);
   --ds-color-header-action-hover: #254563;
   /* Semantic component colours. Neutral and gold text shades are adjusted
      for light-surface contrast. */
