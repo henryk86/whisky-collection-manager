@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.32.0 - 2026-12-18
+
+- fix: handle missing revision in cask fixture requests and improve error messages
+- fix: ensure flavor editor loads only when its tab is opened in flight planner tests
+- perf: lazy-load collection flavor filters and restore JSDoc contracts
+- fix: restrict file role assignment to 'primaryImage' in setContractImage function
+- fix: align cask cover image star button with shared design system
+- fix: refine cask cover image actions and correct map label singulars
+- feat: support participation cover images from existing cask documents
+- test: align empty distillery map assertion with updated stock labels
+- fix: update JSDoc for optional parameter in mapStockLabel function
+- fix: align cask API contracts, map labels and navigation with existing patterns
+- refactor: improve variable descriptions and localization for clarity
+- docs: remove manual entries in changelog
+- fix: protect cask delivery records and support selectable receipt dates
+- feat: integrate cask entitlements into distillery map and resolve review findings
+- docs: remove cask shares section from README
+- docs: document cask shares in German and English README
+- chore(deps-dev): bump acorn from 8.19.0 to 8.19.2
+- chore(deps-dev): bump playwright-core from 1.65.2 to 1.66.0
+- chore(deps-dev): bump @types/node from 26.6.11 to 26.6.12
+- refactor: align cask participation sections with shared detail layout
+- fix: restore collection cask button and white drawer navigation
+- fix: align cask navigation with collection header and restore CI budgets
+- refactor: align cask editors with shared form and modal layout
+- fix: restore shared button geometry and prevent cask subtitle wrapping, add cask overview metrics and shared distillery heading
+- fix: migrate collections to schema 13 and update cask shares heading
+- fix: enhance document handling in cask views and improve mobile responsiveness
+- fix: align cask management with design system and stabilize CI tests
+- fix: move cask panel actions into shared headers
+- fix: omit empty cask detail fields entirely
+- fix: align cask management with shared WCM components
+- feat: add cask participation and whole cask management
+
 ## 1.31.3 - 2026-12-17
 
 - fix: preserve derived image caches across manual backups
