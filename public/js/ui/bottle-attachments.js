@@ -3,7 +3,7 @@ import {actionButton, actionLink} from './buttons.js';
 import {documentList, documentItem, emptyState} from './content.js';
 import {displayPhotoPath, isReferencePhoto} from '../../../shared/photo-images.js';
 import {displayImageUrl, formatFileSize} from './format.js';
-import {editIcon, closeIcon, deleteIcon, sparkleIcon, downloadIcon} from './action-icons.js';
+import {editIcon, closeIcon, deleteIcon, sparkleIcon, starOutlineIcon, starFilledIcon, downloadIcon} from './action-icons.js';
 import {loadTemplates} from './templates.js';
 import {t} from '../i18n/index.js';
 import {renderPhotoOrderControls} from './bottle-photos.js';
@@ -89,7 +89,7 @@ export function renderDocumentAttachments(id, files, {owner = 'bottle', draft = 
     openPreview: t('detail.documents.openPreview'), fileLabel: file.name,
     formatFileSize: formatFileSize(file.size),
     primaryImageAction: owner === 'cask' && /^image\/(?:jpeg|png|webp|gif)$/.test(file.mimeType) ? actionButton({
-      variant: 'icon', iconOnly: true, icon: file.role === 'primaryImage' ? '★' : '☆',
+      variant: 'icon', size: 'default', iconOnly: true, icon: file.role === 'primaryImage' ? starFilledIcon : starOutlineIcon,
       label: t(file.role === 'primaryImage' ? 'cask.removePrimaryImage' : 'cask.setPrimaryImage'),
       action: 'cask-action', data: {mode: file.role === 'primaryImage' ? 'clear-primary-image' : 'set-primary-image', id, child: file.id},
       attributes: {'aria-pressed': file.role === 'primaryImage'},

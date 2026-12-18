@@ -231,6 +231,8 @@ test('browser: existing certificate becomes the participation image in detail an
     const select = page.locator('.ds-document-section [data-mode=set-primary-image]');
     assert.equal(await select.count(), 1);
     assert.equal(await select.getAttribute('aria-pressed'), 'false');
+    assert.equal(await select.locator('svg.ui-symbol').count(), 1, 'cover action uses the shared SVG icon');
+    assert.equal(await select.evaluate(el => Math.round(el.getBoundingClientRect().height)), 44, 'cover action uses the standard button height');
     await select.click();
     const cover = page.locator('.cask-detail-sections .cask-cover img');
     await cover.waitFor();
@@ -244,6 +246,7 @@ test('browser: existing certificate becomes the participation image in detail an
     const activeStar = page.locator('.ds-document-section [data-mode=clear-primary-image]');
     assert.equal(await activeStar.count(), 1);
     assert.equal(await activeStar.getAttribute('aria-pressed'), 'true');
+    assert.equal(await activeStar.locator('svg.ui-symbol path[fill=currentColor]').count(), 1, 'selected cover action uses the filled SVG star');
     await page.locator('.ds-back-nav [data-act=goto-casks]').click();
     const overview = page.locator('.cask-card .cask-cover img');
     await overview.waitFor();

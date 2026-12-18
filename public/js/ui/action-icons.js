@@ -116,6 +116,9 @@ export const pairedDeviceIcon = uiSymbol(renderTemplate('pairedDeviceIconPath'))
 export const warningIcon = uiSymbol(renderTemplate('warningIconPath'));
 export const moreIcon = uiSymbol(renderTemplate('moreIconCircle'));
 export const sparkleIcon = uiSymbol(renderTemplate('sparkleIconPath'));
+/** Standard SVG symbols for the selectable participation cover document action. */
+export const starOutlineIcon = uiSymbol(renderTemplate('starOutlineIconPath'));
+export const starFilledIcon = uiSymbol(renderTemplate('starFilledIconPath'));
 /** Tag origin symbols distinguish a release from an individual physical bottle. */
 export const bottlingTagIcon = uiSymbol(renderTemplate('bottlingTagIconPath'), 'tag-origin-bottling');
 export const bottleTagIcon = uiSymbol(renderTemplate('bottleTagIconPath'), 'tag-origin-bottle');
