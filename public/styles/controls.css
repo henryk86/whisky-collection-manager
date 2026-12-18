@@ -130,6 +130,7 @@ textarea {
   background: var(--ds-color-button-bg);
   color: var(--ds-color-button-text);
   font-size: var(--ds-type-ui-sm);
+  line-height: 1.2;
   font-weight: 700;
   letter-spacing: .65px;
   text-decoration: none;
@@ -193,6 +194,7 @@ textarea {
   background: var(--ds-color-file-action-bg);
   color: var(--ds-color-file-action-text);
   font-size: var(--ds-type-ui-sm);
+  line-height: 1.2;
   font-weight: 400;
   text-align: center;
   cursor: pointer;

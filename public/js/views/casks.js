@@ -5,7 +5,7 @@ import {t, formatNumber, currentLanguage} from '../i18n/index.js';
 import {loadTemplates} from '../ui/templates.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {replaceContent} from '../ui/dom-renderer.js';
-import {pageHeader, sectionHeader, backNavigation} from '../ui/headers.js';
+import {pageHeader, sectionHeader, backNavigation, headingMeta} from '../ui/headers.js';
 import {actionButton, actionLink} from '../ui/buttons.js';
 import {plusIcon, editIcon, deleteIcon, successIcon, chevronRightIcon} from '../ui/action-icons.js';
 import {panel, detailField, detailGrid, emptyState, divider, actionToolbar} from '../ui/content.js';
@@ -16,6 +16,7 @@ import {areaInput, textInput, selectInput} from '../ui/fields.js';
 import {modalFooter} from '../ui/modal-layout.js';
 import {formatDate} from '../ui/format.js';
 import {readBlobAsDataUrl} from '../features/media-io.js';
+import {metric, metricGrid} from './analytics-components.js';
 
 const renderTemplate = await loadTemplates('casks/casks.html');
 const endpoint = '/api/cask-participations';
@@ -113,6 +114,17 @@ function status(position) {
  */
 function share(position) {
   return position.kind === 'bottles' ? t('cask.kind.bottles') : kindLabel(position.kind) + ' · ' + formatNumber(position.percent) + ' %';
+}
+
+/** Lists each known contributing distillery exactly once, in position order.
+ * @param {!Object} contract Participation containing cask positions.
+ * @param {!Object[]} distilleries Collection distillery catalog.
+ * @return {string} Comma-separated distillery names, or empty text if unknown.
+ */
+function contractDistilleries(contract, distilleries) {
+  const namesById = new Map(distilleries.map(item => [item.id, item.name]));
+  const names = contract.positions.map(position => namesById.get(position.distilleryId)?.trim()).filter(Boolean);
+  return [...new Set(names)].join(', ');
 }
 
 /** Creates an independently loaded view and its editor actions.
@@ -253,9 +265,12 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
     const contract = data().contracts.find(item => item.id === state.selected);
     const contracts = data().contracts;
     const overview = contract ? '' : composeMarkup(
+      metricGrid([
+        metric(t('cask.contracts'), formatNumber(contracts.length)),
+        metric(t('cask.positions'), formatNumber(contracts.reduce((sum, item) => sum + item.positions.length, 0))),
+      ]),
       sectionHeader({
-        title: t('cask.contractCount', {count: contracts.length}),
-        description: t('cask.positionCount', {count: contracts.reduce((sum, item) => sum + item.positions.length, 0)}),
+        title: t('cask.contracts'),
         layout: 'tasting-panel-heading',
         className: 'ds-heading-actions-stack-mobile',
         actionsBare: true,
@@ -269,6 +284,7 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
       backNavigation: contract ? backNavigation('goto-casks', t('cask.title')) : '',
       header: contract ? pageHeader({
         title: contract.name,
+        preTitle: headingMeta({kicker: contractDistilleries(contract, data().distilleries)}),
         intro: contract.provider,
         className: 'analytics-page-heading',
         period: false,

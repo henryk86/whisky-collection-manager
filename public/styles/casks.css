@@ -1,3 +1,14 @@
+/* The long overview introduction can use the full page width rather than
+   the shared 72-character measure. Narrow viewports still wrap naturally. */
+.cask-page > .ds-page-header .page-heading-copy > .intro {
+  max-width: none;
+}
+
+/* The shared homepage statistics are shown as two equal participation KPIs. */
+.cask-page > .stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .cask-stack,
 .cask-detail-sections {
   display: grid;
@@ -14,8 +25,18 @@
   font-size: var(--ds-type-ui-sm);
 }
 
+/* Keep long cask names readable: the existing table-wrap handles narrow
+   screens. */
+.cask-table table {
+  min-width: 640px;
+}
+
 .cask-table td {
   overflow-wrap: anywhere;
+}
+
+.cask-table td:first-child {
+  min-width: 260px;
 }
 
 [data-cask-selected-files] {

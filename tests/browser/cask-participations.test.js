@@ -16,9 +16,19 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     assert.equal(await heading.locator('.eyebrow').innerText(), 'DEINE ANTEILE IM BLICK');
     assert.equal(await heading.locator('h2').innerText(), 'Fassanteile.');
     assert.equal(await heading.locator('.intro').innerText(), 'Vom einzelnen Flaschenanspruch bis zum ganzen Fass – alle deine Beteiligungen an einem Ort.');
+    const introLines = await heading.locator('.intro').evaluate(node => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range.getClientRects().length;
+    });
+    assert.equal(introLines, 1, 'the overview introduction fits on one line at desktop width');
     assert.equal(await heading.locator('[data-mode="add-contract"]').count(), 0);
     assert.equal(await page.locator('.cask-page > .ds-back-nav').count(), 0);
     assert.equal(await page.locator('.cask-page [data-ds-empty-state="collection"]').count(), 1);
+    const statistics = page.locator('.cask-page > .stats > .stat');
+    assert.equal(await statistics.count(), 2, 'participations and casks use the shared KPI panels');
+    assert.deepEqual(await statistics.locator('span').allTextContents(), ['Beteiligungen', 'Fässer']);
+    assert.deepEqual(await statistics.locator('strong').allTextContents(), ['0', '0']);
     assert.equal(await page.locator('.cask-page .ds-section-header [data-mode="add-contract"]').count(), 1);
     await page.locator('[data-mode="add-contract"]').click();
     let form = page.locator('#cask-form');
@@ -103,6 +113,22 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     await page.locator('.cask-table-row').first().waitFor();
     assert.equal(await heading.locator('.eyebrow').innerText(), 'DEINE ANTEILE IM BLICK');
     assert.equal(await page.locator('.cask-page > .ds-back-nav').count(), 0);
+    assert.deepEqual(await statistics.locator('strong').allTextContents(), ['1', '2']);
+    const kpiColumns = await statistics.evaluateAll(cards => cards.map(card => {
+      const rect = card.getBoundingClientRect();
+      return {x: rect.x, width: rect.width, y: rect.y};
+    }));
+    assert.ok(Math.abs(kpiColumns[0].y - kpiColumns[1].y) < 1, 'KPI cards must share one row');
+    assert.ok(Math.abs(kpiColumns[0].width - kpiColumns[1].width) < 1, 'KPI cards must have equal width');
+    await page.setViewportSize({width: 320, height: 900});
+    const mobileTable = await page.locator('.cask-table').first().evaluate(node => ({
+      viewport: node.clientWidth,
+      content: node.scrollWidth,
+      firstColumn: node.querySelector('td').getBoundingClientRect().width,
+    }));
+    assert.ok(mobileTable.content > mobileTable.viewport, 'the narrow cask table must scroll rather than crush names');
+    assert.ok(mobileTable.firstColumn >= 260, 'cask names must stay legible');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     assert.match((await page.locator('.cask-table-row').allInnerTexts()).join(' '), /Fass A/);
   });
 });

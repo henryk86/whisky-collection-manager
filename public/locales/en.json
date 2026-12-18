@@ -2728,6 +2728,7 @@
   "cask.collectionHint": "Not yet bottled? Manage casks and participations.",
   "cask.addContract": "Add participation",
   "cask.contract": "Participation",
+  "cask.contracts": "Participations",
   "cask.details": "Details",
   "cask.name": "Name",
   "cask.provider": "Provider",

@@ -120,3 +120,35 @@ test('cask actions appear in shared heading groups instead of panel footers', ()
   }
   assert.ok(!detail.some(plan => plan.source.includes('cask-contract-actions')));
 });
+
+test('cask overview renders the shared two-metric cards with localized counts', () => {
+  const current = fixture({positions: [
+    {id: 'p1', name: 'Fass 1', kind: 'bottles', expected: 2, phase: 'maturing', deliveries: []},
+    {id: 'p2', name: 'Fass 2', kind: 'bottles', expected: 2, phase: 'maturing', deliveries: []},
+  ]});
+  current.view.render();
+  const overview = plans(current.page());
+  const values = overview.filter(plan => [t('cask.contracts'), t('cask.positions')].includes(plan.values.label));
+  assert.deepEqual(values.map(plan => [plan.values.label, plan.values.value]), [
+    [t('cask.contracts'), '1'], [t('cask.positions'), '2'],
+  ]);
+  assert.equal(overview.filter(plan => Object.hasOwn(plan.values, 'cards')).length, 1);
+});
+
+test('cask detail title shows distinct known distilleries above the contract name', () => {
+  const current = fixture({positions: [
+    {id: 'p1', name: 'First barrel', distilleryId: 'd1', kind: 'bottles', expected: 2, phase: 'maturing', deliveries: []},
+    {id: 'p2', name: 'Second barrel', distilleryId: 'd1', kind: 'bottles', expected: 2, phase: 'maturing', deliveries: []},
+    {id: 'p3', name: 'Third barrel', distilleryId: 'd2', kind: 'full', expected: null, phase: 'maturing', deliveries: []},
+    {id: 'p4', name: 'Unknown barrel', distilleryId: 'not-in-catalog', kind: 'full', expected: null, phase: 'maturing', deliveries: []},
+  ]});
+  current.state.caskResource.distilleries = [{id: 'd1', name: 'Finglassie'}, {id: 'd2', name: 'Auchroisk'}];
+  current.state.selected = 'contract-id';
+  current.view.render();
+  const detail = plans(current.page());
+  assert.ok(detail.some(plan => plan.values.originLabel === 'Finglassie, Auchroisk'));
+  assert.ok(detail.some(plan => plan.values.title === 'Fassbundle'));
+  current.state.caskResource.distilleries = [];
+  current.view.render();
+  assert.ok(!plans(current.page()).some(plan => Object.hasOwn(plan.values, 'originLabel')));
+});

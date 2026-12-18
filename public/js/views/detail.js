@@ -3,7 +3,7 @@ import {createDetailViewModel} from './models/detail.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {actionButton, splitActionButton, actionLink} from '../ui/buttons.js';
 import {directTagList} from '../ui/tags.js';
-import {headingTitle, headerActions, sectionHeader, pageHeader, backNavigation}
+import {headingTitle, headerActions, sectionHeader, pageHeader, backNavigation, headingMeta}
   from '../ui/headers.js';
 import {
   panel, detailField, detailGrid, emptyState, divider, actionToolbar
@@ -181,11 +181,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
         subtitle: bottling.subtitle || '',
         period: false,
         className: 'detail-page-head',
-        preTitle: originLabel || statusText ? renderTemplate('detailHeadingMeta', {
-          cardKicker: originLabel ? renderTemplate('cardKicker', {originLabel: originLabel}) : '',
-          separator: originLabel && statusText ? renderTemplate('detailHeadingSeparator') : '',
-          status: statusText ? renderTemplate('detailHeadingStatus', {statusText}) : '',
-        }) : '',
+        preTitle: headingMeta({kicker: originLabel, status: statusText}),
         copyClass: '',
         actions: headerActions(
           composeMarkup(relatedDistilleries.length ?
