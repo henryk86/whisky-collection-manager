@@ -1250,17 +1250,21 @@ async function seedCaskFixtures(fixture) {
     ['/positions', {name: 'Fass 2 · Benrinnes', kind: 'bottles', expected: 2, phase: 'maturing', caskNumber: '456', caskType: 'Bourbon Barrel', distilledOn: '2019-09-08', expectedOn: '2029'}],
     ['/files', {filename: 'Anteilsschein.txt', data: 'data:text/plain;base64,Y2VydGlmaWNhdGU='}],
   ]) {
+    // New positions are guarded by the participation's metadata validator;
+    // documents are independent attachments and accept the same optional header.
     const current = await requestJson(server.base, root);
-    const revision = current.data.contracts.find(item => item.id === fixture.caskId).revision;
+    const revision = current.data.contracts.find(item => item.id === fixture.caskId)?.editRevision;
+    if (!revision) throw Error('Cask fixture revision is missing');
     const result = await fetch(server.base + target + suffix, {method: 'POST', headers: {'Content-Type': 'application/json', 'If-Match': revision}, body: JSON.stringify(data)});
     if (result.status !== 201) throw Error('Cask position or document fixture failed: ' + await result.text());
   }
   const other = await requestJson(server.base, root, 'POST', {name: 'Einzelfassbeteiligung', provider: 'Beispielabfüller', reference: 'Anteilsschein Nr. 18', acquiredOn: '2025-06-20', price: 180, currency: 'EUR'});
   if (other.status !== 201) throw Error('Second cask fixture failed');
   const current = await requestJson(server.base, root);
-  const revision = current.data.contracts.find(item => item.id === other.data.id).revision;
+  const revision = current.data.contracts.find(item => item.id === other.data.id)?.editRevision;
+  if (!revision) throw Error('Second cask fixture revision is missing');
   const response = await fetch(server.base + root + '/' + other.data.id + '/positions', {method: 'POST', headers: {'Content-Type': 'application/json', 'If-Match': revision}, body: JSON.stringify({name: 'Craigellachie', kind: 'fraction', percent: 2, expected: 2, phase: 'maturing', caskType: 'Refill Sherry Butt', caskNumber: '789', expectedOn: '2028'})});
-  if (response.status !== 201) throw Error('Second cask position fixture failed');
+  if (response.status !== 201) throw Error('Second cask position fixture failed: ' + await response.text());
 }
 
 try {
