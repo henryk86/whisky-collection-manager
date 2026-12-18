@@ -2,9 +2,6 @@
 
 ## 1.31.3 - 2026-12-17
 
-- feat: manage cask shares and bottle entitlements, including documents and partial deliveries
-- feat: introduce collection schema 13 with migration from schema 12; backups created with schema 13 cannot be restored by WCM 1.30.x or older
-
 - fix: preserve derived image caches across manual backups
 
 ## 1.31.2 - 2026-12-17
