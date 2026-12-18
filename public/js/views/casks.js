@@ -229,17 +229,20 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
   function detail(contract) {
     const received = contract.positions.reduce((sum, item) => sum + count(item), 0);
     return renderTemplate('detail', {
-      contractHeading: sectionHeader({
-        title: t('cask.contract'),
-        actions: composeMarkup(
-          button('edit-contract', t('cask.edit'), contract, '', {icon: editIcon, responsive: true}),
-          button('remove-contract', t('cask.deleteContract'), contract, '', {variant: 'destructive', icon: deleteIcon, responsive: true}),
-        ),
-      }),
-      contract: panel({content: facts([['provider', contract.provider], ['reference', contract.reference], ['acquiredOn', date(contract.acquiredOn)],
+      contract: panel({content: composeMarkup(
+        sectionHeader({
+          title: t('cask.contractDetails'),
+          className: 'detail-facts-heading',
+          actions: composeMarkup(
+            button('edit-contract', t('cask.edit'), contract, '', {icon: editIcon, responsive: true}),
+            button('remove-contract', t('cask.deleteContract'), contract, '', {variant: 'destructive', icon: deleteIcon, responsive: true}),
+          ),
+        }),
+        facts([['provider', contract.provider], ['reference', contract.reference], ['acquiredOn', date(contract.acquiredOn)],
           ['price', contract.price == null ? '' : formatMoney(contract.price, contract.currency)],
           ['expected', expectedCount(contract.positions) === null ? '' : formatNumber(expectedCount(contract.positions))],
-          ['received', formatNumber(received)], ['notes', contract.notes]])}),
+          ['received', formatNumber(received)], ['notes', contract.notes]]),
+      )}),
       positionsHeading: sectionHeader({
         title: t('cask.positions') + ' (' + formatNumber(contract.positions.length) + ')',
         className: 'ds-heading-actions-stack-mobile', actionsBare: true,
@@ -269,15 +272,15 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
         metric(t('cask.contracts'), formatNumber(contracts.length)),
         metric(t('cask.positions'), formatNumber(contracts.reduce((sum, item) => sum + item.positions.length, 0))),
       ]),
-      sectionHeader({
-        title: t('cask.contracts'),
-        layout: 'tasting-panel-heading',
-        className: 'ds-heading-actions-stack-mobile',
-        actionsBare: true,
-        actions: button('add-contract', t('cask.addContract'), {}, '', {icon: plusIcon, variant: 'primary'}),
-      }),
-      renderTemplate('stack', {
-        items: contracts.length ? composeMarkup(contracts.map(card)) : emptyState({variant: 'collection', title: t('cask.emptyContracts')}),
+      renderTemplate('overviewSection', {
+        heading: sectionHeader({
+          title: t('cask.contracts'),
+          className: 'ds-heading-actions-stack-mobile',
+          actions: button('add-contract', t('cask.addContract'), {}, '', {icon: plusIcon, variant: 'primary'}),
+        }),
+        items: renderTemplate('stack', {
+          items: contracts.length ? composeMarkup(contracts.map(card)) : emptyState({variant: 'collection', title: t('cask.emptyContracts')}),
+        }),
       })
     );
     shell(renderTemplate('page', {

@@ -2728,6 +2728,7 @@
   "cask.collectionHint": "Noch nicht abgefüllt? Fässer und Beteiligungen verwalten.",
   "cask.addContract": "Beteiligung hinzufügen",
   "cask.contract": "Beteiligung",
+  "cask.contractDetails": "Beteiligungsdetails",
   "cask.contracts": "Beteiligungen",
   "cask.details": "Details",
   "cask.name": "Bezeichnung",

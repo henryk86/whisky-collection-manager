@@ -57,6 +57,10 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     assert.deepEqual(await statistics.locator('span').allTextContents(), ['Beteiligungen', 'Fässer']);
     assert.deepEqual(await statistics.locator('strong').allTextContents(), ['0', '0']);
     assert.equal(await page.locator('.cask-page .ds-section-header [data-mode="add-contract"]').count(), 1);
+    assert.equal(await page.locator('.cask-page > section.ds-section-stack > .ds-section-header').count(), 1,
+      'the overview groups its shared heading and existing cards without an enclosing panel');
+    assert.equal(await page.locator('.cask-page > section.ds-section-stack > [data-ds-panel]').count(), 0,
+      'the overview section adds no nested outer panel');
     await page.locator('[data-mode="add-contract"]').click();
     let form = page.locator('#cask-form');
     const checkEditorFooter = async () => {
@@ -114,6 +118,11 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     await checkEditorFooter();
     await form.locator('[data-act="close-modal"]').click();
     assert.equal(await page.locator('.cask-detail-sections.ds-section-stack').count(), 1, 'contract details use the shared section stack');
+    const participationPanel = page.locator('.cask-detail-sections > section:first-child > [data-ds-panel="standard"]');
+    assert.equal(await participationPanel.count(), 1, 'participation details use one shared facts panel');
+    assert.equal(await participationPanel.locator(':scope > .ds-section-header h3').innerText(), 'Beteiligungsdetails');
+    assert.equal(await participationPanel.locator('[data-ds-detail-grid="2"]').count(), 1,
+      'participation heading and facts live inside the same panel');
     assert.equal(await page.locator('.cask-detail-sections [data-document-owner="cask"]').count(), 3);
     const documentSection = page.locator('.cask-detail-sections .ds-document-section');
     assert.equal(await documentSection.locator('.document-add').count(), 1);
