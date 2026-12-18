@@ -146,6 +146,12 @@ tr.clickable:focus-visible {
   outline-offset: var(--ds-focus-offset);
 }
 
+/* The cask tag uses a plain SVG instead of ui-symbol. Match the active
+   icon colour of the other collection navigation entries. */
+.collection-mode-toggle > button[aria-pressed="true"] > svg:not(.ui-symbol) {
+  color: var(--ds-color-link);
+}
+
 .collection-mode-count {
   font-size: 11px;
   opacity: .82;
