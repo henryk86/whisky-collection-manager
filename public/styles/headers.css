@@ -235,10 +235,6 @@
     font-size: 21px;
   }
 
-  .section-head > .btn {
-    font-size: 10px;
-  }
-
   /* Legacy direct action. */
   .ds-page-header > .ds-back-nav--page-action .btn {
     font-size: 10px;

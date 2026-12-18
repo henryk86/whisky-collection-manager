@@ -48,7 +48,7 @@ Node.js-Server, native Browser-ES-Module, JSON-Persistenz; kein Frontend-Framewo
 
 ## Persistenz
 
-- `collection.json`: **Schema 12**, Abfüllungen, physische Flaschen, Fotos/Nachweise als Metadaten, abfüllungsbezogene Verkostungen unter `bottlings[].tastings[]`, optionale `tags: string[]` direkt an Abfüllungen und physischen Flaschen. Der Tag-Katalog wird abgeleitet; globale Änderungen einschließlich gespeicherter Filter erfolgen in einer Collection-Transaktion.
+- `collection.json`: **Schema 13**, Abfüllungen, physische Flaschen, Fotos/Nachweise als Metadaten, abfüllungsbezogene Verkostungen unter `bottlings[].tastings[]`, optionale `tags: string[]` direkt an Abfüllungen und physischen Flaschen. Der Tag-Katalog wird abgeleitet; globale Änderungen einschließlich gespeicherter Filter erfolgen in einer Collection-Transaktion.
 - `settings.json`, `tastingFlights.json`, `distilleries.json`: jeweils **Schema 1**; `externalTastings.json`: **Schema 2**. Sammlungseinstellungen, externe Verkostungen, Flights und Destillerien liegen in getrennten Dateien. Die Sammlungs-API führt die fünf Dateien zu einer vollständigen Sammlung zusammen.
 - `warehouse.json`: **Schema 1**, Räume, Möbel, Fächer und Zuweisungen anhand stabiler IDs; getrennt von der Sammlung.
 - `user.json`: optionale Login- und Kontenverwaltung; nicht im Repository veröffentlichen.
@@ -212,3 +212,7 @@ Teilprojektionen niemals als vollständige Sammlung publizieren.
 Der Abfüllungs- und Flascheneditor sammelt native Dateiauswahlen in einem formulargebundenen Entwurf (`features/forms/media-selection.js`). Die gemeinsame Foto-/Dokumentdarstellung liegt in `ui/bottle-attachments.js`; Originalaufbereitung, automatische Korrektur, Freistellung und Upload verwenden dieselben Funktionen wie die Detailseite. Ein Entwurf hält lokale Blob-URLs und bereitet Bilder seriell vor. Verschachtelte Modals behalten den Entwurf; endgültiges Schließen gibt die Ressourcen frei. Die Flaschen-/Abfüllungserstellung und einzelne Anhangs-POSTs nutzen stabile optionale Erstellungs-UUIDs. Bereits bestätigte Schritte werden beim erneuten Speichern ausgelassen. Die Persistenz mehrerer Anhänge ist nicht atomar; Teilerfolge bleiben gespeichert und unbestätigte Anhänge im geöffneten Formular. Ein Entwurf überlebt keinen Seitenreload. Die Erstellungsidentität folgt den typ- und eigentümerbezogenen ID-Gültigkeitsbereichen aus der [API-Dokumentation](API.md#dateien--nachweise); typübergreifende Nachschlagefunktionen dürfen keine sammlungsweite UUID-Eindeutigkeit voraussetzen.
 
 Darstellungsvertrag, Cache, Konvertierung und Fehlerfälle: [Anzeigevarianten](PHOTO_FREISTELLUNG.md#anzeigevarianten).
+
+### Fassanteile
+
+Die optionale Eigenschaft `caskParticipations` in der Kernsammlung enthält Beteiligungen mit mehreren Fasspositionen, Dokumentreferenzen und unveränderlichen Lieferbelegen. Sie bleibt bis zur ersten Nutzung vollständig optional (Schema 13). Die Übernahme physischer Flaschen und der Lieferbeleg werden gemeinsam in einer serialisierten Sammlungstransaktion veröffentlicht; Fehler erzeugen keine Teilübernahmen. Vertragsdokumente liegen wie Flaschendokumente im privaten Dokumentverzeichnis und werden bei der Backup-Wiederherstellung auf Größe und SHA-256 geprüft.

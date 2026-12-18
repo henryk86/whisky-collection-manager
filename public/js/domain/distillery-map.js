@@ -44,11 +44,24 @@ export function locationFor(distillery) {
 }
 
 /**
+ * Counts still-open entitlement units. Delivered bottles already appear in the
+ * physical inventory; cancelled and completed positions have no open claim.
+ * Unknown yields retain one placeholder unit while the claim remains active.
+ * @param {!Object} position Compact cask position with a received quantity.
+ * @return {number} Unfulfilled entitlement units for map markers.
+ */
+export function openCaskEntitlement(position) {
+  if (['cancelled', 'completed'].includes(position.phase)) return 0;
+  const received = position.received ?? (position.deliveries || []).reduce((sum, delivery) => sum + delivery.bottleIds.length, 0);
+  return position.expected === null ? 1 : Math.max(0, position.expected - received);
+}
+
+/**
  * Count the actual physical bottles, not the number of bottling records. For
  * multi-distillery blends, a bottling and its bottles are associated with each
  * named contributor, never with a guessed midpoint.
  *
- * @param {{distilleries: Array<!Object>, bottlings: Array<!Object>}} collection
+ * @param {{distilleries: Array<!Object>, bottlings: Array<!Object>, caskParticipations?: Array<!Object>}} collection
  *     Collection with distillery and physical-bottle records.
  * @param {{includeAllDistilleries?: boolean}=} options Include distilleries
  *     without bottles when preparing a complete map.
@@ -68,8 +81,10 @@ export function buildDistilleryMap(collection, {includeAllDistilleries =
         status: distillery.status || 'unknown',
         location: locationFor(distillery),
         bottlings: [],
+        caskPositions: [],
         bottlingCount: 0,
         bottleCount: 0,
+        openEntitlements: 0,
       });
     }
   }
@@ -86,8 +101,10 @@ export function buildDistilleryMap(collection, {includeAllDistilleries =
           status: distillery.status || 'unknown',
           location: locationFor(distillery),
           bottlings: [],
+          caskPositions: [],
           bottlingCount: 0,
           bottleCount: 0,
+          openEntitlements: 0,
         };
         groups.set(id, site);
       }
@@ -106,6 +123,26 @@ export function buildDistilleryMap(collection, {includeAllDistilleries =
       });
       site.bottlingCount++;
       site.bottleCount += bottleCount;
+    }
+  }
+  for (const contract of collection.caskParticipations || []) {
+    for (const position of contract.positions || []) {
+      const distillery = byId.get(position.distilleryId);
+      if (!distillery) continue;
+      let site = groups.get(distillery.id);
+      if (!site) {
+        site = {id: distillery.id, name: distillery.name, status: distillery.status || 'unknown',
+          location: locationFor(distillery), bottlings: [], caskPositions: [], bottlingCount: 0,
+          bottleCount: 0, openEntitlements: 0};
+        groups.set(distillery.id, site);
+      }
+      const open = openCaskEntitlement(position);
+      site.caskPositions.push({id: position.id, contractId: contract.id,
+        name: position.name, baseName: position.name, subtitle: contract.name,
+        provider: contract.provider, bottleCount: open, expected: position.expected,
+        received: position.received || 0, phase: position.phase});
+      site.openEntitlements += open;
+      site.bottleCount += open;
     }
   }
   const sorted = [...groups.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'));

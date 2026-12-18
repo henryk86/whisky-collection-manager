@@ -20,6 +20,11 @@ test('WCAG A/AA automated audit of actual collection views and dialogs', {timeou
       const release = await call('/api/bottlings', 'POST', {name: 'Accessibility fixture', distilleryIds: [distillery.id], abv: 46, ageYears: 12, caskType: 'Oloroso Sherry', firstBottle: {inventoryNumber: 'A11Y-1'}});
       assert.equal(release.status, 201);
       const {bottling, bottle} = release.data;
+      const participationResponse = await call('/api/cask-participations', 'POST', {name: 'Accessible cask', provider: 'Test provider'});
+      assert.equal(participationResponse.status, 201);
+      const participation = participationResponse.data;
+      assert.equal((await call(`/api/cask-participations/${participation.id}/positions`, 'POST',
+        {name: 'Accessible position', kind: 'bottles', expected: 2, phase: 'maturing', distilleryId: distillery.id})).status, 201);
       const warehouse = await warehouseFixture(call);
       const image = fs.readFileSync(new URL('../../fixtures/photo-import-reference.png', import.meta.url));
       assert.equal((await call(`/api/bottles/${bottle.id}/photos`, 'POST', {image: `data:image/png;base64,${image.toString('base64')}`})).status, 201);
@@ -98,6 +103,12 @@ test('WCAG A/AA automated audit of actual collection views and dialogs', {timeou
         await open({query: `?view=tasting-flight&flight=${flight.data.id}`});
         await page.locator('.tasting-flight-members').waitFor();
         await scan('flight detail', width, theme);
+        await open({query: '?view=casks'});
+        await page.locator('.cask-table').waitFor();
+        await scan('cask overview', width, theme);
+        await open({query: `?view=casks&participation=${participation.id}`});
+        await page.locator('.cask-position').waitFor();
+        await scan('cask detail', width, theme);
         await navigate('goto-map', '.map-layout');
         await page.locator('.map-marker').first().waitFor();
         await scan('map', width, theme);
@@ -107,7 +118,7 @@ test('WCAG A/AA automated audit of actual collection views and dialogs', {timeou
         await scan('quick capture active', width, theme, phone.page);
       }
     });
-    assert.equal(report.length, 68);
+    assert.equal(report.length, 76);
     assert.deepEqual(report.flatMap(item => item.violations.flatMap(rule => rule.nodes.map(node =>
       `${item.name}/${item.width}/${item.theme}: ${rule.id} (${JSON.stringify(node.target)})`))), [], 'See accessibility.json for affected nodes and manual-review findings');
   } finally {fs.writeFileSync('test-artifacts/accessibility.json', JSON.stringify(report, null, 2));}

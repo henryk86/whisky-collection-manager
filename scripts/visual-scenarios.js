@@ -237,6 +237,10 @@ export const scenarios = [
   view('modal-auth-required', settings, '[data-act="auth-confirm-required"]', {actions: [settingsTab('users'), '[data-act="auth-toggle-required"]'], session: 'admin', matrix: 'secondary'}),
   // Dev toolbar uses a separate opt-in server and a stable, sanitized snapshot.
   ...extendedScenarios,
+  view('cask-overview', '/?view=casks', '.cask-table-row', {matrix: 'primary'}),
+  view('cask-detail', '/?view=casks&participation={caskId}', '.cask-position', {matrix: 'primary'}),
+  view('cask-editor', '/?view=casks&participation={caskId}', '#cask-form', {actions: ['[data-mode="add-position"]'], matrix: 'secondary'}),
+  view('cask-receive', '/?view=casks&participation={caskId}', '#cask-form', {actions: ['[data-mode="receive"]:not(:disabled)'], matrix: 'secondary'}),
   view('menu-debug-toolbar', '/', '#wcm-debug .wcm-debug-bar', {debug: true, baseFeature: 'debug-toolbar'}),
   view('menu-debug-api', '/', '#wcm-debug-detail:not([hidden])', {debug: true, baseFeature: 'debug-toolbar', actions: ['[data-debug-panel="api"]']}),
   ...['route', 'errors', 'cache', 'runtime'].map(id => view(`menu-debug-${id}`, '/', '#wcm-debug-detail:not([hidden])', {

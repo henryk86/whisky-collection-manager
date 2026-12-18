@@ -20,14 +20,14 @@ export function createMapSidebarViewModel(sites, selectedId, search, page,
   pageLimit) {
   const selected = sites.find(site => site.id === selectedId) || null;
   const query = search.toLocaleLowerCase('de');
-  const filtered = selected ? selected.bottlings.filter(entry => entry.name.toLocaleLowerCase('de').includes(query))
+  const filtered = selected ? [...selected.bottlings.map(entry => ({...entry, type: 'bottling'})), ...(selected.caskPositions || []).map(entry => ({...entry, type: 'cask'}))].filter(entry => entry.name.toLocaleLowerCase('de').includes(query))
     .sort((a, b) => (a.baseName ?? a.name).localeCompare(b.baseName ?? b.name, 'de') ||
       (a.subtitle ?? '').localeCompare(b.subtitle ?? '', 'de') ||
       String(a.id ?? '').localeCompare(String(b.id ?? ''), 'de')) : [];
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageLimit));
   const currentPage = Math.max(1, Math.min(page, totalPages));
   const subset = filtered.slice((currentPage - 1) * pageLimit, currentPage * pageLimit);
-  return {selected, filtered, totalPages, currentPage, subset, entries: subset.map(entry => ({entry, facts: mapBottlingFacts(entry)}))};
+  return {selected, filtered, totalPages, currentPage, subset, entries: subset.map(entry => ({entry, facts: entry.type === 'cask' ? '' : mapBottlingFacts(entry)}))};
 }
 
 /**
@@ -52,12 +52,15 @@ export function createMapMissingModel(missing, search) {
 export function createMapDataModel(state, showAllDistilleries, selectedId, priorFocusId) {
   const resource = state.mapResource || state.collection;
   const {located: sites, missing} = buildDistilleryMap(resource, {includeAllDistilleries: showAllDistilleries});
-  const relatedBottling = state.selected ? resource.bottlings.find(entry => entry.id === state.selected) || null : null;
-  const relatedSites = relatedBottling ? matchingBottlingSites(relatedBottling, sites, missing) : [];
+  const relatedKind = state.mapFocusType === 'cask' ? 'cask' : 'bottling';
+  const relatedBottling = relatedKind === 'bottling' && state.selected ? resource.bottlings.find(entry => entry.id === state.selected) || null : null;
+  const relatedCask = relatedKind === 'cask' && state.selected ? (resource.caskParticipations || []).find(entry => entry.id === state.selected) || null : null;
+  const relatedSites = relatedBottling ? matchingBottlingSites(relatedBottling, sites, missing) : relatedCask ?
+    [...sites, ...missing].filter(site => relatedCask.positions.some(position => position.distilleryId === site.id)) : [];
   const firstRelated = relatedSites.find(site => site.location)?.id || null;
-  if (priorFocusId !== relatedBottling?.id) selectedId = firstRelated;
-  if (!sites.some(site => site.id === selectedId)) selectedId = relatedBottling ? firstRelated : (sites.find(site => site.bottleCount > 0)?.id || sites[0]?.id || null);
-  return {sites, missing, relatedBottling, relatedSites, selectedId, priorFocusId: relatedBottling?.id || null, bottleTotal: sites.reduce((sum, site) => sum + site.bottleCount, 0)};
+  if (priorFocusId !== (state.selected ? relatedKind + ':' + state.selected : null)) selectedId = firstRelated;
+  if (!sites.some(site => site.id === selectedId)) selectedId = relatedBottling || relatedCask ? firstRelated : (sites.find(site => site.bottleCount > 0)?.id || sites[0]?.id || null);
+  return {sites, missing, relatedBottling: relatedBottling || relatedCask, relatedKind, relatedSites, selectedId, priorFocusId: state.selected ? relatedKind + ':' + state.selected : null, bottleTotal: sites.reduce((sum, site) => sum + site.bottleCount, 0)};
 }
 
 /**

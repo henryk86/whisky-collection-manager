@@ -77,11 +77,18 @@ export function parseRoute(search) {
     };
   }
   if (params.get('view') === 'map') {
+    const focusCask = params.get('focusCask');
     const focusBottling = params.get('focusBottling');
+    const focus = focusCask || focusBottling;
     return {
       page: 'map',
-      selected: focusBottling && /^[a-zA-Z0-9-]{1,100}$/.test(focusBottling) ? focusBottling : null,
+      selected: focus && /^[a-zA-Z0-9-]{1,100}$/.test(focus) ? focus : null,
+      mapFocusType: focusCask ? 'cask' : 'bottling',
     };
+  }
+  if (params.get('view') === 'casks') {
+    const id = params.get('participation');
+    return {page: 'casks', selected: id && /^[a-zA-Z0-9-]{1,100}$/.test(id) ? id : null};
   }
   if (params.get('view') === 'quick-capture') return {page: 'quick-capture', selected: null};
   if (params.get('view') === 'help') return {page: 'help', selected: null};
@@ -156,6 +163,7 @@ export function routeUrl(page, selected, filters = {}) {
     }
     return '/?' + params.toString();
   }
+  if (page === 'casks') return '/?view=casks' + (selected ? '&participation=' + encodeURIComponent(selected) : '');
   if (page === 'quick-capture') return '/?view=quick-capture';
   if (page === 'help') return '/?view=help';
   if (page === 'settings') {
@@ -163,7 +171,7 @@ export function routeUrl(page, selected, filters = {}) {
   }
   if (page === 'map') {
     return selected && /^[a-zA-Z0-9-]{1,100}$/.test(selected)
-      ? '/?view=map&focusBottling=' + encodeURIComponent(selected)
+      ? '/?view=map&' + (filters.mapFocusType === 'cask' ? 'focusCask=' : 'focusBottling=') + encodeURIComponent(selected)
       : '/?view=map';
   }
   return '/';

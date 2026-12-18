@@ -1,0 +1,158 @@
+<!-- wcm-template:page -->
+<div class="analytics-page cask-page">
+  {{content:backNavigation}}
+  {{content:header}}
+  {{content:body}}
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:overviewSection -->
+<section class="ds-section-stack">{{content:heading}}{{content:items}}</section>
+<!-- /wcm-template -->
+
+<!-- wcm-template:stack -->
+<div class="cask-stack ds-section-stack">{{content:items}}</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:card -->
+<div class="cask-card-layout">
+  {{content:cover}}
+  <div class="cask-card-body">{{content:header}}<div class="cask-meta"><span>{{text:meta}}</span>{{content:price}}
+</div>
+    {{content:table}}</div>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:table -->
+<div
+  class="table-wrap cask-table"
+  tabindex="0"
+  role="region"
+  aria-label="{{t:cask.positions}}">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">{{t:cask.position}}</th>{{content:dateHeading}}<th scope="col">{{t:cask.received}}</th>
+        <th scope="col">{{t:cask.status}}</th>
+      </tr>
+    </thead>
+    <tbody>{{content:rows}}</tbody>
+  </table>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:row -->
+<tr class="cask-table-row">
+  <td><strong>{{text:name}}</strong><span class="muted cask-sub">{{text:share}}</span>
+  </td>
+  {{content:date}}
+  <td>{{text:received}}</td>
+  <td>{{content:status}}</td>
+</tr>
+<!-- /wcm-template -->
+
+<!-- wcm-template:status -->
+<span class="badge {{attr:className}}">{{text:label}}</span>
+<!-- /wcm-template -->
+
+<!-- wcm-template:detail -->
+<div class="cask-detail-sections ds-section-stack">
+  <section class="{{attr:detailClass}}">
+    {{content:cover}}
+    {{content:contract}}
+  </section>
+  <section>{{content:positionsHeading}}{{content:positions}}</section>
+  <section>{{content:documentsHeading}}{{content:documents}}</section>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:editorDocuments -->
+<div class="form-field full" role="group" aria-label="{{t:cask.documents}}">
+  <span>{{t:cask.documents}}</span>
+  {{content:action}}
+  <input type="hidden" name="pendingDocumentsFingerprint" value="">
+  <div class="draft-media-selection" aria-live="polite">
+    <span data-cask-selection-summary>{{t:forms.bottle.noFilesSelected}}</span>
+  </div>
+  <div data-cask-selected-files>
+  </div>
+  <small class="hint">{{t:forms.bottle.attachmentTypesAndLimit}}</small>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:conditionalField -->
+<div data-cask-condition="{{attr:kind}}" {{attrs:hiddenAttributes}}>{{content:field}}</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:position -->
+{{content:header}}
+<div class="cask-statusline">{{content:status}}<strong>{{text:received}}</strong>
+</div>
+{{content:facts}}
+{{content:deliveries}}
+<!-- /wcm-template -->
+
+<!-- wcm-template:deliveryTable -->
+<div
+  class="table-wrap cask-table"
+  tabindex="0"
+  role="region"
+  aria-label="{{t:cask.deliveries}}">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">{{t:cask.targetBottling}}</th>
+        <th scope="col">{{t:cask.received}}</th>
+        <th scope="col">{{t:cask.deliveryDate}}</th>
+        <th scope="col">{{t:detail.documents.actions}}</th>
+      </tr>
+    </thead>
+    <tbody>{{content:rows}}</tbody>
+  </table>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:deliveryRow -->
+<tr>
+  <td><strong>{{text:name}}</strong>
+  </td>
+  <td>{{text:received}}</td>
+  <td>{{text:date}}</td>
+  <td>{{content:actions}}</td>
+</tr>
+<!-- /wcm-template -->
+
+<!-- wcm-template:form -->
+<form id="cask-form" {{attrs:attributes}}>
+  <div class="forms">{{content:fields}}</div>
+  {{content:footer}}
+</form>
+<!-- /wcm-template -->
+
+<!-- wcm-template:cardPrice -->
+<strong>{{text:price}}</strong>
+<!-- /wcm-template -->
+
+<!-- wcm-template:rowDate -->
+<td>{{text:date}}</td>
+<!-- /wcm-template -->
+
+<!-- wcm-template:dateHeading -->
+<th scope="col">{{t:cask.expectedOn}}</th>
+<!-- /wcm-template -->
+
+<!-- wcm-template:cover -->
+<button
+  type="button"
+  class="cask-cover hero-photo hero-photo-open"
+  data-act="open-photo"
+  data-cask-cover
+  data-cask-title="{{attr:title}}"
+  aria-label="{{attr:title}}">
+  <img
+    src="{{attr:imageUrl}}"
+    alt="{{text:alt}}"
+    loading="lazy"
+    decoding="async">
+</button>
+<!-- /wcm-template -->

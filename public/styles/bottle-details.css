@@ -3047,13 +3047,6 @@
   padding-top: 17px;
 }
 
-.bottle-entry .document-add {
-  display: flex;
-  justify-content: flex-start;
-  max-width: 720px;
-  margin-top: 10px;
-}
-
 @media (max-width: 960px) {
   .bottle-entry {
     grid-template-columns: minmax(160px, 190px) minmax(0, 1fr);
@@ -3166,10 +3159,6 @@
 
   .tasting-flight-member-actions {
     justify-content: flex-end;
-  }
-
-  .bottle-entry .document-add {
-    justify-content: center;
   }
 
   .tasting-create-chooser > .ds-action--labelled {

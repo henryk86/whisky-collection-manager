@@ -301,3 +301,37 @@ test(
     assert.equal(locationFor({name: 'Yamazaki'}).approximate, true);
   }
 );
+
+
+test('cask claims join the existing map marker without double counting delivered inventory', async () => {
+  const {buildDistilleryMap, openCaskEntitlement} = await import('../../public/js/domain/distillery-map.js');
+  const distillery = {id: 'site-a', name: 'Finglassie', latitude: 55.8, longitude: -6.4};
+  const positions = [
+    {id: '2026', name: '2026', distilleryId: 'site-a', expected: 2, received: 0, phase: 'maturing'},
+    {id: '2029', name: '2029', distilleryId: 'site-a', expected: 2, received: 0, phase: 'maturing'},
+  ];
+  const contract = {id: 'share-1', name: 'Finglassie', positions};
+  let site = buildDistilleryMap({distilleries: [distillery], bottlings: [], caskParticipations: [contract]}).located[0];
+  assert.equal(site.bottleCount, 4);
+  assert.equal(site.openEntitlements, 4);
+  assert.equal(site.caskPositions.length, 2);
+  positions[0].received = 2;
+  const bottlings = [{id: 'release-1', name: '2026', distilleryIds: ['site-a'], bottleCount: 2}];
+  site = buildDistilleryMap({distilleries: [distillery], bottlings, caskParticipations: [contract]}).located[0];
+  assert.equal(site.openEntitlements, 2);
+  assert.equal(site.bottleCount, 4);
+  assert.equal(openCaskEntitlement({expected: null, received: 3, phase: 'maturing'}), 1);
+  assert.equal(openCaskEntitlement({expected: null, received: 0, phase: 'completed'}), 0);
+  assert.equal(openCaskEntitlement({expected: 6, received: 2, phase: 'cancelled'}), 0);
+});
+
+
+test('map sidebar includes individual cask positions and matches the existing search', async () => {
+  const {createMapSidebarViewModel} = await import('../../public/js/views/models/map.js');
+  const sites = [{id: 'distillery', name: 'Finglassie', bottlings: [], caskPositions: [
+    {id: 'p1', contractId: 'owner', name: 'Release 2026', baseName: 'Release 2026', bottleCount: 2},
+    {id: 'p2', contractId: 'owner', name: 'Release 2029', baseName: 'Release 2029', bottleCount: 2},
+  ]}];
+  assert.deepEqual(createMapSidebarViewModel(sites, 'distillery', '2029', 1, 12).entries.map(row => row.entry.id), ['p2']);
+  assert.equal(createMapSidebarViewModel(sites, 'distillery', '', 1, 12).filtered.length, 2);
+});

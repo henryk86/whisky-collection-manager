@@ -66,7 +66,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:mapRelatedBottling -->
-<div class="map-related-bottling" role="group" aria-label="{{t:map.bottling.locations}}">
+<div class="map-related-bottling" role="group" aria-label="{{text:relatedGroupLabel}}">
   <strong>{{content:locationsFor}}</strong>
   {{content:mapRelatedSites}}
 </div>
@@ -91,6 +91,12 @@
 <!-- wcm-template:mapBottlingLink -->
 <button type="button" class="map-bottling-link" data-map-bottling="{{text:id}}">
   <span>{{text:name}}</span>{{content:mapBottlingFacts}}<small>{{content:plural}}</small></button>
+<!-- /wcm-template -->
+
+<!-- wcm-template:mapCaskLink -->
+<button type="button" class="map-bottling-link" data-map-cask="{{text:contractId}}">
+  <span>{{text:name}}</span><small>{{text:provider}} · {{t:cask.title}}</small><small>{{text:claim}}</small>
+</button>
 <!-- /wcm-template -->
 
 <!-- wcm-template:hint2 -->

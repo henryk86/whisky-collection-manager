@@ -130,6 +130,7 @@ textarea {
   background: var(--ds-color-button-bg);
   color: var(--ds-color-button-text);
   font-size: var(--ds-type-ui-sm);
+  line-height: 1.2;
   font-weight: 700;
   letter-spacing: .65px;
   text-decoration: none;
@@ -193,6 +194,7 @@ textarea {
   background: var(--ds-color-file-action-bg);
   color: var(--ds-color-file-action-text);
   font-size: var(--ds-type-ui-sm);
+  line-height: 1.2;
   font-weight: 400;
   text-align: center;
   cursor: pointer;
@@ -1001,6 +1003,19 @@ input:is([type="checkbox"], [type="radio"]):focus-visible {
 
 [data-draft-media] > .document-add {
   align-self: flex-start;
+}
+
+/* Readable mobile action labels are a shared control rule, not a feature
+   override. Small/icon controls retain their explicit compact variant. */
+@media (max-width: 740px) {
+  .btn:not(.small, .ds-button--icon),
+  .ds-file-action {
+    font-size: var(--ds-type-body);
+    box-sizing: border-box;
+    height: var(--ds-button-height);
+    padding-block: 4px;
+    line-height: 1.1;
+  }
 }
 
 /* Responsive actions opt in; their accessible name is independent of the

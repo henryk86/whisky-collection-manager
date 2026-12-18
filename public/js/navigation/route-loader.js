@@ -14,7 +14,7 @@ const diagnostics = Reflect.get(globalThis, '__wcmDevelopmentDiagnostics');
  * @return {!Object} Route render and module loading operations.
  */
 export function createRouteLoader({state, root, shell, showFailure, resources, controllers}) {
-  const {home, detail, tastings, settingsView, help, analytics, warehouse, map, quickCapture} = controllers;
+  const {home, detail, tastings, settingsView, help, analytics, warehouse, map, quickCapture, casks} = controllers;
   let pendingRoute = null;
   let observedKey = routeKey(state);
   let routeGeneration = 0;
@@ -70,6 +70,7 @@ export function createRouteLoader({state, root, shell, showFailure, resources, c
    */
   function routeController() {
     switch (state.page) {
+      case 'casks': return casks;
       case 'quick-capture': return quickCapture;
       case 'detail': return detail;
       case 'map': return map;
@@ -109,6 +110,7 @@ export function createRouteLoader({state, root, shell, showFailure, resources, c
     if (state.page === 'map') {map.current().render(); return;}
     map.current()?.destroy();
     switch (state.page) {
+      case 'casks': casks.current().render(); break;
       case 'quick-capture': quickCapture.current().render(); break;
       case 'analytics': analytics.current()(); break;
       case 'help': shell(help.current()()); break;

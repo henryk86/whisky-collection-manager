@@ -81,6 +81,11 @@
   flex-shrink: 0;
 }
 
+/* Dark-mode link colors must not override the shared drawer navigation. */
+:root[data-theme="dark"] .site-nav a {
+  color: var(--ds-color-on-strong);
+}
+
 :root[data-theme="dark"] .site-nav a[aria-current="page"] {
   background: var(--ds-map-site-nav-a-aria-current-page-background);
 }

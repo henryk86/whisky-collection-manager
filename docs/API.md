@@ -1,6 +1,6 @@
 # Lokale HTTP-API
 
-Basisadresse: `https://<SERVER-IP>:3543`; Collection `schemaVersion: 12`. Betrieb nur im privaten LAN/VPN. Bei Loginpflicht erfordern Sammlung, Bilder und Downloads eine gültige Sitzung; administrative Backups zusätzlich App-Administratorrolle und Backup-Administrator-Schlüssel. [Anmeldung](ANMELDUNG.md).
+Basisadresse: `https://<SERVER-IP>:3543`; Collection `schemaVersion: 13`. Betrieb nur im privaten LAN/VPN. Bei Loginpflicht erfordern Sammlung, Bilder und Downloads eine gültige Sitzung; administrative Backups zusätzlich App-Administratorrolle und Backup-Administrator-Schlüssel. [Anmeldung](ANMELDUNG.md).
 
 - JSON-POST/PATCH: `Content-Type: application/json`, JSON-Objekt, maximal 26 MiB; ungültiges JSON/Nicht-Objekt: 400.
 - Bekannte Fehler: `{ "error": "Invalid path.", "errorCode": "api.errors.invalidPath" }`, optional `errorParams` (z. B. `{ "field": "abv" }`). Sicherer englischer Fallback, Übersetzung über `public/locales/de.json` / `en.json`.
@@ -94,7 +94,7 @@ Einzelne und gemeinsame Lagerzuordnungen akzeptieren `expectedAssignments` als O
 
 | Methode | Pfad | Ergebnis |
 | --- | --- | --- |
-| GET | `/api/collection` | Vollständige Sammlung, Schema 12, einschließlich optionaler `settings.establishedYear`; `ETag`, `If-None-Match` → HTTP 304 |
+| GET | `/api/collection` | Vollständige Sammlung, Schema 13, einschließlich optionaler `settings.establishedYear`; `ETag`, `If-None-Match` → HTTP 304 |
 | GET | `/api/collection/settings` | Einstellungen, Destilleriekatalog und aggregierte Tag-Verwendung (`tags` mit `name`, `bottlings`, `bottles`); keine einzelnen Abfüllungen oder Flaschen |
 | GET | `/api/collection/map` | Destilleriekatalog und Abfüllungsprojektion mit Namen, Herkunft, Alter, Jahrgängen, Alkoholgehalt und `bottleCount`; keine physischen Flaschendatensätze |
 | GET | `/api/bottles/lookup?number=000001` | Exakte Inventarnummer einschließlich führender Nullen; `{match: {bottlingId, bottleId}}` oder `{match: null}` |
@@ -145,7 +145,7 @@ Abfüllungen und physische Flaschen unterstützen optional `tags: ["Rarität", "
 `PATCH /api/tags` mit `{ "oldName": "Geschenk", "newName": "Geschenkidee" }` benennt alle Zuordnungen und gespeicherten Filter gemeinsam um; ein vorhandener Zielname führt die Tags zusammen. `newName: null` entfernt die Zuordnungen und den Namen aus gespeicherten Filtern. Die Änderung erfolgt in einer Collection-Transaktion und unterstützt Resource-Deltas.
 
 Eine Abfüllung kann 0–n unabhängige Verkostungen in `bottlings[].tastings[]`
-führen (`schemaVersion: 12`). Dieses Array ist Pflicht; historische
+führen (`schemaVersion: 13`). Dieses Array ist Pflicht; historische
 Verkostungsformate werden weder angenommen noch migriert.
 
 | Methode | Endpunkt | Funktion |
@@ -192,7 +192,7 @@ Verkostungsübersicht: `/?view=tastings`, nach Datum sortiert. Neue Verkostung e
 
 Die zweite Variante erzeugt **keine externe Abfüllung** und erlaubt keine
 Mehrfachverkostungen zu einem externen Whisky. Alle Informationen stehen in
-**einem** `externalTastings[]`-Eintrag (weiterhin `schemaVersion: 12`):
+**einem** `externalTastings[]`-Eintrag (weiterhin `schemaVersion: 13`):
 Tasting-Felder (Datum, Titel, Farbe, Profil, Nase, Geschmack, Abgang, Bewertung),
 `id`, `createdAt`, `updatedAt` und ein eingebettetes `bottling`-Objekt mit
 `name` (Pflicht), optional `subtitle`, `distillery`, `bottler`, `ageYears`, `abv`,
@@ -232,7 +232,7 @@ Bei komprimierten Antworten beschreibt `Content-Encoding` die Kodierung; eine un
 
 Tasting-Flights sind optionale, nur für die Verkostungsorganisation verwendete
 Gruppen in `tastingFlights.json`. Sie verändern weder Sammlungsbestand noch
-Bewertungszusammenfassungen. Die Flight-Datei nutzt Schema 1; die zusammengesetzte API-Sammlung nutzt Schema 12.
+Bewertungszusammenfassungen. Die Flight-Datei nutzt Schema 1; die zusammengesetzte API-Sammlung nutzt Schema 13.
 
 | Methode | Endpunkt | Wirkung |
 | --- | --- | --- |
@@ -299,8 +299,11 @@ Bei aktiver Loginpflicht setzen die administrativen Backup-Routen und der manuel
 
 | Methode und Pfad | Antwort / Berechtigung |
 | --- | --- |
-| `POST /api/export/zip/jobs` | 202 mit `{id, state}`; startet die Hintergrund-Erstellung bzw. liefert eine wiederverwendbare geprüfte Momentaufnahme nach einem abgebrochenen oder nicht begonnenen Download. |
-| `GET /api/export/zip/jobs/:id` | 200 mit `{id, state}` und optional `progress: {phase, processed, total}` während der Vorbereitung bzw. `interrupted: true` nach Unterbrechung; Zustände `preparing`, `ready`, `downloading`, `complete`; Fehler bei fehlgeschlagener Vorbereitung. |
+| `POST /api/export/zip/jobs` | 202 mit `{id, state}`; ein neuer expliziter Start erstellt eine aktuelle Momentaufnahme. Nur dieselbe `X-WCM-Backup-Request-Id` darf den bestehenden Auftrag wiederaufnehmen; ein wartender `ready`-Job ohne gültiges Ticket wird mit 409 abgewiesen. |
+| `GET /api/export/zip/jobs/:id` | 200 mit `{id, state}` und optional `progress: {phase, processed, total}` während der Vorbereitung bzw. `interrupted: true` nach Unterbrechung; Zustände `preparing`, `ready`, `downloading`, `complete`, `cancelled`; Fehler bei fehlgeschlagener Vorbereitung. |
+| `DELETE /api/export/zip/jobs/:id` | 200 nach Abbruch eines eigenen manuellen Jobs; verlangt dieselbe Administrator- und Backup-Berechtigung wie der Start. Ein bereits abgeschlossener oder unbekannter Auftrag wird gemäß Jobstatus abgewiesen. |
+| `DELETE /api/backups/jobs/:id` | Abbruch eines laufenden geplanten Backup-Jobs mit Administrator- und Backup-Berechtigung. |
+| `DELETE /api/insurance/export/:id` | Abbruch eines vorbereiteten Versicherungsexports mit derselben allgemeinen API-Anmeldung wie beim Start (bei Loginpflicht gültige Sitzung, ohne zusätzliche Admin-/Backup-Berechtigung). Der Export ist serverweit einmalig; jeder entsprechend angemeldete Benutzer mit der Export-ID kann ihn abbrechen. |
 | `POST /api/export/zip/jobs/:id/ticket` | 200 mit `{ticket, name}` für ein Archiv im Zustand `ready`; ersetzt ein früher ausgestelltes Ticket. |
 | `GET /api/export/zip/jobs/:id/download` | 200 (bzw. 206 bei gültigem Range-Header); direkter autorisierter Download. Nach vollständigem Transfer wird das Archiv entfernt. |
 | `GET /api/export/zip/jobs/:id/download/:ticket` | 200 bzw. 206; verwendet das Ticket statt des Backup-Administrator-Schlüssels. |
@@ -388,13 +391,74 @@ Optionale Wiederholungsidentität: `POST /api/bottlings`, `POST /api/bottles`, `
 
 `volumeType` gehört zu `POST /api/bottles`, `PATCH /api/bottles/:id` und der `firstBottle`-Eigenschaft beim Erstellen einer Abfüllung. Erlaubt sind `standard` und `sample`. `volumeMl` beschreibt bei einer physischen Flasche ihre tatsächliche Größe in ml; unabhängig davon kann die Abfüllung eine Hersteller-Nennfüllmenge (`bottlings[].volumeMl`) speichern. `PATCH /api/bottlings/:id` akzeptiert keinen `volumeType` mehr.
 
+## Fassverwaltung
+
+Die eigenständige Ressource `GET /api/cask-participations` enthält `contracts` mit
+Positionen, Lieferhistorie, Dokumentmetadaten und getrennten `editRevision`-/`deleteRevision`-Validatoren (auch je Position) sowie
+die Katalogoptionen `distilleries` und `bottlings`. Die normale Sammlungsprojektion
+enthält keine Fassbeteiligungen. Erst die Übernahme tatsächlich erhaltener Flaschen
+legt physische Inventareinträge an. Die Lieferung benötigt ein vom Benutzer
+gewähltes `date` im Format `YYYY-MM-DD`; der Übernahmedialog belegt es
+mit dem lokalen heutigen Datum vor. Das Datum wird als Kalenderdatum geprüft.
+Ältere API-Clients dürfen `date` weiterhin weglassen; dann verwendet der
+Server wie bisher das aktuelle UTC-Kalenderdatum.
+
+
+| Methode | Pfad (unter `/api/cask-participations`) | Funktion |
+| --- | --- | --- |
+| POST | `/` | Beteiligung anlegen |
+| PATCH / DELETE | `/{id}` | Stammdaten bearbeiten / Beteiligung löschen |
+| POST | `/{id}/positions` | Fass hinzufügen |
+| PATCH / DELETE | `/{id}/positions/{position}` | Fass bearbeiten / löschen |
+| POST | `/{id}/positions/{position}/deliveries` | Flaschen übernehmen |
+| POST | `/{id}/files` | Dokument anhängen |
+| GET / DELETE | `/{id}/files/{file}` | Dokument herunterladen / löschen |
+| PATCH | `/{id}/files/{file}` | Bilddokument als Beteiligungsbild markieren oder Markierung entfernen (`role: "primaryImage"` bzw. `null`) |
+| GET | `/{id}/files/{file}/image` | Markiertes Bild geschützt und inline anzeigen |
+
+Änderungen an bestehenden Beteiligungen akzeptieren den optionalen Header `If-Match`
+mit dem in GET gelieferten `editRevision`-Wert (auch als kommaseparierte
+ETag-Liste). Metadaten einer Beteiligung, Metadaten jeder Fassposition,
+Lieferungen und Dokumente sind unabhängig versioniert; andere Positionen
+oder Uploads invalidieren keine Metadatenrevision. DELETE akzeptiert
+`deleteRevision` der betroffenen Beteiligung bzw. Position; bei Dokumenten
+wird wie bei Flaschen der `deleteRevision`-Wert der übergeordneten
+Beteiligung geprüft.
+Das Löschen einer Fassposition mit Lieferbelegen und das Löschen ihrer
+übergeordneten Beteiligung sind zum Schutz der unveränderlichen Belege
+nicht zulässig (HTTP 409, `api.errors.caskHasDeliveries`). Fehlende Header
+bleiben für ältere API-Clients zulässig; ein tatsächlich abweichender Header
+liefert 412. Genau ein Bilddokument einer Beteiligung kann optional als Beteiligungsbild markiert sein. JPG, PNG, WebP und GIF sind zulässig; PDF bleibt ein normaler Dateianhang. Die Auswahl wird ausschließlich als `role` am bestehenden Dokument gespeichert und erscheint auch in der Beteiligungsübersicht. Wird das Bild gelöscht, entfällt die Darstellung.
+Neue Fassdokumente liegen in einem typisierten Unterordner
+(`documents/cask-<id>/`); bestehende ältere Dokumentpfade bleiben lesbar.
+Die UUID-Namensräume von Abfüllungen, Flaschen, Beteiligungen und Positionen
+sind unabhängig. Neuanlagen und Lieferungen
+unterstützen eine vom Client erzeugte UUID v4 als `creationId` für sichere
+Wiederholungen. Stammdaten enthalten Name, Anbieter, Referenz, Erwerbsdatum,
+Preis, Währung und Notizen. Positionen verwenden `kind: bottles | fraction | full`,
+`percent`, `expected` (bei unbekannter Ausbeute null), `phase` und optionale
+Fassdaten. Lieferungen akzeptieren `count` (1–1000), eine bestehende `bottlingId`
+oder den Namen `name` einer neuen Abfüllung sowie optional `volumeMl` und
+`price` je Flasche. Inventarnummern werden serverseitig zugewiesen. Bereits
+übernommene Flaschen bleiben bei Löschung der Beteiligung erhalten. Bei der
+Übernahme einer monatsgenauen Destillation (`YYYY-MM`) kann das aktuelle
+Abfüllungsmodell nur das Destillationsjahr speichern; der Monat wird nicht in
+`distillationDate` übertragen. Das Ursprungsdatum bleibt in der Fassposition
+unverändert erhalten.
+
 ## Kompatibilität
 
-Inventarnummern sind Strings, nicht Zahlen. Veraltetes `labelCode` wird bei neuen API-Anfragen abgewiesen. `labelType` gehört nicht zu den beschreibbaren Feldern. Alte Sammlungen werden beim Import/Start einschließlich Schema 3 durch den Migrationspfad auf Schema 12 angehoben; neue Daten verwenden ausschließlich `inventoryNumber`.
+Inventarnummern sind Strings, nicht Zahlen. Veraltetes `labelCode` wird bei neuen API-Anfragen abgewiesen. `labelType` gehört nicht zu den beschreibbaren Feldern. Alte Sammlungen werden beim Import/Start einschließlich Schema 3 durch den Migrationspfad auf Schema 13 angehoben; neue Daten verwenden ausschließlich `inventoryNumber`.
 
 ## Kartenseite und Destilleriestandorte
 
 Die vorhandenen Endpunkte `GET /api/collection`, `POST /api/distilleries` und `PATCH /api/distilleries/:id` unterstützen bei Destillerien **optionale numerische Felder** `latitude` (-90 bis 90) und `longitude` (-180 bis 180). Beide müssen zusammen gesetzt oder mit `null` gelöscht werden. Namen und IDs bleiben unverändert; ältere Sammlungen und ZIP-Backups ohne Koordinaten bleiben kompatibel.
+
+Die Kartenprojektion `GET /api/collection/map` enthält außerdem kompakte
+Fasspositionen mit Destillenzuordnung und offener Anspruchsmenge. Marker zählen
+physische Flaschen plus noch offene Ansprüche (bei unbekannter Menge 1,
+bei abgeschlossenen/stornierten Positionen 0); bereits übernommene Flaschen
+werden nicht erneut als offene Ansprüche gezählt.
 
 `POST /api/map/find-distillery` mit `{ "name": "Kilchoman" }` startet **nur nach Benutzeraktion** eine externe OpenStreetMap-Nominatim-Suche und gibt bis zu fünf Kandidaten der Form `{ "name": "…", "latitude": 55.7869, "longitude": -6.4308 }` zurück. Dies verändert die Sammlung **nicht**: Erst nach Auswahl und separatem `PATCH /api/distilleries/:id` werden Koordinaten gespeichert. Die Suche ist auf eine Anfrage pro 1,2 Sekunden begrenzt, cached Ergebnisse 24 Stunden und kann bei Nichtverfügbarkeit `503`, bei zu rascher Folge `429` liefern. OSM-Nutzungsbedingungen: https://operations.osmfoundation.org/policies/nominatim/.
 
@@ -458,7 +522,7 @@ Alle drei Endpunkte sind normale schreibende JSON-/Origin-geschützte APIs. Die 
 Der historische Upgrade-Schritt von Schema 5 auf Schema 6 ergänzt das Feld `ratingComment`.
 Dabei bleiben alle Verkostungen, externen Verkostungen, Flights und bereits gespeicherten `ratingComment`-Felder erhalten.
 Das optionale Textfeld `ratingComment` darf bei eigenen und externen Verkostungen bis zu 10.000 Zeichen enthalten.
-Beim direkten Upgrade auf das aktuelle Schema 12 wird dieser Schritt verlustfrei mit den folgenden Upgrades kombiniert.
+Beim direkten Upgrade auf das aktuelle Schema 13 wird dieser Schritt verlustfrei mit den folgenden Upgrades kombiniert.
 
 ### Schema-Upgrade 6 → 7
 
@@ -476,7 +540,7 @@ Bei dateiübergreifenden Änderungen bestätigt ein erfolgreicher HTTP-Status de
 
 ### Schema-Upgrade 9 → 10
 
-Das optionale Feld `subtitle` (maximal 180 Zeichen) ergänzt Abfüllungen und `externalTastings[].bottling`. Die Felder `name` und `brand` bleiben unverändert. API-Antworten und State-Deltas liefern für eigene und externe Abfüllungen das schreibgeschützte Metadatum `fullName` (`name` mit optionaler Zusatzbezeichnung, getrennt durch ` · `). Die UI verwendet dieses Feld direkt; es wird nicht in JSON-Dateien oder Backups gespeichert. `POST` und `PATCH` akzeptieren die Zusatzbezeichnung als Text; ein leerer String löscht sie, bei Abfüllungen auch `null`. Nicht übermittelte Felder bleiben beim Bearbeiten erhalten. Dieser Schritt führte Collection-Schema 10 und `externalTastings.json` Schema 2 ein. Im aktuellen Collection-Schema 12 bleibt das Sidecar-Schema 2 erhalten. Alle anderen Teildateien behalten Schema 1. Ältere Datenstände und ZIP-Backups werden migriert; alte Journale werden im ursprünglichen Format wiederhergestellt, bevor das Upgrade beginnt. Beim Start wird der vollständige alte Bestand unter `backups/pre-schema12-…json` gesichert. Die Suche berücksichtigt die Zusatzbezeichnung, CSV exportiert sie separat, der Versicherungsreport enthält sie im Flaschennamen.
+Das optionale Feld `subtitle` (maximal 180 Zeichen) ergänzt Abfüllungen und `externalTastings[].bottling`. Die Felder `name` und `brand` bleiben unverändert. API-Antworten und State-Deltas liefern für eigene und externe Abfüllungen das schreibgeschützte Metadatum `fullName` (`name` mit optionaler Zusatzbezeichnung, getrennt durch ` · `). Die UI verwendet dieses Feld direkt; es wird nicht in JSON-Dateien oder Backups gespeichert. `POST` und `PATCH` akzeptieren die Zusatzbezeichnung als Text; ein leerer String löscht sie, bei Abfüllungen auch `null`. Nicht übermittelte Felder bleiben beim Bearbeiten erhalten. Dieser Schritt führte Collection-Schema 10 und `externalTastings.json` Schema 2 ein. Im aktuellen Collection-Schema 13 bleibt das Sidecar-Schema 2 erhalten. Alle anderen Teildateien behalten Schema 1. Ältere Datenstände und ZIP-Backups werden migriert; alte Journale werden im ursprünglichen Format wiederhergestellt, bevor das Upgrade beginnt. Beim Start wird der vollständige alte Bestand unter `backups/pre-schema12-…json` gesichert. Die Suche berücksichtigt die Zusatzbezeichnung, CSV exportiert sie separat, der Versicherungsreport enthält sie im Flaschennamen.
 
 ### Anbieterunabhängiger externer Import
 
@@ -484,7 +548,7 @@ Der URL-Fragment-Import `#wcm-import=` akzeptiert URL-kodiertes JSON mit `versio
 
 Über `/api/import-image/stage` übertragene Bilder werden erst nach ausdrücklicher Zuordnung gespeichert und als Referenzfoto gekennzeichnet. Die optionale Quellenangabe `source: "whiskybase"` beim Staging bleibt erhalten (WB-Kennzeichnung); fehlende oder andere Quellen werden als `source: "external"` gespeichert (REF-Kennzeichnung). Eine Whiskybase-URL an der Abfüllung allein belegt nicht die Herkunft des Bildes. Beide Quellen zählen nicht als eigenes Versicherungsfoto. Backups mit neuen externen Referenzbildern benötigen einen Stand, der diese Quellenkennzeichnung unterstützt.
 
-Abfüllungen unterstützen fünf unabhängige optionale Eigenschaften: Farbstoff, Kühlfiltrierung, Fassstärke, Einzelfassabfüllung und Standardsortiment. Die generische Importvorschau und die Sammlungsfilter unterstützen alle fünf. Im JSON-Schema 12 stehen `coloured`, `chillFiltered`, `caskStrength`, `singleCask` und `coreRange` jeweils für `true` (zutreffend), `false` (nicht zutreffend) oder `null` bzw. fehlend (unbekannt). Fehlende Importwerte überschreiben keine bekannten Angaben. CSV exportiert diese Eigenschaften als lokalisierte Ja-/Nein-Werte (`Ja`/`Nein` oder `Yes`/`No`) oder leere Zelle; XLSX verwendet boolesche Werte oder leere Zellen. Die interne JSON-Speicherung und ZIP-Sicherungen erhalten die Werte in Schema 12.
+Abfüllungen unterstützen fünf unabhängige optionale Eigenschaften: Farbstoff, Kühlfiltrierung, Fassstärke, Einzelfassabfüllung und Standardsortiment. Die generische Importvorschau und die Sammlungsfilter unterstützen alle fünf. Im JSON-Schema 13 stehen `coloured`, `chillFiltered`, `caskStrength`, `singleCask` und `coreRange` jeweils für `true` (zutreffend), `false` (nicht zutreffend) oder `null` bzw. fehlend (unbekannt). Fehlende Importwerte überschreiben keine bekannten Angaben. CSV exportiert diese Eigenschaften als lokalisierte Ja-/Nein-Werte (`Ja`/`Nein` oder `Yes`/`No`) oder leere Zelle; XLSX verwendet boolesche Werte oder leere Zellen. Die interne JSON-Speicherung und ZIP-Sicherungen erhalten die Werte in Schema 13.
 
 ### Schema-Upgrade 10 → 11: Ergänzende Abfüllungs- und Flaschenmetadaten
 
@@ -493,3 +557,21 @@ Collection-Schema 11 ergänzte die optionalen Abfüllungsfelder `label`, `bottle
 ### Collection-Schema 12: Mehrere Destillationsangaben
 
 `distillationYears: number[]` enthält alle bekannten Jahre (auch aus exakten Daten abgeleitete), `distillationDates: string[]` alle bekannten ISO-Kalenderdaten. Beide Listen sind optional, sortiert und dedupliziert (maximal 100 Einträge je Liste). Leere Listen löschen die jeweiligen Angaben; Jahre vorhandener exakter Daten werden erneut abgeleitet. Die bisherigen Einzelfelder bleiben als kompatible Einzelwertprojektion erhalten, bei mehreren Werten `null`. Ein skalarer Schreibzugriff darf eine bestehende Mehrfachliste nicht ersetzen. Migration von Schema 11 sichert den Altbestand unter `backups/pre-schema12-…json`. Der externe Importvertrag Version 2 akzeptiert beide optionalen Listen und ältere skalare Angaben. Fehlende Angaben überschreiben keine vorhandenen Werte. Abfülldatum und Abfülljahr bleiben unverändert. Jahresfilter treffen auf mindestens ein bekanntes Jahr zu; die Analyse zählt jede Kombination einmal.
+
+### Collection-Schema 13: Fassanteile
+
+`caskParticipations` ist eine optionale Liste im logischen Sammlungsformat. Jeder
+Eintrag enthält Stammdaten der Beteiligung, `positions[]` mit unabhängigen
+Flaschenansprüchen (`kind: "bottles"`), prozentualen Anteilen (`"fraction"`) oder
+ganzen Fässern (`"full"`), sowie `files[]` für Vertragsdokumente.
+`positions[].deliveries[]` referenziert tatsächlich übernommene Flaschen.
+Die Fassverwaltung bearbeitet diese Daten über `/api/cask-participations`; die
+physische Sammlung enthält erst nach einer Übernahme neue Flaschen.
+
+Bestehende Schema-12-Sammlungen und Backups werden beim Start bzw. Restore
+verlustfrei auf Schema 13 angehoben, **ohne vorhandene `caskParticipations` zu
+ersetzen oder eine bisher fehlende Liste anzulegen**. Auch offene Journale von
+Schema 12 werden zunächst im ursprünglichen Format wiederhergestellt. Vor
+der automatischen Migration wird ein vollständiger Bestand unter
+`backups/pre-schema13-…json` gesichert. `warehouse.json` und die vier
+Collection-Sidecars behalten ihre jeweiligen eigenen Schemaversionen.

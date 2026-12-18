@@ -58,7 +58,7 @@
   --ds-field-focus-offset: calc(-1 * var(--ds-field-focus-width));
   --ds-focus-choice-offset: 2px;
   --ds-color-header-action-border: #52677b;
-  --ds-color-header-action-text: #f2eadd;
+  --ds-color-header-action-text: var(--ds-color-header-text);
   --ds-color-header-action-hover: #254563;
   /* Semantic component colours. Neutral and gold text shades are adjusted
      for light-surface contrast. */
@@ -149,7 +149,7 @@
   --ds-color-text-intro: var(--ds-color-text-stat-label);
   --ds-color-text-stat-label: #60696d;
   --ds-color-table-heading-bg: #eeeae0;
-  --ds-color-table-heading-text: #6c6f6c;
+  --ds-color-table-heading-text: #626662;
   --ds-color-toast-box-shadow: #0004;
   --ds-color-toast-close-hover: rgb(255 255 255 / .18);
   --ds-color-toast-color: var(--ds-color-on-strong);

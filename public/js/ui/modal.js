@@ -367,7 +367,7 @@ export function createModal({state, onClose, mountContent = replaceContent, edit
     }, {passive: false});
     liveDialogs.get(state.modal)?.afterRender?.();
     focusFirst(host.querySelector('.dialog'));
-    const form = /** @type {HTMLFormElement|null} */ (overlay.querySelector('#bottling-form, #bottle-form, #distillery-form, #warehouse-form, #backup-profile-form'));
+    const form = /** @type {HTMLFormElement|null} */ (overlay.querySelector('#bottling-form, #bottle-form, #distillery-form, #warehouse-form, #backup-profile-form, #cask-form'));
     if (form) registerForm(form);
   }
 

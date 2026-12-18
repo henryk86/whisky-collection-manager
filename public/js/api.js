@@ -55,7 +55,7 @@ export async function request(url, options = {}) {
     const kinds = new Set(data.updates.map(update => update?.delta?.kind));
     if (!kinds.size || [...kinds].some(kind => kind !== 'collection' && kind !== 'warehouse')) {domainRevisions.clear(); domainBaseline = revision;}
     else {
-      if (kinds.has('collection')) for (const kind of ['collection', 'mapResource', 'settingsResource', 'detailResource', 'detailStorage', 'warehouse']) domainRevisions.set(kind, revision);
+      if (kinds.has('collection')) for (const kind of ['collection', 'mapResource', 'settingsResource', 'caskResource', 'detailResource', 'detailStorage', 'warehouse']) domainRevisions.set(kind, revision);
       if (kinds.has('warehouse')) for (const kind of ['warehouse', 'warehouseLayout', 'detailStorage']) domainRevisions.set(kind, revision);
     }
     for (const update of data.updates) {

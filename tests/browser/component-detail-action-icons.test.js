@@ -211,7 +211,7 @@ test(
     assert.ok((await domElements(card, '[class="bottle-entry-gallery"]')).length > 0);
     await assertDom(card, "h4", {"text": new RegExp("^Fotos \\(2\\)$")});
     assert.ok((await domElements(card, '[class="bottle-photo-add-actions"]')).length > 0);
-    assert.ok((await domElements(card, '[class="bottle-documents"]')).length > 0);
+    assert.ok((await domElements(card, '.bottle-documents.ds-document-section')).length > 0);
     assert.ok(await domIndex(card, '.bottle-entry-visual') < await domIndex(card, '.bottle-entry-content'));
     assert.ok(await domIndex(card, '.bottle-entry-content') < await domIndex(card, '.bottle-entry-gallery'));
     assert.ok(await domIndex(card, '.bottle-entry-gallery') < await domIndex(card, '.bottle-documents'));

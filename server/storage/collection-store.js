@@ -18,13 +18,13 @@ import {COLLECTION_FILES, loadCollectionFiles, recoverCollectionTransaction, wri
 const seedFile = new URL('../../seed/distillery.json', import.meta.url);
 
 /**
- * Creates the initial schema-9 collection with curated distilleries.
+ * Creates the initial schema-13 collection with curated distilleries.
  *
  * @return {import('../../shared/types.js').Collection} New collection state;
  * the seed catalog is loaded from disk.
  */
 export const empty = () => ({
-  schemaVersion: 12,
+  schemaVersion: 13,
   nextInventoryNumber: 1,
   reservedInventoryNumbers: [],
   settings: {establishedYear: null, },
@@ -120,7 +120,7 @@ export function initialize() {
   const migration = loadCollectionFiles(DATA_DIR);
   if (migration.changed) {
     // No modifications until the migration is valid and a complete original snapshot is safe.
-    const backup = path.join(BACKUP_DIR, `pre-schema12-${Date.now()}-${crypto.randomUUID()}.json`);
+    const backup = path.join(BACKUP_DIR, `pre-schema13-${Date.now()}-${crypto.randomUUID()}.json`);
     if (migration.legacySnapshot !== undefined) {
       writeDurableFile(backup, migration.legacySnapshot, {exclusive: true});
     } else {
@@ -282,7 +282,11 @@ export function readDistilleryRecord(id) {
  */
 export function readMapProjection() {
   loadCurrent();
-  return structuredClone({distilleries: cached.distilleries, bottlings: cached.bottlings.map(b => ({
+  return structuredClone({distilleries: cached.distilleries, caskParticipations: (cached.caskParticipations || []).map(contract => ({
+    id: contract.id, name: contract.name, provider: contract.provider,
+    positions: contract.positions.map(position => ({id: position.id, name: position.name, distilleryId: position.distilleryId,
+      expected: position.expected, phase: position.phase, received: position.deliveries.reduce((sum, delivery) => sum + delivery.bottleIds.length, 0)})),
+  })), bottlings: cached.bottlings.map(b => ({
     id: b.id, name: b.name, subtitle: b.subtitle, distilleryIds: b.distilleryIds,
     ageYears: b.ageYears, abv: b.abv, distillationYear: b.distillationYear, distillationYears: b.distillationYears, distillationDates: b.distillationDates,
     bottlingYear: b.bottlingYear, releaseYear: b.releaseYear, bottleCount: b.bottles.length,

@@ -17,7 +17,7 @@
 
 ![Whisky Collection Manager: Sammlung am Laptop, Verkostung am Smartphone und 3D-Raumansicht am Tablet](docs/images/readme-hero.png)
 
-Whisky Collection Manager (WCM) ist eine selbst gehostete Webanwendung zur lokalen Verwaltung einer Whisky-Sammlung. Sie verbindet **Bestandsverwaltung, geräteübergreifende Schnellerfassung, Verkostungsnotizen, Tasting-Flights, Lagerplanung, Versicherungsdokumentation und verschlüsselte Backups** in einer Anwendung.
+Whisky Collection Manager (WCM) ist eine selbst gehostete Webanwendung zur lokalen Verwaltung einer Whisky-Sammlung. Sie verbindet **Bestandsverwaltung, Fassanteile, geräteübergreifende Schnellerfassung, Verkostungsnotizen, Tasting-Flights, Lagerplanung, Versicherungsdokumentation und verschlüsselte Backups** in einer Anwendung.
 
 Alle Daten werden lokal in versionierten JSON-Dateien gespeichert. WCM eignet sich besonders für Sammler, die ihren Bestand **übersichtlich verwalten und nachvollziehbar dokumentieren**, Verkostungsnotizen festhalten, Tasting-Flights planen und ihre Lagerorte organisieren möchten. Bei Bedarf lässt sich der Bestand durch Fotos, Rechnungen und Bestandsberichte gegenüber der eigenen Versicherung belegen. Verschlüsselte Backups schützen die Sammlungsdaten.
 
@@ -41,6 +41,7 @@ Alle Daten werden lokal in versionierten JSON-Dateien gespeichert. WCM eignet si
 | Abfüllungseigenschaften | Farbstoff, Kühlfiltrierung, Fassstärke, Einzelfassabfüllung und Standardsortiment erfassen und filtern, auch mit unbekanntem Zustand; bestätigte Merkmale in Sammlungs- und Detailansichten | Mehrere Destillationsjahre und exakte Destillationsdaten werden strukturiert erfasst; unbekannte Tage bleiben unbekannt.
 | Verkostungen | Unabhängig oder einer Abfüllung zugeordnet; Bewertungen mit Kommentar, Geschmacksprofil sowie Notizen zu Nase, Geschmack und Abgang |
 | Tasting-Flights | Mehrere Planungsstrategien, gemeinsame Flight-Notiz, Verfügbarkeitsfilter und optimierte Verkostungsreihenfolge, druckbare Tasting-Unterlagen als PDF (3–6 Proben) mit optionalen Verkostungsnotizseiten und QR-Links zum Flight bzw. zu vorhandenen Einzelverkostungen |
+| Fassanteile | Beteiligungen mit mehreren Fasspositionen, Flaschenansprüche oder ganze Fässer, Anbieter- und Kaufdaten, erwartete Abfülltermine und Dokumente; Teillieferungen als physische Flaschen übernehmen |
 | Lager | Räume, Möbel und Fächer, Umlagerungen, Flaschensuche und Raumpläne in 2D und 3D |
 | Fotos und Nachweise | Flaschenfotos bearbeiten und sortieren, optionale lokale KI-Freistellung; Dokumente je physischer Flasche mit Vorschau und Download |
 | Versicherungsdokumentation | Nachweisvollständigkeit pro physischer Flasche, Kaufnachweis-Markierungen, PDF-Berichte und ZIP-Paket mit Originalen |

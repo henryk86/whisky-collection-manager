@@ -130,6 +130,22 @@ export function pageHeader({
 }
 
 /**
+ * Renders the shared detail title metadata used above bottling and participation names.
+ * Only supplied information is shown; the separator appears between two values.
+ *
+ * @param {{kicker?: string, status?: string}=} options Known origin names and optional status.
+ * @return {import('./render-plan.js').RenderPlan|string} Title metadata or empty content.
+ */
+export function headingMeta({kicker = '', status = ''} = {}) {
+  if (!kicker && !status) return '';
+  return renderTemplate('detailHeadingMeta', {
+    cardKicker: kicker ? renderTemplate('cardKicker', {originLabel: kicker}) : '',
+    separator: kicker && status ? renderTemplate('detailHeadingSeparator') : '',
+    status: status ? renderTemplate('detailHeadingStatus', {statusText: status}) : '',
+  });
+}
+
+/**
  * Renders the shared back button with a single accessible arrow.
  *
  * @param {string} action Delegated data-act identifier.

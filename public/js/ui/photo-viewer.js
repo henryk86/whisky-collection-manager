@@ -70,7 +70,7 @@ export function createPhotoViewer({state, showModal, registerCleanup}) {
     const photo = photos[active];
     const multiple = photos.length > 1;
 
-    showModal(t("ui.photos.bottlePhoto"), renderTemplate('photoLightbox', {
+    showModal(button.matches('[data-cask-cover]') ? button.dataset.caskTitle || t('cask.openPrimaryImage') : t('ui.photos.bottlePhoto'), renderTemplate('photoLightbox', {
       src: photo.src,
       alt: photo.alt,
       caption: photo.alt,

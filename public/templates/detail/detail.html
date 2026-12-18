@@ -92,6 +92,10 @@
   data-bottle-id="{{text:id}}">{{text:storageName}}</button>
 <!-- /wcm-template -->
 
+<!-- wcm-template:draftDocumentSaved -->
+<span class="muted cask-draft-saved">{{text:text}}</span>
+<!-- /wcm-template -->
+
 <!-- wcm-template:previewFile -->
 <td class="document-name-cell"><button
     type="button"
@@ -99,18 +103,22 @@
     data-act="preview-file"
     data-id="{{text:id}}"
     data-file-id="{{text:fileId}}"
-    data-file-name="{{text:name}}"
-    title="{{text:openPreview}}">{{text:fileLabel}}</button><span class="muted document-size document-size-mobile">{{content:formatFileSize}}</span>
+    data-file-name="{{text:name}}"{{attrs:ownerAttributes}}
+    title="{{text:openPreview}}">{{text:fileLabel}}</button><span class="muted document-size document-size-mobile">{{content:formatFileSize}}</span>{{content:status}}
 </td>
 <td class="document-size-cell">{{content:formatFileSize}}</td>
+{{content:evidence}}
+<td class="document-actions-cell">
+  <div class="document-actions">{{content:primaryImageAction}}{{content:linkButton}}{{content:deleteFileButton}}</div>
+</td>
+<!-- /wcm-template -->
+
+<!-- wcm-template:documentEvidence -->
 <td class="document-evidence-cell"><label class="document-evidence-control"><input
       type="checkbox"
       data-act="mark-purchase-evidence"
       data-id="{{text:id}}"
       data-file-id="{{text:fileId}}"{{attrs:evidenceAttributes}}></label>
-</td>
-<td class="document-actions-cell">
-  <div class="document-actions">{{content:linkButton}}{{content:deleteFileButton}}</div>
 </td>
 <!-- /wcm-template -->
 
@@ -135,28 +143,12 @@
     <h4>{{content:galleryHeading}}</h4>
     {{content:photoGallery}}
   </section>
-  <section class="bottle-documents" aria-label="{{t:detail.sections.attachments}}">
+  <section class="bottle-documents ds-document-section" aria-label="{{t:detail.sections.attachments}}">
     <h4>{{content:replace}}</h4>
     {{content:length}}
     {{content:uploadDocument}}
   </section>
 </div>
-<!-- /wcm-template -->
-
-<!-- wcm-template:cardKicker -->
-<span class="card-kicker">{{text:originLabel}}</span>
-<!-- /wcm-template -->
-
-<!-- wcm-template:detailHeadingSeparator -->
-<span class="detail-heading-separator" aria-hidden="true">·</span>
-<!-- /wcm-template -->
-
-<!-- wcm-template:detailHeadingStatus -->
-<span class="muted">{{text:statusText}}</span>
-<!-- /wcm-template -->
-
-<!-- wcm-template:detailHeadingMeta -->
-<div class="detail-heading-meta">{{content:cardKicker}}{{content:separator}}{{content:status}}</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:openPhoto2 -->

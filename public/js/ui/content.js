@@ -193,8 +193,9 @@ export function documentItem(content) {
  * Groups prepared document rows in a shared table.
  *
  * @param {import('./render-plan.js').PlanPart[]} items Prepared table-row plans.
+ * @param {{evidence?: boolean}=} options Whether to show purchase evidence.
  * @return {!import('./render-plan.js').RenderPlan} Document table containing the supplied rows.
  */
-export function documentList(items) {
-  return renderTemplate('documentList', {items: composeMarkup(items), });
+export function documentList(items, {evidence = true} = {}) {
+  return renderTemplate('documentList', {items: composeMarkup(items), evidenceHeader: evidence ? renderTemplate('documentEvidenceHeader', {}) : '', });
 }

@@ -1,4 +1,4 @@
-import {localizedDate, localizedDateTime, localizedMoney} from '../../../shared/display-format.js';
+import {localizedDate, localizedDateTime, localizedMoney, localizedPartialDate} from '../../../shared/display-format.js';
 import {currentLanguage, formatNumber} from '../i18n/index.js';
 /**
  * Encodes an application-relative stored image path for display.
@@ -30,6 +30,13 @@ export const formatValue = n => n == null || n === '' ? '–' : String(n ?? '');
  * @return {string} Localized date or dash.
  */
 export const formatDate = val => localizedDate(val, currentLanguage());
+
+/**
+ * Displays a calendar value without inventing a day for partial dates.
+ * @param {string|null|undefined} value ISO year, month, or date.
+ * @return {string} Localized calendar text with the original precision.
+ */
+export const formatPartialDate = value => localizedPartialDate(value, currentLanguage());
 
 /**
  * Displays a timestamp using the active locale.

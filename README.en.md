@@ -17,7 +17,7 @@
 
 ![Whisky Collection Manager: collection on a laptop, tasting on a smartphone and 3D room view on a tablet](docs/images/readme-hero-en.png)
 
-Whisky Collection Manager (WCM) is a self-hosted web application for managing a whisky collection locally. It combines **inventory management, cross-device quick capture, tasting notes, tasting flights, storage planning, insurance documentation and encrypted backups** in a single application.
+Whisky Collection Manager (WCM) is a self-hosted web application for managing a whisky collection locally. It combines **inventory management, cask shares, cross-device quick capture, tasting notes, tasting flights, storage planning, insurance documentation and encrypted backups** in a single application.
 
 All data is stored locally in versioned JSON files. WCM is especially useful for collectors who want to **organise and document their collection in a traceable way**, record tasting notes, plan tasting flights and manage storage locations. Photos, purchase records and inventory reports are available for their own insurance documentation when needed. Encrypted backups protect collection data.
 
@@ -41,6 +41,7 @@ All data is stored locally in versioned JSON files. WCM is especially useful for
 | Bottling characteristics | Edit and filter colouring, chill filtration, cask strength, single cask and core range status, including unknown values; confirmed characteristics shown in collection and detail views | Multiple distillation years and exact distillation dates are stored as structured metadata; unknown days remain unknown.
 | Tastings | Independent or bottling-linked; ratings with comments, flavour profile plus nose/palate/finish notes |
 | Tasting flights | Multiple planning strategies, shared flight notes, availability filters and optimised tasting order, printable PDF tasting sheets (3–6 samples) with optional tasting note pages and QR links to the flight or existing individual tastings |
+| Cask shares | Participations with multiple cask positions, bottle entitlements or whole casks, provider and purchase details, expected bottling dates and documents; record partial deliveries as physical bottles |
 | Storage | Rooms, furniture and shelves, bottle moves, bottle finder and 2D/3D room plans |
 | Photos and evidence | Bottle photo editing and ordering, optional local AI cutouts; documents per physical bottle with preview and download |
 | Insurance documentation | Evidence completeness per physical bottle, purchase evidence markers, PDF reports and ZIP package with originals |

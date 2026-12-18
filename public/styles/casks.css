@@ -1,0 +1,122 @@
+/* The long overview introduction can use the full page width rather than
+   the shared 72-character measure. Narrow viewports still wrap naturally. */
+.cask-page > .ds-page-header .page-heading-copy > .intro {
+  max-width: none;
+}
+
+/* The shared homepage statistics are shown as two equal participation KPIs. */
+.cask-page > .stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cask-detail-sections > section {
+  min-width: 0;
+}
+
+.cask-sub {
+  display: block;
+  font-size: var(--ds-type-ui-sm);
+}
+
+/* Keep long cask names readable: the existing table-wrap handles narrow
+   screens. */
+.cask-table table {
+  min-width: 640px;
+}
+
+.cask-table td {
+  overflow-wrap: anywhere;
+}
+
+.cask-table td:first-child {
+  min-width: 260px;
+}
+
+[data-cask-selected-files] {
+  width: 100%;
+  min-width: 0;
+}
+
+[data-cask-selected-files]:empty {
+  display: none;
+}
+
+[data-cask-condition][hidden] {
+  display: none;
+}
+
+.cask-statusline,
+.cask-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ds-space-3);
+  min-width: 0;
+}
+
+.cask-meta {
+  margin-bottom: var(--ds-space-6);
+  color: var(--ds-color-text-subtle);
+  font-size: var(--ds-type-ui-md);
+}
+
+.cask-meta strong {
+  color: var(--ds-color-text);
+}
+
+/* Use the bottling detail photo surface for the selected participation
+   image. */
+.cask-detail-sections .detail-summary-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.cask-cover {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  align-items: center;
+  justify-content: center;
+  background: var(--ds-color-surface);
+  border: 0;
+  cursor: zoom-in;
+}
+
+.cask-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 460px;
+  object-fit: contain;
+}
+
+.cask-card-layout {
+  display: flex;
+  gap: var(--ds-space-6);
+  min-width: 0;
+}
+
+.cask-card-layout > .cask-cover {
+  flex: 0 0 min(28%, 220px);
+  max-height: 240px;
+}
+
+.cask-card-body {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 740px) {
+  .cask-detail-sections .detail-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cask-card-layout {
+    flex-direction: column;
+  }
+
+  .cask-card-layout > .cask-cover {
+    width: 100%;
+    max-height: 260px;
+  }
+}

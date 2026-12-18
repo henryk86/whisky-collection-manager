@@ -36,8 +36,9 @@ export function externalTastingMetadata(record) {
  * @return {import('../../shared/types.js').Collection} Response snapshot with derived release labels.
  */
 export function collectionMetadata(collection) {
+  const {caskParticipations, ...inventory} = collection;
   return {
-    ...collection,
+    ...inventory,
     bottlings: collection.bottlings.map(editableBottlingMetadata),
     externalTastings: collection.externalTastings.map(externalTastingMetadata),
     tastingFlights: collection.tastingFlights.map(editableRecord),

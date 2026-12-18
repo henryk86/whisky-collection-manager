@@ -44,3 +44,14 @@ test('display formatters agree on dates, timestamps, fractional quantities and m
   assert.equal(localizedMoney(1234.5, 'en', 'GBP'), '1,234.50 GBP');
   assert.equal(localizedMoney(0, 'en', 'EUR'), '0.00 EUR');
 });
+
+
+test('partial dates retain stored precision in both supported languages', async () => {
+  const {localizedPartialDate} = await import('../../shared/display-format.js');
+  for (const language of ['de', 'en']) {
+    assert.equal(localizedPartialDate('2020', language), '2020');
+    assert.equal(localizedPartialDate('2020-12-18', language), language === 'de' ? '18.12.2020' : '18 DEC 2020');
+  }
+  assert.equal(localizedPartialDate('2020-12', 'de'), 'Dezember 2020');
+  assert.equal(localizedPartialDate('2020-12', 'en'), 'December 2020');
+});
