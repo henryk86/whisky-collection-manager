@@ -16,6 +16,24 @@ export function createNavigation({state, render, closeModal,
   let traversal = null;
 
   /**
+   * Places the shared collection/cask selector at one viewport height without
+   * animating the scroll. Other destinations continue to start at page top.
+   *
+   * @param {boolean} alignSelector Whether this transition switches between the overviews.
+   * @return {void} Updates the viewport immediately after rendering.
+   */
+  function positionAfterNavigation(alignSelector) {
+    const selector = alignSelector ? browser.document?.querySelector('.collection-mode-toggle') : null;
+    if (!selector) {
+      browser.scrollTo({top: 0, left: 0, behavior: 'instant'});
+      return;
+    }
+    const targetViewportY = 200;
+    const top = Math.max(0, (browser.scrollY || 0) + selector.getBoundingClientRect().top - targetViewportY);
+    browser.scrollTo({top, left: 0, behavior: 'instant'});
+  }
+
+  /**
    * Continues a route transition only when the current editor authorized it.
    * @param {() => void|Promise<void>} next Deferred navigation.
    * @return {void|Promise<void>} Completion of authorized navigation.
@@ -74,6 +92,8 @@ export function createNavigation({state, render, closeModal,
     if (state.modal) {
       closeModal(true);
     }
+    const alignSelector = (state.page === 'home' && page === 'casks' && !selected) ||
+      (state.page === 'casks' && !state.selected && page === 'home');
     state.page = page;
     state.selected = selected;
     state.mapFocusType = page === 'map' ? mapFocusType : 'bottling';
@@ -83,9 +103,9 @@ export function createNavigation({state, render, closeModal,
     const sequence = ++navigationSequence;
     const rendered = render();
     if (rendered && typeof rendered.then === 'function') return rendered.then(() => {
-      if (navigationSequence === sequence) browser.scrollTo({top: 0, left: 0, behavior: 'instant'});
+      if (navigationSequence === sequence) positionAfterNavigation(alignSelector);
     });
-    browser.scrollTo({top: 0, left: 0, behavior: 'instant'});
+    positionAfterNavigation(alignSelector);
   }
 
   /**

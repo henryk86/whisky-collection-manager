@@ -214,3 +214,40 @@ test('guarded history restores and replays traversal without pushing synthetic e
   assert.equal(state.page, 'settings');
   assert.equal(pushes, 1);
 });
+
+test('collection and cask overview navigation aligns their selector instantly', () => {
+  const context = setup();
+  const selectorPositions = {home: 520, casks: 290};
+  context.browser.scrollY = 0;
+  context.browser.document = {
+    querySelector(selector) {
+      assert.equal(selector, '.collection-mode-toggle');
+      return {getBoundingClientRect: () => ({top: selectorPositions[context.state.page] - context.browser.scrollY})};
+    },
+  };
+  const originalScroll = context.browser.scrollTo;
+  context.browser.scrollTo = options => {
+    originalScroll(options);
+    context.browser.scrollY = options.top;
+  };
+
+  context.navigate('casks');
+  assert.deepEqual(context.calls.at(-1), ['scroll', {top: 90, left: 0, behavior: 'instant'}]);
+  context.navigate('home');
+  assert.deepEqual(context.calls.at(-1), ['scroll', {top: 320, left: 0, behavior: 'instant'}]);
+  context.navigate('settings');
+  assert.deepEqual(context.calls.at(-1), ['scroll', {top: 0, left: 0, behavior: 'instant'}]);
+});
+
+test('selector alignment happens only after an asynchronous overview finishes rendering', async () => {
+  let finish;
+  const context = setup(() => new Promise(resolve => {finish = resolve;}));
+  context.browser.document = {
+    querySelector: () => ({getBoundingClientRect: () => ({top: 460})}),
+  };
+  const navigation = context.navigate('casks');
+  assert.equal(context.calls.filter(call => call[0] === 'scroll').length, 0);
+  finish();
+  await navigation;
+  assert.deepEqual(context.calls.at(-1), ['scroll', {top: 260, left: 0, behavior: 'instant'}]);
+});
