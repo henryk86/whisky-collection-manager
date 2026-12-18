@@ -650,11 +650,6 @@ tr.clickable:focus-visible {
   display: grid;
 }
 
-.collection-cask-hint {
-  margin: 0;
-  font-size: 12px;
-}
-
 .collection-overview-field {
   min-width: 0;
   display: grid;
@@ -760,4 +755,17 @@ tr.clickable:focus-visible {
   max-width: 300px;
   overflow-wrap: anywhere;
   white-space: normal;
+}
+
+/* Keep the shared three-way navigation within narrow collection headers. */
+@media (max-width: 480px) {
+  .collection-mode-toggle > button {
+    gap: 3px;
+    padding-inline: 5px;
+    font-size: 11px;
+  }
+
+  .collection-mode-toggle > button > svg {
+    display: none;
+  }
 }

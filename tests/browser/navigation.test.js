@@ -80,3 +80,24 @@ test('browser: secondary pages use global navigation and bottling tasting list r
     }
   });
 });
+
+test('browser: collection and cask overview share a three-section navigation', async () => {
+  await session(async ({page, base, open}) => {
+    await seed(base);
+    await open();
+    const selector = '.collection-mode-toggle';
+    assert.deepEqual(await page.locator(`${selector} [data-collection-mode]`).evaluateAll(
+      buttons => buttons.map(button => button.dataset.collectionMode)), ['bottlings', 'bottles', 'casks']);
+    await page.locator('[data-collection-mode="casks"]').click();
+    await page.locator('.cask-page [data-collection-mode="casks"][aria-pressed="true"]').waitFor();
+    assert.equal(await page.locator('.collection-cask-hint').count(), 0);
+    await page.locator('.cask-page [data-collection-mode="bottles"]').click();
+    await page.locator('[data-collection-mode="bottles"][aria-pressed="true"]').waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('mode'), 'bottles');
+    await page.locator('[data-collection-mode="casks"]').click();
+    await page.locator('.cask-page [data-collection-mode="casks"][aria-pressed="true"]').waitFor();
+    await page.locator('.cask-page [data-collection-mode="bottlings"]').click();
+    await page.locator('[data-collection-mode="bottlings"][aria-pressed="true"]').waitFor();
+    assert.notEqual(new URL(page.url()).searchParams.get('mode'), 'bottles');
+  });
+});

@@ -39,6 +39,7 @@ export function collectionMetadata(collection) {
   const {caskParticipations, ...inventory} = collection;
   return {
     ...inventory,
+    caskParticipationCount: caskParticipations?.length || 0,
     bottlings: collection.bottlings.map(editableBottlingMetadata),
     externalTastings: collection.externalTastings.map(externalTastingMetadata),
     tastingFlights: collection.tastingFlights.map(editableRecord),

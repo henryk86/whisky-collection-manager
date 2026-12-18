@@ -10,7 +10,8 @@ import {statusText, inventoryBadges, collectionPhoto, collectionTableCell, colle
 import {createCollectionViewModel, createCollectionEntryModels, createActiveCollectionFilters} from './models/home.js';
 import {composeMarkup} from '../ui/render-plan.js';
 
-import {actionButton, actionLink} from '../ui/buttons.js';
+import {actionButton} from '../ui/buttons.js';
+import {collectionModeToggle} from '../ui/collection-mode-toggle.js';
 import {positionCollectionPickers} from '../ui/collection-picker.js';
 import {pageHeader, headingTitle} from '../ui/headers.js';
 
@@ -18,7 +19,7 @@ import {t, formatNumber} from '../i18n/index.js';
 import {loadTemplates} from '../ui/templates.js';
 
 const renderTemplate = await loadTemplates('collection/home.html');
-import {newBottlingIcon, inventoryScanIcon, chevronLeftIcon, chevronRightIcon, arrowUpIcon, arrowDownIcon, arrowsUpDownIcon, closeIcon, collectionTableIcon, collectionCardsIcon, flightPlanIcon, tagIcon, bottlingTagIcon, bottleTagIcon, bottlingCharacteristicIcons} from '../ui/action-icons.js';
+import {newBottlingIcon, inventoryScanIcon, chevronLeftIcon, chevronRightIcon, arrowUpIcon, arrowDownIcon, arrowsUpDownIcon, closeIcon, collectionTableIcon, collectionCardsIcon, flightPlanIcon, tagIcon, bottlingCharacteristicIcons} from '../ui/action-icons.js';
 import {emptyState, panel as contentPanel} from '../ui/content.js';
 import {bottleStatusOptions} from '../domain/labels.js';
 
@@ -234,6 +235,10 @@ export function createHomeView({
       return;
     }
     if (button.dataset.collectionMode) {
+      if (button.dataset.collectionMode === 'casks') {
+        navigate('casks');
+        return;
+      }
       if (state.overviewMode === button.dataset.collectionMode) return;
       state.overviewMode = button.dataset.collectionMode;
       if (!state.activeSavedViewId) {
@@ -542,16 +547,9 @@ export function createHomeView({
         actions:
           renderTemplate('collectionHeadingActions', {
             savedViews: savedViewsMenuHtml(),
-            caskHint: t('cask.collectionHint'),
-            caskLink: actionLink({href: '/?view=casks', action: 'goto-casks', label: t('cask.title'),
-              variant: 'secondary', icon: chevronRightIcon}),
-            modeToggle: renderTemplate('collectionModeToggle', {
-              bottlingsIcon: bottlingTagIcon,
-              ariaPressed: mode === 'bottlings',
-              length: formatNumber(collection.bottlings.length),
-              bottlesIcon: bottleTagIcon,
-              bottlesModePressed: mode === 'bottles',
-              total: formatNumber(total),
+            modeToggle: collectionModeToggle({
+              mode, bottlings: collection.bottlings.length, bottles: total,
+              casks: collection.caskParticipationCount || 0,
             }),
           }),
       }),

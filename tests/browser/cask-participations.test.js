@@ -53,9 +53,9 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     assert.equal(await page.locator('.cask-page > .ds-back-nav [data-act="goto-home"]').count(), 1);
     assert.equal(await page.locator('.cask-page [data-ds-empty-state="collection"]').count(), 1);
     const statistics = page.locator('.cask-page > .stats > .stat');
-    assert.equal(await statistics.count(), 2, 'participations and casks use the shared KPI panels');
-    assert.deepEqual(await statistics.locator('span').allTextContents(), ['Beteiligungen', 'Fässer']);
-    assert.deepEqual(await statistics.locator('strong').allTextContents(), ['0', '0']);
+    assert.equal(await statistics.count(), 4, 'participations, casks, bottles and transfers use the shared KPI panels');
+    assert.deepEqual(await statistics.locator('span').allTextContents(), ['Beteiligungen', 'Fässer', 'Flaschen', 'Überführte Flaschen']);
+    assert.deepEqual(await statistics.locator('strong').allTextContents(), ['0', '0', '0', '0']);
     assert.equal(await page.locator('.cask-page .ds-section-header [data-mode="add-contract"]').count(), 1);
     assert.equal(await page.locator('.cask-page > section.ds-section-stack > .ds-section-header').count(), 1,
       'the overview groups its shared heading and existing cards without an enclosing panel');

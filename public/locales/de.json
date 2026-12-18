@@ -2750,6 +2750,8 @@
   "cask.position": "Fass",
   "cask.deliveries": "Lieferungen",
   "cask.positions": "Fässer",
+  "cask.bottles": "Flaschen",
+  "cask.transferredBottles": "Überführte Flaschen",
   "cask.addPosition": "Fass hinzufügen",
   "cask.expectedOn": "Vsl. Abfüllung",
   "cask.received": "Erhalten",

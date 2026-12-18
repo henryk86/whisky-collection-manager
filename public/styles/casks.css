@@ -4,11 +4,6 @@
   max-width: none;
 }
 
-/* The shared homepage statistics are shown as two equal participation KPIs. */
-.cask-page > .stats {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
 .cask-detail-sections > section {
   min-width: 0;
 }
@@ -65,31 +60,27 @@
   color: var(--ds-color-text);
 }
 
-/* Use the bottling detail photo surface for the selected participation
-   image. */
-.cask-detail-sections .detail-summary-grid {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
-
+/* Keep the shared bottling detail grid instead of splitting the space
+   evenly. */
 .cask-cover {
   display: flex;
   min-width: 0;
-  overflow: hidden;
   align-items: center;
   justify-content: center;
   background: var(--ds-color-surface);
-  border: 0;
   cursor: zoom-in;
 }
 
 .cask-cover img {
   display: block;
-  width: 100%;
-  height: 100%;
+  width: auto;
+  height: auto;
+  max-width: 100%;
   max-height: 460px;
   object-fit: contain;
 }
 
+/* The thumbnail fits within its bounds without clipping the actual image. */
 .cask-card-layout {
   display: flex;
   gap: var(--ds-space-6);
@@ -98,6 +89,13 @@
 
 .cask-card-layout > .cask-cover {
   flex: 0 0 min(28%, 220px);
+  min-height: 0;
+  max-height: none;
+  align-self: flex-start;
+  box-sizing: border-box;
+}
+
+.cask-card-layout > .cask-cover img {
   max-height: 240px;
 }
 
@@ -107,16 +105,12 @@
 }
 
 @media (max-width: 740px) {
-  .cask-detail-sections .detail-summary-grid {
-    grid-template-columns: 1fr;
-  }
-
   .cask-card-layout {
     flex-direction: column;
   }
 
   .cask-card-layout > .cask-cover {
-    width: 100%;
-    max-height: 260px;
+    width: min(100%, 220px);
+    flex: none;
   }
 }

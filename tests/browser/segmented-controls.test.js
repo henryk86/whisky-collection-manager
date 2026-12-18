@@ -66,7 +66,7 @@ test('browser: collection and warehouse segmented controls share geometry, selec
     assert.equal(room.status, 201);
     await open();
     await checkGroups(page, [
-      ['.collection-mode-toggle.ds-segmented-control', 'data-collection-mode', ['bottlings', 'bottles']],
+      ['.collection-mode-toggle.ds-segmented-control', 'data-collection-mode', ['bottlings', 'bottles', 'casks']],
       ['.collection-display-switch.ds-segmented-control', 'data-display-view', ['cards', 'table']],
     ]);
     await page.setViewportSize({width: 1440, height: 900});

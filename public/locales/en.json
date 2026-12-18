@@ -2750,6 +2750,8 @@
   "cask.position": "Cask",
   "cask.deliveries": "Deliveries",
   "cask.positions": "Casks",
+  "cask.bottles": "Bottles",
+  "cask.transferredBottles": "Transferred bottles",
   "cask.addPosition": "Add cask",
   "cask.expectedOn": "Expected bottling",
   "cask.received": "Received",

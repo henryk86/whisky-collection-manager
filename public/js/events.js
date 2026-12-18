@@ -11,7 +11,7 @@ import {bindDualRanges} from './ui/dual-range.js';
 import {preserveManualComposition, suggestSingleDistilleryComposition} from './features/forms/composition.js';
 import {replaceAnalyticsFilters} from './navigation/routes.js';
 import {readAnalyticsDate} from './domain/analytics-period.js';
-import {saveCollectionViewPreference}
+import {saveCollectionModePreference, saveCollectionViewPreference}
   from './domain/collection-view-preference.js';
 import {handleFlavorRange, setFlavorFromPointer} from './ui/flavor-profile.js';
 import {publishCaptureBottle} from './features/quick-capture-client.js';
@@ -291,6 +291,22 @@ export function bindEvents(
     'goto-home': () => navigate('home', null, {resetPagination: true}),
     /** Opens the cask overview or detail. @param {HTMLElement} button Navigation control. @return {void|Promise<void>} Navigation. */
     'goto-casks': button => navigate('casks', button.dataset.id || null),
+    /**
+     * Enters a collection mode from the cask overview, preserving the user's
+     * explicit choice in the same preference used by the home selector.
+     * @param {HTMLElement} button Segmented navigation control.
+     * @return {void|Promise<void>} Completion of navigation.
+     */
+    'goto-collection-mode': button => {
+      const mode = button.dataset.collectionMode;
+      if (!['bottlings', 'bottles'].includes(mode)) return;
+      state.overviewMode = mode;
+      if (!state.activeSavedViewId) {
+        state.personalCollectionMode = mode;
+        saveCollectionModePreference(mode);
+      }
+      return navigate('home', null, {resetPagination: true});
+    },
     /** Dispatches a cask-page action. @param {HTMLElement} button Action control. @return {*} Action result. */
     'cask-action': button => casks.handleAction(button),
     /**
