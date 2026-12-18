@@ -214,3 +214,54 @@ test('guarded history restores and replays traversal without pushing synthetic e
   assert.equal(state.page, 'settings');
   assert.equal(pushes, 1);
 });
+
+test('overview anchor preserves the source viewport position without an animation', () => {
+  const context = setup();
+  const documentY = {home: 520, casks: 290};
+  context.browser.scrollY = 330;
+  context.browser.document = {
+    querySelector(selector) {
+      assert.equal(selector, '[data-navigation-anchor="collection-overview"]');
+      return {getBoundingClientRect: () => ({top: documentY[context.state.page] - context.browser.scrollY})};
+    },
+  };
+  const originalScroll = context.browser.scrollTo;
+  context.browser.scrollTo = options => {
+    originalScroll(options);
+    context.browser.scrollY = options.top;
+  };
+
+  // Home anchor starts at viewport y=190; casks cannot scroll below zero.
+  context.navigate('casks');
+  assert.deepEqual(context.calls.at(-1), ['scroll', {top: 100, left: 0, behavior: 'instant'}]);
+  assert.equal(documentY.casks - context.browser.scrollY, 190);
+  context.navigate('home');
+  assert.deepEqual(context.calls.at(-1), ['scroll', {top: 330, left: 0, behavior: 'instant'}]);
+  assert.equal(documentY.home - context.browser.scrollY, 190);
+  context.navigate('settings');
+  assert.deepEqual(context.calls.at(-1), ['scroll', {top: 0, left: 0, behavior: 'instant'}]);
+});
+
+test('overview anchor respects the top scroll boundary', () => {
+  const context = setup();
+  context.browser.scrollY = 0;
+  context.browser.document = {
+    querySelector: () => ({getBoundingClientRect: () => ({top: context.state.page === 'home' ? 520 : 290})}),
+  };
+  context.navigate('casks');
+  assert.deepEqual(context.calls.at(-1), ['scroll', {top: 0, left: 0, behavior: 'instant'}]);
+});
+
+test('overview anchor adjustment waits for asynchronous destination rendering', async () => {
+  let finish;
+  const context = setup(() => new Promise(resolve => {finish = resolve;}));
+  context.browser.scrollY = 200;
+  context.browser.document = {
+    querySelector: () => ({getBoundingClientRect: () => ({top: context.state.page === 'home' ? 320 : 100})}),
+  };
+  const navigation = context.navigate('casks');
+  assert.equal(context.calls.filter(call => call[0] === 'scroll').length, 0);
+  finish();
+  await navigation;
+  assert.deepEqual(context.calls.at(-1), ['scroll', {top: 0, left: 0, behavior: 'instant'}]);
+});

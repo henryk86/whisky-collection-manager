@@ -146,6 +146,12 @@ tr.clickable:focus-visible {
   outline-offset: var(--ds-focus-offset);
 }
 
+/* The cask tag uses a plain SVG instead of ui-symbol. Match the active
+   icon colour of the other collection navigation entries. */
+.collection-mode-toggle > button[aria-pressed="true"] > svg:not(.ui-symbol) {
+  color: var(--ds-color-link);
+}
+
 .collection-mode-count {
   font-size: 11px;
   opacity: .82;
@@ -650,11 +656,6 @@ tr.clickable:focus-visible {
   display: grid;
 }
 
-.collection-cask-hint {
-  margin: 0;
-  font-size: 12px;
-}
-
 .collection-overview-field {
   min-width: 0;
   display: grid;
@@ -760,4 +761,48 @@ tr.clickable:focus-visible {
   max-width: 300px;
   overflow-wrap: anywhere;
   white-space: normal;
+}
+
+/* Mobile collection navigation uses the full row. Keep the original icons,
+   labels and counts inline; allow wrapping only when a cell is too narrow. */
+@media (max-width: 767px) {
+  .collection-heading-actions-primary {
+    width: 100%;
+  }
+
+  .collection-heading .collection-mode-toggle {
+    flex: 1 1 100%;
+  }
+
+  .collection-mode-toggle {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .collection-mode-toggle > button {
+    flex-wrap: wrap;
+    gap: 3px;
+    min-width: 0;
+    padding-inline: 3px;
+    font-size: 11px;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+  }
+
+  .collection-mode-toggle > button > svg {
+    display: block;
+    width: 17px;
+    height: 17px;
+    flex: 0 0 17px;
+  }
+}
+
+@media (max-width: 380px) {
+  .collection-mode-toggle > button {
+    gap: 2px;
+    padding-inline: 1px;
+    font-size: 10px;
+  }
 }

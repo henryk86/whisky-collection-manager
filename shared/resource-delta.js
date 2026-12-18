@@ -7,6 +7,7 @@ const FIELDS = Object.freeze({
       'nextInventoryNumber',
       'reservedInventoryNumbers',
       'settings',
+      'caskParticipationCount',
     ],
     arrays: ['distilleries', 'bottlings', 'externalTastings', 'tastingFlights'],
   },

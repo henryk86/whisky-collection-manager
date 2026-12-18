@@ -17,6 +17,7 @@ import {modalFooter} from '../ui/modal-layout.js';
 import {formatDate, formatMoney, formatPartialDate} from '../ui/format.js';
 import {readBlobAsDataUrl} from '../features/media-io.js';
 import {metric, metricGrid} from './analytics-components.js';
+import {collectionModeToggle} from '../ui/collection-mode-toggle.js';
 
 const renderTemplate = await loadTemplates('casks/casks.html');
 const endpoint = '/api/cask-participations';
@@ -278,10 +279,15 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
   function render() {
     const contract = data().contracts.find(item => item.id === state.selected);
     const contracts = data().contracts;
+    const positions = contracts.flatMap(item => item.positions);
+    const knownBottles = positions.reduce((sum, item) => sum + (item.expected ?? 0), 0);
+    const transferredBottles = positions.reduce((sum, item) => sum + count(item), 0);
     const overview = contract ? '' : composeMarkup(
       metricGrid([
         metric(t('cask.contracts'), formatNumber(contracts.length)),
-        metric(t('cask.positions'), formatNumber(contracts.reduce((sum, item) => sum + item.positions.length, 0))),
+        metric(t('cask.positions'), formatNumber(positions.length)),
+        metric(t('cask.bottles'), formatNumber(knownBottles)),
+        metric(t('cask.transferredBottles'), formatNumber(transferredBottles)),
       ]),
       renderTemplate('overviewSection', {
         heading: sectionHeader({
@@ -295,8 +301,7 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
       })
     );
     shell(renderTemplate('page', {
-      backNavigation: contract ? backNavigation('goto-casks', t('cask.title')) :
-        backNavigation('goto-home', t('detail.navigation.backToCollection')),
+      backNavigation: contract ? backNavigation('goto-casks', t('cask.title')) : '',
       header: contract ? pageHeader({
         title: contract.name,
         preTitle: headingMeta({kicker: contractDistilleries(contract, data().distilleries)}),
@@ -310,6 +315,10 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
         eyebrow: t('cask.eyebrow'),
         intro: t('cask.intro'),
         className: 'analytics-page-heading',
+        actions: collectionModeToggle({
+          mode: 'casks', bottlings: data().bottlingCount ?? data().bottlings.length,
+          bottles: data().bottleCount ?? 0, casks: contracts.length,
+        }),
       }),
       body: contract ? detail(contract) : overview,
     }));

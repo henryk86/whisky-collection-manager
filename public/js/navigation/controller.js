@@ -16,6 +16,35 @@ export function createNavigation({state, render, closeModal,
   let traversal = null;
 
   /**
+   * Reads the current viewport position of the shared overview navigation.
+   * The navigation itself is the anchor, so no additional layout space is needed.
+   *
+   * @return {?number} Anchor position in viewport pixels, or null if absent.
+   */
+  function overviewAnchorY() {
+    const anchor = browser.document?.querySelector('[data-navigation-anchor="collection-overview"]');
+    return anchor ? anchor.getBoundingClientRect().top : null;
+  }
+
+  /**
+   * Keeps the destination overview anchor at the position of the source anchor.
+   * Uses a non-animated scroll immediately after the destination has rendered.
+   * Other navigations continue to start at the page top.
+   *
+   * @param {?number} sourceY Source anchor's viewport position, if applicable.
+   * @return {void} Updates the document scroll position.
+   */
+  function positionAfterNavigation(sourceY) {
+    const destinationY = sourceY === null ? null : overviewAnchorY();
+    if (destinationY === null) {
+      browser.scrollTo({top: 0, left: 0, behavior: 'instant'});
+      return;
+    }
+    const top = Math.max(0, (browser.scrollY || 0) + destinationY - sourceY);
+    browser.scrollTo({top, left: 0, behavior: 'instant'});
+  }
+
+  /**
    * Continues a route transition only when the current editor authorized it.
    * @param {() => void|Promise<void>} next Deferred navigation.
    * @return {void|Promise<void>} Completion of authorized navigation.
@@ -74,6 +103,9 @@ export function createNavigation({state, render, closeModal,
     if (state.modal) {
       closeModal(true);
     }
+    const switchingOverviews = (state.page === 'home' && page === 'casks' && !selected) ||
+      (state.page === 'casks' && !state.selected && page === 'home');
+    const sourceY = switchingOverviews ? overviewAnchorY() : null;
     state.page = page;
     state.selected = selected;
     state.mapFocusType = page === 'map' ? mapFocusType : 'bottling';
@@ -83,9 +115,9 @@ export function createNavigation({state, render, closeModal,
     const sequence = ++navigationSequence;
     const rendered = render();
     if (rendered && typeof rendered.then === 'function') return rendered.then(() => {
-      if (navigationSequence === sequence) browser.scrollTo({top: 0, left: 0, behavior: 'instant'});
+      if (navigationSequence === sequence) positionAfterNavigation(sourceY);
     });
-    browser.scrollTo({top: 0, left: 0, behavior: 'instant'});
+    positionAfterNavigation(sourceY);
   }
 
   /**

@@ -1,0 +1,26 @@
+<!-- wcm-template:collectionModeToggle -->
+<div
+  class="collection-mode-toggle ds-segmented-control"
+  data-navigation-anchor="collection-overview"
+  role="group"
+  aria-label="{{t:home.view.displayAs}}">
+  <button
+    type="button"
+    class="collection-mode-button"
+    data-collection-mode="bottlings"
+    data-act="goto-collection-mode"
+    aria-pressed="{{attr:ariaPressed}}">{{content:bottlingsIcon}}{{t:analytics.inventory.bottlings}} <span class="collection-mode-count">{{content:length}}</span></button>
+  <button
+    type="button"
+    class="collection-mode-button"
+    data-collection-mode="bottles"
+    data-act="goto-collection-mode"
+    aria-pressed="{{attr:bottlesModePressed}}">{{content:bottlesIcon}}{{t:forms.bottle.plural}} <span class="collection-mode-count">{{content:total}}</span></button>
+  <button
+    type="button"
+    class="collection-mode-button"
+    data-collection-mode="casks"
+    data-act="goto-casks"
+    aria-pressed="{{attr:casksModePressed}}">{{content:casksIcon}}{{t:cask.title}} <span class="collection-mode-count">{{content:caskCount}}</span></button>
+</div>
+<!-- /wcm-template -->

@@ -55,7 +55,9 @@ function positionCondition(item, expected) {
  */
 export function getCaskParticipations() {
   const collection = read();
-  return {contracts: (collection.caskParticipations || []).map(item => ({...item, editRevision: editRevision({...contractFields(item), id: item.id}),
+  return {bottlingCount: collection.bottlings.length,
+    bottleCount: collection.bottlings.reduce((sum, item) => sum + item.bottles.length, 0),
+    contracts: (collection.caskParticipations || []).map(item => ({...item, editRevision: editRevision({...contractFields(item), id: item.id}),
     deleteRevision: deleteRevision(item),
     positions: item.positions.map(position => ({...position,
       editRevision: editRevision({...positionFields(position), id: position.id}),
