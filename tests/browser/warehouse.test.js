@@ -1778,7 +1778,7 @@ test(
       await page.locator('#site-drawer [data-act="goto-map"]').click();
       const stocked = page.locator('.map-legend-status');
       await stocked.waitFor();
-      assert.match(await stocked.innerText(), /With bottles\s+1\s*Active\s+1\s*Closed/);
+      assert.match(await stocked.innerText(), /With bottles or outstanding entitlements\s+1\s*Active\s+1\s*Closed/);
       await page.locator('#map-all-distilleries').check();
       const empty = page.locator('.map-legend-empty');
       await empty.waitFor();

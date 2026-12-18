@@ -13,7 +13,8 @@ test('view models filter and paginate without mutating their inputs', () => {
   const sites = [{id: 'a', bottlings: [{name: 'Alpha'}, {name: 'Beta'}]}];
   const result = createMapSidebarViewModel(sites, 'a', 'ALPHA', 99, 1);
   assert.equal(result.currentPage, 1);
-  assert.deepEqual(result.subset, [{name: 'Alpha'}]);
+  assert.deepEqual(result.subset, [{name: 'Alpha', type: 'bottling'}]);
+  assert.deepEqual(sites[0].bottlings, [{name: 'Alpha'}, {name: 'Beta'}]);
   const state = {
     collection: {distilleries: [{name: 'Zulu'}, {name: 'Alpha'}], }, distillerySearch: ' alpha ',
   };

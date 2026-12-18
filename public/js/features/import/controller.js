@@ -196,7 +196,7 @@ export function createExternalImport({
         renderTemplate('importFromExtensionP', {
           unsavedDialogNotice: t("imports.import.unsavedDialogNotice"),
           closeModalButton: actionButton({icon: editIcon, action: 'close-modal', label: t('imports.import.keepCurrentInput')}),
-          importContinueButton: actionButton({icon: arrowRightIcon, action: 'import-continue', variant: 'primary', label: t('imports.import.discardPreviousDialog')}),
+          importContinueButton: actionButton({icon: arrowRightIcon, action: 'import-continue', variant: 'primary', label: t('imports.import.discardPreviousDialog'), mobileLabel: t('imports.import.openImportShort')}),
         }),
         false,
         true
@@ -252,7 +252,7 @@ export function createExternalImport({
                 inventoryNumber: b.inventoryNumber || t("imports.bottles.noInventoryNumber"),
                 volumeType: b.volumeType === 'sample' ? t("imports.bottles.sample") : t("imports.bottles.standard"),
               }))),
-              importExistingPhotoButton: actionButton({icon: copyIcon, action: 'import-existing-photo', label: t('imports.images.copyToSelectedBottle')}),
+              importExistingPhotoButton: actionButton({icon: copyIcon, action: 'import-existing-photo', label: t('imports.images.copyToSelectedBottle'), mobileLabel: t('imports.images.copyShort')}),
             }) : '',
           }) : '',
           importExistingBottleButton: actionButton({icon: newBottlingIcon, action: 'import-existing-bottle', variant: 'primary', label: t('imports.bottles.addAnother')}),

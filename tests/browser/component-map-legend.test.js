@@ -15,7 +15,7 @@ test(
     assert.match(await domText(html), /Mit Flaschen/);
     await assertDom(html, ".map-legend-status-icon", {text: "1", followingText: "Aktiv"});
     await assertDom(html, ".map-marker-closed.map-legend-status-icon", {text: "1", followingText: "Geschlossen"});
-    assert.match(await domText(html), /Flaschenzahl/);
+    assert.match(await domText(html), /Flaschen und offene Ansprüche/);
     assert.equal((await domElements(html, '.map-legend-stock-icon')).length, 3);
     for (const n of [1, 10, 100]) {
       await assertDom(html, `.map-legend-stock-icon[style="--legend-diameter:${legendMarkerDiameter(n)}px"]`);

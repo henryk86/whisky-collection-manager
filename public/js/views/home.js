@@ -35,8 +35,8 @@ import {
 /**
  * Creates the event-delegated collection overview.
  *
- * @param {!Object} options Collection view dependencies.
- * @return {!Object} Collection navigation, filters and display controls.
+ * @param {!Object} options Dependencies.
+ * @return {!Object} Collection view.
  */
 export function createHomeView({
   state,
@@ -66,7 +66,7 @@ export function createHomeView({
   /**
    * Updates pagination and display mode in the URL.
    *
-   * @param {boolean=} replace Replace history rather than push.
+   * @param {boolean=} replace Replace history.
    */
   function updatePageUrl(replace = false) {
     const url = homePageUrl(state.pageNumber, state.overviewMode);
@@ -79,7 +79,7 @@ export function createHomeView({
   /**
    * Navigates to a valid page and scrolls to the collection.
    *
-   * @param {*} target Requested page.
+   * @param {*} target Page.
    */
   function changePage(target) {
     const next = paginate(activeList, target, activePageSize).page;
@@ -103,7 +103,7 @@ export function createHomeView({
   /**
    * Handles collection toolbar, pagination and column controls.
    *
-   * @param {*} button Delegated action control.
+   * @param {*} button Action target.
    */
   function handleClick(button) {
     if (state.page !== 'home') return;
@@ -228,7 +228,7 @@ export function createHomeView({
   /**
    * Updates filters, display preferences and columns.
    *
-   * @param {*} input Input to process.
+   * @param {*} input Control.
    */
   function handleChange(input) {
     if (state.page !== 'home') return;
@@ -293,7 +293,7 @@ export function createHomeView({
   /**
    * Handles the input interaction.
    *
-   * @param {*} input Input element or value to inspect.
+   * @param {*} input Control.
    */
   function handleInput(input) {
     if (state.page !== 'home') return;
@@ -314,7 +314,7 @@ export function createHomeView({
 
   /**
    * Applies a filter, resets pagination and restores focus.
-   * @param {string=} focusSelector Control to focus after rendering.
+   * @param {string=} focusSelector Focus control.
    */
   function applyFilters(focusSelector) {
     state.pageNumber = 1;
@@ -325,7 +325,7 @@ export function createHomeView({
 
   /**
    * Focuses the trigger for the specified inline panel.
-   * @param {string} panel Panel identifier.
+   * @param {string} panel Panel ID.
    */
   function focusFilterTrigger(panel) {
     /** @type {HTMLElement|null} */ (document.querySelector(`[data-act="toggle-collection-filter-panel"][data-filter-panel="${panel}"]`))?.focus();
@@ -333,7 +333,7 @@ export function createHomeView({
 
   /**
    * Closes the open filter panel without changing active criteria.
-   * @return {boolean} Whether a panel was closed.
+   * @return {boolean} Closed state.
    */
   function closeFilterPanel() {
     if (!filtersExpanded) return false;
@@ -347,10 +347,10 @@ export function createHomeView({
 
   /**
    * Renders the common trigger for an extended filter.
-   * @param {string} panel Panel identifier.
-   * @param {string} title Localized filter title.
-   * @param {number} count Active criterion count.
-   * @return {import('../ui/render-plan.js').RenderPlan} Filter trigger.
+   * @param {string} panel Panel ID.
+   * @param {string} title Value.
+   * @param {number} count Value.
+   * @return {import('../ui/render-plan.js').RenderPlan} Data.
    */
   function filterPanelToggle(panel, title, count) {
     return renderTemplate('collectionFilterPanelToggle', {
@@ -361,10 +361,10 @@ export function createHomeView({
 
   /**
    * Builds a shared inline filter panel.
-   * @param {string} panel Panel identifier.
-   * @param {string} title Localized filter title.
-   * @param {import('../ui/render-plan.js').RenderContent} content Filter-specific controls.
-   * @return {import('../ui/render-plan.js').RenderPlan} Shared panel markup.
+   * @param {string} panel Panel ID.
+   * @param {string} title Value.
+   * @param {import('../ui/render-plan.js').RenderContent} content Value.
+   * @return {import('../ui/render-plan.js').RenderPlan} Data.
    */
   function filterPanel(panel, title, content) {
     return renderTemplate('collectionFilterPanel', {
@@ -375,8 +375,8 @@ export function createHomeView({
 
   /**
    * Renders the inline collection tag filter.
-   * @param {import('../../../shared/types.js').Collection} collection Current inventory.
-   * @return {import('../ui/render-plan.js').RenderPlan} Inline filter controls.
+   * @param {import('../../../shared/types.js').Collection} collection Collection.
+   * @return {import('../ui/render-plan.js').RenderPlan} Data.
    */
   function tagFilterPanel(collection) {
     const selected = new Set((state.tags || []).map(tagKey));
@@ -550,8 +550,8 @@ export function createHomeView({
         const active = createActiveCollectionFilters(state, distilleries);
         /**
          * Counts selected extra criteria in a filter panel.
-         * @param {string} panel Panel identifier.
-         * @return {number} Number of active criteria.
+         * @param {string} panel Panel ID.
+         * @return {number} Data.
          */
         const panelCount = panel => active.filter(([key]) => key.startsWith('overview:') && OVERVIEW_FILTERS[key.split(':')[1]]?.panel === panel).length;
         const generalCount = active.filter(([key]) => ['completion', 'distillery', 'rating', ...BOTTLING_PROPERTIES].includes(key)).length + panelCount('general');
