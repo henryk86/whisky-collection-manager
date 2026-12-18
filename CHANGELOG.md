@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.32.1 - 2026-12-18
+
+- fix: show icons and expand mobile collection navigation
+- fix: update navigation assertions to reflect shared collection toggle usage
+- fix: define typed collection response for cask participation count
+- fix: match active cask icon color in collection toggle
+- fix: update cask browser assertions and updated startup budget
+- fix: place saved view selector before collection navigation
+- fix: preserve overview navigation anchor position across views
+- fix: align collection navigation instantly across views
+- fix: prevent cask navigation overlap on mobile
+- fix: integrate cask shares into collection navigation
+
 ## 1.32.0 - 2026-12-18
 
 - fix: handle missing revision in cask fixture requests and improve error messages
