@@ -24,7 +24,6 @@ All data is stored locally in versioned JSON files. WCM is especially useful for
 ## Why WCM?
 
 - **Inventory management:** bottlings and individual bottles, inventory numbers, purchase data, search, combinable filters (including cask groups), configurable table columns and custom tags.
-- **Cask shares:** manage bottle entitlements, cask positions and whole casks with providers, expected bottlings and documents; add delivered bottles to the collection.
 - **Quick capture:** create bottles on a laptop and take photos of the correct physical bottle directly on the paired smartphone.
 - **Tasting notes:** independent and bottling-linked tastings, ratings, flavour profiles and notes.
 - **Tasting flights:** intelligent flight planning with multiple planning strategies and optimised tasting order.
