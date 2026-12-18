@@ -72,6 +72,19 @@ test('cask editor really defaults to EUR and contract documents use the shared m
   }
 });
 
+test('receipt editor uses the shared required date field with a local-calendar default', () => {
+  const current = fixture();
+  current.view.handleAction({dataset: {mode: 'receive', id: 'contract-id', child: 'position-id'}});
+  const date = plans(current.modal()).find(plan => plan.values.props?.name === 'date');
+  assert.ok(date, 'receipt date is a standard labeled input');
+  assert.equal(date.values.type, 'date');
+  assert.equal(date.values.props.required, true);
+  const today = new Date();
+  const expected = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'),
+    String(today.getDate()).padStart(2, '0')].join('-');
+  assert.equal(date.values.value, expected);
+});
+
 test('bottle and cask document rows share the renderer while keeping actions isolated', () => {
   const files = [{id: 'document-id', name: 'file.txt', size: 123}];
   const cask = plans(renderDocumentAttachments('contract-id', files, {owner: 'cask'}));

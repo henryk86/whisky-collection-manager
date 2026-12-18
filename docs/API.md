@@ -397,7 +397,12 @@ Die eigenständige Ressource `GET /api/cask-participations` enthält `contracts`
 Positionen, Lieferhistorie, Dokumentmetadaten und getrennten `editRevision`-/`deleteRevision`-Validatoren (auch je Position) sowie
 die Katalogoptionen `distilleries` und `bottlings`. Die normale Sammlungsprojektion
 enthält keine Fassbeteiligungen. Erst die Übernahme tatsächlich erhaltener Flaschen
-legt physische Inventareinträge an.
+legt physische Inventareinträge an. Die Lieferung benötigt ein vom Benutzer
+gewähltes `date` im Format `YYYY-MM-DD`; der Übernahmedialog belegt es
+mit dem lokalen heutigen Datum vor. Das Datum wird als Kalenderdatum geprüft.
+Ältere API-Clients dürfen `date` weiterhin weglassen; dann verwendet der
+Server wie bisher das aktuelle UTC-Kalenderdatum.
+
 
 | Methode | Pfad (unter `/api/cask-participations`) | Funktion |
 | --- | --- | --- |
@@ -414,7 +419,10 @@ mit dem in GET gelieferten `editRevision`-Wert (auch als kommaseparierte
 ETag-Liste). Metadaten einer Beteiligung, Metadaten jeder Fassposition,
 Lieferungen und Dokumente sind unabhängig versioniert; andere Positionen
 oder Uploads invalidieren keine Metadatenrevision. DELETE akzeptiert
-`deleteRevision` der betroffenen Beteiligung bzw. Position. Fehlende Header
+`deleteRevision` der betroffenen Beteiligung bzw. Position.
+Das Löschen einer Fassposition mit Lieferbelegen und das Löschen ihrer
+übergeordneten Beteiligung sind zum Schutz der unveränderlichen Belege
+nicht zulässig (HTTP 409, `api.errors.caskHasDeliveries`). Fehlende Header
 bleiben für ältere API-Clients zulässig; ein tatsächlich abweichender Header
 liefert 412. Neue Fassdokumente liegen in einem typisierten Unterordner
 (`documents/cask-<id>/`); bestehende ältere Dokumentpfade bleiben lesbar.

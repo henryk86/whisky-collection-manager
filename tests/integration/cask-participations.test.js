@@ -34,14 +34,16 @@ test('cask contracts: bundle, full cask, guarded partial receipt, retry, documen
     assert.equal(Object.hasOwn(await collection(), 'caskParticipations'), false);
     const delivery = url + '/positions/' + position.id + '/deliveries';
     revision = (await current()).positions[0].editRevision;
-    const input = {name: 'Cask A release', count: 1, price: 20, volumeMl: 700, creationId: crypto.randomUUID()};
+    const input = {name: 'Cask A release', date: '2026-12-17', count: 1, price: 20, volumeMl: 700, creationId: crypto.randomUUID()};
     const received = await send(delivery, 'POST', input, revision);
     assert.equal(received.status, 201, JSON.stringify(received.data));
     assert.deepEqual((await send(delivery, 'POST', input, revision)).data, received.data);
     assert.equal((await collection()).bottlings[0].bottles.length, 1);
     revision = (await current()).positions[0].editRevision;
-    assert.equal((await send(delivery, 'POST', {bottlingId: received.data.bottlingId, count: 2}, revision)).status, 400);
-    assert.equal((await send(delivery, 'POST', {bottlingId: received.data.bottlingId, count: 1}, revision)).status, 201);
+    assert.equal((await send(delivery, 'POST', {bottlingId: received.data.bottlingId, date: '2026-12-17', count: 2}, revision)).status, 400);
+    assert.equal((await send(delivery, 'POST', {bottlingId: received.data.bottlingId, date: '2026-12-18', count: 1}, revision)).status, 201);
+    assert.equal((await current()).positions[0].deliveries[0].date, '2026-12-17');
+    assert.equal((await current()).positions[0].deliveries[1].date, '2026-12-18');
     const bottles = (await collection()).bottlings[0].bottles;
     assert.equal(bottles.length, 2);
     assert.equal(new Set(bottles.map(item => item.inventoryNumber)).size, 2);
@@ -86,9 +88,51 @@ test('cask contracts: bundle, full cask, guarded partial receipt, retry, documen
     assert.equal((await current()).files.length, 1);
     assert.equal((await fetch(ctx.base + url + '/files/' + pdf.data.id + '/preview')).status, 404);
     assert.equal((await send(url, 'DELETE', undefined, beforeDocuments)).status, 412);
-    assert.equal((await send(url, 'DELETE', undefined, (await current()).deleteRevision)).status, 200);
+    const positionRevision = (await current()).positions[0].deleteRevision;
+    const protectedPosition = await send(url + '/positions/' + position.id, 'DELETE', undefined, positionRevision);
+    assert.equal(protectedPosition.status, 409);
+    assert.equal(protectedPosition.data.errorCode, 'api.errors.caskHasDeliveries');
+    const protectedContract = await send(url, 'DELETE', undefined, (await current()).deleteRevision);
+    assert.equal(protectedContract.status, 409);
+    assert.equal(protectedContract.data.errorCode, 'api.errors.caskHasDeliveries');
+    assert.equal((await current()).positions[0].deliveries.length, 2);
     assert.equal((await collection()).bottlings[0].bottles.length, 2);
-    assert.equal((await send(root)).data.contracts.length, 0);
+    assert.equal((await send(root)).data.contracts.length, 1);
+  } finally {await ctx.stop();}
+});
+
+test('delivery dates reject invalid calendar values and empty dates without changing inventory', async () => {
+  const ctx = await startTestServer();
+  const root = '/api/cask-participations';
+  const send = async (url, method, body) => {
+    const response = await fetch(ctx.base + url, {method, headers: body ? {'Content-Type': 'application/json'} : {},
+      body: body ? JSON.stringify(body) : undefined});
+    return {status: response.status, data: await response.json()};
+  };
+  try {
+    const contract = (await send(root, 'POST', {name: 'Dated deliveries'})).data;
+    const url = `${root}/${contract.id}`;
+    const entry = (await send(`${url}/positions`, 'POST',
+      {name: 'Valid position', kind: 'bottles', expected: 2, phase: 'maturing'})).data.positions[0];
+    const endpoint = `${url}/positions/${entry.id}/deliveries`;
+    for (const date of ['', '2026-02-29', '2026-13-01', '2026-12', 'tomorrow']) {
+      const result = await send(endpoint, 'POST', {name: 'Test bottling', count: 1, ...(date === undefined ? {} : {date})});
+      assert.equal(result.status, 400, String(date));
+      assert.equal(result.data.errorCode, 'api.errors.invalidCaskDeliveryDate');
+    }
+    const accepted = await send(endpoint, 'POST', {name: 'Test bottling', count: 1, date: '2024-02-29'});
+    assert.equal(accepted.status, 201);
+    assert.equal(accepted.data.date, '2024-02-29');
+    const legacy = await send(endpoint, 'POST', {bottlingId: accepted.data.bottlingId, count: 1});
+    assert.equal(legacy.status, 201, 'legacy API clients may still omit a date');
+    assert.match(legacy.data.date, /^\d{4}-\d{2}-\d{2}$/);
+    const current = (await send(root, 'GET')).data.contracts[0];
+    assert.equal(current.positions[0].deliveries.length, 2);
+    assert.equal((await send('/api/collection', 'GET')).data.bottlings[0].bottles.length, 2);
+    const emptyPosition = (await send(`${url}/positions`, 'POST',
+      {name: 'Unreceived position', kind: 'bottles', expected: 1, phase: 'maturing'})).data.positions[1];
+    assert.equal((await send(`${url}/positions/${emptyPosition.id}`, 'DELETE')).status, 200,
+      'positions without deliveries remain removable');
   } finally {await ctx.stop();}
 });
 
@@ -114,13 +158,13 @@ test('cask contracts: partial metadata edits and unknown whole-cask yield can be
     const whole = await write('/positions', 'POST', {name: 'Cask', kind: 'full', phase: 'maturing'});
     assert.equal(whole.status, 201);
     const pos = '/positions/' + whole.data.positions[0].id;
-    const receipt = await write(pos + '/deliveries', 'POST', {name: 'Release', count: 3});
+    const receipt = await write(pos + '/deliveries', 'POST', {name: 'Release', date: '2026-12-18', count: 3});
     assert.equal(receipt.status, 201, JSON.stringify(receipt.data));
     const completed = await write(pos, 'PATCH', {phase: 'completed', deliveries: []});
     assert.equal(completed.status, 200);
     assert.equal(completed.data.positions[0].expected, null);
     assert.equal(completed.data.positions[0].deliveries[0].bottleIds.length, 3);
-    assert.equal((await write(pos + '/deliveries', 'POST', {bottlingId: receipt.data.bottlingId, count: 1})).status, 400);
+    assert.equal((await write(pos + '/deliveries', 'POST', {bottlingId: receipt.data.bottlingId, date: '2026-12-18', count: 1})).status, 400);
   } finally {await ctx.stop();}
 });
 
@@ -228,7 +272,7 @@ test('map projection exposes limited cask facts and counts deliveries only in ph
     assert.equal(projection.caskParticipations[0].positions[0].received, 0);
     assert.equal(JSON.stringify(projection).includes('Private notes'), false);
     assert.equal((await send(`${path}/positions/${position.id}/deliveries`, 'POST',
-      {name: 'Release 2026', count: 2})).status, 201);
+      {name: 'Release 2026', date: '2026-12-18', count: 2})).status, 201);
     projection = (await send('/api/collection/map')).data;
     assert.equal(projection.caskParticipations[0].positions[0].received, 2);
     assert.equal(projection.bottlings.some(item => item.bottleCount === 2), true);

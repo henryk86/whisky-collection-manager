@@ -162,6 +162,12 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     assert.equal(await page.locator('.cask-position').nth(1).locator('[data-ds-divider]').count(), 0,
       'a position without facts or deliveries must not show a divider');
     await page.locator('[data-mode="receive"]').first().click();
+    form = page.locator('#cask-form');
+    const receiveDate = form.locator('[name=date]');
+    assert.equal(await receiveDate.getAttribute('type'), 'date');
+    assert.equal(await receiveDate.getAttribute('required'), '');
+    assert.match(await receiveDate.inputValue(), /^\d{4}-\d{2}-\d{2}$/);
+    await receiveDate.fill('2026-12-14');
     await form.locator('[name=count]').fill('1');
     await form.locator('[type=submit]').click();
     await page.locator('.cask-status-partial').waitFor();

@@ -105,6 +105,9 @@ export async function removeContract(id, expected) {
   const paths = await change(collection => {
     const contract = find(collection, id);
     requireDeleteRevision(contract, expected);
+    if (contract.positions.some(item => item.deliveries.length)) {
+      throw fail('Participation contains historical delivery records', 409, 'api.errors.caskHasDeliveries');
+    }
     collection.caskParticipations = collection.caskParticipations.filter(item => item.id !== id);
     return contract.files.map(file => file.path);
   });
@@ -145,7 +148,11 @@ export function savePosition(id, positionId, input, expected) {
 export function removePosition(id, positionId, expected) {
   return change(collection => {
     const contract = find(collection, id);
-    requireDeleteRevision(position(contract, positionId), expected);
+    const target = position(contract, positionId);
+    requireDeleteRevision(target, expected);
+    if (target.deliveries.length) {
+      throw fail('Position contains historical delivery records', 409, 'api.errors.caskHasDeliveries');
+    }
     contract.positions = contract.positions.filter(item => item.id !== positionId);
     return contract;
   });
@@ -171,6 +178,12 @@ export function receiveBottles(id, positionId, input, expected) {
         (cask.expected !== null && receivedCount(cask) + count > cask.expected)) throw fail('Invalid delivery quantity or state', 400, 'api.errors.invalidCaskParticipation');
     const price = input.price ?? null;
     if (price !== null && (typeof price !== 'number' || !Number.isFinite(price) || price < 0 || !contract.currency)) throw fail('Invalid delivery price', 400, 'api.errors.invalidCaskParticipation');
+    const deliveryDate = input.date ?? now().slice(0, 10);
+    if (typeof deliveryDate !== 'string' || !/^(?:1[6-9]\d{2}|2[0-2]\d{2}|2300)-(?:0[1-9]|1[0-2])-\d{2}$/.test(deliveryDate) ||
+        !Number.isFinite(Date.parse(deliveryDate + 'T00:00:00Z')) ||
+        new Date(deliveryDate + 'T00:00:00Z').toISOString().slice(0, 10) !== deliveryDate) {
+      throw fail('Invalid delivery date', 400, 'api.errors.invalidCaskDeliveryDate');
+    }
     const volumeMl = input.volumeMl ?? null;
     if (volumeMl !== null && (typeof volumeMl !== 'number' || !Number.isFinite(volumeMl) || volumeMl <= 0 || volumeMl > 100000)) throw fail('Invalid bottle size', 400, 'api.errors.invalidCaskParticipation');
     let bottling = collection.bottlings.find(item => item.id === input.bottlingId);
@@ -189,7 +202,7 @@ export function receiveBottles(id, positionId, input, expected) {
         purchasePrice: price, currency: contract.currency || null, purchaseDate: contract.acquiredOn || null}, uid());
       bottleIds.push(bottle.id);
     }
-    const receipt = {id: deliveryId, bottlingId: bottling.id, bottleIds, date: now().slice(0, 10)};
+    const receipt = {id: deliveryId, bottlingId: bottling.id, bottleIds, date: deliveryDate};
     cask.deliveries.push(receipt);
     if (cask.phase === 'maturing') cask.phase = 'bottled';
     return receipt;

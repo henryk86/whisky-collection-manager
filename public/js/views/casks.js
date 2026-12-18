@@ -53,6 +53,17 @@ function kindLabel(value) {
  */
 function date(value) {return value ? formatPartialDate(value) : '';}
 
+/** Returns today's date in the user's local calendar for the shared native date input.
+ * @return {string} YYYY-MM-DD in the browser's local time zone.
+ */
+function localCalendarDate() {
+  const today = new Date();
+  const year = String(today.getFullYear()).padStart(4, '0');
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 /** Counts delivered physical bottles, including historical inventory.
  * @param {!Object} position Cask position.
  * @return {number} Delivered units.
@@ -316,6 +327,7 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
         selectInput(t('cask.targetBottling'), 'bottlingId', [['', t('cask.newBottling')], ...data().bottlings.map(b => [b.id, b.name])]),
         textInput(t('cask.name'), 'name', position.name, {description: t('cask.newNameHint')}),
         textInput(t('cask.count'), 'count', 1, {type: 'number', min: 1, max: Math.min(1000, remaining), step: 1, required: true}),
+        textInput(t('cask.deliveryDate'), 'date', localCalendarDate(), {type: 'date', required: true}),
         textInput(t('cask.bottleVolume'), 'volumeMl', 700, {type: 'number', min: 1, max: 100000, step: 1}),
         textInput(t('cask.bottlePrice'), 'price', '', {...numeric, disabled: !contract.currency})
       );
