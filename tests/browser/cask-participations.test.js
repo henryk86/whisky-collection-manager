@@ -213,3 +213,38 @@ test('browser: create cask bundle, receive bottles, revisit and fit mobile detai
     assert.match((await page.locator('.cask-table-row').allInnerTexts()).join(' '), /Fass A/);
   });
 });
+
+test('browser: existing certificate becomes the participation image in detail and overview', async () => {
+  await session(async ({page, base, open}) => {
+    const root = '/api/cask-participations';
+    const post = async (url, body, method = 'POST') => {
+      const response = await fetch(base + url, {method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+      assert.equal(response.status, method === 'POST' ? 201 : 200);
+      return response.json();
+    };
+    const contract = await post(root, {name: 'Finglassie', provider: 'The Caskhound'});
+    const bytes = Buffer.from('89504e470d0a1a0a0000000d4948445200000002000000020802000000fdd49a730000001649444154789c63fcffff3f030303130303030303030024060301fc35de9b0000000049454e44ae426082', 'hex');
+    await post(`${root}/${contract.id}/files`, {filename: 'Ownership certificate.png', data: `data:image/png;base64,${bytes.toString('base64')}`});
+    await open({query: '?view=casks'});
+    await page.locator('.cask-card [data-mode=open]').click();
+    assert.equal(await page.locator('.cask-detail-sections .cask-cover').count(), 0);
+    const select = page.locator('.ds-document-section [data-mode=set-primary-image]');
+    assert.equal(await select.count(), 1);
+    await select.click();
+    const cover = page.locator('.cask-detail-sections .cask-cover img');
+    await cover.waitFor();
+    assert.equal(await cover.getAttribute('alt'), 'Ownership certificate.png');
+    assert.ok((await cover.getAttribute('src')).endsWith('/image'));
+    assert.equal(await cover.evaluate(img => img.decode().then(() => img.naturalWidth)), 2, 'selected image is decodable in the browser');
+    await page.locator('.cask-detail-sections [data-cask-cover]').click({force: true, timeout: 5000});
+    await page.locator('.photo-lightbox').waitFor();
+    await page.locator('.dialog .dialog-head [data-act=close-modal]').click();
+    assert.equal(await page.locator('.ds-document-section [data-mode=clear-primary-image]').count(), 1);
+    await page.locator('.ds-back-nav [data-act=goto-casks]').click();
+    const overview = page.locator('.cask-card .cask-cover img');
+    await overview.waitFor();
+    assert.equal(await overview.getAttribute('alt'), 'Ownership certificate.png');
+    await page.setViewportSize({width: 320, height: 900});
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  });
+});

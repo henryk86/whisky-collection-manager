@@ -281,3 +281,39 @@ test('map projection exposes limited cask facts and counts deliveries only in ph
     assert.equal(site.bottleCount, 4);
   } finally {await ctx.stop();}
 });
+
+test('participation cover reuses a stored image document, validates its role and survives persistence', async () => {
+  const ctx = await startTestServer();
+  const root = '/api/cask-participations';
+  const send = async (url, method = 'GET', body) => {
+    const response = await fetch(ctx.base + url, {method, headers: body ? {'Content-Type': 'application/json'} : {},
+      body: body ? JSON.stringify(body) : undefined});
+    return {status: response.status, data: await response.json()};
+  };
+  try {
+    const created = await send(root, 'POST', {name: 'Certificate participation'});
+    assert.equal(created.status, 201);
+    const url = `${root}/${created.data.id}`;
+    const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000002000000020802000000fdd49a730000001649444154789c63fcffff3f030303130303030303030024060301fc35de9b0000000049454e44ae426082', 'hex');
+    const image = await send(`${url}/files`, 'POST', {filename: 'certificate.png', data: `data:image/png;base64,${png.toString('base64')}`});
+    assert.equal(image.status, 201, JSON.stringify(image.data));
+    const pdf = await send(`${url}/files`, 'POST', {filename: 'invoice.pdf', data: 'data:application/pdf;base64,' + Buffer.from('%PDF-1.4\n%%EOF\n').toString('base64')});
+    assert.equal(pdf.status, 201);
+    assert.equal((await send(`${url}/files/${pdf.data.id}`, 'PATCH', {role: 'primaryImage'})).status, 400);
+    assert.equal((await send(`${url}/files/${image.data.id}`, 'PATCH', {role: 'primaryImage'})).status, 200);
+    let contract = (await send(root)).data.contracts[0];
+    assert.equal(contract.files.find(file => file.id === image.data.id).role, 'primaryImage');
+    assert.equal(contract.files.find(file => file.id === pdf.data.id).role, undefined);
+    const preview = await fetch(ctx.base + `${url}/files/${image.data.id}/image`);
+    assert.equal(preview.status, 200);
+    assert.equal(preview.headers.get('content-type'), 'image/png');
+    assert.deepEqual(Buffer.from(await preview.arrayBuffer()), png);
+    assert.equal((await fetch(ctx.base + `${url}/files/${pdf.data.id}/image`)).status, 404);
+    const stored = loadCollectionFiles(path.join(ctx.dir, 'data')).collection.caskParticipations?.[0];
+    assert.equal(stored?.files.find(file => file.id === image.data.id).role, 'primaryImage');
+    assert.equal((await send(`${url}/files/${image.data.id}`, 'PATCH', {role: null})).status, 200);
+    assert.equal((await fetch(ctx.base + `${url}/files/${image.data.id}/image`)).status, 404);
+    contract = (await send(root)).data.contracts[0];
+    assert.equal(contract.files.filter(file => file.role === 'primaryImage').length, 0);
+  } finally {await ctx.stop();}
+});

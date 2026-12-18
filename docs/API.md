@@ -413,6 +413,8 @@ Server wie bisher das aktuelle UTC-Kalenderdatum.
 | POST | `/{id}/positions/{position}/deliveries` | Flaschen übernehmen |
 | POST | `/{id}/files` | Dokument anhängen |
 | GET / DELETE | `/{id}/files/{file}` | Dokument herunterladen / löschen |
+| PATCH | `/{id}/files/{file}` | Bilddokument als Beteiligungsbild markieren oder Markierung entfernen (`role: "primaryImage"` bzw. `null`) |
+| GET | `/{id}/files/{file}/image` | Markiertes Bild geschützt und inline anzeigen |
 
 Änderungen an bestehenden Beteiligungen akzeptieren den optionalen Header `If-Match`
 mit dem in GET gelieferten `editRevision`-Wert (auch als kommaseparierte
@@ -426,7 +428,8 @@ Das Löschen einer Fassposition mit Lieferbelegen und das Löschen ihrer
 übergeordneten Beteiligung sind zum Schutz der unveränderlichen Belege
 nicht zulässig (HTTP 409, `api.errors.caskHasDeliveries`). Fehlende Header
 bleiben für ältere API-Clients zulässig; ein tatsächlich abweichender Header
-liefert 412. Neue Fassdokumente liegen in einem typisierten Unterordner
+liefert 412. Genau ein Bilddokument einer Beteiligung kann optional als Beteiligungsbild markiert sein. JPG, PNG, WebP und GIF sind zulässig; PDF bleibt ein normaler Dateianhang. Die Auswahl wird ausschließlich als `role` am bestehenden Dokument gespeichert und erscheint auch in der Beteiligungsübersicht. Wird das Bild gelöscht, entfällt die Darstellung.
+Neue Fassdokumente liegen in einem typisierten Unterordner
 (`documents/cask-<id>/`); bestehende ältere Dokumentpfade bleiben lesbar.
 Die UUID-Namensräume von Abfüllungen, Flaschen, Beteiligungen und Positionen
 sind unabhängig. Neuanlagen und Lieferungen

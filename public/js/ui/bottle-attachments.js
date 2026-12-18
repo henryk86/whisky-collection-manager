@@ -88,6 +88,11 @@ export function renderDocumentAttachments(id, files, {owner = 'bottle', draft = 
         'data-evidence': String(!file.purchaseEvidence), 'aria-label': t('detail.documents.evidenceNamed', {name: file.name})}}),
     openPreview: t('detail.documents.openPreview'), fileLabel: file.name,
     formatFileSize: formatFileSize(file.size),
+    primaryImageAction: owner === 'cask' && /^image\/(?:jpeg|png|webp|gif)$/.test(file.mimeType) ? actionButton({
+      responsive: true, label: t(file.role === 'primaryImage' ? 'cask.removePrimaryImage' : 'cask.setPrimaryImage'),
+      action: 'cask-action', data: {mode: file.role === 'primaryImage' ? 'clear-primary-image' : 'set-primary-image', id, child: file.id},
+      icon: editIcon, wrapLabel: true,
+    }) : '',
     deleteFileButton: actionButton({
       responsive: true, label: t('common.actions.delete'), action: cask ? 'cask-action' : 'delete-file', variant: 'destructive',
       data: caskDraft ? {mode: 'remove-draft-file', id: file.id} : cask ? {mode: 'remove-file', id, child: file.id} : {id, 'file-id': file.id}, ariaLabel: t('detail.documents.deleteNamed', {name: file.name}),

@@ -236,6 +236,42 @@ export async function uploadContractFile(id, input, expected) {
   }
 }
 
+/** Sets or clears the unique participation image without duplicating document bytes.
+ * @param {string} id Participation identifier.
+ * @param {string} fileId Document identifier.
+ * @param {string|null} role Primary-image role or null to clear it.
+ * @param {string|undefined} expected Optional parent metadata validator.
+ * @return {Promise<Contract>} Updated participation.
+ */
+export function setContractImage(id, fileId, role, expected) {
+  return change(collection => {
+    const contract = find(collection, id);
+    requireEditRevision({...contractFields(contract), id: contract.id}, expected);
+    const file = contract.files.find(item => item.id === fileId);
+    if (!file) throw fail('File not found', 404, 'api.errors.fileNotFound');
+    if (role !== null && role !== 'primaryImage') throw fail('Invalid image role', 400, 'api.errors.invalidCaskParticipation');
+    if (role === 'primaryImage' && !/^image\/(?:jpeg|png|webp|gif)$/.test(file.mimeType)) {
+      throw fail('Not a supported image', 400, 'api.errors.invalidCaskParticipation');
+    }
+    for (const item of contract.files) delete item.role;
+    if (role) file.role = role;
+    return contract;
+  });
+}
+
+/** Serves the selected certificate through the existing authenticated inline-image contract.
+ * @param {string} id Participation identifier.
+ * @param {string} fileId Selected image identifier.
+ * @return {{bytes:Buffer,type:string}} Validated image bytes and MIME type.
+ */
+export function previewContractImage(id, fileId) {
+  const file = find(read(), id).files.find(item => item.id === fileId && item.role === 'primaryImage');
+  if (!file || !/^image\/(?:jpeg|png|webp|gif)$/.test(file.mimeType)) {
+    throw fail('Image not found', 404, 'api.errors.fileNotFound');
+  }
+  return {bytes: readDocument(file.path), type: file.mimeType};
+}
+
 /** Downloads only a document owned by the requested contract.
  * @param {string} id Contract ID.
  * @param {string} fileId Attachment ID.

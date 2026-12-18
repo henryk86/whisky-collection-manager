@@ -15,9 +15,12 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:card -->
-{{content:header}}<div class="cask-meta"><span>{{text:meta}}</span>{{content:price}}
+<div class="cask-card-layout">
+  {{content:cover}}
+  <div class="cask-card-body">{{content:header}}<div class="cask-meta"><span>{{text:meta}}</span>{{content:price}}
 </div>
-{{content:table}}
+    {{content:table}}</div>
+</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:table -->
@@ -54,7 +57,10 @@
 
 <!-- wcm-template:detail -->
 <div class="cask-detail-sections ds-section-stack">
-  <section>{{content:contract}}</section>
+  <section class="{{attr:detailClass}}">
+    {{content:cover}}
+    {{content:contract}}
+  </section>
   <section>{{content:positionsHeading}}{{content:positions}}</section>
   <section>{{content:documentsHeading}}{{content:documents}}</section>
 </div>
@@ -133,4 +139,19 @@
 
 <!-- wcm-template:dateHeading -->
 <th scope="col">{{t:cask.expectedOn}}</th>
+<!-- /wcm-template -->
+
+<!-- wcm-template:cover -->
+<button
+  type="button"
+  class="cask-cover hero-photo hero-photo-open"
+  data-act="open-photo"
+  data-cask-cover
+  aria-label="{{t:cask.openPrimaryImage}}">
+  <img
+    src="{{attr:imageUrl}}"
+    alt="{{text:alt}}"
+    loading="lazy"
+    decoding="async">
+</button>
 <!-- /wcm-template -->

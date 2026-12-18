@@ -129,12 +129,16 @@ export function validateCaskParticipations(collection, documentPaths) {
       valid(position.phase !== 'completed' || position.expected === null || received === position.expected);
     }
     const files = new Set();
+    let primaryImages = 0;
     for (const file of contract.files) {
       valid(file && uuid(file.id) && !files.has(file.id) && (isDocumentPath(file.path, `cask-${contract.id}`) || isDocumentPath(file.path, contract.id)) && !documentPaths.has(file.path));
       valid(typeof file.name === 'string' && file.name.length > 0 && file.name.length <= 180 && !/[\\/\x00-\x1f\x7f]/.test(file.name));
       valid(Number.isSafeInteger(file.size) && file.size > 0 && file.size <= MAX_DOCUMENT_BYTES && typeof file.mimeType === 'string' && file.mimeType.length < 150 && /^[a-f0-9]{64}$/i.test(file.sha256) && Number.isFinite(Date.parse(file.uploadedAt)));
+      valid(file.role === undefined || (file.role === 'primaryImage' && /^image\/(?:jpeg|png|webp|gif)$/.test(file.mimeType)));
+      if (file.role === 'primaryImage') primaryImages++;
       files.add(file.id);
       documentPaths.add(file.path);
     }
+    valid(primaryImages <= 1);
   }
 }

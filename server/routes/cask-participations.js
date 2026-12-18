@@ -89,6 +89,24 @@ export const caskParticipationRoutes = [
     run: ([id], body, req) => services.uploadContractFile(id, body, req.headers['if-match']),
   },
   {
+    method: 'PATCH', path: /^\/api\/cask-participations\/([\w-]+)\/files\/([\w-]+)$/,
+    /** Updates the selected participation image.
+     * @param {string[]} ids Participation and file identifiers.
+     * @param {{role:string|null}} body Requested image role.
+     * @param {import('node:http').IncomingMessage} req Request validator.
+     * @return {ReturnType<typeof services.setContractImage>} Updated participation.
+     */
+    run: ([id, file], body, req) => services.setContractImage(id, file, body?.role, req.headers['if-match']),
+  },
+  {
+    method: 'GET', path: /^\/api\/cask-participations\/([\w-]+)\/files\/([\w-]+)\/image$/, inlineImage: true,
+    /** Reads the marked image using the standard protected inline image response.
+     * @param {string[]} ids Participation and file identifiers.
+     * @return {ReturnType<typeof services.previewContractImage>} Image data.
+     */
+    run: ([id, file]) => services.previewContractImage(id, file),
+  },
+  {
     method: 'GET', path: /^\/api\/cask-participations\/([\w-]+)\/files\/([\w-]+)\/preview$/, inlinePdf: true,
     /** Previews an authorized cask PDF with the same validation as bottle documents.
      * @param {string[]} ids Contract and document captures.

@@ -158,12 +158,24 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
     return present.length ? detailGrid(composeMarkup(present.map(([key, value]) => detailField({label: label(key), value}))), {columns: 2, tag: 'dl'}) : '';
   }
 
+  /** Renders an existing selected document with the shared detail photo surface.
+   * @param {!Object} contract Participation.
+   * @return {import('../ui/render-plan.js').RenderPlan|string} Selected image or no content.
+   */
+  function cover(contract) {
+    const file = contract.files.find(item => item.role === 'primaryImage');
+    if (!file) return '';
+    const url = `${endpoint}/${encodeURIComponent(contract.id)}/files/${encodeURIComponent(file.id)}/image`;
+    return renderTemplate('cover', {imageUrl: url, alt: file.name});
+  }
+
   /** Renders the overview contract card.
    * @param {!Object} contract Contract with cask positions.
    * @return {!import('../ui/render-plan.js').RenderPlan} Contract panel.
    */
   function card(contract) {
     return panel({className: 'cask-card', content: renderTemplate('card', {
+      cover: cover(contract),
       header: sectionHeader({title: contract.name, description: [contract.provider, contract.reference].filter(Boolean).join(' · '),
         layout: 'tasting-panel-heading', actions: button('open', t('cask.details'), contract, '', {icon: chevronRightIcon, responsive: true})}),
       meta: t('cask.positionCount', {count: contract.positions.length}) + ' · ' + (expectedCount(contract.positions) === null ? t('cask.unknownYield') : t('cask.expectedCount', {count: expectedCount(contract.positions)})),
@@ -226,6 +238,8 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
   function detail(contract) {
     const received = contract.positions.reduce((sum, item) => sum + count(item), 0);
     return renderTemplate('detail', {
+      detailClass: cover(contract) ? 'two-col detail-summary-grid' : '',
+      cover: cover(contract),
       contract: panel({content: composeMarkup(
         sectionHeader({
           title: t('cask.contractDetails'),
@@ -496,6 +510,12 @@ export function createCaskView({state, shell, navigate, showModal, closeModal, c
     if (!contract) return;
     if (mode === 'open') return navigate('casks', id);
     if (mode === 'map') return navigate('map', id, {mapFocusType: 'cask'});
+    if (mode === 'set-primary-image' || mode === 'clear-primary-image') {
+      return action(() => request(`${endpoint}/${encodeURIComponent(id)}/files/${encodeURIComponent(child)}`, {
+        method: 'PATCH', headers: {'If-Match': contract.editRevision},
+        body: JSON.stringify({role: mode === 'set-primary-image' ? 'primaryImage' : null}),
+      }));
+    }
     const position = contract.positions.find(item => item.id === child);
     if (mode.startsWith('remove-')) {
       const suffix = mode === 'remove-contract' ? '' : mode === 'remove-file' ? '/files/' + child : '/positions/' + child;

@@ -184,7 +184,8 @@
  *
  * @typedef {{id:string,bottlingId:string,bottleIds:string[],date:string}} CaskDelivery
  * @typedef {CaskPositionFields & {id:string,deliveries:CaskDelivery[]}} CaskPosition
- * @typedef {CaskContractFields & {id:string,positions:CaskPosition[],files:BottleFile[]}} CaskParticipation
+ * @typedef {BottleFile & {role?: 'primaryImage'}} CaskDocument
+ * @typedef {CaskContractFields & {id:string,positions:CaskPosition[],files:CaskDocument[]}} CaskParticipation
  *
  * @typedef {Object} Collection
  * @property {13} schemaVersion
