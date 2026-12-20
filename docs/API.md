@@ -7,6 +7,11 @@ Basisadresse: `https://<SERVER-IP>:3543`; Collection `schemaVersion: 13`. Betrie
 - Unbekannte Fehler: neutrale englische Meldung mit HTTP-Status, keine Interna. Konflikt 409, nicht gefunden 404.
 - Definitionen: `server/routes/`; schreibbare Felder/Normalisierung: `server/domain/normalization.js`.
 
+### Destillerien und Standortsuche
+
+- `POST /api/map/find-distillery`: nutzerinitiierte OpenStreetMap-/Nominatim-Suche nach Destillerien; liefert pro Treffer Name, Koordinaten und, falls verfügbar, `country` aus den Adressdetails. Keine Hintergrundabfragen.
+- `POST /api/distilleries` und `PATCH /api/distilleries/:id`: optionales `country` (Land der produzierenden Destillerie, maximal 100 Zeichen), zusammen mit Name, Status und Koordinaten. Fehlende Länderangaben bleiben erlaubt; beim Bearbeiten ohne `country` bleibt der vorhandene Wert erhalten.
+
 ### Anmeldung und Nutzerverwaltung
 
 - `GET /api/auth/session`: öffentlich; Status `{required, user, canManageUsers}` (ohne Passwort-Hashes); bei einer Neuinstallation mit offenem Ersteinrichtungshinweis optional `setupNoticeId` (öffentliche, nicht geheime Kennung für den serverweiten Ersteinrichtungshinweis; nur ohne Sitzung und Loginpflicht)
@@ -460,7 +465,7 @@ physische Flaschen plus noch offene Ansprüche (bei unbekannter Menge 1,
 bei abgeschlossenen/stornierten Positionen 0); bereits übernommene Flaschen
 werden nicht erneut als offene Ansprüche gezählt.
 
-`POST /api/map/find-distillery` mit `{ "name": "Kilchoman" }` startet **nur nach Benutzeraktion** eine externe OpenStreetMap-Nominatim-Suche und gibt bis zu fünf Kandidaten der Form `{ "name": "…", "latitude": 55.7869, "longitude": -6.4308 }` zurück. Dies verändert die Sammlung **nicht**: Erst nach Auswahl und separatem `PATCH /api/distilleries/:id` werden Koordinaten gespeichert. Die Suche ist auf eine Anfrage pro 1,2 Sekunden begrenzt, cached Ergebnisse 24 Stunden und kann bei Nichtverfügbarkeit `503`, bei zu rascher Folge `429` liefern. OSM-Nutzungsbedingungen: https://operations.osmfoundation.org/policies/nominatim/.
+`POST /api/map/find-distillery` mit `{ "name": "Kilchoman" }` startet **nur nach Benutzeraktion** eine externe OpenStreetMap-Nominatim-Suche und gibt bis zu fünf Kandidaten der Form `{ "name": "…", "latitude": 55.7869, "longitude": -6.4308, "country": "United Kingdom" }` zurück. Dies verändert die Sammlung **nicht**: Erst nach Auswahl und separatem Speichern im Destillerieformular werden Koordinaten und, falls geliefert, das Land übernommen. Das Land bleibt manuell bearbeitbar. Die Suche ist auf eine Anfrage pro 1,2 Sekunden begrenzt, cached Ergebnisse 24 Stunden und kann bei Nichtverfügbarkeit `503`, bei zu rascher Folge `429` liefern. OSM-Nutzungsbedingungen: https://operations.osmfoundation.org/policies/nominatim/.
 
 ## Analyse und Datumsfilter
 

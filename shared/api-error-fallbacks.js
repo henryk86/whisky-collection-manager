@@ -125,6 +125,7 @@ export const apiErrorFallbacks = Object.freeze({
   "api.errors.invalidDateField": "Invalid date: {field}",
   "api.errors.invalidDeletionOption": "Invalid deletion option.",
   "api.errors.invalidDistillery": "Invalid distillery.",
+  "api.errors.invalidDistilleryCountry": "Invalid distillery country.",
   "api.errors.invalidDistilleryLatitude": "Invalid distillery latitude.",
   "api.errors.invalidDistilleryLongitude": "Invalid distillery longitude.",
   "api.errors.invalidDistilleryOrigin": "Invalid distillery origin.",

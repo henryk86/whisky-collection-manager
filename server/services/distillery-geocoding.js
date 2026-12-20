@@ -44,7 +44,7 @@ export async function findDistilleryLocations(input, {now = Date.now,
     url.searchParams.set('q', `${name} distillery`);
     url.searchParams.set('format', 'jsonv2');
     url.searchParams.set('limit', '5');
-    url.searchParams.set('addressdetails', '0');
+    url.searchParams.set('addressdetails', '1');
   } catch {
     throw fail('Ungültiger OSM-Geocoding-Endpunkt', 503, "api.errors.invalidOSMGeocodingEndpoint");
   }
@@ -71,6 +71,7 @@ export async function findDistilleryLocations(input, {now = Date.now,
   const matches = raw.slice(0, 5).map(item => ({
     name: String(item.display_name || '').slice(0, 250),
     latitude: Number(item.lat), longitude: Number(item.lon),
+    country: typeof item.address?.country === 'string' ? item.address.country.trim().slice(0, 100) : '',
   })).filter(item => item.name && Number.isFinite(item.latitude) && Math.abs(item.latitude) <= 90 && Number.isFinite(item.longitude) && Math.abs(item.longitude) <= 180);
   cache.set(key, {at: now(), matches});
   if (cache.size > 500) cache.delete(cache.keys().next().value);

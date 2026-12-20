@@ -19,6 +19,7 @@ const definitions = [
   {id: 'new_zealand', key: 'countries.newZealand', aliases: ['Neuseeland', 'new zealand']},
   {id: 'spain', key: 'countries.spain', aliases: ['Spanien', 'spain']},
   {id: 'iceland', key: 'countries.iceland', aliases: ['Island', 'iceland']},
+  {id: 'faroe_islands', key: 'countries.faroeIslands', aliases: ['Färöer', 'Färöer-Inseln', 'Faroe Islands', 'Faroe Islands (the)', 'FO']},
   {id: 'czechia', key: 'countries.czechia', aliases: ['Tschechien', 'czechia']},
   {id: 'south_korea', key: 'countries.southKorea', aliases: ['Südkorea', 'south korea']},
   {id: 'poland', key: 'countries.poland', aliases: ['Polen', 'poland']},

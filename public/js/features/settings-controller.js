@@ -45,6 +45,7 @@ export function createSettingsController({state, action, closeModal,
       renderTemplate('distilleryForm', {
         id: id || '',
         name: current?.name || '',
+        country: current?.country || '',
         content: composeMarkup([
           ["active", t("map.status.active")],
           ["closed", t("home.status.closed")],
@@ -92,6 +93,7 @@ export function createSettingsController({state, action, closeModal,
     const previousDistillery = id ? (state.settingsResource || state.mapResource || state.collection).distilleries.find(entry => entry.id === id) : null;
     const previousLocation = previousDistillery ? locationFor(previousDistillery) : null;
     const status = /** @type {HTMLSelectElement} */ (form.elements.namedItem('status')).value;
+    const country = /** @type {HTMLInputElement} */ (form.elements.namedItem('country')).value.trim();
     if (!name) return toast(t("features.validation.distilleryNameRequired"), true);
     const rawLat = /** @type {HTMLInputElement} */ (form.elements.namedItem('latitude')).value.trim().replace(',', '.');
     const rawLon = /** @type {HTMLInputElement} */ (form.elements.namedItem('longitude')).value.trim().replace(',', '.');
@@ -110,7 +112,7 @@ export function createSettingsController({state, action, closeModal,
       {
         method: id ? 'PATCH' : 'POST',
         ...(id ? {headers: editCondition(form.dataset.editRevision)} : {}),
-        body: JSON.stringify({name, status, latitude, longitude}),
+        body: JSON.stringify({name, status, country, latitude, longitude}),
       }
     ));
     if (!saved.ok) {submit.disabled = false; return;}
@@ -149,7 +151,7 @@ export function createSettingsController({state, action, closeModal,
   async function findDistilleryLocation() {
     const name = /** @type {HTMLInputElement} */ (query('#distillery-name'))?.value.trim();
     if (!name) return toast(t("features.validation.distilleryNameRequiredForSearch"), true);
-    const output = /** @type {HTMLElement & {_candidates?: Array<{name: string, latitude: number, longitude: number}>}} */ (query('#distillery-location-results'));
+    const output = /** @type {HTMLElement & {_candidates?: Array<{name: string, latitude: number, longitude: number, country: string}>}} */ (query('#distillery-location-results'));
     const button = /** @type {HTMLButtonElement} */ (query('[data-act="find-distillery-location"]'));
     if (!output || !button) return;
     button.disabled = true;
@@ -184,11 +186,12 @@ export function createSettingsController({state, action, closeModal,
    * @param {*} button Button control involved in the interaction.
    */
   function applyDistilleryLocation(button) {
-    const output = /** @type {HTMLElement & {_candidates?: Array<{name: string, latitude: number, longitude: number}>}} */ (query('#distillery-location-results'));
+    const output = /** @type {HTMLElement & {_candidates?: Array<{name: string, latitude: number, longitude: number, country: string}>}} */ (query('#distillery-location-results'));
     const item = output?._candidates?.[Number(button.dataset.index)];
     if (!item) return;
     /** @type {HTMLInputElement} */ (query('#distillery-latitude')).value = String(item.latitude);
     /** @type {HTMLInputElement} */ (query('#distillery-longitude')).value = String(item.longitude);
+    if (item.country) /** @type {HTMLInputElement} */ (query('#distillery-country')).value = item.country;
     replaceContent(output, renderTemplate('hint4'));
   }
 

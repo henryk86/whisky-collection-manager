@@ -27,6 +27,7 @@ test(
             display_name: 'Kilchoman Distillery, Isle of Islay',
             lat: '55.7869',
             lon: '-6.4308',
+            address: {country: 'United Kingdom', country_code: 'gb'},
           },
           {display_name: 'Invalid', lat: '999', lon: '-6'},
         ],
@@ -44,6 +45,8 @@ test(
     );
     assert.equal(one.length, 1);
     assert.equal(one[0].latitude, 55.7869);
+    assert.equal(one[0].country, 'United Kingdom');
+    assert.equal(calls[0].url.searchParams.get('addressdetails'), '1');
     assert.equal(calls.length, 1);
     assert.ok(calls[0].url.toString().includes('Unique+Test+Kilchoman+distillery'));
     assert.ok(calls[0].options.headers['User-Agent'].includes('WhiskyCollectionManager'));

@@ -53,10 +53,30 @@ test(
         server.base,
         '/api/distilleries',
         'POST',
-        {name: 'Bespoke Distillery', latitude: 50.23, longitude: 7.17}
+        {name: 'Bespoke Distillery', country: 'Faroe Islands', latitude: 50.23, longitude: 7.17}
       );
       assert.equal(created.status, 201);
       assert.equal(created.data.longitude, 7.17);
+      assert.equal(created.data.country, 'Faroe Islands');
+      const countryPreserved = await requestJson(
+        server.base, `/api/distilleries/${created.data.id}`, 'PATCH',
+        {name: 'Bespoke Distillery', status: 'active'}
+      );
+      assert.equal(countryPreserved.status, 200);
+      assert.equal(countryPreserved.data.country, 'Faroe Islands');
+      const countryChanged = await requestJson(
+        server.base, `/api/distilleries/${created.data.id}`, 'PATCH',
+        {name: 'Bespoke Distillery', country: 'Färöer'}
+      );
+      assert.equal(countryChanged.status, 200);
+      assert.equal(countryChanged.data.country, 'Färöer');
+      const invalidCountry = await requestJson(
+        server.base, `/api/distilleries/${created.data.id}`, 'PATCH',
+        {name: 'Bespoke Distillery', country: {name: 'Färöer'}}
+      );
+      assert.equal(invalidCountry.status, 400);
+      const persistedCountry = JSON.parse(fs.readFileSync(path.join(server.dir, 'data', 'distilleries.json')));
+      assert.equal(persistedCountry.distilleries.find(d => d.id === created.data.id).country, 'Färöer');
       const existing = await requestJson(server.base, '/api/distilleries', 'POST', {name: 'No Coordinate Distillery'});
       assert.equal(existing.status, 201);
       assert.equal(existing.data.latitude, null);
