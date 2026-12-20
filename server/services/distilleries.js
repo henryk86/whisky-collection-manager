@@ -50,6 +50,19 @@ function validStatus(value) {
 }
 
 /**
+ * Validates an optional producing-country label received from the UI.
+ *
+ * @param {unknown} value User-provided country label.
+ * @return {string} Trimmed country label; empty text denotes no assignment.
+ */
+function countryFromInput(value) {
+  if (typeof value !== 'string' || value.length > 100 || /[\x00-\x1f]/.test(value)) {
+    throw fail('Ungültiges Herkunftsland', 400, 'api.errors.invalidDistilleryCountry');
+  }
+  return value.trim();
+}
+
+/**
  * Creates a distillery with a unique name, validated status and normalized location.
  *
  * @param {*} input Input to process.
@@ -61,6 +74,7 @@ export function createDistillery(input) {
       id: uid(),
       name: uniqueName(collection, input.name),
       status: validStatus(input.status || 'unknown'),
+      ...(Object.hasOwn(input, 'country') ? {country: countryFromInput(input.country)} : {}),
       ...locationFromInput(input),
     };
     collection.distilleries.push(distillery);
@@ -96,6 +110,7 @@ export function updateDistillery(id, input, expected) {
     requireEditRevision(distillery, expected);
     distillery.name = uniqueName(collection, input.name, id);
     if (Object.hasOwn(input, 'status')) distillery.status = validStatus(input.status);
+    if (Object.hasOwn(input, 'country')) distillery.country = countryFromInput(input.country);
     if (Object.hasOwn(input, 'latitude') || Object.hasOwn(input, 'longitude')) {
       Object.assign(distillery, locationFromInput(input));
     }

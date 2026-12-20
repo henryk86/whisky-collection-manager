@@ -91,6 +91,8 @@ test('country aliases share one canonical value and translation key in both lang
     assert.equal(countryTranslationKey(en[key]), key);
   }
   assert.equal(countryId('  gB  '), 'united_kingdom');
+  assert.equal(countryId('Faroe Islands'), 'faroe_islands');
+  assert.equal(countryId('FO'), 'faroe_islands');
   assert.equal(countryId('  constructor  '), 'constructor');
   assert.equal(countryTranslationKey('constructor'), undefined);
   assert.equal(countryId(null), '');

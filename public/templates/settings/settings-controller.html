@@ -16,6 +16,14 @@
   <label class="form-field" for="distillery-status">{{t:features.distilleries.operatingStatus}}
     <select id="distillery-status" name="status">
       {{content:content}}</select></label>
+  <label class="form-field" for="distillery-country">{{t:features.distilleries.countryLabel}}
+    <input
+      id="distillery-country"
+      name="country"
+      type="text"
+      value="{{attr:country}}"
+      maxlength="100"
+      autocomplete="off"></label>
   <div class="map-coordinates-fields">
     <label class="form-field" for="distillery-latitude">{{t:features.map.latitudeLabel}}
       <input
