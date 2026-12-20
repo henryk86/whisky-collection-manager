@@ -1,6 +1,6 @@
 import {bottlingDistilleryIds} from '../../../../shared/collection-selectors.js';
 import {distillationYearsOf, hasBottlingDetail} from '../../../../shared/bottling-properties.js';
-import {buildDistilleryMap} from '../../domain/distillery-map.js';
+import {buildDistilleryMap, openCaskEntitlement} from '../../domain/distillery-map.js';
 import {matchingBottlingSites} from '../../domain/bottling-map-focus.js';
 import {mapBottlingFacts} from '../../domain/map-bottling-meta.js';
 import {displayPhotoPath} from '../../../../shared/photo-images.js';
@@ -60,7 +60,15 @@ export function createMapDataModel(state, showAllDistilleries, selectedId, prior
   const firstRelated = relatedSites.find(site => site.location)?.id || null;
   if (priorFocusId !== (state.selected ? relatedKind + ':' + state.selected : null)) selectedId = firstRelated;
   if (!sites.some(site => site.id === selectedId)) selectedId = relatedBottling || relatedCask ? firstRelated : (sites.find(site => site.bottleCount > 0)?.id || sites[0]?.id || null);
-  return {sites, missing, relatedBottling: relatedBottling || relatedCask, relatedKind, relatedSites, selectedId, priorFocusId: state.selected ? relatedKind + ':' + state.selected : null, bottleTotal: sites.reduce((sum, site) => sum + site.bottleCount, 0)};
+  // The global stock total counts each physical bottle and open entitlement
+  // once. Site totals deliberately retain each known blend contributor, so
+  // summing marker counts would duplicate multi-distillery bottlings.
+  const physicalBottles = resource.bottlings.reduce((sum, bottling) =>
+    sum + (Number.isInteger(bottling.bottleCount) ? bottling.bottleCount : (bottling.bottles || []).length), 0);
+  const openEntitlements = (resource.caskParticipations || []).reduce((sum, contract) =>
+    sum + (contract.positions || []).reduce((positionSum, position) =>
+      positionSum + openCaskEntitlement(position), 0), 0);
+  return {sites, missing, relatedBottling: relatedBottling || relatedCask, relatedKind, relatedSites, selectedId, priorFocusId: state.selected ? relatedKind + ':' + state.selected : null, bottleTotal: physicalBottles + openEntitlements};
 }
 
 /**

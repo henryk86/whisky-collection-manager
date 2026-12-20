@@ -225,3 +225,34 @@ test('map focus keeps cask and bottling with identical IDs separate', async () =
   assert.deepEqual(cask.relatedSites.map(site => site.id), ['two']);
   assert.notEqual(cask.priorFocusId, bottling.priorFocusId);
 });
+
+
+test('map total counts blends and open entitlements once while keeping per-site associations', async () => {
+  const {createMapDataModel} = await import('../../public/js/views/models/map.js');
+  const resource = {
+    distilleries: [
+      {id: 'one', name: 'One', latitude: 55, longitude: -6},
+      {id: 'two', name: 'Two', latitude: 56, longitude: -5},
+      {id: 'unknown', name: 'Unknown location'},
+    ],
+    bottlings: [
+      {id: 'blend', name: 'Blend', distilleryIds: ['one', 'two'], bottleCount: 2},
+      {id: 'single', name: 'Single', distilleryIds: ['one'], bottleCount: 3},
+      {id: 'unmapped', name: 'Unmapped', distilleryIds: ['unknown'], bottleCount: 1},
+    ],
+    caskParticipations: [{id: 'contract', positions: [
+      {id: 'open', distilleryId: 'one', expected: 4, received: 2, phase: 'maturing'},
+      {id: 'unknown-yield', distilleryId: 'two', expected: null, received: 0, phase: 'maturing'},
+      {id: 'closed', distilleryId: 'one', expected: 3, received: 0, phase: 'completed'},
+    ]}],
+  };
+  const snapshot = structuredClone(resource);
+  const model = createMapDataModel({mapResource: resource}, false, null, null);
+  assert.equal(model.bottleTotal, 9); // 6 physical bottles + 3 open entitlement units.
+  assert.equal(model.sites.find(site => site.id === 'one').bottleCount, 7);
+  assert.equal(model.sites.find(site => site.id === 'two').bottleCount, 3);
+  assert.equal(model.missing.find(site => site.id === 'unknown').bottleCount, 1);
+  assert.equal(model.sites.reduce((sum, site) => sum + site.bottleCount, 0), 10);
+  assert.deepEqual(resource, snapshot);
+  assert.equal(createMapDataModel({mapResource: resource}, true, null, null).bottleTotal, 9);
+});
