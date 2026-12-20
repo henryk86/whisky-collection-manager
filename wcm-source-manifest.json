@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "1.32.1",
+  "version": "1.33.0",
   "files": {
     "public/js/api.js": "024df59f16f81e508d47c3d3ddf7e89dff9940fa437e7d2f3f84a842cd3753e7",
     "public/js/browser-storage.js": "e1f6f77d46a01eb240d61fa498bba52019b6165d024f83230d1b6af15ab7b5cc",
@@ -317,7 +317,7 @@
     "shared/backup-profile-types.js": "534cd693f976fdb57eba99b5c615f9e24c3f684adfb6d28a4aeb1d2a6653e0c9",
     "shared/backup-targets.js": "e5e7dae34a40fd28692c0169a1b7ec9e556f9789a1ff34864f219468b9b5309c",
     "shared/backup-zip.js": "db1f03814ee7214e47e629fa9c95ee3f215900f226e1c9251d614fc994468168",
-    "shared/bottle-status.js": "6cbd752c622dc3f6abf925f72b3ff629af5327e2b4152f0b8bc432bcbc9bd9a1",
+    "shared/bottle-status.js": "0246bd15b56fc09a267a2e38f98e8c28aa23494effb17399cf1c819c5eef881a",
     "shared/bottling-properties.js": "7d902f49eecc24b07855a4e854edaf8503546c5089639a276c0d7235e6532e45",
     "shared/bottling-references.js": "8edc708f2a518ab0fefc5f4fd2ac63915512e33f38c024bce1233f976185ab5c",
     "shared/collection-overview-filters.js": "3cad71c7c45e04b0ef10760acf3c79924cd2e7cda05d2f651f085536e7014d27",

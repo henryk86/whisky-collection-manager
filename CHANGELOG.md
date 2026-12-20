@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.33.0 - 2026-12-20
+
+- feat: add gin and new make as additional bottling categories
+- docs: synchronize warehouse JavaScript budget with performance tests
+
 ## 1.32.1 - 2026-12-18
 
 - fix: show icons and expand mobile collection navigation
