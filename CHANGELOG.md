@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.34.0 - 2026-12-20
+
+- fix: populate distillery country from OpenStreetMap location search
+- feat: update map total calculation to count only mapped blends and entitlements once
+- fix: prevent double counting blends in map stock total
+
 ## 1.33.0 - 2026-12-20
 
 - feat: add gin and new make as additional bottling categories
