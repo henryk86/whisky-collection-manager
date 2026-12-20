@@ -1393,7 +1393,7 @@
   "forms.bottling.select": "Select bottling",
   "forms.bottling.selectPlaceholder": "Select bottling …",
   "forms.bottling.title": "Bottling",
-  "forms.bottling.whiskyCategory": "Whisky category",
+  "forms.bottling.whiskyCategory": "Category",
   "forms.bottling.whiskyNameRequired": "Whisky name *",
   "forms.bottling.subtitle": "Subtitle (optional)",
   "forms.bottling.exampleSubtitle": "e.g. Anthology - The Unicorn's Tale",

@@ -1393,7 +1393,7 @@
   "forms.bottling.select": "Abfüllung auswählen",
   "forms.bottling.selectPlaceholder": "Abfüllung auswählen …",
   "forms.bottling.title": "Abfüllung",
-  "forms.bottling.whiskyCategory": "Whisky-Kategorie",
+  "forms.bottling.whiskyCategory": "Kategorie",
   "forms.bottling.whiskyNameRequired": "Whiskyname *",
   "forms.bottling.subtitle": "Zusatzbezeichnung (optional)",
   "forms.bottling.exampleSubtitle": "z. B. Anthology - The Unicorn's Tale",
