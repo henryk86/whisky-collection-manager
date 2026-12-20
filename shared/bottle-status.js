@@ -19,11 +19,13 @@ export function isBottleStatus(value) {
   return typeof value === 'string' && Object.hasOwn(BOTTLE_STATUS_DEFINITIONS, value);
 }
 
-/** International Scotch whisky category designations keyed by their stable IDs. */
+/** Canonical whisky categories and the additional Gin/New Make bottling types, keyed by stable IDs. */
 export const WHISKY_TYPE_LABELS = Object.freeze({
   single_malt: 'Single Malt Scotch Whisky',
   single_grain: 'Single Grain Scotch Whisky',
   blended_malt: 'Blended Malt Scotch Whisky',
   blended_grain: 'Blended Grain Scotch Whisky',
   blended_scotch: 'Blended Scotch Whisky',
+  gin: 'Gin',
+  new_make: 'New Make',
 });
