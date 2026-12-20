@@ -1,6 +1,6 @@
 import {bottlingDistilleryIds} from '../../../../shared/collection-selectors.js';
 import {distillationYearsOf, hasBottlingDetail} from '../../../../shared/bottling-properties.js';
-import {buildDistilleryMap, openCaskEntitlement} from '../../domain/distillery-map.js';
+import {buildDistilleryMap} from '../../domain/distillery-map.js';
 import {matchingBottlingSites} from '../../domain/bottling-map-focus.js';
 import {mapBottlingFacts} from '../../domain/map-bottling-meta.js';
 import {displayPhotoPath} from '../../../../shared/photo-images.js';
@@ -60,15 +60,26 @@ export function createMapDataModel(state, showAllDistilleries, selectedId, prior
   const firstRelated = relatedSites.find(site => site.location)?.id || null;
   if (priorFocusId !== (state.selected ? relatedKind + ':' + state.selected : null)) selectedId = firstRelated;
   if (!sites.some(site => site.id === selectedId)) selectedId = relatedBottling || relatedCask ? firstRelated : (sites.find(site => site.bottleCount > 0)?.id || sites[0]?.id || null);
-  // The global stock total counts each physical bottle and open entitlement
-  // once. Site totals deliberately retain each known blend contributor, so
-  // summing marker counts would duplicate multi-distillery bottlings.
-  const physicalBottles = resource.bottlings.reduce((sum, bottling) =>
-    sum + (Number.isInteger(bottling.bottleCount) ? bottling.bottleCount : (bottling.bottles || []).length), 0);
-  const openEntitlements = (resource.caskParticipations || []).reduce((sum, contract) =>
-    sum + (contract.positions || []).reduce((positionSum, position) =>
-      positionSum + openCaskEntitlement(position), 0), 0);
-  return {sites, missing, relatedBottling: relatedBottling || relatedCask, relatedKind, relatedSites, selectedId, priorFocusId: state.selected ? relatedKind + ':' + state.selected : null, bottleTotal: physicalBottles + openEntitlements};
+  // The summary describes stock assigned to mapped distilleries, not the
+  // entire collection. Count each bottling and cask position only once even
+  // when a blend appears at several mapped sites. Marker counts still show
+  // every associated contributor independently. Unknown-yield cask
+  // positions still use one visual marker unit, but that placeholder is
+  // not a known outstanding bottle and must not inflate the summary.
+  const mappedBottlings = new Map();
+  const mappedCaskPositions = new Map();
+  for (const site of sites) {
+    for (const bottling of site.bottlings) {
+      if (!mappedBottlings.has(bottling.id)) mappedBottlings.set(bottling.id, bottling.bottleCount);
+    }
+    for (const position of site.caskPositions) {
+      const key = `${position.contractId}:${position.id}`;
+      if (!mappedCaskPositions.has(key)) mappedCaskPositions.set(key, position.expected == null ? 0 : position.bottleCount);
+    }
+  }
+  const bottleTotal = [...mappedBottlings.values(), ...mappedCaskPositions.values()]
+    .reduce((sum, count) => sum + count, 0);
+  return {sites, missing, relatedBottling: relatedBottling || relatedCask, relatedKind, relatedSites, selectedId, priorFocusId: state.selected ? relatedKind + ':' + state.selected : null, bottleTotal};
 }
 
 /**

@@ -227,7 +227,7 @@ test('map focus keeps cask and bottling with identical IDs separate', async () =
 });
 
 
-test('map total counts blends and open entitlements once while keeping per-site associations', async () => {
+test('map total counts mapped blends and open entitlements once while keeping per-site associations', async () => {
   const {createMapDataModel} = await import('../../public/js/views/models/map.js');
   const resource = {
     distilleries: [
@@ -248,11 +248,49 @@ test('map total counts blends and open entitlements once while keeping per-site 
   };
   const snapshot = structuredClone(resource);
   const model = createMapDataModel({mapResource: resource}, false, null, null);
-  assert.equal(model.bottleTotal, 9); // 6 physical bottles + 3 open entitlement units.
+  assert.equal(model.bottleTotal, 7); // 5 mapped physical bottles + 2 known outstanding bottles; the unknown-yield marker is not a bottle.
   assert.equal(model.sites.find(site => site.id === 'one').bottleCount, 7);
   assert.equal(model.sites.find(site => site.id === 'two').bottleCount, 3);
   assert.equal(model.missing.find(site => site.id === 'unknown').bottleCount, 1);
   assert.equal(model.sites.reduce((sum, site) => sum + site.bottleCount, 0), 10);
   assert.deepEqual(resource, snapshot);
-  assert.equal(createMapDataModel({mapResource: resource}, true, null, null).bottleTotal, 9);
+  assert.equal(createMapDataModel({mapResource: resource}, true, null, null).bottleTotal, 7);
+});
+
+
+test('map total excludes the one-unit visual placeholder for unknown-yield cask positions', async () => {
+  const {createMapDataModel} = await import('../../public/js/views/models/map.js');
+  const resource = {
+    distilleries: [{id: 'site', name: 'Site', latitude: 55, longitude: -6}],
+    bottlings: [{id: 'release', name: 'Release', distilleryIds: ['site'], bottleCount: 395}],
+    caskParticipations: [{id: 'contract', positions: [
+      {id: 'four', distilleryId: 'site', expected: 4, received: 0, phase: 'maturing'},
+      {id: 'unknown', distilleryId: 'site', expected: null, received: 0, phase: 'maturing'},
+    ]}],
+  };
+  const model = createMapDataModel({mapResource: resource}, false, null, null);
+  assert.equal(model.bottleTotal, 399);
+  assert.equal(model.sites[0].bottleCount, 400, 'site marker retains the unknown-yield placeholder');
+  assert.equal(model.sites[0].caskPositions.find(p => p.id === 'unknown').bottleCount, 1);
+});
+
+
+test('map summary ignores unmapped stock while counting each mapped bottle once', async () => {
+  const {createMapDataModel} = await import('../../public/js/views/models/map.js');
+  const resource = {
+    distilleries: [
+      {id: 'mapped', name: 'Mapped', latitude: 55, longitude: -6},
+      {id: 'unmapped', name: 'Unmapped'},
+    ],
+    bottlings: [
+      {id: 'on-map', name: 'Mapped release', distilleryIds: ['mapped'], bottleCount: 1},
+      {id: 'off-map', name: 'Unmapped release', distilleryIds: ['unmapped'], bottleCount: 3},
+    ],
+    caskParticipations: [],
+  };
+  const model = createMapDataModel({mapResource: resource}, false, null, null);
+  assert.equal(model.bottleTotal, 1);
+  assert.equal(model.sites[0].bottleCount, 1);
+  assert.equal(model.missing[0].bottleCount, 3);
+  assert.equal(createMapDataModel({mapResource: resource}, true, null, null).bottleTotal, 1);
 });
