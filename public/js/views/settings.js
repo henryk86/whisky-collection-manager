@@ -22,7 +22,7 @@ const renderTemplate = await loadTemplates('settings/settings.html');
 /**
  * Renders the shared compact pagination controls for settings lists.
  * @param {string} list Stable list key.
- * @param {{page: number, pageCount: number}} data Paginated list metadata.
+ * @param {{page: number, pageCount: number, from: number, to: number, total: number}} data Paginated list metadata and visible range.
  * @return {!import('../ui/render-plan.js').RenderPlan} Compact navigation controls.
  */
 function settingsListPager(list, data) {
@@ -62,7 +62,7 @@ export function updateSettingsListPage(state, list, requestedPage = 0) {
   const page = Math.max(1, Math.min(pageCount, requestedPage || Number(state[key]) || 1));
   state[key] = page;
   const visible = new Set(matching.slice((page - 1) * SETTINGS_LIST_PAGE_SIZE, page * SETTINGS_LIST_PAGE_SIZE));
-  rows.forEach(row => {row.hidden = !visible.has(row);});
+  rows.forEach(row => {row.toggleAttribute('hidden', !visible.has(row));});
   const pager = panel.querySelector(`[data-list-pager="${list}"]`);
   if (pager) {
     const data = {page, pageCount, from: matching.length ? (page - 1) * SETTINGS_LIST_PAGE_SIZE + 1 : 0,
@@ -77,13 +77,13 @@ export function updateSettingsListPage(state, list, requestedPage = 0) {
         .filter(row => row.querySelector('strong')?.textContent.toLocaleLowerCase('de').includes(term)).length;
       count.textContent = t('settings.categories.resultCount', {count: matches, total});
       const noMatches = panel.querySelector('.panel.section > .distillery-no-results');
-      if (noMatches) noMatches.hidden = matches > 0;
+      if (noMatches) noMatches.toggleAttribute('hidden', matches > 0);
     }
   } else {
     const counter = panel.querySelector('#distillery-count');
     if (counter) counter.textContent = t('settings.distilleries.resultCount', {count: matching.length, total: rows.length});
     const empty = listElement.querySelector('.distillery-no-results');
-    if (empty) empty.hidden = matching.length > 0;
+    if (empty) empty.toggleAttribute('hidden', matching.length > 0);
   }
 }
 
