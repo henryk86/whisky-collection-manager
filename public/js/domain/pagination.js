@@ -4,6 +4,7 @@
  */
 // Every selectable page size is divisible by the supported grid column counts.
 export const DEFAULT_PAGE_SIZE = 24;
+export const SETTINGS_LIST_PAGE_SIZE = 12;
 export const PAGE_SIZE_OPTIONS = Object.freeze([12, 24, 48, 96]);
 export const GRID_COLUMN_OPTIONS = Object.freeze([1, 2, 3, 4]);
 

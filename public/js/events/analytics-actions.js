@@ -32,6 +32,7 @@ export function createAnalyticsActions({navigate, state, render}) {
       if (controls && !button.isConnected) return;
       state.insuranceIncludeSamples = !state.insuranceIncludeSamples;
       state.insuranceMissing = 'all';
+      state.insurancePage = 1;
       if (controls) {
         replaceContent(controls, renderer.settingsInsuranceControls(state));
         const scopeButton = controls.querySelector('[data-act="insurance-samples"]');
@@ -41,6 +42,12 @@ export function createAnalyticsActions({navigate, state, render}) {
     /** Filters the actionable list by one missing type of evidence. @param {!HTMLElement} button Checklist control. */
     'insurance-missing': button => {
       state.insuranceMissing = button.dataset.key;
+      state.insurancePage = 1;
+      render();
+    },
+    /** Displays the adjacent page of missing insurance evidence. @param {!HTMLElement} button Pager action. */
+    'insurance-page': button => {
+      state.insurancePage = Math.max(1, (Number(state.insurancePage) || 1) + (button.dataset.direction === 'next' ? 1 : -1));
       render();
     },
     /**

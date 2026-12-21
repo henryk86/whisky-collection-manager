@@ -2845,5 +2845,8 @@
   "settings.categories.search": "Kategorien durchsuchen",
   "settings.categories.searchPlaceholder": "Kategorien durchsuchen …",
   "settings.categories.resultCount": "{count} von {total}",
-  "settings.categories.noMatches": "Keine passenden Kategorien."
+  "settings.categories.noMatches": "Keine passenden Kategorien.",
+  "settings.categories.noCustom": "Keine eigenen Kategorien vorhanden.",
+  "settings.pagination.label": "Listenseiten",
+  "insurance.pagination.label": "Seiten fehlender Angaben"
 }

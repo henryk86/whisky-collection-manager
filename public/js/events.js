@@ -349,6 +349,11 @@ export function bindEvents(
     /** Renames an existing custom category. @param {HTMLElement} button Category action. @return {Promise<*>} Save result. */
     'add-category': () => settings.promptCategory(),
     'rename-category': button => settings.promptCategory(button.dataset.id),
+    /** Changes a settings list page without re-rendering the search field. @param {!HTMLElement} button Pager action. */
+    'settings-list-page': async button => {
+      const {updateSettingsListPage} = await import('./views/settings.js');
+      updateSettingsListPage(state, button.dataset.list, button.dataset.direction === 'next' ? 1 : -1);
+    },
     /** Confirms deletion of an unused custom category. @param {HTMLElement} button Category action. */
     'remove-category': button => {
       modal.confirmAction(t('settings.categories.removeTitle'), t('settings.categories.removeConfirm'), () => settings.removeCategory(button));
@@ -1043,37 +1048,21 @@ export function bindEvents(
     }
     if (target.id === 'category-search') {
       state.categorySearch = target.value;
-      const term = state.categorySearch.trim().toLocaleLowerCase('de');
-      const rows = queryAll('[data-category-row]');
-      let count = 0;
-      for (const row of /** @type {Iterable<HTMLElement>} */ (rows)) {
-        const match = row.querySelector('strong').textContent.toLocaleLowerCase('de').includes(term);
-        row.hidden = !match;
-        if (match) count++;
-      }
-      const counter = query('#category-count');
-      if (counter) counter.textContent = t('settings.categories.resultCount', {count, total: rows.length});
-      const empty = /** @type {HTMLElement} */ (query('[data-settings-panel="categories"] .distillery-no-results'));
-      if (empty) empty.hidden = count > 0;
+      state.categoryBuiltinPage = 1;
+      state.categoryCustomPage = 1;
+      void import('./views/settings.js').then(({updateSettingsListPage}) => {
+        updateSettingsListPage(state, 'builtin');
+        updateSettingsListPage(state, 'custom');
+      });
       return;
     }
     if (target.id === 'distillery-search') {
       state.distillerySearch = target.value;
-      const term = state.distillerySearch.trim().toLocaleLowerCase('de');
-      const list = query('.distillery-list');
-      if (!list) return;
-      let count = 0;
-      const rows = queryAll('.distillery-row', list);
-      for (const row of /** @type {Iterable<HTMLElement>} */ (rows)) {
-        const match = row.querySelector('strong').textContent.toLocaleLowerCase('de').includes(term);
-        row.hidden = !match;
-        if (match) count++;
-      }
-      const counter = query('#distillery-count');
-      if (counter) counter.textContent = t('settings.distilleries.resultCount', {count, total: rows.length});
-      const empty = /** @type {HTMLElement} */ (query('.distillery-no-results', list));
-      if (empty) empty.hidden = count > 0;
-      list.scrollTop = 0;
+      state.distilleryPage = 1;
+      void import('./views/settings.js').then(({updateSettingsListPage}) => {
+        updateSettingsListPage(state, 'distillery');
+      });
+      return;
     }
     if (target.matches('.distillery-filter')) {
       const term = target.value.trim().toLocaleLowerCase('de');

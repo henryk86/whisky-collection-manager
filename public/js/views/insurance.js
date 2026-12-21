@@ -1,4 +1,5 @@
-import {eyeIcon} from '../ui/action-icons.js';
+import {eyeIcon, chevronLeftIcon, chevronRightIcon} from '../ui/action-icons.js';
+import {paginate} from '../domain/pagination.js';
 import {insuranceInventory, evidenceKeys} from '../domain/insurance.js';
 import {t} from '../i18n/index.js';
 import {composeMarkup} from '../ui/render-plan.js';
@@ -20,6 +21,7 @@ export function insuranceSection(state) {
   const count = data.rows.length;
   const missing = state.insuranceMissing || 'all';
   const outstanding = data.rows.filter(row => missing === 'all' ? !row.complete : !row.checks[missing]);
+  const missingPage = paginate(outstanding, state.insurancePage, 15);
   const coverage = count ? `${number(data.complete / count * 100)} %` : '–';
   return composeMarkup(
     insuranceScope(Boolean(state.insuranceIncludeSamples)),
@@ -37,7 +39,14 @@ export function insuranceSection(state) {
     }), t('insurance.evidenceNote')),
     panel(missing === 'all' ? t('insurance.outstanding') : `${t('insurance.outstanding')} – ${t(evidenceKeys[missing])}`, composeMarkup(
       actionToolbar(actionButton({icon: eyeIcon, label: t('insurance.showAllMissing'), action: 'insurance-missing', data: {key: 'all'}, attributes: {'aria-pressed': String(missing === 'all')}}), {className: 'analytics-insurance-filter-actions'}),
-      detailsTable([t('insurance.number'), t('analytics.table.bottle'), t('insurance.outstanding')], outstanding.map(row => [row.bottle.inventoryNumber || '–', bottlingLink({id: row.bottlingId, bottleId: row.bottle.id, name: row.name}), Object.keys(evidenceKeys).filter(key => !row.checks[key]).map(key => t(evidenceKeys[key])).join(', ')]))
+      detailsTable([t('insurance.number'), t('analytics.table.bottle'), t('insurance.outstanding')], missingPage.items.map(row => [row.bottle.inventoryNumber || '–', bottlingLink({id: row.bottlingId, bottleId: row.bottle.id, name: row.name}), Object.keys(evidenceKeys).filter(key => !row.checks[key]).map(key => t(evidenceKeys[key])).join(', ')])),
+      missingPage.pageCount > 1 ? renderTemplate('insurancePager', {
+        pageLabel: t('home.pagination.pageOf', {page: missingPage.page, total: missingPage.pageCount}),
+        previousButton: actionButton({size: 'small', action: 'insurance-page', icon: chevronLeftIcon, iconOnly: true,
+          ariaLabel: t('home.pagination.previous'), data: {direction: 'prev'}, disabled: missingPage.page <= 1}),
+        nextButton: actionButton({size: 'small', action: 'insurance-page', icon: chevronRightIcon, iconOnly: true,
+          ariaLabel: t('home.pagination.next'), data: {direction: 'next'}, disabled: missingPage.page >= missingPage.pageCount}),
+      }) : ''
     )),
     panel(t('insurance.export'), insuranceExportActions(count), t('insurance.exportNote'))
   );

@@ -7,14 +7,88 @@ import {checkboxInput} from '../ui/fields.js';
 import {WHISKY_TYPE_LABELS} from '../../../shared/bottle-status.js';
 import {tagManagement} from '../ui/tags.js';
 import {headingTitle, pageHeader} from '../ui/headers.js';
-import {newBottlingIcon, downloadIcon, editIcon, successIcon, transferIcon} from '../ui/action-icons.js';
+import {newBottlingIcon, downloadIcon, editIcon, successIcon, transferIcon, chevronLeftIcon, chevronRightIcon} from '../ui/action-icons.js';
 import {currentLanguage, t} from '../i18n/index.js';
 import {settingsInsuranceControls} from './insurance-export-controls.js';
 import {renderBackupSection} from './backups.js';
 import {sectionWorkspace, activateSectionWorkspace} from '../ui/section-navigation.js';
 import {loadTemplates} from '../ui/templates.js';
+import {paginate, SETTINGS_LIST_PAGE_SIZE} from '../domain/pagination.js';
 
 const renderTemplate = await loadTemplates('settings/settings.html');
+
+/**
+ * Renders the shared compact pagination controls for settings lists.
+ * @param {string} list Stable list key.
+ * @param {{page: number, pageCount: number}} data Paginated list metadata.
+ * @return {!import('../ui/render-plan.js').RenderPlan} Compact navigation controls.
+ */
+function settingsListPager(list, data) {
+  return renderTemplate('settingsListPager', {
+    list,
+    ariaLabel: t('settings.pagination.label'),
+    hiddenAttributes: data.pageCount > 1 ? {} : {hidden: true},
+    pageLabel: t('home.pagination.pageOf', {page: data.page, total: data.pageCount}),
+    previousButton: actionButton({size: 'small', icon: chevronLeftIcon, iconOnly: true,
+      ariaLabel: t('home.pagination.previous'), action: 'settings-list-page',
+      data: {list, direction: 'prev'}, disabled: data.page <= 1}),
+    nextButton: actionButton({size: 'small', icon: chevronRightIcon, iconOnly: true,
+      ariaLabel: t('home.pagination.next'), action: 'settings-list-page',
+      data: {list, direction: 'next'}, disabled: data.page >= data.pageCount}),
+  });
+}
+
+/**
+ * Updates a settings list without replacing its search input or changing focus.
+ * Filtering always precedes pagination. The page is clamped after deletions.
+ *
+ * @param {!Object} state Current list page and search state.
+ * @param {string} list Distillery, built-in category or custom category list.
+ * @param {number=} direction Page movement; zero retains the current page.
+ * @return {void} Updates only matching rows and compact navigation controls.
+ */
+export function updateSettingsListPage(state, list, direction = 0) {
+  const category = list !== 'distillery';
+  const panel = document.querySelector(`[data-settings-panel="${category ? 'categories' : 'distilleries'}"]`);
+  if (!panel) return;
+  const listElement = category ? panel.querySelectorAll('.distillery-list')[list === 'builtin' ? 0 : 1] : panel.querySelector('.distillery-list');
+  if (!listElement) return;
+  const key = list === 'distillery' ? 'distilleryPage' : list === 'builtin' ? 'categoryBuiltinPage' : 'categoryCustomPage';
+  const term = String(category ? state.categorySearch || '' : state.distillerySearch || '').trim().toLocaleLowerCase('de');
+  const rows = [...listElement.querySelectorAll('.distillery-row')];
+  const matching = rows.filter(row => row.querySelector('strong')?.textContent.toLocaleLowerCase('de').includes(term));
+  const pageCount = Math.max(1, Math.ceil(matching.length / SETTINGS_LIST_PAGE_SIZE));
+  const page = Math.max(1, Math.min(pageCount, (Number(state[key]) || 1) + direction));
+  state[key] = page;
+  const visible = new Set(matching.slice((page - 1) * SETTINGS_LIST_PAGE_SIZE, page * SETTINGS_LIST_PAGE_SIZE));
+  rows.forEach(row => {row.hidden = !visible.has(row);});
+  const pager = panel.querySelector(`[data-list-pager="${list}"]`);
+  if (pager) {
+    pager.hidden = pageCount <= 1;
+    const label = pager.querySelector('[data-list-page-label]');
+    if (label) label.textContent = t('home.pagination.pageOf', {page, total: pageCount});
+    const previous = pager.querySelector('[data-direction="prev"]');
+    const next = pager.querySelector('[data-direction="next"]');
+    if (previous) previous.disabled = page <= 1;
+    if (next) next.disabled = page >= pageCount;
+  }
+  if (category) {
+    const count = panel.querySelector('#category-count');
+    if (count) {
+      const total = panel.querySelectorAll('[data-category-row]').length;
+      const matches = [...panel.querySelectorAll('[data-category-row]')]
+        .filter(row => row.querySelector('strong')?.textContent.toLocaleLowerCase('de').includes(term)).length;
+      count.textContent = t('settings.categories.resultCount', {count: matches, total});
+      const noMatches = panel.querySelector('.panel.section > .distillery-no-results');
+      if (noMatches) noMatches.hidden = matches > 0;
+    }
+  } else {
+    const counter = panel.querySelector('#distillery-count');
+    if (counter) counter.textContent = t('settings.distilleries.resultCount', {count: matching.length, total: rows.length});
+    const empty = listElement.querySelector('.distillery-no-results');
+    if (empty) empty.hidden = matching.length > 0;
+  }
+}
 
 /**
  * Creates the settings renderer with optional user-management content.
@@ -62,6 +136,12 @@ export function createSettingsView(state, auth = {
     const customCategories = preferences?.customCategories || [];
     const visibleCategories = [...builtInCategories, ...customCategories.map(category => category.name)]
       .filter(name => name.toLocaleLowerCase('de').includes(categoryQuery)).length;
+    const builtInMatches = builtInCategories.filter(name => name.toLocaleLowerCase('de').includes(categoryQuery));
+    const customMatches = customCategories.filter(category => category.name.toLocaleLowerCase('de').includes(categoryQuery));
+    const builtInPage = paginate(builtInMatches, state.categoryBuiltinPage, SETTINGS_LIST_PAGE_SIZE);
+    const customPage = paginate(customMatches, state.categoryCustomPage, SETTINGS_LIST_PAGE_SIZE);
+    const distilleryMatches = distilleries.filter(distillery => distillery.visible);
+    const distilleryPage = paginate(distilleryMatches, state.distilleryPage, SETTINGS_LIST_PAGE_SIZE);
     const warehouseRender = getWarehouseRenderPreferences();
     const general = renderTemplate('panel', {
       headingTitle: headingTitle({title: t('settings.language.label'), }),
@@ -112,9 +192,10 @@ export function createSettingsView(state, auth = {
         icon: newBottlingIcon, label: t("settings.distilleries.add").replace(/^\+\s*/, ''),
         action: 'add-distillery',
       }),
+      distilleryPager: settingsListPager('distillery', distilleryPage),
       sort: composeMarkup(distilleries.map(distillery =>
         renderTemplate('distilleryRow', {
-          hiddenAttributes: distillery.visible ? {} : {"hidden": true},
+          hiddenAttributes: distillery.visible && distilleryPage.items.includes(distillery) ? {} : {"hidden": true},
           name: distillery.name,
           renameDistilleryButton: actionButton({icon: editIcon, responsive: true, action: 'rename-distillery', ariaLabel: t('common.actions.editNamed', {name: String(distillery.name)}), label: t('common.actions.edit'), data: {'id': distillery.id}}),
         }))),
@@ -137,12 +218,15 @@ export function createSettingsView(state, auth = {
           resultCount: t('settings.categories.resultCount', {count: visibleCategories,
             total: builtInCategories.length + customCategories.length}),
           noResultsAttributes: visibleCategories ? {hidden: true} : {},
+          builtinsPager: settingsListPager('builtin', builtInPage),
+          customsPager: settingsListPager('custom', customPage),
+          noCustomAttributes: customCategories.length ? {hidden: true} : {},
           builtins: composeMarkup(builtInCategories.map(name => renderTemplate('categoryBuiltin', {
-            name, hiddenAttributes: name.toLocaleLowerCase('de').includes(categoryQuery) ? {} : {hidden: true},
+            name, hiddenAttributes: builtInPage.items.includes(name) ? {} : {hidden: true},
           }))),
           customs: composeMarkup(customCategories.map(category => renderTemplate('categoryCustom', {
             id: category.id, name: category.name,
-            hiddenAttributes: category.name.toLocaleLowerCase('de').includes(categoryQuery) ? {} : {hidden: true},
+            hiddenAttributes: customPage.items.includes(category) ? {} : {hidden: true},
             editButton: actionButton({icon: editIcon, responsive: true, action: 'rename-category',
               ariaLabel: t('common.actions.editNamed', {name: category.name}),
               label: t('common.actions.edit'), data: {id: category.id}}),

@@ -2845,5 +2845,8 @@
   "settings.categories.search": "Search categories",
   "settings.categories.searchPlaceholder": "Search categories…",
   "settings.categories.resultCount": "{count} of {total}",
-  "settings.categories.noMatches": "No matching categories."
+  "settings.categories.noMatches": "No matching categories.",
+  "settings.categories.noCustom": "No custom categories available.",
+  "settings.pagination.label": "List pages",
+  "insurance.pagination.label": "Missing evidence pages"
 }

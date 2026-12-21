@@ -91,3 +91,19 @@
     padding: 7px 8px;
   }
 }
+
+/* Compact list navigation follows the established collection pagination
+   controls. */
+.list-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.list-pagination[hidden] {
+  display: none;
+}
