@@ -30,6 +30,7 @@ const renderTemplate = await loadTemplates('import/controller.html');
 function importDisplayValue(key, value) {
   if (value == null || value === '') return value;
   if (Array.isArray(value)) return value.map(item => importDisplayValue(key, item)).join(', ');
+  if (key === 'whiskyType') return whiskyTypeLabels[value] || value;
   if (['distillationDates', 'bottlingDate'].includes(key)) return formatDate(value);
   if (['ageYears', 'abv', 'volumeMl', 'limitedEditionCount'].includes(key) && Number.isFinite(Number(value))) return formatNumber(Number(value));
   return value;
@@ -143,7 +144,7 @@ export function createExternalImport({
       const old = plural ? existing : form.elements[key]?.value;
       return importChoice({
         field: key, label: IMPORT_FIELD_LABELS[key] || key,
-        value: key === 'whiskyType' ? (whiskyTypeLabels[value] || value) : importDisplayValue(key, value),
+        value: importDisplayValue(key, value),
         currentValue: importDisplayValue(key, old), checked: plural ? old.length === 0 : !old,
       });
     }));

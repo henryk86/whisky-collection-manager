@@ -72,7 +72,7 @@ test(
       prepend: element => {panel = element;},
     };
     const form = {
-      elements: {name: {value: ''}, abv: {value: '43'}, bottler: {value: ''}},
+      elements: {name: {value: ''}, abv: {value: '43'}, bottler: {value: ''}, whiskyType: {value: 'single_malt'}},
       dataset: {},
       /**
        * Derives the query selector result from the supplied values.
@@ -118,6 +118,7 @@ test(
           whiskybaseId: '15555',
           whiskybaseUrl: 'https://www.whiskybase.com/whiskies/whisky/15555/test',
           name: 'Kilchoman Inaugural Release',
+          whiskyType: 'gin',
           abv: 46,
           bottler: 'Distillery Bottling',
         },
@@ -129,8 +130,12 @@ test(
       assert.ok((await domElements(panel.renderedContent, '[data-import-field="name"][checked]')).length > 0);
       assert.ok((await domElements(panel.renderedContent, '[data-import-field="abv"]')).length > 0); // Existing value: unchecked by default
       assert.match(await domText(panel.renderedContent), /Aktuell: 43/);
+      assert.match(await domText(panel.renderedContent), /Aktuell: Single Malt Scotch Whisky/);
+      assert.ok((await domElements(panel.renderedContent, '[data-import-field="whiskyType"]')).length > 0);
+      assert.match(await domText(panel.renderedContent), /Kategorie/);
+      assert.doesNotMatch(await domText(panel.renderedContent), /Whisky-Kategorie|single_malt/);
       assert.ok((await domElements(panel.renderedContent, '[data-act="import-apply"]')).length > 0);
-      assert.equal((await domElements(panel.renderedContent, 'label.import-choice')).length, 6);
+      assert.equal((await domElements(panel.renderedContent, 'label.import-choice')).length, 7);
     } finally {
       if (oldDocument === undefined) delete globalThis.document;
       else globalThis.document = oldDocument;
