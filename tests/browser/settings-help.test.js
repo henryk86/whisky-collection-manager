@@ -230,7 +230,7 @@ test(
     await session(async ({page, open, base}) => {
       await open();
       await openSettingsFromMenu(page);
-      assert.equal(await page.locator('.settings-page .section-nav-item').count(), 5);
+      assert.equal(await page.locator('.settings-page .section-nav-item').count(), 6);
       const originalYear = (await requestJson(base, '/api/collection/settings')).data.settings.establishedYear;
       await page.locator('#established-year').fill('1998');
       await openSettingsSection(page, 'transfer');
@@ -300,7 +300,7 @@ test(
       });
       assert.equal(metrics.overflow, 'visible');
       assert.ok(metrics.rows > 100, 'full distillery catalog must render');
-      assert.ok(metrics.listHeight > 1000, 'list uses document height, not a fixed viewport-sized scrollbox');
+      assert.ok(metrics.listHeight > 400, 'paginated list uses document height, not a fixed viewport-sized scrollbox');
       assert.notEqual(metrics.panelBackground, 'rgba(0, 0, 0, 0)');
       assert.equal(metrics.panelBorder, '1px');
       // Settings inherit the same straight-edged content-surface language
