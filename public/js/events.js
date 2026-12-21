@@ -347,10 +347,11 @@ export function bindEvents(
      */
     'goto-warehouse': () => navigate('warehouse', 'overview'),
     /** Renames an existing custom category. @param {HTMLElement} button Category action. @return {Promise<*>} Save result. */
-    'rename-category': button => settings.editCategory(button),
+    'add-category': () => settings.promptCategory(),
+    'rename-category': button => settings.promptCategory(button.dataset.id),
     /** Confirms deletion of an unused custom category. @param {HTMLElement} button Category action. */
     'remove-category': button => {
-      modal.confirmAction(t('settings.categories.removeTitle'), t('settings.categories.removeConfirm'), () => settings.editCategory(button, true));
+      modal.confirmAction(t('settings.categories.removeTitle'), t('settings.categories.removeConfirm'), () => settings.removeCategory(button));
     },
     /**
      * Handles the settings section interaction.
@@ -1039,6 +1040,22 @@ export function bindEvents(
     }
     if (target.id === 'bottling-choice-search') {
       editors.filterExistingBottlings(target.value);
+    }
+    if (target.id === 'category-search') {
+      state.categorySearch = target.value;
+      const term = state.categorySearch.trim().toLocaleLowerCase('de');
+      const rows = queryAll('[data-category-row]');
+      let count = 0;
+      for (const row of /** @type {Iterable<HTMLElement>} */ (rows)) {
+        const match = row.querySelector('strong').textContent.toLocaleLowerCase('de').includes(term);
+        row.hidden = !match;
+        if (match) count++;
+      }
+      const counter = query('#category-count');
+      if (counter) counter.textContent = t('settings.categories.resultCount', {count, total: rows.length});
+      const empty = /** @type {HTMLElement} */ (query('[data-settings-panel="categories"] .distillery-no-results'));
+      if (empty) empty.hidden = count > 0;
+      return;
     }
     if (target.id === 'distillery-search') {
       state.distillerySearch = target.value;

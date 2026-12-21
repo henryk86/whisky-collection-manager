@@ -2839,5 +2839,11 @@
   "settings.categories.saved": "Categories saved",
   "settings.categories.invalid": "Invalid category name",
   "settings.categories.removeTitle": "Remove category",
-  "settings.categories.removeConfirm": "Remove this category? Categories currently in use cannot be deleted."
+  "settings.categories.removeConfirm": "Remove this category? Categories currently in use cannot be deleted.",
+  "settings.categories.addTitle": "Add category",
+  "settings.categories.editTitle": "Edit category",
+  "settings.categories.search": "Search categories",
+  "settings.categories.searchPlaceholder": "Search categories…",
+  "settings.categories.resultCount": "{count} of {total}",
+  "settings.categories.noMatches": "No matching categories."
 }

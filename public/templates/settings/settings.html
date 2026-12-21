@@ -133,43 +133,47 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:categoriesPanel -->
-<div class="panel section collection-settings">
+<div class="panel section">
   <p class="hint">{{t:settings.categories.description}}</p>
+  <div class="distillery-tools category-tools" data-ds-action-row>
+    <input
+      type="search"
+      class="distillery-search"
+      id="category-search"
+      value="{{text:categorySearch}}"
+      placeholder="{{t:settings.categories.searchPlaceholder}}"
+      aria-label="{{t:settings.categories.search}}"
+      autocomplete="off">
+    <span
+      class="distillery-count"
+      id="category-count"
+      role="status"
+      aria-live="polite">{{text:resultCount}}</span>
+    {{content:createButton}}
+  </div>
   <h3>{{t:settings.categories.builtins}}</h3>
-  <div class="category-settings-list">{{content:builtins}}</div>
+  <div class="distillery-list" role="list" aria-label="{{t:settings.categories.builtins}}">{{content:builtins}}</div>
   <h3>{{t:settings.categories.custom}}</h3>
-  <div class="category-settings-list">{{content:customs}}</div>
-  <form id="custom-category-form" class="category-settings-add">
-    <label class="form-field" for="custom-category-name">{{t:settings.categories.name}}
-      <input
-        id="custom-category-name"
-        name="name"
-        type="text"
-        minlength="2"
-        maxlength="80"
-        required
-        autocomplete="off"
-        placeholder="{{t:settings.categories.example}}">
-    </label>
-    <div class="actions">{{content:createButton}}</div>
-  </form>
+  <div class="distillery-list" role="list" aria-label="{{t:settings.categories.custom}}">{{content:customs}}</div>
+  <p class="distillery-no-results" {{attrs:noResultsAttributes}}>{{t:settings.categories.noMatches}}</p>
 </div>
 <!-- /wcm-template -->
 <!-- wcm-template:categoryBuiltin -->
-<div class="category-settings-item"><span>{{text:name}}</span>
+<div
+  class="distillery-row"
+  role="listitem"
+  data-category-row
+  {{attrs:hiddenAttributes}}><strong>{{text:name}}</strong>
 </div>
 <!-- /wcm-template -->
 <!-- wcm-template:categoryCustom -->
-<div class="category-settings-item" data-category-id="{{attr:id}}">
-  <label class="form-field">{{t:settings.categories.name}}
-    <input
-      type="text"
-      value="{{attr:name}}"
-      minlength="2"
-      maxlength="80"
-      autocomplete="off"
-      data-category-name>
-  </label>
-  <div class="actions">{{content:saveButton}}{{content:removeButton}}</div>
+<div
+  class="distillery-row"
+  role="listitem"
+  data-category-id="{{attr:id}}"
+  data-category-row
+  {{attrs:hiddenAttributes}}>
+  <strong data-i18n-ignore>{{text:name}}</strong>
+  {{content:editButton}}
 </div>
 <!-- /wcm-template -->

@@ -7,7 +7,7 @@ import {checkboxInput} from '../ui/fields.js';
 import {WHISKY_TYPE_LABELS} from '../../../shared/bottle-status.js';
 import {tagManagement} from '../ui/tags.js';
 import {headingTitle, pageHeader} from '../ui/headers.js';
-import {newBottlingIcon, downloadIcon, editIcon, deleteIcon, successIcon, transferIcon} from '../ui/action-icons.js';
+import {newBottlingIcon, downloadIcon, editIcon, successIcon, transferIcon} from '../ui/action-icons.js';
 import {currentLanguage, t} from '../i18n/index.js';
 import {settingsInsuranceControls} from './insurance-export-controls.js';
 import {renderBackupSection} from './backups.js';
@@ -56,6 +56,12 @@ export function createSettingsView(state, auth = {
         content: content,
       });
     const preferences = (state.settingsResource || state.collection).settings;
+    const categorySearch = state.categorySearch || '';
+    const categoryQuery = categorySearch.trim().toLocaleLowerCase('de');
+    const builtInCategories = Object.values(WHISKY_TYPE_LABELS);
+    const customCategories = preferences?.customCategories || [];
+    const visibleCategories = [...builtInCategories, ...customCategories.map(category => category.name)]
+      .filter(name => name.toLocaleLowerCase('de').includes(categoryQuery)).length;
     const warehouseRender = getWarehouseRenderPreferences();
     const general = renderTemplate('panel', {
       headingTitle: headingTitle({title: t('settings.language.label'), }),
@@ -127,13 +133,21 @@ export function createSettingsView(state, auth = {
         panel('transfer', transfer),
         panel('distilleries', distilleryPanel),
         panel('categories', renderTemplate('categoriesPanel', {
-          builtins: composeMarkup(Object.values(WHISKY_TYPE_LABELS).map(name => renderTemplate('categoryBuiltin', {name}))),
-          customs: composeMarkup((preferences?.customCategories || []).map(category => renderTemplate('categoryCustom', {
-            id: category.id, name: category.name,
-            saveButton: actionButton({icon: successIcon, action: 'rename-category', label: t('common.actions.save'), data: {id: category.id}}),
-            removeButton: actionButton({icon: deleteIcon, variant: 'destructive', action: 'remove-category', label: t('common.actions.remove'), data: {id: category.id}}),
+          categorySearch,
+          resultCount: t('settings.categories.resultCount', {count: visibleCategories,
+            total: builtInCategories.length + customCategories.length}),
+          noResultsAttributes: visibleCategories ? {hidden: true} : {},
+          builtins: composeMarkup(builtInCategories.map(name => renderTemplate('categoryBuiltin', {
+            name, hiddenAttributes: name.toLocaleLowerCase('de').includes(categoryQuery) ? {} : {hidden: true},
           }))),
-          createButton: actionButton({icon: newBottlingIcon, variant: 'primary', type: 'submit', label: t('settings.categories.add')}),
+          customs: composeMarkup(customCategories.map(category => renderTemplate('categoryCustom', {
+            id: category.id, name: category.name,
+            hiddenAttributes: category.name.toLocaleLowerCase('de').includes(categoryQuery) ? {} : {hidden: true},
+            editButton: actionButton({icon: editIcon, responsive: true, action: 'rename-category',
+              ariaLabel: t('common.actions.editNamed', {name: category.name}),
+              label: t('common.actions.edit'), data: {id: category.id}}),
+          }))),
+          createButton: actionButton({icon: newBottlingIcon, action: 'add-category', label: t('settings.categories.add')}),
         })),
         panel('tags', tagManagement(state.collection, state.settingsResource?.tags)),
         (state.auth?.canManageUsers ?

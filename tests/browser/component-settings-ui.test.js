@@ -83,9 +83,10 @@ test('category management lists immutable whisky categories and editable custom 
   };
   const view = createSettingsView(state)();
   assert.equal((await domElements(view, '[data-settings-panel="categories"]:not([hidden])')).length, 1);
-  assert.equal((await domElements(view, '#custom-category-form input[name="name"]')).length, 1);
+  assert.equal((await domElements(view, '[data-act="add-category"]')).length, 1);
+  assert.equal((await domElements(view, '#custom-category-form')).length, 0);
   assert.equal((await domElements(view, '[data-act="rename-category"]')).length, 1);
-  assert.equal((await domElements(view, '[data-act="remove-category"]')).length, 1);
+  assert.equal((await domElements(view, '[data-act="remove-category"]')).length, 0);
   const rendered = await domText(view);
   assert.match(rendered, /Single Malt Scotch Whisky/);
   assert.match(rendered, /Single Pot Still Irish Whiskey/);

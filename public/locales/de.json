@@ -2839,5 +2839,11 @@
   "settings.categories.saved": "Kategorien gespeichert",
   "settings.categories.invalid": "Ungültiger Kategoriename",
   "settings.categories.removeTitle": "Kategorie entfernen",
-  "settings.categories.removeConfirm": "Die Kategorie wirklich entfernen? Verwendete Kategorien können nicht gelöscht werden."
+  "settings.categories.removeConfirm": "Die Kategorie wirklich entfernen? Verwendete Kategorien können nicht gelöscht werden.",
+  "settings.categories.addTitle": "Kategorie hinzufügen",
+  "settings.categories.editTitle": "Kategorie bearbeiten",
+  "settings.categories.search": "Kategorien durchsuchen",
+  "settings.categories.searchPlaceholder": "Kategorien durchsuchen …",
+  "settings.categories.resultCount": "{count} von {total}",
+  "settings.categories.noMatches": "Keine passenden Kategorien."
 }

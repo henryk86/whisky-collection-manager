@@ -78,6 +78,7 @@ export function createState(route) {
     analyticsStartDate: '',
     analyticsEndDate: '',
     distillerySearch: '',
+    categorySearch: '',
     modal: null,
     backupUnlocked: false,
     backupManualPhase: '',
