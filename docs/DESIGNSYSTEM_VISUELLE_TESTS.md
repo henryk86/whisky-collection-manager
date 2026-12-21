@@ -9,12 +9,12 @@ npm run test:visual:strict  # optionaler Vergleich mit historischen Baselines
 npm run visual:update       # nur lokal, für den optionalen historischen Vergleich
 ```
 
-`scripts/visual-scenarios.js`: 169 UI-Zustände, 478 Aufnahmen je Vergleichsseite.
+`scripts/visual-scenarios.js`: 175 UI-Zustände, 494 Aufnahmen je Vergleichsseite.
 
 | Matrix | Zustände | Aufnahmen pro Zustand |
 | --- | ---: | ---: |
-| Primär: 390 und 1440 px, beide Themes | 54 | 4 |
-| Sekundär: 390 px dunkel, 1440 px hell | 111 | 2 |
+| Primär: 390 und 1440 px, beide Themes | 56 | 4 |
+| Sekundär: 390 px dunkel, 1440 px hell | 115 | 2 |
 | Responsive Filter und Kopplungsheader: 320/390/768/1024/1440 px, beide Themes | 4 | 10 |
 
 Der Katalog trennt funktional unterschiedliche Zustände von bloßen Varianten
@@ -33,6 +33,11 @@ von Datenwerten. Er umfasst folgende Gruppen:
 | Lokale Debug Toolbar | Kompakte Leiste, alle fünf Detailpanels, minimierter Zustand; separater lokaler Opt-in-Server und feste synthetische Messwerte |
 | Authentifizierung und Hilfe | Login, erzwungener und freiwilliger Passwortwechsel, Verbindungsfehler, Hilfe; zusätzliche englische Stichproben |
 | Dialoge | Abfüllung/Flasche anlegen und bearbeiten, Bestätigung, Tag-Verwaltung, Ansichten speichern/umbenennen, Scanner ohne und mit aktivem Kamerastream, Foto-/Dokumentvorschau, Fotoeditor, Destillerie, Flight-Planer inklusive erweiterten Optionen und verschachtelter Hilfe, Flight anlegen, Raum/Möbel/Fächer, Lagerzuordnung/-transfer/-vorschau und Möbelfoto, externe Verkostung zuordnen, externer Import einschließlich Vorschau und Duplikatdialog, Backup-Profil inklusive Cloud-Feldern, verschlüsselte Archivfreigabe, Wiederherstellungsauswahl, Vorschau und Bereinigungshinweis, Türbereiche und Löschbestätigungen für belegte Räume/mehrere Möbel, Passwort-Reset, Rollenwechsel und Benutzerlöschung/Anmeldepflicht |
+
+Die eigene Kategorienverwaltung ist derzeit **kein eigenständiges Szenario** im
+visuellen Katalog. Sie ist durch ihre gemeinsamen Komponenten nicht automatisch
+als vollständig visuell geprüft anzusehen; die Kategorienliste und ihre Modals
+benötigen bei gezielten Änderungen eine eigene Browser-/Sichtprüfung.
 
 Native Dateiauswahl-, Kamera- und Betriebssystemdialoge, der native PDF-Viewer,
 physische Kamerasensoren, externe Speicherdienste und beliebige Kombinationen

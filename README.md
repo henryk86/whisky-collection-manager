@@ -38,14 +38,14 @@ Alle Daten werden lokal in versionierten JSON-Dateien gespeichert. WCM eignet si
 | --- | --- |
 | Sammlung und Flaschen | Kachel- und Tabellenansicht für Abfüllungen, Standard- und Sample-Flaschen, Inventarnummern, individuelle Flaschennummern, Label, Abgefüllt für, Zielmarkt, Kauf- und Lagerdaten, Suche, Filter, frei definierbare Abfüllungs- und Flaschentags, Inventarscanner |
 | Schnellerfassung | QR-Kopplung von Laptop und Smartphone, automatische Flaschenwarteschlange, Inventarnummern- und Lagerfachvorschläge, Fotoerfassung ohne Etikettenscan, Bildbearbeitung und globaler Gerätestatus |
-| Abfüllungseigenschaften | Standard-Whiskykategorien und optional eigene Kategorien über Einstellungen; Farbstoff, Kühlfiltrierung, Fassstärke, Einzelfassabfüllung und Standardsortiment erfassen und filtern, auch mit unbekanntem Zustand; bestätigte Merkmale in Sammlungs- und Detailansichten | Mehrere Destillationsjahre und exakte Destillationsdaten werden strukturiert erfasst; unbekannte Tage bleiben unbekannt.
+| Abfüllungseigenschaften | Standard-Whiskykategorien und eigene Kategorien in den Einstellungen; Farbstoff, Kühlfiltrierung, Fassstärke, Einzelfassabfüllung und Standardsortiment erfassen und filtern, auch mit unbekanntem Zustand; mehrere Destillationsjahre und exakte Destillationsdaten ohne erfundene Tagesangaben |
 | Verkostungen | Unabhängig oder einer Abfüllung zugeordnet; Bewertungen mit Kommentar, Geschmacksprofil sowie Notizen zu Nase, Geschmack und Abgang |
 | Tasting-Flights | Mehrere Planungsstrategien, gemeinsame Flight-Notiz, Verfügbarkeitsfilter und optimierte Verkostungsreihenfolge, druckbare Tasting-Unterlagen als PDF (3–6 Proben) mit optionalen Verkostungsnotizseiten und QR-Links zum Flight bzw. zu vorhandenen Einzelverkostungen |
 | Fassanteile | Beteiligungen mit mehreren Fasspositionen, Flaschenansprüche oder ganze Fässer, Anbieter- und Kaufdaten, erwartete Abfülltermine und Dokumente; Teillieferungen als physische Flaschen übernehmen |
 | Lager | Räume, Möbel und Fächer, Umlagerungen, Flaschensuche und Raumpläne in 2D und 3D |
 | Fotos und Nachweise | Flaschenfotos bearbeiten und sortieren, optionale lokale KI-Freistellung; Dokumente je physischer Flasche mit Vorschau und Download |
 | Versicherungsdokumentation | Nachweisvollständigkeit pro physischer Flasche, Kaufnachweis-Markierungen, PDF-Berichte und ZIP-Paket mit Originalen |
-| Analysen und Karte | Sammlungs- und Wertauswertungen sowie eine Destilleriekarte mit OpenStreetMap |
+| Analysen und Karte | Sammlungs- und Wertauswertungen, Versicherungsanalyse mit seitenweiser Fehlstellenliste sowie eine Destilleriekarte mit OpenStreetMap und Vollbildmodus |
 | Datenaustausch | Lokalisierte CSV- und Excel-Listenexporte, Versicherungsreport, generischer externer Import mit bearbeitbarer Vorschau |
 | Datensicherung | Verschlüsselte Backups mit geplanten Sicherungen, verschiedenen Speicherzielen und Wiederherstellung |
 | Oberfläche und Zugriff | Responsive, Deutsch/Englisch, Light/Dark/Auto-Modus und optionale Anmeldung mit Nutzerverwaltung |
@@ -111,6 +111,8 @@ Alle Daten werden lokal in versionierten JSON-Dateien gespeichert. WCM eignet si
 **Destillerie-Karte**
 
 ![OpenStreetMap-Kartenausschnitt der Destilleriestandorte](docs/images/map-distilleries.png)
+
+Die Karte kann wie die 3D-Raumansicht im Vollbild geöffnet und mit `Escape` wieder geschlossen werden.
 
 Kartendaten © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright).
 
