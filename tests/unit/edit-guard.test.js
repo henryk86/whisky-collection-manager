@@ -67,6 +67,7 @@ test('programmatic form initialization never asks to discard an untouched editor
   const previousFormData = globalThis.FormData;
   class MockFormData {
     constructor(form) {this.form = form;}
+
     entries() {return Object.entries(this.form.values)[Symbol.iterator]();}
   }
   globalThis.FormData = MockFormData;
