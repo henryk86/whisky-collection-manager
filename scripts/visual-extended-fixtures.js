@@ -30,26 +30,58 @@ export async function supportsCapture(base, suffix = '', request = fetch) {
 }
 
 /**
- * Requires the editable-categories endpoint in the candidate while allowing a
- * comparison base from before that endpoint existed. Other API failures remain fatal.
- * @param {{status: number, data: {errorCode?: string}}} result Settings API response.
- * @param {boolean} comparisonBase Whether the captured checkout is the older base.
- * @return {boolean} Whether the category fixture was successfully seeded.
+ * Seeds only feature fixtures explicitly requested by the current checkout's
+ * visual scenarios. An older comparison base has its own scenario catalog,
+ * so features introduced later are never requested there. Requested fixtures
+ * remain mandatory on both sides: no HTTP failure is silently ignored.
+ *
+ * @param {!Array<!Object>} scenarios Scenarios selected from the target checkout.
+ * @param {!Object<string, function(): Promise<*>>} providers Feature fixture factories.
+ * @param {Set<string>=} seeded Features already created in this server instance.
+ * @return {Promise<void>} Resolves after every required feature is seeded.
  */
-export function categoryFixtureAccepted(result, comparisonBase) {
-  if (result.status === 200) return true;
-  if (comparisonBase && result.status === 404 && result.data?.errorCode === 'api.errors.apiEndpointNotFound') return false;
-  throw new Error(`Extended visual fixture /api/settings/categories: ${result.status} ${JSON.stringify(result.data)}`);
+export async function seedDeclaredVisualFixtures(scenarios, providers, seeded = new Set()) {
+  const required = new Set();
+  for (const scenario of scenarios) {
+    for (const feature of scenario.fixtureFeatures || []) {
+      if (typeof feature !== 'string' || !feature) throw new Error(`Invalid fixture feature for ${scenario.name}`);
+      required.add(feature);
+    }
+  }
+  for (const feature of required) {
+    if (seeded.has(feature)) continue;
+    if (!Object.hasOwn(providers, feature) || typeof providers[feature] !== 'function') {
+      throw new Error(`No visual fixture provider registered for ${feature}`);
+    }
+    try {await providers[feature]();}
+    catch (error) {throw new Error(`Visual fixture ${feature} failed: ${error.message}`, {cause: error});}
+    seeded.add(feature);
+  }
+}
+
+/**
+ * Registers the self-contained API fixtures required by current scenarios.
+ * New features add a provider and declare its key using `fixtureFeatures` in
+ * the scenario catalog; older checkouts omit that declaration automatically.
+ * @param {string} base Isolated server origin.
+ * @return {!Object<string, function(): Promise<*>>} Available fixture providers.
+ */
+export function visualFeatureFixtures(base) {
+  return {
+    'custom-categories': async () => {
+      const result = await requestJson(base, '/api/settings/categories', 'PUT', {categories: [{name: 'Rum'}]});
+      if (result.status !== 200) throw new Error(`PUT /api/settings/categories: ${result.status} ${JSON.stringify(result.data)}`);
+    },
+  };
 }
 
 /**
  * Builds a richer collection in the isolated API after the original screenshots.
  * @param {{base: string, dir: string}} server Test server with its private data root.
  * @param {string} scratch Temporary directory for the restore archive.
- * @param {boolean=} comparisonBase Whether an earlier checkout may lack the categories API.
  * @return {Promise<!Object>} Route IDs, real projected data and binary fixtures.
  */
-export async function seedExtendedFixtures(server, scratch, comparisonBase = false) {
+export async function seedExtendedFixtures(server, scratch) {
   const base = server.base;
   /**
    * Writes test data through the real API and fails if the contract is violated.
@@ -64,10 +96,6 @@ export async function seedExtendedFixtures(server, scratch, comparisonBase = fal
     if (result.status !== status) throw new Error(`Extended visual fixture ${endpoint}: ${result.status} ${JSON.stringify(result.data)}`);
     return result.data;
   }
-  // Persist one user-defined category through the real settings API so the
-  // visual catalog can exercise the editable category row and its dialog.
-  const categoryResult = await requestJson(base, '/api/settings/categories', 'PUT', {categories: [{name: 'Rum'}]});
-  categoryFixtureAccepted(categoryResult, comparisonBase);
   const releases = [];
   // More than the default page size, but only a handful of open flight candidates.
   for (let i = 1; i <= 25; i++) {

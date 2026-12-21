@@ -64,6 +64,9 @@ test('category scenarios exercise empty, populated and create/edit modal states'
   }
   assert.ok(scenarios.find(item => item.name === 'settings-categories').ready.includes('distillery-no-results'));
   assert.ok(scenarios.find(item => item.name === 'modal-category-edit').ready.includes('custom-category-form'));
+  for (const name of ['settings-categories-custom', 'modal-category-edit']) {
+    assert.deepEqual(scenarios.find(item => item.name === name).fixtureFeatures, ['custom-categories']);
+  }
 });
 
 test('role and debug captures belong to the actual catalog and are all required', () => {

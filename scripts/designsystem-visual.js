@@ -20,7 +20,7 @@ import {assertModalBackdrop, comparePNG} from './visual-png.js';
 import {assessCapture, browserWarning, pixelMode} from './visual-policy.js';
 import {supportsAuthRoleChange, loadCheckoutScenarios} from './visual-capture-pair.js';
 import {scenariosForCheckout, captureMatrix, expectsGuardedDismissal} from './visual-scenarios.js';
-import {captureOrigin, supportsCapture, seedExtendedFixtures, visualResponses} from './visual-extended-fixtures.js';
+import {captureOrigin, supportsCapture, seedExtendedFixtures, seedDeclaredVisualFixtures, visualFeatureFixtures, visualResponses} from './visual-extended-fixtures.js';
 import {createVisualInterceptionScope, visualUpstreamURL} from './visual-interception.js';
 import {recordSVGAsset, svgEvidenceExpression, fingerprintSVGRegions} from './visual-svg.js';
 
@@ -1299,6 +1299,7 @@ try {
   }
   let fixture = {};
   let extended = false;
+  const seededFeatures = new Set();
   let sessions;
   for (const [feature, suffix] of [['quick-capture', ''], ['quick-capture-header', '/status']]) {
     if (plannedScenarios().some(scenario => scenario.baseFeature === feature) && !await supportsCapture(server.base, suffix)) {
@@ -1329,9 +1330,11 @@ try {
       fixture = await seedFixtures();
       await seedCollectionFilters();
       await seedAdditionalFixtures(fixture);
-      Object.assign(fixture, await seedExtendedFixtures(server, scratch, comparisonBase));
+      Object.assign(fixture, await seedExtendedFixtures(server, scratch));
+      seededFeatures.clear();
       extended = true;
     }
+    await seedDeclaredVisualFixtures([scenario], visualFeatureFixtures(server.base), seededFeatures);
     if (scenario.name.startsWith('cask-') && !fixture.caskId) await seedCaskFixtures(fixture);
     if (scenario.session && !sessions) {
       sessions = await seedAuthSessions();

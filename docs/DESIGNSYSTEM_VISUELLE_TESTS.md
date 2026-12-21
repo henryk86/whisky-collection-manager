@@ -55,6 +55,16 @@ Theme-Buttons geprüft. Im Auto-Modus muss das Systemsymbol angezeigt werden; de
 Mehrstufige Aktionen können mit `waitFor` auf eine tatsächlich sichtbare
 Zwischenansicht warten. Beim Wechsel zum 2D-Raumplan wird der gerenderte
 SVG-Plan abgewartet, bevor weitere Möbel- oder Raumaktionen ausgeführt werden.
+Feature-spezifische Testdaten werden über `fixtureFeatures` im jeweiligen
+Szenario deklariert und durch `seedDeclaredVisualFixtures()` erst unmittelbar vor dem betreffenden
+Szenario im tatsächlich erfassten Checkout einmal pro Testserver angelegt. Jeder
+Fixture-Provider ist eindeutig registriert; fehlende Provider oder fehlerhafte
+API-Antworten sind blockierende Fehler. Dadurch fragt ein älterer BASE-Stand
+keine erst später eingeführten Endpunkte ab, während HEAD sämtliche aktuellen
+Fixtures zwingend bereitstellen muss. Es gibt keine API-spezifischen
+BASE-Ausnahmen. Neue Funktionen erhalten einen eigenen Provider und verweisen
+im Katalog darauf, statt die globale Fixture-Erzeugung zu erweitern.
+
 Der neue Block mit 60 Szenarien und 174 Aufnahmen wird in einem eigenen isolierten
 Server und Datenverzeichnis nach den bisherigen anonymen und authentifizierten
 Szenarien erfasst. Er enthält mehrere reale Flaschen-/Foto-Datensätze, drei
