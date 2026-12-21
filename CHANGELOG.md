@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.35.0 - 2026-12-21
+
+- fix: use TypeScript-compatible visual fixture provider types
+- fix: document custom categories visual fixture provider
+- refactor: seed visual fixtures from checkout scenario dependencies
+- fix: restore visual comparison compatibility and guarded modal interactions
+- refactor: use shared fullscreen naming across map and warehouse
+- test: adjust shared CSS startup budget and documentation
+- docs: refresh README screenshots
+- docs: synchronize project documentation with current implementation
+- feat: add shared fullscreen mode to distillery map and update documentation
+- fix: correct settings pagination JSDoc and DOM element types
+- fix: restore settings edit guard and stabilize pagination browser checks
+- fix: add missing line in MockFormData class for entries method
+- fix: align pagination browser tests and startup budgets
+- fix: default paginated lists to 24 items
+- refactor: reuse collection pagination controls across settings and insurance
+- feat: paginate settings lists and missing insurance evidence
+- refactor: align category management with distillery settings UI
+- feat: add standard whisky categories and configurable custom categories
+- fix: prevent false unsaved changes warnings in forms
+- fix: place new make before gin in category selectiongit
+- fix: display readable category names in import preview
+
 ## 1.34.0 - 2026-12-20
 
 - fix: populate distillery country from OpenStreetMap location search
