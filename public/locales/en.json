@@ -2458,6 +2458,8 @@
   "warehouse.view.cameraUp": "Up",
   "warehouse.view.exitFullscreen": "Exit fullscreen",
   "warehouse.view.fromElevation": "from {height} m",
+  "map.controls.fullscreen": "Fullscreen",
+  "map.controls.exitFullscreen": "Exit fullscreen",
   "warehouse.view.fullscreen": "Fullscreen",
   "warehouse.view.furnitureKeyboardHint": "{name}: click to select, double-click to edit",
   "warehouse.view.furnitureLayer": "Furniture layer in room plan",

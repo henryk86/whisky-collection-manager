@@ -17,6 +17,7 @@ import {serverSnapshotCurrent} from '../resources/server-revisions.js';
 import {bottlePreviewLayout} from '../ui/bottle-preview.js';
 import {actionButton} from '../ui/buttons.js';
 import {loadingState, emptyState} from '../ui/content.js';
+import {createViewportFullscreen} from '../ui/warehouse-fullscreen.js';
 
 const renderTemplate = await loadTemplates('map/map.html');
 
@@ -98,6 +99,14 @@ export function mapLegendHtml(showAllDistilleries = false) {
  * @return {!Object} Map view rendering, site selection and interactive-map lifecycle operations.
  */
 export function createMapView({state, shell, modal, settings, navigate}) {
+  const fullscreen = typeof document !== 'undefined' && document.documentElement ? createViewportFullscreen(document, {
+    buttonSelector: '[data-map-fullscreen]',
+    expandedClass: 'map-fullscreen-expanded',
+    rootClass: 'map-fullscreen-active',
+    focusSelector: '.map-viewport',
+    enterLabel: 'map.controls.fullscreen',
+    exitLabel: 'map.controls.exitFullscreen',
+  }) : null;
   let tileMap = null;
   let selectedId = null;
   let search = '';
@@ -316,6 +325,7 @@ export function createMapView({state, shell, modal, settings, navigate}) {
    */
   function render({preserveView = true} = {}) {
     const initialView = preserveView ? tileMap?.getView() : null;
+    fullscreen?.bind(null);
     tileMap?.destroy(); tileMap = null;
     syncSites();
     shell(renderTemplate('render', {
@@ -346,6 +356,7 @@ export function createMapView({state, shell, modal, settings, navigate}) {
         initialView,
       }
     );
+    fullscreen?.bind(/** @type {HTMLElement} */(document.getElementById('distillery-map')));
   }
 
   /**
@@ -462,7 +473,10 @@ export function createMapView({state, shell, modal, settings, navigate}) {
   /**
    * Disposes the current tile-map instance and clears its reference.
    */
-  function destroy() {tileMap?.destroy(); tileMap = null;}
+  function destroy() {
+    fullscreen?.bind(null);
+    tileMap?.destroy(); tileMap = null;
+  }
   return {
     render,
     refreshData,

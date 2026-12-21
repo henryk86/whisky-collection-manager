@@ -2458,6 +2458,8 @@
   "warehouse.view.cameraUp": "Hoch",
   "warehouse.view.exitFullscreen": "Vollbild verlassen",
   "warehouse.view.fromElevation": "ab {height} m",
+  "map.controls.fullscreen": "Vollbild",
+  "map.controls.exitFullscreen": "Vollbild verlassen",
   "warehouse.view.fullscreen": "Vollbild",
   "warehouse.view.furnitureKeyboardHint": "{name}: einmal auswählen, doppelklicken zum Bearbeiten",
   "warehouse.view.furnitureLayer": "Möbel-Ebene im Raumplan",

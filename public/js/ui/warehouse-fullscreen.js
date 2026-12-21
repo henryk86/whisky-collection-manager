@@ -2,13 +2,14 @@ import {t} from '../i18n/index.js';
 import {acquireInert} from './inert-lock.js';
 
 /**
- * Manages the room's expanded viewport independently of WebGL. Native fullscreen
- * targets the document so existing application dialogs remain visible. Browsers
- * without the Fullscreen API retain the same viewport-filling CSS layout.
- * @param {Document} doc Document hosting the room and dialogs.
- * @return {!Object} Room binding and fullscreen cleanup operations.
+ * Manages an interactive viewport independently of its renderer. Native fullscreen
+ * targets the document so application dialogs remain visible. Browsers without
+ * the Fullscreen API retain the same viewport-filling CSS layout.
+ * @param {Document} doc Document hosting the viewport and dialogs.
+ * @param {{buttonSelector:string, expandedClass:string, rootClass:string, focusSelector:string, enterLabel:string, exitLabel:string}} options Existing component selectors and localized labels.
+ * @return {!Object} Viewport binding and fullscreen cleanup operations.
  */
-export function createWarehouseFullscreen(doc) {
+export function createViewportFullscreen(doc, options) {
   let viewport = null, button = null, roomId = null, listeners = null;
   let active = false, native = false, pending = false, observer = null;
   let releaseLocks = [];
@@ -32,10 +33,14 @@ export function createWarehouseFullscreen(doc) {
 
   /** Synchronizes the expanded layout and its accessible toggle. */
   function sync() {
-    root.classList.toggle('warehouse-fullscreen-active', active);
-    viewport?.classList.toggle('warehouse-three-expanded', active);
+    root.classList.toggle(options.rootClass, active);
+    viewport?.classList.toggle(options.expandedClass, active);
     button?.setAttribute('aria-pressed', String(active));
-    if (button) button.title = t(active ? 'warehouse.view.exitFullscreen' : 'warehouse.view.fullscreen');
+    if (button) {
+      const label = t(active ? options.exitLabel : options.enterLabel);
+      button.title = label;
+      button.setAttribute('aria-label', label);
+    }
     if (active) lock(); else unlock();
   }
 
@@ -73,7 +78,7 @@ export function createWarehouseFullscreen(doc) {
   function unbind() {
     listeners?.abort(); listeners = null;
     observer?.disconnect(); observer = null;
-    unlock(); viewport?.classList.remove('warehouse-three-expanded');
+    unlock(); viewport?.classList.remove(options.expandedClass);
     viewport = null; button = null;
   }
 
@@ -89,7 +94,7 @@ export function createWarehouseFullscreen(doc) {
     unbind(); roomId = nextRoomId;
     if (!next) return;
     viewport = next;
-    button = /** @type {HTMLButtonElement} */(next.querySelector('[data-camera-fullscreen]'));
+    button = /** @type {HTMLButtonElement} */(next.querySelector(options.buttonSelector));
     if (!button) {close(); return;}
     listeners = new AbortController();
     const signal = listeners.signal;
@@ -113,9 +118,25 @@ export function createWarehouseFullscreen(doc) {
   /** Restores keyboard navigation after a same-room canvas remount. */
   function focusCanvas() {
     if (active && !doc.querySelector('#modal-root .overlay')) {
-      /** @type {HTMLElement} */(viewport?.querySelector('.warehouse-three-canvas'))?.focus({preventScroll: true});
+      /** @type {HTMLElement} */(viewport?.querySelector(options.focusSelector))?.focus({preventScroll: true});
     }
   }
 
   return {bind, close, focusCanvas};
+}
+
+/**
+ * Binds the warehouse's 3D viewport to the shared fullscreen interaction.
+ * @param {Document} doc Document containing the 3D scene.
+ * @return {!Object} Room binding and fullscreen cleanup operations.
+ */
+export function createWarehouseFullscreen(doc) {
+  return createViewportFullscreen(doc, {
+    buttonSelector: '[data-camera-fullscreen]',
+    expandedClass: 'warehouse-three-expanded',
+    rootClass: 'warehouse-fullscreen-active',
+    focusSelector: '.warehouse-three-canvas',
+    enterLabel: 'warehouse.view.fullscreen',
+    exitLabel: 'warehouse.view.exitFullscreen',
+  });
 }

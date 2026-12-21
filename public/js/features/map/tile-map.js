@@ -369,6 +369,8 @@ export function createTileMap(
   };
   element.addEventListener('click', handleZoom);
   const resize = new ResizeObserver(() => {
+    // Expanding the map must not reset its camera, even before the first drag.
+    if (element.classList.contains('map-fullscreen-expanded')) viewChanged = true;
     if (!destroyed) viewChanged ? update() : fit();
   });
   resize.observe(viewport);

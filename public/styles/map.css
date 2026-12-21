@@ -903,3 +903,33 @@
     width: 100%;
   }
 }
+
+/* The map shares the 3D room's native-fullscreen/CSS-fallback controller.
+   Keep the map surface above the app without replacing the side panel. */
+html.map-fullscreen-active {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.map-canvas.map-fullscreen-expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  min-height: 0;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+}
+
+[data-map-fullscreen][aria-pressed="false"] .warehouse-fullscreen-exit,
+[data-map-fullscreen][aria-pressed="true"] .warehouse-fullscreen-enter {
+  display: none;
+}
+
+.map-fullscreen-expanded .map-controls {
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+}

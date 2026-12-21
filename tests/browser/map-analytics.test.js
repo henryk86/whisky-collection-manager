@@ -119,6 +119,36 @@ test(
 
 
 
+test('browser: map fullscreen shares warehouse controls and preserves the camera', async () => {
+  await session(async ({page, open}) => {
+    await open({query: '?view=map'});
+    const map = page.locator('#distillery-map');
+    const toggle = map.locator('[data-map-fullscreen]');
+    await toggle.waitFor({state: 'visible'});
+    const initialZoom = await page.locator('.map-zoom-level').innerText();
+    await toggle.click();
+    await page.waitForFunction(() => document.getElementById('distillery-map')?.classList.contains('map-fullscreen-expanded'));
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+    assert.equal(await toggle.getAttribute('aria-label'), 'Vollbild verlassen');
+    const geometry = await map.evaluate(element => {
+      const rect = element.getBoundingClientRect();
+      return {top: rect.top, left: rect.left, width: rect.width, height: rect.height, screenWidth: innerWidth, screenHeight: innerHeight};
+    });
+    assert.ok(Math.abs(geometry.top) <= 1 && Math.abs(geometry.left) <= 1);
+    assert.ok(Math.abs(geometry.width - geometry.screenWidth) <= 2);
+    assert.ok(Math.abs(geometry.height - geometry.screenHeight) <= 2);
+    assert.equal(await page.locator('.map-zoom-level').innerText(), initialZoom);
+    await toggle.click();
+    await page.waitForFunction(() => !document.getElementById('distillery-map')?.classList.contains('map-fullscreen-expanded'));
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.locator('.map-zoom-level').innerText(), initialZoom);
+    await toggle.click();
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.getElementById('distillery-map')?.classList.contains('map-fullscreen-expanded'));
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+  });
+});
+
 test(
   'browser: map can toggle every catalogued distillery and show pagoda markers for empty sites',
   async () => {
