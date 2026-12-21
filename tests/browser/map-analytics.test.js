@@ -1098,7 +1098,10 @@ test(
       await openSettingsFromMenu(page);
       await openSettingsSection(page, 'distilleries');
       await page.locator('#distillery-search').fill('Ardbeg');
-      await page.locator('.distillery-row:visible [data-act="rename-distillery"]').first().click();
+      const ardbegEdit = page.locator('[data-settings-panel="distilleries"] .distillery-row:not([hidden])')
+        .filter({hasText: 'Ardbeg'}).locator('[data-act="rename-distillery"]');
+      await ardbegEdit.waitFor({state: 'visible'});
+      await ardbegEdit.click();
       await page.locator('#distillery-form').waitFor();
       for (const width of [320, 360, 390, 412]) {
         await page.setViewportSize({width, height: 844});

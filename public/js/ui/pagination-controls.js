@@ -16,7 +16,14 @@ const renderTemplate = await loadTemplates('components/pagination-controls.html'
  * @return {!import('./render-plan.js').RenderPlan} The shared button sequence.
  */
 export function paginationControls({page, pageCount, action, data = {}, pageAttribute = 'page-to'}) {
-  /** Creates a page button with the destination encoded in its data attributes. */
+  /**
+   * Creates a shared navigation control with its destination in data attributes.
+   * @param {number} target One-based destination page, clamped by the caller.
+   * @param {import('./render-plan.js').RenderContent} icon Direction icon used by the control.
+   * @param {string} title Accessible localized control label.
+   * @param {boolean=} disabled Whether the requested destination is unavailable.
+   * @return {!import('./render-plan.js').RenderPlan} Shared icon-only action button.
+   */
   const button = (target, icon, title, disabled = false) => actionButton({
     size: 'small', className: 'pagination-button', ariaLabel: title,
     icon, iconOnly: true, action, data: {...data, [pageAttribute]: target}, disabled,

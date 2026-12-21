@@ -346,10 +346,22 @@ export function bindEvents(
      * @return {void} Navigation is synchronous; no result is consumed.
      */
     'goto-warehouse': () => navigate('warehouse', 'overview'),
-    /** Renames an existing custom category. @param {HTMLElement} button Category action. @return {Promise<*>} Save result. */
+    /**
+     * Opens the custom-category creation dialog.
+     * @return {Promise<void>} Completion of dialog preparation.
+     */
     'add-category': () => settings.promptCategory(),
+    /**
+     * Opens the edit dialog for the selected custom category.
+     * @param {HTMLElement} button Button identifying the category to edit.
+     * @return {Promise<void>} Completion of dialog preparation.
+     */
     'rename-category': button => settings.promptCategory(button.dataset.id),
-    /** Changes a settings list page without re-rendering the search field. @param {!HTMLElement} button Pager action. */
+    /**
+     * Changes a settings list page without replacing its search field.
+     * @param {!HTMLElement} button Pager action with list and page attributes.
+     * @return {Promise<void>} Completion of the list update.
+     */
     'settings-list-page': async button => {
       const {updateSettingsListPage} = await import('./views/settings.js');
       updateSettingsListPage(state, button.dataset.list, Number(button.dataset.page));

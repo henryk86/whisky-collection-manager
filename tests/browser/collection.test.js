@@ -1460,6 +1460,11 @@ for (const [language, separator] of [['de', 'von'], ['en', 'of']]) {
       const firstPageNames = await page.locator('[data-settings-panel="distilleries"] .distillery-row:visible strong')
         .allTextContents();
       await page.locator('[data-list-pager="distillery"] [data-page="2"]').first().click();
+      await page.waitForFunction(previousNames => {
+        const visibleNames = [...document.querySelectorAll('[data-settings-panel="distilleries"] .distillery-row:not([hidden]) strong')]
+          .map(element => element.textContent);
+        return visibleNames.length === 24 && visibleNames.every(name => !previousNames.includes(name));
+      }, firstPageNames);
       const secondPageNames = await page.locator('[data-settings-panel="distilleries"] .distillery-row:visible strong')
         .allTextContents();
       assert.equal(secondPageNames.length, 24);
@@ -1467,12 +1472,15 @@ for (const [language, separator] of [['de', 'von'], ['en', 'of']]) {
         'next page must show other distilleries');
       assert.equal(await counter.innerText(), `${total} ${separator} ${total}`);
       await search.fill('Ardbeg');
+      await page.waitForFunction(expected => document.querySelectorAll('[data-settings-panel="distilleries"] .distillery-row:not([hidden])').length === expected, 1);
       assert.equal(await page.locator('[data-settings-panel="distilleries"] .distillery-row:visible').count(), 1);
       assert.equal(await counter.innerText(), `1 ${separator} ${total}`);
       await search.fill('wcm-no-distillery-match');
+      await page.waitForFunction(expected => document.querySelectorAll('[data-settings-panel="distilleries"] .distillery-row:not([hidden])').length === expected, 0);
       assert.equal(await page.locator('[data-settings-panel="distilleries"] .distillery-row:visible').count(), 0);
       assert.equal(await counter.innerText(), `0 ${separator} ${total}`);
       await search.fill('');
+      await page.waitForFunction(expected => document.querySelectorAll('[data-settings-panel="distilleries"] .distillery-row:not([hidden])').length === expected, 24);
       assert.equal(await page.locator('[data-settings-panel="distilleries"] .distillery-row:visible').count(), Math.min(24, total));
       assert.equal(await counter.innerText(), `${total} ${separator} ${total}`);
     });
@@ -1499,6 +1507,7 @@ test(
       assert.equal(await page.locator('[data-settings-panel="distilleries"] .distillery-row:visible').count(), 24,
         'the first page shows the configured 24 entries');
       await page.locator('#distillery-search').fill('Ardbeg');
+      await page.waitForFunction(expected => document.querySelectorAll('[data-settings-panel="distilleries"] .distillery-row:not([hidden])').length === expected, 1);
       assert.equal(await page.locator('[data-settings-panel="distilleries"] .distillery-row:visible').count(), 1);
       assert.match(await page.locator('#distillery-count').innerText(), /1 von/);
       await page.locator('[data-settings-panel="distilleries"] .distillery-row:visible [data-act="rename-distillery"]').click();
@@ -1516,6 +1525,7 @@ test(
       await page.locator('#distillery-form button[type="submit"]').click();
       await page.waitForSelector('.overlay', {state: 'detached'});
       await page.locator('#distillery-search').fill('Ardbeg Test Edition');
+      await page.waitForFunction(expected => document.querySelectorAll('[data-settings-panel="distilleries"] .distillery-row:not([hidden])').length === expected, 1);
       assert.equal(await page.locator('[data-settings-panel="distilleries"] .distillery-row:visible').count(), 1);
       const renamed = (await requestJson(base, '/api/collection')).data.distilleries;
       assert.ok(renamed.some(d => d.name === 'Ardbeg Test Edition'));

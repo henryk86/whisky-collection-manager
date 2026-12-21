@@ -290,7 +290,7 @@ function pageEditors() {
        * Uses the settings editor's retained baseline only during local editing.
        * @return {boolean} Whether the settings form differs from that baseline.
        */
-      isDirty: () => form.dataset.editDirty === 'true' && participant.isDirty(),
+      isDirty: () => form.dataset.editDirty === 'true' && formSnapshot(form) !== formSnapshot(original),
       /** Resets local controls and releases the retained edit revision. */
       discard: () => {form.reset(); delete form.dataset.editDirty;}};
   });

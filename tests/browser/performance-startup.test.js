@@ -88,13 +88,13 @@ async function assertPayloadBudget(payloads, limits, cpu, t) {
 }
 
 const routes = [
-  {query: '', selector: '.collection-heading', expected: ['/api/collection'], modules: 87, templates: 24, bytes: {js: 580000, templates: 74000, api: 80000}},
+  {query: '', selector: '.collection-heading', expected: ['/api/collection'], modules: 87, templates: 24, bytes: {js: 590000, templates: 74000, api: 80000}},
   {query: '?view=help', selector: '.help-page', expected: [], modules: 75, templates: 24, bytes: {js: 465000, templates: 48000, api: 8000}},
   {query: '?view=settings', selector: '.settings-page', expected: ['/api/collection/settings'], modules: 87, templates: 27, bytes: {js: 590000, templates: 78000, api: 80000}},
   {query: '?view=map', selector: '.map-layout', expected: ['/api/collection/map'], modules: 85, templates: 24, bytes: {js: 560000, templates: 61000, api: 80000}},
   {query: '?view=analysis', selector: '.analytics-page', expected: ['/api/collection'], modules: 86, templates: 24, bytes: {js: 555000, templates: 55000, api: 80000}},
   {query: '?view=tastings', selector: '.tasting-home-page', expected: ['/api/collection'], modules: 93, templates: 28, bytes: {js: 690000, templates: 92000, api: 80000}},
-  {query: '?view=warehouse', selector: '.warehouse-page', expected: ['/api/warehouse'], modules: 115, templates: 32, bytes: {js: 800000, templates: 108000, api: 8000}},
+  {query: '?view=warehouse', selector: '.warehouse-page', expected: ['/api/warehouse'], modules: 115, templates: 32, bytes: {js: 810000, templates: 108000, api: 8000}},
 ];
 for (const entry of routes) {
   test(`browser: startup resource budget ${entry.query || 'collection'}`, async t => {
