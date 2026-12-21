@@ -3028,8 +3028,8 @@
   padding: 0;
 }
 
-[data-camera-fullscreen][aria-pressed="false"] .warehouse-fullscreen-exit,
-[data-camera-fullscreen][aria-pressed="true"] .warehouse-fullscreen-enter {
+[data-camera-fullscreen][aria-pressed="false"] .viewport-fullscreen-exit,
+[data-camera-fullscreen][aria-pressed="true"] .viewport-fullscreen-enter {
   display: none;
 }
 

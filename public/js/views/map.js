@@ -17,7 +17,7 @@ import {serverSnapshotCurrent} from '../resources/server-revisions.js';
 import {bottlePreviewLayout} from '../ui/bottle-preview.js';
 import {actionButton} from '../ui/buttons.js';
 import {loadingState, emptyState} from '../ui/content.js';
-import {createViewportFullscreen} from '../ui/warehouse-fullscreen.js';
+import {createViewportFullscreen} from '../ui/viewport-fullscreen.js';
 
 const renderTemplate = await loadTemplates('map/map.html');
 

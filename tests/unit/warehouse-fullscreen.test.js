@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createWarehouseFullscreen} from '../../public/js/ui/warehouse-fullscreen.js';
+import {createWarehouseFullscreen} from '../../public/js/ui/viewport-fullscreen.js';
 
 // Model the Fullscreen API and its asynchronous events independently of WebGL.
 function fixture(nativeEnabled) {

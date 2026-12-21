@@ -924,8 +924,8 @@ html.map-fullscreen-active {
   border-radius: 0;
 }
 
-[data-map-fullscreen][aria-pressed="false"] .warehouse-fullscreen-exit,
-[data-map-fullscreen][aria-pressed="true"] .warehouse-fullscreen-enter {
+[data-map-fullscreen][aria-pressed="false"] .viewport-fullscreen-exit,
+[data-map-fullscreen][aria-pressed="true"] .viewport-fullscreen-enter {
   display: none;
 }
 

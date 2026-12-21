@@ -3,7 +3,7 @@ import {reportLoadFailure} from '../ui/notifications.js';
 import {t} from '../i18n/index.js';
 import {WAREHOUSE_CAMERAS} from '../domain/warehouse-3d-model.js';
 import {mountWarehouseThree} from '../ui/warehouse-three-scene.js';
-import {createWarehouseFullscreen} from '../ui/warehouse-fullscreen.js';
+import {createWarehouseFullscreen} from '../ui/viewport-fullscreen.js';
 import {mountWarehouseRoomPreviews} from '../ui/warehouse-room-previews.js';
 
 /**
