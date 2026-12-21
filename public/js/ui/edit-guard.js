@@ -83,12 +83,42 @@ export function formSnapshot(form) {
  * @return {EditParticipant} Participant retaining files and mounted controls.
  */
 export function formParticipant(form, baseline, saveForm, pending) {
+  let edited = false;
+  let initialValues = baseline;
+
+  // Rendering a form may trigger further initialization (dependent selects,
+  // automatic inventory numbers or warehouse assignments). Until the user
+  // actually edits something, those changes are not an unsaved draft.
+  /**
+   * Rebases an untouched form before its first user interaction. This absorbs
+   * application-populated defaults without hiding subsequent user edits.
+   * @return {void} No return value.
+   */
+  const refreshPristineBaseline = () => {
+    if (!edited) initialValues = formSnapshot(form);
+  };
+  form.addEventListener('focusin', refreshPristineBaseline, true);
+  form.addEventListener('pointerdown', refreshPristineBaseline, true);
+  form.addEventListener('keydown', refreshPristineBaseline, true);
+  form.addEventListener('input', () => {edited = true;});
+  form.addEventListener('change', () => {edited = true;});
+  form.addEventListener('click', event => {
+    // Custom form buttons can update controls without dispatching input/change.
+    // Dismissal and submission buttons must not themselves dirty the draft.
+    const action = /** @type {Element|null} */ (event.target)?.closest?.('button[data-act]');
+    if (action && !['close-modal', 'save'].includes(action.getAttribute('data-act'))) {
+      refreshPristineBaseline();
+      edited = true;
+    }
+  }, true);
+
   return {
     /**
-     * Compares current effective form values with the captured baseline.
-     * @return {boolean} Whether the form has changed.
+     * Compares user-edited values with the pristine form state. Initialization
+     * and background suggestions alone never require a discard confirmation.
+     * @return {boolean} Whether the user has left unsaved form changes.
      */
-    isDirty: () => formSnapshot(form) !== baseline,
+    isDirty: () => edited && formSnapshot(form) !== initialValues,
     pending,
     /**
      * Warns before discarding pending attachments after an ambiguous or partial commit.
