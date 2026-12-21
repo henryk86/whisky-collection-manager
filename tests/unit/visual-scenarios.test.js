@@ -40,19 +40,33 @@ test('visual catalog explicitly covers drawer roles, page sections, menus and di
   for (const name of [
     'collection-empty', 'collection-bottles', 'collection-table', 'collection-bottles-table', 'bottling-full',
     'analytics', ...['inventory', 'origins', 'profile', 'finance', 'timeline', 'quality', 'insurance'].map(id => `analytics-${id}`),
-    'settings', ...['distilleries', 'tags', 'transfer', 'backups', 'backups-unlocked', 'users'].map(id => `settings-${id}`),
+    'settings', ...['distilleries', 'categories', 'tags', 'transfer', 'backups', 'backups-unlocked', 'users'].map(id => `settings-${id}`),
     'help', 'map', 'map-all', 'warehouse', 'warehouse-2d', 'warehouse-3d', 'warehouse-shelves', 'warehouse-find',
     'tasting-list', 'tasting-bottling-list', 'tasting-readonly', 'tasting-edit', 'tasting-external', 'tasting-external-edit',
     'tasting-flight', 'tasting-flight-edit', 'tasting-flight-planned',
     'menu-drawer-anonymous', 'menu-drawer-admin', 'menu-drawer-user', 'menu-saved-views', 'menu-table-columns',
     'menu-detail-bottling', 'menu-detail-bottle', 'menu-tasting-new', 'menu-flight-add', 'menu-warehouse-unassigned',
-    'modal-new', 'modal-new-bottling', 'modal-bottle-edit', 'modal-document', 'modal-photo', 'modal-photo-editor',
+    'modal-new', 'modal-new-bottling', 'modal-category-create', 'modal-bottle-edit', 'modal-document', 'modal-photo', 'modal-photo-editor',
     'modal-photo-adjustments', 'modal-map-preview', 'modal-flight-expanded', 'modal-flight-help', 'modal-shelf-edit',
     'modal-shelf-contents', 'modal-warehouse-bottle', 'modal-backup-profile', 'modal-auth-role', 'modal-auth-reset', 'modal-auth-delete',
     'auth-login', 'auth-first-password', 'auth-password-change', 'connection-failed',
     'modal-extension-preview', 'modal-extension-existing',
     'modal-external-assign', 'modal-furniture-bulk-edit', 'modal-warehouse-photo', 'modal-backup-restore', 'modal-backup-delete',
   ]) assert.ok(names.has(name), name);
+});
+
+test('category scenarios exercise empty, populated and create/edit modal states', () => {
+  const names = ['settings-categories', 'settings-categories-custom', 'modal-category-create', 'modal-category-edit'];
+  for (const name of names) {
+    const scenario = scenarios.find(item => item.name === name);
+    assert.ok(scenario, name);
+    assert.equal(captureIds([scenario]).length, 2, name);
+  }
+  assert.ok(scenarios.find(item => item.name === 'settings-categories').ready.includes('distillery-no-results'));
+  assert.ok(scenarios.find(item => item.name === 'modal-category-edit').ready.includes('custom-category-form'));
+  for (const name of ['settings-categories-custom', 'modal-category-edit']) {
+    assert.deepEqual(scenarios.find(item => item.name === name).fixtureFeatures, ['custom-categories']);
+  }
 });
 
 test('role and debug captures belong to the actual catalog and are all required', () => {
@@ -98,6 +112,7 @@ const extendedCoverage = {
   photos: ['bottling-multiple-photos-bottles', 'modal-photo-multiple', 'modal-photo-zoom-pan', 'modal-photo-mask', 'modal-photo-original', 'operation-photo-upload'],
   backup: ['operation-backup-manual', 'operation-backup-manual-minimized', 'settings-backup-history', 'settings-backup-password', 'modal-backup-cloud', 'modal-backup-unlock-archive', 'modal-backup-preview', 'operation-backup-restore-upload', 'operation-backup-restore-apply', 'modal-backup-cleanup-pending'],
   warehouse: ['warehouse-mixed-2d', 'warehouse-mixed-3d', 'warehouse-mixed-shelves', 'warehouse-3d-fullscreen', 'modal-warehouse-door-ranges', 'modal-warehouse-room-occupied', 'modal-warehouse-bulk-delete', 'warehouse-empty'],
+  categories: ['settings-categories-custom', 'modal-category-edit'],
   common: ['modal-scan-camera', 'modal-import-while-editor', 'modal-unsaved-changes', 'modal-edit-conflict', 'collection-filter-no-results', 'collection-pagination', 'toast-error', 'toast-follow-up'],
 };
 

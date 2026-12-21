@@ -22,6 +22,11 @@
   margin-top: 22px;
 }
 
+/* Hidden list pagers must remain hidden even with the flex layout above. */
+.collection-pagination[hidden] {
+  display: none;
+}
+
 .pagination-topactions,
 .pagination-pages {
   display: flex;

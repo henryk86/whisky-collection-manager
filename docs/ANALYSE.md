@@ -1,6 +1,6 @@
 # Analysen und Statistiken
 
-Route: `/?view=analysis`; Überblick und sieben Themenbereiche. Mobil: Abschnittsauswahl statt Seitennavigation. Datenbasis: Collection (Schema 13), für Versicherungsdokumentation zusätzlich Lager.
+Route: `/?view=analysis`; Überblick und sieben Themenbereiche. Mobil: Abschnittsauswahl statt Seitennavigation. Datenbasis: Collection (Schema 14), für Versicherungsdokumentation zusätzlich Lager.
 
 | Abschnitt (`section`) | Inhalt |
 |---|---|
@@ -31,7 +31,7 @@ Filter: Destillerie, Land, Flaschentyp und Status müssen auf dieselbe physische
 
 Bestand: unabhängig von Analysefiltern, ohne leere Flaschen, Samples optional; geöffnet/geschlossen getrennt. Anschaffungskosten nur bei bekanntem Preis und Währung, je Währung summiert (keine Markt-/Wiederbeschaffungswerte).
 
-**Pflichtnachweise pro physischer Flasche:** Inventarnummer, Kaufpreis mit Währung, Kaufdatum, eigenes Originalfoto, ausdrücklich markierter Kaufnachweis, Lagerzuordnung. Kennzahlen filtern die Fehlstellenliste; Flaschenlinks öffnen die Details. Kaufnachweise dort markieren/entmarkieren (bestehende Anhänge zunächst unklassifiziert). Keine Prüfung auf Echtheit oder rechtliche Anerkennung.
+**Pflichtnachweise pro physischer Flasche:** Inventarnummer, Kaufpreis mit Währung, Kaufdatum, eigenes Originalfoto, ausdrücklich markierter Kaufnachweis, Lagerzuordnung. Kennzahlen filtern die Fehlstellenliste; die Liste zeigt standardmäßig 24 Flaschen pro Seite mit der gemeinsamen Sammlungs-Paginierung (Gesamtzahlen bleiben davon unabhängig). Flaschenlinks öffnen die Details. Kaufnachweise dort markieren/entmarkieren (bestehende Anhänge zunächst unklassifiziert). Keine Prüfung auf Echtheit oder rechtliche Anerkennung.
 
 | Export | Inhalt und Technik |
 |---|---|

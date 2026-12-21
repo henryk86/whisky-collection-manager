@@ -72,3 +72,24 @@ test('backup administration is only shown to app administrators when login is re
   state.auth = {required: false, user: null, canManageUsers: false};
   assert.equal((await domElements(render(), '[data-settings-panel="backups"]:not([hidden])')).length, 1);
 });
+
+test('category management lists immutable whisky categories and editable custom categories', async () => {
+  const state = {
+    settingsSection: 'categories',
+    collection: {
+      distilleries: [], bottlings: [],
+      settings: {customCategories: [{id: 'custom_17219328-2e95-47fb-9142-9088ed91cc6a', name: 'Vodka'}]},
+    },
+  };
+  const view = createSettingsView(state)();
+  assert.equal((await domElements(view, '[data-settings-panel="categories"]:not([hidden])')).length, 1);
+  assert.equal((await domElements(view, '[data-act="add-category"]')).length, 1);
+  assert.equal((await domElements(view, '#custom-category-form')).length, 0);
+  assert.equal((await domElements(view, '[data-act="rename-category"]')).length, 1);
+  assert.equal((await domElements(view, '[data-act="remove-category"]')).length, 0);
+  const rendered = await domText(view);
+  assert.match(rendered, /Single Malt Scotch Whisky/);
+  assert.match(rendered, /Single Pot Still Irish Whiskey/);
+  assert.match(rendered, /Vodka/);
+  assert.equal((await domElements(view, '[data-settings-panel="general"]:not([hidden])')).length, 0);
+});

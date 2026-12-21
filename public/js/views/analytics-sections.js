@@ -1,5 +1,5 @@
 import {BOTTLE_STATUS, BOTTLE_STATUSES, VOLUME_TYPE} from '../../../shared/bottle-status.js';
-import {whiskyTypeLabels} from '../domain/labels.js';
+import {categoryLabels} from '../domain/labels.js';
 import {createFinanceViewModel, sortAnalyticsPeriods} from './models/analytics.js';
 import {periodControls} from './analytics-controls.js';
 import {caskChart} from './analytics-casks.js';
@@ -61,10 +61,12 @@ export function inventory(analytics) {
  * Prepares origin and distillery analysis panels.
  *
  * @param {*} analytics Calculated analytics data for this view.
+ * @param {?Object=} settings Collection category definitions.
  * @return {import('../ui/render-plan.js').RenderPlan|string} Origin and distillery analysis panels (or scalar/empty text when no plan is needed).
  */
-export function provenance(analytics) {
+export function provenance(analytics, settings = null) {
   const d = analytics.provenance;
+  const categories = categoryLabels(settings);
   return composeMarkup(two(
     panel(
       t("analytics.rankings.topBottles"),
@@ -83,7 +85,7 @@ export function provenance(analytics) {
       t("analytics.notes.originAttribution")
     ),
     panel(t("analytics.origin.whiskyRegions"), rankBars(d.byRegion)),
-  ), two(panel(t("analytics.profile.categories"), composition(d.byType.map(row => ({...row, displayName: Object.hasOwn(whiskyTypeLabels, row.name) ? whiskyTypeLabels[row.name] : categoryLabel(row)})))),
+  ), two(panel(t("analytics.profile.categories"), composition(d.byType.map(row => ({...row, displayName: Object.hasOwn(categories, row.name) ? categories[row.name] : categoryLabel(row)})))),
     panel(
       t("analytics.production.originalAndIndependentBottlers"),
       composition(d.byBottler),

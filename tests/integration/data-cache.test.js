@@ -27,7 +27,7 @@ test(
       const colTag = initialCollection.headers.get('etag');
       assert.match(colTag, /^W\/"collection-[\w-]+"$/);
       assert.equal(initialCollection.headers.get('cache-control'), 'private, no-cache');
-      assert.equal((await initialCollection.json()).schemaVersion, 13);
+      assert.equal((await initialCollection.json()).schemaVersion, 14);
       const initialWarehouse = await get(ctx.base, '/api/warehouse');
       const whTag = initialWarehouse.headers.get('etag');
       assert.ok(whTag);
@@ -113,6 +113,10 @@ test(
       assert.equal(selectors.status, 200);
       assert.match(selectors.headers.get('content-type'), /javascript/);
       await selectors.text();
+      const categories = await fetch(ctx.base + '/shared/custom-categories.js');
+      assert.equal(categories.status, 200);
+      assert.match(categories.headers.get('content-type'), /javascript/);
+      assert.match(await categories.text(), /categoryLabels/);
       for (const file of ['/shared/backup-zip.js', '/shared/backup-targets.js', '/shared/secret.js']) {
         const response = await fetch(ctx.base + file);
         assert.equal(response.status, 404);

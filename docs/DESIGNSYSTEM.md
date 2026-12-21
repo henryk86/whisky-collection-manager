@@ -16,6 +16,10 @@ Die Anwendung verwendet bestehende Farben und Typografie; das Designsystem verei
 | Panel/Card, DetailField/Grid, EmptyState, LoadingState, Divider, Toolbar, Dokumententabelle | `public/js/ui/content.js` | `public/styles/content.css` |
 | Spezialdarstellungen | jeweilige `views/` und `ui/` | `collection.css`, `bottle-details.css`, `analytics.css`, `warehouse.css`, weitere Fachstyles |
 
+Die Sammlungsübersicht, Destillerien, Kategorien und fehlenden Versicherungsnachweise verwenden denselben Renderer für Seitenbuttons (`public/js/ui/pagination-controls.js`). Die betreffenden Verwaltungslisten zeigen standardmäßig 24 Einträge pro Seite; Abschnittsabstände entstehen über die bestehenden Layout-Stacks, nicht über benachbarte Selektoren.
+
+Die Landkarte und die interaktive 3D-Raumansicht verwenden denselben Vollbild-Controller (`public/js/ui/viewport-fullscreen.js`), jeweils mit fachspezifischen CSS-Flächen und identischen Ein-/Ausgangsaktionen. In beiden Fällen bleibt die App-Modalebene verwendbar.
+
 `public/style.css` ist der CSS-Einstiegspunkt. Die Reihenfolge ist Teil des bestehenden Kaskadenvertrags und darf nicht ohne Browser-/Screenshotprüfung geändert werden.
 
 ## Regeln

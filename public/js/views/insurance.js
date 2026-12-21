@@ -1,8 +1,10 @@
-import {eyeIcon} from '../ui/action-icons.js';
+import {eyeIcon, chevronLeftIcon, chevronRightIcon} from '../ui/action-icons.js';
+import {paginate} from '../domain/pagination.js';
 import {insuranceInventory, evidenceKeys} from '../domain/insurance.js';
 import {t} from '../i18n/index.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {actionButton} from '../ui/buttons.js';
+import {paginationControls} from '../ui/pagination-controls.js';
 import {actionToolbar} from '../ui/content.js';
 import {insuranceScope, insuranceExportActions} from './insurance-export-controls.js';
 import {loadTemplates} from '../ui/templates.js';
@@ -20,6 +22,7 @@ export function insuranceSection(state) {
   const count = data.rows.length;
   const missing = state.insuranceMissing || 'all';
   const outstanding = data.rows.filter(row => missing === 'all' ? !row.complete : !row.checks[missing]);
+  const missingPage = paginate(outstanding, state.insurancePage);
   const coverage = count ? `${number(data.complete / count * 100)} %` : '–';
   return composeMarkup(
     insuranceScope(Boolean(state.insuranceIncludeSamples)),
@@ -37,7 +40,13 @@ export function insuranceSection(state) {
     }), t('insurance.evidenceNote')),
     panel(missing === 'all' ? t('insurance.outstanding') : `${t('insurance.outstanding')} – ${t(evidenceKeys[missing])}`, composeMarkup(
       actionToolbar(actionButton({icon: eyeIcon, label: t('insurance.showAllMissing'), action: 'insurance-missing', data: {key: 'all'}, attributes: {'aria-pressed': String(missing === 'all')}}), {className: 'analytics-insurance-filter-actions'}),
-      detailsTable([t('insurance.number'), t('analytics.table.bottle'), t('insurance.outstanding')], outstanding.map(row => [row.bottle.inventoryNumber || '–', bottlingLink({id: row.bottlingId, bottleId: row.bottle.id, name: row.name}), Object.keys(evidenceKeys).filter(key => !row.checks[key]).map(key => t(evidenceKeys[key])).join(', ')]))
+      detailsTable([t('insurance.number'), t('analytics.table.bottle'), t('insurance.outstanding')], missingPage.items.map(row => [row.bottle.inventoryNumber || '–', bottlingLink({id: row.bottlingId, bottleId: row.bottle.id, name: row.name}), Object.keys(evidenceKeys).filter(key => !row.checks[key]).map(key => t(evidenceKeys[key])).join(', ')])),
+      missingPage.pageCount > 1 ? renderTemplate('insurancePager', {
+        rangeSummary: t('home.pagination.rangeSummary', {from: missingPage.from, to: missingPage.to,
+          total: missingPage.total, label: t('insurance.outstanding')}),
+        controls: paginationControls({page: missingPage.page, pageCount: missingPage.pageCount,
+          action: 'insurance-page', pageAttribute: 'page'}),
+      }) : ''
     )),
     panel(t('insurance.export'), insuranceExportActions(count), t('insurance.exportNote'))
   );

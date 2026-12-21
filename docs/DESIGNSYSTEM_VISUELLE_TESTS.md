@@ -9,12 +9,12 @@ npm run test:visual:strict  # optionaler Vergleich mit historischen Baselines
 npm run visual:update       # nur lokal, für den optionalen historischen Vergleich
 ```
 
-`scripts/visual-scenarios.js`: 169 UI-Zustände, 478 Aufnahmen je Vergleichsseite.
+`scripts/visual-scenarios.js`: 179 UI-Zustände, 502 Aufnahmen je Vergleichsseite.
 
 | Matrix | Zustände | Aufnahmen pro Zustand |
 | --- | ---: | ---: |
-| Primär: 390 und 1440 px, beide Themes | 54 | 4 |
-| Sekundär: 390 px dunkel, 1440 px hell | 111 | 2 |
+| Primär: 390 und 1440 px, beide Themes | 56 | 4 |
+| Sekundär: 390 px dunkel, 1440 px hell | 119 | 2 |
 | Responsive Filter und Kopplungsheader: 320/390/768/1024/1440 px, beide Themes | 4 | 10 |
 
 Der Katalog trennt funktional unterschiedliche Zustände von bloßen Varianten
@@ -25,7 +25,7 @@ von Datenwerten. Er umfasst folgende Gruppen:
 | Sammlung | Leerzustand, leeres Filterergebnis, zweite Ergebnisseite, Abfüllung mit mehreren Flaschen und Fotos, Karten und Tabelle für Abfüllungen und Flaschen, Filterzustände, Abfüllungsdetails einschließlich langer Namen, Fotos, Inventarnummern, Tags und Whiskybase-Link |
 | Navigation und Menüs | Navigationsdrawer ohne Anmeldung, als Administrator und als Nutzer; gespeicherte Ansichten, Spaltenauswahl, Abfüllungs-/Flaschenaktionen, Verkostungswahl, Flight-Auswahl und unzugeordnete Flaschen |
 | Analyse | Übersicht sowie Inventar, Herkunft, Profil, Finanzen, Zeitverlauf, Qualität und Versicherung |
-| Einstellungen | Allgemein, Destillerien (mit Suchfilter), Tags, Datentransfer, Backups gesperrt/entsperrt, Archivliste und Jobverlauf einschließlich Fehler/Worker offline, Passwortwechsel, Nutzerverwaltung |
+| Einstellungen | Allgemein, Destillerien (mit Suchfilter), Kategorien (Leerzustand, eigene Einträge und Anlegen-/Bearbeiten-Dialog), Tags, Datentransfer, Backups gesperrt/entsperrt, Archivliste und Jobverlauf einschließlich Fehler/Worker offline, Passwortwechsel, Nutzerverwaltung |
 | Lager und Landkarte | Raumübersicht mit 3D-Vorschauen, Raumplan 2D/3D und Vollbild, gemischte Schrankfronten/Schubladen, Regale, leeres Lager, Flaschensuche, Kartenausschnitte und Abfüllungsvorschau |
 | Verkostung | Gesamt- und Abfüllungsliste, Anzeige und Bearbeitung interner/externer Verkostungen, Flight geplant/in Durchführung/abgeschlossen/nicht verfügbare Flasche, Vorschlag/keine Kandidaten/gefilterter Bestand/Ähnlichkeitsfokus sowie Metadatenbearbeitung |
 | Schnellerfassung | Laptop- und Smartphone-Einrichtung, QR und manueller Code, gekoppelt/unerreichbar/wartend, Warteschlange, aktive Fotoerfassung und Geräteoptionen, Uploadfehler, Bestätigungen, Scanner; globaler Header in allen drei Zuständen, lange Gerätenamen, Gegenstelle Laptop |
@@ -55,6 +55,16 @@ Theme-Buttons geprüft. Im Auto-Modus muss das Systemsymbol angezeigt werden; de
 Mehrstufige Aktionen können mit `waitFor` auf eine tatsächlich sichtbare
 Zwischenansicht warten. Beim Wechsel zum 2D-Raumplan wird der gerenderte
 SVG-Plan abgewartet, bevor weitere Möbel- oder Raumaktionen ausgeführt werden.
+Feature-spezifische Testdaten werden über `fixtureFeatures` im jeweiligen
+Szenario deklariert und durch `seedDeclaredVisualFixtures()` erst unmittelbar vor dem betreffenden
+Szenario im tatsächlich erfassten Checkout einmal pro Testserver angelegt. Jeder
+Fixture-Provider ist eindeutig registriert; fehlende Provider oder fehlerhafte
+API-Antworten sind blockierende Fehler. Dadurch fragt ein älterer BASE-Stand
+keine erst später eingeführten Endpunkte ab, während HEAD sämtliche aktuellen
+Fixtures zwingend bereitstellen muss. Es gibt keine API-spezifischen
+BASE-Ausnahmen. Neue Funktionen erhalten einen eigenen Provider und verweisen
+im Katalog darauf, statt die globale Fixture-Erzeugung zu erweitern.
+
 Der neue Block mit 60 Szenarien und 174 Aufnahmen wird in einem eigenen isolierten
 Server und Datenverzeichnis nach den bisherigen anonymen und authentifizierten
 Szenarien erfasst. Er enthält mehrere reale Flaschen-/Foto-Datensätze, drei
@@ -176,6 +186,7 @@ mit einer visuellen Freigabe umgehen.
 **Dynamischer Szenarienkatalog:**
 - Der gemeinsame Runner lädt pro Aufnahmeseite den Katalog aus dem tatsächlich ausgecheckten Stand (`scripts/visual-scenarios.js`). Jeder Stand liefert seine eigenen Routen, Aktionen, Bereitschaftsselektoren und Auflösungen. Stabile Screenshot-IDs verbinden vergleichbare Zustände.
 - Neue oder entfallende IDs ergeben sich ausschließlich aus den vollständigen Aufnahmesätzen der beiden Stände. Keine Release-spezifischen `side`-Kennzeichnungen und keine manuelle Nachpflege. Historische `side: "head"`-Einträge zählen zum eigenen Katalog; historische `side: "base"`-Einträge waren nur für dessen damaligen Vorgänger bestimmt.
+- Die erweiterten Testdaten erfordern im Kandidaten die Kategorien-API. Ein älterer Basisstand darf ausschließlich deren eindeutig identifizierten `apiEndpointNotFound`-404 zurückgeben; andere API-Fehler und ein fehlender Endpunkt im Kandidaten blockieren weiterhin.
 - Ein fehlender/ungültiger Katalog und fehlgeschlagene katalogisierte Aufnahmen blockieren. Berechtigungs-, API-, Interaktions- und Renderingfehler werden niemals als neue/entfallene Screenshots umgedeutet. Der gemeinsame Runner behält die bestehenden Pflichtprüfungen, Fixtures und Rendering-Einstellungen bei.
 
 ### Rendering und Vergleich

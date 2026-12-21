@@ -332,12 +332,12 @@ test(
       assert.ok(layout.gap >= 12 && layout.gap <= 30, `consistent heading/content spacing: ${layout.gap}px`);
       assert.equal(layout.overflows, false);
       await openSettingsSection(page, 'distilleries');
-      const list = await page.locator('.distillery-list').evaluate(el => ({
+      const list = await page.locator('[data-settings-panel="distilleries"] .distillery-list').evaluate(el => ({
         overflow: getComputedStyle(el).overflowY,
         height: el.getBoundingClientRect().height,
       }));
       assert.equal(list.overflow, 'visible');
-      assert.ok(list.height > 1000, 'distillery list follows page scrolling, not nested scrollbox');
+      assert.ok(list.height > 400, 'the current distillery page follows document scrolling, not a nested scrollbox');
     });
   }
 );

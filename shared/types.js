@@ -1,5 +1,5 @@
 /**
- * Documentation contracts for the JSON format (schemaVersion 13).
+ * Documentation contracts for the JSON format (schemaVersion 14).
  * These JSDoc types do not add runtime validation or a build step.
  * Runtime validation lives in server/domain/validation.js.
  * Optional metadata is intentionally omitted from minimal examples.
@@ -188,11 +188,11 @@
  * @typedef {CaskContractFields & {id:string,positions:CaskPosition[],files:CaskDocument[]}} CaskParticipation
  *
  * @typedef {Object} Collection
- * @property {13} schemaVersion
+ * @property {14} schemaVersion
  * @property {number} nextInventoryNumber
  * @property {string[]} reservedInventoryNumbers Historical numbers skipped
  * by automatic suggestions; may be manually reassigned once free.
- * @property {{editRevision?: string, establishedYear: number|null, savedViews?: import('./collection-saved-views.js').SavedView[], photoAutomation?: {cutout: boolean, adjustments: boolean}, photoMaxSide?: number|null, photoDisplayMaxSide?: number}} [settings] Optional
+ * @property {{editRevision?: string, establishedYear: number|null, savedViews?: import('./collection-saved-views.js').SavedView[], photoAutomation?: {cutout: boolean, adjustments: boolean}, photoMaxSide?: number|null, photoDisplayMaxSide?: number, customCategories?: Array<{id: string, name: string}>}} [settings] Optional
  * collection-wide preferences; older archives omit this.
  * @property {Distillery[]} distilleries
  * @property {Bottling[]} bottlings

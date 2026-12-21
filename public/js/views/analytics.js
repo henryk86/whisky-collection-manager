@@ -154,7 +154,7 @@ export function createAnalyticsView({state, shell}) {
          * Prepares origin and distillery analysis for the current filters.
          * @return {import('../ui/render-plan.js').RenderPlan|string} Origin and distillery analysis for the current filters (or scalar/empty text when no plan is needed).
          */
-        origins: () => provenance(data),
+        origins: () => provenance(data, state.collection?.settings),
         /**
          * Prepares whisky and tasting profile analysis for the current filters.
          * @return {import('../ui/render-plan.js').RenderPlan|string} Whisky and tasting profile analysis for the current filters (or scalar/empty text when no plan is needed).

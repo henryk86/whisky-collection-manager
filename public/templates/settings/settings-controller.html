@@ -57,6 +57,28 @@
 </form>
 <!-- /wcm-template -->
 
+<!-- wcm-template:customCategoryForm -->
+<form id="custom-category-form" data-id="{{attr:id}}">
+  <label class="form-field" for="custom-category-name">{{t:settings.categories.name}}
+    <input
+      id="custom-category-name"
+      name="name"
+      type="text"
+      value="{{attr:name}}"
+      minlength="2"
+      maxlength="80"
+      autocomplete="off"
+      required
+      placeholder="{{t:settings.categories.example}}">
+  </label>
+  <div class="actions ds-modal-footer ds-modal-footer--form">
+    {{content:removeButton}}
+    {{content:cancelButton}}
+    {{content:saveButton}}
+  </div>
+</form>
+<!-- /wcm-template -->
+
 <!-- wcm-template:saveDistilleryInput -->
 <input
   type="checkbox"

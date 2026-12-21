@@ -24,7 +24,7 @@ const seedFile = new URL('../../seed/distillery.json', import.meta.url);
  * the seed catalog is loaded from disk.
  */
 export const empty = () => ({
-  schemaVersion: 13,
+  schemaVersion: 14,
   nextInventoryNumber: 1,
   reservedInventoryNumbers: [],
   settings: {establishedYear: null, },
@@ -120,7 +120,7 @@ export function initialize() {
   const migration = loadCollectionFiles(DATA_DIR);
   if (migration.changed) {
     // No modifications until the migration is valid and a complete original snapshot is safe.
-    const backup = path.join(BACKUP_DIR, `pre-schema13-${Date.now()}-${crypto.randomUUID()}.json`);
+    const backup = path.join(BACKUP_DIR, `pre-schema14-${Date.now()}-${crypto.randomUUID()}.json`);
     if (migration.legacySnapshot !== undefined) {
       writeDurableFile(backup, migration.legacySnapshot, {exclusive: true});
     } else {
@@ -165,6 +165,7 @@ export function readBottlingProjection(id) {
     photoAutomation: cached.settings?.photoAutomation,
     photoMaxSide: cached.settings?.photoMaxSide,
     photoDisplayMaxSide: cached.settings?.photoDisplayMaxSide,
+    customCategories: cached.settings?.customCategories,
   }});
 }
 

@@ -8,7 +8,7 @@ import path from 'node:path';
  */
 export function collectionFixture() {
   return {
-    schemaVersion: 13,
+    schemaVersion: 14,
     nextInventoryNumber: 124,
     reservedInventoryNumbers: ['000123'],
     distilleries: [{

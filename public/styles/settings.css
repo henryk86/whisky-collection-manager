@@ -17,7 +17,8 @@
   max-width: 440px;
 }
 
-.distillery-tools > [data-act="add-distillery"] {
+.distillery-tools > [data-act="add-distillery"],
+.category-tools > [data-act="add-category"] {
   margin-left: auto;
 }
 
@@ -71,7 +72,8 @@
 }
 
 @media (max-width: 480px) {
-  .distillery-tools > [data-act="add-distillery"] {
+  .distillery-tools > [data-act="add-distillery"],
+  .category-tools > [data-act="add-category"] {
     width: 100%;
     margin-left: 0;
   }
@@ -384,6 +386,11 @@
 .settings-section[data-settings-panel="users"] #auth-users-content > .panel.section h3 {
   font: 500 18px/1.3 var(--serif);
   margin: 0 0 20px;
+}
+
+/* An empty custom list should not render as a stray horizontal border. */
+.settings-section[data-settings-panel="categories"] .distillery-list:empty {
+  display: none;
 }
 
 /* The photo form already uses the collection-settings flex gap. */

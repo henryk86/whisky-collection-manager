@@ -315,3 +315,7 @@ npm run format:css:check
 Screenshotdateien für die README aus der tatsächlich laufenden Anwendung mit geeigneten Demo-Daten erstellen. Keine generierten Ersatzbilder, keine Aufnahmefehler als Dokumentationsbilder übernehmen. Bei visuellen Änderungen die [Design- und Abnahmeregeln](DESIGNSYSTEM_ENTWICKLUNG.md) beachten. Chromium-Emulation ist kein Ersatz für Safari/iOS-/Android-Hardware.
 
 Für Reviews und Projektbewertungen gilt der [Bewertungsmaßstab](BEWERTUNGSMASSSTAB.md); lokale Teilergebnisse sind kein neuer Release-Teststatus.
+
+## Collection-Schemaänderungen
+
+Neue dauerhaft gespeicherte Collection-Funktionen (auch optionale Einstellungen wie eigene Kategorien) erfordern eine bewusste Erhöhung der JSON-`schemaVersion`, getrennt von der Anwendungsversion. Im selben Änderungssatz sind Seed, Typdefinition, Validierung, Migration, Split-Dateien, Journal-Recovery, Backup/Restore, API- und Architektur-Dokumentation und Migrationstests aufeinander abzustimmen. Historische Versionen und ihre Rückwärtskompatibilität dürfen nicht durch pauschale Versionsersetzungen verändert werden.

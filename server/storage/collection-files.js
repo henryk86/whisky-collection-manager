@@ -31,11 +31,11 @@ export class CollectionCommitError extends PublishedWriteError {
 /**
  * Serializes a validated logical snapshot, using the requested historical layout and sidecar versions during journal recovery.
  * @param {Collection|Object} collection Complete logical collection; legacy only during journal replay.
- * @param {8|9|10|11|12|13=} version Physical layout version.
+ * @param {8|9|10|11|12|13|14=} version Physical layout version.
  * @return {SerializedFiles} Complete physical layout with newline-terminated JSON.
  */
-export function serializeCollectionFiles(collection, version = 13) {
-  if (collection.schemaVersion === 13) validate(collection);
+export function serializeCollectionFiles(collection, version = 14) {
+  if (collection.schemaVersion === 14) validate(collection);
   else {
     if (collection.schemaVersion !== version) throw Error('Collection layout and historical schema do not agree');
     migrateCollectionToCurrent(collection); // Validate legacy journal content without modifying it.
@@ -67,7 +67,7 @@ function readJson(filename) {
 export function loadCollectionFiles(directory) {
   if (hasCollectionTransaction(directory)) throw Error('Unfinished collection transaction');
   const core = readJson(path.join(directory, 'collection.json'));
-  if (![8, 9, 10, 11, 12, 13].includes(core?.schemaVersion)) {
+  if (![8, 9, 10, 11, 12, 13, 14].includes(core?.schemaVersion)) {
     if (PARTS.some(key => fs.existsSync(path.join(directory, `${key}.json`)))) {
       throw Error('Legacy collection has conflicting separate data files');
     }
@@ -83,7 +83,7 @@ export function loadCollectionFiles(directory) {
     }
     if (key !== 'settings' || part[key] !== null) core[key] = part[key];
   }
-  if (core.schemaVersion !== 13) return {...migrateCollectionToCurrent(core), legacySnapshot: JSON.stringify(core, null, 2) + '\n'};
+  if (core.schemaVersion !== 14) return {...migrateCollectionToCurrent(core), legacySnapshot: JSON.stringify(core, null, 2) + '\n'};
   validate(core);
   return {collection: core, changed: false, conflicts: []};
 }
@@ -139,7 +139,7 @@ export function recoverCollectionTransaction(directory) {
   if (!hasCollectionTransaction(directory)) return 'complete';
   const filename = path.join(directory, JOURNAL);
   const journal = readJson(filename);
-  if (journal?.version !== 1 || ![8, 9, 10, 11, 12, 13].includes(journal.collection?.schemaVersion)) throw Error('Unsupported collection transaction');
+  if (journal?.version !== 1 || ![8, 9, 10, 11, 12, 13, 14].includes(journal.collection?.schemaVersion)) throw Error('Unsupported collection transaction');
   const files = serializeCollectionFiles(journal.collection, journal.collection.schemaVersion);
   // Persist a visible journal before replay, including any earlier published file renames.
   syncDirectory(directory);

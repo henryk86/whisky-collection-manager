@@ -1,5 +1,6 @@
 import {BOTTLE_STATUSES, BOTTLE_STATUS_DEFINITIONS, isBottleStatus, WHISKY_TYPE_LABELS as whiskyTypeLabels} from '../../../shared/bottle-status.js';
 import {t} from '../i18n/index.js';
+import {categoryLabels} from '../../../shared/custom-categories.js';
 
 /**
  * Resolves an inventory status in the active UI language.
@@ -25,7 +26,9 @@ export {whiskyTypeLabels};
  *
  * @param {*} b Release with a whisky category.
  * @param {string=} fallback Localized missing-value text (empty for optional facts).
+ * @param {?Object=} settings Optional custom category definitions.
  * @return {string} Category label or the missing-value label.
  */
-export const whiskyTypeName = (b, fallback = t('analytics.category.notSpecified')) => Object.hasOwn(whiskyTypeLabels, b.whiskyType) ? whiskyTypeLabels[b.whiskyType] : fallback;
+export const whiskyTypeName = (b, fallback = t('analytics.category.notSpecified'), settings = null) => categoryLabels(settings)[b.whiskyType] || fallback;
+export {categoryLabels};
 export const photoAccept = 'image/jpeg,image/png,image/webp,image/gif';

@@ -1,4 +1,4 @@
-import {closeIcon, locationIcon, plusIcon, successIcon} from '../ui/action-icons.js';
+import {closeIcon, deleteIcon, locationIcon, plusIcon, successIcon} from '../ui/action-icons.js';
 import {validPhotoDisplayMaxSide} from '../../../shared/photo-images.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {replaceContent} from '../ui/dom-renderer.js';
@@ -266,6 +266,85 @@ export function createSettingsController({state, action, closeModal,
       button.disabled = false;
     }
   }
+
+  /**
+   * Saves the complete category set using the current settings revision.
+   * @param {!Array<{id?: string, name: string}>} categories New category definitions.
+   * @return {!Promise<boolean>} True when the collection accepted the update.
+   */
+  async function persistCategories(categories) {
+    const settings = (state.settingsResource || state.collection)?.settings || {};
+    const saved = await action(() => request('/api/settings/categories', {
+      method: 'PUT', headers: editCondition(settings.editRevision),
+      body: JSON.stringify({categories}),
+    }), {scope: 'collection'});
+    if (!saved.ok) return false;
+    toast(t('settings.categories.saved'));
+    return true;
+  }
+
+  /**
+   * Opens the shared create/edit dialog for an optional category.
+   * The category list remains read-only, matching distillery management.
+   * @param {string=} id Stable category ID when editing.
+   * @return {void} Opens the category form with its current persisted name.
+   */
+  function promptCategory(id = '') {
+    const categories = (state.settingsResource || state.collection)?.settings?.customCategories || [];
+    const current = id ? categories.find(category => category.id === id) : null;
+    if (id && !current) return toast(t('settings.categories.invalid'), true);
+    showModal(
+      id ? t('settings.categories.editTitle') : t('settings.categories.addTitle'),
+      renderTemplate('customCategoryForm', {
+        id, name: current?.name || '',
+        removeButton: id ? actionButton({icon: deleteIcon, variant: 'destructive',
+          action: 'remove-category', label: t('common.actions.remove'), data: {id}}) : '',
+        cancelButton: actionButton({icon: closeIcon, action: 'close-modal', label: t('common.actions.cancel')}),
+        saveButton: actionButton({icon: id ? successIcon : plusIcon, variant: 'primary', type: 'submit',
+          label: id ? t('common.actions.save') : t('features.common.create')}),
+      }), false, Boolean(state.modal)
+    );
+    /** @type {HTMLInputElement|null} */ (query('#custom-category-name'))?.focus();
+  }
+
+  /**
+   * Creates or renames a category using the same dialog submission flow as
+   * distilleries, preserving stable IDs of existing entries.
+   * @param {!Event} event Submitted category form.
+   * @return {!Promise<boolean>} True only after successful persistence.
+   */
+  async function saveCategoryForm(event) {
+    event.preventDefault();
+    const form = /** @type {HTMLFormElement} */ (event.target);
+    const input = /** @type {HTMLInputElement} */ (form.elements.namedItem('name'));
+    const name = input.value.trim();
+    if (name.length < 2 || name.length > 80) {
+      toast(t('settings.categories.invalid'), true);
+      return false;
+    }
+    const existing = (state.settingsResource || state.collection)?.settings?.customCategories || [];
+    const id = form.dataset.id;
+    if (id && !existing.some(category => category.id === id)) return false;
+    const categories = id ? existing.map(category => category.id === id ? {...category, name} : category) :
+      [...existing, {name}];
+    const saved = await persistCategories(categories);
+    if (saved) closeModal();
+    return saved;
+  }
+
+  /**
+   * Removes an optional category after the shared deletion confirmation.
+   * The server rejects deletion when a bottling still uses the category.
+   * @param {!HTMLElement} button Delete action in the edit dialog.
+   * @return {!Promise<boolean>} True only after successful persistence.
+   */
+  async function removeCategory(button) {
+    const existing = (state.settingsResource || state.collection)?.settings?.customCategories || [];
+    const id = button.dataset.id;
+    if (!existing.some(category => category.id === id)) return false;
+    return persistCategories(existing.filter(category => category.id !== id));
+  }
+
   return {
     saveWarehouseRenderPreference,
     savePhotoAutomation,
@@ -274,5 +353,8 @@ export function createSettingsController({state, action, closeModal,
     findDistilleryLocation,
     applyDistilleryLocation,
     saveCollectionSettings,
+    promptCategory,
+    saveCategoryForm,
+    removeCategory,
   };
 }

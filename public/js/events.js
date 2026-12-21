@@ -347,6 +347,30 @@ export function bindEvents(
      */
     'goto-warehouse': () => navigate('warehouse', 'overview'),
     /**
+     * Opens the custom-category creation dialog.
+     * @return {Promise<void>} Completion of dialog preparation.
+     */
+    'add-category': () => settings.promptCategory(),
+    /**
+     * Opens the edit dialog for the selected custom category.
+     * @param {HTMLElement} button Button identifying the category to edit.
+     * @return {Promise<void>} Completion of dialog preparation.
+     */
+    'rename-category': button => settings.promptCategory(button.dataset.id),
+    /**
+     * Changes a settings list page without replacing its search field.
+     * @param {!HTMLElement} button Pager action with list and page attributes.
+     * @return {Promise<void>} Completion of the list update.
+     */
+    'settings-list-page': async button => {
+      const {updateSettingsListPage} = await import('./views/settings.js');
+      updateSettingsListPage(state, button.dataset.list, Number(button.dataset.page));
+    },
+    /** Confirms deletion of an unused custom category. @param {HTMLElement} button Category action. */
+    'remove-category': button => {
+      modal.confirmAction(t('settings.categories.removeTitle'), t('settings.categories.removeConfirm'), () => settings.removeCategory(button));
+    },
+    /**
      * Handles the settings section interaction.
      *
      * @param {*} button Button control involved in the interaction.
@@ -836,6 +860,7 @@ export function bindEvents(
     else if (form.id === 'backup-profile-form') saved = await backup.save(event);
     else if (form.id === 'photo-automation-form') saved = await settings.savePhotoAutomation(event);
     else if (form.id === 'collection-settings-form') saved = await settings.saveCollectionSettings(event);
+    else if (form.id === 'custom-category-form') saved = await settings.saveCategoryForm(event);
     else if (form.id === 'cask-form') saved = await casks.save(form, leave);
     else if (form.id === 'distillery-form') saved = await settings.saveDistillery(event);
     else saved = await editors.handleForm(event, leave);
@@ -850,7 +875,7 @@ export function bindEvents(
       void quickCapture.join(target).catch(reportLoadFailure);
       return;
     }
-    if (target.matches('#bottling-form, #bottle-form, #warehouse-form, #backup-profile-form, #photo-automation-form, #collection-settings-form, #distillery-form, #cask-form')) {
+    if (target.matches('#bottling-form, #bottle-form, #warehouse-form, #backup-profile-form, #photo-automation-form, #collection-settings-form, #custom-category-form, #distillery-form, #cask-form')) {
       event.preventDefault();
       const pending = modal.runFormSave ? modal.runFormSave(target) : saveEditorForm(target);
       pending.catch(error => toast(error.message, true));
@@ -1033,23 +1058,23 @@ export function bindEvents(
     if (target.id === 'bottling-choice-search') {
       editors.filterExistingBottlings(target.value);
     }
+    if (target.id === 'category-search') {
+      state.categorySearch = target.value;
+      state.categoryBuiltinPage = 1;
+      state.categoryCustomPage = 1;
+      void import('./views/settings.js').then(({updateSettingsListPage}) => {
+        updateSettingsListPage(state, 'builtin');
+        updateSettingsListPage(state, 'custom');
+      });
+      return;
+    }
     if (target.id === 'distillery-search') {
       state.distillerySearch = target.value;
-      const term = state.distillerySearch.trim().toLocaleLowerCase('de');
-      const list = query('.distillery-list');
-      if (!list) return;
-      let count = 0;
-      const rows = queryAll('.distillery-row', list);
-      for (const row of /** @type {Iterable<HTMLElement>} */ (rows)) {
-        const match = row.querySelector('strong').textContent.toLocaleLowerCase('de').includes(term);
-        row.hidden = !match;
-        if (match) count++;
-      }
-      const counter = query('#distillery-count');
-      if (counter) counter.textContent = t('settings.distilleries.resultCount', {count, total: rows.length});
-      const empty = /** @type {HTMLElement} */ (query('.distillery-no-results', list));
-      if (empty) empty.hidden = count > 0;
-      list.scrollTop = 0;
+      state.distilleryPage = 1;
+      void import('./views/settings.js').then(({updateSettingsListPage}) => {
+        updateSettingsListPage(state, 'distillery');
+      });
+      return;
     }
     if (target.matches('.distillery-filter')) {
       const term = target.value.trim().toLocaleLowerCase('de');

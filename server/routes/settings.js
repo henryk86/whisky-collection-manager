@@ -19,6 +19,17 @@ export const settingsRoutes = [
     run: (_args, body, req) => settings.updateSettings(body, req.headers['if-match']),
   },
   {
+    method: 'PUT', path: /^\/api\/settings\/categories$/,
+    /**
+     * Persists the collection-local category catalog.
+     * @param {string[]} _args Unused captures.
+     * @param {*} body Untrusted category request.
+     * @param {import('node:http').IncomingMessage} req Conditional request.
+     * @return {ReturnType<typeof settings.updateCategories>} Persisted category settings.
+     */
+    run: (_args, body, req) => settings.updateCategories(body, req.headers['if-match']),
+  },
+  {
     method: 'PUT',
     path: /^\/api\/settings\/saved-views$/,
     /**

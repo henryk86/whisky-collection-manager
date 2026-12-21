@@ -15,7 +15,7 @@ const attributes = record => Object.fromEntries(BOTTLING_PROPERTIES.map(key => [
 
 const payload = fields => ({version: 2, source: 'external', fields: {name: 'Example', ...fields}});
 
-const collection = bottlings => ({schemaVersion: 13, nextInventoryNumber: 1, distilleries: [], reservedInventoryNumbers: [], externalTastings: [], tastingFlights: [], bottlings});
+const collection = bottlings => ({schemaVersion: 14, nextInventoryNumber: 1, distilleries: [], reservedInventoryNumbers: [], externalTastings: [], tastingFlights: [], bottlings});
 
 const release = (id, fields = {}) => ({id, name: id, distilleryIds: [], bottles: [], tastings: [], ...fields});
 
@@ -89,20 +89,20 @@ test('saved property filters are optional and reject invalid keys or states', ()
 });
 
 
-test('schema 10 split files and unfinished journal preserve metadata during migration to 13', () => {
+test('schema 10 split files and unfinished journal preserve metadata during migration to 14', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wcm-schema11-'));
   try {
     const snapshot = collection([release('old', {subtitle: 'Series', bottles: [{id: 'b', inventoryNumber: '0123', status: 'closed', volumeType: 'standard'}]})]);
     const legacy = {...snapshot, schemaVersion: 10};
-    for (const [file, contents] of Object.entries(serializeCollectionFiles(snapshot, 10))) fs.writeFileSync(path.join(dir, file), contents);
+    for (const [file, contents] of Object.entries(serializeCollectionFiles(legacy, 10))) fs.writeFileSync(path.join(dir, file), contents);
     fs.writeFileSync(path.join(dir, '.collection-transaction.json'), JSON.stringify({version: 1, collection: legacy}));
     recoverCollectionTransaction(dir);
     const migrated = loadCollectionFiles(dir);
     assert.equal(migrated.changed, true);
     assert.deepEqual(migrated.collection, snapshot);
     assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'externalTastings.json'))).schemaVersion, 2);
-    assert.equal(migrateCollectionToCurrent({...snapshot, schemaVersion: 13}).changed, false);
-    assert.throws(() => migrateCollectionToCurrent({...snapshot, schemaVersion: 14}));
+    assert.equal(migrateCollectionToCurrent({...snapshot, schemaVersion: 14}).changed, false);
+    assert.throws(() => migrateCollectionToCurrent({...snapshot, schemaVersion: 15}));
   } finally {fs.rmSync(dir, {recursive: true, force: true});}
 });
 

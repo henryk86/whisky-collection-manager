@@ -1451,18 +1451,37 @@ for (const [language, separator] of [['de', 'von'], ['en', 'of']]) {
       await openSettingsSection(page, 'distilleries');
       const search = page.locator('#distillery-search');
       const counter = page.locator('#distillery-count');
-      const rows = page.locator('.distillery-row');
+      const rows = page.locator('[data-settings-panel="distilleries"] .distillery-row');
       const total = await rows.count();
       assert.ok(total > 1);
       assert.equal(await counter.innerText(), `${total} ${separator} ${total}`);
+      assert.equal(await page.locator('[data-settings-panel="distilleries"] .distillery-row:visible').count(), 24,
+        'the first page shows 24 distilleries');
+      const firstPageNames = await page.locator('[data-settings-panel="distilleries"] .distillery-row:visible strong')
+        .allTextContents();
+      await page.locator('[data-list-pager="distillery"] [data-page="2"]').first().click();
+      await page.waitForFunction(previousNames => {
+        const visibleNames = [...document.querySelectorAll('[data-settings-panel="distilleries"] .distillery-row:not([hidden]) strong')]
+          .map(element => element.textContent);
+        return visibleNames.length === 24 && visibleNames.every(name => !previousNames.includes(name));
+      }, firstPageNames);
+      const secondPageNames = await page.locator('[data-settings-panel="distilleries"] .distillery-row:visible strong')
+        .allTextContents();
+      assert.equal(secondPageNames.length, 24);
+      assert.ok(secondPageNames.every(name => !firstPageNames.includes(name)),
+        'next page must show other distilleries');
+      assert.equal(await counter.innerText(), `${total} ${separator} ${total}`);
       await search.fill('Ardbeg');
-      assert.equal(await page.locator('.distillery-row:visible').count(), 1);
+      await page.waitForFunction(expected => document.querySelectorAll('[data-settings-panel="distilleries"] .distillery-row:not([hidden])').length === expected, 1);
+      assert.equal(await page.locator('[data-settings-panel="distilleries"] .distillery-row:visible').count(), 1);
       assert.equal(await counter.innerText(), `1 ${separator} ${total}`);
       await search.fill('wcm-no-distillery-match');
-      assert.equal(await page.locator('.distillery-row:visible').count(), 0);
+      await page.waitForFunction(expected => document.querySelectorAll('[data-settings-panel="distilleries"] .distillery-row:not([hidden])').length === expected, 0);
+      assert.equal(await page.locator('[data-settings-panel="distilleries"] .distillery-row:visible').count(), 0);
       assert.equal(await counter.innerText(), `0 ${separator} ${total}`);
       await search.fill('');
-      assert.equal(await page.locator('.distillery-row:visible').count(), total);
+      await page.waitForFunction(expected => document.querySelectorAll('[data-settings-panel="distilleries"] .distillery-row:not([hidden])').length === expected, 24);
+      assert.equal(await page.locator('[data-settings-panel="distilleries"] .distillery-row:visible').count(), Math.min(24, total));
       assert.equal(await counter.innerText(), `${total} ${separator} ${total}`);
     });
   });
@@ -1475,7 +1494,7 @@ test(
       await open();
       await openSettingsFromMenu(page);
       await openSettingsSection(page, 'distilleries');
-      const metrics = await page.locator('.distillery-list').evaluate(el => ({
+      const metrics = await page.locator('[data-settings-panel="distilleries"] .distillery-list').evaluate(el => ({
         maxHeight: getComputedStyle(el).maxHeight,
         scrolling: getComputedStyle(el).overflowY,
         rowCount: el.querySelectorAll('.distillery-row').length,
@@ -1483,11 +1502,15 @@ test(
       }));
       assert.equal(metrics.maxHeight, 'none', 'distilleries must not have a fixed height cap');
       assert.equal(metrics.scrolling, 'visible', 'the page, not the list, should scroll');
-      assert.ok(metrics.rowCount > 100 && metrics.height > 400, 'all distilleries remain in the full-height list');
+      assert.ok(metrics.rowCount > 100, 'the full distillery catalog remains available to search');
+      assert.ok(metrics.height > 400, 'visible distillery page uses normal document scrolling');
+      assert.equal(await page.locator('[data-settings-panel="distilleries"] .distillery-row:visible').count(), 24,
+        'the first page shows the configured 24 entries');
       await page.locator('#distillery-search').fill('Ardbeg');
-      assert.equal(await page.locator('.distillery-row:visible').count(), 1);
+      await page.waitForFunction(expected => document.querySelectorAll('[data-settings-panel="distilleries"] .distillery-row:not([hidden])').length === expected, 1);
+      assert.equal(await page.locator('[data-settings-panel="distilleries"] .distillery-row:visible').count(), 1);
       assert.match(await page.locator('#distillery-count').innerText(), /1 von/);
-      await page.locator('.distillery-row:visible [data-act="rename-distillery"]').click();
+      await page.locator('[data-settings-panel="distilleries"] .distillery-row:visible [data-act="rename-distillery"]').click();
       assert.equal(await page.locator('#distillery-name').inputValue(), 'Ardbeg');
       const labelGaps = await page.locator('#distillery-form').evaluate(form => {
         const nameBottom = form.querySelector('#distillery-name').getBoundingClientRect().bottom;
@@ -1502,7 +1525,8 @@ test(
       await page.locator('#distillery-form button[type="submit"]').click();
       await page.waitForSelector('.overlay', {state: 'detached'});
       await page.locator('#distillery-search').fill('Ardbeg Test Edition');
-      assert.equal(await page.locator('.distillery-row:visible').count(), 1);
+      await page.waitForFunction(expected => document.querySelectorAll('[data-settings-panel="distilleries"] .distillery-row:not([hidden])').length === expected, 1);
+      assert.equal(await page.locator('[data-settings-panel="distilleries"] .distillery-row:visible').count(), 1);
       const renamed = (await requestJson(base, '/api/collection')).data.distilleries;
       assert.ok(renamed.some(d => d.name === 'Ardbeg Test Edition'));
       await page.locator('[data-act="add-distillery"]').first().click();

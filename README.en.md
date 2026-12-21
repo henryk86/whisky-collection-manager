@@ -38,19 +38,21 @@ All data is stored locally in versioned JSON files. WCM is especially useful for
 | --- | --- |
 | Collection and bottles | Card and table views for bottlings, standard and sample bottles, inventory numbers, individual bottle numbers, label, bottled for, market, purchase and storage data, search, filters, custom bottling and bottle tags, inventory scanner |
 | Quick capture | QR pairing of laptop and smartphone, automatic bottle queue, inventory number and shelf suggestions, photo capture without label scanning, photo editing and global device status |
-| Bottling characteristics | Edit and filter colouring, chill filtration, cask strength, single cask and core range status, including unknown values; confirmed characteristics shown in collection and detail views | Multiple distillation years and exact distillation dates are stored as structured metadata; unknown days remain unknown.
+| Bottling characteristics | Built-in whisky categories and user-defined categories in Settings; edit and filter colouring, chill filtration, cask strength, single cask and core range status, including unknown values; multiple distillation years and exact dates without invented day values |
 | Tastings | Independent or bottling-linked; ratings with comments, flavour profile plus nose/palate/finish notes |
 | Tasting flights | Multiple planning strategies, shared flight notes, availability filters and optimised tasting order, printable PDF tasting sheets (3–6 samples) with optional tasting note pages and QR links to the flight or existing individual tastings |
 | Cask shares | Participations with multiple cask positions, bottle entitlements or whole casks, provider and purchase details, expected bottling dates and documents; record partial deliveries as physical bottles |
 | Storage | Rooms, furniture and shelves, bottle moves, bottle finder and 2D/3D room plans |
 | Photos and evidence | Bottle photo editing and ordering, optional local AI cutouts; documents per physical bottle with preview and download |
 | Insurance documentation | Evidence completeness per physical bottle, purchase evidence markers, PDF reports and ZIP package with originals |
-| Analytics and map | Collection and value analytics plus an OpenStreetMap distillery map |
+| Analytics and map | Collection and value analytics, paginated missing-insurance-evidence list and an OpenStreetMap distillery map |
 | Data transfer | Localised CSV and Excel list exports, insurance report, generic external import with editable preview |
 | Backup | Encrypted backups with scheduled profiles, different targets and restore support |
 | UI and access | Responsive, German/English, light/dark/auto mode and optional authentication with user management |
 
 ## Screenshots
+
+Bottling details in the collection screenshots were transcribed from the photographed bottle labels. Inventory numbers and bottle statuses are illustrative data.
 
 | Collection – light | Collection – dark |
 | --- | --- |
@@ -68,7 +70,7 @@ All data is stored locally in versioned JSON files. WCM is especially useful for
 
 ![Collection table with the characteristics column](docs/images/collection-table-en.png)
 
-![Bottling details with confirmed characteristics as system tags](docs/images/bottling-detail-en.png)
+![Port Charlotte 10 Years Old bottling details with original photo and label information](docs/images/bottling-detail-en.png)
 
 </details>
 
@@ -96,11 +98,9 @@ All data is stored locally in versioned JSON files. WCM is especially useful for
 
 </details>
 
-**More views**
+**Analytics**
 
-| Bottle finder | Analytics |
-| --- | --- |
-| ![Bottle finder with inventory numbers and storage locations](docs/images/warehouse-find-en.png) | ![Analytics for the whisky collection](docs/images/analytics-overview-en.png) |
+![Analytics for the whisky collection](docs/images/analytics-overview-en.png)
 
 **Insurance documentation**
 

@@ -48,7 +48,7 @@ Node.js-Server, native Browser-ES-Module, JSON-Persistenz; kein Frontend-Framewo
 
 ## Persistenz
 
-- `collection.json`: **Schema 13**, Abfüllungen, physische Flaschen, Fotos/Nachweise als Metadaten, abfüllungsbezogene Verkostungen unter `bottlings[].tastings[]`, optionale `tags: string[]` direkt an Abfüllungen und physischen Flaschen. Der Tag-Katalog wird abgeleitet; globale Änderungen einschließlich gespeicherter Filter erfolgen in einer Collection-Transaktion.
+- `collection.json`: **Schema 14**, Abfüllungen, physische Flaschen, Fotos/Nachweise als Metadaten, abfüllungsbezogene Verkostungen unter `bottlings[].tastings[]`, optionale `tags: string[]` direkt an Abfüllungen und physischen Flaschen. Der Tag-Katalog wird abgeleitet; globale Änderungen einschließlich gespeicherter Filter erfolgen in einer Collection-Transaktion.
 - `settings.json`, `tastingFlights.json`, `distilleries.json`: jeweils **Schema 1**; `externalTastings.json`: **Schema 2**. Sammlungseinstellungen, externe Verkostungen, Flights und Destillerien liegen in getrennten Dateien. Die Sammlungs-API führt die fünf Dateien zu einer vollständigen Sammlung zusammen.
 - `warehouse.json`: **Schema 1**, Räume, Möbel, Fächer und Zuweisungen anhand stabiler IDs; getrennt von der Sammlung.
 - `user.json`: optionale Login- und Kontenverwaltung; nicht im Repository veröffentlichen.
@@ -68,7 +68,9 @@ Node.js-Server, native Browser-ES-Module, JSON-Persistenz; kein Frontend-Framewo
 | 5–9 | Vorhandene Verkostungen und Metadaten bleiben erhalten; Schema 7 ergänzt `purchaseEvidence`, Schema 9 lagert Destillerien aus |
 | 10 | Optionale Zusatzbezeichnung in Abfüllungen und externen Verkostungen; externes Verkostungs-Sidecar Schema 2 |
 | 11 | Optionale Angaben zu Label, Abgefüllt für, Zielmarkt und Standardsortiment; individuelle Flaschennummer |
-| 12 | Aktuelles Format; mehrere Destillationsjahre und exakte Destillationsdaten, kompatible Einzelwertprojektion |
+| 12 | Mehrere Destillationsjahre und exakte Destillationsdaten, kompatible Einzelwertprojektion |
+| 13 | Optionale Fassanteile und Lieferbelege |
+| 14 | Optionale selbst verwaltete Kategorien in `settings.customCategories` mit stabilen IDs; alle alten Sammlungen werden verlustfrei migriert |
 
 WCM wird bereits produktiv genutzt. Migrationen und Rollback bei betroffenen Upgrades anhand gesicherter Kopien produktiver Bestände abnehmen. Aktuelle praktische Nachweise und offene Grenzfallprüfungen: [Technische Prüfungen](TECHNISCHE_SCHULDEN.md).
 
@@ -215,4 +217,4 @@ Darstellungsvertrag, Cache, Konvertierung und Fehlerfälle: [Anzeigevarianten](P
 
 ### Fassanteile
 
-Die optionale Eigenschaft `caskParticipations` in der Kernsammlung enthält Beteiligungen mit mehreren Fasspositionen, Dokumentreferenzen und unveränderlichen Lieferbelegen. Sie bleibt bis zur ersten Nutzung vollständig optional (Schema 13). Die Übernahme physischer Flaschen und der Lieferbeleg werden gemeinsam in einer serialisierten Sammlungstransaktion veröffentlicht; Fehler erzeugen keine Teilübernahmen. Vertragsdokumente liegen wie Flaschendokumente im privaten Dokumentverzeichnis und werden bei der Backup-Wiederherstellung auf Größe und SHA-256 geprüft.
+Die optionale Eigenschaft `caskParticipations` in der Kernsammlung enthält Beteiligungen mit mehreren Fasspositionen, Dokumentreferenzen und unveränderlichen Lieferbelegen. Sie bleibt bis zur ersten Nutzung vollständig optional (Schema 14). Die Übernahme physischer Flaschen und der Lieferbeleg werden gemeinsam in einer serialisierten Sammlungstransaktion veröffentlicht; Fehler erzeugen keine Teilübernahmen. Vertragsdokumente liegen wie Flaschendokumente im privaten Dokumentverzeichnis und werden bei der Backup-Wiederherstellung auf Größe und SHA-256 geprüft.

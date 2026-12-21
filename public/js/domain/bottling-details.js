@@ -1,6 +1,6 @@
 import {bottlingDistilleryIds} from '../../../shared/collection-selectors.js';
 import {distillationPeriodText, hasBottlingDetail} from '../../../shared/bottling-properties.js';
-import {whiskyTypeLabels} from './labels.js';
+import {categoryLabels} from './labels.js';
 import {bottlingOrigins} from './distillery-origin.js';
 import {countryTranslationKey} from './countries.js';
 import {t} from '../i18n/index.js';
@@ -30,14 +30,15 @@ function humanDate(date, year) {
  * @param {!Object} bottling Bottling record being processed.
  * @param {*} distilleryNames Lookup of distillery display names by identifier.
  * @param {!Array<*>=} distilleries Distillery catalog used to resolve origin information.
+ * @param {?Object=} settings Current category definitions.
  * @return {!Array<!Array<*>>} Nonempty label-value pairs for the bottling details.
  */
-export function bottlingDetails(bottling, distilleryNames, distilleries = []) {
+export function bottlingDetails(bottling, distilleryNames, distilleries = [], settings = null) {
   const ids = bottlingDistilleryIds(bottling);
 
   const origin = bottlingOrigins(bottling, distilleries);
   const fields = [
-    ['forms.bottling.whiskyCategory', whiskyTypeLabels[bottling.whiskyType]],
+    ['forms.bottling.whiskyCategory', categoryLabels(settings)[bottling.whiskyType]],
     ['forms.bottling.brandOrProductLine', bottling.brand],
     ['forms.bottling.participatingDistilleries', ids.length ? distilleryNames(bottling) : null],
     [

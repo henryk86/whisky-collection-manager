@@ -120,6 +120,7 @@
   </div>
   <div class="distillery-list" role="list" aria-label="{{t:backups.summary.distilleriesLabel}}">{{content:sort}}<p class="distillery-no-results" {{attrs:hiddenAttributes}}>{{t:settings.distilleries.noMatches}}</p>
   </div>
+  {{content:distilleryPager}}
 </div>
 <!-- /wcm-template -->
 
@@ -130,4 +131,69 @@
 
 <!-- wcm-template:analyticsPage -->
 <div class="analytics-page settings-page">{{content:pageHeader}}{{content:workspace}}</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:categoriesPanel -->
+<div class="panel section">
+  <p class="hint">{{t:settings.categories.description}}</p>
+  <div class="distillery-tools category-tools" data-ds-action-row>
+    <input
+      type="search"
+      class="distillery-search"
+      id="category-search"
+      value="{{text:categorySearch}}"
+      placeholder="{{t:settings.categories.searchPlaceholder}}"
+      aria-label="{{t:settings.categories.search}}"
+      autocomplete="off">
+    <span
+      class="distillery-count"
+      id="category-count"
+      role="status"
+      aria-live="polite">{{text:resultCount}}</span>
+    {{content:createButton}}
+  </div>
+  <div class="ds-section-stack">
+    <div class="ds-section-stack">
+      <h3>{{t:settings.categories.builtins}}</h3>
+      <div class="distillery-list" role="list" aria-label="{{t:settings.categories.builtins}}">{{content:builtins}}</div>
+      {{content:builtinsPager}}
+    </div>
+    <div class="ds-section-stack">
+      <h3>{{t:settings.categories.custom}}</h3>
+      <div class="distillery-list" role="list" aria-label="{{t:settings.categories.custom}}">{{content:customs}}<p class="distillery-no-results" {{attrs:noCustomAttributes}}>{{t:settings.categories.noCustom}}</p>
+      </div>
+      {{content:customsPager}}
+    </div>
+  </div>
+  <p class="distillery-no-results" {{attrs:noResultsAttributes}}>{{t:settings.categories.noMatches}}</p>
+</div>
+<!-- /wcm-template -->
+<!-- wcm-template:settingsListPager -->
+<nav
+  class="collection-pagination"
+  aria-label="{{attr:ariaLabel}}"
+  data-list-pager="{{attr:list}}"
+  {{attrs:hiddenAttributes}}>
+  <span class="pagination-summary">{{text:rangeSummary}}</span>
+  <div class="pagination-pages">{{content:controls}}</div>
+</nav>
+<!-- /wcm-template -->
+<!-- wcm-template:categoryBuiltin -->
+<div
+  class="distillery-row"
+  role="listitem"
+  data-category-row
+  {{attrs:hiddenAttributes}}><strong>{{text:name}}</strong>
+</div>
+<!-- /wcm-template -->
+<!-- wcm-template:categoryCustom -->
+<div
+  class="distillery-row"
+  role="listitem"
+  data-category-id="{{attr:id}}"
+  data-category-row
+  {{attrs:hiddenAttributes}}>
+  <strong data-i18n-ignore>{{text:name}}</strong>
+  {{content:editButton}}
+</div>
 <!-- /wcm-template -->

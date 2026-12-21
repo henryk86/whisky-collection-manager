@@ -1,12 +1,12 @@
-import {actionButton} from '../ui/buttons.js';
 import {tagList} from '../ui/tags.js';
 import {entryTags} from '../../../shared/collection-tags.js';
 import {BOTTLING_PROPERTIES, hasBottlingDetail} from '../../../shared/bottling-properties.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {t, formatNumber} from '../i18n/index.js';
-import {chevronLeftIcon, chevronRightIcon, chevronsLeftIcon, chevronsRightIcon, bottlingCharacteristicIcons} from '../ui/action-icons.js';
+import {bottlingCharacteristicIcons} from '../ui/action-icons.js';
 import {inventoryCountGroups} from '../domain/inventory-counts.js';
-import {visiblePages, PAGE_SIZE_OPTIONS} from '../domain/pagination.js';
+import {PAGE_SIZE_OPTIONS} from '../domain/pagination.js';
+import {paginationControls} from '../ui/pagination-controls.js';
 import {glencairnRatingSymbol} from '../ui/glencairn-icon.js';
 import {loadTemplates} from '../ui/templates.js';
 import {displayImageUrl, formatDate, formatMoney} from '../ui/format.js';
@@ -174,28 +174,10 @@ export function pagerHtml({page, pageCount, total, from, to}, selectedSize,
   mode = 'bottlings') {
   const label = mode === 'bottles' ? t("forms.bottle.plural") : t("analytics.inventory.bottlings");
   const pageSizeLabel = mode === 'bottles' ? t("home.pagination.bottlesPerPage") : t("home.pagination.bottlingsPerPage");
-  /**
-   * Prepares pagination button with target page and disabled state.
-   *
-   * @param {*} target Target of the operation.
-   * @param {*} label Label shown to the user.
-   * @param {*} title Title displayed or stored by this operation.
-   * @param {boolean=} disabled Whether the pagination action is unavailable at the current page boundary.
-   * @return {!import('../ui/render-plan.js').RenderPlan} Pagination button with target page and disabled state.
-   */
-  const button = (target, label, title, disabled = false) =>
-    actionButton({size: 'small', className: 'pagination-button', ariaLabel: title, icon: label, iconOnly: true, data: {'page-to': target}, disabled: disabled});
-  const pages = composeMarkup(visiblePages(page, pageCount).map(number =>
-    number === '…'
-      ? renderTemplate('paginationEllipsis')
-      : actionButton({size: 'small', className: 'pagination-button' + String(number === page ? ' current' : ''), ariaLabel: t("home.pagination.pageLabel", {page: number}), trustedContent: formatNumber(Number(number)), data: {'page-to': number}, attributes: {...(number === page ? {"aria-current": "page"} : {})}})));
+  const controls = paginationControls({page, pageCount});
   return renderTemplate('collectionPagination', {
     rangeSummary: t("home.pagination.rangeSummary", {from: formatNumber(from), to: formatNumber(to), total, label}),
-    button: button(1, chevronsLeftIcon, t('home.pagination.first'), page === 1),
-    previousPageButton: button(Math.max(1, page - 1), chevronLeftIcon, t('home.pagination.previous'), page === 1),
-    pages: pages,
-    nextPageButton: button(Math.min(pageCount, page + 1), chevronRightIcon, t('home.pagination.next'), page === pageCount),
-    lastPageButton: button(pageCount, chevronsRightIcon, t('home.pagination.last'), page === pageCount),
+    controls,
     pageSizeLabel: pageSizeLabel,
     ariaLabel: pageSizeLabel,
     pageSizeChoices: composeMarkup(PAGE_SIZE_OPTIONS.map(option =>
