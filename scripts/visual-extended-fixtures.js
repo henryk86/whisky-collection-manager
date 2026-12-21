@@ -36,7 +36,7 @@ export async function supportsCapture(base, suffix = '', request = fetch) {
  * remain mandatory on both sides: no HTTP failure is silently ignored.
  *
  * @param {!Array<!Object>} scenarios Scenarios selected from the target checkout.
- * @param {!Object<string, function(): Promise<*>>} providers Feature fixture factories.
+ * @param {Record<string, () => Promise<void>>} providers Feature fixture factories.
  * @param {Set<string>=} seeded Features already created in this server instance.
  * @return {Promise<void>} Resolves after every required feature is seeded.
  */
@@ -64,7 +64,7 @@ export async function seedDeclaredVisualFixtures(scenarios, providers, seeded = 
  * New features add a provider and declare its key using `fixtureFeatures` in
  * the scenario catalog; older checkouts omit that declaration automatically.
  * @param {string} base Isolated server origin.
- * @return {!Object<string, function(): Promise<*>>} Available fixture providers.
+ * @return {Record<string, () => Promise<void>>} Available fixture providers.
  */
 export function visualFeatureFixtures(base) {
   return {
