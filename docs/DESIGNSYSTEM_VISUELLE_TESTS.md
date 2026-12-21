@@ -9,12 +9,12 @@ npm run test:visual:strict  # optionaler Vergleich mit historischen Baselines
 npm run visual:update       # nur lokal, für den optionalen historischen Vergleich
 ```
 
-`scripts/visual-scenarios.js`: 175 UI-Zustände, 494 Aufnahmen je Vergleichsseite.
+`scripts/visual-scenarios.js`: 179 UI-Zustände, 502 Aufnahmen je Vergleichsseite.
 
 | Matrix | Zustände | Aufnahmen pro Zustand |
 | --- | ---: | ---: |
 | Primär: 390 und 1440 px, beide Themes | 56 | 4 |
-| Sekundär: 390 px dunkel, 1440 px hell | 115 | 2 |
+| Sekundär: 390 px dunkel, 1440 px hell | 119 | 2 |
 | Responsive Filter und Kopplungsheader: 320/390/768/1024/1440 px, beide Themes | 4 | 10 |
 
 Der Katalog trennt funktional unterschiedliche Zustände von bloßen Varianten
@@ -25,7 +25,7 @@ von Datenwerten. Er umfasst folgende Gruppen:
 | Sammlung | Leerzustand, leeres Filterergebnis, zweite Ergebnisseite, Abfüllung mit mehreren Flaschen und Fotos, Karten und Tabelle für Abfüllungen und Flaschen, Filterzustände, Abfüllungsdetails einschließlich langer Namen, Fotos, Inventarnummern, Tags und Whiskybase-Link |
 | Navigation und Menüs | Navigationsdrawer ohne Anmeldung, als Administrator und als Nutzer; gespeicherte Ansichten, Spaltenauswahl, Abfüllungs-/Flaschenaktionen, Verkostungswahl, Flight-Auswahl und unzugeordnete Flaschen |
 | Analyse | Übersicht sowie Inventar, Herkunft, Profil, Finanzen, Zeitverlauf, Qualität und Versicherung |
-| Einstellungen | Allgemein, Destillerien (mit Suchfilter), Tags, Datentransfer, Backups gesperrt/entsperrt, Archivliste und Jobverlauf einschließlich Fehler/Worker offline, Passwortwechsel, Nutzerverwaltung |
+| Einstellungen | Allgemein, Destillerien (mit Suchfilter), Kategorien (Leerzustand, eigene Einträge und Anlegen-/Bearbeiten-Dialog), Tags, Datentransfer, Backups gesperrt/entsperrt, Archivliste und Jobverlauf einschließlich Fehler/Worker offline, Passwortwechsel, Nutzerverwaltung |
 | Lager und Landkarte | Raumübersicht mit 3D-Vorschauen, Raumplan 2D/3D und Vollbild, gemischte Schrankfronten/Schubladen, Regale, leeres Lager, Flaschensuche, Kartenausschnitte und Abfüllungsvorschau |
 | Verkostung | Gesamt- und Abfüllungsliste, Anzeige und Bearbeitung interner/externer Verkostungen, Flight geplant/in Durchführung/abgeschlossen/nicht verfügbare Flasche, Vorschlag/keine Kandidaten/gefilterter Bestand/Ähnlichkeitsfokus sowie Metadatenbearbeitung |
 | Schnellerfassung | Laptop- und Smartphone-Einrichtung, QR und manueller Code, gekoppelt/unerreichbar/wartend, Warteschlange, aktive Fotoerfassung und Geräteoptionen, Uploadfehler, Bestätigungen, Scanner; globaler Header in allen drei Zuständen, lange Gerätenamen, Gegenstelle Laptop |
@@ -33,11 +33,6 @@ von Datenwerten. Er umfasst folgende Gruppen:
 | Lokale Debug Toolbar | Kompakte Leiste, alle fünf Detailpanels, minimierter Zustand; separater lokaler Opt-in-Server und feste synthetische Messwerte |
 | Authentifizierung und Hilfe | Login, erzwungener und freiwilliger Passwortwechsel, Verbindungsfehler, Hilfe; zusätzliche englische Stichproben |
 | Dialoge | Abfüllung/Flasche anlegen und bearbeiten, Bestätigung, Tag-Verwaltung, Ansichten speichern/umbenennen, Scanner ohne und mit aktivem Kamerastream, Foto-/Dokumentvorschau, Fotoeditor, Destillerie, Flight-Planer inklusive erweiterten Optionen und verschachtelter Hilfe, Flight anlegen, Raum/Möbel/Fächer, Lagerzuordnung/-transfer/-vorschau und Möbelfoto, externe Verkostung zuordnen, externer Import einschließlich Vorschau und Duplikatdialog, Backup-Profil inklusive Cloud-Feldern, verschlüsselte Archivfreigabe, Wiederherstellungsauswahl, Vorschau und Bereinigungshinweis, Türbereiche und Löschbestätigungen für belegte Räume/mehrere Möbel, Passwort-Reset, Rollenwechsel und Benutzerlöschung/Anmeldepflicht |
-
-Die eigene Kategorienverwaltung ist derzeit **kein eigenständiges Szenario** im
-visuellen Katalog. Sie ist durch ihre gemeinsamen Komponenten nicht automatisch
-als vollständig visuell geprüft anzusehen; die Kategorienliste und ihre Modals
-benötigen bei gezielten Änderungen eine eigene Browser-/Sichtprüfung.
 
 Native Dateiauswahl-, Kamera- und Betriebssystemdialoge, der native PDF-Viewer,
 physische Kamerasensoren, externe Speicherdienste und beliebige Kombinationen

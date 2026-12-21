@@ -45,12 +45,14 @@ Alle Daten werden lokal in versionierten JSON-Dateien gespeichert. WCM eignet si
 | Lager | Räume, Möbel und Fächer, Umlagerungen, Flaschensuche und Raumpläne in 2D und 3D |
 | Fotos und Nachweise | Flaschenfotos bearbeiten und sortieren, optionale lokale KI-Freistellung; Dokumente je physischer Flasche mit Vorschau und Download |
 | Versicherungsdokumentation | Nachweisvollständigkeit pro physischer Flasche, Kaufnachweis-Markierungen, PDF-Berichte und ZIP-Paket mit Originalen |
-| Analysen und Karte | Sammlungs- und Wertauswertungen, Versicherungsanalyse mit seitenweiser Fehlstellenliste sowie eine Destilleriekarte mit OpenStreetMap und Vollbildmodus |
+| Analysen und Karte | Sammlungs- und Wertauswertungen, Versicherungsanalyse mit seitenweiser Fehlstellenliste sowie eine Destilleriekarte mit OpenStreetMap |
 | Datenaustausch | Lokalisierte CSV- und Excel-Listenexporte, Versicherungsreport, generischer externer Import mit bearbeitbarer Vorschau |
 | Datensicherung | Verschlüsselte Backups mit geplanten Sicherungen, verschiedenen Speicherzielen und Wiederherstellung |
 | Oberfläche und Zugriff | Responsive, Deutsch/Englisch, Light/Dark/Auto-Modus und optionale Anmeldung mit Nutzerverwaltung |
 
 ## Oberfläche
+
+Die Abfüllungsangaben in den Sammlungs-Screenshots wurden anhand der abgebildeten Flaschenetiketten erfasst. Inventarnummern und Bestandsstatus sind Beispieldaten.
 
 | Sammlung – hell | Sammlung – dunkel |
 | --- | --- |
@@ -68,7 +70,7 @@ Alle Daten werden lokal in versionierten JSON-Dateien gespeichert. WCM eignet si
 
 ![Sammlungstabelle mit Merkmalsspalte](docs/images/collection-table.png)
 
-![Abfüllungsdetails mit bestätigten Merkmalen als System-Tags](docs/images/bottling-detail.png)
+![Abfüllungsdetails der Port Charlotte 10 Years Old mit Originalfoto und Angaben vom Etikett](docs/images/bottling-detail.png)
 
 </details>
 
@@ -96,11 +98,9 @@ Alle Daten werden lokal in versionierten JSON-Dateien gespeichert. WCM eignet si
 
 </details>
 
-**Weitere Ansichten**
+**Analysen**
 
-| Flaschen finden | Analysen |
-| --- | --- |
-| ![Flaschensuche mit Inventarnummern und Lagerorten](docs/images/warehouse-find.png) | ![Auswertungen der Whisky-Sammlung](docs/images/analytics-overview.png) |
+![Auswertungen der Whisky-Sammlung](docs/images/analytics-overview.png)
 
 **Versicherungsdokumentation**
 
@@ -111,8 +111,6 @@ Alle Daten werden lokal in versionierten JSON-Dateien gespeichert. WCM eignet si
 **Destillerie-Karte**
 
 ![OpenStreetMap-Kartenausschnitt der Destilleriestandorte](docs/images/map-distilleries.png)
-
-Die Karte kann wie die 3D-Raumansicht im Vollbild geöffnet und mit `Escape` wieder geschlossen werden.
 
 Kartendaten © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright).
 

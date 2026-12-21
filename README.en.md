@@ -45,12 +45,14 @@ All data is stored locally in versioned JSON files. WCM is especially useful for
 | Storage | Rooms, furniture and shelves, bottle moves, bottle finder and 2D/3D room plans |
 | Photos and evidence | Bottle photo editing and ordering, optional local AI cutouts; documents per physical bottle with preview and download |
 | Insurance documentation | Evidence completeness per physical bottle, purchase evidence markers, PDF reports and ZIP package with originals |
-| Analytics and map | Collection and value analytics, paginated missing-insurance-evidence list and an OpenStreetMap distillery map with fullscreen mode |
+| Analytics and map | Collection and value analytics, paginated missing-insurance-evidence list and an OpenStreetMap distillery map |
 | Data transfer | Localised CSV and Excel list exports, insurance report, generic external import with editable preview |
 | Backup | Encrypted backups with scheduled profiles, different targets and restore support |
 | UI and access | Responsive, German/English, light/dark/auto mode and optional authentication with user management |
 
 ## Screenshots
+
+Bottling details in the collection screenshots were transcribed from the photographed bottle labels. Inventory numbers and bottle statuses are illustrative data.
 
 | Collection – light | Collection – dark |
 | --- | --- |
@@ -68,7 +70,7 @@ All data is stored locally in versioned JSON files. WCM is especially useful for
 
 ![Collection table with the characteristics column](docs/images/collection-table-en.png)
 
-![Bottling details with confirmed characteristics as system tags](docs/images/bottling-detail-en.png)
+![Port Charlotte 10 Years Old bottling details with original photo and label information](docs/images/bottling-detail-en.png)
 
 </details>
 
@@ -96,11 +98,9 @@ All data is stored locally in versioned JSON files. WCM is especially useful for
 
 </details>
 
-**More views**
+**Analytics**
 
-| Bottle finder | Analytics |
-| --- | --- |
-| ![Bottle finder with inventory numbers and storage locations](docs/images/warehouse-find-en.png) | ![Analytics for the whisky collection](docs/images/analytics-overview-en.png) |
+![Analytics for the whisky collection](docs/images/analytics-overview-en.png)
 
 **Insurance documentation**
 
@@ -111,8 +111,6 @@ All data is stored locally in versioned JSON files. WCM is especially useful for
 **Distillery map**
 
 ![OpenStreetMap view of distillery locations](docs/images/map-distilleries-en.png)
-
-Like the 3D room view, the map supports fullscreen mode and can be exited with `Escape`.
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 

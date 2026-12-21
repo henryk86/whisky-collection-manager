@@ -50,6 +50,9 @@ export async function seedExtendedFixtures(server, scratch) {
     if (result.status !== status) throw new Error(`Extended visual fixture ${endpoint}: ${result.status} ${JSON.stringify(result.data)}`);
     return result.data;
   }
+  // Persist one user-defined category through the real settings API so the
+  // visual catalog can exercise the editable category row and its dialog.
+  await seed('/api/settings/categories', 'PUT', {categories: [{name: 'Rum'}]}, 200);
   const releases = [];
   // More than the default page size, but only a handful of open flight candidates.
   for (let i = 1; i <= 25; i++) {
