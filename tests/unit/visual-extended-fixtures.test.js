@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {captureFixture, captureCode, captureOrigin, supportsCapture, visualResponses} from '../../scripts/visual-extended-fixtures.js';
+import {captureFixture, captureCode, captureOrigin, supportsCapture, categoryFixtureAccepted, visualResponses} from '../../scripts/visual-extended-fixtures.js';
 
 const fixture = {items: [{bottleId: 'one'}, {bottleId: 'two'}], active: {name: 'With photo'}, emptyActive: {name: 'Without photo'}, backupProfileId: 'profile', archiveName: 'archive.zip', dashboard: {profiles: [{id: 'profile'}]}};
 
@@ -49,4 +49,15 @@ test('pairing capability probe accepts only exact known endpoint outcomes', asyn
   assert.equal(await supportsCapture('http://localhost', '/status', request(404, 'api.errors.quickCaptureUnavailable')), true);
   await assert.rejects(supportsCapture('http://localhost', '/status', request(401, 'api.errors.apiEndpointNotFound')), /Unexpected visual capture probe/);
   await assert.rejects(supportsCapture('http://localhost', '/status', request(404, 'api.errors.unknown')), /Unexpected visual capture probe/);
+});
+
+test('visual categories are required on head but optional only for an older base endpoint', () => {
+  const supported = {status: 200, data: {categories: []}};
+  const absent = {status: 404, data: {errorCode: 'api.errors.apiEndpointNotFound'}};
+  assert.equal(categoryFixtureAccepted(supported, false), true);
+  assert.equal(categoryFixtureAccepted(supported, true), true);
+  assert.equal(categoryFixtureAccepted(absent, true), false);
+  assert.throws(() => categoryFixtureAccepted(absent, false), /Extended visual fixture/);
+  assert.throws(() => categoryFixtureAccepted({status: 404, data: {errorCode: 'api.errors.customCategoryUnknown'}}, true), /Extended visual fixture/);
+  assert.throws(() => categoryFixtureAccepted({status: 500, data: {error: 'broken'}}, true), /Extended visual fixture/);
 });

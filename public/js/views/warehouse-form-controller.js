@@ -383,11 +383,15 @@ export function createWarehouseFormController({w, currentRoom, selectedFurniture
     modal.registerForm?.(formElement);
     const editor = document.querySelector('.warehouse-door-ranges');
     if (editor) editor.addEventListener('click', event => {
-      if (/** @type {Element} */ (event.target).closest('.warehouse-door-range-remove')) /** @type {Element} */ (event.target).closest('.warehouse-door-range')?.remove();
+      if (/** @type {Element} */ (event.target).closest('.warehouse-door-range-remove')) {
+        /** @type {Element} */ (event.target).closest('.warehouse-door-range')?.remove();
+        formElement.dispatchEvent(new Event('input', {bubbles: true}));
+      }
       if (/** @type {Element} */ (event.target).closest('.warehouse-door-range-add')) {
         const list = editor.querySelector('.warehouse-door-range-list');
         const shelfCount = findFurniture(w(), id)?.furniture.shelves.length || 0;
         appendContent(list, doorRangeRow({}, shelfCount));
+        formElement.dispatchEvent(new Event('input', {bubbles: true}));
       }
     });
   }

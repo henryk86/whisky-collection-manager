@@ -189,7 +189,7 @@ export const scenarios = [
   view('modal-external-assign', '/?externalTasting={externalId}', '[data-act="tasting-external-assign-confirm"]', {actions: ['[data-act="tasting-external-assign"]'], matrix: 'secondary'}),
   view('modal-new', '/', '#new-bottle-choice-form', {actions: ['header [data-act="new"]'], matrix: 'secondary'}),
   view('modal-new-bottling', '/', '#bottling-form', {actions: ['header [data-act="new"]', '[data-act="new-bottling-direct"]']}),
-  view('modal-extension-preview', '/', '#import-panel [data-act="import-apply"]', {guardedDismissal: true, actions: [{hash: {version: 2, source: 'external', fields: {name: 'Imported reference', abv: 46}, distilleryName: 'Visual Islay Distillery'}}], matrix: 'secondary'}),
+  view('modal-extension-preview', '/', '#import-panel [data-act="import-apply"]', {guardedDismissal: true, actions: [{hash: {version: 2, source: 'external', fields: {name: 'Imported reference', abv: 46}, distilleryName: 'Visual Islay Distillery'}}, '#import-panel [data-import-field="name"]'], matrix: 'secondary'}),
   view('modal-extension-existing', detail, '[data-act="import-existing-edit"]', {actions: [{hash: {version: 2, source: 'external', fields: {name: 'Designsystem Test Bottle', whiskybaseId: '12345'}}}], matrix: 'secondary'}),
   view('modal-edit', detail, '#bottling-form', {actions: ['[data-act="edit-bottling"]'], matrix: 'secondary'}),
   view('modal-bottle-new', detail, '#bottle-form', {actions: ['[data-act="add-bottle"]']}),

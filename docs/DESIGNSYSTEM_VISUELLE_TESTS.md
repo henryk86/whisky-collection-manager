@@ -176,6 +176,7 @@ mit einer visuellen Freigabe umgehen.
 **Dynamischer Szenarienkatalog:**
 - Der gemeinsame Runner lädt pro Aufnahmeseite den Katalog aus dem tatsächlich ausgecheckten Stand (`scripts/visual-scenarios.js`). Jeder Stand liefert seine eigenen Routen, Aktionen, Bereitschaftsselektoren und Auflösungen. Stabile Screenshot-IDs verbinden vergleichbare Zustände.
 - Neue oder entfallende IDs ergeben sich ausschließlich aus den vollständigen Aufnahmesätzen der beiden Stände. Keine Release-spezifischen `side`-Kennzeichnungen und keine manuelle Nachpflege. Historische `side: "head"`-Einträge zählen zum eigenen Katalog; historische `side: "base"`-Einträge waren nur für dessen damaligen Vorgänger bestimmt.
+- Die erweiterten Testdaten erfordern im Kandidaten die Kategorien-API. Ein älterer Basisstand darf ausschließlich deren eindeutig identifizierten `apiEndpointNotFound`-404 zurückgeben; andere API-Fehler und ein fehlender Endpunkt im Kandidaten blockieren weiterhin.
 - Ein fehlender/ungültiger Katalog und fehlgeschlagene katalogisierte Aufnahmen blockieren. Berechtigungs-, API-, Interaktions- und Renderingfehler werden niemals als neue/entfallene Screenshots umgedeutet. Der gemeinsame Runner behält die bestehenden Pflichtprüfungen, Fixtures und Rendering-Einstellungen bei.
 
 ### Rendering und Vergleich

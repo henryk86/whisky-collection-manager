@@ -1329,7 +1329,7 @@ try {
       fixture = await seedFixtures();
       await seedCollectionFilters();
       await seedAdditionalFixtures(fixture);
-      Object.assign(fixture, await seedExtendedFixtures(server, scratch));
+      Object.assign(fixture, await seedExtendedFixtures(server, scratch, comparisonBase));
       extended = true;
     }
     if (scenario.name.startsWith('cask-') && !fixture.caskId) await seedCaskFixtures(fixture);

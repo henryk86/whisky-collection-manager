@@ -30,12 +30,26 @@ export async function supportsCapture(base, suffix = '', request = fetch) {
 }
 
 /**
+ * Requires the editable-categories endpoint in the candidate while allowing a
+ * comparison base from before that endpoint existed. Other API failures remain fatal.
+ * @param {{status: number, data: {errorCode?: string}}} result Settings API response.
+ * @param {boolean} comparisonBase Whether the captured checkout is the older base.
+ * @return {boolean} Whether the category fixture was successfully seeded.
+ */
+export function categoryFixtureAccepted(result, comparisonBase) {
+  if (result.status === 200) return true;
+  if (comparisonBase && result.status === 404 && result.data?.errorCode === 'api.errors.apiEndpointNotFound') return false;
+  throw new Error(`Extended visual fixture /api/settings/categories: ${result.status} ${JSON.stringify(result.data)}`);
+}
+
+/**
  * Builds a richer collection in the isolated API after the original screenshots.
  * @param {{base: string, dir: string}} server Test server with its private data root.
  * @param {string} scratch Temporary directory for the restore archive.
+ * @param {boolean=} comparisonBase Whether an earlier checkout may lack the categories API.
  * @return {Promise<!Object>} Route IDs, real projected data and binary fixtures.
  */
-export async function seedExtendedFixtures(server, scratch) {
+export async function seedExtendedFixtures(server, scratch, comparisonBase = false) {
   const base = server.base;
   /**
    * Writes test data through the real API and fails if the contract is violated.
@@ -52,7 +66,8 @@ export async function seedExtendedFixtures(server, scratch) {
   }
   // Persist one user-defined category through the real settings API so the
   // visual catalog can exercise the editable category row and its dialog.
-  await seed('/api/settings/categories', 'PUT', {categories: [{name: 'Rum'}]}, 200);
+  const categoryResult = await requestJson(base, '/api/settings/categories', 'PUT', {categories: [{name: 'Rum'}]});
+  categoryFixtureAccepted(categoryResult, comparisonBase);
   const releases = [];
   // More than the default page size, but only a handful of open flight candidates.
   for (let i = 1; i <= 25; i++) {
