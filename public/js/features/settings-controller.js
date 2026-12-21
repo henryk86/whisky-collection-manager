@@ -266,6 +266,58 @@ export function createSettingsController({state, action, closeModal,
       button.disabled = false;
     }
   }
+
+  /**
+   * Saves the complete category set using the current settings revision.
+   * @param {!Array<{id?: string, name: string}>} categories New category definitions.
+   * @return {!Promise<boolean>} True when the collection accepted the update.
+   */
+  async function persistCategories(categories) {
+    const settings = (state.settingsResource || state.collection)?.settings || {};
+    const saved = await action(() => request('/api/settings/categories', {
+      method: 'PUT', headers: editCondition(settings.editRevision),
+      body: JSON.stringify({categories}),
+    }), {scope: 'collection'});
+    if (!saved.ok) return false;
+    toast(t('settings.categories.saved'));
+    return true;
+  }
+
+  /**
+   * Adds a user-defined category without changing any built-in categories.
+   * @param {!Event} event Submitted add-category form.
+   * @return {!Promise<boolean>} Whether the new category was persisted.
+   */
+  async function saveCategoryForm(event) {
+    event.preventDefault();
+    const form = /** @type {HTMLFormElement} */ (event.target);
+    const input = /** @type {HTMLInputElement} */ (form.elements.namedItem('name'));
+    const name = input.value.trim();
+    if (name.length < 2 || name.length > 80) {
+      toast(t('settings.categories.invalid'), true);
+      return false;
+    }
+    const existing = (state.settingsResource || state.collection)?.settings?.customCategories || [];
+    return persistCategories([...existing, {name}]);
+  }
+
+  /**
+   * Renames or removes a user-defined category, retaining its stable ID.
+   * @param {!HTMLElement} button Category action button.
+   * @param {boolean=} remove Whether the category is to be deleted.
+   * @return {!Promise<boolean|void>} Result of the categories update.
+   */
+  async function editCategory(button, remove = false) {
+    const existing = (state.settingsResource || state.collection)?.settings?.customCategories || [];
+    const id = button.dataset.id;
+    if (!existing.some(category => category.id === id)) return;
+    const row = button.closest('[data-category-id]');
+    const name = /** @type {HTMLInputElement|null} */ (row?.querySelector('[data-category-name]'))?.value.trim();
+    if (!remove && (!name || name.length < 2 || name.length > 80)) return toast(t('settings.categories.invalid'), true);
+    return persistCategories(remove ? existing.filter(category => category.id !== id) :
+      existing.map(category => category.id === id ? {...category, name} : category));
+  }
+
   return {
     saveWarehouseRenderPreference,
     savePhotoAutomation,
@@ -274,5 +326,7 @@ export function createSettingsController({state, action, closeModal,
     findDistilleryLocation,
     applyDistilleryLocation,
     saveCollectionSettings,
+    saveCategoryForm,
+    editCategory,
   };
 }

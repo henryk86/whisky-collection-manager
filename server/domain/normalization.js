@@ -1,3 +1,4 @@
+import {knownCategory} from '../../shared/custom-categories.js';
 import {isBottleStatus} from '../../shared/bottle-status.js';
 import {BOTTLING_PROPERTIES, validBottlingProperty, distillationDatesOf, distillationYearsOf, validDistillationDate, validDistillationYear} from '../../shared/bottling-properties.js';
 /**
@@ -7,7 +8,6 @@ import {BOTTLING_PROPERTIES, validBottlingProperty, distillationDatesOf, distill
 import {fail} from './errors.js';
 import {writableTags} from './tags.js';
 import {requireField} from './validation.js';
-import {WHISKY_TYPES} from './collection.js';
 import {normalizeBottlingReferences} from '../../shared/bottling-references.js';
 const fields = [
   'name',
@@ -146,7 +146,7 @@ export function normalizeBottling(input, old = {}, collection) {
   if (value.whiskyType === '') {
     value.whiskyType = null;
   }
-  if (value.whiskyType != null && !WHISKY_TYPES.includes(value.whiskyType)) {
+  if (value.whiskyType != null && !knownCategory(value.whiskyType, collection?.settings)) {
     throw fail('Ungültige Whisky-Kategorie', 400, "api.errors.invalidWhiskyCategory");
   }
   if (value.brand === '') {

@@ -8,7 +8,7 @@ import {serializeCollectionFiles, loadCollectionFiles, recoverCollectionTransact
   from '../../server/storage/collection-files.js';
 
 // A real-world participation with two distinct bottle entitlements and
-// approximate dates must remain intact when moving from schema 12 to 13.
+// approximate dates must remain intact when moving from schema 12 to 14.
 const participation = {
   name: 'Finglassie',
   provider: 'The Caskhound',
@@ -53,16 +53,16 @@ const legacy = {
   caskParticipations: [participation],
 };
 
-test('schema 12 to 13 preserves existing cask participations without mutating source', () => {
+test('schema 12 to 14 preserves existing cask participations without mutating source', () => {
   const before = structuredClone(legacy);
   const upgraded = migrateCollectionToCurrent(legacy);
   assert.equal(upgraded.changed, true);
-  assert.equal(upgraded.collection.schemaVersion, 13);
+  assert.equal(upgraded.collection.schemaVersion, 14);
   assert.deepEqual(upgraded.collection.caskParticipations, legacy.caskParticipations);
   assert.deepEqual({...upgraded.collection, schemaVersion: 12}, legacy);
   assert.deepEqual(legacy, before);
   assert.equal(migrateCollectionToCurrent(upgraded.collection).changed, false);
-  assert.throws(() => migrateCollectionToCurrent({...legacy, schemaVersion: 14}), {status: 400});
+  assert.throws(() => migrateCollectionToCurrent({...legacy, schemaVersion: 15}), {status: 400});
 });
 
 test('schema 12 split storage and interrupted journal replay preserve both cask positions', () => {
@@ -77,17 +77,50 @@ test('schema 12 split storage and interrupted journal replay preserve both cask 
     assert.equal(result.changed, true);
     assert.deepEqual(JSON.parse(result.legacySnapshot), legacy);
     assert.deepEqual(result.collection.caskParticipations, [participation]);
-    assert.equal(result.collection.schemaVersion, 13);
+    assert.equal(result.collection.schemaVersion, 14);
     assert.equal(writeCollectionFiles(directory, result.collection), 'complete');
     assert.deepEqual(loadCollectionFiles(directory).collection, result.collection);
     assert.equal(loadCollectionFiles(directory).changed, false);
   } finally {fs.rmSync(directory, {recursive: true, force: true});}
 });
 
-test('schema 12 without casks stays without casks when migrated to 13', () => {
+test('schema 12 without casks stays without casks when migrated to 14', () => {
   const without = structuredClone(legacy);
   delete without.caskParticipations;
   const upgraded = migrateCollectionToCurrent(without).collection;
   assert.equal(Object.hasOwn(upgraded, 'caskParticipations'), false);
-  assert.equal(upgraded.schemaVersion, 13);
+  assert.equal(upgraded.schemaVersion, 14);
+});
+
+test('schema 13 with custom categories migrates to 14 without changing identities or settings', () => {
+  const source = {...legacy, schemaVersion: 13, settings: {establishedYear: null, customCategories: [{id: 'custom_12345678-1234-4234-8234-123456789abc', name: 'Rum'}]}};
+  const original = structuredClone(source);
+  const result = migrateCollectionToCurrent(source);
+  assert.equal(result.changed, true);
+  assert.equal(result.collection.schemaVersion, 14);
+  assert.deepEqual({...result.collection, schemaVersion: 13}, original);
+  assert.deepEqual(source, original);
+  assert.equal(migrateCollectionToCurrent(result.collection).changed, false);
+});
+
+test('schema 13 split files and unfinished journal preserve custom categories on upgrade to 14', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'wcm-schema14-categories-'));
+  try {
+    const source = {...legacy, schemaVersion: 13, settings: {
+      establishedYear: null,
+      customCategories: [{id: 'custom_12345678-1234-4234-8234-123456789abc', name: 'Rum'}],
+    }};
+    for (const [filename, content] of Object.entries(serializeCollectionFiles(source, 13))) {
+      fs.writeFileSync(path.join(directory, filename), content);
+    }
+    fs.writeFileSync(path.join(directory, '.collection-transaction.json'), JSON.stringify({version: 1, collection: source}));
+    assert.equal(recoverCollectionTransaction(directory), 'complete');
+    const result = loadCollectionFiles(directory);
+    assert.equal(result.changed, true);
+    assert.equal(result.collection.schemaVersion, 14);
+    assert.deepEqual(result.collection.settings.customCategories, source.settings.customCategories);
+    assert.deepEqual(JSON.parse(result.legacySnapshot), source);
+    assert.equal(writeCollectionFiles(directory, result.collection), 'complete');
+    assert.equal(loadCollectionFiles(directory).changed, false);
+  } finally {fs.rmSync(directory, {recursive: true, force: true});}
 });

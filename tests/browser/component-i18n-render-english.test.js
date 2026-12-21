@@ -51,7 +51,7 @@ const room = {
 };
 
 const collection = {
-  schemaVersion: 13,
+  schemaVersion: 14,
   settings: {},
   distilleries: [{id: 'd1', name: 'Ardbeg', country: 'Schottland'}],
   bottlings: [{

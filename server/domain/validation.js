@@ -1,4 +1,5 @@
 import {isBottleStatus} from '../../shared/bottle-status.js';
+import {validCustomCategories, knownCategory} from '../../shared/custom-categories.js';
 import {BOTTLING_PROPERTIES, validBottlingProperty, distillationDatesOf, distillationYearsOf, validDistillationDate, validDistillationYear} from '../../shared/bottling-properties.js';
 import {validPhotoDisplayMaxSide, isReferencePhoto} from '../../shared/photo-images.js';
 import {validateAdjustmentValues as validatePhotoAdjustments}
@@ -9,7 +10,7 @@ import {validateAdjustmentValues as validatePhotoAdjustments}
  */
 import {assert} from './errors.js';
 import {validateStoredTags} from './tags.js';
-import {allBottles, WHISKY_TYPES} from './collection.js';
+import {allBottles} from './collection.js';
 import {normalizeTastingRecord} from '../../shared/tasting-records.js';
 import {normalizeStandaloneTasting} from '../../shared/standalone-tastings.js';
 import {
@@ -97,7 +98,7 @@ export function validPhotoMaxSide(value) {
  */
 export function validate(collection) {
   assert(
-    isObject(collection) && collection.schemaVersion === 13,
+    isObject(collection) && collection.schemaVersion === 14,
     'Ungültige oder nicht unterstützte JSON-Schemaversion',
     400,
     "api.errors.invalidOrUnsupportedJSONSchemaVersion"
@@ -138,7 +139,8 @@ export function validate(collection) {
     assert(
       (collection.settings.photoAutomation === undefined || validPhotoAutomation(collection.settings.photoAutomation)) &&
       (collection.settings.photoMaxSide === undefined || validPhotoMaxSide(collection.settings.photoMaxSide)) &&
-      (collection.settings.photoDisplayMaxSide === undefined || validPhotoDisplayMaxSide(collection.settings.photoDisplayMaxSide)),
+      (collection.settings.photoDisplayMaxSide === undefined || validPhotoDisplayMaxSide(collection.settings.photoDisplayMaxSide)) &&
+      (collection.settings.customCategories === undefined || validCustomCategories(collection.settings.customCategories)),
       'Ungültige Sammlungseinstellungen', 400, 'api.errors.invalidCollectionSettings'
     );
     const year = collection.settings.establishedYear;
@@ -231,7 +233,7 @@ export function validate(collection) {
       "api.errors.duplicateDistilleryWithinABottling"
     );
     assert(
-      bottling.whiskyType == null || WHISKY_TYPES.includes(bottling.whiskyType),
+      bottling.whiskyType == null || knownCategory(bottling.whiskyType, collection.settings),
       'Ungültige Whisky-Kategorie',
       400,
       "api.errors.invalidWhiskyCategory"

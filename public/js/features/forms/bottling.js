@@ -6,7 +6,7 @@ import {t} from '../../i18n/index.js';
 import {newBottlingIcon, closeIcon, plusIcon, sparkleIcon, successIcon} from '../../ui/action-icons.js';
 import {appendContent, replaceContent} from '../../ui/dom-renderer.js';
 import {textInput, selectInput, areaInput} from '../../ui/fields.js';
-import {bottleStatusOptions, whiskyTypeLabels}
+import {bottleStatusOptions, categoryLabels}
   from '../../domain/labels.js';
 import {renderBottleMediaFields} from '../../ui/bottle-photos.js';
 import {loadTemplates} from '../../ui/templates.js';
@@ -143,7 +143,7 @@ export function createBottlingForm({state, selectors}) {
         'whiskyType',
         [
           ['', t('forms.bottling.notProvided')],
-          ...Object.entries(whiskyTypeLabels),
+          ...Object.entries(categoryLabels(state.collection?.settings)),
         ],
         bottling.whiskyType
       ),

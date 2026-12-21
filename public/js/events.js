@@ -346,6 +346,12 @@ export function bindEvents(
      * @return {void} Navigation is synchronous; no result is consumed.
      */
     'goto-warehouse': () => navigate('warehouse', 'overview'),
+    /** Renames an existing custom category. @param {HTMLElement} button Category action. @return {Promise<*>} Save result. */
+    'rename-category': button => settings.editCategory(button),
+    /** Confirms deletion of an unused custom category. @param {HTMLElement} button Category action. */
+    'remove-category': button => {
+      modal.confirmAction(t('settings.categories.removeTitle'), t('settings.categories.removeConfirm'), () => settings.editCategory(button, true));
+    },
     /**
      * Handles the settings section interaction.
      *
@@ -836,6 +842,7 @@ export function bindEvents(
     else if (form.id === 'backup-profile-form') saved = await backup.save(event);
     else if (form.id === 'photo-automation-form') saved = await settings.savePhotoAutomation(event);
     else if (form.id === 'collection-settings-form') saved = await settings.saveCollectionSettings(event);
+    else if (form.id === 'custom-category-form') saved = await settings.saveCategoryForm(event);
     else if (form.id === 'cask-form') saved = await casks.save(form, leave);
     else if (form.id === 'distillery-form') saved = await settings.saveDistillery(event);
     else saved = await editors.handleForm(event, leave);
@@ -850,7 +857,7 @@ export function bindEvents(
       void quickCapture.join(target).catch(reportLoadFailure);
       return;
     }
-    if (target.matches('#bottling-form, #bottle-form, #warehouse-form, #backup-profile-form, #photo-automation-form, #collection-settings-form, #distillery-form, #cask-form')) {
+    if (target.matches('#bottling-form, #bottle-form, #warehouse-form, #backup-profile-form, #photo-automation-form, #collection-settings-form, #custom-category-form, #distillery-form, #cask-form')) {
       event.preventDefault();
       const pending = modal.runFormSave ? modal.runFormSave(target) : saveEditorForm(target);
       pending.catch(error => toast(error.message, true));

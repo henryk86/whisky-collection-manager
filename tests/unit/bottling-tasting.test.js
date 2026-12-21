@@ -72,7 +72,7 @@ test(
   'analytics counts only the latest dated tasting, independent of physical bottle count',
   () => {
     const collection = {
-      schemaVersion: 13, distilleries: [], bottlings: [{
+      schemaVersion: 14, distilleries: [], bottlings: [{
         id: 'x', name: 'Release', distilleryIds: [], tastings: [{
           id: 't1',
           tastedOn: '2026-10-01',

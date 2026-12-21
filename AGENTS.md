@@ -38,6 +38,13 @@ Projektbewertungen verwenden ausschließlich den festen [Bewertungsmaßstab](doc
 
 - Persistenz: Neue beständige Dateien und JSON-Metadaten über `shared/durable-files.js` veröffentlichen. Medien vor ihren Referenzen synchronisieren. Vollständige Restores müssen das Anfrage-Gate und das persistente Restore-Protokoll verwenden; keine konkurrierenden externen Schreibvorgänge unterstützen.
 
+## Verbindlicher Vertrag bei Änderungen des Collection-JSON-Schemas
+
+- Sobald ein persistiertes Collection-Feld oder dessen gültige Werte als neue Datenformatfunktion hinzukommen, **vor Implementierung** prüfen und entscheiden, ob die Collection-`schemaVersion` erhöht werden muss. Bei neuen dauerhaft gespeicherten Kategorien/Feldern wird sie erhöht, auch wenn die Eigenschaft optional ist. Die Anwendungsversion (`package.json`) ist davon unabhängig.
+- Schemaänderungen sind **atomar als vollständiger Entwicklungsauftrag** umzusetzen: aktuelle Schemaversion in Collection-Seed, Typen und Validierung; verlustfreie Migration aus allen unterstützten Altversionen; gesplittete Collection-Dateien/Sidecars, Transaktionsjournal und Recovery; Backup/Restore und Import/Export; API und Dokumentation; Regressionstests für Upgrade, Datenidentität, Wiederanlauf und Ablehnung neuerer Schemata. Nie nur den Versionswert ändern.
+- Die Beschreibung des aktuellen Schemas in `docs/ARCHITEKTUR.md`, `docs/API.md` sowie betroffene aktuelle Fachunterlagen synchron halten. Historische Formate ausdrücklich als historische Versionen benennen und nicht pauschal auf die neue Nummer umschreiben.
+- Vor Lieferung `npm run check` und die betroffenen Migrations-, Persistenz- und Backup-Tests ausführen. Fehlt eine Abhängigkeit, die Einschränkung explizit dokumentieren; kein Test als bestanden bezeichnen, der nicht gelaufen ist.
+
 ## Dokumentation bei Änderungen
 
 1. Jede Änderung darauf prüfen, ob sie Bedienung, Datenformat, API, Konfiguration, Installation, Sicherheit, Tests oder Entwicklerabläufe betrifft.

@@ -131,3 +131,45 @@
 <!-- wcm-template:analyticsPage -->
 <div class="analytics-page settings-page">{{content:pageHeader}}{{content:workspace}}</div>
 <!-- /wcm-template -->
+
+<!-- wcm-template:categoriesPanel -->
+<div class="panel section collection-settings">
+  <p class="hint">{{t:settings.categories.description}}</p>
+  <h3>{{t:settings.categories.builtins}}</h3>
+  <div class="category-settings-list">{{content:builtins}}</div>
+  <h3>{{t:settings.categories.custom}}</h3>
+  <div class="category-settings-list">{{content:customs}}</div>
+  <form id="custom-category-form" class="category-settings-add">
+    <label class="form-field" for="custom-category-name">{{t:settings.categories.name}}
+      <input
+        id="custom-category-name"
+        name="name"
+        type="text"
+        minlength="2"
+        maxlength="80"
+        required
+        autocomplete="off"
+        placeholder="{{t:settings.categories.example}}">
+    </label>
+    <div class="actions">{{content:createButton}}</div>
+  </form>
+</div>
+<!-- /wcm-template -->
+<!-- wcm-template:categoryBuiltin -->
+<div class="category-settings-item"><span>{{text:name}}</span>
+</div>
+<!-- /wcm-template -->
+<!-- wcm-template:categoryCustom -->
+<div class="category-settings-item" data-category-id="{{attr:id}}">
+  <label class="form-field">{{t:settings.categories.name}}
+    <input
+      type="text"
+      value="{{attr:name}}"
+      minlength="2"
+      maxlength="80"
+      autocomplete="off"
+      data-category-name>
+  </label>
+  <div class="actions">{{content:saveButton}}{{content:removeButton}}</div>
+</div>
+<!-- /wcm-template -->

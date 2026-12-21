@@ -24,7 +24,7 @@ test('schema 11 migration preserves years, exact dates and unknown precision wit
   const before = structuredClone(legacy);
   const {collection, changed} = migrateCollectionToCurrent(legacy);
   assert.equal(changed, true);
-  assert.equal(collection.schemaVersion, 13);
+  assert.equal(collection.schemaVersion, 14);
   assert.deepEqual(collection.bottlings[0].distillationYears, [2005]);
   assert.deepEqual(collection.bottlings[0].distillationDates, ['2005-04-03']);
   assert.deepEqual(collection.bottlings[1].distillationYears, [2011]);
@@ -64,7 +64,7 @@ test('old and new import payloads retain precision, filters match any year, anal
   assert.deepEqual(payload({distillationYears: [], distillationDates: []}), {name: 'Blend'});
   assert.throws(() => payload({distillationYears: ['2011']}));
   const release = {...legacy.bottlings[0], ...normalizeBottling({name: 'Blend', distillationYears: [2011, 2012], distillationDates: ['2012-02-29']})};
-  const collection = {...legacy, schemaVersion: 13, bottlings: [{...release, bottles: [{id: 'one', status: 'closed', volumeType: 'standard', volumeMl: 700}]}]};
+  const collection = {...legacy, schemaVersion: 14, bottlings: [{...release, bottles: [{id: 'one', status: 'closed', volumeType: 'standard', volumeMl: 700}]}]};
   for (const year of ['2011', '2012']) assert.equal(matchesOverviewFields({distillationYear: [year, year]}, false, release, null, collection), true);
   assert.equal(matchesOverviewFields({distillationYear: ['2013', '2013']}, false, release, null, collection), false);
   assert.equal(extraColumnValue('distillationYear', release, null, collection), '2011, 2012');

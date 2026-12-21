@@ -62,9 +62,10 @@ export function matchesOverviewRating(bottling, filter = 'all') {
  *
  * @param {*} bottling Release whose metadata should be searched.
  * @param {*} distilleryNames Callback resolving the release's distillery names.
+ * @param {?Object=} settings Optional category definitions.
  * @return {!Array<*>} Searchable field values, including absent metadata.
  */
-function matchingBottlingText(bottling, distilleryNames) {
+function matchingBottlingText(bottling, distilleryNames, settings = null) {
   return [
     bottling.name,
     bottling.subtitle,
@@ -76,7 +77,7 @@ function matchingBottlingText(bottling, distilleryNames) {
     bottling.bottler,
     bottling.caskType,
     bottling.brand,
-    whiskyTypeName(bottling),
+    whiskyTypeName(bottling, bottling.whiskyType || '', settings),
     ...(bottling.tags || []),
   ];
 }
@@ -277,7 +278,7 @@ export function collectionOverviewEntries(collection, {
     if (distillery !== 'all' && !distilleryIds.includes(distillery)) continue;
     if (completion !== 'all' && bottling.completionStatus !== completion) continue;
     const relatedBottles = bottling.bottles || [];
-    const common = matchingBottlingText(bottling, distilleryNames);
+    const common = matchingBottlingText(bottling, distilleryNames, collection.settings);
     if (mode === 'bottles') {
       for (const bottle of relatedBottles) {
         if (status !== 'all' && bottle.status !== status) continue;

@@ -30,7 +30,7 @@ test('collection projection provides only the cask count, not independent cask r
 });
 
 test('cask participation count stays current in incremental collection updates', () => {
-  const before = {schemaVersion: 13, nextInventoryNumber: 1, reservedInventoryNumbers: [],
+  const before = {schemaVersion: 14, nextInventoryNumber: 1, reservedInventoryNumbers: [],
     settings: {}, distilleries: [], bottlings: [], externalTastings: [], tastingFlights: [],
     caskParticipationCount: 2};
   const after = {...before, caskParticipationCount: 3};

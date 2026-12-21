@@ -805,3 +805,35 @@
     flex: none;
   }
 }
+
+/* Category administration reuses the existing panel, native fields and
+   actions. */
+.category-settings-list {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.category-settings-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+}
+
+.category-settings-item > .form-field {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.category-settings-item > .actions {
+  flex-wrap: wrap;
+}
+
+.category-settings-add {
+  display: grid;
+  gap: 12px;
+}

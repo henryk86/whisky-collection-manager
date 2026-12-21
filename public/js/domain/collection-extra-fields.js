@@ -1,7 +1,7 @@
 import {distillationYearsOf} from '../../../shared/bottling-properties.js';
 import {classifyCask} from './cask-classification.js';
 import {bottlingOrigins, bottlingDistilleryIds} from './distillery-origin.js';
-import {whiskyTypeLabels} from './labels.js';
+import {categoryLabels} from './labels.js';
 import {countryId, countryTranslationKey} from './countries.js';
 import {t, formatNumber} from '../i18n/index.js';
 import {storagePath} from './warehouse-storage-path.js';
@@ -78,7 +78,7 @@ export function overviewValues(key, bottling, bottle, collection, warehouse = nu
 export function overviewValueLabel(key, value, collection, warehouse = null) {
   if (key === 'distilleries') return collection.distilleries?.find(item => item.id === value)?.name || value;
   if (key === 'storage') return storagePath(warehouse || {}, value)?.label || value;
-  if (key === 'whiskyType') return whiskyTypeLabels[value] || value;
+  if (key === 'whiskyType') return categoryLabels(collection.settings)[value] || value;
   if (key === 'country') {
     const translationKey = countryTranslationKey(value);
     return translationKey ? t(translationKey) : value;

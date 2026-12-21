@@ -1,5 +1,6 @@
 import {bottlingDistilleryIds} from '../../shared/collection-selectors.js';
-import {BOTTLE_STATUS_DEFINITIONS, isBottleStatus, VOLUME_TYPE, WHISKY_TYPE_LABELS} from '../../shared/bottle-status.js';
+import {categoryLabels} from '../../shared/custom-categories.js';
+import {BOTTLE_STATUS_DEFINITIONS, isBottleStatus, VOLUME_TYPE} from '../../shared/bottle-status.js';
 import {distillationPeriodText} from '../../shared/bottling-properties.js';
 import {exportLocalization} from '../exports/localization.js';
 import {safeWhiskybaseUrl} from '../../shared/bottling-references.js';
@@ -24,6 +25,7 @@ function collectionRows(locale) {
   const {t, date} = locale;
   const db = read();
   const ds = new Map(db.distilleries.map(d => [d.id, d.name]));
+  const categories = categoryLabels(db.settings);
   /** @type {Array<Array<string|number|boolean|null|undefined>>} */
   const rows = [[
     t('forms.bottle.inventoryNumber'),
@@ -70,7 +72,7 @@ function collectionRows(locale) {
         bottle.inventoryNumber,
         isBottleStatus(bottle.status) ? t(BOTTLE_STATUS_DEFINITIONS[bottle.status].key) : '',
         bottlingDistilleryIds(b).map(id => ds.get(id) || id).join(' | '),
-        Object.hasOwn(WHISKY_TYPE_LABELS, b.whiskyType) ? WHISKY_TYPE_LABELS[b.whiskyType] : b.whiskyType,
+        categories[b.whiskyType] || b.whiskyType,
         b.brand,
         b.bottler,
         b.compositionComplete,

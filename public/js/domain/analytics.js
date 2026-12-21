@@ -6,7 +6,6 @@ import {displayedTastingRating, latestTasting}
  * Pure analytics over the current collection. No storage writes, no
  * inferred market values.
  */
-import {whiskyTypeLabels} from './labels.js';
 import {bottlingOrigins, bottlingDistilleryIds} from './distillery-origin.js';
 import {COUNTRY, analyticsCountryId} from './countries.js';
 import {readAnalyticsDate} from './analytics-period.js';
@@ -525,7 +524,7 @@ export function analyzeCollection(collection, filters = {}) {
         const names = originFor(e.bottling).regions;
         return (names.length ? names : [null]).map(name => ({name}));
       }), e => e.name),
-      byType: grouped(bottleEntries, e => Object.hasOwn(whiskyTypeLabels, e.bottling.whiskyType) ? e.bottling.whiskyType : ''),
+      byType: grouped(bottleEntries, e => e.bottling.whiskyType || ''),
       byBottler: originalVsExternal,
     },
     profile: {

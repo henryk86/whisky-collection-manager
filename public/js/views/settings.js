@@ -4,9 +4,10 @@ import {createSettingsViewModel} from './models/settings.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {actionButton, actionLink, exportActionGroup} from '../ui/buttons.js';
 import {checkboxInput} from '../ui/fields.js';
+import {WHISKY_TYPE_LABELS} from '../../../shared/bottle-status.js';
 import {tagManagement} from '../ui/tags.js';
 import {headingTitle, pageHeader} from '../ui/headers.js';
-import {newBottlingIcon, downloadIcon, editIcon, successIcon, transferIcon} from '../ui/action-icons.js';
+import {newBottlingIcon, downloadIcon, editIcon, deleteIcon, successIcon, transferIcon} from '../ui/action-icons.js';
 import {currentLanguage, t} from '../i18n/index.js';
 import {settingsInsuranceControls} from './insurance-export-controls.js';
 import {renderBackupSection} from './backups.js';
@@ -125,6 +126,15 @@ export function createSettingsView(state, auth = {
         canManageBackups ? panel('backups', renderBackupSection(state)) : '',
         panel('transfer', transfer),
         panel('distilleries', distilleryPanel),
+        panel('categories', renderTemplate('categoriesPanel', {
+          builtins: composeMarkup(Object.values(WHISKY_TYPE_LABELS).map(name => renderTemplate('categoryBuiltin', {name}))),
+          customs: composeMarkup((preferences?.customCategories || []).map(category => renderTemplate('categoryCustom', {
+            id: category.id, name: category.name,
+            saveButton: actionButton({icon: successIcon, action: 'rename-category', label: t('common.actions.save'), data: {id: category.id}}),
+            removeButton: actionButton({icon: deleteIcon, variant: 'destructive', action: 'remove-category', label: t('common.actions.remove'), data: {id: category.id}}),
+          }))),
+          createButton: actionButton({icon: newBottlingIcon, variant: 'primary', type: 'submit', label: t('settings.categories.add')}),
+        })),
         panel('tags', tagManagement(state.collection, state.settingsResource?.tags)),
         (state.auth?.canManageUsers ?
           renderTemplate('settingsSection2', {

@@ -9,7 +9,7 @@ import {composeMarkup} from '../../ui/render-plan.js';
 import {appendContent, replaceContent} from '../../ui/dom-renderer.js';
 import {t, formatNumber} from '../../i18n/index.js';
 import {query, queryAll} from '../../ui/dom.js';
-import {whiskyTypeLabels} from '../../domain/labels.js';
+import {categoryLabels} from '../../domain/labels.js';
 import {toast} from '../../ui/notifications.js';
 import {request} from '../../api.js';
 import {importChoice, importPropertyChoice} from './choice-template.js';
@@ -25,12 +25,13 @@ const renderTemplate = await loadTemplates('import/controller.html');
  * Formats import comparison text without changing the incoming or current form value.
  * @param {string} key Import field identifier.
  * @param {*} value Incoming or existing field value.
+ * @param {?Object=} settings Categories available in the current collection.
  * @return {*} Localized presentation value; unspecified fields retain their original text.
  */
-function importDisplayValue(key, value) {
+function importDisplayValue(key, value, settings = null) {
   if (value == null || value === '') return value;
-  if (Array.isArray(value)) return value.map(item => importDisplayValue(key, item)).join(', ');
-  if (key === 'whiskyType') return whiskyTypeLabels[value] || value;
+  if (Array.isArray(value)) return value.map(item => importDisplayValue(key, item, settings)).join(', ');
+  if (key === 'whiskyType') return categoryLabels(settings)[value] || value;
   if (['distillationDates', 'bottlingDate'].includes(key)) return formatDate(value);
   if (['ageYears', 'abv', 'volumeMl', 'limitedEditionCount'].includes(key) && Number.isFinite(Number(value))) return formatNumber(Number(value));
   return value;
@@ -144,8 +145,8 @@ export function createExternalImport({
       const old = plural ? existing : form.elements[key]?.value;
       return importChoice({
         field: key, label: IMPORT_FIELD_LABELS[key] || key,
-        value: importDisplayValue(key, value),
-        currentValue: importDisplayValue(key, old), checked: plural ? old.length === 0 : !old,
+        value: importDisplayValue(key, value, state.collection?.settings),
+        currentValue: importDisplayValue(key, old, state.collection?.settings), checked: plural ? old.length === 0 : !old,
       });
     }));
     const propertyChoices = composeMarkup(BOTTLING_PROPERTIES.filter(key => form.elements[key]).map(key => {

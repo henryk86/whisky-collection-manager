@@ -7,7 +7,7 @@ import {availableLanguages, currentLanguage, t} from '../../i18n/index.js';
  */
 export function createSettingsViewModel(state) {
   const canManageBackups = !state.auth?.required || state.auth?.canManageUsers === true;
-  const tabs = ['general', ...(canManageBackups ? ['backups'] : []), ...['transfer', 'distilleries', 'tags'], ...(state.auth?.canManageUsers ? ['users'] : []),].map(id => ({
+  const tabs = ['general', ...(canManageBackups ? ['backups'] : []), ...['transfer', 'distilleries', 'categories', 'tags'], ...(state.auth?.canManageUsers ? ['users'] : []),].map(id => ({
     id,
     label: id === 'users' ? t('auth.users') : t(`settings.navigation.${id}`),
   }));

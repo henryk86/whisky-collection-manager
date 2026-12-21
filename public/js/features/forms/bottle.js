@@ -34,7 +34,7 @@ export function createBottleForm({state, selectors}) {
     }
     const facts = [
       [t('analytics.filters.distillery'), distilleryNames(owner)],
-      [t('forms.bottling.whiskyCategory'), whiskyTypeName(owner, '')],
+      [t('forms.bottling.whiskyCategory'), whiskyTypeName(owner, '', state.collection?.settings)],
       [t('forms.bottling.bottler'), owner.bottler],
       [
         t('forms.bottling.ageYears'),
