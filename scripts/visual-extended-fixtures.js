@@ -68,6 +68,11 @@ export async function seedDeclaredVisualFixtures(scenarios, providers, seeded = 
  */
 export function visualFeatureFixtures(base) {
   return {
+    /**
+     * Creates a custom category through the real settings API for visual scenarios.
+     * A non-successful response prevents the scenario from using incomplete data.
+     * @return {Promise<void>} Resolves after the category is persisted.
+     */
     'custom-categories': async () => {
       const result = await requestJson(base, '/api/settings/categories', 'PUT', {categories: [{name: 'Rum'}]});
       if (result.status !== 200) throw new Error(`PUT /api/settings/categories: ${result.status} ${JSON.stringify(result.data)}`);
