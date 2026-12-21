@@ -13,6 +13,11 @@ for (const [type, name] of [['gin', 'Gin'], ['new_make', 'New Make']]) {
   });
 }
 
+test('New Make appears before Gin in category selectors', () => {
+  const types = Object.keys(WHISKY_TYPE_LABELS);
+  assert.equal(types.indexOf('new_make') + 1, types.indexOf('gin'));
+});
+
 test('category form labels are neutral while the existing whisky category IDs remain unchanged', () => {
   const de = JSON.parse(fs.readFileSync('public/locales/de.json', 'utf8'));
   const en = JSON.parse(fs.readFileSync('public/locales/en.json', 'utf8'));

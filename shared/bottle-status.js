@@ -26,6 +26,6 @@ export const WHISKY_TYPE_LABELS = Object.freeze({
   blended_malt: 'Blended Malt Scotch Whisky',
   blended_grain: 'Blended Grain Scotch Whisky',
   blended_scotch: 'Blended Scotch Whisky',
-  gin: 'Gin',
   new_make: 'New Make',
+  gin: 'Gin',
 });
