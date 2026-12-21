@@ -47,7 +47,7 @@ export function createAnalyticsActions({navigate, state, render}) {
     },
     /** Displays the adjacent page of missing insurance evidence. @param {!HTMLElement} button Pager action. */
     'insurance-page': button => {
-      state.insurancePage = Math.max(1, (Number(state.insurancePage) || 1) + (button.dataset.direction === 'next' ? 1 : -1));
+      state.insurancePage = Math.max(1, Number(button.dataset.page) || 1);
       render();
     },
     /**

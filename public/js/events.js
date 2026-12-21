@@ -352,7 +352,7 @@ export function bindEvents(
     /** Changes a settings list page without re-rendering the search field. @param {!HTMLElement} button Pager action. */
     'settings-list-page': async button => {
       const {updateSettingsListPage} = await import('./views/settings.js');
-      updateSettingsListPage(state, button.dataset.list, button.dataset.direction === 'next' ? 1 : -1);
+      updateSettingsListPage(state, button.dataset.list, Number(button.dataset.page));
     },
     /** Confirms deletion of an unused custom category. @param {HTMLElement} button Category action. */
     'remove-category': button => {

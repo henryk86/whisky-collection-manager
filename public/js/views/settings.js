@@ -7,13 +7,15 @@ import {checkboxInput} from '../ui/fields.js';
 import {WHISKY_TYPE_LABELS} from '../../../shared/bottle-status.js';
 import {tagManagement} from '../ui/tags.js';
 import {headingTitle, pageHeader} from '../ui/headers.js';
-import {newBottlingIcon, downloadIcon, editIcon, successIcon, transferIcon, chevronLeftIcon, chevronRightIcon} from '../ui/action-icons.js';
+import {newBottlingIcon, downloadIcon, editIcon, successIcon, transferIcon} from '../ui/action-icons.js';
 import {currentLanguage, t} from '../i18n/index.js';
 import {settingsInsuranceControls} from './insurance-export-controls.js';
 import {renderBackupSection} from './backups.js';
 import {sectionWorkspace, activateSectionWorkspace} from '../ui/section-navigation.js';
 import {loadTemplates} from '../ui/templates.js';
 import {paginate, SETTINGS_LIST_PAGE_SIZE} from '../domain/pagination.js';
+import {paginationControls} from '../ui/pagination-controls.js';
+import {materialize} from '../ui/dom-renderer.js';
 
 const renderTemplate = await loadTemplates('settings/settings.html');
 
@@ -28,13 +30,12 @@ function settingsListPager(list, data) {
     list,
     ariaLabel: t('settings.pagination.label'),
     hiddenAttributes: data.pageCount > 1 ? {} : {hidden: true},
-    pageLabel: t('home.pagination.pageOf', {page: data.page, total: data.pageCount}),
-    previousButton: actionButton({size: 'small', icon: chevronLeftIcon, iconOnly: true,
-      ariaLabel: t('home.pagination.previous'), action: 'settings-list-page',
-      data: {list, direction: 'prev'}, disabled: data.page <= 1}),
-    nextButton: actionButton({size: 'small', icon: chevronRightIcon, iconOnly: true,
-      ariaLabel: t('home.pagination.next'), action: 'settings-list-page',
-      data: {list, direction: 'next'}, disabled: data.page >= data.pageCount}),
+    rangeSummary: t('home.pagination.rangeSummary', {
+      from: data.from, to: data.to, total: data.total, label: list === 'builtin' ? t('settings.categories.builtins') :
+        list === 'custom' ? t('settings.categories.custom') : t('settings.navigation.distilleries'),
+    }),
+    controls: paginationControls({page: data.page, pageCount: data.pageCount,
+      action: 'settings-list-page', data: {list}, pageAttribute: 'page'}),
   });
 }
 
@@ -44,10 +45,10 @@ function settingsListPager(list, data) {
  *
  * @param {!Object} state Current list page and search state.
  * @param {string} list Distillery, built-in category or custom category list.
- * @param {number=} direction Page movement; zero retains the current page.
+ * @param {number=} requestedPage Explicit page number; zero retains the current page.
  * @return {void} Updates only matching rows and compact navigation controls.
  */
-export function updateSettingsListPage(state, list, direction = 0) {
+export function updateSettingsListPage(state, list, requestedPage = 0) {
   const category = list !== 'distillery';
   const panel = document.querySelector(`[data-settings-panel="${category ? 'categories' : 'distilleries'}"]`);
   if (!panel) return;
@@ -58,19 +59,15 @@ export function updateSettingsListPage(state, list, direction = 0) {
   const rows = [...listElement.querySelectorAll('.distillery-row')];
   const matching = rows.filter(row => row.querySelector('strong')?.textContent.toLocaleLowerCase('de').includes(term));
   const pageCount = Math.max(1, Math.ceil(matching.length / SETTINGS_LIST_PAGE_SIZE));
-  const page = Math.max(1, Math.min(pageCount, (Number(state[key]) || 1) + direction));
+  const page = Math.max(1, Math.min(pageCount, requestedPage || Number(state[key]) || 1));
   state[key] = page;
   const visible = new Set(matching.slice((page - 1) * SETTINGS_LIST_PAGE_SIZE, page * SETTINGS_LIST_PAGE_SIZE));
   rows.forEach(row => {row.hidden = !visible.has(row);});
   const pager = panel.querySelector(`[data-list-pager="${list}"]`);
   if (pager) {
-    pager.hidden = pageCount <= 1;
-    const label = pager.querySelector('[data-list-page-label]');
-    if (label) label.textContent = t('home.pagination.pageOf', {page, total: pageCount});
-    const previous = pager.querySelector('[data-direction="prev"]');
-    const next = pager.querySelector('[data-direction="next"]');
-    if (previous) previous.disabled = page <= 1;
-    if (next) next.disabled = page >= pageCount;
+    const data = {page, pageCount, from: matching.length ? (page - 1) * SETTINGS_LIST_PAGE_SIZE + 1 : 0,
+      to: Math.min(page * SETTINGS_LIST_PAGE_SIZE, matching.length), total: matching.length};
+    pager.replaceWith(materialize(settingsListPager(list, data), panel.ownerDocument, pager.parentElement));
   }
   if (category) {
     const count = panel.querySelector('#category-count');

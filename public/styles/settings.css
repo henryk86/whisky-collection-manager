@@ -388,12 +388,6 @@
   margin: 0 0 20px;
 }
 
-/* Separate the built-in and custom category lists without changing shared
-   list styles. */
-.settings-section[data-settings-panel="categories"] > .panel.section .distillery-list + h3 {
-  margin-top: 28px;
-}
-
 /* An empty custom list should not render as a stray horizontal border. */
 .settings-section[data-settings-panel="categories"] .distillery-list:empty {
   display: none;

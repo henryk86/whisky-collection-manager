@@ -27,6 +27,16 @@ function plansWith(plan, marker) {
   return found;
 }
 
+/**
+ * Finds the shared collection pagination buttons. Their CSS classes are bound
+ * by the button component, rather than embedded in the static template.
+ * @param {*} plan Render plan containing pagination controls.
+ * @return {!Array<*>} Shared pagination button plans.
+ */
+function buttonPlans(plan) {
+  return plansWith(plan, '{{text:classes}}').filter(item => item.values.classes?.includes('pagination-button'));
+}
+
 test('settings lists show only one page of filtered results and retain their totals', () => {
   const state = {
     settingsSection: 'distilleries',
@@ -40,7 +50,10 @@ test('settings lists show only one page of filtered results and retain their tot
   const visible = rows.filter(row => !row.values.hiddenAttributes?.hidden);
   assert.equal(visible.length, 12);
   const pager = plansWith(first, 'data-list-pager="{{attr:list}}"').find(item => item.values.list === 'distillery');
-  assert.equal(pager.values.pageLabel, 'Seite 1 von 3');
+  assert.ok(buttonPlans(pager).length >= 5);
+  assert.ok(buttonPlans(pager).every(button => button.values.dataActAttributes['data-act'] === 'settings-list-page'));
+  assert.equal(buttonPlans(pager).filter(button => button.values.attributes['aria-current'] === 'page').length, 1);
+  assert.equal(pager.values.rangeSummary.includes('30'), true);
   assert.equal(pager.values.hiddenAttributes.hidden, undefined);
   state.distilleryPage = 3;
   const third = createSettingsView(state)();
@@ -61,7 +74,9 @@ test('categories paginate both lists separately and show the genuine empty custo
   const customRows = plansWith(second, 'data-category-id="{{attr:id}}"');
   assert.equal(customRows.filter(row => !row.values.hiddenAttributes?.hidden).length, 12);
   const customPager = plansWith(second, 'data-list-pager="{{attr:list}}"').find(item => item.values.list === 'custom');
-  assert.equal(customPager.values.pageLabel, 'Seite 2 von 3');
+  assert.equal(customPager.values.rangeSummary.includes('29'), true);
+  assert.ok(buttonPlans(customPager).length >= 5);
+  assert.ok(buttonPlans(customPager).every(button => button.values.dataActAttributes['data-act'] === 'settings-list-page'));
 });
 
 test('insurance missing-evidence list paginates without changing global metrics', () => {
@@ -71,10 +86,12 @@ test('insurance missing-evidence list paginates without changing global metrics'
     })),
   }]}, warehouse: {rooms: [], assignments: {}}};
   const plan = insuranceSection(state);
-  const pager = plansWith(plan, 'class="list-pagination"');
+  const pager = plansWith(plan, 'class="collection-pagination"');
   assert.equal(pager.length, 1);
-  assert.equal(pager[0].values.pageLabel, 'Seite 2 von 3');
+  assert.equal(pager[0].values.rangeSummary.includes('38'), true);
   assert.equal(plansWith(plan, '{{content:cells}}').length, 15);
+  assert.ok(buttonPlans(pager[0]).length >= 5);
+  assert.ok(buttonPlans(pager[0]).every(button => button.values.dataActAttributes['data-act'] === 'insurance-page'));
 });
 
 test('insurance pager advances and missing-evidence filters reset the page', async () => {
@@ -82,9 +99,9 @@ test('insurance pager advances and missing-evidence filters reset the page', asy
   const state = {insurancePage: 2, insuranceMissing: 'all'};
   let renders = 0;
   const actions = createAnalyticsActions({navigate() {}, state, render() {renders++;}});
-  actions['insurance-page']({dataset: {direction: 'next'}});
+  actions['insurance-page']({dataset: {page: '3'}});
   assert.equal(state.insurancePage, 3);
-  actions['insurance-page']({dataset: {direction: 'prev'}});
+  actions['insurance-page']({dataset: {page: '2'}});
   assert.equal(state.insurancePage, 2);
   actions['insurance-missing']({dataset: {key: 'receipt'}});
   assert.equal(state.insurancePage, 1);

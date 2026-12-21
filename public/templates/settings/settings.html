@@ -152,25 +152,30 @@
       aria-live="polite">{{text:resultCount}}</span>
     {{content:createButton}}
   </div>
-  <h3>{{t:settings.categories.builtins}}</h3>
-  <div class="distillery-list" role="list" aria-label="{{t:settings.categories.builtins}}">{{content:builtins}}</div>
-  {{content:builtinsPager}}
-  <h3>{{t:settings.categories.custom}}</h3>
-  <div class="distillery-list" role="list" aria-label="{{t:settings.categories.custom}}">{{content:customs}}<p class="distillery-no-results" {{attrs:noCustomAttributes}}>{{t:settings.categories.noCustom}}</p>
+  <div class="ds-section-stack">
+    <div class="ds-section-stack">
+      <h3>{{t:settings.categories.builtins}}</h3>
+      <div class="distillery-list" role="list" aria-label="{{t:settings.categories.builtins}}">{{content:builtins}}</div>
+      {{content:builtinsPager}}
+    </div>
+    <div class="ds-section-stack">
+      <h3>{{t:settings.categories.custom}}</h3>
+      <div class="distillery-list" role="list" aria-label="{{t:settings.categories.custom}}">{{content:customs}}<p class="distillery-no-results" {{attrs:noCustomAttributes}}>{{t:settings.categories.noCustom}}</p>
+      </div>
+      {{content:customsPager}}
+    </div>
   </div>
-  {{content:customsPager}}
   <p class="distillery-no-results" {{attrs:noResultsAttributes}}>{{t:settings.categories.noMatches}}</p>
 </div>
 <!-- /wcm-template -->
 <!-- wcm-template:settingsListPager -->
 <nav
-  class="list-pagination"
+  class="collection-pagination"
   aria-label="{{attr:ariaLabel}}"
   data-list-pager="{{attr:list}}"
   {{attrs:hiddenAttributes}}>
-  {{content:previousButton}}
-  <span data-list-page-label aria-live="polite">{{text:pageLabel}}</span>
-  {{content:nextButton}}
+  <span class="pagination-summary">{{text:rangeSummary}}</span>
+  <div class="pagination-pages">{{content:controls}}</div>
 </nav>
 <!-- /wcm-template -->
 <!-- wcm-template:categoryBuiltin -->
