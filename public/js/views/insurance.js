@@ -22,7 +22,7 @@ export function insuranceSection(state) {
   const count = data.rows.length;
   const missing = state.insuranceMissing || 'all';
   const outstanding = data.rows.filter(row => missing === 'all' ? !row.complete : !row.checks[missing]);
-  const missingPage = paginate(outstanding, state.insurancePage, 15);
+  const missingPage = paginate(outstanding, state.insurancePage);
   const coverage = count ? `${number(data.complete / count * 100)} %` : '–';
   return composeMarkup(
     insuranceScope(Boolean(state.insuranceIncludeSamples)),

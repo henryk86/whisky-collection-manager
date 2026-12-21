@@ -48,16 +48,16 @@ test('settings lists show only one page of filtered results and retain their tot
   const first = createSettingsView(state)();
   const rows = plansWith(first, 'data-i18n-ignore>{{text:name}}');
   const visible = rows.filter(row => !row.values.hiddenAttributes?.hidden);
-  assert.equal(visible.length, 12);
+  assert.equal(visible.length, 24);
   const pager = plansWith(first, 'data-list-pager="{{attr:list}}"').find(item => item.values.list === 'distillery');
   assert.ok(buttonPlans(pager).length >= 5);
   assert.ok(buttonPlans(pager).every(button => button.values.dataActAttributes['data-act'] === 'settings-list-page'));
   assert.equal(buttonPlans(pager).filter(button => button.values.attributes['aria-current'] === 'page').length, 1);
   assert.equal(pager.values.rangeSummary.includes('30'), true);
   assert.equal(pager.values.hiddenAttributes.hidden, undefined);
-  state.distilleryPage = 3;
-  const third = createSettingsView(state)();
-  assert.equal(plansWith(third, 'data-i18n-ignore>{{text:name}}').filter(row => !row.values.hiddenAttributes?.hidden).length, 6);
+  state.distilleryPage = 2;
+  const second = createSettingsView(state)();
+  assert.equal(plansWith(second, 'data-i18n-ignore>{{text:name}}').filter(row => !row.values.hiddenAttributes?.hidden).length, 6);
 });
 
 test('categories paginate both lists separately and show the genuine empty custom state', () => {
@@ -72,7 +72,7 @@ test('categories paginate both lists separately and show the genuine empty custo
   state.categoryCustomPage = 2;
   const second = createSettingsView(state)();
   const customRows = plansWith(second, 'data-category-id="{{attr:id}}"');
-  assert.equal(customRows.filter(row => !row.values.hiddenAttributes?.hidden).length, 12);
+  assert.equal(customRows.filter(row => !row.values.hiddenAttributes?.hidden).length, 5);
   const customPager = plansWith(second, 'data-list-pager="{{attr:list}}"').find(item => item.values.list === 'custom');
   assert.equal(customPager.values.rangeSummary.includes('29'), true);
   assert.ok(buttonPlans(customPager).length >= 5);
@@ -89,7 +89,7 @@ test('insurance missing-evidence list paginates without changing global metrics'
   const pager = plansWith(plan, 'class="collection-pagination"');
   assert.equal(pager.length, 1);
   assert.equal(pager[0].values.rangeSummary.includes('38'), true);
-  assert.equal(plansWith(plan, '{{content:cells}}').length, 15);
+  assert.equal(plansWith(plan, '{{content:cells}}').length, 14);
   assert.ok(buttonPlans(pager[0]).length >= 5);
   assert.ok(buttonPlans(pager[0]).every(button => button.values.dataActAttributes['data-act'] === 'insurance-page'));
 });
