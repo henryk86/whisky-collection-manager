@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.35.1 - 2026-12-22
+
+- fix: add closed bottle purchase price table to insurance reports
+- refactor: update insurance stock handling and remove deprecated file
+- fix: resolve backup and mobile form regressions and reduce settings startup payload
+- fix: prevent iOS focus zoom on mobile form fields
+- fix: reuse shared settings list for restore safety backups
+- fix: confirm restores, allow safe cancellation and manage safety archives
+
 ## 1.35.0 - 2026-12-21
 
 - fix: use TypeScript-compatible visual fixture provider types
