@@ -13,6 +13,26 @@ const valid = {
   retention: {daily: 7, weekly: 4, monthly: 12},
 };
 
+test('safety backups use the shared single-column settings list and keep their delete controls separate', async () => {
+  const view = renderBackupSection({
+    backupUnlocked: true,
+    backupDashboard: {
+      profiles: [], jobs: [], worker: {online: true}, snapshots: {},
+      targets: [], remotes: [], passwordConfigured: true,
+      safetyBackups: [
+        {id: 'archive-one', createdAt: '2026-12-21T21:30:22.000Z', bytes: 5837312000},
+        {id: 'archive-two', createdAt: '2026-12-20T15:14:50.000Z', bytes: 4875123000},
+      ],
+    },
+  });
+  const rows = await domElements(view, '#backup-safety-copies .distillery-list > .distillery-row');
+  assert.equal(rows.length, 2);
+  assert.equal((await domElements(view, '#backup-safety-copies .backup-profiles')).length, 0);
+  const buttons = await domElements(view, '#backup-safety-copies .distillery-row > [data-act="backup-safety-delete"]');
+  assert.equal(buttons.length, 2);
+  assert.deepEqual(buttons.map(button => button.attributes['data-id']), ['archive-one', 'archive-two']);
+});
+
 test('backup UI escapes names and errors; never renders credentials', async () => {
   for (const name of ['<script>alert(1)</script>', '<ScRiPt>alert(1)</ScRiPt>']) {
     const malicious = {

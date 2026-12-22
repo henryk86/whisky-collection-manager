@@ -98,7 +98,10 @@ function prepareRestore(job, inputs) {
     const worker = new Worker(new URL('./restore-preparation-worker.js', import.meta.url), {workerData: inputs});
     job.worker = worker;
     let completed = false;
-    /** @param {Error} error Worker failure or cancellation. */
+    /**
+     * Rejects the preparation once and ignores subsequent worker failures or cancellation events.
+     * @param {Error} error Worker failure or cancellation.
+     */
     function failPreparation(error) {
       if (completed) return;
       completed = true;

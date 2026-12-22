@@ -34,7 +34,11 @@ export function createBackupActions({backup}) {
      */
     'backup-safety-confirm-delete': button => backup.confirmDeleteSafety(button.dataset.id),
 
-    /** Returns the browser to the restored installation's login screen. */
+    /**
+     * Reloads the restored installation after the administrator acknowledges completion.
+     * The browser navigation does not return a value to the event dispatcher.
+     * @return {void} No value; starts a full page reload.
+     */
     'backup-finish-restore': () => backup.finishRestore(),
 
     /**

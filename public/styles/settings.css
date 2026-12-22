@@ -167,11 +167,39 @@
   font-size: 12px;
 }
 
+/* Safety archives reuse the shared distillery/category list instead of the
+   profile card grid. */
+.backup-safety-list {
+  margin-top: 6px;
+}
+
+.backup-safety-row > strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.backup-safety-row .backup-safety-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.backup-safety-row .muted {
+  font-weight: normal;
+}
+
 .backup-job-list {
   max-height: 340px;
   overflow-y: auto;
   border: 1px solid var(--line);
   border-radius: 8px;
+}
+
+.backup-job-list > .muted {
+  margin: 0;
+  padding: 14px 12px;
 }
 
 .backup-job {
