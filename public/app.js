@@ -408,6 +408,9 @@ bindEvents(root, {
 });
 window.addEventListener('hashchange', () => {void consumeExtensionImport().catch(reportLoadFailure);});
 window.addEventListener('wcm:auth-required', () => {
+  // The committed restore has invalidated the old session, but its mandatory
+  // confirmation must remain visible until the administrator acknowledges it.
+  if (document.querySelector('dialog[data-restore-confirmation][open]')) return;
   resetSession();
   root.replaceChildren();
   initializeAuth().then(allowed => {if (allowed) return refresh();}).catch(() => {});

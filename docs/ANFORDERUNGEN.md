@@ -13,7 +13,7 @@ Implementierter Funktionsumfang; technische Verträge: [Architektur](ARCHITEKTUR
 | Analysen | Sieben Themenbereiche mit Kennzahlen und Diagrammen; gemeinsame Fassklassifikation mit Sammlungsfiltern und Flights, Reifung/Finish und Untertypen; Versicherungsdokumentation mit Nachweisprüfung, Kaufnachweis-Kennzeichnung und PDF-/ZIP-Export; unbekannte Werte und Währungen bleiben getrennt |
 | Karte | OpenStreetMap mit Destilleriestandorten, Bestandsbezug, Detailnavigation und Vollbildmodus analog zur 3D-Raumansicht |
 | Fotos | Reihenfolge, Original und optionale Freistellung, nicht-destruktiver Bildeditor; Dokumente pro physischer Flasche |
-| Daten | Lokalisierte Sammlungslisten als CSV und XLSX, Versicherungsreport (PDF/ZIP), Tasting-Unterlagen (PDF), vollständiges verschlüsseltes ZIP, Backup-Zeitpläne und Restore; kein allgemeiner JSON-Sammlungstransfer |
+| Daten | Lokalisierte Sammlungslisten als CSV und XLSX, Versicherungsreport (PDF/ZIP), Tasting-Unterlagen (PDF), vollständiges verschlüsseltes ZIP, Backup-Zeitpläne, vor dem Commit abbrechbarer Restore mit Abschlussbestätigung sowie gezielte Verwaltung automatischer Sicherheitskopien; kein allgemeiner JSON-Sammlungstransfer |
 | Kategorien und Destillerien | Eigene Kategorien verwalten, Standardkategorien lesen; Destillerien suchen und bearbeiten; Listen mit gemeinsamer Paginierung (24 Einträge je Seite) |
 | Anmeldung | Optionales Login; Administrator verwaltet Nutzer, normale Nutzer bearbeiten die gemeinsame Sammlung (keine getrennten Mandanten) |
 

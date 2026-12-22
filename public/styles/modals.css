@@ -216,6 +216,11 @@
   animation: ds-button-spin 1.3s linear infinite;
 }
 
+/* A finished operation must show a stable confirmation, not a spinning task. */
+.operation-status[data-stage="complete"] .operation-status-animation::before {
+  display: none;
+}
+
 .operation-status-animation svg {
   width: 34px;
   height: 34px;
@@ -227,7 +232,8 @@
 .operation-status[data-stage="cutout"] .operation-icon-cutout,
 .operation-status[data-stage="adjustments"] .operation-icon-adjustments,
 .operation-status[data-stage="saving"] .operation-icon-saving,
-.operation-status[data-stage="refreshing"] .operation-icon-refreshing {
+.operation-status[data-stage="refreshing"] .operation-icon-refreshing,
+.operation-status[data-stage="complete"] .operation-icon-complete {
   display: block;
   animation: operation-stage-in .3s ease-out;
 }

@@ -2850,5 +2850,21 @@
   "settings.categories.noMatches": "No matching categories.",
   "settings.categories.noCustom": "No custom categories available.",
   "settings.pagination.label": "List pages",
-  "insurance.pagination.label": "Missing evidence pages"
+  "insurance.pagination.label": "Missing evidence pages",
+  "backups.safety.title": "Safety copies",
+  "backups.safety.description": "Archives automatically created before restoration. These files are not automatically deleted.",
+  "backups.safety.summary": "{count} safety copies · {size} MiB used",
+  "backups.safety.empty": "No safety copies available.",
+  "backups.safety.deleteTitle": "Delete safety copy?",
+  "backups.safety.deleteQuestion": "This safety copy will be permanently deleted and cannot be restored afterwards.",
+  "backups.safety.delete": "Delete permanently",
+  "backups.safety.deleted": "Safety copy deleted.",
+  "backups.safety.cancelRestore": "Cancel restoration",
+  "backups.safety.cancelled": "Restoration cancelled. The collection was not replaced.",
+  "backups.safety.preparingSafety": "Creating and verifying the current data safety copy. You can still cancel.",
+  "backups.safety.committing": "Finishing restoration. Cancellation is no longer available.",
+  "backups.safety.restoreSuccess": "Restoration successful",
+  "backups.safety.loginAgain": "The backup has been restored. Sign in again with the restored account details.",
+  "backups.safety.finishRestore": "Finish restoration and sign in again",
+  "api.errors.restoreCancelled": "The restoration was cancelled before replacing the collection."
 }

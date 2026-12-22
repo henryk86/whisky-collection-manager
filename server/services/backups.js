@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {fail} from '../domain/errors.js';
+import {listRestoreSafetyBackups} from './restore-safety-backups.js';
 import {authorizeBackupAdministrator} from './auth.js';
 import {read} from '../storage/collection-store.js';
 import {loadCollectionFiles} from '../storage/collection-files.js';
@@ -305,6 +306,7 @@ export function getDashboard(req) {
     remotes: Array.isArray(status.remotes) ? status.remotes : [],
     timeZone: status.timeZone || 'Europe/Berlin',
     passwordConfigured: hasBackupPassword(),
+    safetyBackups: listRestoreSafetyBackups(),
   };
 }
 

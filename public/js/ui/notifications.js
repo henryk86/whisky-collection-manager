@@ -90,6 +90,11 @@ export function startOperationStatus(title, message, stage, minimize, cancelButt
       footer.querySelector('button').addEventListener('click', minimize);
       if (cancelButton) footer.prepend(cancelButton);
       group.append(footer);
+    } else if (cancelButton) {
+      const footer = document.createElement('div');
+      footer.className = 'operation-minimize-footer';
+      footer.append(cancelButton);
+      group.append(footer);
     }
     // Do not dismiss an in-flight write, or let Escape close an underlying editor.
     group.addEventListener('cancel', event => event.preventDefault());

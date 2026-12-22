@@ -6,6 +6,50 @@ import * as recovery from '../services/backup-recovery.js';
  */
 export const recoveryRoutes = [
   {
+    method: 'GET', path: /^\/api\/backups\/safety-copies$/,
+    /**
+     * Lists complete pre-restore archives for the authorized administrator.
+     * @param {string[]} _args Unused captures.
+     * @param {*} _body Unused payload.
+     * @param {!Object} req Authenticated administrator request.
+     * @return {ReturnType<typeof recovery.safetyBackups>} Archive sizes and timestamps.
+     */
+    run: (_args, _body, req) => recovery.safetyBackups(req),
+  },
+  {
+    method: 'DELETE', path: /^\/api\/backups\/safety-copies\/([0-9a-f-]{36})$/,
+    /**
+     * Deletes one known pre-restore archive without touching scheduled backups.
+     * @param {string[]} args UUID capture.
+     * @param {*} _body Unused payload.
+     * @param {!Object} req Authenticated administrator request.
+     * @return {ReturnType<typeof recovery.deleteSafetyBackup>} Deletion result.
+     */
+    run: ([id], _body, req) => recovery.deleteSafetyBackup(req, id),
+  },
+  {
+    method: 'GET', path: /^\/api\/backups\/import-zip\/([\w-]+)\/status$/,
+    /**
+     * Reads active restoration phase and cancellability.
+     * @param {string[]} args Prepared archive identifier.
+     * @param {*} _body Unused payload.
+     * @param {!Object} req Authenticated administrator request.
+     * @return {ReturnType<typeof recovery.restoreProgress>} Phase response.
+     */
+    run: ([id], _body, req) => recovery.restoreProgress(req, id),
+  },
+  {
+    method: 'DELETE', path: /^\/api\/backups\/import-zip\/([\w-]+)$/,
+    /**
+     * Requests cancellation before a restore transaction commits.
+     * @param {string[]} args Prepared archive identifier.
+     * @param {*} _body Unused payload.
+     * @param {!Object} req Authenticated administrator request.
+     * @return {ReturnType<typeof recovery.cancelRestore>} Cancellation response.
+     */
+    run: ([id], _body, req) => recovery.cancelRestore(req, id),
+  },
+  {
     method: 'POST',
     path: /^\/api\/backups\/import-zip$/,
     binaryUpload: true,

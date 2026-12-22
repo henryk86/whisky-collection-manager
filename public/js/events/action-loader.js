@@ -90,6 +90,7 @@ export function registerDeferredActionGroups(loader, options, prepareDependencie
     'backup-edit', 'backup-run', 'backup-test', 'backup-check',
     'backup-snapshots', 'backup-restore', 'backup-prepare', 'backup-download-prepared',
     'backup-download', 'backup-delete', 'backup-confirm-delete',
+    'backup-safety-page', 'backup-safety-delete', 'backup-safety-confirm-delete', 'backup-finish-restore',
   ], async () => (await import('./backup-actions.js')).createBackupActions({backup}), prepareDependencies ? {features: ['backup']} : {});
   loader.defer([
     'analytics-section', 'insurance-samples', 'insurance-missing', 'insurance-page', 'insurance-export',
