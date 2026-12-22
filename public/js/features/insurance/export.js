@@ -221,6 +221,59 @@ class Report {
   }
 
   /**
+   * Lists priced closed bottles in the selected export scope, with separate currency totals.
+   * @param {Object[]} rows Physical inventory rows with validated price checks.
+   * @return {Promise<void>} Completed purchase price pages.
+   */
+  async purchasePrices(rows) {
+    const totals = new Map();
+    const entries = [];
+    for (const row of rows) {
+      const bottle = row.bottle;
+      if (bottle.status !== 'closed' || !row.checks.price) continue;
+      entries.push([bottle.inventoryNumber || '—', row.name, amount(bottle.purchasePrice, bottle.currency)]);
+      totals.set(bottle.currency, (totals.get(bottle.currency) || 0) + bottle.purchasePrice);
+    }
+    for (const [currency, value] of [...totals].sort(([a], [b]) => a.localeCompare(b))) {
+      entries.push(['', t('insurance.pdfPurchaseTotal'), amount(value, currency)]);
+    }
+    await this.next();
+    this.purchaseHeader();
+    if (!entries.length) await this.paragraph(t('insurance.pdfPurchaseEmpty'));
+    for (const [index, entry] of entries.entries()) {
+      if (index % 10 === 0) await new Promise(resolve => setTimeout(resolve, 0));
+      this.signal?.throwIfAborted();
+      const bold = index >= entries.length - totals.size;
+      const columns = [this.lines(entry[0], 264, INDEX_SIZE, bold), this.lines(entry[1], 460, INDEX_SIZE, bold), this.lines(entry[2], 300, INDEX_SIZE, bold)];
+      const length = Math.max(...columns.map(lines => lines.length));
+      for (let line = 0; line < length; line++) {
+        if (this.y + INDEX_LINE + INDEX_PADDING > BOTTOM) {await this.next(); this.purchaseHeader();}
+        const baseline = this.y + INDEX_SIZE + 8;
+        this.text(columns[0][line] || '', INDEX_NUMBER_X, baseline, INDEX_SIZE, bold);
+        this.text(columns[1][line] || '', INDEX_NAME_X, baseline, INDEX_SIZE, bold);
+        const price = columns[2][line] || '';
+        this.text(price, INDEX_PAGE_X - this.measure(price, INDEX_SIZE, bold), baseline, INDEX_SIZE, bold);
+        this.y += INDEX_LINE;
+      }
+      this.y += INDEX_PADDING;
+      this.pdf.rect(LEFT, this.y - 2, CONTENT_WIDTH, 1.5, bold ? PRINT.gold : PRINT.line);
+    }
+    this.flush();
+  }
+
+  /** Draws the purchase table heading and repeated column labels. */
+  purchaseHeader() {
+    this.text(t('insurance.pdfPurchaseTitle'), LEFT, COMPACT_TOP + 54, 44, false, PRINT.navy, true);
+    const headerY = COMPACT_TOP + 84;
+    this.pdf.rect(LEFT, headerY, CONTENT_WIDTH, 48, PRINT.table);
+    this.text(t('insurance.number'), INDEX_NUMBER_X, headerY + 32, 23, true, PRINT.navy);
+    this.text(t('analytics.table.bottling'), INDEX_NAME_X, headerY + 32, 23, true, PRINT.navy);
+    const label = t('insurance.pdfPurchasePrice');
+    this.text(label, INDEX_PAGE_X - this.measure(label, 23, true), headerY + 32, 23, true, PRINT.navy);
+    this.y = INDEX_TOP;
+  }
+
+  /**
    * Measures text in the PDF's corresponding Base-14 font family.
    * @param {string} text Plain text.
    * @param {number} size Logical pixel size.
@@ -484,6 +537,7 @@ export async function buildInsuranceExport(state, format, progress = () => {}, s
       // Reserve the index's page numbers, then render the details only once.
       report.flush();
       report.page += indexPages.length;
+      await report.purchasePrices(rows);
       for (const [index, row] of rows.entries()) {
         progress(index + 1, rows.length);
         if (index % 10 === 0) await new Promise(resolve => setTimeout(resolve, 0));

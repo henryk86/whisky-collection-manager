@@ -14,6 +14,34 @@ export function createBackupActions({backup}) {
     'backup-refresh': () => backup.refresh(),
 
     /**
+     * Navigates the safety-archive list using the common numbered pagination control.
+     * @param {!HTMLElement} button Page control containing a destination.
+     * @return {*} Updated settings view.
+     */
+    'backup-safety-page': button => backup.safetyPage(Number(button.dataset.pageTo)),
+
+    /**
+     * Opens a confirmation before permanently removing a pre-restore safety copy.
+     * @param {!HTMLElement} button Archive control containing its UUID.
+     * @return {*} Modal state.
+     */
+    'backup-safety-delete': button => backup.askDeleteSafety(button.dataset.id),
+
+    /**
+     * Deletes the selected copy after explicit administrator confirmation.
+     * @param {!HTMLElement} button Confirmation carrying the archive UUID.
+     * @return {*} Confirmed deletion request.
+     */
+    'backup-safety-confirm-delete': button => backup.confirmDeleteSafety(button.dataset.id),
+
+    /**
+     * Reloads the restored installation after the administrator acknowledges completion.
+     * The browser navigation does not return a value to the event dispatcher.
+     * @return {void} No value; starts a full page reload.
+     */
+    'backup-finish-restore': () => backup.finishRestore(),
+
+    /**
      * Downloads the manually created collection backup.
      * @return {*} Delegated completion or result; the event dispatcher does not consume the value.
      */

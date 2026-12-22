@@ -131,9 +131,12 @@ test('browser: insurance checklist, purchase evidence, local PDF and streamed ZI
         if (format === 'detail') {
           assert.ok(pages[1].includes('Inventarverzeichnis'));
           assert.ok(pages[1].includes('000123'));
-          assert.ok(pages[1].includes('3'));
-          assert.ok(pages[2].includes('Inventarnummer 000123'));
-          assert.ok(pages[2].includes('Seite 3'));
+          assert.ok(pages[1].includes('4'));
+          assert.ok(pages[2].includes('Anschaffungspreise geschlossener Flaschen'));
+          assert.ok(pages[2].includes('000123'));
+          assert.ok(pages[2].includes('Summe'));
+          assert.ok(pages[3].includes('Inventarnummer 000123'));
+          assert.ok(pages[3].includes('Seite 4'));
           assert.ok(pdf.includes(Buffer.from('Insurance Whisky').toString('hex')));
           assert.match(pdf, /<01> <5c71>/);
           assert.match(pdf, /<01> <5d0e>/);
@@ -152,13 +155,13 @@ test('browser: insurance checklist, purchase evidence, local PDF and streamed ZI
     const withSamples = await readReportDownload(page, page.locator('[data-act="insurance-export"][data-format="detail"]'));
     const pdf = withSamples.bytes.toString('latin1');
     assert.ok(pdf.includes(Buffer.from('Inventarnummer 000124').toString('hex')));
-    assert.match(pdf, /\/Count 4 /);
+    assert.match(pdf, /\/Count 5 /);
     const pages = pageText(pdf);
     assert.ok(pages.every(text => !text.includes('Samples einbezogen') && !text.includes('Samples ausgeschlossen')));
     assert.ok(pages[1].includes('000124'));
-    assert.ok(pages[1].includes('4'));
-    assert.ok(pages[3].includes('Inventarnummer 000124'));
-    assert.ok(pages[3].includes('Seite 4'));
+    assert.ok(pages[1].includes('5'));
+    assert.ok(pages[4].includes('Inventarnummer 000124'));
+    assert.ok(pages[4].includes('Seite 5'));
     assert.equal((pdf.match(/\/Subtype \/Image/g) || []).length, 2);
     // A bottle without a photo or attachments must not add another image or document section.
     assert.equal(pdf.split(Buffer.from('Zugeordnete Dokumente').toString('hex')).length - 1, 1);

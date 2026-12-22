@@ -210,10 +210,10 @@ export function visualResponses(scenario, fixture) {
       if (mode === 'photo-failure') return {status: 503, body: {errorCode: 'api.errors.tooManyPendingImagesPleaseTryAgainLater'}};
     }
     if (mode === 'warehouse-empty' && method === 'GET' && url === '/api/warehouse') return {status: 200, body: {rooms: [], assignments: {}, bottles: []}};
-    if (['backup-history', 'backup-prepare', 'backup-manual-hold'].includes(mode)) {
+    if (['backup-history', 'backup-prepare', 'backup-manual-hold', 'backup-safety'].includes(mode)) {
       const id = fixture.backupProfileId;
       if (url === '/api/backups' && method === 'GET') {
-        const body = {...fixture.dashboard, passwordConfigured: true, worker: {online: mode === 'backup-prepare'}, snapshots: {[id]: [{id: fixture.archiveName, filename: fixture.archiveName, time, size: 1600000000}]}, jobs: [{id: 'visual-failed', profileId: id, type: 'run', state: 'failed', startedAt: time, errorCode: 'backup.errors.mountMarkerMissing'}, {id: 'visual-success', profileId: id, type: 'run', state: 'success', startedAt: time}]};
+        const body = {...fixture.dashboard, passwordConfigured: true, worker: {online: mode === 'backup-prepare'}, snapshots: {[id]: [{id: fixture.archiveName, filename: fixture.archiveName, time, size: 1600000000}]}, safetyBackups: mode === 'backup-safety' ? [{id: '11111111-2222-4333-8444-555555555555', createdAt: time, bytes: 6523456789}] : [], jobs: [{id: 'visual-failed', profileId: id, type: 'run', state: 'failed', startedAt: time, errorCode: 'backup.errors.mountMarkerMissing'}, {id: 'visual-success', profileId: id, type: 'run', state: 'success', startedAt: time}]};
         if (prepared) body.jobs.unshift({id: 'visual-prepare', profileId: id, type: 'prepare', state: 'success', startedAt: time, importId: result.id, filename: fixture.archiveName});
         return {status: 200, body};
       }
@@ -226,6 +226,7 @@ export function visualResponses(scenario, fixture) {
       if (url === `/api/backups/import-zip/${result.id}/apply`) {
         if (mode === 'restore-apply-hold') return {hold: true};
         if (mode === 'restore-cleanup') return {status: 200, body: {applied: true, cleanupStatus: 'pending'}};
+        if (mode === 'restore-success') return {status: 200, body: {applied: true, cleanupStatus: 'complete'}};
       }
     }
     return null;

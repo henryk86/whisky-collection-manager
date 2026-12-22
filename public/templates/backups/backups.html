@@ -212,6 +212,13 @@
     </form>
     <p class="hint">{{t:backups.restore.confirmationCreatesSafetyBackup}}</p>
   </div>
+  <div class="backup-step" id="backup-safety-copies">
+    <h3>{{t:backups.safety.title}}</h3>
+    <p class="muted">{{t:backups.safety.description}}</p>
+    <p class="hint">{{content:safetySummary}}</p>
+    <div class="distillery-list backup-safety-list" role="list" aria-label="{{t:backups.safety.title}}">{{content:safetyList}}</div>
+    {{content:safetyPagination}}
+  </div>
   <div class="backup-step">
     <h3>{{t:backups.jobs.recent}}</h3>
     <div class="backup-job-list" role="list">{{content:jobList}}</div>
@@ -355,4 +362,19 @@
     {{content:actionButton}}
   </div>
 </form>
+<!-- /wcm-template -->
+
+<!-- wcm-template:backupSafetyRow -->
+<div class="distillery-row backup-safety-row" role="listitem">
+  <strong><span class="backup-safety-label">{{content:archiveIcon}} {{text:createdAt}}</span> <span class="muted">· {{text:size}}</span></strong>
+  {{content:deleteButton}}
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:backupSafetyEmpty -->
+<p class="distillery-no-results">{{t:backups.safety.empty}}</p>
+<!-- /wcm-template -->
+
+<!-- wcm-template:backupSafetyPager -->
+<nav class="pagination" aria-label="{{t:backups.safety.title}}">{{content:buttons}}</nav>
 <!-- /wcm-template -->

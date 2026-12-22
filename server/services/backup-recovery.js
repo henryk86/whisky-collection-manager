@@ -5,21 +5,124 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import {Worker} from 'node:worker_threads';
+import {listRestoreSafetyBackups, removeRestoreSafetyBackup} from './restore-safety-backups.js';
 import {authorizeAdmin} from './backups.js';
 import {fail} from '../domain/errors.js';
 import {runExclusive, invalidateCollectionCache}
   from '../storage/collection-store.js';
-import {emptyWarehouse, invalidateWarehouseCache} from '../storage/warehouse-store.js';
+import {invalidateWarehouseCache} from '../storage/warehouse-store.js';
 import {validatePreview, fileDigest} from '../storage/restore-validation.js';
-import {RESTORE_FOLDERS, restoreDirectories, installRestore, hasInterruptedRestore} from '../storage/restore-transaction.js';
-import {ensureDurableDirectory, syncDirectory, writeDurableFile} from '../../shared/durable-files.js';
+import {restoreDirectories, installRestore, hasInterruptedRestore} from '../storage/restore-transaction.js';
+import {ensureDurableDirectory, writeDurableFile, syncDirectory} from '../../shared/durable-files.js';
 import {ROOT, BACKUP_DIR} from '../storage/paths.js';
-import {writeReadableZip, inspectReadableZip, MAX_BACKUP_ARCHIVE_BYTES, requireBackupSpace} from '../../shared/backup-zip.js';
+import {inspectReadableZip, MAX_BACKUP_ARCHIVE_BYTES, requireBackupSpace} from '../../shared/backup-zip.js';
 import {readBackupPassword} from '../../shared/backup-password.js';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f-]{20,50}$/i;
 const LIMIT = MAX_BACKUP_ARCHIVE_BYTES; // streamed to disk, not buffered in memory
 const CONTROL = process.env.BACKUP_CONTROL_DIR ? path.resolve(process.env.BACKUP_CONTROL_DIR) : null;
+/** @type {Map<string, {phase: string, cancelled: boolean, worker: Worker|null}>} */
+const activeRestores = new Map();
+
+/**
+ * Returns whether a restore is queued or preparing, including its protected commit phase.
+ * @return {boolean} True if archive management must not remove safety copies.
+ */
+function restoreActive() {return activeRestores.size > 0;}
+
+/**
+ * Lists retained pre-restore safety copies using the existing administrator credential.
+ * @param {!Object} req Authorized incoming administrator request.
+ * @return {{archives: ReturnType<typeof listRestoreSafetyBackups>, bytes: number}} Archive list and total disk usage.
+ */
+export function safetyBackups(req) {
+  authorizeAdmin(req);
+  const archives = listRestoreSafetyBackups();
+  return {archives, bytes: archives.reduce((total, entry) => total + entry.bytes, 0)};
+}
+
+/**
+ * Deletes only one completed safety archive when no restore is running.
+ * @param {!Object} req Authorized incoming administrator request.
+ * @param {string} id Server-issued archive identifier.
+ * @return {{deleted: boolean}} Deletion confirmation.
+ */
+export function deleteSafetyBackup(req, id) {
+  authorizeAdmin(req);
+  if (restoreActive()) throw fail('Wiederherstellung läuft', 409, 'api.errors.restoreInProgress');
+  return removeRestoreSafetyBackup(id);
+}
+
+/**
+ * Reports server-side restore progress for the exact prepared archive.
+ * @param {!Object} req Authorized administrator request.
+ * @param {string} id Prepared restore identifier.
+ * @return {{phase: string, cancellable: boolean}} Current phase and cancellation availability.
+ */
+export function restoreProgress(req, id) {
+  authorizeAdmin(req);
+  pathFor(id);
+  const job = activeRestores.get(id);
+  return {phase: job?.phase || 'idle', cancellable: Boolean(job && !job.cancelled && !['committing', 'complete'].includes(job.phase))};
+}
+
+/**
+ * Cancels queued or worker-owned preparation and leaves live stores untouched.
+ * A restore already committing cannot be cancelled.
+ * @param {!Object} req Authorized administrator request.
+ * @param {string} id Prepared restore identifier.
+ * @return {{cancelling: boolean}} Acknowledged request, finalized by apply request.
+ */
+export function cancelRestore(req, id) {
+  authorizeAdmin(req);
+  pathFor(id);
+  const job = activeRestores.get(id);
+  if (!job) throw fail('Wiederherstellung nicht aktiv', 404, 'api.errors.uploadedBackupNotFound');
+  if (['committing', 'complete'].includes(job.phase)) throw fail('Wiederherstellung wird abgeschlossen', 409, 'api.errors.restoreInProgress');
+  job.cancelled = true;
+  job.phase = 'cancelling';
+  if (job.worker) void job.worker.terminate();
+  return {cancelling: true};
+}
+
+/**
+ * Runs synchronous archive and safety-file preparation in a terminable worker.
+ * The worker never writes to the live collection, enabling safe cancellation.
+ * @param {{phase: string, cancelled: boolean, worker: Worker|null}} job Active restore state.
+ * @param {!Object} inputs Validated worker input paths, digests and passwords.
+ * @return {Promise<Object>} Verified restored collection summary.
+ */
+function prepareRestore(job, inputs) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL('./restore-preparation-worker.js', import.meta.url), {workerData: inputs});
+    job.worker = worker;
+    let completed = false;
+    /**
+     * Rejects the preparation once and ignores subsequent worker failures or cancellation events.
+     * @param {Error} error Worker failure or cancellation.
+     */
+    function failPreparation(error) {
+      if (completed) return;
+      completed = true;
+      reject(error);
+    }
+    worker.on('message', message => {
+      if (completed || job.cancelled) return;
+      if (message.phase === 'failed') failPreparation(Object.assign(new Error(message.message), {code: message.code}));
+      else if (message.phase === 'ready') {
+        completed = true;
+        resolve(message.summary);
+      } else job.phase = message.phase;
+    });
+    worker.on('error', failPreparation);
+    worker.on('exit', code => {
+      if (!completed) failPreparation(new Error(job.cancelled ? 'Restore preparation cancelled' : `Restore worker exited: ${code}`));
+    });
+    if (job.cancelled) void worker.terminate();
+  });
+}
+
 /**
  * Decodes the ZIP-password header and rejects malformed URI encoding.
  *
@@ -75,15 +178,17 @@ function verifyPreview(dir, password) {
 /**
  * Requires the exact archive whose preview was validated. Missing or changed archives must be unlocked again.
  * @param {string} dir Private import directory.
+ * @param {boolean=} verifyDigest Whether to hash the ZIP here; worker preparation
+ *     rehashes the full archive before commit when this is false.
  * @return {VerifiedPreview} Digest and counts recorded for the confirmed archive.
  */
-function requirePreview(dir) {
+function requirePreview(dir, verifyDigest = true) {
   let proof;
   try {proof = JSON.parse(fs.readFileSync(path.join(dir, 'preview.json'), 'utf8'));}
   catch {throw fail('ZIP muss erneut geprüft werden', 409, 'api.errors.restorePreviewChanged');}
   if (typeof proof?.digest !== 'string' || !/^[a-f0-9]{64}$/.test(proof.digest) ||
     !['bottlings', 'bottles', 'distilleries'].every(key => Number.isSafeInteger(proof.summary?.[key]) && proof.summary[key] >= 0) ||
-    fileDigest(path.join(dir, 'uploaded.zip')) !== proof.digest) {
+    (verifyDigest && fileDigest(path.join(dir, 'uploaded.zip')) !== proof.digest)) {
     throw fail('ZIP muss erneut geprüft werden', 409, 'api.errors.restorePreviewChanged');
   }
   return proof;
@@ -166,66 +271,70 @@ export async function receiveZip(req) {
  */
 export async function applyZip(req, id, input) {
   authorizeAdmin(req);
-  if (input?.acknowledge !== true) throw fail('Wiederherstellung muss ausdrücklich bestätigt werden', 400, "api.errors.restoreMustBeExplicitlyConfirmed");
+  if (input?.acknowledge !== true) throw fail('Wiederherstellung muss ausdrücklich bestätigt werden', 400, 'api.errors.restoreMustBeExplicitlyConfirmed');
   const dir = pathFor(id);
   const archive = path.join(dir, 'uploaded.zip');
   if (!fs.existsSync(archive)) throw fail('Hochgeladene Sicherung nicht gefunden', 404, 'api.errors.uploadedBackupNotFound');
-  return runExclusive(() => {
-    const {digest} = requirePreview(dir);
-    const transactionId = crypto.randomUUID();
-    const {fresh} = restoreDirectories(ROOT, transactionId);
-    fs.mkdirSync(fresh, {mode: 0o700});
-    let committed = false;
-    try {
-      // Never trust the mutable preview directory as the restore source. Extract and authenticate the confirmed archive again.
-      try {inspectReadableZip(archive, fresh, input?.password || '');}
-      catch (error) {throw fail(`ZIP-Prüfung fehlgeschlagen: ${error.message}`, 400, 'api.errors.zipVerificationFailed');}
-      if (fileDigest(archive) !== digest) throw fail('ZIP muss erneut geprüft werden', 409, 'api.errors.restorePreviewChanged');
-      for (const name of RESTORE_FOLDERS) ensureDurableDirectory(path.join(fresh, name));
-      const warehouseFile = path.join(fresh, 'data', 'warehouse.json');
-      if (!fs.existsSync(warehouseFile)) writeDurableFile(warehouseFile, JSON.stringify(emptyWarehouse(), null, 2) + '\n');
-      const userFile = path.join(fresh, 'data', 'user.json');
-      // Older backups did not contain accounts. Do not reset the running installation's authentication policy.
-      if (!fs.existsSync(userFile)) writeDurableFile(userFile, fs.readFileSync(path.join(ROOT, 'data', 'user.json')));
-      const summary = validatePreview(fresh, {writeMigrated: true});
-      ensureDurableDirectory(BACKUP_DIR);
+  if (restoreActive()) throw fail('Wiederherstellung läuft', 409, 'api.errors.restoreInProgress');
+  const job = {phase: 'queued', cancelled: false, worker: null};
+  activeRestores.set(id, job);
+  try {
+    return await runExclusive(async () => {
+      if (job.cancelled) throw fail('Wiederherstellung abgebrochen', 409, 'api.errors.restoreCancelled');
+      // Large archives are hashed by the cancellable worker, never on the HTTP thread.
+      const {digest} = requirePreview(dir, false);
+      const transactionId = crypto.randomUUID();
+      const {fresh} = restoreDirectories(ROOT, transactionId);
       const safetyName = `pre-restore-${transactionId}.zip`;
       const safetyPath = path.join(BACKUP_DIR, safetyName);
-      const zipPassword = readBackupPassword();
-      const safetyTemporary = `${safetyPath}.part`;
+      fs.mkdirSync(fresh, {mode: 0o700});
+      let committed = false;
       try {
-        writeReadableZip(ROOT, safetyTemporary, zipPassword);
-        inspectReadableZip(safetyTemporary, null, zipPassword);
-        fs.renameSync(safetyTemporary, safetyPath);
-        syncDirectory(BACKUP_DIR);
-      } finally {fs.rmSync(safetyTemporary, {force: true});}
-      let cleanupStatus;
-      try {({cleanupStatus} = installRestore(ROOT, transactionId));}
-      catch (error) {
-        if (error.syscall !== 'rename' || !['EPERM', 'EBUSY', 'EACCES'].includes(error.code)) throw error;
-        console.warn('Restore directory rename failed.', error);
-        if (hasInterruptedRestore(ROOT)) throw fail('Wiederherstellung muss vor weiteren Zugriffen abgeschlossen werden', 503, 'api.errors.restoreRecoveryRequired');
-        throw fail('Datenverzeichnis konnte nicht umbenannt werden; Wiederherstellung zurückgerollt', 409, 'api.errors.restoreDirectoryLocked');
+        job.phase = 'extracting';
+        let summary;
+        try {
+          summary = await prepareRestore(job, {
+            root: ROOT, fresh, archive, digest, password: input?.password || '',
+            backupDirectory: BACKUP_DIR, safetyPath, safetyPassword: readBackupPassword(),
+          });
+        } catch (error) {
+          if (job.cancelled) throw fail('Wiederherstellung abgebrochen', 409, 'api.errors.restoreCancelled');
+          if (error.code === 'restorePreviewChanged') throw fail('ZIP muss erneut geprüft werden', 409, 'api.errors.restorePreviewChanged');
+          throw fail(`ZIP-Prüfung fehlgeschlagen: ${error.message}`, 400, 'api.errors.zipVerificationFailed');
+        } finally {job.worker = null;}
+        if (job.cancelled) throw fail('Wiederherstellung abgebrochen', 409, 'api.errors.restoreCancelled');
+        // Synchronous commit starts immediately after a verified worker result.
+        // No cancellation handler can interleave with the directory renames.
+        job.phase = 'committing';
+        let cleanupStatus;
+        try {({cleanupStatus} = installRestore(ROOT, transactionId));}
+        catch (error) {
+          if (error.syscall !== 'rename' || !['EPERM', 'EBUSY', 'EACCES'].includes(error.code)) throw error;
+          console.warn('Restore directory rename failed.', error);
+          if (hasInterruptedRestore(ROOT)) throw fail('Wiederherstellung muss vor weiteren Zugriffen abgeschlossen werden', 503, 'api.errors.restoreRecoveryRequired');
+          throw fail('Datenverzeichnis konnte nicht umbenannt werden; Wiederherstellung zurückgerollt', 409, 'api.errors.restoreDirectoryLocked');
+        }
+        committed = true;
+        invalidateCollectionCache();
+        invalidateWarehouseCache();
+        try {fs.rmSync(dir, {recursive: true, force: true});}
+        catch (error) {console.warn('Committed restore: import cleanup failed.', error.code);}
+        job.phase = 'complete';
+        return {
+          applied: true, cleanupStatus, ...summary,
+          safetyBackup: path.join('backups', safetyName),
+          message: cleanupStatus !== 'complete' ? 'Sicherung übernommen. Bereinigung nicht vollständig bestätigt; Speichermedium prüfen und Server neu starten.' :
+            'Sicherung übernommen. Vorherige Sammlung als Sicherheits-ZIP gespeichert.',
+        };
+      } finally {
+        if (!committed && !hasInterruptedRestore(ROOT)) {
+          fs.rmSync(fresh, {recursive: true, force: true});
+          fs.rmSync(`${safetyPath}.part`, {force: true});
+          // A complete safety backup remains available even after a pre-commit cancellation.
+        }
       }
-      committed = true;
-      invalidateCollectionCache();
-      invalidateWarehouseCache();
-      try {fs.rmSync(dir, {recursive: true, force: true});}
-      catch (error) {console.warn('Committed restore: import cleanup failed.', error.code);}
-      return {
-        applied: true,
-        cleanupStatus,
-        ...summary,
-        safetyBackup: path.join('backups', safetyName),
-        message: cleanupStatus !== 'complete' ? 'Sicherung übernommen. Bereinigung nicht vollständig bestätigt; Speichermedium prüfen und Server neu starten.' :
-          'Sicherung übernommen. Vorherige Sammlung als Sicherheits-ZIP gespeichert.',
-      };
-    } finally {
-      // After commit the transaction owns cleanup; do not turn success into a staging-cleanup error.
-      // Recovery also owns the staging directories as long as a journal remains.
-      if (!committed && !hasInterruptedRestore(ROOT)) fs.rmSync(fresh, {recursive: true, force: true});
-    }
-  });
+    });
+  } finally {activeRestores.delete(id);}
 }
 
 /**

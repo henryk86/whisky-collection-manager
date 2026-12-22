@@ -1,34 +1,12 @@
 import {readAnalyticsDate} from './analytics-date.js';
 import {isReferencePhoto} from './photo-images.js';
+import {eligible} from './bottle-status.js';
+export {countInsuranceStock} from './bottle-status.js';
 
 export const evidenceKeys = {
   number: 'insurance.number', price: 'insurance.price', date: 'insurance.date',
   photo: 'insurance.photo', receipt: 'insurance.receipt', location: 'insurance.location',
 };
-
-/**
- * Determines whether a physical bottle belongs to the selected insurance scope.
- * @param {import('./types.js').Bottle} bottle Physical inventory record.
- * @param {boolean} includeSamples Whether samples are included.
- * @return {boolean} True for eligible nonempty stock.
- */
-function eligible(bottle, includeSamples) {
-  return ['closed', 'open'].includes(bottle.status) && (includeSamples || bottle.volumeType !== 'sample');
-}
-
-/**
- * Counts eligible stock for both insurance scopes without loading media or storage.
- * @param {import('./types.js').Collection|null} collection Current collection.
- * @return {{standard: number, all: number}} Available counts for the scope switch.
- */
-export function countInsuranceStock(collection) {
-  let standard = 0, all = 0;
-  for (const bottling of collection?.bottlings || []) for (const bottle of bottling.bottles || []) {
-    if (eligible(bottle, true)) all++;
-    if (eligible(bottle, false)) standard++;
-  }
-  return {standard, all};
-}
 
 /**
  * Projects the current physical inventory into a documentation checklist.

@@ -15,11 +15,12 @@ export class RestoreGate {
    * @template T
    * @param {boolean} exclusive True only for the confirmed restore endpoint.
    * @param {() => T|Promise<T>} operation Request handler including its asynchronous side effects.
+   * @param {boolean=} restoreControl Authorised status/cancellation operation permitted during a restore.
    * @return {Promise<T>} Result of the operation.
    * @throws {import('../domain/errors.js').HttpError} If a restore is already waiting or running.
    */
-  async run(exclusive, operation) {
-    if (this.restoring) throw fail('Wiederherstellung läuft', 503, 'api.errors.restoreInProgress');
+  async run(exclusive, operation, restoreControl = false) {
+    if (this.restoring && !restoreControl) throw fail('Wiederherstellung läuft', 503, 'api.errors.restoreInProgress');
     if (exclusive) {
       this.restoring = true;
       try {

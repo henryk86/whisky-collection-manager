@@ -78,7 +78,9 @@ export function createRequestHandler({prewarmPhotos = false, prepareAssets = tru
         if (hasInterruptedRestore(ROOT)) throw fail('Wiederherstellung muss vor weiteren Zugriffen abgeschlossen werden', 503, 'api.errors.restoreRecoveryRequired');
         authorizeRequest(request, url);
         const exclusiveRestore = request.method === 'POST' && /^\/api\/backups\/import-zip\/[\w-]+\/apply$/.test(url.pathname);
-        if (exclusiveRestore) authorizeAdmin(request);
+        const restoreControl = /^\/api\/backups\/import-zip\/[\w-]+(?:\/status)?$/.test(url.pathname) &&
+          ((request.method === 'GET' && url.pathname.endsWith('/status')) || request.method === 'DELETE');
+        if (exclusiveRestore || restoreControl) authorizeAdmin(request);
         return await restoreGate.run(exclusiveRestore, async () => {
           authorizeRequest(request, url);
           if (exclusiveRestore) {
@@ -107,7 +109,7 @@ export function createRequestHandler({prewarmPhotos = false, prepareAssets = tru
             throw fail('Methode nicht erlaubt', 405, 'api.errors.methodNotAllowed');
           }
           await serveStatic(request, response, url, {liveAssets, transformIndex: development?.transformIndex});
-        });
+        }, restoreControl);
       }
       catch (error) {
         // Closing a download (navigation, mobile connectivity, etc.) is not

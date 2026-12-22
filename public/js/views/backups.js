@@ -12,6 +12,8 @@ import {addActionLabel, successIcon, warningIcon, moreIcon, archiveIcon, backupI
   from '../ui/action-icons.js';
 import {jobErrorText, jobWarningText} from '../i18n/job-errors.js';
 import {formatDateTime, formatMiB} from '../ui/format.js';
+import {paginate} from '../domain/pagination.js';
+import {paginationControls} from '../ui/pagination-controls.js';
 import {loadTemplates} from '../ui/templates.js';
 import {passwordVisibilityToggle} from '../ui/password-visibility.js';
 import {createProfileViewModel, providerName}
@@ -107,11 +109,24 @@ export function renderBackupSection(state) {
     });
   }
   const {profiles, targets, jobRows, profileRows} = createBackupDashboardViewModel(dash);
+  const safetyArchives = Array.isArray(dash.safetyBackups) ? dash.safetyBackups : [];
+  const safety = paginate(safetyArchives, state.backupSafetyPage);
+  const safetyBytes = safetyArchives.reduce((total, entry) => total + entry.bytes, 0);
   const worker = dash.worker?.online ? renderTemplate('backupStatus') : renderTemplate('backupStatus2');
   const passwordFieldLabel = t(dash.passwordConfigured ? 'backups.password.new' : 'backups.password.label');
   return renderTemplate('backupManagement2', {
     worker: worker,
     manual: manual(Boolean(dash.passwordConfigured), state.backupManualPhase),
+    safetySummary: t('backups.safety.summary', {count: safetyArchives.length, size: formatMiB(safetyBytes)}),
+    safetyList: safety.items.length ? composeMarkup(safety.items.map(item => renderTemplate('backupSafetyRow', {
+      archiveIcon,
+      createdAt: formatDateTime(item.createdAt),
+      size: `${formatMiB(item.bytes)} MiB`,
+      deleteButton: actionButton({icon: deleteIcon, action: 'backup-safety-delete', variant: 'destructive', label: t('common.actions.delete'), data: {id: item.id}}),
+    }))) : renderTemplate('backupSafetyEmpty'),
+    safetyPagination: safety.pageCount > 1 ? renderTemplate('backupSafetyPager', {
+      buttons: paginationControls({page: safety.page, pageCount: safety.pageCount, action: 'backup-safety-page'}),
+    }) : '',
     passwordConfigured: dash.passwordConfigured ? 'muted' : 'warning',
     passwordDisclosureAttributes: dash.passwordConfigured ? {} : {open: true},
     passwordDisclosureLabel: dash.passwordConfigured ? t('backups.password.change') : t('backups.password.configure'),

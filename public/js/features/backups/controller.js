@@ -26,6 +26,8 @@ export function createBackupController({state, render, showModal, closeModal, re
   let token = '';
   let restorePassword = '';
   let restoreRequestActive = false;
+  /** @type {ReturnType<typeof startOperationStatus>|null} */
+  let restoreFinishOperation = null;
   let pollTimer = null;
   /** @type {ReturnType<typeof startOperationStatus>|null} */
   let watchedOperation = null;
@@ -52,7 +54,7 @@ export function createBackupController({state, render, showModal, closeModal, re
   /**
    * Rerenders settings only when no form or restore progress modal needs its current inputs.
    */
-  function redraw() {if (state.page === 'settings' && !state.modal && !restoreRequestActive) render();}
+  function redraw() {if (state.page === 'settings' && !state.modal && !restoreRequestActive && !restoreFinishOperation) render();}
 
   /** Updates the manual backup action without replacing any other settings inputs. */
   function redrawManual() {
@@ -131,6 +133,8 @@ export function createBackupController({state, render, showModal, closeModal, re
     if (backgroundTimer) clearInterval(backgroundTimer);
     backgroundTimer = null;
     restorePassword = '';
+    restoreFinishOperation?.close();
+    restoreFinishOperation = null;
     manualController?.abort();
     manualController = null;
     state.backupManualPhase = '';
@@ -631,10 +635,11 @@ export function createBackupController({state, render, showModal, closeModal, re
    * @param {string} message Localized description of the current restore operation.
    * @param {string} stage Existing operation icon stage.
    * @param {() => Promise<T>} run Request to execute while background controls are inert.
+   * @param {HTMLButtonElement=} cancelButton Optional shared cancellation control.
    * @return {Promise<T>} Result of the request.
    */
-  async function withRestoreStatus(message, stage, run) {
-    const operation = startOperationStatus(t('backups.actions.restoreBackup'), message, stage);
+  async function withRestoreStatus(message, stage, run, cancelButton) {
+    const operation = startOperationStatus(t('backups.actions.restoreBackup'), message, stage, undefined, cancelButton);
     restoreRequestActive = true;
     try {return await run();}
     finally {
@@ -707,6 +712,11 @@ export function createBackupController({state, render, showModal, closeModal, re
     if (button.disabled) return;
     button.disabled = true;
     const password = form.elements.password.value;
+    const abort = new AbortController();
+    const cancelHolder = document.createElement('div');
+    replaceContent(cancelHolder, actionButton({icon: closeIcon, label: t('backups.safety.cancelRestore')}));
+    const cancelButton = /** @type {HTMLButtonElement} */ (cancelHolder.querySelector('button'));
+    cancelButton.addEventListener('click', () => {abort.abort(); cancelButton.disabled = true;});
     try {
       const result = await withRestoreStatus(t('backups.restore.uploadingAndVerifying'), 'uploading', async () => {
         const response = await fetch('/api/backups/import-zip', {
@@ -717,14 +727,18 @@ export function createBackupController({state, render, showModal, closeModal, re
             'X-Backup-Zip-Password': encodeURIComponent(password),
           },
           body: file,
+          signal: abort.signal,
         });
         const result = await response.json();
         if (!response.ok) throw httpResponseError(response.status, result);
         return result;
-      });
+      }, cancelButton);
       restorePassword = password;
       showZipPreview(result, file.name);
-    } catch (error) {toast(error.message, true);}
+    } catch (error) {
+      if (error.name === 'AbortError') toast(t('backups.safety.cancelled'));
+      else toast(error.message, true);
+    }
     finally {button.disabled = false;}
   }
 
@@ -741,23 +755,115 @@ export function createBackupController({state, render, showModal, closeModal, re
     const button = /** @type {HTMLButtonElement} */ (form.querySelector('[type="submit"]'));
     if (button.disabled) return;
     button.disabled = true;
+    const id = form.dataset.id;
+    let polling = null;
+    let cancellable = true;
+    const cancelHolder = document.createElement('div');
+    replaceContent(cancelHolder, actionButton({icon: closeIcon, label: t('backups.safety.cancelRestore')}));
+    const cancelButton = /** @type {HTMLButtonElement} */ (cancelHolder.querySelector('button'));
+    cancelButton.addEventListener('click', async () => {
+      if (!cancellable || cancelButton.disabled) return;
+      cancelButton.disabled = true;
+      try {await get(`/api/backups/import-zip/${encodeURIComponent(id)}`, {method: 'DELETE'});}
+      catch (error) {toast(error.message, true); cancelButton.disabled = false;}
+    });
+    const operation = startOperationStatus(t('backups.actions.restoreBackup'), t('backups.restore.applyingArchive'), 'preparing', undefined, cancelButton);
+    restoreRequestActive = true;
     try {
-      const result = await withRestoreStatus(t('backups.restore.applyingArchive'), 'saving', () => get(
-        `/api/backups/import-zip/${encodeURIComponent(form.dataset.id)}/apply`,
-        {
-          method: 'POST',
-          body: JSON.stringify({acknowledge: true, password: restorePassword}),
-        }
-      ));
-      restorePassword = ''; closeModal(true);
-      if (['pending', 'syncUnconfirmed'].includes(result.cleanupStatus)) {
-        showModal(t('backups.restore.committedTitle'), renderTemplate('backupCommittedCleanupPending', {
-          closeModalButton: actionButton({icon: closeIcon, label: t('common.actions.close'), action: 'close-modal'}),
-        }));
-        return;
-      }
-      window.location.reload();
-    } catch (error) {toast(error.message, true); button.disabled = false;}
+      polling = setInterval(async () => {
+        try {
+          const progress = await get(`/api/backups/import-zip/${encodeURIComponent(id)}/status`);
+          if (progress.phase === 'committing' || progress.phase === 'complete') {
+            cancellable = false;
+            cancelButton.disabled = true;
+          }
+          if (progress.phase === 'safety-backup') operation.update(t('backups.safety.preparingSafety'), 'saving');
+          if (progress.phase === 'committing') operation.update(t('backups.safety.committing'), 'saving');
+        } catch { /* The owning apply request reports any final failure. */ }
+      }, 900);
+      const result = await get(`/api/backups/import-zip/${encodeURIComponent(id)}/apply`, {
+        method: 'POST', body: JSON.stringify({acknowledge: true, password: restorePassword}),
+      });
+      restorePassword = '';
+      closeModal(true);
+      operation.close();
+      lock(false);
+      showRestoreCompletion(['pending', 'syncUnconfirmed'].includes(result.cleanupStatus));
+    } catch (error) {
+      if (error.code === 'api.errors.restoreCancelled') toast(t('backups.safety.cancelled'));
+      else toast(error.message, true);
+      button.disabled = false;
+    } finally {
+      if (polling) clearInterval(polling);
+      operation.close();
+      restoreRequestActive = Boolean(restoreFinishOperation);
+    }
+  }
+
+  /**
+   * Changes the safety-archive page without affecting scheduled backup profiles.
+   * @param {number} page Requested page number.
+   */
+  function safetyPage(page) {
+    state.backupSafetyPage = Number.isSafeInteger(page) && page > 0 ? page : 1;
+    redraw();
+  }
+
+  /**
+   * Opens the shared confirmation dialog for one automatically created safety copy.
+   * @param {string} id Server-provided archive UUID.
+   */
+  function askDeleteSafety(id) {
+    const entry = state.backupDashboard?.safetyBackups?.find(item => item.id === id);
+    if (!entry) return;
+    showModal(t('backups.safety.deleteTitle'), renderTemplate('backupSafetyDeleteConfirm', {
+      description: `${formatDateTime(entry.createdAt)} · ${formatMiB(entry.bytes)} MiB`,
+      cancelButton: actionButton({icon: closeIcon, action: 'close-modal', label: t('common.actions.cancel')}),
+      deleteButton: actionButton({icon: deleteIcon, action: 'backup-safety-confirm-delete', variant: 'destructive', label: t('backups.safety.delete'), data: {id}}),
+    }));
+  }
+
+  /**
+   * Permanently removes one pre-restore copy and refreshes the current list.
+   * @param {string} id Confirmed server-issued archive UUID.
+   * @return {Promise<void>} Completed deletion or error reporting.
+   */
+  async function confirmDeleteSafety(id) {
+    try {
+      await get(`/api/backups/safety-copies/${encodeURIComponent(id)}`, {method: 'DELETE'});
+      closeModal();
+      await refresh(true);
+      toast(t('backups.safety.deleted'));
+    } catch (error) {toast(error.message, true);}
+  }
+
+  /**
+   * Leaves the restored account in a fresh browser session only after user acknowledgment.
+   */
+  function finishRestore() {
+    restoreFinishOperation?.close();
+    restoreFinishOperation = null;
+    window.location.reload();
+  }
+
+  /**
+   * Presents a persistent, non-dismissible restore success state until acknowledged.
+   * @param {boolean} cleanupPending Whether durable post-commit cleanup requires attention.
+   */
+  function showRestoreCompletion(cleanupPending) {
+    restoreRequestActive = true;
+    const title = t(cleanupPending ? 'backups.restore.committedTitle' : 'backups.safety.restoreSuccess');
+    restoreFinishOperation = startOperationStatus(title, t(cleanupPending ? 'backups.restore.committedCleanupPending' : 'backups.safety.loginAgain'), 'complete');
+    const dialog = document.querySelector('dialog.operation-statuses');
+    if (dialog) {
+      dialog.setAttribute('data-restore-confirmation', '');
+      if (cleanupPending) dialog.querySelector('.operation-status-message')?.classList.add('warning');
+      const footer = document.createElement('div');
+      footer.className = 'operation-minimize-footer';
+      replaceContent(footer, actionButton({icon: arrowRightIcon, variant: 'primary', action: 'backup-finish-restore', label: t('backups.safety.finishRestore')}));
+      dialog.append(footer);
+      /** @type {HTMLButtonElement|null} */ (footer.querySelector('button'))?.focus();
+    }
   }
 
   /**
@@ -861,6 +967,10 @@ export function createBackupController({state, render, showModal, closeModal, re
     toggleFields,
     uploadZip,
     applyZip,
+    safetyPage,
+    askDeleteSafety,
+    confirmDeleteSafety,
+    finishRestore,
     remove,
     confirmDelete,
     restore,
