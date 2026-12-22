@@ -5,7 +5,7 @@ import {composeMarkup} from '../ui/render-plan.js';
 import {actionToolbar} from '../ui/content.js';
 import {backgroundOperationAttributes} from '../ui/notifications.js';
 import {loadTemplates} from '../ui/templates.js';
-import {countInsuranceStock} from '../../../shared/insurance-stock.js';
+import {countInsuranceStock} from '../../../shared/bottle-status.js';
 
 const renderTemplate = await loadTemplates('analytics/insurance.html');
 

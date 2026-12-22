@@ -1,7 +1,7 @@
 import {readAnalyticsDate} from './analytics-date.js';
 import {isReferencePhoto} from './photo-images.js';
-import {eligible} from './insurance-stock.js';
-export {countInsuranceStock} from './insurance-stock.js';
+import {eligible} from './bottle-status.js';
+export {countInsuranceStock} from './bottle-status.js';
 
 export const evidenceKeys = {
   number: 'insurance.number', price: 'insurance.price', date: 'insurance.date',
