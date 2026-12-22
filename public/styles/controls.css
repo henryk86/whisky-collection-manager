@@ -1116,3 +1116,12 @@ input:is([type="checkbox"], [type="radio"]):focus-visible {
     padding: 0;
   }
 }
+
+/* Prevent Safari focus zoom on phone-sized form fields. */
+@media (max-width: 740px) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"], [type="file"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
