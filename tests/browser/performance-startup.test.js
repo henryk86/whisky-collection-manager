@@ -57,7 +57,7 @@ function observeRequests(page) {
 }
 
 function assertNoInsuranceResources(requests) {
-  assert.ok(!requests.some(path => ['/js/views/insurance-export-controls.js', '/shared/insurance-inventory.js', '/templates/analytics/insurance.html'].includes(path)), 'Insurance report resources must not load on unrelated routes');
+  assert.ok(!requests.some(path => ['/js/views/insurance-export-controls.js', '/shared/insurance-inventory.js', '/shared/insurance-stock.js', '/templates/analytics/insurance.html'].includes(path)), 'Insurance report resources must not load on unrelated routes');
 }
 
 // These implementations belong to user actions, not the initial page render.

@@ -59,11 +59,14 @@ for (const cleanupStatus of ['pending', 'syncUnconfirmed']) {
         assert.equal(await overlay.isVisible(), true);
         assert.equal(await confirm.count(), 1, 'Confirmation remains mounted beneath the progress modal');
       } finally {releaseApply();}
-      const warning = page.locator('#modal-root .warning');
+      const warning = overlay.locator('.operation-status-message.warning');
       await warning.filter({hasText: 'Speichermedium prüfen und Server neu starten'}).waitFor();
       assert.match(await warning.innerText(), /Nicht erneut wiederherstellen/);
       assert.equal(await confirm.count(), 0);
-      assert.equal(await overlay.count(), 0);
+      assert.equal(await overlay.isVisible(), true);
+      assert.equal(await overlay.locator('[data-act="backup-finish-restore"]').isVisible(), true);
+      await page.keyboard.press('Escape');
+      assert.equal(await overlay.isVisible(), true);
       assert.equal(applied, 1);
     });
   });

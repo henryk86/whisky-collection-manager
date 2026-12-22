@@ -857,6 +857,7 @@ export function createBackupController({state, render, showModal, closeModal, re
     const dialog = document.querySelector('dialog.operation-statuses');
     if (dialog) {
       dialog.setAttribute('data-restore-confirmation', '');
+      if (cleanupPending) dialog.querySelector('.operation-status-message')?.classList.add('warning');
       const footer = document.createElement('div');
       footer.className = 'operation-minimize-footer';
       replaceContent(footer, actionButton({icon: arrowRightIcon, variant: 'primary', action: 'backup-finish-restore', label: t('backups.safety.finishRestore')}));

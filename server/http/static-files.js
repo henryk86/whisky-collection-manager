@@ -85,6 +85,7 @@ export const SHARED_BROWSER_FILES = new Set([
   'photo-adjustments.js',
   'analytics-date.js',
   'insurance-inventory.js',
+  'insurance-stock.js',
 ]);
 const VENDOR_FILES = {
   '/vendor/html5-qrcode.min.js': path.resolve(WEB, '../node_modules/html5-qrcode/html5-qrcode.min.js'),
