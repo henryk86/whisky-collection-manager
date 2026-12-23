@@ -139,7 +139,7 @@ export function refreshDraftMedia(draft) {
  * @return {{draft: Object, entry: Object}|null} Exact local attachment, if any.
  */
 export function draftAttachment(button) {
-  const form = /** @type {HTMLFormElement|null} */ (button?.closest?.('#bottle-form, #bottling-form'));
+  const form = /** @type {HTMLFormElement|null} */ (button?.closest?.('#bottle-form, #bottling-form, #quick-capture-entry-form'));
   const draft = form && drafts.get(form);
   if (!draft || draft.disposed || !button.closest('[data-draft-media]')) return null;
   const entry = draft.photos.find(item => item.id === button.dataset.photoId) || draft.files.find(item => item.id === button.dataset.fileId);
@@ -240,6 +240,25 @@ export function updateDraftMediaSelection(input, preferences = {}) {
     }
   }
   renderField(draft, field);
+}
+
+/**
+ * Adds webcam files to the same draft-photo pipeline used by native editor uploads.
+ * @param {HTMLFormElement} form Active bottle or quick-entry form.
+ * @param {File[]} files Camera stills to process.
+ * @param {Object=} preferences Collection-wide automation and image size preferences.
+ */
+export function appendDraftPhotoFiles(form, files, preferences = {}) {
+  const field = form.querySelector('[data-draft-media]');
+  if (!field || form.dataset.saving === '1') return;
+  const draft = draftMedia(form);
+  for (const file of files) {
+    const entry = {id: newCreationId(), name: file.name, size: file.size, file, path: URL.createObjectURL(file),
+      preferences: {...preferences}, processing: true, ready: false, error: null, purchaseEvidence: false, locked: false, done: false};
+    draft.photos.push(entry);
+    draft.queue = draft.queue.then(() => prepare(draft, entry));
+  }
+  refreshDraftMedia(draft);
 }
 
 /**

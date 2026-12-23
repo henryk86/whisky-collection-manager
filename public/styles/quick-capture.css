@@ -3,7 +3,7 @@
   display: grid;
   gap: var(--ds-space-4);
   min-width: 0;
-  max-width: 960px;
+  max-width: 1440px;
 }
 
 .quick-capture-page > .ds-page-header {
@@ -18,8 +18,7 @@
   gap: var(--ds-space-4);
 }
 
-.quick-capture-role,
-.quick-capture-producer {
+.quick-capture-role {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -28,15 +27,12 @@
 }
 
 .quick-capture-role h3,
-.quick-capture-producer h3,
-.quick-capture-role p,
-.quick-capture-producer p {
+.quick-capture-role p {
   margin: 0;
   overflow-wrap: anywhere;
 }
 
-.quick-capture-role .actions,
-.quick-capture-producer .actions {
+.quick-capture-role .actions {
   margin: 0;
 }
 
@@ -197,7 +193,6 @@
 }
 
 /* Profile settings supplement the existing paired capture view. */
-.quick-capture-profile-heading,
 .quick-capture-profile-editor,
 .quick-capture-entry,
 .quick-capture-entry-photo {
@@ -206,12 +201,7 @@
   min-width: 0;
 }
 
-.quick-capture-profile-heading h3 {
-  margin: 0;
-}
-
 .quick-capture-profile-controls,
-.quick-capture-profile-actions,
 .quick-capture-entry-camera-controls {
   display: flex;
   flex-wrap: wrap;
@@ -222,10 +212,6 @@
 
 .quick-capture-profile-controls > .form-field {
   flex: 1 1 240px;
-}
-
-.quick-capture-profile-actions {
-  flex: 0 1 auto;
 }
 
 .quick-capture-entry #quick-capture-entry-form {
@@ -242,15 +228,33 @@
 
 .quick-capture-entry-existing .hint {
   grid-column: 1 / -1;
-  margin: 0;
+}
+
+/* Keep the entire camera sensor frame visible; the controls live on its
+   surface. */
+.quick-capture-camera-stage {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: var(--ds-color-scan-reader-background);
+  border-radius: var(--ds-surface-radius);
+  overflow: hidden;
 }
 
 #quick-capture-webcam:not([hidden]) {
   display: block;
-  width: min(100%, 560px);
-  max-height: 340px;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
-  border-radius: var(--ds-surface-radius);
+}
+
+.quick-capture-camera-stage .quick-capture-entry-camera-controls {
+  position: absolute;
+  inset: auto var(--ds-space-3) var(--ds-space-3);
+  justify-content: center;
+}
+
+.quick-capture-workspace-grid {
+  grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr);
 }
 
 .quick-capture-field-list {
@@ -288,10 +292,6 @@
 
 .quick-capture-field-config-name .hint {
   margin: 0;
-}
-
-.quick-capture-field-config-options {
-  min-width: 0;
 }
 
 .quick-capture-field-options {
@@ -332,10 +332,6 @@
 }
 
 @media (max-width: 480px) {
-  .quick-capture-profile-actions > .btn {
-    flex: 1 1 auto;
-  }
-
   .quick-capture-field-options {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -345,23 +341,7 @@
   }
 }
 
-.quick-capture-entry-photo-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-  gap: var(--ds-space-2);
-}
-
-.quick-capture-entry-preview {
-  display: grid;
-  gap: var(--ds-space-1);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.quick-capture-entry-preview img {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: contain;
-  border-radius: var(--ds-surface-radius);
-  background: var(--ds-color-surface);
+.quick-capture-workspace-grid {
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  align-items: start;
 }

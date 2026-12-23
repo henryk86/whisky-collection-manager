@@ -69,8 +69,11 @@ Weitere technische Verträge: [Architektur](ARCHITEKTUR.md#geräteübergreifende
 Die bisherige Schnellerfassung ist das geschützte Profil **Fotoerfassung mit Smartphone**. Es verwendet
 weiterhin dieselbe Geräteverbindung, dieselbe Statusanzeige, dieselbe
 Foto-Warteschlange und denselben Abschlussablauf. Weitere, frei benannte
-Profile können in der Schnellerfassung direkt über „Neues Profil“ angelegt
-werden. Sie steuern ausschließlich die zusätzliche Dateneingabe am Laptop.
+Profile werden über **Erfassungsprofile** im gemeinsamen WCM-Dialog erstellt,
+bearbeitet, dupliziert und gelöscht. Die Auswahl des aktiven Profils erfolgt
+in der oberen Steuerleiste; sie verändert weder die Kopplung noch die
+Foto-Warteschlange. Sie steuern ausschließlich die zusätzliche Dateneingabe
+am Laptop.
 
 Ein Profil definiert den Flaschentyp (Sample oder Standard), auswählbare Felder
 aus dem Feldkatalog der bestehenden Abfüllungs- und Flaschenverwaltung,
@@ -82,8 +85,14 @@ bei vorhandenen Abfüllungen wird nur eine zusätzliche physische Flasche
 angelegt. Das Volumen eines Samples ist das physische Flaschenvolumen in ml,
 nicht das Nennvolumen der zugrunde liegenden Abfüllung.
 
-Die optionale Webcam und die Dateiauswahl liefern Originalfotos an die
-bestehende Foto-Persistenz. Profile können festlegen, ob neu gespeicherte
+Der Schnellerfassungsarbeitsplatz zeigt links die Eingabe aus dem aktiven Profil
+und rechts die vorhandene QR-Kopplung sowie offene Fotoaufträge. Die
+Sitzungsverwaltung verwendet weiterhin den bisherigen WCM-Dialog und die
+Smartphone-Erfassung die bestehende Rollenumschaltung.
+
+Die Webcam-Steuerung liegt direkt unten im vollständigen Kamerabild:
+Vor dem Start ist nur die Startaktion verfügbar, bei aktiver Kamera
+Aufnahme und Beenden. Webcam und Dateiauswahl verwenden dieselbe Entwurfs-Fotoliste wie der Flascheneditor: Fotos erscheinen unmittelbar als bearbeitbare Kacheln, werden mit den hinterlegten Freistellungs- und Korrektureinstellungen vorbereitet und beim Speichern mit Original sowie Bearbeitungsvarianten übernommen. Profile können festlegen, ob neu gespeicherte
 Flaschen bei laufender Producer-Kopplung außerdem in die vorhandene
 Smartphone-Warteschlange aufgenommen werden. Ohne aktive Kopplung erfolgt
 keine Übergabe. Die Schnellerfassung selbst und ihre Statusanzeige bleiben

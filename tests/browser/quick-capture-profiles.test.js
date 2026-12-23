@@ -12,6 +12,7 @@ test('browser: standard capture remains paired workflow while profiles add optio
     assert.equal(await page.locator('[data-act="quick-capture-start"]').count(), 1);
     await page.locator('[data-act="quick-capture-start"]').click();
     await page.locator('[data-act="quick-capture-end"]').waitFor();
+    await page.locator("[data-act=\"quick-capture-profile-manage\"]").click();
     await page.locator('[data-act="quick-capture-profile-new"]').click();
     await page.locator('#quick-capture-profile-form').waitFor();
     assert.equal(await page.locator('.quick-capture-field-config').count(), 7);

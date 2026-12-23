@@ -6,7 +6,7 @@ import {composeMarkup} from '../ui/render-plan.js';
 import {panel, detailGrid, detailField, actionToolbar, emptyState, loadingState} from '../ui/content.js';
 import {pageHeader, headingTitle} from '../ui/headers.js';
 import {actionButton} from '../ui/buttons.js';
-import {inventoryScanIcon, smartphoneIcon, pairedDeviceIcon, arrowRightIcon, closeIcon, collectionCardsIcon, copyIcon, laptopIcon, logoutIcon, resetIcon, settingsIcon, successIcon} from '../ui/action-icons.js';
+import {inventoryScanIcon, smartphoneIcon, pairedDeviceIcon, arrowRightIcon, closeIcon, bottleTagIcon, copyIcon, laptopIcon, logoutIcon, resetIcon, settingsIcon, successIcon} from '../ui/action-icons.js';
 import {textInput} from '../ui/fields.js';
 import {renderBottlePhotos} from '../ui/bottle-photos.js';
 import {renderPhotoTiles} from '../ui/bottle-attachments.js';
@@ -207,27 +207,50 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
   function paint() {
     let body;
     const mobile = mobileSetup();
-    if (!connection) body = renderTemplate('pair', {
-      switchRole: actionToolbar(actionButton({icon: mobile ? laptopIcon : smartphoneIcon, label: t(mobile ? 'quickCapture.switchToLaptop' : 'quickCapture.switchToPhone'), action: 'quick-capture-switch-role', disabled: busy})),
-      laptop: mobile ? '' : panel({className: 'quick-capture-role quick-capture-laptop-setup', content: renderTemplate('laptopSetup', {
+    if (!connection && !mobile) body = renderTemplate('workspace', {
+      profile: entryProfiles.controls(),
+      session: renderTemplate('workspaceSession', {
+        status: renderTemplate('connectionStatus', {message: t('quickCapture.notPaired')}),
+        actions: actionToolbar(composeMarkup([
+          actionButton({icon: smartphoneIcon, label: t('quickCapture.switchToPhone'), action: 'quick-capture-switch-role', disabled: busy}),
+          actionButton({icon: settingsIcon, label: t('quickCapture.manageSessions'), action: 'quick-capture-manage', disabled: busy}),
+        ])),
+      }),
+      entry: panel({content: entryProfiles.entryPanel() || renderTemplate('standardEntry', {
+        hint: t('quickCapture.producerHintStart'),
+        actions: actionToolbar(actionButton({icon: bottleTagIcon, label: t('quickCapture.goCollection'), action: 'goto-home', variant: 'primary'})),
+      })}),
+      pairing: panel({className: 'quick-capture-role quick-capture-laptop-setup', content: renderTemplate('laptopSetup', {
         start: actionToolbar(actionButton({icon: laptopIcon, label: t('quickCapture.start'), action: 'quick-capture-start', variant: 'primary', disabled: busy})),
       })}),
-      phone: mobile ? panel({className: 'quick-capture-role quick-capture-phone-setup', content: renderTemplate('phoneSetup', {
+      queue: '',
+    });
+    else if (!connection) body = renderTemplate('pair', {
+      switchRole: actionToolbar(actionButton({icon: laptopIcon, label: t('quickCapture.switchToLaptop'), action: 'quick-capture-switch-role', disabled: busy})),
+      laptop: '',
+      phone: panel({className: 'quick-capture-role quick-capture-phone-setup', content: renderTemplate('phoneSetup', {
         deviceName: deviceNameField(),
         scan: actionToolbar(actionButton({label: t('quickCapture.scanPairing'), action: 'quick-capture-scan', icon: inventoryScanIcon, variant: 'primary', disabled: busy})),
         codeField: textInput(t('quickCapture.code'), 'captureCode', '', {required: true, maxlength: 19, full: true}),
         join: actionToolbar(actionButton({icon: pairedDeviceIcon, label: t('quickCapture.join'), type: 'submit', variant: 'primary', disabled: busy})),
-      })}) : '',
+      })}),
     });
-    else if (connection.role === 'producer') body = composeMarkup(panel({className: 'quick-capture-producer', content: renderTemplate('producer', {
-      connectionStatus: snapshot?.paired ? '' : renderTemplate('connectionStatus', {message: t('quickCapture.notPaired')}),
-      device: pairedDevice(),
-      pairing: snapshot?.paired ? '' : pairingQr(),
-      actions: actionToolbar(composeMarkup([
-        actionButton({icon: collectionCardsIcon, label: t('quickCapture.goCollection'), action: 'goto-home', variant: 'primary'}),
-        actionButton({icon: logoutIcon, label: t('quickCapture.end'), action: 'quick-capture-end', disabled: busy}),
-      ])),
-    })}), queuePanel());
+    else if (connection.role === 'producer') body = renderTemplate('workspace', {
+      profile: entryProfiles.controls(),
+      session: renderTemplate('workspaceSession', {
+        status: snapshot?.paired ? pairedDevice() : renderTemplate('connectionStatus', {message: t('quickCapture.notPaired')}),
+        actions: actionToolbar(composeMarkup([
+          actionButton({icon: settingsIcon, label: t('quickCapture.manageSessions'), action: 'quick-capture-manage', disabled: busy}),
+          actionButton({icon: logoutIcon, label: t('quickCapture.end'), action: 'quick-capture-end', disabled: busy}),
+        ])),
+      }),
+      entry: panel({content: entryProfiles.entryPanel() || renderTemplate('standardEntry', {
+        hint: t(snapshot?.paired ? 'quickCapture.producerHint' : 'quickCapture.producerHintPair'),
+        actions: actionToolbar(actionButton({icon: bottleTagIcon, label: t('quickCapture.goCollection'), action: 'goto-home', variant: 'primary'})),
+      })}),
+      pairing: snapshot?.paired ? '' : panel({content: pairingQr()}),
+      queue: queuePanel(),
+    });
     else body = composeMarkup(receiverPanel(), queuePanel(), panel({content: renderTemplate('receiverDevice', {
       deviceName: deviceNameField(),
       save: actionToolbar(actionButton({icon: successIcon, label: t('quickCapture.saveDeviceName'), action: 'quick-capture-save-device', disabled: busy || Boolean(uploadTask || uploads.length || failures.length)})),
@@ -238,7 +261,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
         eyebrow: t('quickCapture.eyebrow'),
         intro: t('quickCapture.intro'),
       }),
-      body: composeMarkup(message ? panel({content: renderTemplate('notice', {message})}) : '', (!mobile && connection?.role !== 'receiver') ? panel({content: entryProfiles.panel()}) : '', body, actionToolbar(actionButton({icon: settingsIcon, label: t('quickCapture.manageSessions'), action: 'quick-capture-manage', disabled: busy || Boolean(uploadTask || uploads.length || failures.length || processing)}))),
+      body: composeMarkup(message ? panel({content: renderTemplate('notice', {message})}) : '', body, connection?.role === 'producer' || (!connection && !mobile) ? '' : actionToolbar(actionButton({icon: settingsIcon, label: t('quickCapture.manageSessions'), action: 'quick-capture-manage', disabled: busy || Boolean(uploadTask || uploads.length || failures.length || processing)}))),
     }));
     entryProfiles.bindCamera();
     const list = /** @type {HTMLElement|null} */ (document.querySelector('.quick-capture-active [data-photo-list]'));

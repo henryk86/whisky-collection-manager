@@ -11,7 +11,8 @@ import {arrowUpIcon, arrowDownIcon, cameraIcon, copyIcon, deleteIcon, editIcon, 
 import {matchingBottlings} from './forms/bottling-choice.js';
 import {bottleStatusOptions, categoryLabels} from '../domain/labels.js';
 import {propertyOptions} from '../domain/bottling-properties.js';
-import {prepareOriginalPhoto, uploadPreparedPhoto, startPhotoUploadStatus} from './photos.js';
+import {startPhotoUploadStatus} from './photos.js';
+import {draftMedia, disposeDraftMedia, updateDraftMediaSelection, appendDraftPhotoFiles, prepareDraftMedia, persistDraftMedia, refreshDraftMedia, handleDraftAttachmentAction, clearDraftMediaSelection} from './forms/media-selection.js';
 import {publishCaptureBottle} from './quick-capture-client.js';
 import {toast} from '../ui/notifications.js';
 
@@ -39,8 +40,6 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   let status = '';
   /** @type {Record<string, Record<string, string>>} */
   const remembered = {};
-  /** @type {Array<{file: File, id: string, previewUrl: string, prepared?: Blob, saved?: boolean}>} */
-  let photos = [];
   /** @type {{bottlingId: string, bottleId: string}|null} */
   let committed = null;
   /** @type {{bottlingId: string, bottleId: string}|null} */
@@ -123,12 +122,12 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
    */
   function cameraActions() {
     const file = fileAction({label: t('capture.selectPhotos'), className: 'btn', icon: cameraIcon,
-      attributes: {type: 'file', name: 'captureEntryPhotos', accept: 'image/*', multiple: true}});
+      attributes: {type: 'file', name: 'photos', accept: 'image/*', multiple: true}});
     if (!camera) return composeMarkup(file, actionButton({icon: cameraIcon, label: t('capture.startCamera'),
       action: 'quick-capture-webcam', disabled: saving || cameraStarting}));
     return composeMarkup(file,
       actionButton({icon: successIcon, label: t('capture.takePhoto'), action: 'quick-capture-snapshot',
-        disabled: saving || photos.length >= MAX_ENTRY_PHOTOS}),
+        disabled: saving || photoCount() >= MAX_ENTRY_PHOTOS}),
       actionButton({icon: closeIcon, label: t('capture.stopCamera'), action: 'quick-capture-camera-stop', disabled: saving}));
   }
 
@@ -140,6 +139,9 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
 
   /** Reattaches a running camera after the next bottle form is rendered. */
   function bindCamera() {
+    updateExisting();
+    const form = /** @type {HTMLFormElement|null} */ (document.getElementById('quick-capture-entry-form'));
+    if (form && form.querySelector('[data-draft-media]')) refreshDraftMedia(draftMedia(form));
     const video = /** @type {HTMLVideoElement|null} */ (document.getElementById('quick-capture-webcam'));
     if (!video || !camera) return;
     video.srcObject = camera;
@@ -148,11 +150,22 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     updateCameraControls();
   }
 
+  /** Returns the current form's photo count without a parallel image list. @return {number} Selected originals. */
+  function photoCount() {
+    const form = /** @type {HTMLFormElement|null} */ (document.getElementById('quick-capture-entry-form'));
+    return form?.querySelector('[data-draft-media]') ? draftMedia(form).photos.length : 0;
+  }
+
+  /** Returns collection-wide photo processing settings used by the normal bottle editor. @return {Object} Photo preferences. */
+  function photoPreferences() {
+    const settings = catalog?.settings || state.collection?.settings || {};
+    return {...settings.photoAutomation, maxSide: settings.photoMaxSide, displayMaxSide: settings.photoDisplayMaxSide};
+  }
+
   /** Resets only the current entry draft, preserving pairing and saved profiles. */
   function resetEntry() {
-    document.getElementById('quick-capture-entry-form')?.remove();
-    for (const photo of photos) URL.revokeObjectURL(photo.previewUrl);
-    photos = [];
+    const form = /** @type {HTMLFormElement|null} */ (document.getElementById('quick-capture-entry-form'));
+    if (form) {disposeDraftMedia(form); form.remove();}
     committed = null;
     creation = null;
     submitted = null;
@@ -194,6 +207,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
       ...matches.map(item => renderTemplate('existingOption', {id: item.id, label: `${item.fullName ?? item.name} · ${item.bottler || ''}`}))];
     replaceContent(select, composeMarkup(items));
     if (matches.some(item => item.id === previous)) select.value = previous;
+    updateExisting();
   }
 
   /**
@@ -243,34 +257,81 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
    */
   function entryPhotos() {
     if (!current().fields?.some(field => field.key === 'photo')) return '';
-    return renderTemplate('photo', {
-      actions: cameraActions(),
-      previews: composeMarkup(photos.map(photo => renderTemplate('photoPreview', {
-        id: photo.id, src: photo.previewUrl, label: photo.file.name,
-        remove: actionButton({icon: closeIcon, iconOnly: true, label: t('capture.removePhoto'),
-          action: 'quick-capture-photo-remove', data: {id: photo.id}, disabled: saving}),
-      }))),
-      count: t('capture.photoCount', {count: photos.length}),
-    });
+    return renderTemplate('photo', {actions: cameraActions()});
   }
 
   /**
    * Presents one profile selector above the unmodified producer pairing and queue.
    * @return {import('../ui/render-plan.js').RenderPlan|string} Configurable entry panel.
    */
-  function panel() {
+  function controls() {
     if (!loaded) return '';
-    const profile = current();
     const options = [[STANDARD_CAPTURE_PROFILE.id, t('capture.standard')], ...profiles.map(item => [item.id, item.name])];
-    return renderTemplate('selector', {
+    return renderTemplate('profileToolbar', {
       controls: renderTemplate('selectorControls', {
         select: selectInput(t('capture.profile'), 'captureProfileId', options, selected),
-        newButton: actionButton({icon: plusIcon, label: t('capture.new'), action: 'quick-capture-profile-new'}),
-        editButton: profile.builtIn ? '' : actionButton({icon: editIcon, label: t('capture.edit'), action: 'quick-capture-profile-edit'}),
-        copyButton: profile.builtIn ? '' : actionButton({icon: copyIcon, label: t('capture.copy'), action: 'quick-capture-profile-copy'}),
-        deleteButton: profile.builtIn ? '' : actionButton({icon: deleteIcon, label: t('capture.delete'), action: 'quick-capture-profile-delete'}),
+        manage: actionButton({icon: editIcon, label: t('capture.title'), action: 'quick-capture-profile-manage'}),
       }),
-      entry: profile.builtIn ? '' : !catalog ?
+    });
+  }
+
+  /**
+   * Opens the shared WCM modal to manage capture profiles, not an inline toolbar.
+   */
+  function manageProfiles() {
+    if (!loaded || saving) return;
+    modal.showModal(t('capture.title'), renderTemplate('profileManagement', {
+      profiles: composeMarkup([STANDARD_CAPTURE_PROFILE, ...profiles].map(profile => renderTemplate('profileManagementRow', {
+        id: profile.id,
+        name: profile.builtIn ? t('capture.standard') : profile.name,
+        description: profile.builtIn ? t('quickCapture.producerHint') : profile.fields.map(field => t(CAPTURE_FIELDS.find(item => item.key === field.key)?.label || field.key)).join(' · '),
+        actions: composeMarkup([
+          actionButton({icon: successIcon, label: t('common.actions.select'), action: 'quick-capture-profile-use',
+            data: {id: profile.id}, disabled: profile.id === selected}),
+          profile.builtIn ? '' : actionButton({icon: editIcon, label: t('capture.edit'),
+            action: 'quick-capture-profile-edit-one', data: {id: profile.id}}),
+          profile.builtIn ? '' : actionButton({icon: copyIcon, label: t('capture.copy'),
+            action: 'quick-capture-profile-copy-one', data: {id: profile.id}}),
+          profile.builtIn ? '' : actionButton({icon: deleteIcon, label: t('capture.delete'),
+            action: 'quick-capture-profile-delete-one', data: {id: profile.id}}),
+        ]),
+      }))),
+      newButton: actionButton({icon: plusIcon, label: t('capture.new'), action: 'quick-capture-profile-new'}),
+    }), true);
+  }
+
+  /**
+   * Activates a selected profile without affecting the paired smartphone session.
+   * @param {string} id Profile identifier.
+   */
+  function useProfile(id) {
+    if (!profiles.some(profile => profile.id === id) && id !== STANDARD_CAPTURE_PROFILE.id) return;
+    if (dirty || committed || saving) {toast(t('capture.unsaved'), true); return;}
+    stopCamera(); resetEntry(); selected = id;
+    if (selected !== 'standard') void loadCatalog();
+    modal.closeModal();
+    redraw();
+  }
+
+  /**
+   * Opens the editor for a profile selected in the manager.
+   * @param {string} id Profile identifier.
+   * @return {Promise<void>|undefined} Editor completion.
+   */
+  function editManagedProfile(id) {
+    const profile = profiles.find(item => item.id === id);
+    if (profile) return openEditor(profile);
+  }
+
+  /**
+   * Shows only the fields of the selected profile, never a parallel data-entry workflow.
+   * @return {import('../ui/render-plan.js').RenderPlan|string} Selected entry form or standard guidance.
+   */
+  function entryPanel() {
+    if (!loaded) return '';
+    const profile = current();
+    if (profile.builtIn) return '';
+    return !catalog ?
         (catalogError || t('capture.collectionLoading')) : renderTemplate('entry', {
         existing: existingPicker(),
         fields: composeMarkup(profile.fields.map(field => entryField(field))),
@@ -278,8 +339,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
         save: actionButton({icon: successIcon, variant: 'primary', type: 'submit', label: t('capture.saveNext'), disabled: saving}),
         discard: actionButton({icon: closeIcon, label: t('capture.discard'), action: 'quick-capture-entry-discard', disabled: saving}),
         status: status || t('capture.savedCount', {count}),
-      }),
-    });
+      });
   }
 
   /**
@@ -307,7 +367,8 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
    */
   async function snapshot() {
     const video = /** @type {HTMLVideoElement|null} */ (document.getElementById('quick-capture-webcam'));
-    if (!camera || !video?.videoWidth || photos.length >= MAX_ENTRY_PHOTOS || saving) return;
+    const form = /** @type {HTMLFormElement|null} */ (document.getElementById('quick-capture-entry-form'));
+    if (!form || !camera || !video?.videoWidth || photoCount() >= MAX_ENTRY_PHOTOS || saving) return;
     const canvas = document.createElement('canvas');
     canvas.width = video.videoWidth; canvas.height = video.videoHeight;
     try {
@@ -315,8 +376,9 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .92));
       if (!blob) throw Error(t('features.validation.photoUnreadable'));
       const file = new File([blob], `sample-${Date.now()}.jpg`, {type: 'image/jpeg'});
-      photos.push({file, id: newCreationId(), previewUrl: URL.createObjectURL(file)});
-      dirty = true; updateCount(); updatePreview(); updateCameraControls();
+      appendDraftPhotoFiles(form, [file], photoPreferences());
+      dirty = true;
+      updateCameraControls();
     } catch (error) {toast(error.message, true);}
     finally {canvas.width = 0; canvas.height = 0;}
   }
@@ -327,45 +389,15 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
    */
   function selectPhotos(input) {
     if (saving || current().builtIn) return;
-    const files = [...(input.files || [])]; input.value = '';
-    if (photos.length + files.length > MAX_ENTRY_PHOTOS) {toast(t('capture.tooManyPhotos'), true); return;}
-    photos.push(...files.map(file => ({file, id: newCreationId(), previewUrl: URL.createObjectURL(file)})));
+    const files = [...(input.files || [])];
+    if (photoCount() + files.length > MAX_ENTRY_PHOTOS) {
+      input.value = '';
+      toast(t('capture.tooManyPhotos'), true);
+      return;
+    }
+    updateDraftMediaSelection(input, photoPreferences());
     if (files.length) dirty = true;
-    updateCount();
-    updatePreview();
-  }
-
-  /** Updates only the local photo counter without reconciling the active video or form inputs. */
-  function updateCount() {
-    const countField = document.querySelector('[data-capture-photo-count]');
-    if (countField) countField.textContent = t('capture.photoCount', {count: photos.length});
-  }
-
-  /**
-   * Updates the selected image previews without replacing the active form or webcam.
-   */
-  function updatePreview() {
-    const list = document.querySelector('.quick-capture-entry-photo-list');
-    if (!list) return;
-    replaceContent(list, composeMarkup(photos.map(photo => renderTemplate('photoPreview', {
-      id: photo.id, src: photo.previewUrl, label: photo.file.name,
-      remove: actionButton({icon: closeIcon, iconOnly: true, label: t('capture.removePhoto'),
-        action: 'quick-capture-photo-remove', data: {id: photo.id}, disabled: saving}),
-    }))));
-  }
-
-  /**
-   * Removes a mistakenly selected original before it is sent to WCM.
-   * @param {string} id Local photo creation identity.
-   */
-  function removePhoto(id) {
-    if (saving || committed) return;
-    const index = photos.findIndex(photo => photo.id === id);
-    if (index < 0) return;
-    URL.revokeObjectURL(photos[index].previewUrl);
-    photos.splice(index, 1);
-    dirty = true;
-    updatePreview(); updateCount();
+    updateCameraControls();
   }
 
   /**
@@ -387,8 +419,19 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     const form = /** @type {HTMLFormElement|null} */ (document.getElementById('quick-capture-entry-form'));
     if (!form) return;
     const existing = /** @type {HTMLSelectElement|null} */ (form.elements.namedItem('existingBottlingId'));
-    const title = /** @type {HTMLInputElement|null} */ (form.elements.namedItem('entry-name'));
-    if (title) title.required = !existing?.value && current().fields?.some(field => field.key === 'name' && field.required);
+    const useExisting = Boolean(existing?.value);
+    for (const field of current().fields || []) {
+      const spec = CAPTURE_FIELDS.find(item => item.key === field.key);
+      if (spec?.section !== 'bottling') continue;
+      const control = /** @type {HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement|null} */ (
+        form.elements.namedItem(`entry-${field.key}`));
+      if (!control) continue;
+      // A linked bottling is authoritative; only fields of the physical bottle may be edited.
+      control.disabled = useExisting;
+      const wrapper = control.closest('label.form-field');
+      if (wrapper) wrapper.hidden = useExisting;
+      if (wrapper) wrapper.style.display = useExisting ? 'none' : '';
+    }
   }
 
   /**
@@ -444,8 +487,10 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     saving = true;
     form.setAttribute('aria-busy', 'true');
     for (const control of /** @type {NodeListOf<HTMLInputElement|HTMLSelectElement|HTMLButtonElement|HTMLTextAreaElement>} */ (form.querySelectorAll('input,select,button,textarea'))) control.disabled = true;
-    const progress = photos.length ? startPhotoUploadStatus(photos.length) : null;
+    const media = form.querySelector('[data-draft-media]') ? draftMedia(form) : null;
+    const progress = media?.photos.length ? startPhotoUploadStatus(media.photos.length) : null;
     try {
+      if (media) await prepareDraftMedia(media);
       if (!committed) {
         if (parent) {
           const created = await request('/api/bottles', {method: 'POST', body: JSON.stringify({...bottleData, bottlingId: parent.id, creationId: creation.bottleId})});
@@ -458,13 +503,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
           committed = {bottlingId: created.bottling.id, bottleId: created.bottle.id};
         }
       }
-      for (let index = 0; index < photos.length; index++) {
-        const photo = photos[index];
-        if (photo.saved) continue;
-        photo.prepared ??= await prepareOriginalPhoto(photo.file, catalog?.settings?.photoMaxSide ?? null, true);
-        await uploadPreparedPhoto(committed.bottleId, photo.prepared, stage => progress?.report(stage, index), undefined, photo.id);
-        photo.saved = true;
-      }
+      if (media) await persistDraftMedia(media, committed.bottleId, (stage, index) => progress?.report(stage, index));
       let warning = null;
       if (profile.queuePhotos) warning = await publishCaptureBottle(state.auth, committed.bottlingId, committed.bottleId);
       if (state.auth !== session) return false;
@@ -641,7 +680,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (saving || dirty || committed || state.page !== 'quick-capture' || selected !== original) return;
     editing = structuredClone(profile);
     fieldOrder = editing.fields.map(field => field.key);
-    modal.showModal(t('capture.editor'), editorContent(), true);
+    modal.showModal(t('capture.editor'), editorContent(), true, 'replace');
   }
 
   /** Opens an unsaved named entry profile. @return {Promise<void>|undefined} Opened editor. */
@@ -700,24 +739,27 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
 
   /**
    * Duplicates a custom profile with an independent identity.
+   * @param {string=} id Profile to duplicate.
    * @return {Promise<void>} Persisted profile copy.
    */
-  async function copyProfile() {
-    if (current().builtIn || dirty || committed || saving) {if (dirty || committed) toast(t('capture.unsaved'), true); return;}
-    const copy = {...structuredClone(current()), id: newCreationId(), name: `${current().name} (${t('capture.copy')})`.slice(0, 80)};
-    try {await persist([...profiles, copy]); selected = copy.id; if (!catalog) void loadCatalog(); resetEntry(); redraw();}
+  async function copyProfile(id = selected) {
+    const profile = profiles.find(item => item.id === id);
+    if (!profile || dirty || committed || saving) {if (dirty || committed) toast(t('capture.unsaved'), true); return;}
+    const copy = {...structuredClone(profile), id: newCreationId(), name: `${profile.name} (${t('capture.copy')})`.slice(0, 80)};
+    try {await persist([...profiles, copy]); selected = copy.id; if (!catalog) void loadCatalog(); resetEntry(); modal.closeModal(); redraw();}
     catch (error) {toast(error.message, true);}
   }
 
   /**
    * Deletes a selected custom profile after the application's native confirmation modal.
+   * @param {string=} id Profile to remove.
    * @return {Promise<void>} Removal completion.
    */
-  async function deleteProfile() {
-    const profile = current();
-    if (profile.builtIn || dirty || saving) return;
+  async function deleteProfile(id = selected) {
+    const profile = profiles.find(item => item.id === id);
+    if (!profile || profile.builtIn || dirty || saving) return;
     if (!await modal.confirm(t('capture.delete'), t('capture.deleteConfirm'), t('capture.delete'))) return;
-    try {await persist(profiles.filter(item => item.id !== profile.id)); selected = 'standard'; resetEntry(); redraw();}
+    try {await persist(profiles.filter(item => item.id !== profile.id)); if (selected === profile.id) {selected = 'standard'; resetEntry();} modal.closeModal(); redraw();}
     catch (error) {toast(error.message, true);}
   }
 
@@ -756,6 +798,30 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
      * @return {Promise<void>|undefined} Handler completion.
      */
     'quick-capture-profile-new': () => addProfile(),
+    /** Opens the profile manager dialog.
+     * @return {void} Action completion.
+     */
+    'quick-capture-profile-manage': () => manageProfiles(),
+    /** Changes the active profile from the manager.
+     * @param {HTMLElement} button Profile row action.
+     * @return {void} Action completion.
+     */
+    'quick-capture-profile-use': button => useProfile(button.dataset.id || ''),
+    /** Opens a selected profile editor.
+     * @param {HTMLElement} button Profile row action.
+     * @return {Promise<void>|undefined} Action completion.
+     */
+    'quick-capture-profile-edit-one': button => editManagedProfile(button.dataset.id || ''),
+    /** Duplicates a profile from the manager.
+     * @param {HTMLElement} button Profile row action.
+     * @return {Promise<void>} Action completion.
+     */
+    'quick-capture-profile-copy-one': button => copyProfile(button.dataset.id || ''),
+    /** Deletes a profile from the manager.
+     * @param {HTMLElement} button Profile row action.
+     * @return {Promise<void>} Action completion.
+     */
+    'quick-capture-profile-delete-one': button => deleteProfile(button.dataset.id || ''),
     /** Opens the currently selected profile editor.
      * @return {Promise<void>|undefined} Handler completion.
      */
@@ -794,11 +860,6 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
      * @return {void} Handler completion.
      */
     'quick-capture-camera-stop': () => stopCamera(),
-    /** Removes an unsaved selected entry photo.
-     * @param {HTMLElement} button Photo action carrying its identity.
-     * @return {void} Handler completion.
-     */
-    'quick-capture-photo-remove': button => removePhoto(button.dataset.id),
     /** Discards the local entry after confirmation.
      * @return {Promise<void>} Handler completion.
      */
@@ -808,6 +869,14 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (state.page !== 'quick-capture') return;
     const button = /** @type {HTMLButtonElement|null} */ (/** @type {Element} */ (event.target).closest?.('[data-act]'));
     const handler = profileActions[button?.dataset?.act];
+    if (button && button.closest('#quick-capture-entry-form [data-draft-media]')) {
+      if (['delete-photo', 'move-photo'].includes(button.dataset.act) && handleDraftAttachmentAction(button)) {
+        event.preventDefault(); event.stopImmediatePropagation(); markDirty(); return;
+      }
+      if (button.dataset.act === 'clear-draft-media') {
+        event.preventDefault(); event.stopImmediatePropagation(); clearDraftMediaSelection(button); markDirty(); return;
+      }
+    }
     if (!handler || button.disabled) return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -834,9 +903,12 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     const target = /** @type {HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement} */ (event.target);
     if (target.name === 'captureProfileId') selectProfile();
     else if (target.name === 'existingBottlingId' && target.closest?.('#quick-capture-entry-form')) {updateExisting(); markDirty();}
-    else if (target.name === 'captureEntryPhotos' && target instanceof HTMLInputElement) selectPhotos(target);
+    else if (['photos', 'photoCapture'].includes(target.name) && target instanceof HTMLInputElement && target.closest('#quick-capture-entry-form')) {
+      event.stopImmediatePropagation();
+      selectPhotos(target);
+    }
   }, {capture: true});
 
-  return {load, panel, bindCamera, selectProfile, searchBottlings, updateExisting, startCamera, stopCamera, snapshot, selectPhotos,
-    saveNext: beginSaveNext, discardEntry, removePhoto, addProfile, editProfile, saveProfile, moveField, copyProfile, deleteProfile, markDirty, activeEditor, reset};
+  return {load, controls, entryPanel, bindCamera, selectProfile, searchBottlings, updateExisting, startCamera, stopCamera, snapshot, selectPhotos,
+    saveNext: beginSaveNext, discardEntry, addProfile, editProfile, saveProfile, moveField, copyProfile, deleteProfile, markDirty, activeEditor, reset};
 }

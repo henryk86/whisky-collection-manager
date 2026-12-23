@@ -14,7 +14,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:laptopSetup -->
-<h3>{{t:quickCapture.laptop}}</h3>
+<h3>{{t:quickCapture.laptopSetupTitle}}</h3>
 <p class="hint">{{t:quickCapture.setupHint}}</p>
 {{content:start}}
 <!-- /wcm-template -->
@@ -31,15 +31,6 @@
     {{content:join}}
   </form>
 </details>
-<!-- /wcm-template -->
-
-<!-- wcm-template:producer -->
-<h3>{{t:quickCapture.laptop}}</h3>
-{{content:connectionStatus}}
-{{content:device}}
-{{content:pairing}}
-<p class="hint">{{t:quickCapture.producerHint}}</p>
-{{content:actions}}
 <!-- /wcm-template -->
 
 <!-- wcm-template:connectionStatus -->
@@ -130,4 +121,33 @@
   {{content:facts}}
   {{content:actions}}
 </section>
+<!-- /wcm-template -->
+
+<!-- wcm-template:workspace -->
+<div class="ds-page-stack">
+  <div class="quick-capture-entry-existing panel">
+    <div class="quick-capture-profile-controls">{{content:profile}}</div>
+    <div class="ds-inline-actions">{{content:session}}</div>
+  </div>
+  <div class="quick-capture-entry-existing quick-capture-workspace-grid">
+    <div class="ds-page-stack">{{content:entry}}</div>
+    <aside class="ds-page-stack">
+      {{content:pairing}}
+      {{content:queue}}
+    </aside>
+  </div>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:workspaceSession -->
+<div class="quick-capture-connection-status">{{content:status}}</div>
+<div class="ds-inline-actions">{{content:actions}}</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:standardEntry -->
+<div class="quick-capture-workspace-standard">
+  <h3>{{t:quickCapture.standardEntryTitle}}</h3>
+  <p class="hint">{{text:hint}}</p>
+  {{content:actions}}
+</div>
 <!-- /wcm-template -->

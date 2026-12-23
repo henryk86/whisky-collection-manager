@@ -1,22 +1,24 @@
-<!-- wcm-template:selector -->
-<section class="quick-capture-profiles ds-card" data-region="capture-profiles">
-  <div class="quick-capture-profile-heading">
-    <h3>{{t:capture.title}}</h3>
-    {{content:controls}}
-  </div>
-  {{content:entry}}
-</section>
-<!-- /wcm-template -->
-
 <!-- wcm-template:selectorControls -->
 <div class="quick-capture-profile-controls">
   {{content:select}}
-  <div class="quick-capture-profile-actions">
-    {{content:newButton}}
-    {{content:editButton}}
-    {{content:copyButton}}
-    {{content:deleteButton}}
+  {{content:manage}}
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:profileManagement -->
+<div class="ds-page-stack">
+  <div class="quick-capture-field-list">{{content:profiles}}</div>
+  <div class="ds-form-actions">{{content:newButton}}</div>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:profileManagementRow -->
+<div class="quick-capture-field-config" data-reconcile-key="{{attr:id}}">
+  <div class="quick-capture-field-config-name">
+    <strong>{{text:name}}</strong>
+    <span class="hint">{{text:description}}</span>
   </div>
+  <div class="ds-inline-actions">{{content:actions}}</div>
 </div>
 <!-- /wcm-template -->
 
@@ -44,15 +46,32 @@
 <!-- wcm-template:photo -->
 <div class="quick-capture-entry-photo">
   <h4>{{t:capture.photo}}</h4>
-  <div class="quick-capture-entry-camera-controls" data-capture-camera-actions>{{content:actions}}</div>
-  <video
-    id="quick-capture-webcam"
-    autoplay
-    playsinline
-    muted
-    hidden></video>
-  <div class="quick-capture-entry-photo-list">{{content:previews}}</div>
-  <p class="hint" role="status" data-capture-photo-count>{{text:count}}</p>
+  <div data-draft-media role="group" aria-label="{{t:capture.photo}}">
+    <div class="quick-capture-camera-stage" data-capture-camera-stage>
+      <video
+        id="quick-capture-webcam"
+        autoplay
+        playsinline
+        muted
+        hidden></video>
+      <div class="quick-capture-entry-camera-controls" data-capture-camera-actions>{{content:actions}}</div>
+    </div>
+    <div class="draft-media-selection">
+      <span data-draft-media-selection aria-live="polite">{{t:forms.bottle.noFilesSelected}}</span>
+      <button
+        type="button"
+        class="btn btn-text"
+        data-act="clear-draft-media"
+        hidden>{{t:forms.bottle.clearFileSelection}}</button>
+    </div>
+    <div data-draft-media-gallery>
+    </div>
+    <span
+      class="hint"
+      data-draft-media-status
+      role="status"
+      hidden></span>
+  </div>
 </div>
 <!-- /wcm-template -->
 
@@ -101,10 +120,10 @@
 <option value="{{attr:id}}">{{text:label}}</option>
 <!-- /wcm-template -->
 
-<!-- wcm-template:photoPreview -->
-<div class="quick-capture-entry-preview" data-capture-photo-id="{{attr:id}}">
-  <img src="{{attr:src}}" alt="{{attr:label}}" loading="lazy">
-  <span>{{text:label}}</span>
-  {{content:remove}}
+
+
+<!-- wcm-template:profileToolbar -->
+<div class="quick-capture-profile-toolbar">
+  {{content:controls}}
 </div>
 <!-- /wcm-template -->
