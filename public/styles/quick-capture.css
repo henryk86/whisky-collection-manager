@@ -177,7 +177,7 @@
   color: var(--ds-color-status-warning-text);
 }
 
-.quick-capture-device-identity-outer {  
+.quick-capture-device-identity-outer {
   display: grid;
   grid-auto-flow: column;
   align-items: center;
