@@ -63,3 +63,33 @@ Browser nicht schließen/neu laden, bevor Original-Uploads bestätigt sind: auss
 | Kopplung ist abgelaufen oder entzogen | Bei Bedarf erneut anmelden und neu koppeln. Eine abgelaufene Laptop-Sitzung neu starten; bereits gespeicherte Flaschen können in der neuen Sitzung gezielt bereitgestellt werden. |
 
 Weitere technische Verträge: [Architektur](ARCHITEKTUR.md#geräteübergreifende-schnellerfassung), [API](API.md#geräteübergreifende-schnellerfassung), [Anmeldung](ANMELDUNG.md) und [Backup und Restore](DOCKER_BACKUP.md).
+
+## Erfassungsprofile
+
+Die bisherige Schnellerfassung ist das geschützte Profil **Fotoerfassung mit Smartphone**. Es verwendet
+weiterhin dieselbe Geräteverbindung, dieselbe Statusanzeige, dieselbe
+Foto-Warteschlange und denselben Abschlussablauf. Weitere, frei benannte
+Profile können in der Schnellerfassung direkt über „Neues Profil“ angelegt
+werden. Sie steuern ausschließlich die zusätzliche Dateneingabe am Laptop.
+
+Ein Profil definiert den Flaschentyp (Sample oder Standard), auswählbare Felder
+aus dem Feldkatalog der bestehenden Abfüllungs- und Flaschenverwaltung,
+Reihenfolge, Pflichtfelder, Standardwerte und die Übernahme des letzten
+Eingabewerts. Im Profil-Editor sind nur bereits ausgewählte Felder sichtbar;
+weitere können mit **Feld hinzufügen** ergänzt oder einzeln entfernt werden. Die Datenfelder stammen ausschließlich aus dem vorhandenen
+Abfüllungs- und Flaschenmodell. Bei neuen Abfüllungen ist ein Titel erforderlich;
+bei vorhandenen Abfüllungen wird nur eine zusätzliche physische Flasche
+angelegt. Das Volumen eines Samples ist das physische Flaschenvolumen in ml,
+nicht das Nennvolumen der zugrunde liegenden Abfüllung.
+
+Die optionale Webcam und die Dateiauswahl liefern Originalfotos an die
+bestehende Foto-Persistenz. Profile können festlegen, ob neu gespeicherte
+Flaschen bei laufender Producer-Kopplung außerdem in die vorhandene
+Smartphone-Warteschlange aufgenommen werden. Ohne aktive Kopplung erfolgt
+keine Übergabe. Die Schnellerfassung selbst und ihre Statusanzeige bleiben
+vom Profilwechsel unabhängig.
+
+Erfassungsprofile werden pro Benutzer dauerhaft in
+`data/capture-profiles.json` gespeichert. Diese unabhängige Datei wird bei
+einer vollständigen Datensicherung und Wiederherstellung mit dem übrigen
+`data`-Verzeichnis übernommen. Sie ändert das Collection-JSON-Schema nicht.

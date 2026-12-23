@@ -17,6 +17,7 @@ import {attachPhotoSorting, movePhoto} from './photo-order.js';
 import {runAction} from '../ui/action-result.js';
 import {captureConnection, saveCaptureConnection, captureRequest, getCaptureDeviceName, saveCaptureDeviceName, captureDeviceInfo, captureDeviceLabel} from './quick-capture-client.js';
 import {capturePairingUrl, captureQrImage} from './quick-capture-qr.js';
+import {createCaptureProfiles} from './quick-capture-profiles.js';
 
 const renderTemplate = await loadTemplates('collection/quick-capture.html');
 const MAX_PENDING_PHOTOS = 12;
@@ -64,6 +65,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
   // Locally appended photos and mutations may precede the next authoritative queue read.
   let photoSnapshotCurrent = false;
   let epoch = sessionRevision();
+  const entryProfiles = createCaptureProfiles({state, modal, refresh, redraw});
 
   // Reconcile cross-tab pairing changes when no local photo or mutation still owns the old credential.
   window.addEventListener('storage', () => {
@@ -236,8 +238,9 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
         eyebrow: t('quickCapture.eyebrow'),
         intro: t('quickCapture.intro'),
       }),
-      body: composeMarkup(message ? panel({content: renderTemplate('notice', {message})}) : '', body, actionToolbar(actionButton({icon: settingsIcon, label: t('quickCapture.manageSessions'), action: 'quick-capture-manage', disabled: busy || Boolean(uploadTask || uploads.length || failures.length || processing)}))),
+      body: composeMarkup(message ? panel({content: renderTemplate('notice', {message})}) : '', (!mobile && connection?.role !== 'receiver') ? panel({content: entryProfiles.panel()}) : '', body, actionToolbar(actionButton({icon: settingsIcon, label: t('quickCapture.manageSessions'), action: 'quick-capture-manage', disabled: busy || Boolean(uploadTask || uploads.length || failures.length || processing)}))),
     }));
+    entryProfiles.bindCamera();
     const list = /** @type {HTMLElement|null} */ (document.querySelector('.quick-capture-active [data-photo-list]'));
     if (list) {
       const bottleId = list.dataset.photoList;
@@ -376,6 +379,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
       epoch = sessionRevision();
     }
     paint();
+    if (!mobileSetup() && connection?.role !== 'receiver') void entryProfiles.load();
     const linkCode = /^#wcm-capture=([a-f0-9]{16})$/i.exec(location.hash)?.[1];
     if (linkCode && (!connection || connection.role === 'receiver') && !pairingLinkUsed && !busy && !uploadTask && !uploads.length && !failures.length && !processing) {
       pairingLinkUsed = true;
@@ -388,6 +392,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
     if (!mounted) return;
     mounted = false; generation++; busy = false; photoSnapshotCurrent = false;
     managementModal = null; managedSessions = []; managementBusy = false;
+    entryProfiles.stopCamera();
   }
 
   /** Cancels all deferred work and removes private in-memory data on authentication transitions. */
@@ -396,6 +401,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
     connection = null; snapshot = null; message = ''; unreachable = false; busy = false; pairingLinkUsed = false; qrUrl = ''; qrImage = '';
     uploads = []; failures = []; uploadTask = null; automationTask = Promise.resolve(); processing = 0; automationFailures = 0;
     pendingPhotoIds.clear(); photoSnapshotCurrent = false;
+    entryProfiles.reset();
     epoch = sessionRevision();
   }
 
@@ -728,16 +734,16 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
        * Reports unconfirmed files retained by the receiver.
        * @return {boolean} Whether the upload queue is dirty.
        */
-      isDirty: () => Boolean(uploads.length || failures.length),
+      isDirty: () => Boolean(uploads.length || failures.length) || entryProfiles.activeEditor().isDirty(),
       /**
        * Exposes the current upload worker to the leave guard.
        * @return {Promise<boolean>|null} Active worker.
        */
-      pending: () => uploadTask,
+      pending: () => uploadTask || entryProfiles.activeEditor().pending(),
       /** Discards only local failed files after the shared guard permits departure. */
-      discard: () => {failures = [];},
+      discard: () => {failures = []; entryProfiles.activeEditor().discard();},
     };
   }
 
-  return {render, stop, reset, receivePoll, connect, join, switchRole, manageSessions, endManagedSession, saveDeviceName, disconnectReceiver, copyLink, end, handleUploadChange, retryPhotos, discardPhotos, finish, openDetail, activeEditor, photoBottle, photoDisplayMaxSide, canMutatePhoto, mutatePhoto, movePhoto: moveCapturePhoto};
+  return {render, stop, reset, receivePoll, connect, join, switchRole, manageSessions, endManagedSession, saveDeviceName, disconnectReceiver, copyLink, end, handleUploadChange, retryPhotos, discardPhotos, finish, openDetail, activeEditor, photoBottle, photoDisplayMaxSide, canMutatePhoto, mutatePhoto, movePhoto: moveCapturePhoto, entryProfiles};
 }
