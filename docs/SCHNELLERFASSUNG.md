@@ -84,6 +84,7 @@ Abfüllungs- und Flaschenmodell. Bei neuen Abfüllungen ist ein Titel erforderli
 bei vorhandenen Abfüllungen wird nur eine zusätzliche physische Flasche
 angelegt. Das Volumen eines Samples ist das physische Flaschenvolumen in ml,
 nicht das Nennvolumen der zugrunde liegenden Abfüllung.
+Optional kann ein Profil auch den vorhandenen **Lagerort** erfassen. Die Auswahl zeigt Raum, Möbel und Fach aus der Lagerverwaltung; belegte Fächer ohne freie Kapazität werden nicht als neue Ziele angeboten. Die Fachzuordnung wird nach dem Anlegen der physischen Flasche über die bestehende Lager-API gespeichert. Sie ist kein Feld der Abfüllung und erfordert keine Smartphone-Kopplung.
 
 Der Schnellerfassungsarbeitsplatz zeigt links die Eingabe aus dem aktiven Profil
 und rechts die vorhandene QR-Kopplung sowie offene Fotoaufträge. Die

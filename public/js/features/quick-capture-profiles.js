@@ -30,6 +30,10 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   let revision = '';
   let loaded = false;
   let catalog = null;
+  let warehouse = null;
+  let warehouseLoad = null;
+  let warehouseError = '';
+  let shelfAssigned = false;
   let pendingCatalog = null;
   let catalogError = '';
   let pendingLoad = null;
@@ -106,6 +110,41 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     return pendingCatalog;
   }
 
+  /**
+   * Loads the existing storage hierarchy only for profiles using a shelf field.
+   * @return {Promise<void>} Current shelf choices and their occupancy.
+   */
+  function loadWarehouse() {
+    if (warehouse) return Promise.resolve();
+    if (warehouseLoad) return warehouseLoad;
+    const auth = state.auth;
+    warehouseError = '';
+    warehouseLoad = request('/api/warehouse', {cache: 'no-store'}).then(result => {
+      if (state.auth !== auth) return;
+      warehouse = result;
+      if (!saving) redraw();
+    }).catch(error => {warehouseError = error.message; toast(error.message, true); if (!saving) redraw();}).finally(() => {warehouseLoad = null;});
+    return warehouseLoad;
+  }
+
+  /**
+   * Offers real WCM shelf destinations labelled by room, furniture and compartment.
+   * @return {Array<[string, string]>} Available shelf paths.
+   */
+  function shelfChoices() {
+    const available = [['', t('warehouse.assignment.withoutLocation')]];
+    for (const room of warehouse?.rooms || []) {
+      for (const furniture of room.furniture || []) {
+        for (const shelf of furniture.shelves || []) {
+          const occupied = Object.values(warehouse.assignments || {}).filter(id => id === shelf.id).length;
+          if (shelf.capacity !== null && shelf.capacity !== undefined && occupied >= shelf.capacity) continue;
+          available.push([shelf.id, `${room.name} / ${furniture.name} / ${shelf.name}`]);
+        }
+      }
+    }
+    return available;
+  }
+
   /** Stops the optional local camera without changing remote device pairing. */
   function stopCamera() {
     cameraEpoch++;
@@ -170,6 +209,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     creation = null;
     submitted = null;
     dirty = false;
+    shelfAssigned = false;
     status = '';
   }
 
@@ -179,7 +219,10 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (!field || field.value === selected || saving) return;
     if (dirty || committed) {toast(t('capture.unsaved'), true); field.value = selected; return;}
     stopCamera(); resetEntry(); selected = field.value;
-    if (selected !== 'standard') void loadCatalog();
+    if (selected !== 'standard') {
+      void loadCatalog();
+      if (current().fields?.some(field => field.key === 'shelfId')) void loadWarehouse();
+    }
     redraw();
   }
 
@@ -229,11 +272,13 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (!spec || spec.type === 'photo' || field.fixed) return '';
     const key = `entry-${field.key}`;
     const options = {required: field.required, full: ['name', 'subtitle', 'description', 'comment'].includes(field.key)};
+    if (spec.type === 'shelf') return selectInput(t(spec.label), key, shelfChoices(), initialValue(field), options);
     if (spec.type === 'distillery') {
       const available = (catalog?.distilleries || []).map(item => [item.id, item.name]);
       available.sort((a, b) => String(a[1]).localeCompare(String(b[1])));
       return selectInput(t(spec.label), key, [['', '–'], ...available], initialValue(field), options);
     }
+    if (spec.type === 'shelf') return selectInput(t(spec.label), name, shelfChoices(), value);
     if (spec.type === 'status') return selectInput(t(spec.label), key, bottleStatusOptions(), initialValue(field) || 'closed', options);
     if (spec.type === 'category') return selectInput(t(spec.label), key,
       [['', t('forms.bottling.notProvided')], ...Object.entries(categoryLabels(catalog?.settings))], initialValue(field), options);
@@ -270,7 +315,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     return renderTemplate('profileToolbar', {
       controls: renderTemplate('selectorControls', {
         select: selectInput(t('capture.profile'), 'captureProfileId', options, selected),
-        manage: actionButton({icon: editIcon, label: t('capture.title'), action: 'quick-capture-profile-manage'}),
+        manage: actionButton({icon: editIcon, label: t('capture.title'), action: 'quick-capture-profile-manage', disabled: dirty || Boolean(committed) || saving}),
       }),
     });
   }
@@ -279,7 +324,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
    * Opens the shared WCM modal to manage capture profiles, not an inline toolbar.
    */
   function manageProfiles() {
-    if (!loaded || saving) return;
+    if (!loaded || saving || dirty || committed) return;
     modal.showModal(t('capture.title'), renderTemplate('profileManagement', {
       profiles: composeMarkup([STANDARD_CAPTURE_PROFILE, ...profiles].map(profile => renderTemplate('profileManagementRow', {
         id: profile.id,
@@ -308,7 +353,10 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (!profiles.some(profile => profile.id === id) && id !== STANDARD_CAPTURE_PROFILE.id) return;
     if (dirty || committed || saving) {toast(t('capture.unsaved'), true); return;}
     stopCamera(); resetEntry(); selected = id;
-    if (selected !== 'standard') void loadCatalog();
+    if (selected !== 'standard') {
+      void loadCatalog();
+      if (current().fields?.some(field => field.key === 'shelfId')) void loadWarehouse();
+    }
     modal.closeModal();
     redraw();
   }
@@ -331,6 +379,10 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (!loaded) return '';
     const profile = current();
     if (profile.builtIn) return '';
+    if (profile.fields.some(field => field.key === 'shelfId') && !warehouse) {
+      if (!warehouseLoad && !warehouseError) void loadWarehouse();
+      return warehouseError || t('capture.collectionLoading');
+    }
     return !catalog ?
         (catalogError || t('capture.collectionLoading')) : renderTemplate('entry', {
         existing: existingPicker(),
@@ -377,7 +429,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
       if (!blob) throw Error(t('features.validation.photoUnreadable'));
       const file = new File([blob], `sample-${Date.now()}.jpg`, {type: 'image/jpeg'});
       appendDraftPhotoFiles(form, [file], photoPreferences());
-      dirty = true;
+      markDirty();
       updateCameraControls();
     } catch (error) {toast(error.message, true);}
     finally {canvas.width = 0; canvas.height = 0;}
@@ -396,7 +448,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
       return;
     }
     updateDraftMediaSelection(input, photoPreferences());
-    if (files.length) dirty = true;
+    if (files.length) markDirty();
     updateCameraControls();
   }
 
@@ -461,6 +513,12 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (title) title.required = !parent && profile.fields.some(field => field.key === 'name' && field.required);
     if (!submitted && !form.reportValidity()) return false;
     if (!submitted && !parent && !valueOf(form, 'name')) {toast(t('capture.nameRequired'), true); return false;}
+    const requestedShelf = valueOf(form, 'shelfId');
+    if (requestedShelf && !shelfChoices().some(([id]) => id === requestedShelf)) {
+      toast(t('warehouse.assignment.selectRequired'), true);
+      return false;
+    }
+    if (submitted && committed && !shelfAssigned) submitted.shelfId = requestedShelf;
     /** @type {Record<string, string|number|boolean|string[]|null>} */
     const bottleData = submitted?.bottleData || {volumeType: profile.target, status: valueOf(form, 'status') || 'closed',
       currency: valueOf(form, 'currency') || 'EUR'};
@@ -474,6 +532,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
         if (!raw) continue;
         const value = spec.type === 'number' ? Number(raw) :
           ['property', 'composition'].includes(spec.type) ? raw === 'true' : raw;
+        if (field.key === 'shelfId') continue;
         if (field.key === 'distilleryId') releaseData.distilleryIds = [raw];
         else if (field.key === 'nominalVolumeMl') releaseData.volumeMl = value;
         else if (spec.section === 'bottling') releaseData[field.key] = value;
@@ -481,7 +540,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
       }
     }
     const savedValues = submitted?.savedValues || Object.fromEntries(profile.fields.filter(field => field.remember).map(field => [field.key, valueOf(form, field.key)]));
-    if (!submitted) submitted = {existing, bottleData, releaseData, savedValues};
+    if (!submitted) submitted = {existing, bottleData, releaseData, savedValues, shelfId: valueOf(form, 'shelfId')};
     if (!creation) creation = {bottlingId: newCreationId(), bottleId: newCreationId()};
     const session = state.auth;
     saving = true;
@@ -504,11 +563,26 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
         }
       }
       if (media) await persistDraftMedia(media, committed.bottleId, (stage, index) => progress?.report(stage, index));
+      if (submitted.shelfId && !shelfAssigned) {
+        // Storage is a separate WCM aggregate. A confirmed bottle ID is reused
+        // on retry rather than recreating the bottle after an assignment error.
+        const latest = await request('/api/warehouse', {cache: 'no-store'});
+        const location = latest.rooms.flatMap(room => room.furniture.flatMap(furniture => furniture.shelves)).find(shelf => shelf.id === submitted.shelfId);
+        if (!location) throw Error(t('warehouse.assignment.selectRequired'));
+        await request(`/api/warehouse/bottles/${encodeURIComponent(committed.bottleId)}`, {
+          method: 'PUT', body: JSON.stringify({shelfId: submitted.shelfId,
+            expectedAssignments: {[committed.bottleId]: latest.assignments?.[committed.bottleId] ?? null},
+            targetRevision: location.deleteRevision}),
+        });
+        shelfAssigned = true;
+      }
       let warning = null;
       if (profile.queuePhotos) warning = await publishCaptureBottle(state.auth, committed.bottlingId, committed.bottleId);
       if (state.auth !== session) return false;
       catalog = null;
+      warehouse = null;
       await loadCatalog();
+      if (profile.fields.some(field => field.key === 'shelfId')) await loadWarehouse();
       try {await refresh('collection');} catch (error) {toast(error.message, true);}
       remembered[selected] = savedValues;
       count++;
@@ -536,7 +610,8 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
         form.removeAttribute('aria-busy');
         const locked = Boolean(creation || committed);
         for (const control of /** @type {NodeListOf<HTMLInputElement|HTMLSelectElement|HTMLButtonElement|HTMLTextAreaElement>} */ (form.querySelectorAll('input,select,button,textarea'))) {
-          control.disabled = locked && control.getAttribute('type') !== 'submit' && control.dataset.act !== 'quick-capture-entry-discard';
+          control.disabled = locked && control.getAttribute('type') !== 'submit' && control.dataset.act !== 'quick-capture-entry-discard' &&
+            !(control.name === 'entry-shelfId' && committed && !shelfAssigned);
         }
       }
     }
@@ -565,6 +640,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   function profileDefault(spec, value) {
     const name = `profile-default-${spec.key}`;
     const label = t('capture.defaultValue');
+    if (spec.type === 'shelf') return selectInput(t(spec.label), name, shelfChoices(), value);
     if (spec.type === 'status') return selectInput(label, name, [['', '–'], ...bottleStatusOptions()], value);
     if (spec.type === 'category') return selectInput(label, name,
       [['', '–'], ...Object.entries(categoryLabels(catalog?.settings))], value);
@@ -652,6 +728,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (!editing || !CAPTURE_FIELDS.some(field => field.key === key) || fieldOrder.includes(key)) return;
     collectEditor();
     fieldOrder.push(key);
+    if (key === 'shelfId') void loadWarehouse().then(() => {if (editing) modal.updateContent(editorContent());});
     editing.fields.push({key, required: false, remember: false, fixed: false, defaultValue: ''});
     modal.updateContent(editorContent());
   }
@@ -677,6 +754,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (saving || dirty || committed) {toast(t('capture.unsaved'), true); return;}
     const original = selected;
     await loadCatalog();
+    if (profile.fields.some(field => field.key === 'shelfId')) await loadWarehouse();
     if (saving || dirty || committed || state.page !== 'quick-capture' || selected !== original) return;
     editing = structuredClone(profile);
     fieldOrder = editing.fields.map(field => field.key);
@@ -715,6 +793,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
       await persist(next);
       selected = editing.id;
       if (!catalog) void loadCatalog();
+      if (current().fields?.some(field => field.key === 'shelfId')) void loadWarehouse();
       editing = null;
       resetEntry();
       modal.closeModal();
@@ -766,7 +845,12 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   /**
    * Marks the active form as changed for navigation guard without changing a pairing status.
    */
-  function markDirty() {if (!current().builtIn) dirty = true;}
+  function markDirty() {
+    if (current().builtIn) return;
+    dirty = true;
+    const manage = document.querySelector('[data-act="quick-capture-profile-manage"]');
+    if (manage) manage.disabled = true;
+  }
 
   /**
    * Returns a guard participant for unsaved profile-driven bottle data and photos.
@@ -787,6 +871,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   function reset() {
     stopCamera(); resetEntry(); profiles = []; revision = ''; loaded = false; pendingLoad = null;
     catalog = null; pendingCatalog = null; catalogError = '';
+    warehouse = null; warehouseLoad = null; warehouseError = '';
     selected = 'standard'; count = 0; editing = null;
     for (const key of Object.keys(remembered)) delete remembered[key];
   }

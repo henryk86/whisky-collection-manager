@@ -45,6 +45,7 @@ export const CAPTURE_FIELDS = Object.freeze([
   {key: 'openedAt', label: 'forms.bottle.openingDate', type: 'date', section: 'bottle'},
   {key: 'emptiedAt', label: 'forms.bottle.emptyDate', type: 'date', section: 'bottle'},
   {key: 'comment', label: 'forms.bottle.personalComment', type: 'multiline', section: 'bottle'},
+  {key: 'shelfId', label: 'detail.fields.storageLocation', type: 'shelf', section: 'bottle'},
 ]);
 
 /** A built-in unmodifiable entry point preserves the pre-existing paired workflow. */

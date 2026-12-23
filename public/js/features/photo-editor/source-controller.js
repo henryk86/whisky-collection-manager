@@ -148,7 +148,37 @@ export function createPhotoSources({session, root, findPhoto, syncSliders, stopP
       `/api/bottles/${encodeURIComponent(session.selection.bottleId)}/photos/${encodeURIComponent(session.selection.photoId)}/cutout`,
       {method: 'DELETE'}
     ));
-    if (result.ok) {session.generation++; closeModal(true); toast(t('cutout.removed'));}
+    if (result.ok && root()) {
+      // Removing a saved cutout is a source change, not the end of editing.
+      // Retain the modal and the original's unsaved adjustment values.
+      delete photo.cutout;
+      session.pendingCutout = null;
+      session.previewCutout = false;
+      session.image = session.sourceImages.original;
+      session.sourceImages.cutout = null;
+      session.sourcePixels.cutout = null;
+      session.sourceValues.cutout = {...session.savedSourceValues.cutout};
+      session.sourceData = clonePixels(session.sourcePixels.original);
+      session.maskBaseData = null;
+      session.maskStrokes = [];
+      session.cutoutMaskStrokes = [];
+      session.values = {...session.sourceValues.original};
+      session.showingBefore = false;
+      stopPicking();
+      stopBrush();
+      const preview = root().querySelector('[data-photo-editor-preview]');
+      preview.width = session.sourceData.width;
+      preview.height = session.sourceData.height;
+      const toggle = root().querySelector('[data-photo-editor-existing-cutout]');
+      if (toggle) toggle.remove();
+      const generate = root().querySelector('[data-act="photo-editor-cutout"] span');
+      if (generate) generate.textContent = t('cutout.title');
+      root().querySelector('[data-photo-editor-message]').textContent = t('cutout.removed');
+      resetViewport();
+      showPreviewNow();
+      syncSliders();
+      toast(t('cutout.removed'));
+    }
   }
 
   return {cutout, toggleCutout, removeCutout};

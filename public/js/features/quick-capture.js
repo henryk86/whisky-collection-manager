@@ -261,7 +261,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
         eyebrow: t('quickCapture.eyebrow'),
         intro: t('quickCapture.intro'),
       }),
-      body: composeMarkup(message ? panel({content: renderTemplate('notice', {message})}) : '', body, connection?.role === 'producer' || (!connection && !mobile) ? '' : actionToolbar(actionButton({icon: settingsIcon, label: t('quickCapture.manageSessions'), action: 'quick-capture-manage', disabled: busy || Boolean(uploadTask || uploads.length || failures.length || processing)}))),
+      body: composeMarkup(message ? panel({content: renderTemplate('notice', {message})}) : '', body, connection?.role !== 'receiver' ? '' : actionToolbar(actionButton({icon: settingsIcon, label: t('quickCapture.manageSessions'), action: 'quick-capture-manage', disabled: busy || Boolean(uploadTask || uploads.length || failures.length || processing)}))),
     }));
     entryProfiles.bindCamera();
     const list = /** @type {HTMLElement|null} */ (document.querySelector('.quick-capture-active [data-photo-list]'));

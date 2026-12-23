@@ -46,3 +46,12 @@ test('capture profiles expose editable release and bottle fields without confusi
   assert.throws(() => normalizeCaptureProfiles([{...sample, fields: [
     {key: 'caskStrength', required: false, remember: false, defaultValue: 'maybe'}]}]), /Invalid/);
 });
+
+test('capture profiles can configure a physical bottle shelf without adding a release field', () => {
+  const profile = newCaptureProfile('12345678-1234-4234-8234-123456789abc');
+  profile.name = 'Samples with storage';
+  profile.fields.push({key: 'shelfId', required: false, remember: true, defaultValue: '', fixed: false});
+  const normalized = normalizeCaptureProfiles([profile]);
+  assert.equal(normalized[0].fields.at(-1).key, 'shelfId');
+  assert.equal(CAPTURE_FIELDS.find(field => field.key === 'shelfId').section, 'bottle');
+});

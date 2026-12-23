@@ -101,9 +101,11 @@ function renderField(draft, field) {
   const focused = field.contains(document.activeElement) ? document.activeElement : null;
   const focusAction = focused?.getAttribute('data-act');
   const focusId = focused?.getAttribute('data-photo-id') || focused?.getAttribute('data-file-id');
-  selection.textContent = entries.length ? entries.map(entry => entry.name).join(', ') : t('forms.bottle.noFilesSelected');
-  clear.hidden = !entries.some(entry => !entry.locked);
-  clear.disabled = draft.form.dataset.saving === '1';
+  if (selection) selection.textContent = entries.length ? entries.map(entry => entry.name).join(', ') : t('forms.bottle.noFilesSelected');
+  if (clear) {
+    clear.hidden = !entries.some(entry => !entry.locked);
+    clear.disabled = draft.form.dataset.saving === '1';
+  }
   // Native input values are deliberately empty after each selection. Include
   // the actual draft order, receipt flags and manual edits in the edit guard.
   field.setAttribute('data-draft-media-snapshot', entries.length ? JSON.stringify(entries.map(entry => [entry.id, entry.purchaseEvidence, entry.editVersion || 0])) : '');
