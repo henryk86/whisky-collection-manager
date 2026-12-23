@@ -2637,6 +2637,7 @@
   "quickCapture.discardPhotos": "Discard unconfirmed uploads",
   "quickCapture.disconnect": "Disconnect phone",
   "quickCapture.disconnectShort": "Disconnect",
+  "quickCapture.connectionHeading": "Device connection",
   "quickCapture.manageSessions": "Manage sessions",
   "quickCapture.loadingSessions": "Loading sessions …",
   "quickCapture.currentSession": "Current session",

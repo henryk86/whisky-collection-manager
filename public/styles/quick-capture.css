@@ -226,6 +226,36 @@
   align-items: end;
 }
 
+/* Keep profile selection and device connection as separate, aligned
+   controls. */
+.quick-capture-workspace-header {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ds-space-5);
+  align-items: start;
+}
+
+.quick-capture-workspace-header-section {
+  display: grid;
+  gap: var(--ds-space-2);
+  min-width: 0;
+  align-content: start;
+}
+
+.quick-capture-workspace-header .quick-capture-profile-controls {
+  align-items: flex-start;
+  flex-direction: column;
+}
+
+.quick-capture-workspace-header .quick-capture-profile-controls > .form-field {
+  flex: none;
+  width: min(100%, 430px);
+}
+
+.quick-capture-workspace-header .quick-capture-connection-status {
+  margin: 0;
+}
+
 .quick-capture-entry-existing .hint {
   grid-column: 1 / -1;
 }
@@ -318,6 +348,10 @@
 }
 
 @media (max-width: 740px) {
+  .quick-capture-workspace-header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .quick-capture-entry-existing {
     grid-template-columns: minmax(0, 1fr);
   }

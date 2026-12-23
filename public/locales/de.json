@@ -2637,6 +2637,7 @@
   "quickCapture.discardPhotos": "Nicht bestätigte Uploads verwerfen",
   "quickCapture.disconnect": "Smartphone trennen",
   "quickCapture.disconnectShort": "Trennen",
+  "quickCapture.connectionHeading": "Geräteverbindung",
   "quickCapture.manageSessions": "Sitzungen verwalten",
   "quickCapture.loadingSessions": "Sitzungen werden geladen …",
   "quickCapture.currentSession": "Aktuelle Sitzung",

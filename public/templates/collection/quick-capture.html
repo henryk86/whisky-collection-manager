@@ -125,9 +125,14 @@
 
 <!-- wcm-template:workspace -->
 <div class="ds-page-stack">
-  <div class="quick-capture-entry-existing panel">
-    <div class="quick-capture-profile-controls">{{content:profile}}</div>
-    <div class="ds-inline-actions">{{content:session}}</div>
+  <div class="quick-capture-workspace-header panel">
+    <div class="quick-capture-workspace-header-section">
+      {{content:profile}}
+    </div>
+    <div class="quick-capture-workspace-header-section">
+      <strong>{{t:quickCapture.connectionHeading}}</strong>
+      {{content:session}}
+    </div>
   </div>
   <div class="quick-capture-entry-existing quick-capture-workspace-grid">
     <div class="ds-page-stack">{{content:entry}}</div>
