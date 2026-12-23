@@ -39,12 +39,14 @@
 
 <!-- wcm-template:deviceStatus -->
 <div class="quick-capture-device-status" data-availability="{{attr:availability}}">
-  <span class="quick-capture-device-icon">{{content:icon}}</span>
-  <div class="quick-capture-device-identity">
-    <strong>{{text:name}}</strong>
-    <p class="quick-capture-device-state" role="status">{{content:statusIcon}}<span>{{t:quickCapture.paired}} · {{text:activity}}</span>
-    </p>
-    <p class="hint quick-capture-device-details">{{text:details}}</p>
+  <div class="quick-capture-device-identity-outer">
+    <span class="quick-capture-device-icon">{{content:icon}}</span>
+    <div class="quick-capture-device-identity">
+      <strong>{{text:name}}</strong>
+      <div class="quick-capture-device-state" role="status">{{content:statusIcon}}<span>{{t:quickCapture.paired}} · {{text:activity}}</span>
+      </div>
+      <div class="hint quick-capture-device-details">{{text:details}}</div>
+    </div>
   </div>
   {{content:disconnect}}
 </div>
@@ -61,10 +63,10 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:qr -->
-<div class="quick-capture-pairing">
-  {{content:image}}
+<div class="quick-capture-pairing"> 
   <div class="quick-capture-pairing-copy">
     <h3>{{t:quickCapture.scanQr}}</h3>
+    {{content:image}}
     <p class="hint">{{t:quickCapture.qrHint}}</p>
     {{content:copy}}
     <details class="quick-capture-fallback" data-reconcile="preserve-open" data-reconcile-key="capture-pairing-code">
@@ -126,19 +128,14 @@
 <!-- wcm-template:workspace -->
 <div class="ds-page-stack">
   <div class="quick-capture-workspace-header panel">
-    <div class="quick-capture-workspace-header-section">
-      {{content:profile}}
-    </div>
-    <div class="quick-capture-workspace-header-section">
-      <strong>{{t:quickCapture.connectionHeading}}</strong>
-      {{content:session}}
-    </div>
+    {{content:profile}}
   </div>
   <div class="quick-capture-entry-existing quick-capture-workspace-grid">
     <div class="ds-page-stack">{{content:entry}}</div>
     <aside class="ds-page-stack">
       {{content:pairing}}
       {{content:queue}}
+      <div class="quick-capture-workspace-session panel">{{content:session}}</div>      
     </aside>
   </div>
 </div>
