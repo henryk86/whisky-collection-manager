@@ -1,0 +1,121 @@
+<!-- wcm-template:selectorControls -->
+<div class="quick-capture-profile-controls">
+  {{content:select}}
+  {{content:manage}}
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:profileManagement -->
+<div class="ds-page-stack">
+  <div class="quick-capture-field-list">{{content:profiles}}</div>
+  <div class="ds-form-actions">{{content:newButton}}</div>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:profileManagementRow -->
+<div class="quick-capture-field-config" data-reconcile-key="{{attr:id}}">
+  <div class="quick-capture-field-config-name">
+    <strong>{{text:name}}</strong>
+    <span class="hint">{{text:description}}</span>
+  </div>
+  <div class="ds-inline-actions">{{content:actions}}</div>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:entry -->
+<div class="quick-capture-entry">
+  <p class="hint">{{t:capture.entryHint}}</p>
+  <form id="quick-capture-entry-form" data-edit-revision="local" data-edit-dirty="true">
+    {{content:existing}}
+    <div class="forms">{{content:fields}}</div>
+    {{content:photo}}
+    <div class="ds-form-actions">{{content:discard}} {{content:save}}</div>
+  </form>
+  <p class="hint" role="status" aria-live="polite">{{text:status}}</p>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:existing -->
+<div class="quick-capture-entry-existing">
+  {{content:search}}
+  {{content:select}}
+  <p class="hint">{{t:capture.existingHint}}</p>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:photo -->
+<div class="quick-capture-entry-photo">
+  <h4>{{t:capture.photo}}</h4>
+  <div data-draft-media role="group" aria-label="{{t:capture.photo}}">
+    <div class="quick-capture-camera-stage" data-capture-camera-stage>
+      <video
+        id="quick-capture-webcam"
+        autoplay
+        playsinline
+        muted
+        hidden></video>
+      <div class="quick-capture-entry-camera-controls" data-capture-camera-actions>{{content:actions}}</div>
+    </div>
+    <div data-draft-media-gallery>
+    </div>
+    <span
+      class="hint"
+      data-draft-media-status
+      role="status"
+      hidden></span>
+  </div>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:profileEditor -->
+<form id="quick-capture-profile-form" class="quick-capture-profile-editor">
+  {{content:name}}
+  {{content:type}}
+  {{content:queue}}
+  <p class="hint">{{t:capture.fieldsHint}}</p>
+  <div class="quick-capture-field-list">{{content:fields}}</div>
+  {{content:addField}}
+  <div class="ds-form-actions">{{content:save}}</div>
+</form>
+<!-- /wcm-template -->
+
+<!-- wcm-template:profileField -->
+<div class="quick-capture-field-config" data-field-key="{{attr:key}}">
+  <div class="quick-capture-field-config-heading">
+    <div class="quick-capture-field-config-name">
+      <strong>{{text:label}}</strong>
+      <span class="hint">{{text:section}}</span>
+    </div>
+    <div class="quick-capture-field-config-actions">{{content:move}}</div>
+  </div>
+  <div class="quick-capture-field-config-options">{{content:options}}</div>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:fieldOptions -->
+<div class="quick-capture-field-options">
+  {{content:required}}
+  {{content:remember}}
+  {{content:fixed}}
+  {{content:defaultField}}
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:addField -->
+<div class="quick-capture-add-field">
+  {{content:picker}}
+  {{content:add}}
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:existingOption -->
+<option value="{{attr:id}}">{{text:label}}</option>
+<!-- /wcm-template -->
+
+
+
+<!-- wcm-template:profileToolbar -->
+<div class="quick-capture-profile-toolbar">
+  {{content:controls}}
+</div>
+<!-- /wcm-template -->

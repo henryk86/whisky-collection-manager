@@ -78,6 +78,7 @@ export const SHARED_BROWSER_FILES = new Set([
   'bottle-status.js',
   'custom-categories.js',
   'collection-selectors.js',
+  'capture-profiles.js',
   'photo-images.js',
   'warehouse-compartments.js',
   'warehouse-bottle-contour.js',

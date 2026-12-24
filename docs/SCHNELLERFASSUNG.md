@@ -63,3 +63,43 @@ Browser nicht schließen/neu laden, bevor Original-Uploads bestätigt sind: auss
 | Kopplung ist abgelaufen oder entzogen | Bei Bedarf erneut anmelden und neu koppeln. Eine abgelaufene Laptop-Sitzung neu starten; bereits gespeicherte Flaschen können in der neuen Sitzung gezielt bereitgestellt werden. |
 
 Weitere technische Verträge: [Architektur](ARCHITEKTUR.md#geräteübergreifende-schnellerfassung), [API](API.md#geräteübergreifende-schnellerfassung), [Anmeldung](ANMELDUNG.md) und [Backup und Restore](DOCKER_BACKUP.md).
+
+## Erfassungsprofile
+
+Die bisherige Schnellerfassung ist das geschützte Profil **Fotoerfassung mit Smartphone**. Es verwendet
+weiterhin dieselbe Geräteverbindung, dieselbe Statusanzeige, dieselbe
+Foto-Warteschlange und denselben Abschlussablauf. Weitere, frei benannte
+Profile werden über **Erfassungsprofile** im gemeinsamen WCM-Dialog erstellt,
+bearbeitet, dupliziert und gelöscht. Die Auswahl des aktiven Profils erfolgt
+in der oberen Steuerleiste; sie verändert weder die Kopplung noch die
+Foto-Warteschlange. Sie steuern ausschließlich die zusätzliche Dateneingabe
+am Laptop.
+
+Ein Profil definiert den Flaschentyp (Sample oder Standard), auswählbare Felder
+aus dem Feldkatalog der bestehenden Abfüllungs- und Flaschenverwaltung,
+Reihenfolge, Pflichtfelder, Standardwerte und die Übernahme des letzten
+Eingabewerts. Im Profil-Editor sind nur bereits ausgewählte Felder sichtbar;
+weitere können mit **Feld hinzufügen** ergänzt oder einzeln entfernt werden. Die Datenfelder stammen ausschließlich aus dem vorhandenen
+Abfüllungs- und Flaschenmodell. Bei neuen Abfüllungen ist ein Titel erforderlich;
+bei vorhandenen Abfüllungen wird nur eine zusätzliche physische Flasche
+angelegt. Das Volumen eines Samples ist das physische Flaschenvolumen in ml,
+nicht das Nennvolumen der zugrunde liegenden Abfüllung.
+Optional kann ein Profil auch den vorhandenen **Lagerort** erfassen. Die Auswahl zeigt Raum, Möbel und Fach aus der Lagerverwaltung; belegte Fächer ohne freie Kapazität werden nicht als neue Ziele angeboten. Die Fachzuordnung wird nach dem Anlegen der physischen Flasche über die bestehende Lager-API gespeichert. Sie ist kein Feld der Abfüllung und erfordert keine Smartphone-Kopplung.
+
+Der Schnellerfassungsarbeitsplatz zeigt links die Eingabe aus dem aktiven Profil
+und rechts die vorhandene QR-Kopplung sowie offene Fotoaufträge. Die
+Sitzungsverwaltung verwendet weiterhin den bisherigen WCM-Dialog und die
+Smartphone-Erfassung die bestehende Rollenumschaltung.
+
+Die Webcam-Steuerung liegt direkt unten im vollständigen Kamerabild:
+Vor dem Start ist nur die Startaktion verfügbar, bei aktiver Kamera
+Aufnahme und Beenden. Webcam und Dateiauswahl verwenden dieselbe Entwurfs-Fotoliste wie der Flascheneditor: Fotos erscheinen unmittelbar als bearbeitbare Kacheln, werden mit den hinterlegten Freistellungs- und Korrektureinstellungen vorbereitet und beim Speichern mit Original sowie Bearbeitungsvarianten übernommen. Profile können festlegen, ob neu gespeicherte
+Flaschen bei laufender Producer-Kopplung außerdem in die vorhandene
+Smartphone-Warteschlange aufgenommen werden. Ohne aktive Kopplung erfolgt
+keine Übergabe. Die Schnellerfassung selbst und ihre Statusanzeige bleiben
+vom Profilwechsel unabhängig.
+
+Erfassungsprofile werden pro Benutzer dauerhaft in
+`data/capture-profiles.json` gespeichert. Diese unabhängige Datei wird bei
+einer vollständigen Datensicherung und Wiederherstellung mit dem übrigen
+`data`-Verzeichnis übernommen. Sie ändert das Collection-JSON-Schema nicht.

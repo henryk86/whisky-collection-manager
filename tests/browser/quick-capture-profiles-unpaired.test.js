@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {session} from './support.js';
+import {requestJson as api} from '../helpers/server.js';
+
+test('browser: profile entry works without a smartphone or capture session', async () => {
+  await session(async ({page, open, base}) => {
+    await open({query: '?view=quick-capture'});
+    await page.locator('[name="captureProfileId"]').waitFor();
+    assert.equal(await page.locator('[data-act="quick-capture-start"]').count(), 1);
+    await page.locator('[data-act="quick-capture-profile-manage"]').click();
+    await page.locator('[data-act="quick-capture-profile-new"]').click();
+    await page.locator('#quick-capture-profile-form').waitFor();
+    await page.locator('[name="profileName"]').fill('Unpaired Samples');
+    await page.locator('#quick-capture-profile-form button[type="submit"]').click();
+    await page.locator('#quick-capture-entry-form').waitFor();
+    assert.equal(await page.locator('[data-act="quick-capture-start"]').count(), 1);
+    assert.equal(await page.locator('[data-act="quick-capture-end"]').count(), 0);
+    await page.locator('[name="entry-name"]').fill('Unpaired Test Sample');
+    await page.locator('#quick-capture-entry-form button[type="submit"]').click();
+    await page.getByText('In diesem Durchgang erfasst: 1').waitFor();
+    const collection = await api(base, '/api/collection');
+    const entry = collection.data.bottlings.find(item => item.name === 'Unpaired Test Sample');
+    assert.ok(entry);
+    assert.equal(entry.bottles[0].volumeType, 'sample');
+    assert.equal(await page.locator('[data-act="quick-capture-end"]').count(), 0);
+    await page.locator('[name="captureProfileId"]').selectOption('standard');
+    assert.equal(await page.locator('#quick-capture-entry-form').count(), 0);
+    assert.equal(await page.locator('[data-act="quick-capture-start"]').count(), 1);
+  });
+});
+
+test('browser: selecting an existing bottling hides immutable bottling fields and keeps bottle fields editable', async () => {
+  await session(async ({page, open, base}) => {
+    await open({query: '?view=quick-capture'});
+    await page.locator('[name="captureProfileId"]').waitFor();
+    await page.locator('[data-act="quick-capture-profile-manage"]').click();
+    await page.locator('[data-act="quick-capture-profile-new"]').click();
+    await page.locator('[name="profileName"]').fill('Existing Bottling Samples');
+    await page.locator('#quick-capture-profile-form button[type="submit"]').click();
+    await page.locator('#quick-capture-entry-form').waitFor();
+    await page.locator('[name="entry-name"]').fill('Existing Sample Bottling');
+    await page.locator('#quick-capture-entry-form button[type="submit"]').click();
+    await page.getByText('In diesem Durchgang erfasst: 1').waitFor();
+    const collection = await api(base, '/api/collection');
+    const bottling = collection.data.bottlings.find(item => item.name === 'Existing Sample Bottling');
+    assert.ok(bottling);
+    await page.locator('[name="existingSearch"]').fill('Existing Sample Bottling');
+    await page.locator('[name="existingBottlingId"]').selectOption(bottling.id);
+    assert.equal(await page.locator('[name="entry-name"]').isVisible(), false);
+    assert.equal(await page.locator('[name="entry-name"]').isDisabled(), true);
+    assert.equal(await page.locator('[name="entry-volumeMl"]').isEnabled(), true);
+    await page.locator('[name="existingBottlingId"]').selectOption('');
+    assert.equal(await page.locator('[name="entry-name"]').isVisible(), true);
+    assert.equal(await page.locator('[name="entry-name"]').isEnabled(), true);
+    await page.locator('[name="existingBottlingId"]').selectOption(bottling.id);
+    await page.locator('[name="entry-volumeMl"]').fill('30');
+    await page.locator('#quick-capture-entry-form button[type="submit"]').click();
+    await page.getByText('In diesem Durchgang erfasst: 2').waitFor();
+    const updated = await api(base, '/api/collection');
+    const result = updated.data.bottlings.find(item => item.id === bottling.id);
+    assert.equal(result.name, 'Existing Sample Bottling');
+    assert.equal(result.bottles.length, 2);
+    assert.ok(result.bottles.some(item => item.volumeMl === 30));
+  });
+});

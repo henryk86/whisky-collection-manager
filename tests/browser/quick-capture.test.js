@@ -449,7 +449,10 @@ test('browser: quick capture edits and deletes a stored photo in the shared edit
     assert.equal(Number(await page.locator('[data-photo-slider="exposure"]').inputValue()), .6);
     await page.locator('[data-photo-editor-tab="cutout"]').click();
     await page.locator('[data-act="photo-editor-remove-cutout"]').click();
-    await page.locator('[data-photo-editor]').waitFor({state: 'detached'});
+    await page.waitForFunction(() => document.querySelector('[data-photo-editor]')?.dataset.photoPreviewSource === 'original' &&
+      document.querySelector('[data-act="photo-editor-remove-cutout"]')?.hidden);
+    assert.equal(await page.locator('[data-photo-editor]').count(), 1, 'cutout removal preserves editor');
+    await page.locator('[data-photo-editor] [data-act="close-modal"]').click();
     await page.waitForFunction(() => {
       const tile = document.querySelector('.quick-capture-active [data-photo-tile]');
       return tile && !tile.querySelector('.photo-cutout-badge') && !tile.querySelector('[data-act="delete-photo"]').disabled;

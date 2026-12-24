@@ -52,6 +52,7 @@ Node.js-Server, native Browser-ES-Module, JSON-Persistenz; kein Frontend-Framewo
 - `settings.json`, `tastingFlights.json`, `distilleries.json`: jeweils **Schema 1**; `externalTastings.json`: **Schema 2**. Sammlungseinstellungen, externe Verkostungen, Flights und Destillerien liegen in getrennten Dateien. Die Sammlungs-API führt die fünf Dateien zu einer vollständigen Sammlung zusammen.
 - `warehouse.json`: **Schema 1**, Räume, Möbel, Fächer und Zuweisungen anhand stabiler IDs; getrennt von der Sammlung.
 - `user.json`: optionale Login- und Kontenverwaltung; nicht im Repository veröffentlichen.
+- `data/capture-profiles.json`: Benutzerbezogene, validierte Erfassungsprofile für die optionale Dateneingabe; Bestandteil vollständiger Sammlungsbackups, unabhängig von der Kopplungsdatei.
 - `.wcm-quick-capture.json` direkt unter `WHISKY_DATA_DIR`: atomar geschriebene, befristete Kopplungen und Flaschenwarteschlangen, Zugangsdaten ausschließlich als Hashes. Diese Datei liegt außerhalb von `data/`, `images/` und `documents/` und ist nicht Bestandteil des Sammlungs-ZIP-Backups. Bereits gespeicherte Flaschen und Fotos werden regulär gesichert.
 - Fotos, Dokumente und lokale Modell-Dateien liegen in eigenen Verzeichnissen. Listenexporte enthalten keine Bilddateien; vollständige ZIP-Backups umfassen die gespeicherten Dateien.
 - Schreibzugriffe werden validiert und serialisiert; Bestandsdateien werden über `shared/durable-files.js` atomar aktualisiert: temporäre Datei schreiben, Datei synchronisieren, veröffentlichen, Elternverzeichnis synchronisieren (POSIX). Referenzierte Medien werden vor den zugehörigen JSON-Metadaten veröffentlicht. Bei einer nachträglichen Synchronisationsstörung dürfen bereits referenzierte neue Dateien nicht gelöscht werden. API-Clients können ETags für Revalidierung und optionale State-Deltas verwenden (siehe [API](API.md)).
@@ -102,6 +103,8 @@ Fachlogik liefert stabile sprachunabhängige IDs; Übersetzung und lokalisierte 
 | `quick-capture-header.js` | Einziger Polling-Zyklus je sichtbarem Tab |
 | `public/app.js` | Lebenszyklus, Weitergabe vollständiger Warteschlangen an bedarfsgeladenen Editor |
 | `quick-capture.js` | Erfassungseditor, Kopplung, lokale Fotoaufträge, Bearbeitungsschutz |
+| `quick-capture-profiles.js` | Bedarfsgeladene Eingabeprofile, Datenerfassung und optionaler Foto-Upload; Standardprofil bleibt ohne eigenes Formular |
+| `server/services/quick-capture-profiles.js` | Separater langlebiger Profilspeicher mit Benutzergrenzen und Revisionskontrolle |
 | `quick-capture-qr.js` | Lokale Kopplungslinks/QR-Codes |
 | `server/services/quick-capture.js` | Kontozuordnung, Rolle, Geräte-Token, Ablauf bei jedem Zugriff |
 

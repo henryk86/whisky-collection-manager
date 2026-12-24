@@ -507,7 +507,7 @@ async function render(route, selector, actions = [], scenario = {}, fixture = {}
       saveCaptureConnection({},${JSON.stringify(visual.pairing.connection)});
       window.dispatchEvent(new Event('storage'));
     })()`);
-    await until(visibleElement(route.includes('quick-capture') ? (visual.pairing.snapshot.role === 'producer' ? '.quick-capture-producer' : '.quick-capture-page details summary') : '.capture-header-button'), 'restored capture credential');
+    await until(visibleElement(route.includes('quick-capture') ? (visual.pairing.snapshot.role === 'producer' ? '[data-act="quick-capture-end"]' : '.quick-capture-page details summary') : '.capture-header-button'), 'restored capture credential');
   }
   for (const action of actions) {
     if (action?.waitFor) {

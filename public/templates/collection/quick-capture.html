@@ -14,7 +14,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:laptopSetup -->
-<h3>{{t:quickCapture.laptop}}</h3>
+<h3>{{t:quickCapture.laptopSetupTitle}}</h3>
 <p class="hint">{{t:quickCapture.setupHint}}</p>
 {{content:start}}
 <!-- /wcm-template -->
@@ -33,27 +33,20 @@
 </details>
 <!-- /wcm-template -->
 
-<!-- wcm-template:producer -->
-<h3>{{t:quickCapture.laptop}}</h3>
-{{content:connectionStatus}}
-{{content:device}}
-{{content:pairing}}
-<p class="hint">{{t:quickCapture.producerHint}}</p>
-{{content:actions}}
-<!-- /wcm-template -->
-
 <!-- wcm-template:connectionStatus -->
 <p role="status" class="muted quick-capture-connection-status">{{text:message}}</p>
 <!-- /wcm-template -->
 
 <!-- wcm-template:deviceStatus -->
 <div class="quick-capture-device-status" data-availability="{{attr:availability}}">
-  <span class="quick-capture-device-icon">{{content:icon}}</span>
-  <div class="quick-capture-device-identity">
-    <strong>{{text:name}}</strong>
-    <p class="quick-capture-device-state" role="status">{{content:statusIcon}}<span>{{t:quickCapture.paired}} · {{text:activity}}</span>
-    </p>
-    <p class="hint quick-capture-device-details">{{text:details}}</p>
+  <div class="quick-capture-device-identity-outer">
+    <span class="quick-capture-device-icon">{{content:icon}}</span>
+    <div class="quick-capture-device-identity">
+      <strong>{{text:name}}</strong>
+      <div class="quick-capture-device-state" role="status">{{content:statusIcon}}<span>{{t:quickCapture.paired}} · {{text:activity}}</span>
+      </div>
+      <div class="hint quick-capture-device-details">{{text:details}}</div>
+    </div>
   </div>
   {{content:disconnect}}
 </div>
@@ -70,10 +63,10 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:qr -->
-<div class="quick-capture-pairing">
-  {{content:image}}
+<div class="quick-capture-pairing"> 
   <div class="quick-capture-pairing-copy">
     <h3>{{t:quickCapture.scanQr}}</h3>
+    {{content:image}}
     <p class="hint">{{t:quickCapture.qrHint}}</p>
     {{content:copy}}
     <details class="quick-capture-fallback" data-reconcile="preserve-open" data-reconcile-key="capture-pairing-code">
@@ -130,4 +123,33 @@
   {{content:facts}}
   {{content:actions}}
 </section>
+<!-- /wcm-template -->
+
+<!-- wcm-template:workspace -->
+<div class="ds-page-stack">
+  <div class="quick-capture-workspace-header panel">
+    {{content:profile}}
+  </div>
+  <div class="quick-capture-entry-existing quick-capture-workspace-grid">
+    <div class="ds-page-stack">{{content:entry}}</div>
+    <aside class="ds-page-stack">
+      {{content:pairing}}
+      {{content:queue}}
+      <div class="quick-capture-workspace-session panel">{{content:session}}</div>      
+    </aside>
+  </div>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:workspaceSession -->
+{{content:status}}
+<div class="ds-inline-actions">{{content:actions}}</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:standardEntry -->
+<div class="quick-capture-workspace-standard">
+  <h3>{{t:quickCapture.standardEntryTitle}}</h3>
+  <p class="hint">{{text:hint}}</p>
+  {{content:actions}}
+</div>
 <!-- /wcm-template -->

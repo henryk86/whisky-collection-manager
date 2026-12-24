@@ -207,13 +207,12 @@ export function createPhotoEditor({state, showModal, closeModal, action, registe
       captureSource = false;
       openIdentity = null;
     });
-    const originalSelection = session.previewCutout;
     registerEditor?.({
       /**
        * Includes source selection, manual mask strokes and new cutout pixels.
        * @return {boolean} Whether there is an uncommitted photo draft.
        */
-      isDirty: () => session.busy || session.previewCutout !== originalSelection || Boolean(session.pendingCutout) || Boolean(session.maskStrokes.length || session.cutoutMaskStrokes.length) ||
+      isDirty: () => session.busy || session.previewCutout !== session.savedPreviewCutout || Boolean(session.pendingCutout) || Boolean(session.maskStrokes.length || session.cutoutMaskStrokes.length) ||
         Object.keys(session.sourceValues).some(source => Object.keys(session.sourceValues[source]).some(key => session.sourceValues[source][key] !== session.savedSourceValues[source][key])),
       ...mutation,
       /**

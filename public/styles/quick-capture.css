@@ -3,7 +3,7 @@
   display: grid;
   gap: var(--ds-space-4);
   min-width: 0;
-  max-width: 960px;
+  max-width: 1440px;
 }
 
 .quick-capture-page > .ds-page-header {
@@ -18,8 +18,7 @@
   gap: var(--ds-space-4);
 }
 
-.quick-capture-role,
-.quick-capture-producer {
+.quick-capture-role {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -28,21 +27,17 @@
 }
 
 .quick-capture-role h3,
-.quick-capture-producer h3,
-.quick-capture-role p,
-.quick-capture-producer p {
+.quick-capture-role p {
   margin: 0;
   overflow-wrap: anywhere;
 }
 
-.quick-capture-role .actions,
-.quick-capture-producer .actions {
+.quick-capture-role .actions {
   margin: 0;
 }
 
 .quick-capture-pairing {
   display: grid;
-  grid-template-columns: minmax(0,224px) minmax(0,1fr);
   align-items: start;
   gap: var(--ds-space-5);
   width: 100%;
@@ -108,11 +103,8 @@
 
 .quick-capture-device-status {
   display: grid;
-  grid-template-columns: auto minmax(0,1fr) auto;
-  align-items: center;
-  gap: var(--ds-space-4);
+  gap: var(--ds-space-3);
   width: 100%;
-  max-width: 560px;
   box-sizing: border-box;
   border: 1px solid var(--ds-color-border);
   border-radius: var(--ds-surface-radius);
@@ -161,19 +153,14 @@
   color: var(--ds-color-status-warning-text);
 }
 
-.quick-capture-device-details {
-  font-size: var(--ds-type-ui-sm);
+.quick-capture-device-identity-outer {
+  display: grid;
+  grid-auto-flow: column;
+  align-items: center;
 }
 
-@media (max-width: 480px) {
-  .quick-capture-device-status {
-    grid-template-columns: auto minmax(0,1fr);
-  }
-
-  .quick-capture-device-status > .btn {
-    grid-column: 1 / -1;
-    justify-self: stretch;
-  }
+.quick-capture-device-details {
+  font-size: var(--ds-type-ui-sm);
 }
 
 @media (max-width: 740px) {
@@ -185,7 +172,6 @@
   }
 
   .quick-capture-page [data-ds-action-toolbar] > .btn,
-  .quick-capture-page .quick-capture-device-status > .btn,
   .quick-capture-page .quick-capture-pairing-copy > .btn {
     width: 100%;
     white-space: normal;
@@ -194,4 +180,183 @@
 
 .quick-capture-active .photo-tile .photo-open {
   cursor: grab;
+}
+
+/* Profile settings supplement the existing paired capture view. */
+.quick-capture-profile-editor,
+.quick-capture-entry,
+.quick-capture-entry-photo {
+  display: grid;
+  gap: var(--ds-space-3);
+  min-width: 0;
+}
+
+.quick-capture-profile-controls,
+.quick-capture-entry-camera-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+  align-items: flex-end;
+  min-width: 0;
+}
+
+.quick-capture-profile-controls > .form-field {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.quick-capture-entry #quick-capture-entry-form {
+  display: grid;
+  gap: var(--ds-space-3);
+}
+
+.quick-capture-entry-existing {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ds-layout-stack-gap);
+  align-items: end;
+}
+
+/* Profile settings span the workspace; the session belongs to the right
+   rail. */
+.quick-capture-workspace-session {
+  display: grid;
+  gap: var(--ds-space-3);
+  min-width: 0;
+}
+
+.quick-capture-workspace-session .quick-capture-connection-status {
+  margin: 0;
+}
+
+.quick-capture-workspace-session .quick-capture-device-status {
+  max-width: none;
+}
+
+.quick-capture-workspace-session > .ds-inline-actions > .btn {
+  width: 100%;
+  min-width: 0;
+  white-space: normal;
+}
+
+@media (max-width: 480px) {
+  .quick-capture-workspace-session > .ds-inline-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.quick-capture-entry-existing .hint {
+  grid-column: 1 / -1;
+}
+
+/* Keep the entire camera sensor frame visible; the controls live on its
+   surface. */
+.quick-capture-camera-stage {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: var(--ds-color-scan-reader-background);
+  border-radius: var(--ds-surface-radius);
+  overflow: hidden;
+}
+
+#quick-capture-webcam:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.quick-capture-camera-stage .quick-capture-entry-camera-controls {
+  position: absolute;
+  inset: auto var(--ds-space-3) var(--ds-space-3);
+  justify-content: center;
+}
+
+.quick-capture-workspace-grid {
+  grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr);
+  align-items: start;
+}
+
+.quick-capture-field-list {
+  display: grid;
+  gap: var(--ds-space-2);
+  min-width: 0;
+}
+
+.quick-capture-field-config {
+  display: grid;
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-3);
+  border: 1px solid var(--ds-color-border);
+  border-radius: var(--ds-surface-radius);
+  min-width: 0;
+}
+
+.quick-capture-field-config-heading,
+.quick-capture-field-config-actions,
+.quick-capture-add-field {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
+.quick-capture-field-config-heading {
+  justify-content: space-between;
+}
+
+.quick-capture-field-config-name {
+  display: grid;
+  gap: var(--ds-space-1);
+  min-width: 0;
+}
+
+.quick-capture-field-config-name .hint {
+  margin: 0;
+}
+
+.quick-capture-field-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(170px, 1.25fr);
+  align-items: end;
+  column-gap: var(--ds-space-3);
+  row-gap: var(--ds-space-2);
+}
+
+.quick-capture-field-options .ds-checkbox-field {
+  min-height: var(--ds-control-height);
+  font-weight: 500;
+}
+
+.quick-capture-add-field {
+  align-items: end;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.quick-capture-add-field > .form-field {
+  flex: 1 1 250px;
+}
+
+@media (max-width: 740px) {
+  .quick-capture-entry-existing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .quick-capture-field-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .quick-capture-field-options > .form-field:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 480px) {
+  .quick-capture-field-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .quick-capture-field-options > .form-field:last-child {
+    grid-column: auto;
+  }
 }
