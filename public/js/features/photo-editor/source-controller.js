@@ -154,6 +154,7 @@ export function createPhotoSources({session, root, findPhoto, syncSliders, stopP
       delete photo.cutout;
       session.pendingCutout = null;
       session.previewCutout = false;
+      session.savedPreviewCutout = false;
       session.image = session.sourceImages.original;
       session.sourceImages.cutout = null;
       session.sourcePixels.cutout = null;

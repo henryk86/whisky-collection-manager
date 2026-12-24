@@ -111,29 +111,6 @@
   padding: var(--ds-space-4);
 }
 
-.quick-capture-device-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ds-space-2);
-}
-
-.quick-capture-device-heading > strong {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.quick-capture-device-heading > .btn {
-  flex-shrink: 0;
-}
-
-.quick-capture-device-summary {
-  display: flex;
-  align-items: center;
-  gap: var(--ds-space-3);
-  min-width: 0;
-}
-
 .quick-capture-device-icon {
   display: grid;
   place-items: center;
@@ -170,7 +147,6 @@
 
 .quick-capture-device-status[data-availability="online"] .quick-capture-device-state {
   color: var(--ds-color-badge-closed-text);
-  grid-template-columns: auto minmax(0,1fr) auto;
 }
 
 .quick-capture-device-status[data-availability="offline"] .quick-capture-device-state {
@@ -196,7 +172,6 @@
   }
 
   .quick-capture-page [data-ds-action-toolbar] > .btn,
-  .quick-capture-page .quick-capture-device-heading > .btn,
   .quick-capture-page .quick-capture-pairing-copy > .btn {
     width: 100%;
     white-space: normal;
@@ -226,7 +201,8 @@
 }
 
 .quick-capture-profile-controls > .form-field {
-  flex: 1 1 240px;
+  flex: 1 1 320px;
+  min-width: 0;
 }
 
 .quick-capture-entry #quick-capture-entry-form {
@@ -243,16 +219,6 @@
 
 /* Profile settings span the workspace; the session belongs to the right
    rail. */
-.quick-capture-workspace-header .quick-capture-profile-controls {
-  align-items: flex-end;
-  flex-wrap: wrap;
-}
-
-.quick-capture-workspace-header .quick-capture-profile-controls > .form-field {
-  flex: 1 1 320px;
-  min-width: 0;
-}
-
 .quick-capture-workspace-session {
   display: grid;
   gap: var(--ds-space-3);
@@ -308,6 +274,7 @@
 
 .quick-capture-workspace-grid {
   grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr);
+  align-items: start;
 }
 
 .quick-capture-field-list {
@@ -371,15 +338,6 @@
 }
 
 @media (max-width: 740px) {
-  .quick-capture-workspace-header .quick-capture-profile-controls {
-    flex-wrap: wrap;
-  }
-
-  .quick-capture-workspace-header-session,
-  .quick-capture-workspace-header-session > .ds-inline-actions {
-    justify-content: flex-start;
-  }
-
   .quick-capture-entry-existing {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -401,8 +359,4 @@
   .quick-capture-field-options > .form-field:last-child {
     grid-column: auto;
   }
-}
-
-.quick-capture-workspace-grid {
-  align-items: start;
 }

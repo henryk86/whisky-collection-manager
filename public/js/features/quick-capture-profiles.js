@@ -132,6 +132,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
    * @return {Array<[string, string]>} Available shelf paths.
    */
   function shelfChoices() {
+    /** @type {Array<[string, string]>} */
     const available = [['', t('warehouse.assignment.withoutLocation')]];
     for (const room of warehouse?.rooms || []) {
       for (const furniture of room.furniture || []) {
@@ -278,7 +279,6 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
       available.sort((a, b) => String(a[1]).localeCompare(String(b[1])));
       return selectInput(t(spec.label), key, [['', '–'], ...available], initialValue(field), options);
     }
-    if (spec.type === 'shelf') return selectInput(t(spec.label), name, shelfChoices(), value);
     if (spec.type === 'status') return selectInput(t(spec.label), key, bottleStatusOptions(), initialValue(field) || 'closed', options);
     if (spec.type === 'category') return selectInput(t(spec.label), key,
       [['', t('forms.bottling.notProvided')], ...Object.entries(categoryLabels(catalog?.settings))], initialValue(field), options);
@@ -480,7 +480,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
       if (!control) continue;
       // A linked bottling is authoritative; only fields of the physical bottle may be edited.
       control.disabled = useExisting;
-      const wrapper = control.closest('label.form-field');
+      const wrapper = /** @type {HTMLElement|null} */ (control.closest('label.form-field'));
       if (wrapper) wrapper.hidden = useExisting;
       if (wrapper) wrapper.style.display = useExisting ? 'none' : '';
     }
@@ -848,7 +848,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   function markDirty() {
     if (current().builtIn) return;
     dirty = true;
-    const manage = document.querySelector('[data-act="quick-capture-profile-manage"]');
+    const manage = /** @type {HTMLButtonElement|null} */ (document.querySelector('[data-act="quick-capture-profile-manage"]'));
     if (manage) manage.disabled = true;
   }
 

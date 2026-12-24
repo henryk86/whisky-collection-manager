@@ -50,9 +50,9 @@ test('browser: standard capture remains paired workflow while profiles add optio
     await page.locator('[data-act="quick-capture-webcam"]').waitFor();
     assert.equal(await page.locator('[data-act="quick-capture-camera-stop"]').count(), 0);
     const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEklEQVR4nGM40WP0Hx9mGBkKACGFoUGE0QVRAAAAAElFTkSuQmCC', 'base64');
-    await page.locator('input[name="captureEntryPhotos"]').setInputFiles({name: 'sample.png', mimeType: 'image/png', buffer: image});
-    await page.locator('.quick-capture-entry-preview').waitFor();
-    assert.equal(await page.locator('.quick-capture-entry-preview').count(), 1);
+    await page.locator('#quick-capture-entry-form input[name="photos"]').setInputFiles({name: 'sample.png', mimeType: 'image/png', buffer: image});
+    await page.locator('#quick-capture-entry-form .photo-tile').waitFor();
+    assert.equal(await page.locator('#quick-capture-entry-form .photo-tile').count(), 1);
     await page.locator('#quick-capture-entry-form button[type="submit"]').click();
     await page.getByText('In diesem Durchgang erfasst: 1').waitFor();
     const collection = await api(base, '/api/collection');

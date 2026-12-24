@@ -19,6 +19,7 @@ export function createPhotoEditorSession() {
     activeBrush: null,
     values: {...EMPTY_PHOTO_ADJUSTMENTS},
     previewCutout: false,
+    savedPreviewCutout: false,
     sourceValues: {
       original: {...EMPTY_PHOTO_ADJUSTMENTS},
       cutout: {...EMPTY_PHOTO_ADJUSTMENTS},
@@ -61,6 +62,7 @@ export function createPhotoDraft(photo, bottleId, photoId) {
   return {
     selection: {bottleId, photoId, sourcePath: basePhotoPath(photo)},
     previewCutout,
+    savedPreviewCutout: previewCutout,
     sourceValues,
     savedSourceValues: {original: {...sourceValues.original}, cutout: {...sourceValues.cutout}},
     values: {...sourceValues[previewCutout ? 'cutout' : 'original']},
