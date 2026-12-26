@@ -80,6 +80,7 @@ export const SHARED_BROWSER_FILES = new Set([
   'collection-selectors.js',
   'capture-profiles.js',
   'capture-profile-references.js',
+  'capture-profile-entry.js',
   'collection-field-rules.js',
   'capture-profile-merge.js',
   'photo-images.js',

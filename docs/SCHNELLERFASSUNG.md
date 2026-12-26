@@ -137,3 +137,5 @@ noch Profile irgendeines Kontos auf ihre ID verweisen. Profil- und Kategorienän
 nutzen dieselbe exklusive Collection-Warteschlange, damit gleichzeitig eintreffende
 Schreibvorgänge keinen neuen verwaisten Kategorieverweis erzeugen.
 Die Datei ändert das Collection-JSON-Schema nicht.
+
+**Speichern und Suche:** Beim erstmaligen Verwenden eines individuellen Profils wird die Sammlung für die Abfüllungssuche geladen. Nach jeder bestätigten Flaschenerfassung wird der Katalog über die vorhandenen, revisionsgesicherten Mutationsergebnisse aktualisiert; eine vollständige Sammlung wird nicht für jede weitere Flasche erneut abgerufen. Bei zwischenzeitlichen Änderungen auf einem anderen Gerät oder fehlendem passenden Validator erfolgt stattdessen eine reguläre erneute Servervalidierung. Neu erfasste Abfüllungen sind sofort in der vorhandenen Suche verfügbar. Die Standard-Schnellerfassung lädt dadurch weiterhin nicht ungefragt die Sammlung und startet keine Kopplungssitzung. Der gemeinsame Bearbeitungsschutz, die getrennte Lagerzuweisung und die lokalen Fotoentwürfe bleiben bestehen.

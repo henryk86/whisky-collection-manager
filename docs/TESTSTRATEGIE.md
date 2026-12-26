@@ -68,6 +68,8 @@ Der Skalierungstest importiert isolierte Bestände mit 10, 100, 600 und 3000 Fla
 
 Docker-Build prüft WebP-Konverter.
 
+**Profil-Refactoring (W-6):** `tests/unit/capture-profile-entry.test.js` verifiziert die DOM-freie Aufteilung von Abfüllungs-, Flaschen- und Lagerdaten und die unveränderte Behandlung fest eingestellter Werte. `tests/browser/quick-capture-profiles-resources.test.js` erstellt über die bestehende Testfixture genau 538 physische Flaschen. Nach Auswahl eines Profils wird eine einzige vollständige Collection-Ressource geladen; zwei erfolgreiche Flaschenerfassungen dürfen keinen zusätzlichen vollständigen `GET /api/collection` auslösen. Die unmittelbar danach ausgeführte Abfüllungssuche muss einen der gerade gespeicherten Datensätze finden. Der Test kontrolliert zusätzlich Routenwechsel und Wiederanbindung des Profileditors sowie eine Flaschenerfassung mit separater, revisionsgesicherter Lagerzuweisung. Fehlt eine validierbare Zustandsdelta-Basis, bleibt das erneute Abrufen über den gemeinsamen Cache der korrekte Fallback; Tests zur Mutation und Revisionskonsistenz sichern diesen Pfad unabhängig ab. Die Profilereignisse sind nur an aktive Seiten-/Modal-Roots gebunden; der Lebenszyklus wird durch bestehende Fotodialog-, Profil-Guard- und neue Navigationsregressionen geprüft. Standard-Kopplung, Kamera, Barcode und echte Mobilgeräte bleiben unabhängig davon eigene Prüffälle.
+
 ## Geräteübergreifende Schnellerfassung
 
 | Testdatei | Abgesicherter Vertrag |

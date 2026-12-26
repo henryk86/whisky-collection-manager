@@ -1,7 +1,7 @@
-import {numberInputOptions, validCaptureFieldValue} from '../../../shared/collection-field-rules.js';
+import {validCaptureFieldValue} from '../../../shared/collection-field-rules.js';
 import {CAPTURE_FIELDS, STANDARD_CAPTURE_PROFILE, newCaptureProfile, normalizeCaptureProfiles} from '../../../shared/capture-profiles.js';
 import {captureProfileReferenceProblems} from '../../../shared/capture-profile-references.js';
-import {editCondition, request} from '../api.js';
+import {editCondition, request, requestCachedJson} from '../api.js';
 import {mergeCaptureProfile} from '../../../shared/capture-profile-merge.js';
 import {getBrowserStorage} from '../browser-storage.js';
 import {newCreationId} from '../domain/creation-id.js';
@@ -13,10 +13,11 @@ import {textInput, selectInput, checkboxInput, areaInput, bindInputSuggestions} 
 import {actionButton, fileAction} from '../ui/buttons.js';
 import {arrowUpIcon, arrowDownIcon, cameraIcon, copyIcon, deleteIcon, editIcon, plusIcon, successIcon, closeIcon} from '../ui/action-icons.js';
 import {matchingBottlings} from './forms/bottling-choice.js';
-import {renderReadonlyBottlingContext, knownMerchants} from './forms/bottle.js';
+import {captureEntryPayload} from '../../../shared/capture-profile-entry.js';
+import {loadResources} from '../ui/refresh-resources.js';
+import {entryField as renderEntryField, profileDefault as renderProfileDefault, shelfChoices as availableShelfChoices} from './quick-capture/profile-fields.js';
+import {renderReadonlyBottlingContext} from './forms/bottle.js';
 import {bottlingDistilleryIds} from '../../../shared/collection-selectors.js';
-import {bottleStatusOptions, categoryLabels} from '../domain/labels.js';
-import {propertyOptions} from '../domain/bottling-properties.js';
 import {startPhotoUploadStatus} from './photos.js';
 import {draftMedia, disposeDraftMedia, updateDraftMediaSelection, appendDraftPhotoFiles, prepareDraftMedia, persistDraftMedia, refreshDraftMedia, handleDraftAttachmentAction, clearDraftMediaSelection} from './forms/media-selection.js';
 import {publishCaptureBottle} from './quick-capture-client.js';
@@ -27,10 +28,10 @@ const MAX_ENTRY_PHOTOS = 6;
 
 /**
  * Renders optional profile-driven entries without changing the paired capture session or queue controller.
- * @param {{state: Object, modal: Object, refresh: Function, redraw: Function}} options Shared application services.
+ * @param {{state: Object, modal: Object, redraw: Function}} options Shared application services.
  * @return {Object} Entry profile presentation, configuration and save actions.
  */
-export function createCaptureProfiles({state, modal, refresh, redraw}) {
+export function createCaptureProfiles({state, modal, redraw}) {
   /** @type {Object[]} */
   let profiles = [];
   let revision = '';
@@ -177,7 +178,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (pendingCatalog) return pendingCatalog;
     const auth = state.auth;
     catalogError = '';
-    pendingCatalog = request('/api/collection', {cache: 'no-store'}).then(response => {
+    pendingCatalog = requestCachedJson('/api/collection').then(response => {
       if (state.auth !== auth) return;
       catalog = response;
       if (!saving) redraw();
@@ -199,7 +200,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (warehouseLoad) return warehouseLoad;
     const auth = state.auth;
     warehouseError = '';
-    warehouseLoad = request('/api/warehouse', {cache: 'no-store'}).then(result => {
+    warehouseLoad = requestCachedJson('/api/warehouse').then(result => {
       if (state.auth !== auth) return;
       warehouse = result;
       if (!saving) redraw();
@@ -208,23 +209,11 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   }
 
   /**
-   * Offers real WCM shelf destinations labelled by room, furniture and compartment.
+   * Uses the shared storage option model without repeatedly scanning every
+   * assignment for each compartment.
    * @return {Array<[string, string]>} Available shelf paths.
    */
-  function shelfChoices() {
-    /** @type {Array<[string, string]>} */
-    const available = [['', t('warehouse.assignment.withoutLocation')]];
-    for (const room of warehouse?.rooms || []) {
-      for (const furniture of room.furniture || []) {
-        for (const shelf of furniture.shelves || []) {
-          const occupied = Object.values(warehouse.assignments || {}).filter(id => id === shelf.id).length;
-          if (shelf.capacity !== null && shelf.capacity !== undefined && occupied >= shelf.capacity) continue;
-          available.push([shelf.id, `${room.name} / ${furniture.name} / ${shelf.name}`]);
-        }
-      }
-    }
-    return available;
-  }
+  function shelfChoices() {return availableShelfChoices(warehouse);}
 
   /** Stops the optional local camera without changing remote device pairing. */
   function stopCamera() {
@@ -353,37 +342,12 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   }
 
   /**
-   * Renders a supported release or physical-bottle field with its native WCM control.
+   * Renders a field through the same shared input widgets as the bottle editor.
    * @param {Object} field Configured field.
-   * @return {import('../ui/render-plan.js').RenderPlan|string} Field control.
+   * @return {import('../ui/render-plan.js').RenderPlan|string} Editable field.
    */
   function entryField(field) {
-    const spec = CAPTURE_FIELDS.find(item => item.key === field.key);
-    if (!spec || spec.type === 'photo' || field.fixed) return '';
-    const key = `entry-${field.key}`;
-    const options = {required: field.required, full: ['name', 'subtitle', 'description', 'comment'].includes(field.key)};
-    if (spec.type === 'shelf') return selectInput(t(spec.label), key, shelfChoices(), initialValue(field), options);
-    if (spec.type === 'distillery') {
-      const available = (catalog?.distilleries || []).map(item => [item.id, item.name]);
-      available.sort((a, b) => String(a[1]).localeCompare(String(b[1])));
-      return selectInput(t(spec.label), key, [['', '–'], ...available], initialValue(field), options);
-    }
-    if (spec.type === 'status') return selectInput(t(spec.label), key, bottleStatusOptions(), initialValue(field) || 'closed', options);
-    if (spec.type === 'category') return selectInput(t(spec.label), key,
-      [['', t('forms.bottling.notProvided')], ...Object.entries(categoryLabels(catalog?.settings))], initialValue(field), options);
-    if (spec.type === 'property') return selectInput(t(spec.label), key, propertyOptions(spec.key), initialValue(field), options);
-    if (spec.type === 'composition') return selectInput(t(spec.label), key,
-      [['', t('forms.bottling.notProvided')], ['true', t('forms.bottling.compositionKnown')], ['false', t('forms.bottling.compositionUnknown')]], initialValue(field), options);
-    if (spec.type === 'completion') return selectInput(t(spec.label), key,
-      [['', t('forms.bottling.notProvided')], ['complete', t('detail.status.complete')], ['incomplete', t('detail.status.incomplete')]], initialValue(field), options);
-    if (spec.type === 'multiline') return areaInput(t(spec.label), key, initialValue(field), options);
-    if (field.key === 'merchant') return textInput(t(spec.label), key, initialValue(field), {
-      ...options, autocomplete: 'off', suggestions: knownMerchants(catalog), maxlength: 180,
-    });
-    if (spec.type === 'number') return textInput(t(spec.label), key, initialValue(field),
-      {...options, ...numberInputOptions(field.key)});
-    return textInput(t(spec.label), key, initialValue(field), {...options,
-      type: ['date', 'url'].includes(spec.type) ? spec.type : 'text', maxlength: spec.type === 'text' ? 180 : undefined});
+    return renderEntryField(field, {catalog, shelfChoices: shelfChoices(), value: initialValue(field)});
   }
 
   /**
@@ -427,11 +391,11 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
         actions: composeMarkup([
           actionButton({icon: successIcon, label: t('common.actions.select'), action: 'quick-capture-profile-use',
             data: {id: profile.id}, disabled: profile.id === selected || referenceProblems(profile).length > 0}),
-          profile.builtIn ? '' : actionButton({icon: editIcon, label: t('capture.edit'),
+          profile.builtIn ? '' : actionButton({icon: editIcon, label: t('common.actions.edit'),
             action: 'quick-capture-profile-edit-one', data: {id: profile.id}}),
           profile.builtIn ? '' : actionButton({icon: copyIcon, label: t('capture.copy'),
             action: 'quick-capture-profile-copy-one', data: {id: profile.id}}),
-          profile.builtIn ? '' : actionButton({icon: deleteIcon, label: t('capture.delete'),
+          profile.builtIn ? '' : actionButton({icon: deleteIcon, label: t('common.actions.delete'),
             action: 'quick-capture-profile-delete-one', data: {id: profile.id}}),
         ]),
       })), ...invalidProfiles.map(item => renderTemplate('profileManagementRow', {
@@ -708,28 +672,8 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
       return false;
     }
     if (submitted && committed && !shelfAssigned) submitted.shelfId = requestedShelf;
-    /** @type {Record<string, string|number|boolean|string[]|null>} */
-    const bottleData = submitted?.bottleData || {volumeType: profile.target, status: valueOf(form, 'status') || 'closed',
-      currency: valueOf(form, 'currency') || 'EUR'};
-    /** @type {Record<string, string|number|boolean|string[]|null>} */
-    const releaseData = submitted?.releaseData || {name: valueOf(form, 'name')};
-    if (!submitted) {
-      for (const field of profile.fields) {
-        const spec = CAPTURE_FIELDS.find(item => item.key === field.key);
-        if (!spec || spec.type === 'photo' || field.key === 'name' || field.key === 'status' || field.key === 'currency') continue;
-        const raw = valueOf(form, field.key);
-        if (!raw) continue;
-        const value = spec.type === 'number' ? Number(raw) :
-          ['property', 'composition'].includes(spec.type) ? raw === 'true' : raw;
-        if (field.key === 'shelfId') continue;
-        if (field.key === 'distilleryId') releaseData.distilleryIds = [raw];
-        else if (field.key === 'nominalVolumeMl') releaseData.volumeMl = value;
-        else if (spec.section === 'bottling') releaseData[field.key] = value;
-        else if (spec.section === 'bottle') bottleData[field.key] = value;
-      }
-    }
-    const savedValues = submitted?.savedValues || Object.fromEntries(profile.fields.filter(field => field.remember).map(field => [field.key, valueOf(form, field.key)]));
-    if (!submitted) submitted = {existing, bottleData, releaseData, savedValues, shelfId: valueOf(form, 'shelfId')};
+    if (!submitted) submitted = {existing, ...captureEntryPayload(profile, key => valueOf(form, key))};
+    const {bottleData, releaseData, savedValues} = submitted;
     if (!creation) creation = {bottlingId: newCreationId(), bottleId: newCreationId()};
     const session = state.auth;
     saving = true;
@@ -755,7 +699,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
       if (submitted.shelfId && !shelfAssigned) {
         // Storage is a separate WCM aggregate. A confirmed bottle ID is reused
         // on retry rather than recreating the bottle after an assignment error.
-        const latest = await request('/api/warehouse', {cache: 'no-store'});
+        const latest = await requestCachedJson('/api/warehouse');
         const location = latest.rooms.flatMap(room => room.furniture.flatMap(furniture => furniture.shelves)).find(shelf => shelf.id === submitted.shelfId);
         if (!location) throw Error(t('warehouse.assignment.selectRequired'));
         await request(`/api/warehouse/bottles/${encodeURIComponent(committed.bottleId)}`, {
@@ -768,11 +712,14 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
       let warning = null;
       if (profile.queuePhotos) warning = await publishCaptureBottle(state.auth, committed.bottlingId, committed.bottleId);
       if (state.auth !== session) return false;
-      catalog = null;
-      warehouse = null;
-      await loadCatalog();
-      if (profile.fields.some(field => field.key === 'shelfId')) await loadWarehouse();
-      try {await refresh('collection');} catch (error) {toast(error.message, true);}
+      // Reuse the validated mutation delta. An external writer or an obsolete
+      // baseline forces the shared loader to revalidate rather than fabricate
+      // a bottling from the POST response.
+      const resources = {collection: catalog, warehouse};
+      const required = ['collection', ...(profile.fields.some(field => field.key === 'shelfId') ? ['warehouse'] : [])];
+      await loadResources(resources, requestCachedJson, 'collection', required, new Set());
+      catalog = resources.collection;
+      warehouse = resources.warehouse;
       remembered[selected] = savedValues;
       count++;
       resetEntry();
@@ -821,39 +768,14 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   }
 
   /**
-   * Uses existing native WCM controls for typed defaults rather than requiring internal enum IDs.
+   * Delegates profile default presentation to the reusable field view.
    * @param {Object} spec Whitelisted field descriptor.
    * @param {string} value Current configured default.
    * @return {import('../ui/render-plan.js').RenderPlan} Localized editable default.
    */
   function profileDefault(spec, value) {
-    const name = `profile-default-${spec.key}`;
-    const label = t('capture.defaultValue');
     const unresolved = referenceProblems({fields: [{key: spec.key, defaultValue: value}]}).length > 0;
-    const referenceOptions = {error: unresolved ? t('capture.invalidReference') : ''};
-    if (spec.type === 'shelf') {
-      const choices = shelfChoices();
-      if (value && !choices.some(([id]) => id === value)) choices.push([value, unresolved ? `${value} (${t('capture.invalidReference')})` : value]);
-      return selectInput(t(spec.label), name, choices, value, referenceOptions);
-    }
-    if (spec.type === 'status') return selectInput(label, name, [['', '–'], ...bottleStatusOptions()], value);
-    if (spec.type === 'category') {
-      const choices = [['', '–'], ...Object.entries(categoryLabels(catalog?.settings))];
-      if (unresolved) choices.push([value, `${value} (${t('capture.invalidReference')})`]);
-      return selectInput(label, name, choices, value, referenceOptions);
-    }
-    if (spec.type === 'property') return selectInput(label, name, propertyOptions(spec.key), value);
-    if (spec.type === 'composition') return selectInput(label, name,
-      [['', '–'], ['true', t('forms.bottling.compositionKnown')], ['false', t('forms.bottling.compositionUnknown')]], value);
-    if (spec.type === 'completion') return selectInput(label, name,
-      [['', '–'], ['complete', t('detail.status.complete')], ['incomplete', t('detail.status.incomplete')]], value);
-    if (spec.type === 'distillery' && catalog?.distilleries) {
-      const choices = [['', '–'], ...catalog.distilleries.map(item => [item.id, item.name]).sort((a, b) => String(a[1]).localeCompare(String(b[1])))];
-      if (unresolved) choices.push([value, `${value} (${t('capture.invalidReference')})`]);
-      return selectInput(label, name, choices, value, referenceOptions);
-    }
-    if (spec.type === 'number') return textInput(label, name, value, numberInputOptions(spec.key));
-    return textInput(label, name, value, {type: ['date', 'url'].includes(spec.type) ? spec.type : 'text', maxlength: 180});
+    return renderProfileDefault(spec, value, {catalog, shelfChoices: shelfChoices(), unresolved});
   }
 
   /**
@@ -990,9 +912,6 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
 
   /** Opens an unsaved named entry profile. @return {Promise<void>|undefined} Opened editor. */
   function addProfile() {if (loaded) return openEditor(newCaptureProfile(newCreationId()));}
-
-  /** Edits the active nonstandard profile. @return {Promise<void>|undefined} Opened editor. */
-  function editProfile() {if (!current().builtIn) return openEditor(current());}
 
   /**
    * Normalizes transient unchecked flags before comparing a profile draft.
@@ -1201,7 +1120,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   async function deleteProfile(id = selected) {
     const profile = profiles.find(item => item.id === id);
     if (!profile || profile.builtIn || dirty || saving) return;
-    if (!await modal.confirm(t('capture.delete'), t('capture.deleteConfirm'), t('capture.delete'))) return;
+    if (!await modal.confirm(t('common.actions.delete'), t('capture.deleteConfirm'), t('common.actions.delete'))) return;
     try {await persist(profiles.filter(item => item.id !== profile.id)); if (selected === profile.id) {selected = 'standard'; rememberSelection(selected); resetEntry();} modal.closeModal(); redraw();}
     catch (error) {await handleProfileListConflict(error);}
   }
@@ -1286,18 +1205,6 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
      * @return {void} Opens the repair modal synchronously when the entry exists.
      */
     'quick-capture-profile-repair-one': button => openRepairProfile(Number(button.dataset.index)),
-    /** Opens the currently selected profile editor.
-     * @return {Promise<void>|undefined} Handler completion.
-     */
-    'quick-capture-profile-edit': () => editProfile(),
-    /** Creates a separate editable copy of the active profile.
-     * @return {Promise<void>} Handler completion.
-     */
-    'quick-capture-profile-copy': () => copyProfile(),
-    /** Removes the active profile after confirmation.
-     * @return {Promise<void>} Handler completion.
-     */
-    'quick-capture-profile-delete': () => deleteProfile(),
     /** Moves one configurable field upward.
      * @param {HTMLElement} button Profile field action with key.
      * @return {void} Handler completion.
@@ -1329,51 +1236,108 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
      */
     'quick-capture-entry-discard': () => discardEntry(),
   };
-  document.addEventListener('click', event => {
-    if (state.page !== 'quick-capture') return;
+  /** @type {Element[]} */
+  let delegatedRoots = [];
+  /**
+   * Dispatches only capture-profile controls before the common root handler.
+   * Other actions (including photo-editor-open) continue through the shared
+   * event dispatcher. No global document listener retains closed forms.
+   * @param {MouseEvent} event Click inside the capture page or shared modal.
+   */
+  function onProfileClick(event) {
     const button = /** @type {HTMLButtonElement|null} */ (/** @type {Element} */ (event.target).closest?.('[data-act]'));
-    const handler = profileActions[button?.dataset?.act];
-    if (button && button.closest('#quick-capture-entry-form [data-draft-media]')) {
+    if (!button || button.disabled) return;
+    if (button.closest('#quick-capture-entry-form [data-draft-media]')) {
       if (['delete-photo', 'move-photo'].includes(button.dataset.act) && handleDraftAttachmentAction(button)) {
-        event.preventDefault(); event.stopImmediatePropagation(); markDirty(); return;
+        event.preventDefault(); event.stopPropagation(); markDirty(); return;
       }
       if (button.dataset.act === 'clear-draft-media') {
-        event.preventDefault(); event.stopImmediatePropagation(); clearDraftMediaSelection(button); markDirty(); return;
+        event.preventDefault(); event.stopPropagation(); clearDraftMediaSelection(button); markDirty(); return;
       }
     }
-    if (!handler || button.disabled) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
+    const handler = profileActions[button.dataset.act];
+    if (!handler) return;
+    event.preventDefault(); event.stopPropagation();
     void Promise.resolve().then(() => handler(button)).catch(error => toast(error.message, true));
-  }, {capture: true});
-  document.addEventListener('submit', event => {
-    if (state.page !== 'quick-capture') return;
+  }
+
+  /**
+   * Routes profile-only form submissions through the shared modal guard.
+   * @param {SubmitEvent} event Submission of an entry or profile form.
+   */
+  function onProfileSubmit(event) {
     const form = /** @type {HTMLFormElement} */ (event.target);
     if (!['quick-capture-entry-form', 'quick-capture-profile-form', 'quick-capture-profile-repair-form'].includes(form.id)) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
+    event.preventDefault(); event.stopPropagation();
     const task = form.id === 'quick-capture-entry-form' ? beginSaveNext(form) :
       form.id === 'quick-capture-profile-repair-form' ? saveRepairProfile() : saveProfile(form);
     void task.catch(error => toast(error.message, true));
-  }, {capture: true});
-  document.addEventListener('input', event => {
-    if (state.page !== 'quick-capture') return;
+  }
+
+  /**
+   * Tracks edited entry controls without interfering with common form inputs.
+   * @param {InputEvent} event Input in the capture form.
+   */
+  function onProfileInput(event) {
     const target = /** @type {HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement} */ (event.target);
     if (!target.closest?.('#quick-capture-entry-form')) return;
     if (target.name.startsWith('entry-')) markDirty();
     if (target.name === 'existingSearch') searchBottlings();
-  }, {capture: true});
-  document.addEventListener('change', event => {
-    if (state.page !== 'quick-capture') return;
+  }
+
+  /**
+   * Owns capture-specific selections and draft photo intake; generic file
+   * inputs continue through the existing editor delegate.
+   * @param {Event} event Change in the capture form.
+   */
+  function onProfileChange(event) {
     const target = /** @type {HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement} */ (event.target);
     if (target.name === 'captureProfileId') selectProfile();
     else if (target.name === 'existingBottlingId' && target.closest?.('#quick-capture-entry-form')) {updateExisting(); markDirty();}
     else if (['photos', 'photoCapture'].includes(target.name) && target instanceof HTMLInputElement && target.closest('#quick-capture-entry-form')) {
-      event.stopImmediatePropagation();
-      selectPhotos(target);
+      event.stopPropagation(); selectPhotos(target);
     }
-  }, {capture: true});
+  }
 
-  return {load, controls, entryPanel, bindCamera, selectProfile, searchBottlings, updateExisting, startCamera, stopCamera, snapshot, selectPhotos,
-    saveNext: beginSaveNext, discardEntry, addProfile, editProfile, saveProfile, moveField, copyProfile, deleteProfile, markDirty, activeEditor, reset};
+  /**
+   * Binds delegated handlers only under the active capture page and shared
+   * modal host. A replaced page root is automatically unbound on the next
+   * paint; the same modal host is never registered twice.
+   */
+  function bindEvents() {
+    const roots = [document.querySelector('.quick-capture-page'), document.querySelector('#modal-root')].filter(Boolean);
+    for (const root of delegatedRoots.filter(root => !roots.includes(root))) unbindRoot(root);
+    for (const root of roots.filter(root => !delegatedRoots.includes(root))) bindRoot(root);
+    delegatedRoots = roots;
+  }
+
+  /**
+   * Attaches capture handlers to one owned render root.
+   * @param {Element} root Capture page or modal host.
+   */
+  function bindRoot(root) {
+    root.addEventListener('click', onProfileClick);
+    root.addEventListener('submit', onProfileSubmit);
+    root.addEventListener('input', onProfileInput);
+    root.addEventListener('change', onProfileChange);
+  }
+
+  /**
+   * Releases all event references when a render root is replaced or left.
+   * @param {Element} root Former capture page or modal host.
+   */
+  function unbindRoot(root) {
+    root.removeEventListener('click', onProfileClick);
+    root.removeEventListener('submit', onProfileSubmit);
+    root.removeEventListener('input', onProfileInput);
+    root.removeEventListener('change', onProfileChange);
+  }
+
+  /** Releases capture event delegation on navigation or authentication reset. */
+  function unbindEvents() {
+    for (const root of delegatedRoots) unbindRoot(root);
+    delegatedRoots = [];
+  }
+
+  return {load, controls, entryPanel, bindCamera, stopCamera, activeEditor, reset, bindEvents, unbindEvents};
 }
