@@ -1,7 +1,7 @@
 import {CAPTURE_FIELDS, STANDARD_CAPTURE_PROFILE, newCaptureProfile, normalizeCaptureProfiles} from '../../../shared/capture-profiles.js';
 import {request} from '../api.js';
 import {newCreationId} from '../domain/creation-id.js';
-import {t} from '../i18n/index.js';
+import {t, formatNumber} from '../i18n/index.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {loadTemplates} from '../ui/templates.js';
 import {replaceContent} from '../ui/dom-renderer.js';
@@ -250,7 +250,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     const previous = select.value;
     const matches = input.value.trim() ? matchingBottlings(catalog, input.value).slice(0, 30) : [];
     const items = [renderTemplate('existingOption', {id: '', label: t('capture.createRelease')}),
-      ...matches.map(item => renderTemplate('existingOption', {id: item.id, label: [item.fullName ?? item.name, item.abv == null ? '' : `${item.abv} % Vol.`, item.bottler].filter(Boolean).join(' · ')}))];
+      ...matches.map(item => renderTemplate('existingOption', {id: item.id, label: [item.fullName ?? item.name, item.abv == null ? '' : `${formatNumber(item.abv)} % Vol.`, item.bottler].filter(Boolean).join(' · ')}))];
     replaceContent(select, composeMarkup(items));
     if (matches.some(item => item.id === previous)) select.value = previous;
     updateExisting();

@@ -2918,7 +2918,6 @@
   "capture.searchHint": "Destillerie, Abfüllung oder Abfüller",
   "capture.existing": "Abfüllung zuordnen",
   "capture.createRelease": "Neue Abfüllung mit Flasche anlegen",
-  "capture.existingHint": "Bestehende Abfüllung bleibt unverändert. Neue benötigt einen Titel.",
   "capture.photo": "Flaschenfotos",
   "capture.selectPhotos": "Fotos auswählen",
   "capture.startCamera": "Webcam starten",

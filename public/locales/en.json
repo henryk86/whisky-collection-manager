@@ -2918,7 +2918,6 @@
   "capture.searchHint": "Distillery, release or bottler",
   "capture.existing": "Assign release",
   "capture.createRelease": "Create release with first bottle",
-  "capture.existingHint": "Existing release stays unchanged. New releases need a title.",
   "capture.photo": "Bottle photos",
   "capture.selectPhotos": "Choose photos",
   "capture.startCamera": "Start webcam",
