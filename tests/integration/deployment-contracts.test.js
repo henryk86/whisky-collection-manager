@@ -189,8 +189,44 @@ for (const [description, file, search, replacement] of [
   [
     'rejects a required status that can skip failed dependencies',
     '.github/workflows/check.yml',
-    'if: always()',
-    'if: success()',
+    '  test:\n    needs: [release-scope, checks, browser-tests, windows-persistence, release-soak]\n    if: always()',
+    '  test:\n    needs: [release-scope, checks, browser-tests, windows-persistence, release-soak]\n    if: success()',
+  ],
+  [
+    'rejects losing the release candidate soak prerequisite',
+    '.github/workflows/check.yml',
+    'needs: [release-scope, checks, browser-tests, windows-persistence, release-soak]',
+    'needs: [release-scope, checks, browser-tests, windows-persistence]',
+  ],
+  [
+    'rejects removing the actual release soak invocation',
+    '.github/workflows/check.yml',
+    'run: npm run test:soak',
+    'run: npm run test:a11y',
+  ],
+  [
+    'rejects releasing with a skipped soak job',
+    '.github/workflows/check.yml',
+    'test "$SOAK_RESULT" = success',
+    'test "$SOAK_RESULT" = skipped',
+  ],
+  [
+    'rejects allowing release soak for feature pull requests',
+    '.github/workflows/check.yml',
+    "github.head_ref == 'develop'",
+    "github.head_ref == 'feature'",
+  ],
+  [
+    'rejects ignoring the soak result in the required job',
+    '.github/workflows/check.yml',
+    'SOAK_RESULT: ${{ needs.release-soak.result }}',
+    'SOAK_RESULT: success',
+  ],
+  [
+    'rejects omitting the original scheduled and manual soak',
+    '.github/workflows/quality.yml',
+    "if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}",
+    'if: ${{ !cancelled() }}',
   ],
   [
     'rejects release preparation without browser verification',

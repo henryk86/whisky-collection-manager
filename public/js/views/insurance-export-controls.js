@@ -21,7 +21,6 @@ export function openedBottleScope(includeOpen, action = 'insurance-open') {
     icon: includeOpen ? minusIcon : plusIcon,
     label: t('insurance.includeOpen'),
     action,
-    size: 'small',
     attributes: {'aria-pressed': String(includeOpen)},
   });
 }

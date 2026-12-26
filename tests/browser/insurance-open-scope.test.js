@@ -22,6 +22,7 @@ test('browser: insurance, finance and settings use the same accessible opened-bo
     await page.locator('[data-act="analytics-section"][data-section="insurance"]').first().click();
     const insurance = page.locator('[data-act="insurance-open"]');
     await insurance.waitFor({state: 'visible'});
+    assert.ok(await insurance.evaluate(node => node.getBoundingClientRect().height >= 44), 'insurance scope uses the standard action height');
     const initial = await snapshot(insurance);
     assert.equal(initial.pressed, 'true');
     await insurance.click();
@@ -32,6 +33,7 @@ test('browser: insurance, finance and settings use the same accessible opened-bo
     await page.locator('[data-act="analytics-section"][data-section="finance"]').first().click();
     const finance = page.locator('[data-act="finance-open"]');
     await finance.waitFor({state: 'visible'});
+    assert.ok(await finance.evaluate(node => node.getBoundingClientRect().height >= 44), 'finance scope uses the standard action height');
     const financeStart = await snapshot(finance);
     assert.equal(financeStart.pressed, 'true');
     assert.equal(financeStart.label, initial.label);
@@ -59,6 +61,7 @@ test('browser: insurance, finance and settings use the same accessible opened-bo
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true,
         `${width}px ${theme}: unexpected horizontal overflow`);
       assert.equal(await settings.isVisible(), true);
+      assert.ok(await settings.evaluate(node => node.getBoundingClientRect().height >= 44), `${width}px ${theme}: settings scope uses the standard action height`);
       if (process.env.WCM_SCOPE_SCREENSHOT === 'true') {
         await page.screenshot({path: `test-artifacts/opened-scope-${width}-${theme}.png`});
       }

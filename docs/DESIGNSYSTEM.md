@@ -21,6 +21,8 @@ Der Umfangsschalter für offene Flaschen wird über `openedBottleScope()` in
 und Finanzen identisch gerendert. Sein Label bleibt beim Schalten stabil;
 `aria-pressed="true"` bedeutet immer „offene Flaschen enthalten“. Jede Ansicht
 behält ihren eigenen fachlichen Zustand und die eigene delegierte Aktion.
+Der beschriftete Schalter verwendet in allen drei Ansichten die reguläre
+44-px-Mindesthöhe der Standardaktionen, auch innerhalb des Exportbereichs.
 
 Die Sammlungsübersicht, Destillerien, Kategorien und fehlenden Versicherungsnachweise verwenden denselben Renderer für Seitenbuttons (`public/js/ui/pagination-controls.js`). Die betreffenden Verwaltungslisten zeigen standardmäßig 24 Einträge pro Seite; Abschnittsabstände entstehen über die bestehenden Layout-Stacks, nicht über benachbarte Selektoren.
 

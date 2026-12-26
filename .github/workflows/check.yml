@@ -118,9 +118,42 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  # Release candidates must pass the complete soak suite before the existing
+  # required `test` status can succeed. Feature PRs keep their fast regressions.
+  release-soak:
+    needs: [release-scope, playwright-image]
+    if: needs.release-scope.outputs.version_only == 'false' && github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: ${{ needs.playwright-image.outputs.image }}
+      options: --init --ipc=host
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: Soak test for develop to main release candidate
+        run: npm run test:soak
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: release-soak-${{ github.run_id }}
+          path: test-artifacts/
+          if-no-files-found: warn
+          retention-days: 14
+
   # Preserve the existing required status and fail closed on skipped/cancelled jobs.
   test:
-    needs: [release-scope, checks, browser-tests, windows-persistence]
+    needs: [release-scope, checks, browser-tests, windows-persistence, release-soak]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -131,14 +164,26 @@ jobs:
           CHECKS_RESULT: ${{ needs.checks.result }}
           BROWSERS_RESULT: ${{ needs.browser-tests.result }}
           WINDOWS_RESULT: ${{ needs.windows-persistence.result }}
+          SOAK_RESULT: ${{ needs.release-soak.result }}
+          RELEASE_PR: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
           set -euo pipefail
           test "$SCOPE_RESULT" = success
           if [ "$VERSION_ONLY" = true ]; then
-            test "$CHECKS_RESULT" = skipped && test "$BROWSERS_RESULT" = skipped && test "$WINDOWS_RESULT" = skipped
+            test "$CHECKS_RESULT" = skipped
+            test "$BROWSERS_RESULT" = skipped
+            test "$WINDOWS_RESULT" = skipped
+            test "$SOAK_RESULT" = skipped
           else
             test "$VERSION_ONLY" = false
-            test "$CHECKS_RESULT" = success && test "$BROWSERS_RESULT" = success && test "$WINDOWS_RESULT" = success
+            test "$CHECKS_RESULT" = success
+            test "$BROWSERS_RESULT" = success
+            test "$WINDOWS_RESULT" = success
+            if [ "$RELEASE_PR" = true ]; then
+              test "$SOAK_RESULT" = success
+            else
+              test "$SOAK_RESULT" = skipped
+            fi
           fi
 
       - uses: actions/checkout@v7

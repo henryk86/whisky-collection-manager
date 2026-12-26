@@ -104,9 +104,16 @@ Docker-Build prüft WebP-Konverter.
 
 Die Unit- und Integrationstests sind Teil von `npm test`, die Browserprüfungen von `npm run test:browser`. Die Browser-Tests verwenden getrennte Browser-Kontexte und teilweise simulierte Geräteinformationen und Netzwerkfehler. Für die praktische Abnahme weiterhin Kamera, Netzwerkwechsel, Hintergrund-/Sperrbildschirm, Sitzungsablauf und längere Foto-Serien mit echten Mobilgeräten prüfen.
 
+Die Chromium-Regression `tests/browser/designsystem-phase5.test.js` sichert die
+44-px-Mindesthöhe aller sichtbaren Exportaktionen einschließlich des gemeinsam
+gerenderten Schalters für offene Flaschen in den Einstellungen bei mobilen und
+Desktop-Breiten ab. `tests/browser/insurance-open-scope.test.js` kontrolliert
+die gleiche Mindesthöhe in Versicherung und Finanzen und die themenabhängige
+Darstellung der Einstellungen.
+
 ## Browser-Testumgebung in CI
 
-- `check.yml`: vollständige Pflichtprüfung bei PR nach `develop`/`main` und manuell.
+- `check.yml`: vollständige Pflichtprüfung bei PR nach `develop`/`main` und manuell. Der verpflichtende Status `test` wartet bei `develop → main` zusätzlich auf den vollständigen 100-Zyklen-Soak-Lauf; bei gewöhnlichen PRs und verifizierten reinen Versions-PRs wird dieser Job übersprungen.
 - `develop-checks.yml`: Commit-Nachrichten bei jedem Push auf `develop`; vollständige Push-Prüfung außer bei sicher erkanntem offenem, konfliktfrei mergebarem Release-PR mit identischem Head und identischem Git-Dateibaum. API-Fehler/Unklarheit/abweichende Revision: vollständige Prüfung. Merge-Kandidat stets Pflicht; direkte Develop-Prüfung umfasst auch Accessibility. Das Develop-Image wird erst nach passenden erfolgreichen Prüfungen gebaut und veröffentlicht; visuelle PR- und Release-Freigaben bleiben unabhängig.
 
 | CI-Umgebung | Vertrag |
@@ -115,7 +122,7 @@ Die Unit- und Integrationstests sind Teil von `npm test`, die Browserprüfungen 
 | `playwright-image.yml` | Lockfile-Version gegen fest deklarierte `playwright-core`-Version des Test-Commits prüfen; Dependabot-Update wechselt Image |
 | Container | Node.js 26, `npm ci`; Chromium `--ipc=host`, Firefox `HOME=/root` (kein fremdes GitHub-Home) |
 | Windows | Persistenzprüfung nativ |
-| Pflichtstatus `test` | Allgemeine Checks, alle drei Browser-Jobs, Windows erfolgreich; Fehler/Skip/Abbruch blockieren |
+| Pflichtstatus `test` | Allgemeine Checks, alle drei Browser-Jobs und Windows erfolgreich; bei `develop → main` zusätzlich Soak erfolgreich. Fehlender, abgebrochener oder übersprungener Soak-Lauf beim Release-Kandidaten blockiert. |
 | `Visual Comparison` | Vergleich muss erfolgreich sein, auch bei fehlgeschlagener Image-Auflösung kein Erfolg |
 | Release-Browserjob | Nur Lesezugriff; Tag/Veröffentlichung außerhalb Testcontainer |
 
@@ -166,6 +173,8 @@ Für reproduzierbare Laufzeitmessungen auf dem Raspberry Pi getrennte Testdaten 
 | Dauerlauf | `npm run test:soak` | 100 Navigations-, Editor- und Schreibzyklen; erzwungene GC vor Stichproben, Server-Heap/External/RSS sowie Browser-Heap, DOM-Knoten, Dokumente und Listener. `WCM_SOAK_CYCLES` erlaubt 20–1000 Zyklen. Anfangsgrenzen sind grobe Regressionsbudgets, kein Nachweis der Abwesenheit sämtlicher Lecks. |
 | Generative Konsistenzprüfung | `npm test` | Reproduzierbare Seeds; Delta-Roundtrips, Validatorinvarianten, generierte Schreibfehler und Recovery aller Teildateien, Lagerzuordnungen gegen ein unabhängiges Modell mit Neustart. |
 | Gezieltes Mutation Testing | `npm run test:mutation` | Neun explizite Fehleroperatoren in einer temporären Kopie, zuerst grüne Referenztests. Nur nachgewiesene Assertion-Fehler gelten als erkannt; überlebende Mutationen und Infrastrukturfehler führen zum Fehler. Kein globaler Mutationsscore. |
+
+**Release-Soak-Gate:** Für einen PR `develop → main` aus demselben Repository startet `check.yml` zusätzlich den Job `release-soak` mit `npm run test:soak` im über die Lockdatei aufgelösten Playwright-Container (Node 26, `npm ci`). Er nutzt die regulären 100 Zyklen und unveränderte Speicher-, DOM- und Listenergrenzen. Der bestehende erforderliche Status `test` prüft das tatsächliche Jobergebnis und wird bei `failed`, `cancelled` oder `skipped` rot. Andere Feature-PRs, direkte `develop`-Prüfungen und verifizierte reine Versions-PRs erhalten keinen zusätzlichen Soak-Lauf; für sie verlangt `test` ausdrücklich `skipped`. Der Job veröffentlicht bei Erfolg und Fehler `test-artifacts/` als `release-soak-<run_id>` (sofern erzeugt). Der Job ist kein eigener zusätzlich zu konfigurierender Branch-Protection-Status: Der bestehende verpflichtende Status `test` muss als required check für `main` eingerichtet bleiben. Dies kann nicht aus dem Repository heraus erzwungen werden. `tests/integration/deployment-contracts.test.js` prüft die Gate-Verkabelung und Fail-Closed-Szenarien; der echte 100-Zyklen-Lauf muss in GitHub Actions erfolgreich sein.
 
 Der Workflow `quality.yml` startet die Barrierefreiheitsprüfung bei PRs und bei vollständigen direkten Develop-Prüfungen, zusätzlich alle erweiterten Analysen wöchentlich und manuell. Er ist getrennt vom bisherigen Pflichtstatus `test`. axe-core wird isoliert und in fester Version installiert; lokal kann der absolute Pfad zur Datei `axe.min.js` über `WCM_AXE_CORE_PATH` angegeben werden (alternativ ein separat installiertes axe-core). Die JSON-Berichte unter `test-artifacts/` werden auch bei Fehlern hochgeladen. Die Browser-Jobs nutzen dasselbe aus der Lockdatei bestimmte Playwright-Image wie die Pflichtprüfungen. WebKit am Desktop ersetzt keine Safari-Abnahme auf einem physischen iPhone; automatisierte WCAG-Regeln ersetzen keine manuelle Prüfung mit Tastatur und Screenreader.
 

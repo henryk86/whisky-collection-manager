@@ -169,18 +169,37 @@ export function verifyDeploymentConfiguration(read = name =>
   requireText(browserImage, 'workflow_call:', 'image resolution must be shared by browser workflows');
   requireText(browserImage, 'node scripts/playwright-image.js', 'image resolution must use the lockfile resolver');
   requireText(checkWorkflow, 'engine: [chromium, webkit, firefox]', 'PR CI must cover Chromium, WebKit and targeted Firefox tests');
+  const browsers = checkWorkflow.split('  browser-tests:\n')[1]?.split('  release-soak:\n')[0] || '';
+  requireText(browsers, 'image: ${{ needs.playwright-image.outputs.image }}', 'browser jobs must use the exact resolved image');
   requireText(checkWorkflow, 'node --test tests/browser/performance-startup.test.js', 'PR CI must execute WebKit performance contracts');
   requireText(checkWorkflow, 'run: npm run test:browser\n', 'PR CI must execute the full Chromium suite');
   requireText(checkWorkflow, 'run: npm run test:browser:webkit\n', 'PR CI must execute functional WebKit scenarios');
   requireText(checkWorkflow, 'run: node --test tests/browser/photo-viewer-zoom.test.js', 'PR CI must execute the Firefox photo zoom regression tests');
   const requiredStatus = checkWorkflow.split('  test:\n')[1]?.split('  windows-persistence:')[0] || '';
-  requireText(requiredStatus, 'needs: [release-scope, checks, browser-tests, windows-persistence]', 'required status must depend on the verified scope, general, browser and Windows checks');
+  requireText(requiredStatus, 'needs: [release-scope, checks, browser-tests, windows-persistence, release-soak]', 'required status must depend on the verified scope, general, browser, Windows and release soak checks');
   requireText(requiredStatus, 'test "$SCOPE_RESULT" = success', 'required status must fail on an unsuccessful release scope');
   requireText(requiredStatus, 'test "$VERSION_ONLY" = false', 'regular checks require a known non-release scope');
-  requireText(requiredStatus, 'test "$CHECKS_RESULT" = skipped && test "$BROWSERS_RESULT" = skipped && test "$WINDOWS_RESULT" = skipped', 'only the verified release scope may omit the regular suite');
+  requireText(requiredStatus, 'test "$CHECKS_RESULT" = skipped\n            test "$BROWSERS_RESULT" = skipped\n            test "$WINDOWS_RESULT" = skipped', 'only the verified release scope may omit the regular suite');
   requireText(requiredStatus, 'WINDOWS_RESULT: ${{ needs.windows-persistence.result }}', 'required status must consume the actual Windows job result');
+  const soak = checkWorkflow.split('  release-soak:\n')[1]?.split('  test:\n')[0] || '';
+  requireText(soak, 'needs: [release-scope, playwright-image]', 'release soak must wait for verified scope and exact browser image');
+  requireText(soak, "needs.release-scope.outputs.version_only == 'false'", 'release metadata PRs must not rerun soak');
+  for (const condition of ["github.event_name == 'pull_request'", "github.base_ref == 'main'",
+    "github.head_ref == 'develop'", 'github.event.pull_request.head.repo.full_name == github.repository']) {
+    requireText(soak, condition, `release soak must be restricted to ${condition}`);
+    requireText(requiredStatus, condition, `required test status must identify ${condition}`);
+  }
+  requireText(soak, 'run: npm run test:soak', 'release candidate must run the full soak suite');
+  requireText(quality, "- name: Long-running browser and server scenario\n        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}\n        run: npm run test:soak", 'periodic quality suite must retain its scheduled and manual soak job');
+  requireText(soak, 'image: ${{ needs.playwright-image.outputs.image }}', 'release soak must reuse the resolved browser image');
+  requireText(soak, 'node-version: 26', 'release soak must use the supported Node version');
+  requireText(soak, 'run: npm ci', 'release soak must use locked dependencies');
+  requireText(requiredStatus, 'SOAK_RESULT: ${{ needs.release-soak.result }}', 'required status must consume the actual soak result');
+  requireText(requiredStatus, 'test "$SOAK_RESULT" = skipped', 'verified release metadata must skip the soak suite');
+  requireText(requiredStatus, 'if [ "$RELEASE_PR" = true ]; then\n              test "$SOAK_RESULT" = success', 'required status must fail closed on release candidate soak failures');
+  requireText(requiredStatus, 'else\n              test "$SOAK_RESULT" = skipped', 'non-release PRs must not start soak');
   requireText(requiredStatus, 'if: always()', 'required status must run even when dependencies fail or are skipped');
-  requireText(requiredStatus, 'test "$CHECKS_RESULT" = success && test "$BROWSERS_RESULT" = success && test "$WINDOWS_RESULT" = success', 'required status must fail closed');
+  requireText(requiredStatus, 'test "$CHECKS_RESULT" = success\n            test "$BROWSERS_RESULT" = success\n            test "$WINDOWS_RESULT" = success', 'required status must fail closed');
   requireText(release, 'needs: [gate, release-browser]', 'release preparation must require the successful browser suite');
   requireText(visual, 'side: [base, head]', 'visual capture must include both exact comparison sides');
   requireText(visual, 'max-parallel: 2', 'visual captures must be allowed to run concurrently');
