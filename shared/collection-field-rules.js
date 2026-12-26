@@ -43,7 +43,9 @@ export function validCollectionNumber(key, value) {
   if (!rule || typeof value !== 'number' || !Number.isFinite(value)) return false;
   if ((rule.positive && value <= 0) || value < rule.min ||
     (rule.max !== undefined && value > rule.max) || (rule.integer && !Number.isInteger(value))) return false;
-  if (rule.step === '0.01' && Math.abs(value * 100 - Math.round(value * 100)) > 1e-8) return false;
+  // Compare with the nearest two-decimal value. Scaling by 100 first would
+  // amplify binary rounding and reject valid amounts above one million.
+  if (rule.step === '0.01' && Math.abs(value - Number(value.toFixed(2))) > Math.max(1e-10, Number.EPSILON * Math.abs(value))) return false;
   return true;
 }
 

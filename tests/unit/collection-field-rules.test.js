@@ -54,6 +54,18 @@ test('capture fixed values reject impossible dates, out-of-range numbers and uns
   assert.equal(validCollectionDate('emptiedAt', '2024-02-29'), true);
 });
 
+test('two-decimal amounts are accepted at every realistic magnitude', () => {
+  for (const amount of [0.29, 0.1 + 0.2, 99999.99, 1048780.84, 1234567.89, 98765432.1, 1234567890.12]) {
+    assert.equal(validCollectionNumber('purchasePrice', amount), true, String(amount));
+  }
+  for (let cents = 100_000_001; cents < 1_000_000_000; cents += 987_653) {
+    assert.equal(validCollectionNumber('purchasePrice', cents / 100), true, String(cents / 100));
+  }
+  for (const amount of [1.005, 33.333, 1234567.891, 98765432.105]) {
+    assert.equal(validCollectionNumber('purchasePrice', amount), false, String(amount));
+  }
+});
+
 test('collection server rejects invalid newly written values but preserves old numbers on unrelated updates', () => {
   for (const value of [500, 100.01, -1, 46.555]) {
     assert.throws(() => normalizeBottling({name: 'Example', abv: value}), {status: 400}, `abv: ${value}`);

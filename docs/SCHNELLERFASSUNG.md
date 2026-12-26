@@ -129,8 +129,11 @@ JSON-Definition kann im geschützten Reparaturdialog ausdrücklich korrigiert
 werden; gespeicherte unbekannte Werte werden niemals stillschweigend entfernt.
 Bei einer syntaktisch unlesbaren Sidecar-Datei bleibt die Standarderfassung
 nutzbar, Profiländerungen sind gesperrt und die Originaldatei muss nach
-Sicherung außerhalb der Oberfläche repariert werden. Restore-Prüfungen lehnen
-ungültige enthaltene Profile vor einem Restore-Commit ab. Beim Löschen eines
+Sicherung außerhalb der Oberfläche repariert werden. Beschädigte Profile
+verhindern keine Wiederherstellung: Die Vorschau weist darauf hin, die Datei
+wird unverändert übernommen und kann danach wie oben beschrieben repariert
+werden. Die gesamte Datei ist auf 4 MiB begrenzt; ein größerer Stand wird vor
+dem Schreiben abgelehnt (`api.errors.captureProfilesTooLarge`). Beim Löschen eines
 Kontos werden dessen Profile entfernt, nicht die Profile anderer Konten.
 Kategorien können nur entfernt werden, wenn weder Abfüllungen, gespeicherte Ansichten
 noch Profile irgendeines Kontos auf ihre ID verweisen. Profil- und Kategorienänderungen

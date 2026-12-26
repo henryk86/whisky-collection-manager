@@ -9,7 +9,7 @@ import {change} from '../storage/collection-store.js';
 import {assert} from '../domain/errors.js';
 import {validPhotoAutomation, validPhotoMaxSide} from '../domain/validation.js';
 import {normalizeSavedViews} from '../../shared/collection-saved-views.js';
-import {readCaptureProfileStore} from '../storage/capture-profile-store.js';
+import {requireCaptureProfileStore} from '../storage/capture-profile-store.js';
 import {captureProfilesUseCategories} from '../../shared/capture-profile-references.js';
 
 /**
@@ -113,7 +113,7 @@ export async function updateCategories(input, expected) {
     const referencedInViews = (collection.settings?.savedViews || []).some(view =>
       (view.filters?.overviewFilters?.whiskyType || []).some(id => removed.has(id)));
     const referencedInProfiles = removed.size > 0 &&
-      captureProfilesUseCategories(readCaptureProfileStore().profilesByUser, removed);
+      captureProfilesUseCategories(requireCaptureProfileStore().profilesByUser, removed);
     assert(!referencedInViews && !collection.bottlings.some(bottling => removed.has(bottling.whiskyType)) && !referencedInProfiles,
       'Kategorie wird noch verwendet', 409, 'api.errors.categoryStillUsed');
     const oldIds = new Set(old.map(category => category.id));

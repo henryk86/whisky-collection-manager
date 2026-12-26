@@ -7,7 +7,7 @@ import {loadCollectionFiles, writeCollectionFiles, hasCollectionTransaction} fro
 import {validateWarehouse, emptyWarehouse} from './warehouse-store.js';
 import {validateStore} from '../domain/auth-store.js';
 import {imageSignatureMatches} from './photos.js';
-import {validateCaptureProfileRestore} from './capture-profile-store.js';
+import {captureProfileRestoreDamaged} from './capture-profile-store.js';
 
 /**
  * Computes SHA-256 with bounded memory, including for large backup archives.
@@ -101,7 +101,7 @@ function validateMedia(root, collection, warehouse) {
  * Validates all persisted data stores and their media references before a restore can be previewed or installed. Missing warehouse and account files are supported for old archives; an installation must preserve current accounts when absent.
  * @param {string} root Extracted archive root.
  * @param {{writeMigrated?: boolean}=} options Whether to persist collection schema upgrades in the staging tree.
- * @return {{bottlings: number, bottles: number, distilleries: number}} Collection preview counts.
+ * @return {{bottlings: number, bottles: number, distilleries: number, captureProfilesDamaged?: true}} Collection preview counts and an optional notice about damaged capture profiles.
  */
 export function validatePreview(root, {writeMigrated = false} = {}) {
   const directory = path.join(root, 'data');
@@ -122,7 +122,8 @@ export function validatePreview(root, {writeMigrated = false} = {}) {
     try {validateStore(JSON.parse(fs.readFileSync(userFile, 'utf8')));}
     catch {throw fail('Ungültige Benutzerdatei in ZIP-Sicherung', 400, 'api.errors.invalidRestoreUsers');}
   }
-  try {validateCaptureProfileRestore(path.join(directory, 'capture-profiles.json'));}
+  let captureProfilesDamaged = false;
+  try {captureProfilesDamaged = captureProfileRestoreDamaged(path.join(directory, 'capture-profiles.json'));}
   catch {throw fail('Ungültige Erfassungsprofile in ZIP-Sicherung', 400, 'api.errors.invalidRestoreCaptureProfiles');}
   const db = migration.collection;
   validateMedia(root, db, warehouse);
@@ -133,5 +134,6 @@ export function validatePreview(root, {writeMigrated = false} = {}) {
     bottlings: db.bottlings.length,
     bottles: db.bottlings.reduce((sum, item) => sum + item.bottles.length, 0),
     distilleries: db.distilleries.length,
+    ...(captureProfilesDamaged ? {captureProfilesDamaged} : {}),
   };
 }

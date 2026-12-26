@@ -4,8 +4,14 @@ import path from 'node:path';
 import {DATA_DIR} from './paths.js';
 import {writeDurableFile} from '../../shared/durable-files.js';
 import {normalizeCaptureProfiles} from '../../shared/capture-profiles.js';
+import {fail} from '../domain/errors.js';
 
 export const CAPTURE_PROFILE_SCHEMA_VERSION = 1;
+/**
+ * Shared read and write limit of the complete sidecar. A confirmed write must
+ * always be readable again, so both directions use exactly this value.
+ */
+export const MAX_CAPTURE_PROFILE_BYTES = 4 * 1024 * 1024;
 const FILE = path.join(DATA_DIR, 'capture-profiles.json');
 
 /**
@@ -71,7 +77,7 @@ export function readCaptureProfileStore(filename = FILE) {
   try {
     if (!fs.lstatSync(filename).isFile()) throw Error('Capture profile path is not a regular file');
     const stat = fs.statSync(filename);
-    if (stat.size > 256 * 1024) throw Error('Capture profile sidecar exceeds maximum size');
+    if (stat.size > MAX_CAPTURE_PROFILE_BYTES) throw Error('Capture profile sidecar exceeds maximum size');
     return parseCaptureProfileStore(JSON.parse(fs.readFileSync(filename, 'utf8')));
   } catch (error) {
     if (error.code === 'ENOENT') return {schemaVersion: CAPTURE_PROFILE_SCHEMA_VERSION, profilesByUser: Object.create(null)};
@@ -80,27 +86,47 @@ export function readCaptureProfileStore(filename = FILE) {
 }
 
 /**
- * Atomically publishes the versioned envelope after a complete in-memory validation.
- * @param {{schemaVersion: number, profilesByUser: Record<string, unknown[]>}} store Sidecar to persist.
+ * Reads the live sidecar for an API operation. Damaged bytes stay untouched and
+ * are reported with one stable error code instead of an internal server error.
+ * @return {{schemaVersion: number, profilesByUser: Record<string, unknown[]>}} Complete live sidecar envelope.
+ * @throws {HttpError} With status 503 if the file needs manual recovery.
  */
-export function writeCaptureProfileStore(store) {
-  const checked = parseCaptureProfileStore(store);
-  writeDurableFile(FILE, `${JSON.stringify(checked, null, 2)}\n`);
+export function requireCaptureProfileStore() {
+  try {return readCaptureProfileStore();}
+  catch {throw fail('Capture profile file needs manual recovery', 503, 'api.errors.captureProfilesStorageInvalid');}
 }
 
 /**
- * Rejects corrupt or future-format backup profiles before the restore commit.
+ * Atomically publishes the versioned envelope after a complete in-memory validation.
+ * @param {{schemaVersion: number, profilesByUser: Record<string, unknown[]>}} store Sidecar to persist.
+ * @throws {HttpError} With status 413 before writing if the result could not be read again.
+ */
+export function writeCaptureProfileStore(store) {
+  const contents = `${JSON.stringify(parseCaptureProfileStore(store), null, 2)}\n`;
+  if (Buffer.byteLength(contents) > MAX_CAPTURE_PROFILE_BYTES) {
+    throw fail('Capture profile sidecar exceeds maximum size', 413, 'api.errors.captureProfilesTooLarge');
+  }
+  writeDurableFile(FILE, contents);
+}
+
+/**
+ * Assesses backup profiles without making the collection depend on them. The
+ * live application tolerates damaged records and unreadable contents, so a
+ * restore keeps the same bytes and only reports the damage for the preview.
  * A missing sidecar is valid for backups predating optional capture profiles.
  * @param {string} filename Extracted backup sidecar path.
+ * @return {boolean} Whether profiles need attention after the restore.
+ * @throws {Error} If the path is not a regular file, including dangling links.
  */
-export function validateCaptureProfileRestore(filename) {
-  // lstat inside the reader also rejects dangling links. existsSync would
-  // incorrectly treat such a link as a missing optional sidecar.
-  const store = readCaptureProfileStore(filename);
-  for (const records of Object.values(store.profilesByUser)) {
-    const {invalidProfiles} = classifyCaptureProfiles(records);
-    if (invalidProfiles.length) throw Error('Backup contains invalid capture profiles');
-  }
+export function captureProfileRestoreDamaged(filename) {
+  // existsSync would treat a dangling link as a missing optional sidecar.
+  const stat = fs.lstatSync(filename, {throwIfNoEntry: false});
+  if (!stat) return false;
+  if (!stat.isFile()) throw Error('Capture profile path is not a regular file');
+  try {
+    return Object.values(readCaptureProfileStore(filename).profilesByUser)
+      .some(records => classifyCaptureProfiles(records).invalidProfiles.length > 0);
+  } catch {return true;}
 }
 
 /**
@@ -110,7 +136,7 @@ export function validateCaptureProfileRestore(filename) {
  * @return {(() => void)|null} Rollback for a later failed user-store write.
  */
 export function removeAccountCaptureProfiles(id) {
-  const store = readCaptureProfileStore();
+  const store = requireCaptureProfileStore();
   if (!Object.hasOwn(store.profilesByUser, id)) return null;
   const previous = structuredClone(store);
   delete store.profilesByUser[id];

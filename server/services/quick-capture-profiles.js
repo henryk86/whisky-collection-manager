@@ -1,4 +1,4 @@
-import {readCaptureProfileStore, writeCaptureProfileStore, classifyCaptureProfiles} from '../storage/capture-profile-store.js';
+import {requireCaptureProfileStore, writeCaptureProfileStore, classifyCaptureProfiles} from '../storage/capture-profile-store.js';
 import {normalizeCaptureProfiles} from '../../shared/capture-profiles.js';
 import {sessionInfo} from './auth.js';
 import {fail} from '../domain/errors.js';
@@ -68,9 +68,7 @@ function requireReferences(profiles) {
  * @return {{profiles: Object[], invalidProfiles: {index: number, name: string, source: string}[], invalidReferences: Object[], editRevision: string, revision: string}} Account's profile configuration.
  */
 export function getCaptureProfiles(request) {
-  let store;
-  try {store = readCaptureProfileStore();}
-  catch {throw fail('Capture profile file needs manual recovery', 503, 'api.errors.captureProfilesStorageInvalid');}
+  const store = requireCaptureProfileStore();
   const records = store.profilesByUser[owner(request)] || [];
   const {profiles, invalidProfiles} = classifyCaptureProfiles(records);
   const editRevision = revision(records);
@@ -106,9 +104,7 @@ function writeProfiles(request, input) {
   let profiles;
   try {profiles = normalizeCaptureProfiles(payload.profiles);}
   catch {throw fail('Invalid capture profile configuration', 400, 'api.errors.invalidCaptureProfiles');}
-  let store;
-  try {store = readCaptureProfileStore();}
-  catch {throw fail('Capture profile file needs manual recovery', 503, 'api.errors.captureProfilesStorageInvalid');}
+  const store = requireCaptureProfileStore();
   const scope = owner(request);
   const current = store.profilesByUser[scope] || [];
   requireEditRevision({profiles: current}, condition);
@@ -166,9 +162,7 @@ function writeRepairedProfile(request, input) {
   let replacement;
   try {[replacement] = normalizeCaptureProfiles([payload.profile]);}
   catch {throw fail('Invalid capture profile replacement', 400, 'api.errors.invalidCaptureProfiles');}
-  let store;
-  try {store = readCaptureProfileStore();}
-  catch {throw fail('Capture profile file needs manual recovery', 503, 'api.errors.captureProfilesStorageInvalid');}
+  const store = requireCaptureProfileStore();
   const scope = owner(request);
   const records = store.profilesByUser[scope] || [];
   requireEditRevision({profiles: records}, condition);
