@@ -126,12 +126,18 @@ export function bindInputSuggestions(form) {
     if (!input || !toggle || !list) continue;
     boundInputSuggestions.add(root);
     const choices = /** @type {HTMLButtonElement[]} */ ([...list.querySelectorAll('button[data-combo-value]')]);
+    /** Closes the suggestion list and updates its expanded state. */
     const close = () => {
       list.hidden = true;
       input.setAttribute('aria-expanded', 'false');
       toggle.setAttribute('aria-expanded', 'false');
     };
 
+    /**
+     * Filters known merchant suggestions and synchronizes their visibility.
+     *
+     * @param {string} filter User-entered text, or empty to show all options.
+     */
     const show = (filter) => {
       const needle = filter.trim().toLocaleLowerCase();
       let visible = 0;
