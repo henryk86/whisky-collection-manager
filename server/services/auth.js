@@ -11,6 +11,7 @@ import {fail} from '../domain/errors.js';
 import {LoginAttemptLimiter} from '../domain/login-attempts.js';
 import {validateStore, SCRYPT_OPTIONS} from '../domain/auth-store.js';
 import {ensureDurableDirectory, writeDurableFile} from '../../shared/durable-files.js';
+import {removeAccountCaptureProfiles} from '../storage/capture-profile-store.js';
 
 /** @typedef {import('node:http').IncomingMessage} AuthRequest */
 /** @typedef {import('node:http').ServerResponse} AuthResponse */
@@ -614,7 +615,17 @@ export function removeUser(req, id) {
     const before = data.users.length;
     data.users = data.users.filter(item => item.id !== id || item.role === 'admin');
     if (before === data.users.length) throw authError('api.errors.userNotFound', 404);
-    save(data);
+    // Clean up this account's independent profile sidecar before committing
+    // its user removal. Roll back the sidecar if persisting users fails.
+    const restoreProfiles = removeAccountCaptureProfiles(id);
+    try {save(data);}
+    catch (error) {
+      if (restoreProfiles) {
+        try {restoreProfiles();}
+        catch (rollbackError) {throw new AggregateError([error, rollbackError], 'Account removal and profile rollback failed');}
+      }
+      throw error;
+    }
     invalidateUser(id);
     return {success: true};
   });

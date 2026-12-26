@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import {writeReadableZip} from '../../shared/backup-zip.js';
 import {domOnly, session, openSettingsFromMenu, openSettingsSection} from './support.js';
@@ -107,5 +108,37 @@ test('browser: restore progress closes on upload and apply errors without discar
     assert.equal(await overlay.count(), 0);
     assert.equal(await confirm.locator('button[type="submit"]').isDisabled(), false);
     assert.equal(await confirm.locator('[name="acknowledge"]').isChecked(), true);
+  });
+});
+
+test('browser: restore preview names damaged capture profiles without blocking the confirmation', {skip: domOnly}, async () => {
+  await session(async ({page, open, dir}) => {
+    const password = 'SicheresTestpasswort-2026-mindestens-14!';
+    const sidecar = path.join(dir, 'data', 'capture-profiles.json');
+    const archives = {};
+    for (const [name, records] of [['intact', []], ['damaged', [{name: 'Alt'}]]]) {
+      fs.writeFileSync(sidecar, JSON.stringify({schemaVersion: 1, profilesByUser: {guest: records}}));
+      archives[name] = path.join(dir, `${name}.zip`);
+      writeReadableZip(dir, archives[name], password);
+    }
+    await open();
+    await openSettingsFromMenu(page);
+    await openSettingsSection(page, 'backups');
+    await page.locator('#backup-admin-key').fill(process.env.BACKUP_ADMIN_TOKEN || 'a'.repeat(64));
+    await page.locator('#backup-unlock-form button[type="submit"]').click();
+    const upload = page.locator('#backup-import-zip-form');
+    const confirm = page.locator('#backup-apply-zip-form');
+    for (const [name, notices] of [['intact', 0], ['damaged', 1]]) {
+      await upload.waitFor();
+      await upload.locator('[name="archive"]').setInputFiles(archives[name]);
+      await upload.locator('[name="password"]').fill(password);
+      await upload.locator('button[type="submit"]').click();
+      await confirm.waitFor();
+      assert.equal(await confirm.locator('[data-backup-profile-notice]').count(), notices, name);
+      if (notices) assert.match(await confirm.innerText(), /Erfassungsprofile sind beschädigt/);
+      assert.equal(await confirm.locator('button[type="submit"]').isEnabled(), true);
+      await confirm.locator('[data-act="close-modal"]').click();
+      await confirm.waitFor({state: 'detached'});
+    }
   });
 });

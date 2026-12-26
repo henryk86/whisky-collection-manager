@@ -151,6 +151,19 @@ export function read() {
 }
 
 /**
+ * Returns only catalogs required to validate capture profile references.
+ * Does not clone physical bottles or compute settings-page aggregates.
+ * @return {{settings: Object, distilleries: {id: string}[]}} Current category and distillery identities.
+ */
+export function readCaptureReferenceCatalog() {
+  loadCurrent();
+  return {
+    settings: {customCategories: structuredClone(cached.settings?.customCategories || [])},
+    distilleries: cached.distilleries.map(item => ({id: item.id})),
+  };
+}
+
+/**
  * Reads just the selected release and referenced catalog entries from the
  * validated in-process store. No unrelated collection records are cloned.
  * @param {string} id Bottling identifier.

@@ -46,14 +46,14 @@ test('custom categories persist, appear on bottlings and exports, and protect us
 test('custom category names and IDs are validated; unused categories can be deleted', async () => {
   const server = await startTestServer();
   try {
-    const invalid = [
-      [{...vodka, name: 'Single Malt Scotch Whisky'}],
-      [{...vodka, name: 'Vodka'}, {...vodka, id: 'custom_83683a0a-5fe8-478a-9b46-c4e3a8b8b59f', name: 'vodka'}],
-      [{...vodka, name: ''}],
-      [{...vodka, id: 'single_malt'}],
+    const cases = [
+      {categories: [{...vodka, name: 'Single Malt Scotch Whisky'}], status: 409},
+      {categories: [{...vodka, name: 'Vodka'}, {...vodka, id: 'custom_83683a0a-5fe8-478a-9b46-c4e3a8b8b59f', name: 'vodka'}], status: 409},
+      {categories: [{...vodka, name: ''}], status: 400},
+      {categories: [{...vodka, id: 'single_malt'}], status: 400},
     ];
-    for (const categories of invalid) {
-      assert.equal((await requestJson(server.base, '/api/settings/categories', 'PUT', {categories})).status, 400);
+    for (const {categories, status} of cases) {
+      assert.equal((await requestJson(server.base, '/api/settings/categories', 'PUT', {categories})).status, status);
     }
     assert.equal((await requestJson(server.base, '/api/settings/categories', 'PUT', {categories: [vodka]})).status, 200);
     assert.equal((await requestJson(server.base, '/api/settings/categories', 'PUT', {categories: []})).status, 200);
@@ -62,5 +62,35 @@ test('custom category names and IDs are validated; unused categories can be dele
     assert.equal(generated.status, 200);
     assert.match(generated.data.customCategories[0].id, /^custom_[0-9a-f-]{36}$/);
     assert.equal(generated.data.customCategories[0].name, 'Rum');
+  } finally {await server.stop();}
+});
+
+
+test('category name collisions return a dedicated localized error without changing stored categories', async () => {
+  const server = await startTestServer();
+  try {
+    const duplicate = {...vodka, id: 'custom_83683a0a-5fe8-478a-9b46-c4e3a8b8b59f', name: 'vOdKa'};
+    for (const categories of [
+      [vodka, duplicate],
+      [{...vodka, name: 'SINGLE MALT SCOTCH WHISKY'}],
+    ]) {
+      const reply = await requestJson(server.base, '/api/settings/categories', 'PUT', {categories});
+      assert.equal(reply.status, 409, JSON.stringify(reply.data));
+      assert.equal(reply.data.errorCode, 'api.errors.categoryNameTaken');
+      assert.deepEqual((await requestJson(server.base, '/api/collection')).data.settings.customCategories, undefined);
+    }
+    const malformed = await requestJson(server.base, '/api/settings/categories', 'PUT', {
+      categories: [{...vodka, id: 'not-an-id'}, duplicate],
+    });
+    assert.equal(malformed.status, 400);
+    assert.equal(malformed.data.errorCode, 'api.errors.invalidCollectionSettings');
+    assert.equal((await requestJson(server.base, '/api/settings/categories', 'PUT', {categories: [vodka]})).status, 200);
+    const stillUsed = await requestJson(server.base, '/api/bottlings', 'POST', {
+      name: 'With category', whiskyType: vodka.id, firstBottle: {status: 'closed'},
+    });
+    assert.equal(stillUsed.status, 201);
+    const blocked = await requestJson(server.base, '/api/settings/categories', 'PUT', {categories: []});
+    assert.equal(blocked.status, 409);
+    assert.equal(blocked.data.errorCode, 'api.errors.categoryStillUsed');
   } finally {await server.stop();}
 });

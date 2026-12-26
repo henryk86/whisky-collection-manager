@@ -61,9 +61,12 @@ Szenario im tatsächlich erfassten Checkout einmal pro Testserver angelegt. Jede
 Fixture-Provider ist eindeutig registriert; fehlende Provider oder fehlerhafte
 API-Antworten sind blockierende Fehler. Dadurch fragt ein älterer BASE-Stand
 keine erst später eingeführten Endpunkte ab, während HEAD sämtliche aktuellen
-Fixtures zwingend bereitstellen muss. Es gibt keine API-spezifischen
-BASE-Ausnahmen. Neue Funktionen erhalten einen eigenen Provider und verweisen
-im Katalog darauf, statt die globale Fixture-Erzeugung zu erweitern.
+Fixtures zwingend bereitstellen muss. Die Fixture-Erzeugung selbst hat keine
+API-spezifischen BASE-Ausnahmen. Allein der unten dokumentierte, eindeutig
+identifizierte 404 für die spätere Kategorien-API ist beim dynamischen
+Szenarienvergleich eines älteren BASE-Standes erlaubt. Neue Funktionen erhalten
+einen eigenen Provider und verweisen im Katalog darauf, statt die globale
+Fixture-Erzeugung zu erweitern.
 
 Der neue Block mit 60 Szenarien und 174 Aufnahmen wird in einem eigenen isolierten
 Server und Datenverzeichnis nach den bisherigen anonymen und authentifizierten
@@ -95,7 +98,11 @@ unverändert. Erst ein nachweislich fehlendes Debug-Modul zusammen mit HTTP 404
 beim lokalen Debug-Endpunkt erlaubt das Auslassen der 18 neuen Basisaufnahmen;
 der Kandidat muss alle liefern. `npm run test:visual -- --debug-toolbar-only`
 ist eine separate, ausschließlich lokale Aufnahmematrix. Die Filter-Szenarien prüfen zusätzlich horizontalen Überlauf und die
-vertikale Anordnung der Geschmacksachsen. `modal-flight-expanded` öffnet sämtliche
+vertikale Anordnung der Geschmacksachsen. Nach dem Öffnen des Geschmacksfilters
+wartet der Capture-Harness auf die lazy geladenen Bedienelemente und nach jeder
+Achsenwahl auf die neu gerenderten Eingaben. Ein sichtbares Filterpanel allein
+beweist nicht, dass die zugehörigen Controls bereits vorhanden sind. Diese
+Bereitschaftsprüfung gilt in BASE und HEAD gleichermaßen. `modal-flight-expanded` öffnet sämtliche
 Fassgruppen und Untertypen über die echten Bedienelemente, aktiviert Altersspanne
 und harte Filter. Normale Seiten werden über ihre gesamte Dokumenthöhe aufgenommen,
 bei unveränderter Layout-Viewport-Höhe von 1100 px. Lazy-Loading-Bilder werden

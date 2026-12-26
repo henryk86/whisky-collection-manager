@@ -1,3 +1,5 @@
+import {validCaptureFieldValue} from './collection-field-rules.js';
+
 /**
  * Supported field descriptors for optional quick-capture entry profiles.
  * Profiles configure existing collection fields; they never add collection schema fields.
@@ -96,12 +98,7 @@ export function normalizeCaptureProfiles(input) {
       if (!spec || used.has(field.key) || typeof field.required !== 'boolean' || typeof field.remember !== 'boolean' ||
         typeof field.defaultValue !== 'string' || field.defaultValue.length > 180) throw new TypeError('Invalid quick-capture field');
       if (spec.type === 'photo' && (field.required || field.remember || field.defaultValue || field.fixed)) throw new TypeError('Invalid photo configuration');
-      if (spec.type === 'number' && field.defaultValue && (!Number.isFinite(Number(field.defaultValue)) || Number(field.defaultValue) < 0)) throw new TypeError('Invalid number default');
-      if (spec.type === 'status' && field.defaultValue && !['closed', 'open', 'empty'].includes(field.defaultValue)) throw new TypeError('Invalid status default');
-      if (spec.type === 'property' && field.defaultValue && !['true', 'false'].includes(field.defaultValue)) throw new TypeError('Invalid property default');
-      if (spec.type === 'composition' && field.defaultValue && !['true', 'false'].includes(field.defaultValue)) throw new TypeError('Invalid composition default');
-      if (spec.type === 'completion' && field.defaultValue && !['complete', 'incomplete'].includes(field.defaultValue)) throw new TypeError('Invalid completion default');
-      if (spec.type === 'date' && field.defaultValue && !/^\d{4}-\d{2}-\d{2}$/.test(field.defaultValue)) throw new TypeError('Invalid date default');
+      if (!validCaptureFieldValue(spec, field.defaultValue)) throw new TypeError('Invalid capture field default');
       if (field.fixed !== undefined && typeof field.fixed !== 'boolean') throw new TypeError('Invalid fixed field');
       if (field.fixed && !field.defaultValue.trim()) throw new TypeError('Fixed field needs a default');
       used.add(field.key);

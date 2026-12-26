@@ -2,7 +2,7 @@ import {composeMarkup} from './render-plan.js';
 import {loadTemplates} from './templates.js';
 
 const renderTemplate = await loadTemplates('components/fields.html');
-const boundInputSuggestions = new WeakSet();
+const boundSuggestions = new WeakSet();
 
 /**
  * Options shared by the design-system form controls.
@@ -120,18 +120,17 @@ export const textInput = (label, name, value = '', options = {}) => {
 export function bindInputSuggestions(form) {
   if (!form || typeof form.querySelectorAll !== 'function') return;
   for (const root of form.querySelectorAll('[data-input-suggestions]')) {
-    if (!(root instanceof HTMLElement) || boundInputSuggestions.has(root)) continue;
+    if (!(root instanceof HTMLElement) || boundSuggestions.has(root)) continue;
     const input = /** @type {HTMLInputElement|null} */ (root.querySelector('input'));
     const toggle = /** @type {HTMLButtonElement|null} */ (root.querySelector('[data-combo-toggle]'));
     const list = /** @type {HTMLElement|null} */ (root.querySelector('[data-combo-list]'));
     if (!input || !toggle || !list) continue;
-    boundInputSuggestions.add(root);
+    boundSuggestions.add(root);
     const choices = /** @type {HTMLButtonElement[]} */ ([...list.querySelectorAll('button[data-combo-value]')]);
     /** Closes the suggestion list and updates its expanded state. */
     const close = () => {
       list.hidden = true;
-      input.setAttribute('aria-expanded', 'false');
-      toggle.setAttribute('aria-expanded', 'false');
+      for (const control of [input, toggle]) control.setAttribute('aria-expanded', 'false');
     };
 
     /**
@@ -141,14 +140,14 @@ export function bindInputSuggestions(form) {
      */
     const show = (filter) => {
       const needle = filter.trim().toLocaleLowerCase();
-      let visible = 0;
+      let visible = false;
       for (const option of choices) {
         option.hidden = Boolean(needle) && !option.textContent.toLocaleLowerCase().includes(needle);
-        if (!option.hidden) visible++;
+        visible ||= !option.hidden;
       }
       list.hidden = !visible;
-      input.setAttribute('aria-expanded', String(Boolean(visible)));
-      toggle.setAttribute('aria-expanded', String(Boolean(visible)));
+      input.setAttribute('aria-expanded', String(visible));
+      toggle.setAttribute('aria-expanded', String(visible));
     };
     input.addEventListener('input', () => show(input.value));
     input.addEventListener('focus', () => {if (input.value) show(input.value);});
@@ -181,8 +180,13 @@ export function bindInputSuggestions(form) {
     root.addEventListener('focusout', event => {
       if (!root.contains(/** @type {Node|null} */ (event.relatedTarget))) close();
     });
-    document.addEventListener('pointerdown', event => {
-      if (!root.contains(/** @type {Node} */ (event.target))) close();
+    root.addEventListener('wcm:close', close);
+    const doc = root.ownerDocument;
+    if (boundSuggestions.has(doc)) continue;
+    boundSuggestions.add(doc);
+    doc.addEventListener('pointerdown', event => {
+      for (const combo of doc.querySelectorAll('[data-input-suggestions]'))
+        if (!combo.contains(/** @type {Node|null} */ (event.target))) combo.dispatchEvent(new Event('wcm:close'));
     });
   }
 }

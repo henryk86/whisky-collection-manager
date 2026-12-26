@@ -16,6 +16,16 @@ Die Anwendung verwendet bestehende Farben und Typografie; das Designsystem verei
 | Panel/Card, DetailField/Grid, EmptyState, LoadingState, Divider, Toolbar, Dokumententabelle | `public/js/ui/content.js` | `public/styles/content.css` |
 | Spezialdarstellungen | jeweilige `views/` und `ui/` | `collection.css`, `bottle-details.css`, `analytics.css`, `warehouse.css`, weitere Fachstyles |
 
+Der Umfangsschalter für offene Flaschen wird über `openedBottleScope()` in
+`public/js/views/insurance-export-controls.js` für Versicherung, Einstellungen
+und Finanzen identisch gerendert. Wie beim Samples-Schalter benennen Label und
+Icon die nächste Aktion: Minus mit „ausschließen“, solange offene Flaschen
+enthalten sind, sonst Plus mit „einschließen“. `aria-pressed="true"` bedeutet
+immer „offene Flaschen enthalten“. Jede Ansicht
+behält ihren eigenen fachlichen Zustand und die eigene delegierte Aktion.
+Der beschriftete Schalter verwendet in allen drei Ansichten die reguläre
+44-px-Mindesthöhe der Standardaktionen, auch innerhalb des Exportbereichs.
+
 Die Sammlungsübersicht, Destillerien, Kategorien und fehlenden Versicherungsnachweise verwenden denselben Renderer für Seitenbuttons (`public/js/ui/pagination-controls.js`). Die betreffenden Verwaltungslisten zeigen standardmäßig 24 Einträge pro Seite; Abschnittsabstände entstehen über die bestehenden Layout-Stacks, nicht über benachbarte Selektoren.
 
 Die Landkarte und die interaktive 3D-Raumansicht verwenden denselben Vollbild-Controller (`public/js/ui/viewport-fullscreen.js`), jeweils mit fachspezifischen CSS-Flächen und identischen Ein-/Ausgangsaktionen. In beiden Fällen bleibt die App-Modalebene verwendbar.
