@@ -3,6 +3,7 @@ import {loadTemplates} from './templates.js';
 
 const renderTemplate = await loadTemplates('components/fields.html');
 const boundInputSuggestions = new WeakSet();
+const boundSuggestionDocuments = new WeakSet();
 
 /**
  * Options shared by the design-system form controls.
@@ -112,6 +113,36 @@ export const textInput = (label, name, value = '', options = {}) => {
 };
 
 /**
+ * Closes a mounted editable combobox without retaining its form after removal.
+ *
+ * @param {Element} root Current combobox container.
+ */
+function closeInputSuggestions(root) {
+  const input = /** @type {HTMLInputElement|null} */ (root.querySelector('input'));
+  const toggle = /** @type {HTMLButtonElement|null} */ (root.querySelector('[data-combo-toggle]'));
+  const list = /** @type {HTMLElement|null} */ (root.querySelector('[data-combo-list]'));
+  if (!input || !toggle || !list) return;
+  list.hidden = true;
+  input.setAttribute('aria-expanded', 'false');
+  toggle.setAttribute('aria-expanded', 'false');
+}
+
+/**
+ * Handles outside clicks for all currently mounted comboboxes. A single
+ * document listener replaces per-form closures, including forms removed by
+ * the quick-capture view without a modal disposal event.
+ *
+ * @param {PointerEvent} event Pointer press dispatched on the document.
+ */
+function closeOutsideInputSuggestions(event) {
+  const doc = /** @type {Document} */ (event.currentTarget);
+  const target = /** @type {Node|null} */ (event.target);
+  for (const root of doc.querySelectorAll('[data-input-suggestions]')) {
+    if (!root.contains(target)) closeInputSuggestions(root);
+  }
+}
+
+/**
  * Binds a single editable combobox with a filtered list of known values.
  * Only its text input has a form name; selecting a suggestion is optional.
  *
@@ -126,12 +157,15 @@ export function bindInputSuggestions(form) {
     const list = /** @type {HTMLElement|null} */ (root.querySelector('[data-combo-list]'));
     if (!input || !toggle || !list) continue;
     boundInputSuggestions.add(root);
+    const doc = root.ownerDocument;
+    if (!boundSuggestionDocuments.has(doc)) {
+      doc.addEventListener('pointerdown', closeOutsideInputSuggestions);
+      boundSuggestionDocuments.add(doc);
+    }
     const choices = /** @type {HTMLButtonElement[]} */ ([...list.querySelectorAll('button[data-combo-value]')]);
     /** Closes the suggestion list and updates its expanded state. */
     const close = () => {
-      list.hidden = true;
-      input.setAttribute('aria-expanded', 'false');
-      toggle.setAttribute('aria-expanded', 'false');
+      closeInputSuggestions(root);
     };
 
     /**
@@ -180,9 +214,6 @@ export function bindInputSuggestions(form) {
     });
     root.addEventListener('focusout', event => {
       if (!root.contains(/** @type {Node|null} */ (event.relatedTarget))) close();
-    });
-    document.addEventListener('pointerdown', event => {
-      if (!root.contains(/** @type {Node} */ (event.target))) close();
     });
   }
 }
