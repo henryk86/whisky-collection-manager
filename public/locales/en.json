@@ -2698,7 +2698,7 @@
   "quickCapture.setupHint": "Start capturing here to get a QR code for your phone.",
   "quickCapture.showCode": "Show pairing code",
   "quickCapture.start": "Start laptop session",
-  "quickCapture.summary": "{done} completed · {pending} pending",
+  "quickCapture.summary": "{pending} pending · {done} completed",
   "quickCapture.title": "Quick capture",
   "quickCapture.waiting": "Ready for the next bottle",
   "quickCapture.waitingHint": "Add a bottle on the laptop. It will appear here automatically.",

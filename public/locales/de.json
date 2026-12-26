@@ -2698,7 +2698,7 @@
   "quickCapture.setupHint": "Starte hier die Erfassung. Du erhältst einen QR-Code für dein Smartphone.",
   "quickCapture.showCode": "Kopplungscode anzeigen",
   "quickCapture.start": "Laptop-Sitzung starten",
-  "quickCapture.summary": "{done} abgeschlossen · {pending} ausstehend",
+  "quickCapture.summary": "{pending} ausstehend · {done} abgeschlossen",
   "quickCapture.title": "Schnellerfassung",
   "quickCapture.waiting": "Bereit für die nächste Flasche",
   "quickCapture.waitingHint": "Lege am Laptop eine Flasche an. Sie erscheint hier automatisch.",
