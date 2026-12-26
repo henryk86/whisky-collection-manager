@@ -59,6 +59,11 @@ Nur für `?view=settings` steigt deshalb die JS-Grenze von 590.000 auf
 591.000 Byte. Die anderen Routengrenzen, CSS-, Locale- und Test-Assertions
 bleiben unverändert. Bestehende Kommentare werden dafür nicht gekürzt.
 
+**Sammlungsübersicht – Aufteilung nach Flaschen und Samples:** Die Kacheln
+weisen beide Arten getrennt aus. Die JS-Startlast der Startseite steigt dadurch
+knapp über 590.000 Byte; ihre Grenze beträgt deshalb wie bei den Einstellungen
+591.000 Byte.
+
 **Cache:** Native HTTP-Browser messen versionierte Ressourcen zusätzlich via Resource Timing. Warmnavigation: tatsächliche Build-Anfragen am Testserver, höchstens 10 % der kalten HTTP-Antwortkörper, Status 200/304, gleiche Build-Kennung und Pfade. Kein Vertrauen auf Resource-Timing-Treffer. Expliziter Reload nur Diagnose (unterschiedliche Engine-Revalidierung). DOM-only kann HTTP-Cache-Verträge nicht prüfen.
 
 Der Skalierungstest importiert isolierte Bestände mit 10, 100, 600 und 3000 Flaschen über die öffentliche API. Der Direktaufruf derselben einzelnen Abfüllung muss in allen Fällen ohne vollständige Sammlung oder Lagerverwaltung auskommen und insgesamt unter 4000 Byte API-Antworten bleiben. Die Tests messen keine Server-Laufzeitgrenze. Chromium protokolliert zusätzlich Skript- und Task-Zeit über CDP, ohne absolute Zeitgrenzen wegen unterschiedlicher Hardware und Runner-Last. Fotodaten, echte Mobilgeräte und langfristige CPU-/Speicherbelastung erfordern weiterhin getrennte Messungen.

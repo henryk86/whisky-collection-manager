@@ -138,6 +138,14 @@ test(
       'Geschlossen must be shown before Geöffnet'
     );
     await assertDom(stats, "span:has(+ strong)", {text: "Bestand gesamt", nextText: "4"});
+    assert.equal((await domElements(stats, 'small')).length, 0, 'the breakdown is omitted without samples');
+    const details = async bottles => (await domElements(domScope(renderHome(null,
+      [{id: 'one', name: 'One', distilleryIds: [], bottles: [], createdAt: '2026-01-01'}], bottles), '.stats'), 'small')).map(element => element.text);
+
+    const typed = type => ({...physicalBottles[0], volumeType: type});
+    assert.deepEqual(await details([typed('sample'), typed('standard'), {status: 'open', volumeType: 'standard'}]),
+      ['Flaschen: 2 · Samples: 1', 'Flaschen: 1 · Samples: 1', 'Flaschen: 1'], 'zero samples are omitted; bottlings have no breakdown');
+    assert.deepEqual(await details([typed('sample')]), ['Samples: 1', 'Samples: 1'], 'zero bottles and empty tiles are omitted');
     assert.equal((new RegExp("Unvollständig|Ungeöffnet \\/ geöffnet").test(await domText(stats))), false);
   }
 );

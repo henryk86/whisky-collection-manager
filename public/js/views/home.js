@@ -446,7 +446,7 @@ export function createHomeView({
   function home() {
     state.collectionStorageRequired = state.overviewMode === 'bottles' && ((state.view === 'table' && columnSelection.bottles.includes('storage')) || ['storageFieldAsc', 'storageFieldDesc'].includes(state.sort));
     requestStorage();
-    const {collection, physical, total, open, closed, establishedYear, mode,
+    const {collection, physical, total, stock, establishedYear, mode,
       selectedColumns, label, distilleries, distillery, list, pageSize,
       pageData} = createCollectionViewModel(state, selectors, columnSelection);
     state.distillery = distillery;
@@ -555,14 +555,18 @@ export function createHomeView({
       }),
       content: composeMarkup([
         [t("analytics.inventory.bottlings"), collection.bottlings.length],
-        [t("home.inventory.totalStock"), total],
-        [t("home.status.closed"), closed],
-        [t("analytics.inventory.openedStatus"), open],
-      ].map(([label, value]) => contentPanel({
+        [t("home.inventory.totalStock"), ...stock()],
+        [t("home.status.closed"), ...stock('closed')],
+        [t("analytics.inventory.openedStatus"), ...stock('open')],
+      ].map(([label, value, samples]) => contentPanel({
         className: 'stat',
         content: renderTemplate('contentSpan', {
-          label: label,
+          label,
           value: formatNumber(value),
+          detail: value && samples >= 0 && stock()[1] ? renderTemplate('statDetail', {
+            detail: [['forms.bottle.plural', value - samples], ['analytics.inventory.samples', samples]]
+              .filter(([, n]) => n).map(([key, n]) => `${t(key)}: ${formatNumber(n)}`).join(' · '),
+          }) : '',
         }),
       }))),
       activeFilterSummary: (() => {

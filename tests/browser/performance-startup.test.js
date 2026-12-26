@@ -88,7 +88,7 @@ async function assertPayloadBudget(payloads, limits, cpu, t) {
 }
 
 const routes = [
-  {query: '', selector: '.collection-heading', expected: ['/api/collection'], modules: 87, templates: 24, bytes: {js: 590000, templates: 74000, api: 80000}},
+  {query: '', selector: '.collection-heading', expected: ['/api/collection'], modules: 87, templates: 24, bytes: {js: 591000, templates: 74000, api: 80000}},
   {query: '?view=help', selector: '.help-page', expected: [], modules: 75, templates: 24, bytes: {js: 465000, templates: 48000, api: 8000}},
   {query: '?view=settings', selector: '.settings-page', expected: ['/api/collection/settings'], modules: 87, templates: 27, bytes: {js: 591000, templates: 78000, api: 80000}},
   {query: '?view=map', selector: '.map-layout', expected: ['/api/collection/map'], modules: 85, templates: 24, bytes: {js: 560000, templates: 61000, api: 80000}},
