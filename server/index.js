@@ -20,15 +20,15 @@ export function startServers({liveAssets = false, developmentRequest} = {}) {
   let tlsOptions;
   if (HTTPS_ENABLED) {
     if (!fs.existsSync(HTTPS_KEY_FILE) || !fs.existsSync(HTTPS_CERT_FILE)) {
-      throw new Error('HTTPS-Zertifikat fehlt. Bitte npm run https:setup -- --ip <LAPTOP-IP> ausfuehren.');
+      throw new Error('HTTPS certificate is missing. Run npm run https:setup -- --ip <LAPTOP-IP>.');
     }
     tlsOptions = {
       key: fs.readFileSync(HTTPS_KEY_FILE),
       cert: fs.readFileSync(HTTPS_CERT_FILE),
     };
   }
-  console.log(`Erlaubte Hosts: ${JSON.stringify([...ALLOWED_HOSTS].sort()).replace(/[\u007f-\u009f\u2028\u2029]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`)}`);
-  console.log(`Host-Konfiguration (Loopback immer erlaubt): ${JSON.stringify(ALLOWED_HOST_SOURCES).replace(/[\u007f-\u009f\u2028\u2029]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`)}`);
+  console.log(`Allowed hosts: ${JSON.stringify([...ALLOWED_HOSTS].sort()).replace(/[\u007f-\u009f\u2028\u2029]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`)}`);
+  console.log(`Host configuration (loopback always allowed): ${JSON.stringify(ALLOWED_HOST_SOURCES).replace(/[\u007f-\u009f\u2028\u2029]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`)}`);
   const handler = createRequestHandler({prewarmPhotos: true, liveAssets, developmentRequest});
   // Debug middleware is never loaded by the regular server entrypoint.
   const listenHost = developmentRequest ? '127.0.0.1' : HOST;

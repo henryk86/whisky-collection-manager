@@ -69,6 +69,16 @@ test('category scenarios exercise empty, populated and create/edit modal states'
   }
 });
 
+test('sample scenarios seed their data last and require the bottle/sample breakdown', () => {
+  const samples = scenarios.filter(scenario => scenario.fixtureFeatures?.includes('collection-samples'));
+  assert.deepEqual(samples.map(scenario => scenario.name), ['collection-samples', 'collection-samples-bottles']);
+  assert.equal(captureIds(samples).length, 6);
+  for (const scenario of samples) assert.match(scenario.ready, /\.stats \.stat small$/, scenario.name);
+  // Samples seeded earlier would change every following collection capture.
+  const after = scenarios.slice(scenarios.indexOf(samples.at(-1)) + 1);
+  assert.ok(after.every(scenario => scenario.debug), 'only the separate debug server may follow');
+});
+
 test('role and debug captures belong to the actual catalog and are all required', () => {
   const ids = captureIds();
   assert.ok(ids.includes('modal-auth-role__390__dark'));

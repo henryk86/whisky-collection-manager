@@ -168,7 +168,7 @@ test('application startup restores parked data before initializing collection, w
     assert.equal(restarted.status, 0, restarted.stderr);
     assert.equal(hasInterruptedRestore(root), false);
     assert.deepEqual(['collection.json', 'warehouse.json', 'user.json'].map(name => fs.readFileSync(path.join(root, 'data', name))), before);
-    assert.doesNotMatch(restarted.stdout, /WCM Erstzugang/);
+    assert.doesNotMatch(restarted.stdout, /WCM first access/);
   } finally {fs.rmSync(root, {recursive: true, force: true});}
 });
 

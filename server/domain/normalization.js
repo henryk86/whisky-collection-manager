@@ -1,3 +1,4 @@
+import {validCollectionNumber, validCollectionDate} from '../../shared/collection-field-rules.js';
 import {knownCategory} from '../../shared/custom-categories.js';
 import {isBottleStatus} from '../../shared/bottle-status.js';
 import {BOTTLING_PROPERTIES, validBottlingProperty, distillationDatesOf, distillationYearsOf, validDistillationDate, validDistillationYear} from '../../shared/bottling-properties.js';
@@ -180,11 +181,13 @@ export function normalizeBottling(input, old = {}, collection) {
     // Validate new writes rather than making an existing collection containing
     // previously accepted negative numbers unreadable or impossible to repair.
     if (!Object.hasOwn(input, k) || value[k] == null) continue;
-    const number = value[k];
-    const positive = k === 'volumeMl' || k.endsWith('Year');
-    if (typeof number !== 'number' || !Number.isFinite(number) || number < 0 || (positive && number === 0)) {
+    if (!validCollectionNumber(k === 'volumeMl' ? 'nominalVolumeMl' : k, value[k])) {
       throw fail(`Ungültige Zahl: ${k}`, 400, 'api.errors.invalidNumberField', {field: k});
     }
+  }
+  if (Object.hasOwn(input, 'bottlingDate') && value.bottlingDate != null && value.bottlingDate !== '' &&
+    !validCollectionDate('bottlingDate', value.bottlingDate)) {
+    throw fail('Ungültiges Abfülldatum', 400, 'api.errors.invalidDateField', {field: 'bottlingDate'});
   }
   for (const [dateField, yearField] of [
     ['bottlingDate', 'bottlingYear'],
@@ -262,6 +265,9 @@ export function normalizeBottle(input, old = {}, collection) {
   // callers.
   delete val.rating;
   delete val.tastingNotes;
+  if (Object.hasOwn(input, 'status') && !isBottleStatus(input.status)) {
+    throw fail('Ungültiger Flaschenstatus', 400, 'api.errors.invalidBottleStatus');
+  }
   val.status = isBottleStatus(val.status) ? val.status : 'closed';
   if (val.volumeType != null && !['sample', 'standard'].includes(val.volumeType)) {
     throw fail('Ungültiger Flaschentyp', 400, "api.errors.invalidBottleType");
@@ -269,7 +275,7 @@ export function normalizeBottle(input, old = {}, collection) {
   val.volumeType = val.volumeType || 'standard';
   if (val.volumeMl === '' || val.volumeMl === undefined) val.volumeMl = null;
   if (val.volumeMl != null) {
-    if (!Number.isFinite(Number(val.volumeMl)) || Number(val.volumeMl) <= 0 || Number(val.volumeMl) > 100000) {
+    if (Object.hasOwn(input, 'volumeMl') && !validCollectionNumber('volumeMl', Number(val.volumeMl))) {
       throw fail('Ungültige Flaschengröße (ml)', 400, "api.errors.invalidBottleSizeMl");
     }
     val.volumeMl = Number(val.volumeMl);
@@ -286,8 +292,14 @@ export function normalizeBottle(input, old = {}, collection) {
   if (val.purchasePrice === '') {
     val.purchasePrice = null;
   }
-  if (val.purchasePrice != null && (!Number.isFinite(Number(val.purchasePrice)) || Number(val.purchasePrice) < 0)) {
+  if (Object.hasOwn(input, 'purchasePrice') && val.purchasePrice != null && !validCollectionNumber('purchasePrice', Number(val.purchasePrice))) {
     throw fail('Ungültiger Kaufpreis', 400, "api.errors.invalidPurchasePrice");
+  }
+  for (const key of ['purchaseDate', 'openedAt', 'emptiedAt']) {
+    if (Object.hasOwn(input, key) && val[key] != null && val[key] !== '' &&
+      !validCollectionDate(key, val[key])) {
+      throw fail(`Ungültiges Datum: ${key}`, 400, 'api.errors.invalidDateField', {field: key});
+    }
   }
   return val;
 }

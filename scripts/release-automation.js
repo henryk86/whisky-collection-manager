@@ -33,10 +33,10 @@ const TYPES = new Set([
   'style',
 ]);
 const LABELS = {
-  major: 'Inkompatible Aenderungen',
-  minor: 'Neue Funktionen',
-  patch: 'Fehlerbehebungen und Verbesserungen',
-  none: 'Wartung und Dokumentation',
+  major: 'Breaking changes',
+  minor: 'New features',
+  patch: 'Fixes and improvements',
+  none: 'Maintenance and documentation',
 };
 
 /**
@@ -48,9 +48,9 @@ const LABELS = {
  */
 export function classifyCommit(subject, body = '') {
   const match = /^([a-z]+)(?:\(([a-z\d._/-]+)\))?(!)?: (\S.+|\S)$/.exec(subject.trim());
-  if (!match || !TYPES.has(match[1])) throw new Error(`Commit ohne gueltigen Conventional-Commit-Typ: ${subject}`);
+  if (!match || !TYPES.has(match[1])) throw new Error(`Commit has no valid Conventional Commit type: ${subject}`);
   const [, type, scope, breaking, description] = match;
-  if (description.length > 180) throw new Error(`Commit-Beschreibung zu lang: ${subject}`);
+  if (description.length > 180) throw new Error(`Commit description is too long: ${subject}`);
   const isBreaking = Boolean(breaking) || /^BREAKING(?:-| )CHANGE:\s*\S/m.test(body);
   const level = isBreaking ? 'major' : type === 'feat' ? 'minor' : ['fix', 'perf', 'revert'].includes(type) ? 'patch' : 'none';
   return {type, scope: scope || '', description, subject, level};
@@ -63,7 +63,7 @@ export function classifyCommit(subject, body = '') {
  * @return {!Object} Highest required release level and parsed commit records.
  */
 export function analyzeCommits(commits) {
-  if (!commits.length) throw new Error('Seit dem letzten Release sind keine neuen Commits vorhanden.');
+  if (!commits.length) throw new Error('There are no new commits since the last release.');
   const parsed = commits.map(commit => ({...classifyCommit(commit.subject, commit.body || ''), sha: commit.sha}));
   const level = parsed.some(c => c.level === 'major') ? 'major' : parsed.some(c => c.level === 'minor') ? 'minor' : 'patch';
   return {level, commits: parsed};
@@ -95,11 +95,11 @@ export function notesForPlan(plan) {
   const rows = [
     `# ${plan.tag}`,
     '',
-    `Automatisch aus den Commits seit ${plan.previousTag || 'dem letzten Versionsstand'} ermittelt.`,
+    `Generated automatically from the commits since ${plan.previousTag || 'the last version'}.`,
     '',
   ];
   if (plan.ignoredLegacyCommits) rows.push(
-    `${plan.ignoredLegacyCommits} historische Commits vor Einfuehrung der Commit-Konvention wurden nicht erneut klassifiziert.`,
+    `${plan.ignoredLegacyCommits} historical commits from before the commit convention was introduced were not reclassified.`,
     ''
   );
   for (const [level, title] of Object.entries(LABELS)) {
@@ -182,7 +182,7 @@ export function planRelease({head = 'HEAD', requireMerge = true} = {}) {
   const sha = git('rev-parse', head);
   const parents = commitParents(sha);
   if (requireMerge && parents.length !== 2) throw new Error(
-    'main darf nur ueber einen Merge-Commit aus develop veroeffentlicht werden (kein Squash oder Direktpush).');
+    'main may only be released through a merge commit from develop (no squash or direct push).');
   const releases = knownReleases(sha), latest = releases[0];
   // Re-running the exact push must reuse its snapshot/tag, not bump twice.
   if (latest?.snapshot && latest.anchor === sha) {
@@ -210,7 +210,7 @@ export function planRelease({head = 'HEAD', requireMerge = true} = {}) {
   const legacyTransition = baseline !== beforeVersion && introducingAutomation && !releases.some(release => release.snapshot)
     && compareVersions(baseline, beforeVersion) > 0;
   if (baseline !== beforeVersion && !legacyTransition)
-    throw new Error('Keine manuellen Versionsspruenge auf develop: das Release wird nach dem main-Merge versioniert.');
+    throw new Error('No manual version bumps on develop: the release is versioned after the merge into main.');
   if (legacyTransition) {
     // Only accept the old, fully synchronized release metadata, not an
     // arbitrary package.json version inserted into the merge.
@@ -222,10 +222,10 @@ export function planRelease({head = 'HEAD', requireMerge = true} = {}) {
     if (lock.version !== baseline || lock.packages?.['']?.version !== baseline
       || !readmes.every(readme => readme.startsWith(`# Whisky Collection Manager v${baseline}\n`))
       || !changelog.includes(`## ${baseline} -`))
-      throw new Error('Vorhandene Versionsmetadaten beim einmaligen Automatik-Umstieg sind inkonsistent.');
+      throw new Error('Existing version metadata is inconsistent during the one-time switch to release automation.');
   }
   if (latest && compareVersions(baseline, latest.version) < 0 && !latest.snapshot)
-    throw new Error('Entwicklungs-Version ist aelter als der letzte erreichbare Release-Tag.');
+    throw new Error('The development version is older than the latest reachable release tag.');
   // During the transition, the checked-in 1.4.0 may be newer than the
   // latest reachable tag. Never downgrade it to a 1.3.x release.
   const current = latest && compareVersions(latest.version, baseline) > 0 ? latest.version : baseline;
@@ -234,7 +234,7 @@ export function planRelease({head = 'HEAD', requireMerge = true} = {}) {
   // multiple Git commits can share a timestamp, so date ordering alone makes
   // the historical policy cutover index nondeterministic across machines.
   const from = latest?.anchor || parents[0];
-  if (!from || !isAncestor(from, sha) || from === sha) throw new Error('Kein neuer develop-Stand seit dem letzten Release.');
+  if (!from || !isAncestor(from, sha) || from === sha) throw new Error('No new develop state since the last release.');
   let commits = parseGitLog(git('log', '--topo-order', '--no-merges', '--format=%H%x00%s%x00%b%x00', `${parents[0]}..${parents[1]}`));
   let ignoredLegacyCommits = 0;
   if (introducingAutomation) {
@@ -252,16 +252,16 @@ export function planRelease({head = 'HEAD', requireMerge = true} = {}) {
       '--',
       'scripts/release-automation.js'
     ).split(/\s+/).filter(Boolean);
-    if (additions.length !== 1) throw new Error('Der Einfuehrungs-Commit der Release-Automatik ist nicht eindeutig ermittelbar.');
+    if (additions.length !== 1) throw new Error('The commit that introduced the release automation cannot be determined unambiguously.');
     const cutoverIndex = commits.findIndex(commit => commit.sha === additions[0]);
-    if (cutoverIndex < 0) throw new Error('Der Einfuehrungs-Commit muss ein eigener Nicht-Merge-Commit sein.');
+    if (cutoverIndex < 0) throw new Error('The introducing commit must be a separate non-merge commit.');
     ignoredLegacyCommits = commits.length - cutoverIndex - 1;
     commits = commits.slice(0, cutoverIndex + 1);
   }
   const analysis = analyzeCommits(commits);
   const version = nextVersion(current, analysis.level), tag = `v${version}`;
   if (releases.some(release => compareVersions(version, release.version) <= 0) || gitExists(`refs/tags/${tag}`)) {
-    throw new Error(`Tag ${tag} existiert bereits oder ist nicht neuer als die vorhandenen Releases.`);
+    throw new Error(`Tag ${tag} already exists or is not newer than the existing releases.`);
   }
   return {
     head: sha,
@@ -293,7 +293,7 @@ function parseOption(args, name) {
  */
 function validateRange(range) {
   if (!range || !/^[a-zA-Z0-9_./~^{}-]+\.\.[a-zA-Z0-9_./~^{}-]+$/.test(range))
-    throw new Error('Commit-Validierung erfordert --range BASE..HEAD');
+    throw new Error('Commit validation requires --range BASE..HEAD');
   const commits = parseGitLog(git('log', '--no-merges', '--format=%H%x00%s%x00%b%x00', range));
   for (const commit of commits) classifyCommit(commit.subject, commit.body);
   console.log(`${commits.length} Conventional Commits: OK`);
@@ -312,14 +312,14 @@ function main() {
   const plan = planRelease();
   if (command === 'plan') {
     if (args.includes('--json')) console.log(JSON.stringify(plan));
-    else console.log(`${plan.tag} (${plan.level}; ${plan.commits.length} Commits${plan.ignoredLegacyCommits ? `, ${plan.ignoredLegacyCommits} historische Commits ausgenommen` : ''}${plan.reuse ? ', Wiederholung' : ''})`);
+    else console.log(`${plan.tag} (${plan.level}; ${plan.commits.length} commits${plan.ignoredLegacyCommits ? `, ${plan.ignoredLegacyCommits} historical commits excluded` : ''}${plan.reuse ? ', rerun' : ''})`);
     return;
   }
   const dir = parseOption(args, '--output');
-  if (!dir) throw new Error('snapshot braucht --output DIR');
+  if (!dir) throw new Error('snapshot requires --output DIR');
   fs.mkdirSync(dir, {recursive: true});
   if (!plan.reuse) {
-    if (git('status', '--porcelain')) throw new Error('Der Release-Snapshot erfordert einen sauberen Git-Checkout.');
+    if (git('status', '--porcelain')) throw new Error('The release snapshot requires a clean Git checkout.');
     // Detach before the snapshot commit: a local checkout may still be on main.
     git('checkout', '--detach', plan.head);
     applyAutomatedRelease(plan.version, plan.commits, plan.head, plan.previousTag);
@@ -347,17 +347,17 @@ function main() {
       `WCM Release Snapshot ${plan.tag}`
     );
     const snapshot = git('rev-parse', 'HEAD');
-    if (commitParents(snapshot).join(' ') !== plan.head) throw new Error('Release-Snapshot hat einen falschen Parent.');
+    if (commitParents(snapshot).join(' ') !== plan.head) throw new Error('The release snapshot has an incorrect parent.');
     git('tag', plan.tag, snapshot);
   } else {
-    if (git('rev-parse', `${plan.tag}^{commit}`) !== plan.snapshot) throw new Error('Vorhandener Release-Tag ist ungueltig.');
+    if (git('rev-parse', `${plan.tag}^{commit}`) !== plan.snapshot) throw new Error('The existing release tag is invalid.');
   }
   const notes = plan.reuse
-    ? git('show', `${plan.tag}:CHANGELOG.md`).split(/\n## /)[1]?.split(/\n## /)[0] || `${plan.tag} (Wiederholung)`
+    ? git('show', `${plan.tag}:CHANGELOG.md`).split(/\n## /)[1]?.split(/\n## /)[0] || `${plan.tag} (rerun)`
     : notesForPlan(plan);
   fs.writeFileSync(path.join(dir, 'release-notes.md'), notes.endsWith('\n') ? notes : notes + '\n');
   fs.writeFileSync(path.join(dir, 'release-info.txt'), `tag=${plan.tag}\nversion=${plan.version}\n`);
-  console.log(`Release-Snapshot ${plan.tag}: ${git('rev-parse', `${plan.tag}^{commit}`)}`);
+  console.log(`Release snapshot ${plan.tag}: ${git('rev-parse', `${plan.tag}^{commit}`)}`);
 }
 const isCLI = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isCLI) {

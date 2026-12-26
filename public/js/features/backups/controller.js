@@ -589,6 +589,7 @@ export function createBackupController({state, render, showModal, closeModal, re
         id: result.id,
         filename: filename || t("backups.page.backupTitle"),
         bottlings: result.bottlings,
+        profileNotice: result.captureProfilesDamaged ? renderTemplate('backupProfileNotice') : '',
         bottles: result.bottles,
         distilleries: result.distilleries,
         restoredAssets: t("features.backups.restoredAssets", {count: result.files, size: formatMiB(result.bytes)}),

@@ -131,7 +131,7 @@ export function initialize() {
     if (migration.conflicts.length) {
       const report = path.join(BACKUP_DIR, `inventory-conflicts-${Date.now()}-${crypto.randomUUID()}.json`);
       writeDurableFile(report, JSON.stringify(migration.conflicts, null, 2) + '\n');
-      console.warn(`Inventarnummern-Migration: ${migration.conflicts.length} Konflikte. Bericht: ${report}`);
+      console.warn(`Inventory number migration: ${migration.conflicts.length} conflicts. Report: ${report}`);
     }
     // warehouse.json, including rooms, furniture and bottle assignments,
     // is NEVER touched by a collection schema upgrade.
@@ -148,6 +148,19 @@ export function initialize() {
 export function read() {
   loadCurrent();
   return structuredClone(cached);
+}
+
+/**
+ * Returns only catalogs required to validate capture profile references.
+ * Does not clone physical bottles or compute settings-page aggregates.
+ * @return {{settings: Object, distilleries: {id: string}[]}} Current category and distillery identities.
+ */
+export function readCaptureReferenceCatalog() {
+  loadCurrent();
+  return {
+    settings: {customCategories: structuredClone(cached.settings?.customCategories || [])},
+    distilleries: cached.distilleries.map(item => ({id: item.id})),
+  };
 }
 
 /**

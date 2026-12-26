@@ -1,4 +1,4 @@
-import {eyeIcon, chevronLeftIcon, chevronRightIcon} from '../ui/action-icons.js';
+import {eyeIcon} from '../ui/action-icons.js';
 import {paginate} from '../domain/pagination.js';
 import {insuranceInventory, evidenceKeys} from '../domain/insurance.js';
 import {t} from '../i18n/index.js';

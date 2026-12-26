@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import {validCustomCategories} from '../../shared/custom-categories.js';
+import {customCategoryProblem} from '../../shared/custom-categories.js';
 import {requireEditRevision, editableRecord} from '../domain/edit-revision.js';
 import {validPhotoDisplayMaxSide} from '../../shared/photo-images.js';
 /**
@@ -9,6 +9,8 @@ import {change} from '../storage/collection-store.js';
 import {assert} from '../domain/errors.js';
 import {validPhotoAutomation, validPhotoMaxSide} from '../domain/validation.js';
 import {normalizeSavedViews} from '../../shared/collection-saved-views.js';
+import {requireCaptureProfileStore} from '../storage/capture-profile-store.js';
+import {captureProfilesUseCategories} from '../../shared/capture-profile-references.js';
 
 /**
  * Updates settings for settings.
@@ -98,8 +100,11 @@ export async function updateCategories(input, expected) {
       Object.keys(category).length === 1 && typeof category.name === 'string' ?
       {id: `custom_${crypto.randomUUID()}`, name: category.name} : category) : null;
   assert(input && typeof input === 'object' && !Array.isArray(input) &&
-    Object.keys(input).length === 1 && validCustomCategories(categories),
+    Object.keys(input).length === 1,
   'Ungültige Kategorien', 400, 'api.errors.invalidCollectionSettings');
+  const problem = customCategoryProblem(categories);
+  assert(problem !== 'invalid', 'Ungültige Kategorien', 400, 'api.errors.invalidCollectionSettings');
+  assert(problem !== 'duplicate', 'Kategoriename bereits vergeben', 409, 'api.errors.categoryNameTaken');
   return change(collection => {
     requireEditRevision(collection.settings || {}, expected);
     const old = collection.settings?.customCategories || [];
@@ -107,8 +112,10 @@ export async function updateCategories(input, expected) {
     const removed = new Set(old.filter(category => !requestedIds.has(category.id)).map(category => category.id));
     const referencedInViews = (collection.settings?.savedViews || []).some(view =>
       (view.filters?.overviewFilters?.whiskyType || []).some(id => removed.has(id)));
-    assert(!referencedInViews && !collection.bottlings.some(bottling => removed.has(bottling.whiskyType)),
-      'Kategorie wird noch verwendet', 409, 'api.errors.invalidCollectionSettings');
+    const referencedInProfiles = removed.size > 0 &&
+      captureProfilesUseCategories(requireCaptureProfileStore().profilesByUser, removed);
+    assert(!referencedInViews && !collection.bottlings.some(bottling => removed.has(bottling.whiskyType)) && !referencedInProfiles,
+      'Kategorie wird noch verwendet', 409, 'api.errors.categoryStillUsed');
     const oldIds = new Set(old.map(category => category.id));
     assert(categories.every(category => oldIds.has(category.id) || !collection.bottlings.some(bottling => bottling.whiskyType === category.id)),
       'Ungültige Kategorie-ID', 400, 'api.errors.invalidCollectionSettings');

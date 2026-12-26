@@ -64,8 +64,8 @@ test(
   () => {
     assert.equal(validateMessage('fix(warehouse): Fach korrigieren\n').level, 'patch');
     assert.equal(validateMessage('docs!: neue Konfiguration\n\nBREAKING CHANGE: alt entfernt\n').level, 'major');
-    assert.throws(() => validateMessage('Korrigiere Lager\n'), /Conventional-Commit/);
-    assert.throws(() => validateMessage('fix: \n'), /Conventional-Commit/);
+    assert.throws(() => validateMessage('Korrigiere Lager\n'), /Conventional Commit/);
+    assert.throws(() => validateMessage('fix: \n'), /Conventional Commit/);
   }
 );
 
@@ -80,7 +80,7 @@ test(
     const bad = run(dir, 'git', ['commit', '-m',
       'Refactor unit tests without prefix']);
     assert.notEqual(bad.status, 0);
-    assert.match(bad.stderr, /Commit abgelehnt/);
+    assert.match(bad.stderr, /Commit rejected/);
     assert.notEqual(run(dir, 'git', ['rev-parse', '--verify', 'HEAD']).status, 0);
     success(dir, 'git', 'commit', '-m', 'refactor(tests): tests verbessern');
     assert.equal(success(dir, 'git', 'log', '-1', '--format=%s'), 'refactor(tests): tests verbessern');
@@ -93,7 +93,7 @@ test(
     success(dir, 'git', '-c', 'core.hooksPath=/dev/null', 'commit', '-m', 'Update tests');
     const ci = run(dir, process.execPath, ['scripts/release-automation.js', 'validate', '--range', 'HEAD^..HEAD']);
     assert.notEqual(ci.status, 0);
-    assert.match(ci.stderr, /Conventional-Commit/);
+    assert.match(ci.stderr, /Conventional Commit/);
   }
 );
 
@@ -106,7 +106,7 @@ test(
     success(dir, 'git', 'config', '--local', 'core.hooksPath', '.existing');
     const refused = run(dir, process.execPath, ['scripts/install-git-hooks.js']);
     assert.notEqual(refused.status, 0);
-    assert.match(refused.stderr, /anderer core.hooksPath/);
+    assert.match(refused.stderr, /different core.hooksPath/);
     assert.equal(success(dir, 'git', 'config', '--local', '--get', 'core.hooksPath'), '.existing');
   }
 );
@@ -142,7 +142,7 @@ test(
     fs.writeFileSync(path.resolve(dir, pathToHook), '#!/bin/sh\nexit 0\n');
     const refused = run(dir, process.execPath, ['scripts/install-git-hooks.js']);
     assert.notEqual(refused.status, 0);
-    assert.match(refused.stderr, /vorhandener commit-msg-Hook/);
+    assert.match(refused.stderr, /existing commit-msg hook/);
     assert.equal(run(dir, 'git', ['config', '--local', '--get', 'core.hooksPath']).status, 1);
   }
 );

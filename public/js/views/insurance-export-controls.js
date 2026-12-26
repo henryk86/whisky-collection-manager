@@ -10,6 +10,23 @@ import {countInsuranceStock} from '../../../shared/bottle-status.js';
 const renderTemplate = await loadTemplates('analytics/insurance.html');
 
 /**
+ * Renders a shared opened-bottle scope control in insurance and finance with
+ * the same action label, icon, size and pressed-state meaning. As for samples,
+ * label and icon name the next action; `aria-pressed` reports the current scope.
+ * @param {boolean} includeOpen Whether opened bottles are included.
+ * @param {string=} action Delegated action of the owning section.
+ * @return {!import('../ui/render-plan.js').RenderPlan} Scope toggle button.
+ */
+export function openedBottleScope(includeOpen, action = 'insurance-open') {
+  return actionButton({
+    icon: includeOpen ? minusIcon : plusIcon,
+    label: t(includeOpen ? 'insurance.excludeOpen' : 'insurance.includeOpen'),
+    action,
+    attributes: {'aria-pressed': String(includeOpen)},
+  });
+}
+
+/**
  * Renders the shared sample-scope switch for both insurance entry points.
  * @param {boolean} includeSamples Whether nonempty samples belong to the report.
  * @param {boolean=} includeOpen Include opened physical bottles.
@@ -18,7 +35,7 @@ const renderTemplate = await loadTemplates('analytics/insurance.html');
 export function insuranceScope(includeSamples, includeOpen = true) {
   return renderTemplate('scope', {button: composeMarkup([
     actionButton({icon: includeSamples ? minusIcon : plusIcon, label: t(includeSamples ? 'insurance.excludeSamples' : 'insurance.includeSamples'), action: 'insurance-samples', attributes: {'aria-pressed': String(includeSamples)}}),
-    actionButton({icon: includeOpen ? minusIcon : plusIcon, label: t(includeOpen ? 'insurance.excludeOpen' : 'insurance.includeOpen'), action: 'insurance-open', attributes: {'aria-pressed': String(includeOpen)}}),
+    openedBottleScope(includeOpen),
   ])});
 }
 

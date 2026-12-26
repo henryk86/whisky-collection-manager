@@ -151,7 +151,7 @@ test(
       fs.writeFileSync(path.join(root, 'docs/TESTSTATUS.md'), '# Teststatus - Whisky Collection Manager v1.3.0\n');
       assert.equal(verifyReleaseMetadata(root).version, '1.3.0');
       fs.unlinkSync(path.join(root, 'wcm-source-manifest.json'));
-      assert.throws(() => verifyReleaseMetadata(root), /Manifest/);
+      assert.throws(() => verifyReleaseMetadata(root), /Source manifest/);
     } finally {fs.rmSync(root, {recursive: true, force: true});}
   }
 );

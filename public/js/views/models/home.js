@@ -24,7 +24,14 @@ export function createCollectionViewModel(state, selectors, columnSelection) {
   const collection = state.collection;
   const {allBottles, distilleryNames} = selectors;
   const physical = allBottles();
-  const total = physical.length, open = physical.filter(entry => entry.status === 'open').length, closed = physical.filter(entry => entry.status === 'closed').length;
+  const samples = physical.filter(entry => entry.volumeType === 'sample');
+  /**
+   * Counts entries and samples of one status.
+   * @param {string=} status Omitted for all entries.
+   * @return {number[]} Total and samples.
+   */
+  const stock = status => [physical, samples].map(list => list.filter(entry => !status || entry.status === status).length);
+  const [total] = stock();
   const establishedYear = collection.settings?.establishedYear;
   const mode = state.overviewMode === 'bottles' ? 'bottles' : 'bottlings';
   const selectedColumns = TABLE_COLUMNS[mode].filter(column => columnSelection[mode].includes(column.id));
@@ -55,7 +62,7 @@ export function createCollectionViewModel(state, selectors, columnSelection) {
   const pageSize = state.pageSize;
   const pageData = paginate(list, state.pageNumber, pageSize);
   return {
-    collection, physical, total, open, closed, establishedYear, mode,
+    collection, physical, total, stock, establishedYear, mode,
     selectedColumns, label, distilleries, distillery, list, pageSize, pageData,
   };
 }

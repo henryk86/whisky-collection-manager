@@ -43,14 +43,14 @@ function launch(name, script) {
   const child = spawn(process.execPath, [script], {cwd: process.cwd(), env: process.env, stdio: 'inherit'});
   children.set(name, child);
   child.on('error', error => {
-    console.error(`${name}: Prozess konnte nicht gestartet werden:`, error);
+    console.error(`${name}: process could not be started:`, error);
     exitCode = 1;
     stop();
   });
   child.on('exit', (code, signal) => {
     children.delete(name);
     if (!shuttingDown) {
-      console.error(`${name} wurde unerwartet beendet (${code ?? signal}).`);
+      console.error(`${name} exited unexpectedly (${code ?? signal}).`);
       exitCode = code || 1;
       stop();
     }
@@ -67,7 +67,7 @@ function httpsReady() {
   const ca = fs.readFileSync(process.env.HTTPS_CERT_FILE || '/run/certs/server-cert.pem');
   const url = new URL('/api/version', process.env.APP_INTERNAL_URL || 'https://127.0.0.1:3543');
   if (url.protocol !== 'https:' || !['127.0.0.1', 'localhost'].includes(url.hostname)) {
-    throw Error('APP_INTERNAL_URL muss eine HTTPS-Loopback-Adresse sein.');
+    throw Error('APP_INTERNAL_URL must be an HTTPS loopback address.');
   }
   return new Promise(resolve => {
     const request = https.get(url, {ca, timeout: 2000}, response => {
@@ -93,7 +93,7 @@ async function main() {
     await new Promise(resolve => setTimeout(resolve, 500));
   }
   if (!shuttingDown) {
-    console.error('App-HTTPS auf 127.0.0.1:3543 wurde nicht bereit.');
+    console.error('App HTTPS on 127.0.0.1:3543 did not become ready.');
     exitCode = 1;
     stop();
   }

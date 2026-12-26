@@ -1,5 +1,8 @@
+import {validCaptureFieldValue} from '../../../shared/collection-field-rules.js';
 import {CAPTURE_FIELDS, STANDARD_CAPTURE_PROFILE, newCaptureProfile, normalizeCaptureProfiles} from '../../../shared/capture-profiles.js';
-import {request} from '../api.js';
+import {captureProfileReferenceProblems} from '../../../shared/capture-profile-references.js';
+import {editCondition, request, requestCachedJson} from '../api.js';
+import {mergeCaptureProfile} from '../../../shared/capture-profile-merge.js';
 import {getBrowserStorage} from '../browser-storage.js';
 import {newCreationId} from '../domain/creation-id.js';
 import {t, formatNumber} from '../i18n/index.js';
@@ -10,10 +13,11 @@ import {textInput, selectInput, checkboxInput, areaInput, bindInputSuggestions} 
 import {actionButton, fileAction} from '../ui/buttons.js';
 import {arrowUpIcon, arrowDownIcon, cameraIcon, copyIcon, deleteIcon, editIcon, plusIcon, successIcon, closeIcon} from '../ui/action-icons.js';
 import {matchingBottlings} from './forms/bottling-choice.js';
-import {renderReadonlyBottlingContext, knownMerchants} from './forms/bottle.js';
+import {captureEntryPayload} from '../../../shared/capture-profile-entry.js';
+import {loadResources} from '../ui/refresh-resources.js';
+import {entryField as renderEntryField, profileDefault as renderProfileDefault, shelfChoices as availableShelfChoices} from './quick-capture/profile-fields.js';
+import {renderReadonlyBottlingContext} from './forms/bottle.js';
 import {bottlingDistilleryIds} from '../../../shared/collection-selectors.js';
-import {bottleStatusOptions, categoryLabels} from '../domain/labels.js';
-import {propertyOptions} from '../domain/bottling-properties.js';
 import {startPhotoUploadStatus} from './photos.js';
 import {draftMedia, disposeDraftMedia, updateDraftMediaSelection, appendDraftPhotoFiles, prepareDraftMedia, persistDraftMedia, refreshDraftMedia, handleDraftAttachmentAction, clearDraftMediaSelection} from './forms/media-selection.js';
 import {publishCaptureBottle} from './quick-capture-client.js';
@@ -24,14 +28,23 @@ const MAX_ENTRY_PHOTOS = 6;
 
 /**
  * Renders optional profile-driven entries without changing the paired capture session or queue controller.
- * @param {{state: Object, modal: Object, refresh: Function, redraw: Function}} options Shared application services.
+ * @param {{state: Object, modal: Object, redraw: Function}} options Shared application services.
  * @return {Object} Entry profile presentation, configuration and save actions.
  */
-export function createCaptureProfiles({state, modal, refresh, redraw}) {
+export function createCaptureProfiles({state, modal, redraw}) {
   /** @type {Object[]} */
   let profiles = [];
   let revision = '';
   let loaded = false;
+  let storageUnavailable = false;
+  /** @type {{index: number, name: string, source: string}[]} */
+  let invalidProfiles = [];
+  /** @type {{id: string, fields: {key: string, value: string}[]}[]} */
+  let invalidReferences = [];
+  /** @type {{index: number, source: string, revision: string}|null} */
+  let repairing = null;
+  /** @type {Promise<boolean>|null} */
+  let repairSave = null;
   let catalog = null;
   let warehouse = null;
   let warehouseLoad = null;
@@ -57,6 +70,11 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   let pendingSave = null;
   /** @type {Object|null} */
   let editing = null;
+  /** @type {Object|null} Original profile snapshot for the current editing session. */
+  let editingBaseline = null;
+  let editingIsNew = false;
+  /** @type {Promise<boolean>|null} Shared direct and guarded profile save. */
+  let profileSave = null;
   /** @type {string[]} */
   let fieldOrder = [];
   /** @type {MediaStream|null} */
@@ -69,6 +87,20 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
    * @return {Object} Selected profile.
    */
   function current() {return profiles.find(profile => profile.id === selected) || STANDARD_CAPTURE_PROFILE;}
+
+  /**
+   * Resolves the latest known problems for a profile without inventing missing
+   * catalog entries. Server diagnostics apply until both catalogs are loaded.
+   * @param {Object} profile Selected saved or currently edited profile.
+   * @return {{key: string, value: string}[]} Unresolved default fields.
+   */
+  function referenceProblems(profile) {
+    if (profile.builtIn) return [];
+    if (!catalog || profile.fields?.some(field => field.key === 'shelfId' && field.defaultValue) && !warehouse) {
+      return invalidReferences.find(item => item.id === profile.id)?.fields || [];
+    }
+    return captureProfileReferenceProblems(profile, {...catalog, rooms: warehouse?.rooms || []});
+  }
 
   /**
    * Namespaces the last active profile by account, matching the pairing preference.
@@ -97,27 +129,41 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   }
 
   /**
-   * Loads profiles for the authenticated account once per route or account transition.
-   * @return {Promise<void>} Server profile read.
+   * Loads the account profiles once, or refreshes the revision after a conflict.
+   * A forced read preserves the current editor and bottle-entry draft.
+   * @param {boolean=} force Explicitly bypass the loaded guard after a conflict.
+   * @return {Promise<void>} Completed profile read (forced errors propagate).
    */
-  function load() {
-    if (loaded) return Promise.resolve();
+  function load(force = false) {
+    if (loaded && !force) return Promise.resolve();
     if (pendingLoad) return pendingLoad;
     const auth = state.auth;
     pendingLoad = request('/api/quick-capture/profiles', {cache: 'no-store'}).then(response => {
       if (state.auth !== auth) return;
       profiles = normalizeCaptureProfiles(response.profiles);
-      revision = response.revision;
+      invalidProfiles = response.invalidProfiles || [];
+      invalidReferences = response.invalidReferences || [];
+      storageUnavailable = false;
+      revision = response.editRevision;
       loaded = true;
-      const previous = savedSelection(auth);
-      selected = previous === 'standard' || profiles.some(profile => profile.id === previous) ? previous : 'standard';
-      if (previous !== selected) rememberSelection(selected);
-      if (selected !== 'standard') {
-        void loadCatalog();
-        if (current().fields?.some(field => field.key === 'shelfId')) void loadWarehouse();
+      if (!force) {
+        const previous = savedSelection(auth);
+        selected = previous === 'standard' || profiles.some(profile => profile.id === previous) ? previous : 'standard';
+        if (previous !== selected) rememberSelection(selected);
+        if (selected !== 'standard') {
+          void loadCatalog();
+          if (current().fields?.some(field => field.key === 'shelfId')) void loadWarehouse();
+        }
+        redraw();
       }
-      redraw();
-    }).catch(error => {toast(error.message, true);}).finally(() => {pendingLoad = null;});
+    }).catch(error => {
+      if (force) throw error;
+      // A damaged sidecar never prevents use of the independent standard pairing workflow.
+      // Do not permit a new profile write until the original file is repaired.
+      profiles = []; invalidProfiles = []; invalidReferences = []; revision = ''; storageUnavailable = true;
+      selected = 'standard'; loaded = true;
+      toast(error.message, true); redraw();
+    }).finally(() => {pendingLoad = null;});
     return pendingLoad;
   }
 
@@ -132,7 +178,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (pendingCatalog) return pendingCatalog;
     const auth = state.auth;
     catalogError = '';
-    pendingCatalog = request('/api/collection', {cache: 'no-store'}).then(response => {
+    pendingCatalog = requestCachedJson('/api/collection').then(response => {
       if (state.auth !== auth) return;
       catalog = response;
       if (!saving) redraw();
@@ -154,7 +200,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (warehouseLoad) return warehouseLoad;
     const auth = state.auth;
     warehouseError = '';
-    warehouseLoad = request('/api/warehouse', {cache: 'no-store'}).then(result => {
+    warehouseLoad = requestCachedJson('/api/warehouse').then(result => {
       if (state.auth !== auth) return;
       warehouse = result;
       if (!saving) redraw();
@@ -163,23 +209,11 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   }
 
   /**
-   * Offers real WCM shelf destinations labelled by room, furniture and compartment.
+   * Uses the shared storage option model without repeatedly scanning every
+   * assignment for each compartment.
    * @return {Array<[string, string]>} Available shelf paths.
    */
-  function shelfChoices() {
-    /** @type {Array<[string, string]>} */
-    const available = [['', t('warehouse.assignment.withoutLocation')]];
-    for (const room of warehouse?.rooms || []) {
-      for (const furniture of room.furniture || []) {
-        for (const shelf of furniture.shelves || []) {
-          const occupied = Object.values(warehouse.assignments || {}).filter(id => id === shelf.id).length;
-          if (shelf.capacity !== null && shelf.capacity !== undefined && occupied >= shelf.capacity) continue;
-          available.push([shelf.id, `${room.name} / ${furniture.name} / ${shelf.name}`]);
-        }
-      }
-    }
-    return available;
-  }
+  function shelfChoices() {return availableShelfChoices(warehouse);}
 
   /** Stops the optional local camera without changing remote device pairing. */
   function stopCamera() {
@@ -308,39 +342,12 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   }
 
   /**
-   * Renders a supported release or physical-bottle field with its native WCM control.
+   * Renders a field through the same shared input widgets as the bottle editor.
    * @param {Object} field Configured field.
-   * @return {import('../ui/render-plan.js').RenderPlan|string} Field control.
+   * @return {import('../ui/render-plan.js').RenderPlan|string} Editable field.
    */
   function entryField(field) {
-    const spec = CAPTURE_FIELDS.find(item => item.key === field.key);
-    if (!spec || spec.type === 'photo' || field.fixed) return '';
-    const key = `entry-${field.key}`;
-    const options = {required: field.required, full: ['name', 'subtitle', 'description', 'comment'].includes(field.key)};
-    if (spec.type === 'shelf') return selectInput(t(spec.label), key, shelfChoices(), initialValue(field), options);
-    if (spec.type === 'distillery') {
-      const available = (catalog?.distilleries || []).map(item => [item.id, item.name]);
-      available.sort((a, b) => String(a[1]).localeCompare(String(b[1])));
-      return selectInput(t(spec.label), key, [['', '–'], ...available], initialValue(field), options);
-    }
-    if (spec.type === 'status') return selectInput(t(spec.label), key, bottleStatusOptions(), initialValue(field) || 'closed', options);
-    if (spec.type === 'category') return selectInput(t(spec.label), key,
-      [['', t('forms.bottling.notProvided')], ...Object.entries(categoryLabels(catalog?.settings))], initialValue(field), options);
-    if (spec.type === 'property') return selectInput(t(spec.label), key, propertyOptions(spec.key), initialValue(field), options);
-    if (spec.type === 'composition') return selectInput(t(spec.label), key,
-      [['', t('forms.bottling.notProvided')], ['true', t('forms.bottling.compositionKnown')], ['false', t('forms.bottling.compositionUnknown')]], initialValue(field), options);
-    if (spec.type === 'completion') return selectInput(t(spec.label), key,
-      [['', t('forms.bottling.notProvided')], ['complete', t('detail.status.complete')], ['incomplete', t('detail.status.incomplete')]], initialValue(field), options);
-    if (spec.type === 'multiline') return areaInput(t(spec.label), key, initialValue(field), options);
-    if (field.key === 'merchant') return textInput(t(spec.label), key, initialValue(field), {
-      ...options, autocomplete: 'off', suggestions: knownMerchants(catalog), maxlength: 180,
-    });
-    if (spec.type === 'number') return textInput(t(spec.label), key, initialValue(field), {...options,
-      type: 'number', min: ['volumeMl', 'nominalVolumeMl', 'distillationYear', 'bottlingYear', 'releaseYear'].includes(field.key) ? 1 : 0,
-      max: field.key === 'abv' ? 100 : field.key === 'volumeMl' ? 100000 : undefined,
-      step: ['volumeMl', 'nominalVolumeMl', 'ageYears', 'distillationYear', 'bottlingYear', 'releaseYear', 'limitedEditionCount'].includes(field.key) ? 1 : '0.01'});
-    return textInput(t(spec.label), key, initialValue(field), {...options,
-      type: ['date', 'url'].includes(spec.type) ? spec.type : 'text', maxlength: spec.type === 'text' ? 180 : undefined});
+    return renderEntryField(field, {catalog, shelfChoices: shelfChoices(), value: initialValue(field)});
   }
 
   /**
@@ -360,9 +367,12 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (!loaded) return '';
     const options = [[STANDARD_CAPTURE_PROFILE.id, t('capture.standard')], ...profiles.map(item => [item.id, item.name])];
     return renderTemplate('profileToolbar', {
+      warning: storageUnavailable || invalidProfiles.length || referenceProblems(current()).length ? renderTemplate('profileWarning', {
+        message: t(storageUnavailable ? 'capture.storageUnavailable' : invalidProfiles.length ? 'capture.repairNotice' : 'capture.invalidReference'),
+      }) : '',
       controls: renderTemplate('selectorControls', {
         select: selectInput(t('capture.profile'), 'captureProfileId', options, selected),
-        manage: actionButton({icon: editIcon, label: t('capture.title'), action: 'quick-capture-profile-manage', disabled: dirty || Boolean(committed) || saving}),
+        manage: actionButton({icon: editIcon, label: t('capture.title'), action: 'quick-capture-profile-manage', disabled: storageUnavailable || dirty || Boolean(committed) || saving}),
       }),
     });
   }
@@ -371,25 +381,98 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
    * Opens the shared WCM modal to manage capture profiles, not an inline toolbar.
    */
   function manageProfiles() {
-    if (!loaded || saving || dirty || committed) return;
+    if (!loaded || storageUnavailable || saving || dirty || committed) return;
     modal.showModal(t('capture.title'), renderTemplate('profileManagement', {
-      profiles: composeMarkup([STANDARD_CAPTURE_PROFILE, ...profiles].map(profile => renderTemplate('profileManagementRow', {
+      profiles: composeMarkup([...[STANDARD_CAPTURE_PROFILE, ...profiles].map(profile => renderTemplate('profileManagementRow', {
         id: profile.id,
         name: profile.builtIn ? t('capture.standard') : profile.name,
-        description: profile.builtIn ? t('quickCapture.producerHint') : profile.fields.map(field => t(CAPTURE_FIELDS.find(item => item.key === field.key)?.label || field.key)).join(' · '),
+        description: profile.builtIn ? t('quickCapture.producerHint') : [profile.fields.map(field => t(CAPTURE_FIELDS.find(item => item.key === field.key)?.label || field.key)).join(' · '),
+          ...referenceProblems(profile).map(issue => `${t('capture.invalidReference')} ${t(CAPTURE_FIELDS.find(item => item.key === issue.key)?.label || issue.key)}: ${issue.value}`)].join(' · '),
         actions: composeMarkup([
           actionButton({icon: successIcon, label: t('common.actions.select'), action: 'quick-capture-profile-use',
-            data: {id: profile.id}, disabled: profile.id === selected}),
-          profile.builtIn ? '' : actionButton({icon: editIcon, label: t('capture.edit'),
+            data: {id: profile.id}, disabled: profile.id === selected || referenceProblems(profile).length > 0}),
+          profile.builtIn ? '' : actionButton({icon: editIcon, label: t('common.actions.edit'),
             action: 'quick-capture-profile-edit-one', data: {id: profile.id}}),
           profile.builtIn ? '' : actionButton({icon: copyIcon, label: t('capture.copy'),
             action: 'quick-capture-profile-copy-one', data: {id: profile.id}}),
-          profile.builtIn ? '' : actionButton({icon: deleteIcon, label: t('capture.delete'),
+          profile.builtIn ? '' : actionButton({icon: deleteIcon, label: t('common.actions.delete'),
             action: 'quick-capture-profile-delete-one', data: {id: profile.id}}),
         ]),
-      }))),
+      })), ...invalidProfiles.map(item => renderTemplate('profileManagementRow', {
+        id: `damaged-${item.index}`,
+        name: item.name || t('capture.repair'),
+        description: t('capture.repairNotice'),
+        actions: actionButton({icon: editIcon, label: t('capture.repair'),
+          action: 'quick-capture-profile-repair-one', data: {index: item.index}}),
+      }))]),
       newButton: actionButton({icon: plusIcon, label: t('capture.new'), action: 'quick-capture-profile-new'}),
     }), true);
+  }
+
+  /**
+   * Presents the original damaged JSON in a guarded editor without coercing
+   * unknown fields or silently discarding data from older installations.
+   * @param {number} index Original position in the account's stored array.
+   */
+  function openRepairProfile(index) {
+    const entry = invalidProfiles.find(item => item.index === index);
+    if (!entry || saving) return;
+    repairing = {index, source: entry.source, revision};
+    modal.showModal(t('capture.repair'), renderTemplate('profileRepairEditor', {
+      input: areaInput(t('capture.repairJson'), 'captureRepairJson', entry.source, {required: true}),
+      save: actionButton({icon: successIcon, variant: 'primary', type: 'submit', label: t('common.actions.save')}),
+    }), true, 'replace');
+    modal.registerEditor({
+      /** Detects a changed JSON repair draft without auto-normalizing its source.
+       * @return {boolean} Whether the original JSON has been edited. */
+      isDirty: () => Boolean(repairing && (/** @type {HTMLTextAreaElement|null} */ (document.querySelector('[name="captureRepairJson"]')))?.value !== repairing.source),
+      /** Exposes the current repair operation to the shared modal guard.
+       * @return {Promise<boolean>|null} Current repair operation. */
+      pending: () => repairSave,
+      /** Delegates guarded and direct saves to the same repair operation.
+       * @return {Promise<boolean>} Confirmed repair operation. */
+      save: () => saveRepairProfile(),
+      /** Prevents guard saves when the repair draft is no longer active.
+       * @return {boolean} Whether a damaged record is selected. */
+      canSave: () => Boolean(repairing),
+      /** Removes only the transient repair draft, leaving the server record intact. */
+      discard: () => {repairing = null;},
+    });
+  }
+
+  /**
+   * Repairs exactly one invalid profile with a strongly conditional write.
+   * @return {Promise<boolean>} True after the corrected record was persisted.
+   */
+  function saveRepairProfile() {
+    if (repairSave) return repairSave;
+    if (!repairing) return Promise.resolve(false);
+    const form = /** @type {HTMLFormElement|null} */ (document.getElementById('quick-capture-profile-repair-form'));
+    if (!form?.reportValidity()) return Promise.resolve(false);
+    let profile;
+    try {
+      profile = normalizeCaptureProfiles([JSON.parse(/** @type {HTMLTextAreaElement} */
+        (form.elements.namedItem('captureRepairJson')).value)])[0];
+    } catch {toast(t('api.errors.invalidCaptureProfiles'), true); return Promise.resolve(false);}
+    const index = repairing.index;
+    const task = request('/api/quick-capture/profiles/repair', {
+      method: 'PUT', headers: editCondition(repairing.revision), body: JSON.stringify({index, profile}),
+    }).then(result => {
+      profiles = normalizeCaptureProfiles(result.profiles);
+      invalidProfiles = result.invalidProfiles || [];
+      invalidReferences = result.invalidReferences || [];
+      revision = result.editRevision;
+      repairing = null;
+      modal.closeModal(); redraw();
+      return true;
+    }).catch(async error => {
+      // Keep the original validator and JSON on a conflict. Retrying without
+      // reopening must not accidentally overwrite a different damaged record.
+      toast(error.status === 412 ? t('api.errors.editConflict') : error.message, true);
+      return false;
+    }).finally(() => {repairSave = null;});
+    repairSave = task;
+    return task;
   }
 
   /**
@@ -398,6 +481,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
    */
   function useProfile(id) {
     if (!profiles.some(profile => profile.id === id) && id !== STANDARD_CAPTURE_PROFILE.id) return;
+    if (referenceProblems(profiles.find(profile => profile.id === id) || STANDARD_CAPTURE_PROFILE).length) {toast(t('capture.invalidReference'), true); return;}
     if (dirty || committed || saving) {toast(t('capture.unsaved'), true); return;}
     stopCamera(); resetEntry(); selected = id; rememberSelection(selected);
     if (selected !== 'standard') {
@@ -426,6 +510,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (!loaded) return '';
     const profile = current();
     if (profile.builtIn) return '';
+    if (referenceProblems(profile).length) return renderTemplate('profileWarning', {message: t('capture.invalidReference')});
     if (profile.fields.some(field => field.key === 'shelfId') && !warehouse) {
       if (!warehouseLoad && !warehouseError) void loadWarehouse();
       return warehouseError || t('capture.collectionLoading');
@@ -563,12 +648,23 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   async function saveNext(form) {
     const profile = current();
     if (profile.builtIn || saving) return false;
+    if (referenceProblems(profile).length) {toast(t('capture.invalidReference'), true); return false;}
     const existing = submitted?.existing ?? (/** @type {HTMLSelectElement|null} */ (form.elements.namedItem('existingBottlingId'))?.value || '');
     const parent = existing ? catalog.bottlings.find(item => item.id === existing) : null;
     if (existing && !parent) {toast(t('capture.missingRelease'), true); return false;}
     const title = /** @type {HTMLInputElement|null} */ (form.elements.namedItem('entry-name'));
     if (title) title.required = !parent && profile.fields.some(field => field.key === 'name' && field.required);
     if (!submitted && !form.reportValidity()) return false;
+    if (!submitted) for (const field of profile.fields) {
+      const spec = CAPTURE_FIELDS.find(item => item.key === field.key);
+      if (!spec || !validCaptureFieldValue(spec, valueOf(form, field.key))) {
+        toast(t(spec?.type === 'number' ? 'api.errors.invalidNumberField' :
+          spec?.type === 'date' ? 'api.errors.invalidDateField' : 'api.errors.invalidCaptureProfiles',
+        {field: t(spec?.label || 'capture.defaultValue')}), true);
+        return false;
+      }
+    }
+
     if (!submitted && !parent && !valueOf(form, 'name')) {toast(t('capture.nameRequired'), true); return false;}
     const requestedShelf = valueOf(form, 'shelfId');
     if (requestedShelf && !shelfChoices().some(([id]) => id === requestedShelf)) {
@@ -576,28 +672,8 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
       return false;
     }
     if (submitted && committed && !shelfAssigned) submitted.shelfId = requestedShelf;
-    /** @type {Record<string, string|number|boolean|string[]|null>} */
-    const bottleData = submitted?.bottleData || {volumeType: profile.target, status: valueOf(form, 'status') || 'closed',
-      currency: valueOf(form, 'currency') || 'EUR'};
-    /** @type {Record<string, string|number|boolean|string[]|null>} */
-    const releaseData = submitted?.releaseData || {name: valueOf(form, 'name')};
-    if (!submitted) {
-      for (const field of profile.fields) {
-        const spec = CAPTURE_FIELDS.find(item => item.key === field.key);
-        if (!spec || spec.type === 'photo' || field.key === 'name' || field.key === 'status' || field.key === 'currency') continue;
-        const raw = valueOf(form, field.key);
-        if (!raw) continue;
-        const value = spec.type === 'number' ? Number(raw) :
-          ['property', 'composition'].includes(spec.type) ? raw === 'true' : raw;
-        if (field.key === 'shelfId') continue;
-        if (field.key === 'distilleryId') releaseData.distilleryIds = [raw];
-        else if (field.key === 'nominalVolumeMl') releaseData.volumeMl = value;
-        else if (spec.section === 'bottling') releaseData[field.key] = value;
-        else if (spec.section === 'bottle') bottleData[field.key] = value;
-      }
-    }
-    const savedValues = submitted?.savedValues || Object.fromEntries(profile.fields.filter(field => field.remember).map(field => [field.key, valueOf(form, field.key)]));
-    if (!submitted) submitted = {existing, bottleData, releaseData, savedValues, shelfId: valueOf(form, 'shelfId')};
+    if (!submitted) submitted = {existing, ...captureEntryPayload(profile, key => valueOf(form, key))};
+    const {bottleData, releaseData, savedValues} = submitted;
     if (!creation) creation = {bottlingId: newCreationId(), bottleId: newCreationId()};
     const session = state.auth;
     saving = true;
@@ -623,7 +699,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
       if (submitted.shelfId && !shelfAssigned) {
         // Storage is a separate WCM aggregate. A confirmed bottle ID is reused
         // on retry rather than recreating the bottle after an assignment error.
-        const latest = await request('/api/warehouse', {cache: 'no-store'});
+        const latest = await requestCachedJson('/api/warehouse');
         const location = latest.rooms.flatMap(room => room.furniture.flatMap(furniture => furniture.shelves)).find(shelf => shelf.id === submitted.shelfId);
         if (!location) throw Error(t('warehouse.assignment.selectRequired'));
         await request(`/api/warehouse/bottles/${encodeURIComponent(committed.bottleId)}`, {
@@ -636,11 +712,14 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
       let warning = null;
       if (profile.queuePhotos) warning = await publishCaptureBottle(state.auth, committed.bottlingId, committed.bottleId);
       if (state.auth !== session) return false;
-      catalog = null;
-      warehouse = null;
-      await loadCatalog();
-      if (profile.fields.some(field => field.key === 'shelfId')) await loadWarehouse();
-      try {await refresh('collection');} catch (error) {toast(error.message, true);}
+      // Reuse the validated mutation delta. An external writer or an obsolete
+      // baseline forces the shared loader to revalidate rather than fabricate
+      // a bottling from the POST response.
+      const resources = {collection: catalog, warehouse};
+      const required = ['collection', ...(profile.fields.some(field => field.key === 'shelfId') ? ['warehouse'] : [])];
+      await loadResources(resources, requestCachedJson, 'collection', required, new Set());
+      catalog = resources.collection;
+      warehouse = resources.warehouse;
       remembered[selected] = savedValues;
       count++;
       resetEntry();
@@ -689,27 +768,14 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   }
 
   /**
-   * Uses existing native WCM controls for typed defaults rather than requiring internal enum IDs.
+   * Delegates profile default presentation to the reusable field view.
    * @param {Object} spec Whitelisted field descriptor.
    * @param {string} value Current configured default.
    * @return {import('../ui/render-plan.js').RenderPlan} Localized editable default.
    */
   function profileDefault(spec, value) {
-    const name = `profile-default-${spec.key}`;
-    const label = t('capture.defaultValue');
-    if (spec.type === 'shelf') return selectInput(t(spec.label), name, shelfChoices(), value);
-    if (spec.type === 'status') return selectInput(label, name, [['', '–'], ...bottleStatusOptions()], value);
-    if (spec.type === 'category') return selectInput(label, name,
-      [['', '–'], ...Object.entries(categoryLabels(catalog?.settings))], value);
-    if (spec.type === 'property') return selectInput(label, name, propertyOptions(spec.key), value);
-    if (spec.type === 'composition') return selectInput(label, name,
-      [['', '–'], ['true', t('forms.bottling.compositionKnown')], ['false', t('forms.bottling.compositionUnknown')]], value);
-    if (spec.type === 'completion') return selectInput(label, name,
-      [['', '–'], ['complete', t('detail.status.complete')], ['incomplete', t('detail.status.incomplete')]], value);
-    if (spec.type === 'distillery' && catalog?.distilleries) return selectInput(label, name,
-      [['', '–'], ...catalog.distilleries.map(item => [item.id, item.name]).sort((a, b) => String(a[1]).localeCompare(String(b[1])))], value);
-    if (spec.type === 'number') return textInput(label, name, value, {type: 'number', min: 0, step: 'any'});
-    return textInput(label, name, value, {type: ['date', 'url'].includes(spec.type) ? spec.type : 'text', maxlength: 180});
+    const unresolved = referenceProblems({fields: [{key: spec.key, defaultValue: value}]}).length > 0;
+    return renderProfileDefault(spec, value, {catalog, shelfChoices: shelfChoices(), unresolved});
   }
 
   /**
@@ -814,48 +880,208 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (profile.fields.some(field => field.key === 'shelfId')) await loadWarehouse();
     if (saving || dirty || committed || state.page !== 'quick-capture' || selected !== original) return;
     editing = structuredClone(profile);
+    editingBaseline = structuredClone(profile);
+    editingIsNew = !profiles.some(item => item.id === profile.id);
     fieldOrder = editing.fields.map(field => field.key);
     modal.showModal(t('capture.editor'), editorContent(), true, 'replace');
+    modal.registerEditor({
+      /**
+       * Checks whether any profile field or the profile order differs from the opening snapshot.
+       * @return {boolean} Whether the current profile draft differs from its opening snapshot.
+       */
+      isDirty: () => Boolean(editing && JSON.stringify(editorDraft()) !== JSON.stringify(normalizedEditor(editingBaseline))),
+      /**
+       * Shares the in-flight profile persistence with the modal exit guard.
+       * @return {Promise<boolean>|null} Any profile save currently shared with the exit guard.
+       */
+      pending: () => profileSave,
+      /**
+       * Delegates guarded saves to the same single-flight handler as direct submission.
+       * @return {Promise<boolean>} True only after the profile was persisted successfully.
+       */
+      save: () => saveProfile(),
+      /**
+       * Checks that the editor still owns a profile before offering a save.
+       * @return {boolean} Whether the editor still has a profile to save.
+       */
+      canSave: () => Boolean(editing),
+      /** Discards the editor snapshot and field order after the user confirms dismissal. */
+      discard: () => {editing = null; editingBaseline = null; editingIsNew = false; fieldOrder = [];},
+    });
   }
 
   /** Opens an unsaved named entry profile. @return {Promise<void>|undefined} Opened editor. */
   function addProfile() {if (loaded) return openEditor(newCaptureProfile(newCreationId()));}
 
-  /** Edits the active nonstandard profile. @return {Promise<void>|undefined} Opened editor. */
-  function editProfile() {if (!current().builtIn) return openEditor(current());}
+  /**
+   * Normalizes transient unchecked flags before comparing a profile draft.
+   * @param {Object} profile Editor configuration.
+   * @return {Object} Canonical structured profile values.
+   */
+  function normalizedEditor(profile) {
+    return {...profile, fields: profile.fields.map(field => ({
+      key: field.key, required: Boolean(field.required), remember: Boolean(field.remember),
+      defaultValue: field.defaultValue || '', ...(field.fixed ? {fixed: true} : {}),
+    }))};
+  }
 
   /**
-   * Persists validated profiles with the server-side account-scoped revision.
-   * @param {Object[]} next Complete requested custom profile list.
-   * @return {Promise<boolean>} Confirmed save status.
+   * Collects current DOM values and field order without replacing the editor.
+   * @return {Object} Canonical local profile draft for dirty checks and persistence.
+   */
+  function editorDraft() {
+    collectEditor();
+    return normalizedEditor(editing);
+  }
+
+  /**
+   * Persists a complete list using the strong account-scoped HTTP validator.
+   * @param {Object[]} next Proposed custom profile list.
+   * @return {Promise<boolean>} Confirmed mutation.
    */
   async function persist(next) {
-    const result = await request('/api/quick-capture/profiles', {method: 'PUT', body: JSON.stringify({profiles: normalizeCaptureProfiles(next), revision})});
+    const result = await request('/api/quick-capture/profiles', {
+      method: 'PUT', headers: editCondition(revision), body: JSON.stringify({profiles: normalizeCaptureProfiles(next)}),
+    });
     profiles = normalizeCaptureProfiles(result.profiles);
-    revision = result.revision;
+    invalidProfiles = result.invalidProfiles || [];
+    invalidReferences = result.invalidReferences || [];
+    revision = result.editRevision;
     return true;
   }
 
   /**
-   * Saves the visible profile editor and changes only the local entry selector.
-   * @param {HTMLFormElement} form Native editor form.
-   * @return {Promise<void>} Persisted profile update.
+   * Makes remote changes to the same profile explicit before any overwrite.
+   * Safe edits to other profiles or disjoint settings are merged by stable ID.
+   * @param {Object} draft Local editor snapshot.
+   * @return {Promise<Object|null>} Rebased draft, or null when the user declines.
    */
-  async function saveProfile(form) {
-    if (saving || !editing || !form.reportValidity()) return;
-    collectEditor();
-    if (!editing.fields.length) {toast(t('capture.atLeastOneField'), true); return;}
-    try {
-      const next = [...profiles.filter(profile => profile.id !== editing.id), editing];
-      await persist(next);
-      selected = editing.id; rememberSelection(selected);
-      if (!catalog) void loadCatalog();
-      if (current().fields?.some(field => field.key === 'shelfId')) void loadWarehouse();
-      editing = null;
-      resetEntry();
-      modal.closeModal();
-      redraw();
-    } catch (error) {toast(error.message, true);}
+  async function reconcileProfile(draft) {
+    const remote = profiles.find(profile => profile.id === draft.id) || null;
+    const original = profilesAtOpen();
+    const {merged, resolved, conflicts} = mergeCaptureProfile(original, draft, remote);
+    if (!conflicts.length) return merged;
+    /**
+     * Finds a localized description for a field or profile-level conflict.
+     * @param {string} path Property path reported by the merge algorithm.
+     * @return {string} Description shown in the conflict dialog.
+     */
+    const describe = path => {
+      if (path === 'deleted') return t('capture.conflictDeleted');
+      if (path === 'id') return t('capture.profile');
+      if (path === 'fields.order') return t('capture.conflictOrder');
+      if (path.startsWith('fields.')) {
+        const [, key, option] = path.split('.');
+        const field = CAPTURE_FIELDS.find(item => item.key === key);
+        const labels = {required: 'capture.required', remember: 'capture.remember',
+          fixed: 'capture.fixed', defaultValue: 'capture.defaultValue'};
+        return `${field ? t(field.label) : key}${option ? ` / ${t(labels[option])}` : ''}`;
+      }
+      return path === 'name' ? t('capture.name') : path === 'target' ? t('capture.type') : t('capture.queuePhotos');
+    };
+
+    /**
+     * Formats one conflicting value without requiring the remote profile to exist.
+     * @param {Object|null} profile Local or remote profile, possibly deleted.
+     * @param {string} path Property path being compared.
+     * @return {string} Human-readable value for the conflict dialog.
+     */
+    const value = (profile, path) => {
+      if (!profile) return '–';
+      if (path === 'deleted') return profile.name;
+      if (path === 'fields.order') return profile.fields.map(field => t(CAPTURE_FIELDS.find(item => item.key === field.key)?.label || field.key)).join(', ');
+      if (path.startsWith('fields.')) {
+        const [, key, option] = path.split('.');
+        const field = profile.fields.find(item => item.key === key);
+        return field ? String(option ? field[option] ?? false : JSON.stringify(field)) : '–';
+      }
+      return String(profile[path]);
+    };
+    const detail = conflicts.map(path => `${describe(path)}: ${t('capture.conflictMine')} ${value(draft, path)} / ${t('capture.conflictServer')} ${value(remote, path)}`).join(' · ');
+    const choice = await modal.choose(t('capture.conflictTitle'), `${t('capture.conflictMessage')} ${detail}`, [
+      {id: 'cancel', label: t('editing.continue')},
+      {id: 'discard', label: t('capture.conflictUseServer')},
+      {id: 'save', label: t('capture.conflictKeepMine'), primary: true},
+    ]);
+    if (choice === 'cancel') return null;
+    if (choice === 'discard') {
+      if (remote) {
+        editing = structuredClone(remote);
+        editingBaseline = structuredClone(remote);
+        editingIsNew = false;
+        fieldOrder = editing.fields.map(field => field.key);
+        modal.updateContent(editorContent());
+      } else {
+        editing = null;
+        editingBaseline = null;
+        editingIsNew = false;
+        fieldOrder = [];
+        if (selected === draft.id) {selected = 'standard'; rememberSelection(selected); resetEntry();}
+        modal.closeModal();
+        redraw();
+      }
+      return null;
+    }
+    // The local snapshot was explicitly chosen against this remote snapshot.
+    editingBaseline = remote ? structuredClone(remote) : null;
+    editingIsNew = !remote;
+    return resolved || draft;
+  }
+
+  /**
+   * Holds the editor's opening snapshot, including the unsaved-new case.
+   * @return {Object|null} Server profile at editor opening.
+   */
+  function profilesAtOpen() {return editingIsNew ? null : editingBaseline;}
+
+  /**
+   * Saves the visible profile using one promise for direct submit and exit guard.
+   * A failure or declined conflict leaves the local draft mounted.
+   * @param {HTMLFormElement=} form Original submit form, if still mounted.
+   * @return {Promise<boolean>} True only on a confirmed server save.
+   */
+  function saveProfile(form) {
+    if (profileSave) return profileSave;
+    if (saving || !editing) return Promise.resolve(false);
+    const active = form || /** @type {HTMLFormElement|null} */ (document.getElementById('quick-capture-profile-form'));
+    if (!active?.reportValidity()) return Promise.resolve(false);
+    const draft = structuredClone(editorDraft());
+    if (!draft.fields.length) {toast(t('capture.atLeastOneField'), true); return Promise.resolve(false);}
+    const auth = state.auth;
+    const task = (async () => {
+      try {
+        let proposed = draft;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const remote = profiles.find(profile => profile.id === proposed.id) || null;
+          const comparison = mergeCaptureProfile(profilesAtOpen(), proposed, remote);
+          if (comparison.conflicts.length) {
+            proposed = await reconcileProfile(proposed);
+            if (!proposed) return false;
+          } else proposed = comparison.merged;
+          try {
+            await persist([...profiles.filter(profile => profile.id !== proposed.id), proposed]);
+            if (state.auth !== auth) return false;
+            selected = proposed.id; rememberSelection(selected);
+            if (!catalog) void loadCatalog();
+            if (current().fields?.some(field => field.key === 'shelfId')) void loadWarehouse();
+            editing = null; editingBaseline = null; editingIsNew = false; fieldOrder = [];
+            resetEntry();
+            modal.closeModal();
+            redraw();
+            return true;
+          } catch (error) {
+            if (error.status !== 412) throw error;
+            await load(true);
+            if (state.auth !== auth) return false;
+          }
+        }
+        toast(t('api.errors.editConflict'), true);
+      } catch (error) {toast(error.message, true);}
+      return false;
+    })();
+    profileSave = task;
+    void task.finally(() => {if (profileSave === task) profileSave = null;});
+    return task;
   }
 
   /**
@@ -883,7 +1109,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (!profile || dirty || committed || saving) {if (dirty || committed) toast(t('capture.unsaved'), true); return;}
     const copy = {...structuredClone(profile), id: newCreationId(), name: `${profile.name} (${t('capture.copy')})`.slice(0, 80)};
     try {await persist([...profiles, copy]); selected = copy.id; rememberSelection(selected); if (!catalog) void loadCatalog(); resetEntry(); modal.closeModal(); redraw();}
-    catch (error) {toast(error.message, true);}
+    catch (error) {await handleProfileListConflict(error);}
   }
 
   /**
@@ -894,9 +1120,19 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   async function deleteProfile(id = selected) {
     const profile = profiles.find(item => item.id === id);
     if (!profile || profile.builtIn || dirty || saving) return;
-    if (!await modal.confirm(t('capture.delete'), t('capture.deleteConfirm'), t('capture.delete'))) return;
+    if (!await modal.confirm(t('common.actions.delete'), t('capture.deleteConfirm'), t('common.actions.delete'))) return;
     try {await persist(profiles.filter(item => item.id !== profile.id)); if (selected === profile.id) {selected = 'standard'; rememberSelection(selected); resetEntry();} modal.closeModal(); redraw();}
-    catch (error) {toast(error.message, true);}
+    catch (error) {await handleProfileListConflict(error);}
+  }
+
+  /**
+   * Reloads a stale manager list without losing an open bottle-entry draft.
+   * @param {Error & {status?: number}} error Failed mutation.
+   */
+  async function handleProfileListConflict(error) {
+    if (error.status !== 412) {toast(error.message, true); return;}
+    try {await load(true); redraw(); toast(t('api.errors.editConflict'), true);}
+    catch (reason) {toast(reason.message, true);}
   }
 
   /**
@@ -926,10 +1162,10 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
 
   /** Resets account-owned profile state after an authentication boundary. */
   function reset() {
-    stopCamera(); resetEntry(); profiles = []; revision = ''; loaded = false; pendingLoad = null;
+    stopCamera(); resetEntry(); profiles = []; invalidProfiles = []; invalidReferences = []; repairing = null; repairSave = null; storageUnavailable = false; revision = ''; loaded = false; pendingLoad = null;
     catalog = null; pendingCatalog = null; catalogError = '';
     warehouse = null; warehouseLoad = null; warehouseError = '';
-    selected = 'standard'; count = 0; editing = null;
+    selected = 'standard'; count = 0; editing = null; editingBaseline = null; editingIsNew = false; fieldOrder = []; profileSave = null;
     for (const key of Object.keys(remembered)) delete remembered[key];
   }
 
@@ -964,18 +1200,11 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
      * @return {Promise<void>} Action completion.
      */
     'quick-capture-profile-delete-one': button => deleteProfile(button.dataset.id || ''),
-    /** Opens the currently selected profile editor.
-     * @return {Promise<void>|undefined} Handler completion.
+    /** Opens the original damaged profile for explicit JSON repair.
+     * @param {HTMLElement} button Repair action.
+     * @return {void} Opens the repair modal synchronously when the entry exists.
      */
-    'quick-capture-profile-edit': () => editProfile(),
-    /** Creates a separate editable copy of the active profile.
-     * @return {Promise<void>} Handler completion.
-     */
-    'quick-capture-profile-copy': () => copyProfile(),
-    /** Removes the active profile after confirmation.
-     * @return {Promise<void>} Handler completion.
-     */
-    'quick-capture-profile-delete': () => deleteProfile(),
+    'quick-capture-profile-repair-one': button => openRepairProfile(Number(button.dataset.index)),
     /** Moves one configurable field upward.
      * @param {HTMLElement} button Profile field action with key.
      * @return {void} Handler completion.
@@ -1007,50 +1236,108 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
      */
     'quick-capture-entry-discard': () => discardEntry(),
   };
-  document.addEventListener('click', event => {
-    if (state.page !== 'quick-capture') return;
+  /** @type {Element[]} */
+  let delegatedRoots = [];
+  /**
+   * Dispatches only capture-profile controls before the common root handler.
+   * Other actions (including photo-editor-open) continue through the shared
+   * event dispatcher. No global document listener retains closed forms.
+   * @param {MouseEvent} event Click inside the capture page or shared modal.
+   */
+  function onProfileClick(event) {
     const button = /** @type {HTMLButtonElement|null} */ (/** @type {Element} */ (event.target).closest?.('[data-act]'));
-    const handler = profileActions[button?.dataset?.act];
-    if (button && button.closest('#quick-capture-entry-form [data-draft-media]')) {
+    if (!button || button.disabled) return;
+    if (button.closest('#quick-capture-entry-form [data-draft-media]')) {
       if (['delete-photo', 'move-photo'].includes(button.dataset.act) && handleDraftAttachmentAction(button)) {
-        event.preventDefault(); event.stopImmediatePropagation(); markDirty(); return;
+        event.preventDefault(); event.stopPropagation(); markDirty(); return;
       }
       if (button.dataset.act === 'clear-draft-media') {
-        event.preventDefault(); event.stopImmediatePropagation(); clearDraftMediaSelection(button); markDirty(); return;
+        event.preventDefault(); event.stopPropagation(); clearDraftMediaSelection(button); markDirty(); return;
       }
     }
-    if (!handler || button.disabled) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
+    const handler = profileActions[button.dataset.act];
+    if (!handler) return;
+    event.preventDefault(); event.stopPropagation();
     void Promise.resolve().then(() => handler(button)).catch(error => toast(error.message, true));
-  }, {capture: true});
-  document.addEventListener('submit', event => {
-    if (state.page !== 'quick-capture') return;
+  }
+
+  /**
+   * Routes profile-only form submissions through the shared modal guard.
+   * @param {SubmitEvent} event Submission of an entry or profile form.
+   */
+  function onProfileSubmit(event) {
     const form = /** @type {HTMLFormElement} */ (event.target);
-    if (!['quick-capture-entry-form', 'quick-capture-profile-form'].includes(form.id)) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    const task = form.id === 'quick-capture-entry-form' ? beginSaveNext(form) : saveProfile(form);
+    if (!['quick-capture-entry-form', 'quick-capture-profile-form', 'quick-capture-profile-repair-form'].includes(form.id)) return;
+    event.preventDefault(); event.stopPropagation();
+    const task = form.id === 'quick-capture-entry-form' ? beginSaveNext(form) :
+      form.id === 'quick-capture-profile-repair-form' ? saveRepairProfile() : saveProfile(form);
     void task.catch(error => toast(error.message, true));
-  }, {capture: true});
-  document.addEventListener('input', event => {
-    if (state.page !== 'quick-capture') return;
+  }
+
+  /**
+   * Tracks edited entry controls without interfering with common form inputs.
+   * @param {InputEvent} event Input in the capture form.
+   */
+  function onProfileInput(event) {
     const target = /** @type {HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement} */ (event.target);
     if (!target.closest?.('#quick-capture-entry-form')) return;
     if (target.name.startsWith('entry-')) markDirty();
     if (target.name === 'existingSearch') searchBottlings();
-  }, {capture: true});
-  document.addEventListener('change', event => {
-    if (state.page !== 'quick-capture') return;
+  }
+
+  /**
+   * Owns capture-specific selections and draft photo intake; generic file
+   * inputs continue through the existing editor delegate.
+   * @param {Event} event Change in the capture form.
+   */
+  function onProfileChange(event) {
     const target = /** @type {HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement} */ (event.target);
     if (target.name === 'captureProfileId') selectProfile();
     else if (target.name === 'existingBottlingId' && target.closest?.('#quick-capture-entry-form')) {updateExisting(); markDirty();}
     else if (['photos', 'photoCapture'].includes(target.name) && target instanceof HTMLInputElement && target.closest('#quick-capture-entry-form')) {
-      event.stopImmediatePropagation();
-      selectPhotos(target);
+      event.stopPropagation(); selectPhotos(target);
     }
-  }, {capture: true});
+  }
 
-  return {load, controls, entryPanel, bindCamera, selectProfile, searchBottlings, updateExisting, startCamera, stopCamera, snapshot, selectPhotos,
-    saveNext: beginSaveNext, discardEntry, addProfile, editProfile, saveProfile, moveField, copyProfile, deleteProfile, markDirty, activeEditor, reset};
+  /**
+   * Binds delegated handlers only under the active capture page and shared
+   * modal host. A replaced page root is automatically unbound on the next
+   * paint; the same modal host is never registered twice.
+   */
+  function bindEvents() {
+    const roots = [document.querySelector('.quick-capture-page'), document.querySelector('#modal-root')].filter(Boolean);
+    for (const root of delegatedRoots.filter(root => !roots.includes(root))) unbindRoot(root);
+    for (const root of roots.filter(root => !delegatedRoots.includes(root))) bindRoot(root);
+    delegatedRoots = roots;
+  }
+
+  /**
+   * Attaches capture handlers to one owned render root.
+   * @param {Element} root Capture page or modal host.
+   */
+  function bindRoot(root) {
+    root.addEventListener('click', onProfileClick);
+    root.addEventListener('submit', onProfileSubmit);
+    root.addEventListener('input', onProfileInput);
+    root.addEventListener('change', onProfileChange);
+  }
+
+  /**
+   * Releases all event references when a render root is replaced or left.
+   * @param {Element} root Former capture page or modal host.
+   */
+  function unbindRoot(root) {
+    root.removeEventListener('click', onProfileClick);
+    root.removeEventListener('submit', onProfileSubmit);
+    root.removeEventListener('input', onProfileInput);
+    root.removeEventListener('change', onProfileChange);
+  }
+
+  /** Releases capture event delegation on navigation or authentication reset. */
+  function unbindEvents() {
+    for (const root of delegatedRoots) unbindRoot(root);
+    delegatedRoots = [];
+  }
+
+  return {load, controls, entryPanel, bindCamera, stopCamera, activeEditor, reset, bindEvents, unbindEvents};
 }

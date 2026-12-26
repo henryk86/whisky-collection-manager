@@ -416,6 +416,14 @@ h3 {
   letter-spacing: -1px;
 }
 
+.stat small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+  margin-top: 8px;
+}
+
 .toolbar {
   margin: 21px 0 22px;
   padding: 17px;

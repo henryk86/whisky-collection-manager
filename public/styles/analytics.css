@@ -198,14 +198,6 @@
   overflow-wrap: anywhere;
 }
 
-.analytics-metric small {
-  display: block;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.45;
-  margin-top: 8px;
-}
-
 .analytics-two {
   display: grid;
   grid-template-columns: repeat(2, minmax(0,1fr));

@@ -118,7 +118,7 @@ export function authorizeWorker(req) {
  */
 function profiles() {
   const value = readBackupControlJson(CONTROL, PROFILE_FILE, {version: 1, profiles: []});
-  if (value.version !== 1 || !Array.isArray(value.profiles)) throw Error('Ungültige Backup-Profilkonfiguration');
+  if (value.version !== 1 || !Array.isArray(value.profiles)) throw Error('Invalid backup profile configuration');
   return value;
 }
 

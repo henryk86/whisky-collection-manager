@@ -184,7 +184,7 @@ function command(method, params = {}, connection = socket) {
  */
 async function evaluate(expression) {
   const out = await command('Runtime.evaluate', {expression, awaitPromise: true, returnByValue: true});
-  if (out.exceptionDetails) throw new Error(`Browser evaluation failed: ${out.exceptionDetails.text}`);
+  if (out.exceptionDetails) throw new Error(`Browser evaluation failed: ${out.exceptionDetails.exception?.description || out.exceptionDetails.text}`);
   return out.result?.value;
 }
 
@@ -1155,18 +1155,28 @@ async function configureCollectionFilters(name) {
   if (name !== 'collection-filters-tags') {
     await evaluate(`document.querySelector('[data-act="toggle-collection-filter-panel"][data-filter-panel="flavor"]').click()`);
     await until(`!document.querySelector('#collection-flavor-filter').hidden`, 'flavor filters');
-    await evaluate(`(()=>{
-      document.querySelector('label:has([data-flavor-profile-status][value="with"])').click();
-      for (const [axis, min, max] of [['smoky', 4, 9], ['fruity', 2, 8], ['peaty', 3, 7]]) {
+    // Loading the flavor controller is asynchronous. A visible panel can still
+    // contain no controls until its lazy module has rendered the editor.
+    await until(`Boolean(document.querySelector('#collection-flavor-filter [data-flavor-profile-status][value="with"]') && document.querySelector('#collection-add-flavor-axis'))`, 'loaded flavor filter controls');
+    await evaluate(`document.querySelector('label:has([data-flavor-profile-status][value="with"])').click()`);
+    await until(`document.querySelector('[data-flavor-profile-status][value="with"]')?.checked === true`, 'profile presence filter');
+    for (const [axis, min, max] of [['smoky', 4, 9], ['fruity', 2, 8], ['peaty', 3, 7]]) {
+      await until(`Boolean(document.querySelector('#collection-add-flavor-axis option[value="${axis}"]'))`, `${axis} option`);
+      await evaluate(`(()=>{
         const select = document.querySelector('#collection-add-flavor-axis');
-        select.value = axis; select.dispatchEvent(new Event('change', {bubbles: true}));
-        for (const [part, value] of [['min', min], ['max', max]]) {
-          const input = document.querySelector('[data-flavor-axis="' + axis + '"][data-flavor-part="' + part + '"]');
-          input.value = value; input.dispatchEvent(new Event('input', {bubbles: true}));
+        select.value = ${JSON.stringify(axis)};
+        select.dispatchEvent(new Event('change', {bubbles: true}));
+      })()`);
+      await until(`Boolean(document.querySelector('[data-flavor-axis="${axis}"][data-flavor-part="min"]') && document.querySelector('[data-flavor-axis="${axis}"][data-flavor-part="max"]'))`, `${axis} range inputs`);
+      for (const [part, value] of [['min', min], ['max', max]]) {
+        await evaluate(`(()=>{
+          const input = document.querySelector('[data-flavor-axis="${axis}"][data-flavor-part="${part}"]');
+          input.value = ${value};
+          input.dispatchEvent(new Event('input', {bubbles: true}));
           input.dispatchEvent(new Event('change', {bubbles: true}));
-        }
+        })()`);
       }
-    })()`);
+    }
     await until(`document.querySelectorAll('.collection-flavor-row').length === 3 && document.querySelectorAll('.collection-filter-chip').length === 4 && document.querySelectorAll('.whisky-card').length === 1`, 'three active flavor ranges');
     if (name === 'collection-filters-flavor') return;
   }

@@ -52,7 +52,7 @@ Node.js-Server, native Browser-ES-Module, JSON-Persistenz; kein Frontend-Framewo
 - `settings.json`, `tastingFlights.json`, `distilleries.json`: jeweils **Schema 1**; `externalTastings.json`: **Schema 2**. Sammlungseinstellungen, externe Verkostungen, Flights und Destillerien liegen in getrennten Dateien. Die Sammlungs-API führt die fünf Dateien zu einer vollständigen Sammlung zusammen.
 - `warehouse.json`: **Schema 1**, Räume, Möbel, Fächer und Zuweisungen anhand stabiler IDs; getrennt von der Sammlung.
 - `user.json`: optionale Login- und Kontenverwaltung; nicht im Repository veröffentlichen.
-- `data/capture-profiles.json`: Benutzerbezogene, validierte Erfassungsprofile für die optionale Dateneingabe; Bestandteil vollständiger Sammlungsbackups, unabhängig von der Kopplungsdatei.
+- `data/capture-profiles.json`: Unabhängig versioniertes Sidecar, aktuell Schema 1 `{schemaVersion: 1, profilesByUser: {<accountId>: [...]}}`, mit verlustfreier Leseunterstützung für das historische unversionierte Kontomap-Format. Bestehende Daten werden beim Lesen nicht umgeschrieben; eine bestätigte Mutation veröffentlicht das neue Format atomar. Die Restore-Vorprüfung meldet beschädigte Profile als `captureProfilesDamaged`, macht die Sammlung aber nicht davon abhängig: Dieselben Bytes werden übernommen. Abgelehnt wird nur ein Pfad, der keine reguläre Datei ist. Lesen und Schreiben verwenden dieselbe Grenze `MAX_CAPTURE_PROFILE_BYTES` (4 MiB), damit jeder bestätigte Stand wieder lesbar ist. Im Live-Betrieb bleiben ungültige einzelne Profile isoliert und als Original-JSON ausdrücklich reparierbar; syntaktisch beschädigte Dateien bleiben unangetastet und sperren die Profilverwaltung sowie die davon abhängige Kategorien- und Kontolöschung (503 `api.errors.captureProfilesStorageInvalid`), nicht die Fotoerfassung. Die Kontolöschung bereinigt eigene Profile vor Abschluss. Bestandteil vollständiger Backups, unabhängig von Kopplungsdatei und Collection-Schema 14.
 - `.wcm-quick-capture.json` direkt unter `WHISKY_DATA_DIR`: atomar geschriebene, befristete Kopplungen und Flaschenwarteschlangen, Zugangsdaten ausschließlich als Hashes. Diese Datei liegt außerhalb von `data/`, `images/` und `documents/` und ist nicht Bestandteil des Sammlungs-ZIP-Backups. Bereits gespeicherte Flaschen und Fotos werden regulär gesichert.
 - Fotos, Dokumente und lokale Modell-Dateien liegen in eigenen Verzeichnissen. Listenexporte enthalten keine Bilddateien; vollständige ZIP-Backups umfassen die gespeicherten Dateien.
 - Schreibzugriffe werden validiert und serialisiert; Bestandsdateien werden über `shared/durable-files.js` atomar aktualisiert: temporäre Datei schreiben, Datei synchronisieren, veröffentlichen, Elternverzeichnis synchronisieren (POSIX). Referenzierte Medien werden vor den zugehörigen JSON-Metadaten veröffentlicht. Bei einer nachträglichen Synchronisationsstörung dürfen bereits referenzierte neue Dateien nicht gelöscht werden. API-Clients können ETags für Revalidierung und optionale State-Deltas verwenden (siehe [API](API.md)).
@@ -79,9 +79,15 @@ WCM wird bereits produktiv genutzt. Migrationen und Rollback bei betroffenen Upg
 
 Benutzeraktion → delegierte Events/UI-Zustand → `public/js/api.js` → HTTP-Routen → Services → Domain/Storage → API-Antwort → DOM-Abgleich. Ein Mutationsergebnis kann optional ein revisionsgebundenes State-Delta enthalten; bei nicht passender Revision lädt der Browser die Ressource erneut.
 
+Die Profil-Erweiterung der Schnellerfassung bleibt lazy geladen: `features/quick-capture-profiles.js` steuert Entwurf, Kamera und Persistenz, `features/quick-capture/profile-fields.js` rendert bestehende Formularcontrols ohne eigene Datenabfrage und `shared/capture-profile-entry.js` konvertiert geprüfte Profilwerte unabhängig von DOM und Browser in Abfüllungs-, Flaschen- und Lagerdaten. Die konfigurierbaren Felder bleiben ausschließlich in `shared/capture-profiles.js` definiert, ihre Grenzwerte in `shared/collection-field-rules.js`. Profilaktionen und Formereignisse werden delegiert an die aktive `.quick-capture-page` sowie den gemeinsamen `#modal-root` gebunden und bei Routenwechsel oder Kontowechsel entfernt. Nicht zu Profilen gehörende Aktionen (z. B. Bildeditor und Kopplung) laufen durch die vorhandene globale Ereignisbehandlung. Eine neue dokumentweite Capture-Phase wird nicht eingerichtet.
+
+Die optionale Profil-Erfassung lädt Collection und Lager bei Bedarf über `requestCachedJson()` mit den vorhandenen Revisionsvalidatoren. Nach einem bestätigten Flaschen-POST führt `loadResources()` das serverseitige Zustandsdelta auf den validierten Katalog zurück; bei konkurrierender Änderung, fehlender Delta-Basis oder unbestätigter Revision wird über den gemeinsamen HTTP-Cache neu validiert. Der ursprüngliche vollständige Collection-GET zusätzlich zum Routen-Refresh entfällt. Der allgemeine Resource-Manager bleibt für die übrigen Seiten zuständig; sein Domain-Revision-Validator verhindert, dass dort ein veralteter Katalog als aktuell gilt. Für die Standard-Kopplung werden weiterhin weder Collection noch Lager vorab geladen. Der Lagerzuweisungspfad bleibt eine separate, revisionsgesicherte Mutation; bei erneutem Speichern wird dieselbe bestätigte Flaschen-ID verwendet.
+
 Zentrale Modal-Verwaltung (`public/js/ui/modal.js`): Stack, Fokus, Escape, Hintergrund-Scrollposition und gemeinsame Bestätigungsverwaltung einschließlich asynchroner Operationen. Die asynchrone Aktionsbestätigung (`confirmAction()`) schließt erst nach erfolgreicher Persistenz; Fehlversuche bleiben korrigierbar. Die reine Entscheidungsbestätigung (`confirm()`) gibt die Benutzerentscheidung vor dem nachfolgenden Fachaufruf zurück. Lager-Möbel-/Fach-/Mehrfachansichten und Flaschenvorschauen registrieren ID-basierte Renderprojektionen; Ressourcen-Refresh und Rückkehr zum übergeordneten Modal aktualisieren sie per DOM-Abgleich. Eingabeformulare bleiben im Stack unverändert.
 
 ### Gemeinsame Fachregeln und Internationalisierung
+
+Abfüllungs- und Flaschenfelder werden an denselben Grenzen validiert, unabhängig davon, ob ein Wert aus dem normalen Editor, einer Schnellerfassungs-Profilvorgabe oder direkt aus der API stammt. `shared/collection-field-rules.js` bündelt den Zahlen- und Datumsvertrag sowie die Form der festen Profilwerte; `shared/capture-profiles.js` enthält nur den konfigurierbaren Feldkatalog. Die produktiven Formulare und `server/domain/normalization.js` importieren diesen gemeinsamen Vertrag. Die Schreibvalidierung erfolgt bei neuen/ausdrücklich geänderten Werten; Lesbarkeit und Teiländerungen älterer Datensätze bleiben erhalten. Die Freigabe des Shared-Moduls in `server/http/static-files.js` ist für den immutable Build erforderlich. `shared/capture-profile-references.js` prüft die unabhängig gespeicherten Profilvorgaben gegen die aktuellen Kategorien, Destillerien und Lagerfächer. Die API schreibt Profil-Sidecars innerhalb von `collection-store.runExclusive`; `settings.updateCategories` prüft in `collection-store.change` alle Konten vor dem Entfernen einer Kategorie. Beides nutzt dieselbe Mutationswarteschlange und verhindert dadurch Kategorie-/Profil-TOCTOU-Rennen. Die Validierung kopiert keine Flaschenlisten und lädt das Lager nur bei tatsächlichen Fachvorgaben. Andere Lagerlöschvorgänge können ältere Fachvorgaben invalidieren; diese bleiben dann als reparierbare Profil-Einträge lesbar und dürfen nicht unsichtbar zur Erfassung verwendet werden.
 
 | Modul | Vertrag |
 |---|---|
@@ -95,6 +101,15 @@ Zentrale Modal-Verwaltung (`public/js/ui/modal.js`): Stack, Fokus, Escape, Hinte
 
 Fachlogik liefert stabile sprachunabhängige IDs; Übersetzung und lokalisierte Formatierung erfolgen an der UI- oder Exportgrenze. CSV/XLSX übernehmen die aktive Sprache über `lang` und verwenden `server/exports/localization.js` mit den vorhandenen Katalogen. Benutzerinhalte, gespeicherte Fachwerte und wiederherstellbare Backup-Formate bleiben unverändert. Eingabealiase und ältere Filterwerte werden an der Eingabegrenze kompatibel aufgelöst. Die Browserpräferenzen für Sprache und Theme sind von Sammlungsdaten getrennt. Der Header-Button durchläuft Light, Dark und Auto (System), zeigt den gewählten Modus an und speichert ihn browserlokal. Auto folgt `prefers-color-scheme` auch während der Nutzung.
 
+Versicherungsumfang: Der gemeinsame `openedBottleScope()`-Renderer wird sowohl
+für Versicherungsreports als auch für die Finanzanalyse verwendet und verändert
+nur den jeweils zugehörigen Zustand. Die grundlegende `eligible()`-Prüfung und
+die kompakte `countInsuranceStock()`-Projektion bleiben in
+`shared/bottle-status.js`: Dieses bereits eingebundene Modul benötigt keine
+weiteren Imports. Ein Verschieben in `shared/insurance-inventory.js` würde die
+Foto- und Datumsabhängigkeiten unnötig in die Einstellungen-Startladung ziehen.
+Die fachliche Auswertung und ihre Exporte bleiben in `insurance-inventory.js`.
+
 ### Geräteübergreifende Schnellerfassung
 
 | Modul | Aufgabe |
@@ -103,8 +118,10 @@ Fachlogik liefert stabile sprachunabhängige IDs; Übersetzung und lokalisierte 
 | `quick-capture-header.js` | Einziger Polling-Zyklus je sichtbarem Tab |
 | `public/app.js` | Lebenszyklus, Weitergabe vollständiger Warteschlangen an bedarfsgeladenen Editor |
 | `quick-capture.js` | Erfassungseditor, Kopplung, lokale Fotoaufträge, Bearbeitungsschutz |
-| `quick-capture-profiles.js` | Bedarfsgeladene Eingabeprofile, Datenerfassung und optionaler Foto-Upload; Standardprofil bleibt ohne eigenes Formular |
-| `server/services/quick-capture-profiles.js` | Separater langlebiger Profilspeicher mit Benutzergrenzen und Revisionskontrolle |
+| `quick-capture-profiles.js` | Bedarfsgeladene Eingabeprofile, Datenerfassung, stabiler Modal-EditParticipant und optionaler Foto-Upload; Standardprofil bleibt ohne eigenes Formular |
+| `server/services/quick-capture-profiles.js` | Separater langlebiger Profilspeicher mit benutzerbezogenem `If-Match`/`editRevision`-Validator; legacy Body-Revision nur zur Kompatibilität |
+| `shared/capture-profile-merge.js` | DOM-freie Drei-Wege-Zusammenführung anhand von Profil-ID, Feldoptionen und Feldreihenfolge; überschneidende Konflikte bleiben entscheidungspflichtig |
+| `shared/capture-profile-references.js` | Gemeinsame DOM-freie Diagnose verschwundener Kategorie-, Destillerie- und Fachvorgaben; Identitäten werden nie automatisch umgedeutet |
 | `quick-capture-qr.js` | Lokale Kopplungslinks/QR-Codes |
 | `server/services/quick-capture.js` | Kontozuordnung, Rolle, Geräte-Token, Ablauf bei jedem Zugriff |
 

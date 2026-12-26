@@ -7,6 +7,7 @@
 - Version ausschließlich beim Release: `fix` = Patch, `feat` = Minor, `!` / `BREAKING CHANGE` = Major; reine Wartungsreleases Patch. `docs` für reine Dokumentation.
 - Keine manuellen Versionsänderungen, Changelog-/`Unreleased`-Einträge, generierten Teststatus- oder Quellmanifest-Änderungen. Metadatenreparatur nur ausdrücklich beauftragt und nachweislich korrekt. Normale README-/Dokumentationsinhalte bleiben bearbeitbar.
 - Release nur nach manuell freigegebenem PR `develop -> main` (**Create a merge commit**); keine automatischen Dependabot-Merges.
+- **Release-Soak-Gate:** Im PR `develop -> main` ist der 100-Zyklen-Dauerlauf `npm run test:soak` Teil des bestehenden Pflichtstatus `test` in `check.yml`. Fehlgeschlagene, abgebrochene oder übersprungene Soak-Jobs blockieren den Release-PR. Für normale Feature-PRs und verifizierte reine Versions-PRs bleibt der Soak-Job übersprungen; `quality.yml` führt ihn weiterhin wöchentlich und manuell aus. In der GitHub-Branch-Protection von `main` muss der bereits vorhandene Status `test` verpflichtend sein.
 
 ## Docker-Testkanal `develop`
 - Erfolgreiche Develop-Push-Prüfungen oder erfolgreiche PR-Prüfungen (einschließlich Accessibility) des identischen Git-Dateibaums starten `develop-docker.yml`. Der Workflow baut das reguläre Image (`docker/app.Dockerfile`, AMD64/ARM64). Nach Image-Prüfung beider Plattformen wird `ghcr.io/henryk86/whisky-collection-manager:develop` aktualisiert; kein Release, keine Offline-Archive, keine Versionsanhebung. `latest` und nummerierte Tags bleiben unverändert.

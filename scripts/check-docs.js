@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {hasTestStatusTitle} from './release-version.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const documents = [
@@ -23,7 +24,7 @@ const status = fs.readFileSync(path.join(root, 'docs/TESTSTATUS.md'), 'utf8');
 for (const name of ['README.md', 'README.en.md']) {
   if (!fs.readFileSync(path.join(root, name), 'utf8').startsWith(`# Whisky Collection Manager v${version}\n`)) failures.push(`${name}: version differs from package.json`);
 }
-if (!status.startsWith(`# Teststatus - Whisky Collection Manager v${version}\n`)) failures.push('docs/TESTSTATUS.md: version differs from package.json');
+if (!hasTestStatusTitle(status, version)) failures.push('docs/TESTSTATUS.md: version differs from package.json');
 if (fs.existsSync(path.join(root, 'docs/TESTHISTORIE.md'))) failures.push('docs/TESTHISTORIE.md: secondary history forbidden; use CHANGELOG.md');
 const dataArchitecture = fs.readFileSync(path.join(root, 'docs/ARCHITEKTUR.md'), 'utf8');
 const photoDoc = fs.readFileSync(path.join(root, 'docs/PHOTO_FREISTELLUNG.md'), 'utf8');

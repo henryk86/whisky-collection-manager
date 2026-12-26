@@ -6,7 +6,7 @@ Loginpflicht standardmäßig **aus**; Nutzerverwaltung immer geschützt. Ohne Lo
 
 Wird die Ersteinrichtung in einem anderen Browser abgeschlossen, lädt ein noch offener Aktivierungsdialog bei einem Zustandskonflikt den aktuellen Anmeldestatus und zeigt die passende Ansicht. Ein solcher Konflikt zählt nicht als Passwort-Fehlversuch; das eingegebene Passwort wird nicht erneut übermittelt.
 
-1. Startpasswort für `admin` aus einmaliger Serverausgabe lesen (`docker compose logs app`). Zufällig generiert, nur als Hash gespeichert, keine erneute Ausgabe.
+1. Startpasswort für `admin` aus einmaliger Serverausgabe lesen (`docker compose logs app`, Zeile mit `one-time initial password`). Zufällig generiert, nur als Hash gespeichert, keine erneute Ausgabe.
 2. **Anmelden**; beim Erstlogin ein neues, nicht triviales Passwort mit mindestens 12 Zeichen setzen. Logs vertraulich behandeln (können das Startpasswort dauerhaft enthalten).
 3. Falls nicht bereits beim Ersteinrichtungshinweis aktiviert: **Einstellungen → Nutzerverwaltung**: Loginpflicht durch authentifizierten Administrator ein-/ausschalten; Bestätigung im Anwendungsdialog.
 

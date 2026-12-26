@@ -82,7 +82,7 @@ test(
       assert.match(
         failures[0],
         new RegExp(
-          'job-programming.*backup\\.errors\\.unexpec' + 'ted.*TypeError; Position backup-worker\\.j' + 's:421:22'
+          'job-programming.*backup\\.errors\\.unexpec' + 'ted.*TypeError; location backup-worker\\.j' + 's:421:22'
         )
       );
       assert.doesNotMatch(failures[0], /never-show-me|operator|secret\.json|\/home\//);
@@ -96,13 +96,13 @@ test(
         'Error: EISDIR\n    at readFileSync (node:fs:452:1)\n' +
         '    at load (/srv/whisky/shared/backup-password.js:24:16)';
       logBackupJobFailure('job-file', code, filesystem);
-      assert.match(failures[1], /job-file.*Systemcode EISDIR; Position backup-password\.js:24:16/);
+      assert.match(failures[1], /job-file.*system code EISDIR; location backup-password\.js:24:16/);
       assert.doesNotMatch(failures[1], /\/srv\/|\/run\/secrets|illegal operation/);
 
       const unusual = new Error('refresh_token=never-show');
       unusual.name = 'SuperSensitiveErrorToken';
       unusual.stack = 'SuperSensitiveErrorToken: refresh_token=never-show';
-      assert.equal(unexpectedBackupDiagnostic(unusual), 'Fehler; Quellposition nicht verfügbar');
+      assert.equal(unexpectedBackupDiagnostic(unusual), 'Unknown error; source location unavailable');
       logBackupJobFailure('job-no-stack', code, unusual);
       assert.doesNotMatch(failures[2], /never-show|SuperSensitive/);
     } finally {

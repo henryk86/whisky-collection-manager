@@ -48,13 +48,13 @@ function main() {
   if (!file) throw new Error('Usage: validate-commit-message.js COMMIT_MSG_FILE');
   if (activeMerge()) return;
   const result = validateMessage(fs.readFileSync(file, 'utf8'));
-  console.log(`Commit-Nachricht OK: ${result.type}${result.scope ? `(${result.scope})` : ''} -> ${result.level}`);
+  console.log(`Commit message OK: ${result.type}${result.scope ? `(${result.scope})` : ''} -> ${result.level}`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {main();} catch (error) {
-    console.error(`Commit abgelehnt: ${error.message}`);
-    console.error('Erwartet z. B. fix(warehouse): Fehler korrigieren oder feat: neue Funktion');
+    console.error(`Commit rejected: ${error.message}`);
+    console.error('Expected, for example, fix(warehouse): correct an error or feat: add a feature');
     process.exitCode = 1;
   }
 }

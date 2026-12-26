@@ -64,7 +64,7 @@ export function sanitizeBackupDiagnostic(raw) {
  */
 export function commandFailureDiagnostic(binary, code, signal, output) {
   const exit = signal ? `Signal ${String(signal).replace(/[^A-Z0-9]/g, '')}` :
-    Number.isInteger(code) ? `Exit ${code}` : 'Startfehler';
+    Number.isInteger(code) ? `Exit ${code}` : 'failed to start';
   return `${binary} (${exit}): ${sanitizeBackupDiagnostic(output)}`;
 }
 
@@ -88,19 +88,19 @@ const ERROR_TYPES = new Set([
  * @return {string} Safe error classification, optional system code and source location, without raw exception text.
  */
 export function unexpectedBackupDiagnostic(error) {
-  const kind = ERROR_TYPES.has(error?.name) ? error.name : 'Fehler';
-  const system = typeof error?.code === 'string' && /^[A-Z0-9_]{2,24}$/.test(error.code) ? `; Systemcode ${error.code}` : '';
+  const kind = ERROR_TYPES.has(error?.name) ? error.name : 'Unknown error';
+  const system = typeof error?.code === 'string' && /^[A-Z0-9_]{2,24}$/.test(error.code) ? `; system code ${error.code}` : '';
   const stack = typeof error?.stack === 'string' ? error.stack.split('\n').slice(1, 12) : [];
   let location = '';
   for (const frame of stack) {
     // Discard absolute directory names, user names, URLs and raw stack text.
     const match = frame.match(/(?:^|[\/])([A-Za-z0-9_.-]+\.(?:js|mjs|cjs)):(\d{1,6}):(\d{1,5})(?:\)|$)/);
     if (match) {
-      location = `; Position ${match[1]}:${match[2]}:${match[3]}`;
+      location = `; location ${match[1]}:${match[2]}:${match[3]}`;
       break;
     }
   }
-  return `${kind}${system}${location || '; Quellposition nicht verfügbar'}`;
+  return `${kind}${system}${location || '; source location unavailable'}`;
 }
 
 /**
@@ -116,5 +116,5 @@ export function logBackupJobFailure(jobId, serialized, error) {
     unexpectedBackupDiagnostic(error);
   // Never log exception objects, raw .message or full stacks: these can contain
   // credentials.
-  console.error(`[Backup-Worker] Auftrag ${jobId} fehlgeschlagen (${serialized.errorCode}): ${diagnostic}`);
+  console.error(`[Backup worker] Job ${jobId} failed (${serialized.errorCode}): ${diagnostic}`);
 }

@@ -8,6 +8,7 @@ import {t} from '../i18n/index.js';
 import {chevronRightIcon} from '../ui/action-icons.js';
 import {actionButton} from '../ui/buttons.js';
 import {actionToolbar} from '../ui/content.js';
+import {openedBottleScope} from './insurance-export-controls.js';
 import {loadTemplates} from '../ui/templates.js';
 import {number, money, categoryLabel, countryName, currencyName, empty, panel, metric, metricGrid, sectionHeading, two, rankBars, composition, detailsTable, bottlingLink, timeChart} from './analytics-components.js';
 
@@ -174,12 +175,7 @@ export function profile(analytics, state = {}) {
 export function finance(analytics, state) {
   const {finance: d, scope} = analytics;
   const {byCurrency, distilleries, timelines} = createFinanceViewModel(d);
-  const scopeAction = actionToolbar(actionButton({
-    label: t(state.financeIncludeOpen === false ? 'insurance.includeOpen' : 'insurance.excludeOpen'),
-    action: 'finance-open',
-    size: 'small',
-    attributes: {'aria-pressed': String(state.financeIncludeOpen === false)},
-  }), {className: 'analytics-finance-scope'});
+  const scopeAction = actionToolbar(openedBottleScope(state.financeIncludeOpen !== false, 'finance-open'), {className: 'analytics-finance-scope'});
   const main = byCurrency.length ? composeMarkup(byCurrency.map(p => panel(
     t("analytics.finance.expensesByCurrency", {currency: currencyName(p.currency)}),
     metricGrid([

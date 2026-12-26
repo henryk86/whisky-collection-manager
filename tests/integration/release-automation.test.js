@@ -122,8 +122,8 @@ test(
       analyzeCommits([{subject: 'fix: bug', sha: '1'}, {subject: 'feat: new page', sha: '2'},]).level,
       'minor'
     );
-    assert.throws(() => classifyCommit('Update code'), /Conventional-Commit/);
-    assert.throws(() => classifyCommit('feat: '), /Conventional-Commit/);
+    assert.throws(() => classifyCommit('Update code'), /Conventional Commit/);
+    assert.throws(() => classifyCommit('feat: '), /Conventional Commit/);
     assert.deepEqual(parseGitLog('abc\0fix: x\0body\0\ndef\0feat: y\0\0\n'), [
       {sha: 'abc', subject: 'fix: x', body: 'body'},
       {sha: 'def', subject: 'feat: y', body: ''},
@@ -160,9 +160,9 @@ test(
     // as docs/TESTSTATUS.md on develop, even before snapshot-specific tests
     // run.
     const releaseStatus = run(dir, 'git', 'show', 'v1.5.0:docs/TESTSTATUS.md');
-    assert.ok(releaseStatus.includes(`Automatischer Release-Snapshot v1.5.0 aus Merge ${mergeSha.slice(0, 12)}. Vorheriger Release: v1.4.0.`));
-    assert.match(releaseStatus, /npm test[^\n]*\*\*Noch nicht ausgeführt\*\*/);
-    assert.match(releaseStatus, /npm run test:browser[^\n]*\*\*Nicht lokal ausgeführt\*\*/);
+    assert.ok(releaseStatus.includes(`Automated release snapshot v1.5.0 from merge ${mergeSha.slice(0, 12)}. Previous release: v1.4.0.`));
+    assert.match(releaseStatus, /npm test[^\n]*\*\*Not run yet\*\*/);
+    assert.match(releaseStatus, /npm run test:browser[^\n]*\*\*Not run locally\*\*/);
     assert.match(releaseStatus, /CHANGELOG\.md/);
     run(dir, process.execPath, 'scripts/release-version.js', 'check');
     run(dir, 'git', 'checkout', 'main');

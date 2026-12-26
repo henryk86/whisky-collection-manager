@@ -44,6 +44,7 @@ jobs:
         run: npm install --prefix "$RUNNER_TEMP/wcm-axe" --no-save --ignore-scripts --package-lock=false axe-core@4.10.3
       - name: Accessibility audit
         run: WCM_AXE_CORE_PATH="$RUNNER_TEMP/wcm-axe/node_modules/axe-core/axe.min.js" npm run test:a11y
+      # Release PRs run this same suite as part of the required check.yml/test gate.
       - name: Long-running browser and server scenario
         if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         run: npm run test:soak

@@ -76,6 +76,17 @@
 </div>
 <!-- /wcm-template -->
 
+<!-- wcm-template:profileWarning -->
+<p class="hint" role="status">{{text:message}}</p>
+<!-- /wcm-template -->
+
+<!-- wcm-template:profileRepairEditor -->
+<form id="quick-capture-profile-repair-form" class="quick-capture-profile-editor">
+  {{content:input}}
+  <div class="ds-form-actions">{{content:save}}</div>
+</form>
+<!-- /wcm-template -->
+
 <!-- wcm-template:profileEditor -->
 <form id="quick-capture-profile-form" class="quick-capture-profile-editor">
   {{content:name}}
@@ -126,5 +137,6 @@
 <!-- wcm-template:profileToolbar -->
 <div class="quick-capture-profile-toolbar">
   {{content:controls}}
+  {{content:warning}}
 </div>
 <!-- /wcm-template -->

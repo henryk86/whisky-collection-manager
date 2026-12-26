@@ -82,13 +82,25 @@ am Laptop.
 Ein Profil definiert den Flaschentyp (Sample oder Standard), auswählbare Felder
 aus dem Feldkatalog der bestehenden Abfüllungs- und Flaschenverwaltung,
 Reihenfolge, Pflichtfelder, Standardwerte und die Übernahme des letzten
-Eingabewerts. Im Profil-Editor sind nur bereits ausgewählte Felder sichtbar;
+Eingabewerts. Im Profil-Editor schützt derselbe WCM-Bearbeitungsschutz wie in den anderen
+Formularen vor versehentlichem Verlust. Schließen per X, Escape, Hintergrund oder
+Navigation fragt bei Änderungen nach Speichern, Verwerfen oder Weiterbearbeiten.
+Das gilt auch nach dem Hinzufügen, Entfernen oder Verschieben von Feldern. Ein
+Speicherfehler lässt den Entwurf erhalten. Verändert ein zweites Gerät Profile,
+werden nicht überlappende Änderungen nach Profil-ID und Feldoption übernommen;
+bei überlappenden Änderungen oder einer Löschung zeigt ein Konfliktdialog die
+betroffenen Werte des eigenen Entwurfs und des Serverstands. Erst eine bewusste
+Auswahl darf den fremden Stand überschreiben oder übernehmen; nach Abbrechen
+bleibt der Entwurf bearbeitbar, ohne die Seite neu laden zu müssen.
+Im Profil-Editor sind nur bereits ausgewählte Felder sichtbar;
 weitere können mit **Feld hinzufügen** ergänzt oder einzeln entfernt werden. Die Datenfelder stammen ausschließlich aus dem vorhandenen
 Abfüllungs- und Flaschenmodell. Die Abfüllungssuche zeigt bei einem oder zwei eingegebenen Zeichen den Hinweis **Mindestens 3 Zeichen eingeben** und bietet keine Treffer an. Bei leerem Suchfeld bleibt der Hinweis verborgen. Ab drei Zeichen zeigt sie die Anzahl passender Abfüllungen und bietet alle Treffer in der bestehenden Auswahl an, auch bei mehr als 30 Ergebnissen. Bei neuen Abfüllungen ist ein Titel erforderlich;
 bei vorhandenen Abfüllungen wird nur eine zusätzliche physische Flasche
 angelegt. Das Volumen eines Samples ist das physische Flaschenvolumen in ml,
 nicht das Nennvolumen der zugrunde liegenden Abfüllung.
 Optional kann ein Profil auch den vorhandenen **Lagerort** erfassen. Die Auswahl zeigt Raum, Möbel und Fach aus der Lagerverwaltung; belegte Fächer ohne freie Kapazität werden nicht als neue Ziele angeboten. Die Fachzuordnung wird nach dem Anlegen der physischen Flasche über die bestehende Lager-API gespeichert. Sie ist kein Feld der Abfüllung und erfordert keine Smartphone-Kopplung.
+
+**Feste Vorgaben und Feldgrenzen:** Profilvorgaben werden unabhängig vom sichtbaren Eingabefeld beim Speichern und erneut bei der Erfassung gegen die gemeinsamen Feldregeln geprüft. Die Abfüllungs- und Flaschen-API verwendet dieselben Regeln für neu geschriebene Werte: Alkoholgehalt 0–100 % (zwei Dezimalstellen), Jahreszahlen 1–9999 (ganzzahlig), Flaschenvolumen einschließlich Samples ab 0,000001 bis 100.000 ml (auch 0,5 ml), Abfüllungs-Nennvolumen im selben Bereich, Kaufpreis ab 0 mit zwei Dezimalstellen und tatsächlich existierende ISO-Kalendertage. Status und Eigenschaftsvorgaben müssen gültige Auswahlschlüssel enthalten. Ungültige gespeicherte Profile bleiben gemäß dem Reparaturvertrag erhalten, werden aber nicht zur Erfassung angeboten. Bestehende Sammlungswerte werden beim Lesen oder bei einer Änderung anderer Metadaten nicht nachträglich gegen verschärfte Schreibregeln geprüft. Kategorie-, Destillerie- und Lagerfach-Vorgaben müssen beim Speichern gegen die aktuellen Kataloge auflösbar sein, auch wenn sie nicht fest eingestellt sind. Ist eine alte Vorgabe inzwischen verwaist, wird das Profil mitsamt ursprünglicher ID im Manager angezeigt, das betroffene Auswahlfeld ist als ungültig markiert und die Erfassung damit gesperrt. Die Zuordnung wird nicht automatisch ersetzt: Im Profil-Editor kann der Benutzer die fehlende Auswahl ausdrücklich korrigieren oder den Feldstandard entfernen. Belegte, aber weiterhin existierende Fächer bleiben gültige Referenzen; die tatsächliche Zuweisung folgt der vorhandenen Kapazitätsprüfung.
 
 Der Schnellerfassungsarbeitsplatz zeigt links die Eingabe aus dem aktiven Profil
 und rechts die vorhandene QR-Kopplung sowie offene Fotoaufträge. Die
@@ -106,4 +118,27 @@ vom Profilwechsel unabhängig.
 Erfassungsprofile werden pro Benutzer dauerhaft in
 `data/capture-profiles.json` gespeichert. Diese unabhängige Datei wird bei
 einer vollständigen Datensicherung und Wiederherstellung mit dem übrigen
-`data`-Verzeichnis übernommen. Sie ändert das Collection-JSON-Schema nicht.
+`data`-Verzeichnis übernommen. Die Datei hat eine eigene Schema-Version 1:
+`{ "schemaVersion": 1, "profilesByUser": { "<Konto-ID>": [...] } }`.
+Ältere Dateien mit direkt zugeordneten Konten werden verlustfrei gelesen und
+beim nächsten bestätigten Speichern in das neue Format überführt. Eine
+beschädigte einzelne Profildefinition wird nicht verwendet; die übrigen
+Profile und die Standarderfassung bleiben nutzbar. Im Profilmanager wird der
+betroffene Eintrag als reparaturbedürftig angezeigt. Die ursprüngliche
+JSON-Definition kann im geschützten Reparaturdialog ausdrücklich korrigiert
+werden; gespeicherte unbekannte Werte werden niemals stillschweigend entfernt.
+Bei einer syntaktisch unlesbaren Sidecar-Datei bleibt die Standarderfassung
+nutzbar, Profiländerungen sind gesperrt und die Originaldatei muss nach
+Sicherung außerhalb der Oberfläche repariert werden. Beschädigte Profile
+verhindern keine Wiederherstellung: Die Vorschau weist darauf hin, die Datei
+wird unverändert übernommen und kann danach wie oben beschrieben repariert
+werden. Die gesamte Datei ist auf 4 MiB begrenzt; ein größerer Stand wird vor
+dem Schreiben abgelehnt (`api.errors.captureProfilesTooLarge`). Beim Löschen eines
+Kontos werden dessen Profile entfernt, nicht die Profile anderer Konten.
+Kategorien können nur entfernt werden, wenn weder Abfüllungen, gespeicherte Ansichten
+noch Profile irgendeines Kontos auf ihre ID verweisen. Profil- und Kategorienänderungen
+nutzen dieselbe exklusive Collection-Warteschlange, damit gleichzeitig eintreffende
+Schreibvorgänge keinen neuen verwaisten Kategorieverweis erzeugen.
+Die Datei ändert das Collection-JSON-Schema nicht.
+
+**Speichern und Suche:** Beim erstmaligen Verwenden eines individuellen Profils wird die Sammlung für die Abfüllungssuche geladen. Nach jeder bestätigten Flaschenerfassung wird der Katalog über die vorhandenen, revisionsgesicherten Mutationsergebnisse aktualisiert; eine vollständige Sammlung wird nicht für jede weitere Flasche erneut abgerufen. Bei zwischenzeitlichen Änderungen auf einem anderen Gerät oder fehlendem passenden Validator erfolgt stattdessen eine reguläre erneute Servervalidierung. Neu erfasste Abfüllungen sind sofort in der vorhandenen Suche verfügbar. Die Standard-Schnellerfassung lädt dadurch weiterhin nicht ungefragt die Sammlung und startet keine Kopplungssitzung. Der gemeinsame Bearbeitungsschutz, die getrennte Lagerzuweisung und die lokalen Fotoentwürfe bleiben bestehen.

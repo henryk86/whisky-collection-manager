@@ -1,4 +1,4 @@
-import {getCaptureProfiles, putCaptureProfiles} from '../services/quick-capture-profiles.js';
+import {getCaptureProfiles, putCaptureProfiles, repairCaptureProfile} from '../services/quick-capture-profiles.js';
 import {startCapture, joinCapture, readCapture, readCaptureStatus, updateCaptureDevice, enqueueCapture, completeCapture, disconnectCapture, closeCapture, listCaptureSessions, removeCaptureSession} from '../services/quick-capture.js';
 
 /** @type {import('./contract.js').ApiRoute[]} */
@@ -21,6 +21,15 @@ export const quickCaptureRoutes = [
      * @return {ReturnType<typeof putCaptureProfiles>} Persisted profiles and revision.
      */
     run: (_, body, request) => putCaptureProfiles(request, body)},
+  {method: 'PUT', path: /^\/api\/quick-capture\/profiles\/repair$/,
+    /**
+     * Explicitly replaces one damaged profile after an account-scoped revision check.
+     * @param {string[]} _ Unused route captures.
+     * @param {unknown} body Proposed repaired profile and original record index.
+     * @param {import('node:http').IncomingMessage} request Authenticated request.
+     * @return {ReturnType<typeof repairCaptureProfile>} Updated profile list.
+     */
+    run: (_, body, request) => repairCaptureProfile(request, body)},
   {method: 'GET', path: /^\/api\/quick-capture\/sessions$/,
     /**
      * Lists sessions visible to the account or administrator.

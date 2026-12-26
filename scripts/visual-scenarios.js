@@ -17,6 +17,15 @@ const drawer = '#site-drawer:not([hidden])';
 // the real 2D plan before another action can target controls replaced by it.
 const planReady = '.warehouse-map-wrap svg.warehouse-floor';
 const plan = ['[data-act="warehouse-plan-mode"][data-mode="2d"]', {waitFor: planReady}];
+const sampleSearch = {fill: '#search', value: 'Visual sample'};
+/**
+ * Locates the bottle/sample breakdown once the search has left only the sample
+ * fixtures. A missing breakdown fails the capture instead of hiding it.
+ * @param {number} count Expected number of matching cards.
+ * @return {string} CSS selector for the breakdown in the statistics tiles.
+ */
+const sampleTiles = count => `main:has(.whisky-card:nth-child(${count})):not(:has(.whisky-card:nth-child(${count + 1}))) .stats .stat small`;
+
 /**
  * Locates the navigation control for a settings section.
  * @param {string} id Section identifier.
@@ -251,6 +260,10 @@ export const scenarios = [
   view('cask-detail', '/?view=casks&participation={caskId}', '.cask-position', {matrix: 'primary'}),
   view('cask-editor', '/?view=casks&participation={caskId}', '#cask-form', {actions: ['[data-mode="add-position"]'], matrix: 'secondary'}),
   view('cask-receive', '/?view=casks&participation={caskId}', '#cask-form', {actions: ['[data-mode="receive"]:not(:disabled)'], matrix: 'secondary'}),
+  // Samples are seeded last on this server, so all captures above keep their
+  // sample-free collection. The following debug server has its own data.
+  view('collection-samples', '/', sampleTiles(2), {actions: [sampleSearch], fixtureFeatures: ['collection-samples'], matrix: 'primary'}),
+  view('collection-samples-bottles', '/?mode=bottles', sampleTiles(4), {actions: [sampleSearch], fixtureFeatures: ['collection-samples'], matrix: 'secondary'}),
   view('menu-debug-toolbar', '/', '#wcm-debug .wcm-debug-bar', {debug: true, baseFeature: 'debug-toolbar'}),
   view('menu-debug-api', '/', '#wcm-debug-detail:not([hidden])', {debug: true, baseFeature: 'debug-toolbar', actions: ['[data-debug-panel="api"]']}),
   ...['route', 'errors', 'cache', 'runtime'].map(id => view(`menu-debug-${id}`, '/', '#wcm-debug-detail:not([hidden])', {

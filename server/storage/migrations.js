@@ -32,7 +32,7 @@ export function migrateNestedBottles(db) {
       const owner = (db.bottlings || []).find(b => b.id === bottle.bottlingId);
       assert(owner, 'Verwaiste Flasche kann nicht migriert werden', 400, "api.errors.orphanedBottleCannotBeMigrated");
       if (owner.bottles.some(b => b.id === bottle.id)) {
-        throw new Error('Doppelte Flaschen-ID bei Migration');
+        throw new Error('Duplicate bottle ID during migration');
       }
       const {bottlingId, ...nested} = bottle;
       owner.bottles.push(nested);

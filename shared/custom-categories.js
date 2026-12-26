@@ -4,27 +4,38 @@ import {WHISKY_TYPE_LABELS} from './bottle-status.js';
 export const MAX_CUSTOM_CATEGORIES = 100;
 
 /**
- * Validates durable collection-local categories with stable generated IDs.
- * @param {unknown} entries Untrusted settings array.
- * @return {boolean} Whether all entries are well-formed and unambiguous.
+ * Diagnoses stored category definitions using the same structure and name rules
+ * for persistence and API validation. Duplicate names include built-in types.
+ * @param {unknown} entries Untrusted category settings.
+ * @return {'invalid'|'duplicate'|null} Failure kind or null for a valid set.
  */
-export function validCustomCategories(entries) {
-  if (!Array.isArray(entries) || entries.length > MAX_CUSTOM_CATEGORIES) return false;
+export function customCategoryProblem(entries) {
+  if (!Array.isArray(entries) || entries.length > MAX_CUSTOM_CATEGORIES) return 'invalid';
   const ids = new Set();
   const names = new Set(Object.values(WHISKY_TYPE_LABELS).map(name => name.toLocaleLowerCase('en')));
+  let duplicate = false;
   for (const entry of entries) {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry) ||
       Object.keys(entry).some(key => !['id', 'name'].includes(key)) ||
       typeof entry.id !== 'string' || !/^custom_[0-9a-f-]{36}$/.test(entry.id) ||
       typeof entry.name !== 'string' || entry.name !== entry.name.trim() ||
       entry.name.length < 2 || entry.name.length > 80 || /[\u0000-\u001f\u007f]/.test(entry.name) ||
-      Object.hasOwn(WHISKY_TYPE_LABELS, entry.name)) return false;
+      Object.hasOwn(WHISKY_TYPE_LABELS, entry.name) || ids.has(entry.id)) return 'invalid';
     const name = entry.name.toLocaleLowerCase('en');
-    if (ids.has(entry.id) || names.has(name)) return false;
+    if (names.has(name)) duplicate = true;
     ids.add(entry.id);
     names.add(name);
   }
-  return true;
+  return duplicate ? 'duplicate' : null;
+}
+
+/**
+ * Validates durable collection-local categories with stable generated IDs.
+ * @param {unknown} entries Untrusted settings array.
+ * @return {boolean} Whether all entries are well-formed and unambiguous.
+ */
+export function validCustomCategories(entries) {
+  return customCategoryProblem(entries) === null;
 }
 
 /**

@@ -65,7 +65,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
   // Locally appended photos and mutations may precede the next authoritative queue read.
   let photoSnapshotCurrent = false;
   let epoch = sessionRevision();
-  const entryProfiles = createCaptureProfiles({state, modal, refresh, redraw});
+  const entryProfiles = createCaptureProfiles({state, modal, redraw});
 
   // Reconcile cross-tab pairing changes when no local photo or mutation still owns the old credential.
   window.addEventListener('storage', () => {
@@ -284,6 +284,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
       }),
       body: composeMarkup(message ? panel({content: renderTemplate('notice', {message})}) : '', body, connection?.role !== 'receiver' ? '' : actionToolbar(actionButton({icon: settingsIcon, label: t('quickCapture.manageSessions'), action: 'quick-capture-manage', disabled: busy || Boolean(uploadTask || uploads.length || failures.length || processing)}))),
     }));
+    entryProfiles.bindEvents();
     entryProfiles.bindCamera();
     const list = /** @type {HTMLElement|null} */ (document.querySelector('.quick-capture-active [data-photo-list]'));
     if (list) {
@@ -437,6 +438,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
     mounted = false; generation++; busy = false; photoSnapshotCurrent = false;
     managementModal = null; managedSessions = []; managementBusy = false;
     entryProfiles.stopCamera();
+    entryProfiles.unbindEvents();
   }
 
   /** Cancels all deferred work and removes private in-memory data on authentication transitions. */

@@ -5,6 +5,7 @@
   <p><strong>{{content:bottlings}}</strong> {{t:backups.summary.bottlingsLabel}} <strong>{{content:bottles}}</strong> {{t:backups.summary.bottlesLabel}} <strong>{{content:distilleries}}</strong> {{t:backups.summary.distilleriesLabel}}</p>
   <p>{{content:restoredAssets}}</p>
   <p class="warning">{{t:backups.restore.replaceIncludesAttachments}}</p>
+  {{content:profileNotice}}
   <label class="backup-checkbox"><input type="checkbox" name="acknowledge" required> {{t:backups.restore.confirmReplaceCollection}}</label>
   <div class="actions ds-modal-footer ds-modal-footer--compact">
     {{content:backupDownloadPreparedButton}}
@@ -12,6 +13,10 @@
     {{content:actionButton}}
   </div>
 </form>
+<!-- /wcm-template -->
+
+<!-- wcm-template:backupProfileNotice -->
+<p class="warning" data-backup-profile-notice>{{t:backups.restore.profilesDamaged}}</p>
 <!-- /wcm-template -->
 
 <!-- wcm-template:backupUnlockZipForm -->

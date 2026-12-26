@@ -6,7 +6,7 @@ import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {
   compareVersions, nextVersion, parseVersion, updateReadmeTitle,
-  pendingTestStatus, verifyReleaseMetadata
+  pendingTestStatus, verifyReleaseMetadata, hasTestStatusTitle
 }
   from '../../scripts/release-version.js';
 import {prohibitedReleasePath} from '../../scripts/verify-release-files.js';
@@ -29,8 +29,8 @@ test(
     assert.equal(compareVersions('0.6.32', '0.6.31'), 1);
     assert.equal(compareVersions('0.7.0', '0.6.99'), 1);
     assert.equal(compareVersions('1.0.0', '1.0.0'), 0);
-    assert.throws(() => parseVersion('v0.6.32'), /Ungueltige/);
-    assert.throws(() => nextVersion('1.2.3', 'none'), /Verwendung/);
+    assert.throws(() => parseVersion('v0.6.32'), /Invalid release version/);
+    assert.throws(() => nextVersion('1.2.3', 'none'), /Usage/);
   }
 );
 
@@ -43,7 +43,7 @@ test(
     assert.equal(lock.packages[''].version, expected);
     assert.ok(read('README.md').startsWith(`# Whisky Collection Manager v${expected}\n`));
     assert.ok(read('README.en.md').startsWith(`# Whisky Collection Manager v${expected}\n`));
-    assert.ok(read('docs/TESTSTATUS.md').startsWith(`# Teststatus - Whisky Collection Manager v${expected}\n`));
+    assert.ok(hasTestStatusTitle(read('docs/TESTSTATUS.md'), expected));
     const changelog = read('CHANGELOG.md');
     assert.match(changelog, /^# Changelog\s*\n/);
     // develop may list upcoming work before the latest released entry.
@@ -151,8 +151,8 @@ test(
       execFileSync(process.execPath, [path.join(temp, 'scripts/release-version.js'), 'sync'], {cwd: temp});
       assert.equal(fs.readFileSync(path.join(temp, 'README.en.md'), 'utf8'), '# Whisky Collection Manager v0.16.12\n\nEnglish text.\n');
       const status = fs.readFileSync(path.join(temp, 'docs/TESTSTATUS.md'), 'utf8');
-      assert.match(status, /^# Teststatus - Whisky Collection Manager v0\.16\.12\n/);
-      assert.match(status, /npm test[^\n]*Noch nicht ausgeführt/);
+      assert.match(status, /^# Test status - Whisky Collection Manager v0\.16\.12\n/);
+      assert.match(status, /npm test[^\n]*Not run yet/);
       assert.doesNotMatch(status, /341\/341 bestanden/);
       assert.match(fs.readFileSync(path.join(temp, 'CHANGELOG.md'), 'utf8'), /## 0\.16\.11/);
       assert.equal(fs.existsSync(path.join(temp, 'docs/TESTHISTORIE.md')), false);
@@ -164,11 +164,19 @@ test(
   }
 );
 
+test('test status titles are accepted in English and, until the next release, in German', () => {
+  for (const title of ['Test status', 'Teststatus']) {
+    assert.equal(hasTestStatusTitle(`# ${title} - Whisky Collection Manager v1.2.3\n`, '1.2.3'), true);
+    assert.equal(hasTestStatusTitle(`# ${title} - Whisky Collection Manager v1.2.3\n`, '1.2.4'), false);
+  }
+  assert.equal(hasTestStatusTitle(pendingTestStatus('1.2.3', 'Fix', '2026-11-13'), '1.2.3'), true);
+});
+
 test('pending test report is truthful and retains browser visibility', () => {
   const doc = pendingTestStatus('0.16.13', 'Kleinere Korrektur', '2026-11-13');
   assert.match(doc, /v0\.16\.13/);
-  assert.match(doc, /npm test[^\n]*Noch nicht ausgeführt/);
-  assert.match(doc, /npm run test:browser[^\n]*Nicht lokal ausgeführt/);
+  assert.match(doc, /npm test[^\n]*Not run yet/);
+  assert.match(doc, /npm run test:browser[^\n]*Not run locally/);
   assert.match(doc, /CHANGELOG\.md/);
   assert.doesNotMatch(doc, /TESTHISTORIE/);
 });

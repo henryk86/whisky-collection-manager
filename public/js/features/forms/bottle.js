@@ -1,3 +1,4 @@
+import {numberInputOptions} from '../../../../shared/collection-field-rules.js';
 import {composeMarkup} from '../../ui/render-plan.js';
 import {actionButton} from '../../ui/buttons.js';
 import {t, formatNumber} from '../../i18n/index.js';
@@ -111,7 +112,7 @@ export function createBottleForm({state, selectors}) {
         'volumeMl',
         bottle.volumeMl,
         {
-          type: 'number', min: 1, max: 100000,
+          ...numberInputOptions('volumeMl'),
           placeholder: owner.volumeMl == null ? t("forms.bottle.sizeExample") :
             t("forms.bottle.ownerVolumePlaceholder", {volume: owner.volumeMl}),
         }
@@ -128,7 +129,7 @@ export function createBottleForm({state, selectors}) {
         'purchasePrice',
         bottle.purchasePrice,
         {
-          type: 'number', min: 0, step: '0.01',
+          ...numberInputOptions('purchasePrice'),
         }
       ),
       currencyField: textInput(t("forms.bottle.currency"), 'currency', bottle.currency || 'EUR'),
