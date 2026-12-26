@@ -83,7 +83,7 @@ Zentrale Modal-Verwaltung (`public/js/ui/modal.js`): Stack, Fokus, Escape, Hinte
 
 ### Gemeinsame Fachregeln und Internationalisierung
 
-Abfüllungs- und Flaschenfelder werden an denselben Grenzen validiert, unabhängig davon, ob ein Wert aus dem normalen Editor, einer Schnellerfassungs-Profilvorgabe oder direkt aus der API stammt. `shared/collection-field-rules.js` bündelt den Zahlen- und Datumsvertrag sowie die Form der festen Profilwerte; `shared/capture-profiles.js` enthält nur den konfigurierbaren Feldkatalog. Die produktiven Formulare und `server/domain/normalization.js` importieren diesen gemeinsamen Vertrag. Die Schreibvalidierung erfolgt bei neuen/ausdrücklich geänderten Werten; Lesbarkeit und Teiländerungen älterer Datensätze bleiben erhalten. Die Freigabe des Shared-Moduls in `server/http/static-files.js` ist für den immutable Build erforderlich.
+Abfüllungs- und Flaschenfelder werden an denselben Grenzen validiert, unabhängig davon, ob ein Wert aus dem normalen Editor, einer Schnellerfassungs-Profilvorgabe oder direkt aus der API stammt. `shared/collection-field-rules.js` bündelt den Zahlen- und Datumsvertrag sowie die Form der festen Profilwerte; `shared/capture-profiles.js` enthält nur den konfigurierbaren Feldkatalog. Die produktiven Formulare und `server/domain/normalization.js` importieren diesen gemeinsamen Vertrag. Die Schreibvalidierung erfolgt bei neuen/ausdrücklich geänderten Werten; Lesbarkeit und Teiländerungen älterer Datensätze bleiben erhalten. Die Freigabe des Shared-Moduls in `server/http/static-files.js` ist für den immutable Build erforderlich. `shared/capture-profile-references.js` prüft die unabhängig gespeicherten Profilvorgaben gegen die aktuellen Kategorien, Destillerien und Lagerfächer. Die API schreibt Profil-Sidecars innerhalb von `collection-store.runExclusive`; `settings.updateCategories` prüft in `collection-store.change` alle Konten vor dem Entfernen einer Kategorie. Beides nutzt dieselbe Mutationswarteschlange und verhindert dadurch Kategorie-/Profil-TOCTOU-Rennen. Die Validierung kopiert keine Flaschenlisten und lädt das Lager nur bei tatsächlichen Fachvorgaben. Andere Lagerlöschvorgänge können ältere Fachvorgaben invalidieren; diese bleiben dann als reparierbare Profil-Einträge lesbar und dürfen nicht unsichtbar zur Erfassung verwendet werden.
 
 | Modul | Vertrag |
 |---|---|
@@ -108,6 +108,7 @@ Fachlogik liefert stabile sprachunabhängige IDs; Übersetzung und lokalisierte 
 | `quick-capture-profiles.js` | Bedarfsgeladene Eingabeprofile, Datenerfassung, stabiler Modal-EditParticipant und optionaler Foto-Upload; Standardprofil bleibt ohne eigenes Formular |
 | `server/services/quick-capture-profiles.js` | Separater langlebiger Profilspeicher mit benutzerbezogenem `If-Match`/`editRevision`-Validator; legacy Body-Revision nur zur Kompatibilität |
 | `shared/capture-profile-merge.js` | DOM-freie Drei-Wege-Zusammenführung anhand von Profil-ID, Feldoptionen und Feldreihenfolge; überschneidende Konflikte bleiben entscheidungspflichtig |
+| `shared/capture-profile-references.js` | Gemeinsame DOM-freie Diagnose verschwundener Kategorie-, Destillerie- und Fachvorgaben; Identitäten werden nie automatisch umgedeutet |
 | `quick-capture-qr.js` | Lokale Kopplungslinks/QR-Codes |
 | `server/services/quick-capture.js` | Kontozuordnung, Rolle, Geräte-Token, Ablauf bei jedem Zugriff |
 

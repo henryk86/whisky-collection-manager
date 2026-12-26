@@ -127,6 +127,10 @@ Für reproduzierbare Laufzeitmessungen auf dem Raspberry Pi getrennte Testdaten 
 
 `tests/unit/collection-field-rules.test.js` vergleicht Zahlen- und ISO-Datumsgrenzen mit Profil-Festwerten und serverseitiger Normalisierung, insbesondere ABV 500, unmögliche Kalendertage und physische 0,5-ml-Flaschen; der Schutz unveränderter Altwerte wird separat geprüft. `tests/integration/capture-field-rules.test.js` testet Profile- und Schreibendpunkte mit einem isolierten Datenverzeichnis, einschließlich unveränderter Revisionen bei Ablehnung. `tests/browser/quick-capture-field-validation.test.js` prüft die tatsächliche 0,5-ml-Eingabe und eine unsichtbare gültige Festvorgabe. Die regulären Startup-Ressourcenbudgets bleiben bestehen; das neue Shared-Modul muss in der expliziten Browser-Allowlist stehen.
 
+## Referenzintegrität der Erfassungsprofile
+
+`tests/integration/capture-profile-references.test.js` sichert den Löschschutz für Kategorien, die nur in Profilen vorkommen, die referenzbezogene Profil-PUT-Ablehnung (400 `api.errors.profileRefMissing`), die unveränderte Lesbarkeit und Reparierbarkeit verwaister Altvorgaben sowie den Schutz beschädigter Einträge. Vier wiederholte parallele Kategorie-/Profil-Mutationen prüfen, dass nach dem Commit nie eine neue verwaiste Kategorie-ID gespeichert ist. `tests/browser/quick-capture-reference-repair.test.js` prüft in Chromium, dass ungültige feste Kategorie-, Destillerie- und Fachvorgaben die Erfassung sperren, ursprüngliche IDs und Feldfehler zugänglich sichtbar bleiben und der Editor sie reparieren kann. Die reale Modalgeometrie wird bei 390 px Dark und 1440 px Light kontrolliert. Für neue `shared/`-Module gilt die HTTP-Allowlist, nicht ein globaler Startup-Import. Die gemessenen Startgrenzen für JavaScript und Locales bleiben unverändert.
+
 ## Erweiterte Qualitätssicherung
 
 | Prüfung | Start | Umfang |

@@ -1,5 +1,6 @@
 import {numberInputOptions, validCaptureFieldValue} from '../../../shared/collection-field-rules.js';
 import {CAPTURE_FIELDS, STANDARD_CAPTURE_PROFILE, newCaptureProfile, normalizeCaptureProfiles} from '../../../shared/capture-profiles.js';
+import {captureProfileReferenceProblems} from '../../../shared/capture-profile-references.js';
 import {editCondition, request} from '../api.js';
 import {mergeCaptureProfile} from '../../../shared/capture-profile-merge.js';
 import {getBrowserStorage} from '../browser-storage.js';
@@ -37,6 +38,8 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   let storageUnavailable = false;
   /** @type {{index: number, name: string, source: string}[]} */
   let invalidProfiles = [];
+  /** @type {{id: string, fields: {key: string, value: string}[]}[]} */
+  let invalidReferences = [];
   /** @type {{index: number, source: string, revision: string}|null} */
   let repairing = null;
   /** @type {Promise<boolean>|null} */
@@ -85,6 +88,20 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   function current() {return profiles.find(profile => profile.id === selected) || STANDARD_CAPTURE_PROFILE;}
 
   /**
+   * Resolves the latest known problems for a profile without inventing missing
+   * catalog entries. Server diagnostics apply until both catalogs are loaded.
+   * @param {Object} profile Selected saved or currently edited profile.
+   * @return {{key: string, value: string}[]} Unresolved default fields.
+   */
+  function referenceProblems(profile) {
+    if (profile.builtIn) return [];
+    if (!catalog || profile.fields?.some(field => field.key === 'shelfId' && field.defaultValue) && !warehouse) {
+      return invalidReferences.find(item => item.id === profile.id)?.fields || [];
+    }
+    return captureProfileReferenceProblems(profile, {...catalog, rooms: warehouse?.rooms || []});
+  }
+
+  /**
    * Namespaces the last active profile by account, matching the pairing preference.
    * @param {Object} auth Current authentication state.
    * @return {string} Browser preference key.
@@ -124,6 +141,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
       if (state.auth !== auth) return;
       profiles = normalizeCaptureProfiles(response.profiles);
       invalidProfiles = response.invalidProfiles || [];
+      invalidReferences = response.invalidReferences || [];
       storageUnavailable = false;
       revision = response.editRevision;
       loaded = true;
@@ -141,7 +159,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
       if (force) throw error;
       // A damaged sidecar never prevents use of the independent standard pairing workflow.
       // Do not permit a new profile write until the original file is repaired.
-      profiles = []; invalidProfiles = []; revision = ''; storageUnavailable = true;
+      profiles = []; invalidProfiles = []; invalidReferences = []; revision = ''; storageUnavailable = true;
       selected = 'standard'; loaded = true;
       toast(error.message, true); redraw();
     }).finally(() => {pendingLoad = null;});
@@ -385,8 +403,8 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (!loaded) return '';
     const options = [[STANDARD_CAPTURE_PROFILE.id, t('capture.standard')], ...profiles.map(item => [item.id, item.name])];
     return renderTemplate('profileToolbar', {
-      warning: storageUnavailable || invalidProfiles.length ? renderTemplate('profileWarning', {
-        message: t(storageUnavailable ? 'capture.storageUnavailable' : 'capture.repairNotice'),
+      warning: storageUnavailable || invalidProfiles.length || referenceProblems(current()).length ? renderTemplate('profileWarning', {
+        message: t(storageUnavailable ? 'capture.storageUnavailable' : invalidProfiles.length ? 'capture.repairNotice' : 'capture.invalidReference'),
       }) : '',
       controls: renderTemplate('selectorControls', {
         select: selectInput(t('capture.profile'), 'captureProfileId', options, selected),
@@ -404,10 +422,11 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
       profiles: composeMarkup([...[STANDARD_CAPTURE_PROFILE, ...profiles].map(profile => renderTemplate('profileManagementRow', {
         id: profile.id,
         name: profile.builtIn ? t('capture.standard') : profile.name,
-        description: profile.builtIn ? t('quickCapture.producerHint') : profile.fields.map(field => t(CAPTURE_FIELDS.find(item => item.key === field.key)?.label || field.key)).join(' · '),
+        description: profile.builtIn ? t('quickCapture.producerHint') : [profile.fields.map(field => t(CAPTURE_FIELDS.find(item => item.key === field.key)?.label || field.key)).join(' · '),
+          ...referenceProblems(profile).map(issue => `${t('capture.invalidReference')} ${t(CAPTURE_FIELDS.find(item => item.key === issue.key)?.label || issue.key)}: ${issue.value}`)].join(' · '),
         actions: composeMarkup([
           actionButton({icon: successIcon, label: t('common.actions.select'), action: 'quick-capture-profile-use',
-            data: {id: profile.id}, disabled: profile.id === selected}),
+            data: {id: profile.id}, disabled: profile.id === selected || referenceProblems(profile).length > 0}),
           profile.builtIn ? '' : actionButton({icon: editIcon, label: t('capture.edit'),
             action: 'quick-capture-profile-edit-one', data: {id: profile.id}}),
           profile.builtIn ? '' : actionButton({icon: copyIcon, label: t('capture.copy'),
@@ -477,6 +496,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     }).then(result => {
       profiles = normalizeCaptureProfiles(result.profiles);
       invalidProfiles = result.invalidProfiles || [];
+      invalidReferences = result.invalidReferences || [];
       revision = result.editRevision;
       repairing = null;
       modal.closeModal(); redraw();
@@ -497,6 +517,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
    */
   function useProfile(id) {
     if (!profiles.some(profile => profile.id === id) && id !== STANDARD_CAPTURE_PROFILE.id) return;
+    if (referenceProblems(profiles.find(profile => profile.id === id) || STANDARD_CAPTURE_PROFILE).length) {toast(t('capture.invalidReference'), true); return;}
     if (dirty || committed || saving) {toast(t('capture.unsaved'), true); return;}
     stopCamera(); resetEntry(); selected = id; rememberSelection(selected);
     if (selected !== 'standard') {
@@ -525,6 +546,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (!loaded) return '';
     const profile = current();
     if (profile.builtIn) return '';
+    if (referenceProblems(profile).length) return renderTemplate('profileWarning', {message: t('capture.invalidReference')});
     if (profile.fields.some(field => field.key === 'shelfId') && !warehouse) {
       if (!warehouseLoad && !warehouseError) void loadWarehouse();
       return warehouseError || t('capture.collectionLoading');
@@ -662,6 +684,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   async function saveNext(form) {
     const profile = current();
     if (profile.builtIn || saving) return false;
+    if (referenceProblems(profile).length) {toast(t('capture.invalidReference'), true); return false;}
     const existing = submitted?.existing ?? (/** @type {HTMLSelectElement|null} */ (form.elements.namedItem('existingBottlingId'))?.value || '');
     const parent = existing ? catalog.bottlings.find(item => item.id === existing) : null;
     if (existing && !parent) {toast(t('capture.missingRelease'), true); return false;}
@@ -806,17 +829,29 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   function profileDefault(spec, value) {
     const name = `profile-default-${spec.key}`;
     const label = t('capture.defaultValue');
-    if (spec.type === 'shelf') return selectInput(t(spec.label), name, shelfChoices(), value);
+    const unresolved = referenceProblems({fields: [{key: spec.key, defaultValue: value}]}).length > 0;
+    const referenceOptions = {error: unresolved ? t('capture.invalidReference') : ''};
+    if (spec.type === 'shelf') {
+      const choices = shelfChoices();
+      if (value && !choices.some(([id]) => id === value)) choices.push([value, unresolved ? `${value} (${t('capture.invalidReference')})` : value]);
+      return selectInput(t(spec.label), name, choices, value, referenceOptions);
+    }
     if (spec.type === 'status') return selectInput(label, name, [['', '–'], ...bottleStatusOptions()], value);
-    if (spec.type === 'category') return selectInput(label, name,
-      [['', '–'], ...Object.entries(categoryLabels(catalog?.settings))], value);
+    if (spec.type === 'category') {
+      const choices = [['', '–'], ...Object.entries(categoryLabels(catalog?.settings))];
+      if (unresolved) choices.push([value, `${value} (${t('capture.invalidReference')})`]);
+      return selectInput(label, name, choices, value, referenceOptions);
+    }
     if (spec.type === 'property') return selectInput(label, name, propertyOptions(spec.key), value);
     if (spec.type === 'composition') return selectInput(label, name,
       [['', '–'], ['true', t('forms.bottling.compositionKnown')], ['false', t('forms.bottling.compositionUnknown')]], value);
     if (spec.type === 'completion') return selectInput(label, name,
       [['', '–'], ['complete', t('detail.status.complete')], ['incomplete', t('detail.status.incomplete')]], value);
-    if (spec.type === 'distillery' && catalog?.distilleries) return selectInput(label, name,
-      [['', '–'], ...catalog.distilleries.map(item => [item.id, item.name]).sort((a, b) => String(a[1]).localeCompare(String(b[1])))], value);
+    if (spec.type === 'distillery' && catalog?.distilleries) {
+      const choices = [['', '–'], ...catalog.distilleries.map(item => [item.id, item.name]).sort((a, b) => String(a[1]).localeCompare(String(b[1])))];
+      if (unresolved) choices.push([value, `${value} (${t('capture.invalidReference')})`]);
+      return selectInput(label, name, choices, value, referenceOptions);
+    }
     if (spec.type === 'number') return textInput(label, name, value, numberInputOptions(spec.key));
     return textInput(label, name, value, {type: ['date', 'url'].includes(spec.type) ? spec.type : 'text', maxlength: 180});
   }
@@ -991,6 +1026,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     });
     profiles = normalizeCaptureProfiles(result.profiles);
     invalidProfiles = result.invalidProfiles || [];
+    invalidReferences = result.invalidReferences || [];
     revision = result.editRevision;
     return true;
   }
@@ -1207,7 +1243,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
 
   /** Resets account-owned profile state after an authentication boundary. */
   function reset() {
-    stopCamera(); resetEntry(); profiles = []; invalidProfiles = []; repairing = null; repairSave = null; storageUnavailable = false; revision = ''; loaded = false; pendingLoad = null;
+    stopCamera(); resetEntry(); profiles = []; invalidProfiles = []; invalidReferences = []; repairing = null; repairSave = null; storageUnavailable = false; revision = ''; loaded = false; pendingLoad = null;
     catalog = null; pendingCatalog = null; catalogError = '';
     warehouse = null; warehouseLoad = null; warehouseError = '';
     selected = 'standard'; count = 0; editing = null; editingBaseline = null; editingIsNew = false; fieldOrder = []; profileSave = null;

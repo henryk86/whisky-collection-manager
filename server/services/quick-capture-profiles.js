@@ -3,6 +3,9 @@ import {normalizeCaptureProfiles} from '../../shared/capture-profiles.js';
 import {sessionInfo} from './auth.js';
 import {fail} from '../domain/errors.js';
 import {editRevision, requireEditRevision} from '../domain/edit-revision.js';
+import {runExclusive, readCaptureReferenceCatalog} from '../storage/collection-store.js';
+import {readWarehouse} from '../storage/warehouse-store.js';
+import {captureProfileReferenceProblems} from '../../shared/capture-profile-references.js';
 
 /**
  * Resolves the authenticated account without exposing another user's profile configuration.
@@ -23,9 +26,46 @@ function owner(request) {
 function revision(profiles) {return editRevision({profiles});}
 
 /**
+ * Resolves the latest references without cloning collection bottle records.
+ * Warehouse data is read only when a configured field needs shelf identities.
+ * @param {Object[]} profiles Profiles to inspect.
+ * @return {{settings: Object, distilleries: Object[], rooms?: Object[]}} Current catalog identities.
+ */
+function referenceCatalog(profiles) {
+  const catalog = readCaptureReferenceCatalog();
+  return profiles.some(profile => profile.fields?.some(field => field.key === 'shelfId' && field.defaultValue)) ?
+    {...catalog, rooms: readWarehouse().rooms} : catalog;
+}
+
+/**
+ * Lists unresolved references by profile without hiding the profile from its owner.
+ * @param {Object[]} profiles Structurally valid account profiles.
+ * @return {{id: string, fields: {key: string, value: string}[]}[]} Repairable reference diagnostics.
+ */
+function referenceProblems(profiles) {
+  if (!profiles.some(profile => profile.fields?.some(field =>
+    ['whiskyType', 'distilleryId', 'shelfId'].includes(field.key) && field.defaultValue))) return [];
+  const catalog = referenceCatalog(profiles);
+  return profiles.flatMap(profile => {
+    const fields = captureProfileReferenceProblems(profile, catalog);
+    return fields.length ? [{id: profile.id, fields}] : [];
+  });
+}
+
+/**
+ * Rejects unresolved references at the final, serialized profile write.
+ * @param {Object[]} profiles Proposed profile configuration.
+ */
+function requireReferences(profiles) {
+  if (referenceProblems(profiles).length) {
+    throw fail('Capture profile has missing references', 400, 'api.errors.profileRefMissing');
+  }
+}
+
+/**
  * Returns custom profiles and their revision without changing pairing or queue status.
  * @param {import('node:http').IncomingMessage} request Authenticated application request.
- * @return {{profiles: Object[], invalidProfiles: {index: number, name: string, source: string}[], editRevision: string, revision: string}} Account's profile configuration.
+ * @return {{profiles: Object[], invalidProfiles: {index: number, name: string, source: string}[], invalidReferences: Object[], editRevision: string, revision: string}} Account's profile configuration.
  */
 export function getCaptureProfiles(request) {
   let store;
@@ -34,16 +74,26 @@ export function getCaptureProfiles(request) {
   const records = store.profilesByUser[owner(request)] || [];
   const {profiles, invalidProfiles} = classifyCaptureProfiles(records);
   const editRevision = revision(records);
-  return {profiles, invalidProfiles, editRevision, revision: editRevision.slice(1, -1)};
+  return {profiles, invalidProfiles, invalidReferences: referenceProblems(profiles), editRevision, revision: editRevision.slice(1, -1)};
 }
 
 /**
  * Atomically publishes only the caller's validated profiles with optimistic concurrency.
  * @param {import('node:http').IncomingMessage} request Authenticated application request.
  * @param {unknown} input Submitted profiles and current revision.
- * @return {{profiles: Object[], invalidProfiles: {index: number, name: string, source: string}[], editRevision: string, revision: string}} Confirmed configuration.
+ * @return {Promise<{profiles: Object[], invalidProfiles: {index: number, name: string, source: string}[], invalidReferences: Object[], editRevision: string, revision: string}>} Confirmed configuration.
  */
 export function putCaptureProfiles(request, input) {
+  return runExclusive(() => writeProfiles(request, input));
+}
+
+/**
+ * Validates and publishes the profile sidecar inside the collection mutation queue.
+ * @param {import('node:http').IncomingMessage} request Authenticated request.
+ * @param {unknown} input Submitted profile configuration.
+ * @return {{profiles: Object[], invalidProfiles: Object[], invalidReferences: Object[], editRevision: string, revision: string}} Committed profile state.
+ */
+function writeProfiles(request, input) {
   const payload = /** @type {{revision?: unknown, profiles?: unknown}|null} */ (input);
   const condition = request.headers['if-match'];
   if (condition !== undefined && typeof condition !== 'string')
@@ -68,6 +118,7 @@ export function putCaptureProfiles(request, input) {
     if (condition !== undefined) throw fail('Record changed during editing', 412, 'api.errors.editConflict');
     throw fail('Capture profiles changed', 409, 'api.errors.captureProfilesChanged');
   }
+  requireReferences(profiles);
   // Keep damaged records unchanged as JSON values. Only an explicit repair
   // request may replace them; ordinary edits never erase unknown legacy fields.
   const {invalidProfiles} = classifyCaptureProfiles(current);
@@ -85,7 +136,7 @@ export function putCaptureProfiles(request, input) {
   store.profilesByUser[scope] = updated;
   writeCaptureProfileStore(store);
   const editRevision = revision(updated);
-  return {profiles, invalidProfiles: classifyCaptureProfiles(updated).invalidProfiles,
+  return {profiles, invalidProfiles: classifyCaptureProfiles(updated).invalidProfiles, invalidReferences: referenceProblems(profiles),
     editRevision, revision: editRevision.slice(1, -1)};
 }
 
@@ -94,9 +145,19 @@ export function putCaptureProfiles(request, input) {
  * Unrelated records are never normalized, reordered or discarded.
  * @param {import('node:http').IncomingMessage} request Authenticated request with a strong edit validator.
  * @param {unknown} input Index and replacement validated against the current account snapshot.
- * @return {{profiles: Object[], invalidProfiles: Object[], editRevision: string, revision: string}} Updated account configuration.
+ * @return {Promise<{profiles: Object[], invalidProfiles: Object[], invalidReferences: Object[], editRevision: string, revision: string}>} Updated account configuration.
  */
 export function repairCaptureProfile(request, input) {
+  return runExclusive(() => writeRepairedProfile(request, input));
+}
+
+/**
+ * Commits a targeted repair after rechecking current reference identities.
+ * @param {import('node:http').IncomingMessage} request Authenticated request.
+ * @param {unknown} input Repaired profile and original index.
+ * @return {{profiles: Object[], invalidProfiles: Object[], invalidReferences: Object[], editRevision: string, revision: string}} Committed repair state.
+ */
+function writeRepairedProfile(request, input) {
   const condition = request.headers['if-match'];
   const payload = /** @type {Record<string, unknown>} */ (input);
   if (!payload || !Number.isSafeInteger(payload.index) || typeof payload.index !== 'number' || payload.index < 0 || !payload.profile) {
@@ -116,6 +177,7 @@ export function repairCaptureProfile(request, input) {
   if (!invalid.some(item => item.index === index)) {
     throw fail('Capture profile does not need repair', 400, 'api.errors.invalidCaptureProfiles');
   }
+  requireReferences([replacement]);
   const updated = records.slice();
   updated[index] = replacement;
   if (classifyCaptureProfiles(updated).invalidProfiles.some(item => item.index === index)) {
@@ -125,5 +187,5 @@ export function repairCaptureProfile(request, input) {
   writeCaptureProfileStore(store);
   const editRevision = revision(updated);
   const result = classifyCaptureProfiles(updated);
-  return {...result, editRevision, revision: editRevision.slice(1, -1)};
+  return {...result, invalidReferences: referenceProblems(result.profiles), editRevision, revision: editRevision.slice(1, -1)};
 }
