@@ -79,6 +79,17 @@ function reconcileNode(current, next) {
   // Do not reset text currently entered into a focused control.
   if (current === document.activeElement && ['INPUT', 'TEXTAREA'].includes(current.tagName)) return;
   reconcileChildren(current, next);
+  // Reconciliation retains native select nodes. Their live selectedIndex may
+  // differ from the selected attribute after a user-initiated change (dirty
+  // selectedness). Apply an explicitly rendered selection after the options.
+  // Leave uncontrolled selects untouched so user choices survive rerenders.
+  if (current.localName === 'select') {
+    const selected = next.querySelector('option[selected]');
+    if (selected) {
+      const index = [...next.options].indexOf(selected);
+      if (current.selectedIndex !== index) current.selectedIndex = index;
+    }
+  }
   // The native label can also become stale when an option changes in-place.
   refreshNativeSelectLabel(current);
 }
