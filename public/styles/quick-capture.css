@@ -1,4 +1,3 @@
-/* Compact setup for the currently detected capture device. */
 .quick-capture-page {
   display: grid;
   gap: var(--ds-space-4);
@@ -101,13 +100,6 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 700px) {
-  .quick-capture-setup,
-  .quick-capture-pairing {
-    grid-template-columns: minmax(0,1fr);
-  }
-}
-
 .quick-capture-device-field {
   width: min(100%,320px);
 }
@@ -193,7 +185,6 @@
   cursor: grab;
 }
 
-/* Profile settings supplement the existing paired capture view. */
 .quick-capture-profile-editor,
 .quick-capture-entry,
 .quick-capture-entry-photo {
@@ -233,8 +224,6 @@
   min-width: 0;
 }
 
-/* Profile settings span the workspace; the session belongs to the right
-   rail. */
 .quick-capture-workspace-session {
   display: grid;
   gap: var(--ds-space-3);
@@ -265,8 +254,6 @@
   grid-column: 1 / -1;
 }
 
-/* Keep the entire camera sensor frame visible; the controls live on its
-   surface. */
 .quick-capture-camera-stage {
   position: relative;
   aspect-ratio: 4 / 3;

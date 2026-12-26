@@ -8,6 +8,8 @@ test('browser: QR pairing opens the phone capture view with the exact bottle and
   await session(async ({page, peer, open, base}) => {
     await open({query: '?view=quick-capture'});
     assert.equal(await page.locator('#quick-capture-join-form').isVisible(), false);
+    assert.equal(await page.locator('[data-act="quick-capture-end"]').count(), 0);
+    await page.locator('[data-act="quick-capture-start"]').click();
     await page.locator('[data-act="quick-capture-end"]').waitFor();
     await page.setViewportSize({width: 600, height: 900});
     assert.equal(await page.locator('.quick-capture-phone-setup').count(), 0);
@@ -213,6 +215,7 @@ test('browser: capture session management confirms closure and frees an orphaned
     const orphan = await api(base, '/api/quick-capture/start', 'POST', {});
     assert.equal(orphan.status, 201);
     await open({query: '?view=quick-capture'});
+    await page.locator('[data-act="quick-capture-start"]').click();
     await page.locator('.quick-capture-qr').waitFor();
     await page.locator('[data-act="quick-capture-manage"]').click();
     const dialog = page.locator('#modal-root');
