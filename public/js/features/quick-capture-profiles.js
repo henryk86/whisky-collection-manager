@@ -283,14 +283,16 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (!input || !select) return;
     const previous = select.value;
     const term = input.value.trim();
-    const matches = term ? matchingBottlings(catalog, term) : [];
+    const ready = Array.from(term).length >= 3;
+    const matches = ready ? matchingBottlings(catalog, term) : [];
     const feedback = /** @type {HTMLElement|null} */ (document.querySelector('#quick-capture-entry-form [data-capture-search-count]'));
     if (feedback) {
-      feedback.hidden = !term;
-      feedback.textContent = term ? (matches.length ? t('capture.searchMatches', {count: matches.length}) : t('capture.searchNoMatches')) : '';
+      feedback.hidden = term.length === 0;
+      feedback.textContent = !term ? '' : !ready ? t('capture.searchMinLength') :
+        matches.length ? t('capture.searchMatches', {count: matches.length}) : t('capture.searchNoMatches');
     }
     const items = [renderTemplate('existingOption', {id: '', label: t('capture.createRelease')}),
-      ...matches.slice(0, 30).map(item => renderTemplate('existingOption', {id: item.id, label: [item.fullName ?? item.name, item.abv == null ? '' : `${formatNumber(item.abv)} % Vol.`, item.bottler].filter(Boolean).join(' · ')}))];
+      ...matches.map(item => renderTemplate('existingOption', {id: item.id, label: [item.fullName ?? item.name, item.abv == null ? '' : `${formatNumber(item.abv)} % Vol.`, item.bottler].filter(Boolean).join(' · ')}))];
     replaceContent(select, composeMarkup(items));
     if (matches.some(item => item.id === previous)) select.value = previous;
     updateExisting();

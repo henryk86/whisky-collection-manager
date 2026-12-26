@@ -84,7 +84,7 @@ aus dem Feldkatalog der bestehenden Abfüllungs- und Flaschenverwaltung,
 Reihenfolge, Pflichtfelder, Standardwerte und die Übernahme des letzten
 Eingabewerts. Im Profil-Editor sind nur bereits ausgewählte Felder sichtbar;
 weitere können mit **Feld hinzufügen** ergänzt oder einzeln entfernt werden. Die Datenfelder stammen ausschließlich aus dem vorhandenen
-Abfüllungs- und Flaschenmodell. Die Suche zeigt unter dem Suchfeld die Anzahl passender Abfüllungen (auch bei mehr als 30 Treffern); die bestehende Auswahl bietet weiterhin die ersten 30 Treffer an. Bei neuen Abfüllungen ist ein Titel erforderlich;
+Abfüllungs- und Flaschenmodell. Die Abfüllungssuche zeigt bei einem oder zwei eingegebenen Zeichen den Hinweis **Mindestens 3 Zeichen eingeben** und bietet keine Treffer an. Bei leerem Suchfeld bleibt der Hinweis verborgen. Ab drei Zeichen zeigt sie die Anzahl passender Abfüllungen und bietet alle Treffer in der bestehenden Auswahl an, auch bei mehr als 30 Ergebnissen. Bei neuen Abfüllungen ist ein Titel erforderlich;
 bei vorhandenen Abfüllungen wird nur eine zusätzliche physische Flasche
 angelegt. Das Volumen eines Samples ist das physische Flaschenvolumen in ml,
 nicht das Nennvolumen der zugrunde liegenden Abfüllung.
