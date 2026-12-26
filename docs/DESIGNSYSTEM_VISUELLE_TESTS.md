@@ -95,7 +95,11 @@ unverändert. Erst ein nachweislich fehlendes Debug-Modul zusammen mit HTTP 404
 beim lokalen Debug-Endpunkt erlaubt das Auslassen der 18 neuen Basisaufnahmen;
 der Kandidat muss alle liefern. `npm run test:visual -- --debug-toolbar-only`
 ist eine separate, ausschließlich lokale Aufnahmematrix. Die Filter-Szenarien prüfen zusätzlich horizontalen Überlauf und die
-vertikale Anordnung der Geschmacksachsen. `modal-flight-expanded` öffnet sämtliche
+vertikale Anordnung der Geschmacksachsen. Nach dem Öffnen des Geschmacksfilters
+wartet der Capture-Harness auf die lazy geladenen Bedienelemente und nach jeder
+Achsenwahl auf die neu gerenderten Eingaben. Ein sichtbares Filterpanel allein
+beweist nicht, dass die zugehörigen Controls bereits vorhanden sind. Diese
+Bereitschaftsprüfung gilt in BASE und HEAD gleichermaßen. `modal-flight-expanded` öffnet sämtliche
 Fassgruppen und Untertypen über die echten Bedienelemente, aktiviert Altersspanne
 und harte Filter. Normale Seiten werden über ihre gesamte Dokumenthöhe aufgenommen,
 bei unveränderter Layout-Viewport-Höhe von 1100 px. Lazy-Loading-Bilder werden
