@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {DATA_DIR} from '../storage/paths.js';
@@ -6,6 +5,7 @@ import {writeDurableFile} from '../../shared/durable-files.js';
 import {normalizeCaptureProfiles} from '../../shared/capture-profiles.js';
 import {sessionInfo} from './auth.js';
 import {fail} from '../domain/errors.js';
+import {editRevision, requireEditRevision} from '../domain/edit-revision.js';
 
 const filename = path.join(DATA_DIR, 'capture-profiles.json');
 
@@ -41,27 +41,33 @@ function readProfiles() {
  * @param {Object[]} profiles Current profiles belonging to one account.
  * @return {string} Revision digest.
  */
-function revision(profiles) {return crypto.createHash('sha256').update(JSON.stringify(profiles)).digest('hex');}
+function revision(profiles) {return editRevision({profiles});}
 
 /**
  * Returns custom profiles and their revision without changing pairing or queue status.
  * @param {import('node:http').IncomingMessage} request Authenticated application request.
- * @return {{profiles: Object[], revision: string}} Account's profile configuration.
+ * @return {{profiles: Object[], editRevision: string, revision: string}} Account's profile configuration.
  */
 export function getCaptureProfiles(request) {
   const profiles = normalizeCaptureProfiles(readProfiles()[owner(request)] || []);
-  return {profiles, revision: revision(profiles)};
+  const editRevision = revision(profiles);
+  return {profiles, editRevision, revision: editRevision.slice(1, -1)};
 }
 
 /**
  * Atomically publishes only the caller's validated profiles with optimistic concurrency.
  * @param {import('node:http').IncomingMessage} request Authenticated application request.
  * @param {unknown} input Submitted profiles and current revision.
- * @return {{profiles: Object[], revision: string}} Confirmed configuration.
+ * @return {{profiles: Object[], editRevision: string, revision: string}} Confirmed configuration.
  */
 export function putCaptureProfiles(request, input) {
   const payload = /** @type {{revision?: unknown, profiles?: unknown}|null} */ (input);
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload) || typeof payload.revision !== 'string') {
+  const condition = request.headers['if-match'];
+  if (condition !== undefined && typeof condition !== 'string')
+    throw fail('Invalid edit condition', 412, 'api.errors.editConflict');
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload) ||
+    (typeof condition !== 'string' && typeof payload.revision !== 'string') ||
+    (payload.revision !== undefined && typeof payload.revision !== 'string')) {
     throw fail('Invalid capture profile request', 400, 'api.errors.invalidCaptureProfiles');
   }
   let profiles;
@@ -70,8 +76,15 @@ export function putCaptureProfiles(request, input) {
   const data = readProfiles();
   const scope = owner(request);
   const current = normalizeCaptureProfiles(data[scope] || []);
-  if (revision(current) !== payload.revision) throw fail('Capture profiles changed', 409, 'api.errors.captureProfilesChanged');
+  requireEditRevision({profiles: current}, condition);
+  // Legacy clients may still submit the unquoted body digest. A supplied
+  // body validator is never silently ignored, even when If-Match is present.
+  if (payload.revision !== undefined && payload.revision !== revision(current).slice(1, -1)) {
+    if (condition !== undefined) throw fail('Record changed during editing', 412, 'api.errors.editConflict');
+    throw fail('Capture profiles changed', 409, 'api.errors.captureProfilesChanged');
+  }
   data[scope] = profiles;
   writeDurableFile(filename, `${JSON.stringify(data, null, 2)}\n`);
-  return {profiles, revision: revision(profiles)};
+  const editRevision = revision(profiles);
+  return {profiles, editRevision, revision: editRevision.slice(1, -1)};
 }

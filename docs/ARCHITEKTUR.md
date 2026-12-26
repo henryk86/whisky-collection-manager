@@ -103,8 +103,9 @@ Fachlogik liefert stabile sprachunabhängige IDs; Übersetzung und lokalisierte 
 | `quick-capture-header.js` | Einziger Polling-Zyklus je sichtbarem Tab |
 | `public/app.js` | Lebenszyklus, Weitergabe vollständiger Warteschlangen an bedarfsgeladenen Editor |
 | `quick-capture.js` | Erfassungseditor, Kopplung, lokale Fotoaufträge, Bearbeitungsschutz |
-| `quick-capture-profiles.js` | Bedarfsgeladene Eingabeprofile, Datenerfassung und optionaler Foto-Upload; Standardprofil bleibt ohne eigenes Formular |
-| `server/services/quick-capture-profiles.js` | Separater langlebiger Profilspeicher mit Benutzergrenzen und Revisionskontrolle |
+| `quick-capture-profiles.js` | Bedarfsgeladene Eingabeprofile, Datenerfassung, stabiler Modal-EditParticipant und optionaler Foto-Upload; Standardprofil bleibt ohne eigenes Formular |
+| `server/services/quick-capture-profiles.js` | Separater langlebiger Profilspeicher mit benutzerbezogenem `If-Match`/`editRevision`-Validator; legacy Body-Revision nur zur Kompatibilität |
+| `shared/capture-profile-merge.js` | DOM-freie Drei-Wege-Zusammenführung anhand von Profil-ID, Feldoptionen und Feldreihenfolge; überschneidende Konflikte bleiben entscheidungspflichtig |
 | `quick-capture-qr.js` | Lokale Kopplungslinks/QR-Codes |
 | `server/services/quick-capture.js` | Kontozuordnung, Rolle, Geräte-Token, Ablauf bei jedem Zugriff |
 

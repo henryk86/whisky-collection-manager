@@ -79,6 +79,7 @@ export const SHARED_BROWSER_FILES = new Set([
   'custom-categories.js',
   'collection-selectors.js',
   'capture-profiles.js',
+  'capture-profile-merge.js',
   'photo-images.js',
   'warehouse-compartments.js',
   'warehouse-bottle-contour.js',

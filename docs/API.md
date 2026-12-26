@@ -34,8 +34,8 @@ Temporäre Laptop-/Smartphone-Sitzung desselben Kontos (alternativ Gast ohne Log
 
 | Methode | Pfad | Ergebnis |
 | --- | --- | --- |
-| GET | `/api/quick-capture/profiles` | Gespeicherte Erfassungsprofile des angemeldeten Kontos bzw. Gasts: `{profiles, revision}`; Standardprofil ist fest eingebaut |
-| PUT | `/api/quick-capture/profiles` | `{profiles, revision}` ersetzt die eigenen Profile nach Validierung; konkurrierende Revision: 409, unzulässige Felder: 400; kein Eingriff in Kopplung oder Warteschlange |
+| GET | `/api/quick-capture/profiles` | Gespeicherte Erfassungsprofile des angemeldeten Kontos bzw. Gasts: `{profiles, editRevision, revision}`. `editRevision` ist der starke, quotierte Validator des gesamten benutzerbezogenen Profilsets; `revision` bleibt für ältere Clients als unquotierter Legacy-Validator erhalten. Das Standardprofil ist fest eingebaut |
+| PUT | `/api/quick-capture/profiles` | `{profiles}` mit HTTP-Header `If-Match: <editRevision>` ersetzt die eigenen Profile nach Validierung. Veralteter/starker Validator: 412 `api.errors.editConflict`, fehlender Validator: 400, ungültige Felder: 400. Für ältere Clients bleibt `{profiles, revision}` ohne Header vorübergehend zulässig (Konflikt: 409 `api.errors.captureProfilesChanged`). Sind Header und Body-Revision gleichzeitig vorhanden, müssen beide den aktuellen Stand bezeichnen; der Header wird nie ignoriert. Keine Änderung an Kopplung oder Warteschlange |
 | POST | `/api/quick-capture/start` | Neue Laptop-Sitzung, `{token, code}` |
 | POST | `/api/quick-capture/join` | `{code, name?, type?, browser?}` koppelt ein Smartphone und ersetzt die bisherige Smartphone-Berechtigung; liefert `{token}` |
 | GET | `/api/quick-capture` | `{role, paired, device, completed, items, active}`: offene Flaschen in Übergabereihenfolge, Anzahl abgeschlossener Flaschen, Status des Gegenübers und aktuelle Flasche nur für das Smartphone |

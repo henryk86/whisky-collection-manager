@@ -82,7 +82,17 @@ am Laptop.
 Ein Profil definiert den Flaschentyp (Sample oder Standard), auswählbare Felder
 aus dem Feldkatalog der bestehenden Abfüllungs- und Flaschenverwaltung,
 Reihenfolge, Pflichtfelder, Standardwerte und die Übernahme des letzten
-Eingabewerts. Im Profil-Editor sind nur bereits ausgewählte Felder sichtbar;
+Eingabewerts. Im Profil-Editor schützt derselbe WCM-Bearbeitungsschutz wie in den anderen
+Formularen vor versehentlichem Verlust. Schließen per X, Escape, Hintergrund oder
+Navigation fragt bei Änderungen nach Speichern, Verwerfen oder Weiterbearbeiten.
+Das gilt auch nach dem Hinzufügen, Entfernen oder Verschieben von Feldern. Ein
+Speicherfehler lässt den Entwurf erhalten. Verändert ein zweites Gerät Profile,
+werden nicht überlappende Änderungen nach Profil-ID und Feldoption übernommen;
+bei überlappenden Änderungen oder einer Löschung zeigt ein Konfliktdialog die
+betroffenen Werte des eigenen Entwurfs und des Serverstands. Erst eine bewusste
+Auswahl darf den fremden Stand überschreiben oder übernehmen; nach Abbrechen
+bleibt der Entwurf bearbeitbar, ohne die Seite neu laden zu müssen.
+Im Profil-Editor sind nur bereits ausgewählte Felder sichtbar;
 weitere können mit **Feld hinzufügen** ergänzt oder einzeln entfernt werden. Die Datenfelder stammen ausschließlich aus dem vorhandenen
 Abfüllungs- und Flaschenmodell. Die Abfüllungssuche zeigt bei einem oder zwei eingegebenen Zeichen den Hinweis **Mindestens 3 Zeichen eingeben** und bietet keine Treffer an. Bei leerem Suchfeld bleibt der Hinweis verborgen. Ab drei Zeichen zeigt sie die Anzahl passender Abfüllungen und bietet alle Treffer in der bestehenden Auswahl an, auch bei mehr als 30 Ergebnissen. Bei neuen Abfüllungen ist ein Titel erforderlich;
 bei vorhandenen Abfüllungen wird nur eine zusätzliche physische Flasche

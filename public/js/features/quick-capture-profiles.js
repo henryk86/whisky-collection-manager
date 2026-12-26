@@ -1,5 +1,6 @@
 import {CAPTURE_FIELDS, STANDARD_CAPTURE_PROFILE, newCaptureProfile, normalizeCaptureProfiles} from '../../../shared/capture-profiles.js';
-import {request} from '../api.js';
+import {editCondition, request} from '../api.js';
+import {mergeCaptureProfile} from '../../../shared/capture-profile-merge.js';
 import {getBrowserStorage} from '../browser-storage.js';
 import {newCreationId} from '../domain/creation-id.js';
 import {t, formatNumber} from '../i18n/index.js';
@@ -57,6 +58,11 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   let pendingSave = null;
   /** @type {Object|null} */
   let editing = null;
+  /** @type {Object|null} Original profile snapshot for the current editing session. */
+  let editingBaseline = null;
+  let editingIsNew = false;
+  /** @type {Promise<boolean>|null} Shared direct and guarded profile save. */
+  let profileSave = null;
   /** @type {string[]} */
   let fieldOrder = [];
   /** @type {MediaStream|null} */
@@ -97,27 +103,31 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   }
 
   /**
-   * Loads profiles for the authenticated account once per route or account transition.
-   * @return {Promise<void>} Server profile read.
+   * Loads the account profiles once, or refreshes the revision after a conflict.
+   * A forced read preserves the current editor and bottle-entry draft.
+   * @param {boolean=} force Explicitly bypass the loaded guard after a conflict.
+   * @return {Promise<void>} Completed profile read (forced errors propagate).
    */
-  function load() {
-    if (loaded) return Promise.resolve();
+  function load(force = false) {
+    if (loaded && !force) return Promise.resolve();
     if (pendingLoad) return pendingLoad;
     const auth = state.auth;
     pendingLoad = request('/api/quick-capture/profiles', {cache: 'no-store'}).then(response => {
       if (state.auth !== auth) return;
       profiles = normalizeCaptureProfiles(response.profiles);
-      revision = response.revision;
+      revision = response.editRevision;
       loaded = true;
-      const previous = savedSelection(auth);
-      selected = previous === 'standard' || profiles.some(profile => profile.id === previous) ? previous : 'standard';
-      if (previous !== selected) rememberSelection(selected);
-      if (selected !== 'standard') {
-        void loadCatalog();
-        if (current().fields?.some(field => field.key === 'shelfId')) void loadWarehouse();
+      if (!force) {
+        const previous = savedSelection(auth);
+        selected = previous === 'standard' || profiles.some(profile => profile.id === previous) ? previous : 'standard';
+        if (previous !== selected) rememberSelection(selected);
+        if (selected !== 'standard') {
+          void loadCatalog();
+          if (current().fields?.some(field => field.key === 'shelfId')) void loadWarehouse();
+        }
+        redraw();
       }
-      redraw();
-    }).catch(error => {toast(error.message, true);}).finally(() => {pendingLoad = null;});
+    }).catch(error => {if (force) throw error; toast(error.message, true);}).finally(() => {pendingLoad = null;});
     return pendingLoad;
   }
 
@@ -814,8 +824,17 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (profile.fields.some(field => field.key === 'shelfId')) await loadWarehouse();
     if (saving || dirty || committed || state.page !== 'quick-capture' || selected !== original) return;
     editing = structuredClone(profile);
+    editingBaseline = structuredClone(profile);
+    editingIsNew = !profiles.some(item => item.id === profile.id);
     fieldOrder = editing.fields.map(field => field.key);
     modal.showModal(t('capture.editor'), editorContent(), true, 'replace');
+    modal.registerEditor({
+      isDirty: () => Boolean(editing && JSON.stringify(editorDraft()) !== JSON.stringify(normalizedEditor(editingBaseline))),
+      pending: () => profileSave,
+      save: () => saveProfile(),
+      canSave: () => Boolean(editing),
+      discard: () => {editing = null; editingBaseline = null; editingIsNew = false; fieldOrder = [];},
+    });
   }
 
   /** Opens an unsaved named entry profile. @return {Promise<void>|undefined} Opened editor. */
@@ -825,37 +844,158 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   function editProfile() {if (!current().builtIn) return openEditor(current());}
 
   /**
-   * Persists validated profiles with the server-side account-scoped revision.
-   * @param {Object[]} next Complete requested custom profile list.
-   * @return {Promise<boolean>} Confirmed save status.
+   * Normalizes transient unchecked flags before comparing a profile draft.
+   * @param {Object} profile Editor configuration.
+   * @return {Object} Canonical structured profile values.
+   */
+  function normalizedEditor(profile) {
+    return {...profile, fields: profile.fields.map(field => ({
+      key: field.key, required: Boolean(field.required), remember: Boolean(field.remember),
+      defaultValue: field.defaultValue || '', ...(field.fixed ? {fixed: true} : {}),
+    }))};
+  }
+
+  /** Captures the current DOM values and field order without replacing the editor. */
+  function editorDraft() {
+    collectEditor();
+    return normalizedEditor(editing);
+  }
+
+  /**
+   * Persists a complete list using the strong account-scoped HTTP validator.
+   * @param {Object[]} next Proposed custom profile list.
+   * @return {Promise<boolean>} Confirmed mutation.
    */
   async function persist(next) {
-    const result = await request('/api/quick-capture/profiles', {method: 'PUT', body: JSON.stringify({profiles: normalizeCaptureProfiles(next), revision})});
+    const result = await request('/api/quick-capture/profiles', {
+      method: 'PUT', headers: editCondition(revision), body: JSON.stringify({profiles: normalizeCaptureProfiles(next)}),
+    });
     profiles = normalizeCaptureProfiles(result.profiles);
-    revision = result.revision;
+    revision = result.editRevision;
     return true;
   }
 
   /**
-   * Saves the visible profile editor and changes only the local entry selector.
-   * @param {HTMLFormElement} form Native editor form.
-   * @return {Promise<void>} Persisted profile update.
+   * Makes remote changes to the same profile explicit before any overwrite.
+   * Safe edits to other profiles or disjoint settings are merged by stable ID.
+   * @param {Object} draft Local editor snapshot.
+   * @return {Promise<Object|null>} Rebased draft, or null when the user declines.
    */
-  async function saveProfile(form) {
-    if (saving || !editing || !form.reportValidity()) return;
-    collectEditor();
-    if (!editing.fields.length) {toast(t('capture.atLeastOneField'), true); return;}
-    try {
-      const next = [...profiles.filter(profile => profile.id !== editing.id), editing];
-      await persist(next);
-      selected = editing.id; rememberSelection(selected);
-      if (!catalog) void loadCatalog();
-      if (current().fields?.some(field => field.key === 'shelfId')) void loadWarehouse();
-      editing = null;
-      resetEntry();
-      modal.closeModal();
-      redraw();
-    } catch (error) {toast(error.message, true);}
+  async function reconcileProfile(draft) {
+    const remote = profiles.find(profile => profile.id === draft.id) || null;
+    const original = profilesAtOpen();
+    const {merged, resolved, conflicts} = mergeCaptureProfile(original, draft, remote);
+    if (!conflicts.length) return merged;
+    const describe = path => {
+      if (path === 'deleted') return t('capture.conflictDeleted');
+      if (path === 'id') return t('capture.profile');
+      if (path === 'fields.order') return t('capture.conflictOrder');
+      if (path.startsWith('fields.')) {
+        const [, key, option] = path.split('.');
+        const field = CAPTURE_FIELDS.find(item => item.key === key);
+        const labels = {required: 'capture.required', remember: 'capture.remember',
+          fixed: 'capture.fixed', defaultValue: 'capture.defaultValue'};
+        return `${field ? t(field.label) : key}${option ? ` / ${t(labels[option])}` : ''}`;
+      }
+      return path === 'name' ? t('capture.name') : path === 'target' ? t('capture.type') : t('capture.queuePhotos');
+    };
+
+    const value = (profile, path) => {
+      if (!profile) return '–';
+      if (path === 'deleted') return profile.name;
+      if (path === 'fields.order') return profile.fields.map(field => t(CAPTURE_FIELDS.find(item => item.key === field.key)?.label || field.key)).join(', ');
+      if (path.startsWith('fields.')) {
+        const [, key, option] = path.split('.');
+        const field = profile.fields.find(item => item.key === key);
+        return field ? String(option ? field[option] ?? false : JSON.stringify(field)) : '–';
+      }
+      return String(profile[path]);
+    };
+    const detail = conflicts.map(path => `${describe(path)}: ${t('capture.conflictMine')} ${value(draft, path)} / ${t('capture.conflictServer')} ${value(remote, path)}`).join(' · ');
+    const choice = await modal.choose(t('capture.conflictTitle'), `${t('capture.conflictMessage')} ${detail}`, [
+      {id: 'cancel', label: t('editing.continue')},
+      {id: 'discard', label: t('capture.conflictUseServer')},
+      {id: 'save', label: t('capture.conflictKeepMine'), primary: true},
+    ]);
+    if (choice === 'cancel') return null;
+    if (choice === 'discard') {
+      if (remote) {
+        editing = structuredClone(remote);
+        editingBaseline = structuredClone(remote);
+        editingIsNew = false;
+        fieldOrder = editing.fields.map(field => field.key);
+        modal.updateContent(editorContent());
+      } else {
+        editing = null;
+        editingBaseline = null;
+        editingIsNew = false;
+        fieldOrder = [];
+        if (selected === draft.id) {selected = 'standard'; rememberSelection(selected); resetEntry();}
+        modal.closeModal();
+        redraw();
+      }
+      return null;
+    }
+    // The local snapshot was explicitly chosen against this remote snapshot.
+    editingBaseline = remote ? structuredClone(remote) : null;
+    editingIsNew = !remote;
+    return resolved || draft;
+  }
+
+  /**
+   * Holds the editor's opening snapshot, including the unsaved-new case.
+   * @return {Object|null} Server profile at editor opening.
+   */
+  function profilesAtOpen() {return editingIsNew ? null : editingBaseline;}
+
+  /**
+   * Saves the visible profile using one promise for direct submit and exit guard.
+   * A failure or declined conflict leaves the local draft mounted.
+   * @param {HTMLFormElement=} form Original submit form, if still mounted.
+   * @return {Promise<boolean>} True only on a confirmed server save.
+   */
+  function saveProfile(form) {
+    if (profileSave) return profileSave;
+    if (saving || !editing) return Promise.resolve(false);
+    const active = form || /** @type {HTMLFormElement|null} */ (document.getElementById('quick-capture-profile-form'));
+    if (!active?.reportValidity()) return Promise.resolve(false);
+    const draft = structuredClone(editorDraft());
+    if (!draft.fields.length) {toast(t('capture.atLeastOneField'), true); return Promise.resolve(false);}
+    const auth = state.auth;
+    const task = (async () => {
+      try {
+        let proposed = draft;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const remote = profiles.find(profile => profile.id === proposed.id) || null;
+          const comparison = mergeCaptureProfile(profilesAtOpen(), proposed, remote);
+          if (comparison.conflicts.length) {
+            proposed = await reconcileProfile(proposed);
+            if (!proposed) return false;
+          } else proposed = comparison.merged;
+          try {
+            await persist([...profiles.filter(profile => profile.id !== proposed.id), proposed]);
+            if (state.auth !== auth) return false;
+            selected = proposed.id; rememberSelection(selected);
+            if (!catalog) void loadCatalog();
+            if (current().fields?.some(field => field.key === 'shelfId')) void loadWarehouse();
+            editing = null; editingBaseline = null; editingIsNew = false; fieldOrder = [];
+            resetEntry();
+            modal.closeModal();
+            redraw();
+            return true;
+          } catch (error) {
+            if (error.status !== 412) throw error;
+            await load(true);
+            if (state.auth !== auth) return false;
+          }
+        }
+        toast(t('api.errors.editConflict'), true);
+      } catch (error) {toast(error.message, true);}
+      return false;
+    })();
+    profileSave = task;
+    void task.finally(() => {if (profileSave === task) profileSave = null;});
+    return task;
   }
 
   /**
@@ -883,7 +1023,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (!profile || dirty || committed || saving) {if (dirty || committed) toast(t('capture.unsaved'), true); return;}
     const copy = {...structuredClone(profile), id: newCreationId(), name: `${profile.name} (${t('capture.copy')})`.slice(0, 80)};
     try {await persist([...profiles, copy]); selected = copy.id; rememberSelection(selected); if (!catalog) void loadCatalog(); resetEntry(); modal.closeModal(); redraw();}
-    catch (error) {toast(error.message, true);}
+    catch (error) {await handleProfileListConflict(error);}
   }
 
   /**
@@ -896,7 +1036,17 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (!profile || profile.builtIn || dirty || saving) return;
     if (!await modal.confirm(t('capture.delete'), t('capture.deleteConfirm'), t('capture.delete'))) return;
     try {await persist(profiles.filter(item => item.id !== profile.id)); if (selected === profile.id) {selected = 'standard'; rememberSelection(selected); resetEntry();} modal.closeModal(); redraw();}
-    catch (error) {toast(error.message, true);}
+    catch (error) {await handleProfileListConflict(error);}
+  }
+
+  /**
+   * Reloads a stale manager list without losing an open bottle-entry draft.
+   * @param {Error & {status?: number}} error Failed mutation.
+   */
+  async function handleProfileListConflict(error) {
+    if (error.status !== 412) {toast(error.message, true); return;}
+    try {await load(true); redraw(); toast(t('api.errors.editConflict'), true);}
+    catch (reason) {toast(reason.message, true);}
   }
 
   /**
@@ -929,7 +1079,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     stopCamera(); resetEntry(); profiles = []; revision = ''; loaded = false; pendingLoad = null;
     catalog = null; pendingCatalog = null; catalogError = '';
     warehouse = null; warehouseLoad = null; warehouseError = '';
-    selected = 'standard'; count = 0; editing = null;
+    selected = 'standard'; count = 0; editing = null; editingBaseline = null; editingIsNew = false; fieldOrder = []; profileSave = null;
     for (const key of Object.keys(remembered)) delete remembered[key];
   }
 

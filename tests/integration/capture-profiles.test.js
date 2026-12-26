@@ -35,3 +35,38 @@ test('profile storage is persistent and never alters producer pairing, queue or 
     assert.deepEqual(await status(), before);
   } finally {await ctx.stop();}
 });
+
+test('capture profiles: strong If-Match is account-scoped, required for new clients and never ignored', async () => {
+  const ctx = await startTestServer();
+  try {
+    const url = `${ctx.base}/api/quick-capture/profiles`;
+    const read = async () => (await fetch(url)).json();
+
+    const write = async (profiles, validator, bodyRevision) => {
+      const response = await fetch(url, {method: 'PUT', headers: {
+        'Content-Type': 'application/json', ...(validator !== undefined ? {'If-Match': validator} : {}),
+      }, body: JSON.stringify({profiles, ...(bodyRevision !== undefined ? {revision: bodyRevision} : {})})});
+      return {status: response.status, data: await response.json()};
+    };
+    const before = await read();
+    assert.match(before.editRevision, /^"[a-f0-9]{64}"$/);
+    assert.equal(before.revision, before.editRevision.slice(1, -1), 'legacy revision is compatible');
+    const sample = {id: '11111111-1111-4111-8111-111111111111', name: 'Samples', target: 'sample', queuePhotos: true,
+      fields: [{key: 'name', required: true, remember: false, defaultValue: ''}]};
+    assert.equal((await write([sample], before.editRevision)).status, 200);
+    const current = await read();
+    assert.notEqual(current.editRevision, before.editRevision);
+    const stale = await write([], before.editRevision);
+    assert.equal(stale.status, 412);
+    assert.equal(stale.data.errorCode, 'api.errors.editConflict');
+    const wrongBody = await write([], current.editRevision, before.revision);
+    assert.equal(wrongBody.status, 412, 'a correct header must not silently override an incorrect body revision');
+    assert.equal((await read()).editRevision, current.editRevision, 'conflicts never change profiles');
+    assert.equal((await write([], 'W/' + current.editRevision)).status, 412, 'weak validators do not match');
+    assert.equal((await write([], undefined)).status, 400, 'unconditional writes are not supported');
+    assert.equal((await write([], current.editRevision)).status, 200);
+    const legacy = await read();
+    assert.equal((await write([sample], undefined, legacy.revision)).status, 200, 'old clients continue to work');
+    assert.equal((await write([], undefined, legacy.revision)).status, 409, 'legacy conflicts retain their original code');
+  } finally {await ctx.stop();}
+});
