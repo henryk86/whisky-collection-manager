@@ -84,6 +84,23 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
   function redraw() {if (active(generation)) paint();}
 
   /**
+   * Renders the same bottle row for pending and completed photo assignments.
+   * @param {import('../../../shared/types.js').CaptureItem} item Physical bottle in the capture session.
+   * @return {import('../ui/render-plan.js').RenderPlan} Bottle identity and detail action.
+   */
+  function queueItem(item) {
+    return renderTemplate('queueItem', {
+      id: item.bottleId,
+      name: item.name,
+      number: item.inventoryNumber ? renderTemplate('queueNumber', {number: item.inventoryNumber}) : '',
+      action: actionButton({
+        icon: arrowRightIcon, label: t('quickCapture.openDetail'), action: 'open', size: 'small',
+        data: {id: item.bottlingId, 'bottle-id': item.bottleId},
+      }),
+    });
+  }
+
+  /**
    * Builds a bounded list of queued physical bottles.
    * @return {import('../ui/render-plan.js').RenderPlan} Queue summary and names.
    */
@@ -91,17 +108,10 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
     const items = snapshot?.items || [];
     return panel({content: renderTemplate('summary', {
       summary: t('quickCapture.summary', {done: snapshot?.completed || 0, pending: items.length}),
-      items: composeMarkup(items.map(item => renderTemplate('item', {id: item.bottleId, name: item.name, number: item.inventoryNumber || ''}))),
+      items: composeMarkup(items.map(queueItem)),
       completedList: snapshot?.completed ? renderTemplate('completedList', {
         count: snapshot.completed,
-        items: composeMarkup((snapshot.completedItems || []).map(item => renderTemplate('completedItem', {
-          id: item.bottleId,
-          action: actionButton({
-            label: [item.name, item.inventoryNumber].filter(Boolean).join(' · '),
-            action: 'open', variant: 'text', size: 'small',
-            data: {id: item.bottlingId, 'bottle-id': item.bottleId},
-          }),
-        }))),
+        items: composeMarkup((snapshot.completedItems || []).map(queueItem)),
       }) : '',
     })});
   }

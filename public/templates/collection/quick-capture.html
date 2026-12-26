@@ -92,12 +92,15 @@
 {{content:completedList}}
 <!-- /wcm-template -->
 
-<!-- wcm-template:item -->
-<li data-reconcile-key="{{attr:id}}"><strong>{{text:name}}</strong> · {{text:number}}</li>
+<!-- wcm-template:queueItem -->
+<li class="quick-capture-queue-item" data-reconcile-key="{{attr:id}}">
+  <span class="quick-capture-queue-identity"><strong>{{text:name}}</strong>{{content:number}}</span>
+  {{content:action}}
+</li>
 <!-- /wcm-template -->
 
-<!-- wcm-template:completedItem -->
-<li data-reconcile-key="{{attr:id}}">{{content:action}}</li>
+<!-- wcm-template:queueNumber -->
+<span class="quick-capture-queue-number">{{text:number}}</span>
 <!-- /wcm-template -->
 
 <!-- wcm-template:active -->

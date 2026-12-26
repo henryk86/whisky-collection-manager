@@ -72,5 +72,12 @@ test('browser: standard capture remains paired workflow while profiles add optio
     await page.locator('[name="captureProfileId"]').selectOption('standard');
     assert.equal(await page.locator('#quick-capture-entry-form').count(), 0);
     assert.equal(await page.locator('[data-act="quick-capture-end"]').count(), 1);
+    const queuedBottle = page.locator('.quick-capture-queue-item').filter({hasText: 'Sample from Browser Test'}).first();
+    const details = queuedBottle.locator('[data-act="open"][data-bottle-id]');
+    assert.equal(await details.innerText(), 'Flaschendetails öffnen');
+    assert.equal(await details.getAttribute('data-bottle-id'), release.bottles[0].id);
+    assert.equal(await details.getAttribute('data-id'), release.id);
+    await details.click();
+    await page.locator(`#bottle-${release.bottles[0].id}.scanned-bottle`).waitFor();
   });
 });

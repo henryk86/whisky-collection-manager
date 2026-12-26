@@ -88,6 +88,40 @@
   overflow-wrap: anywhere;
 }
 
+.quick-capture-fallback > summary:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.quick-capture-queue {
+  display: grid;
+  gap: var(--ds-space-2);
+  padding-inline-start: 0;
+  list-style: none;
+}
+
+.quick-capture-queue-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-3);
+  border: 1px solid var(--ds-color-border);
+  border-radius: var(--ds-surface-radius);
+}
+
+.quick-capture-queue-identity {
+  display: grid;
+  gap: var(--ds-space-1);
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.quick-capture-queue-number {
+  color: var(--ds-color-text-subtle);
+}
+
 .quick-capture-join-form {
   display: grid;
   gap: var(--ds-space-3);

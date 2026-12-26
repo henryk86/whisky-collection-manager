@@ -78,6 +78,7 @@ const extendedScenarios = [
   view('quick-capture-pairing-qr', capture, '.quick-capture-qr', {baseFeature: 'quick-capture', captureState: 'producer-waiting', matrix: 'primary'}),
   view('quick-capture-pairing-code', capture, '.quick-capture-pairing-copy details[open] dd', {baseFeature: 'quick-capture', captureState: 'producer-waiting', actions: ['.quick-capture-fallback summary'], matrix: 'secondary'}),
   view('quick-capture-paired', capture, '.quick-capture-device-status[data-availability="online"]', {baseFeature: 'quick-capture', captureState: 'producer-online'}),
+  view('quick-capture-pending-list', capture, '.quick-capture-queue-item [data-act="open"][data-bottle-id]', {baseFeature: 'quick-capture', captureState: 'producer-online', matrix: 'secondary'}),
   view('quick-capture-completed-open', capture, '[data-reconcile-key="capture-completed-list"][open] [data-act="open"][data-bottle-id]', {baseFeature: 'quick-capture', captureState: 'producer-completed', actions: ['[data-reconcile-key="capture-completed-list"] > summary'], matrix: 'secondary'}),
   view('quick-capture-offline', capture, '.quick-capture-device-status[data-availability="offline"]', {baseFeature: 'quick-capture', captureState: 'producer-offline', matrix: 'secondary'}),
   view('quick-capture-phone-waiting', capture, '.quick-capture-page .empty-state', {baseFeature: 'quick-capture', captureState: 'receiver-waiting', matrix: 'primary'}),

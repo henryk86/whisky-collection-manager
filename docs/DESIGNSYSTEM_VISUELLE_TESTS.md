@@ -9,12 +9,12 @@ npm run test:visual:strict  # optionaler Vergleich mit historischen Baselines
 npm run visual:update       # nur lokal, für den optionalen historischen Vergleich
 ```
 
-`scripts/visual-scenarios.js`: 184 UI-Zustände, 512 Aufnahmen je Vergleichsseite.
+`scripts/visual-scenarios.js`: 185 UI-Zustände, 514 Aufnahmen je Vergleichsseite.
 
 | Matrix | Zustände | Aufnahmen pro Zustand |
 | --- | ---: | ---: |
 | Primär: 390 und 1440 px, beide Themes | 56 | 4 |
-| Sekundär: 390 px dunkel, 1440 px hell | 120 | 2 |
+| Sekundär: 390 px dunkel, 1440 px hell | 121 | 2 |
 | Responsive Filter und Kopplungsheader: 320/390/768/1024/1440 px, beide Themes | 4 | 10 |
 
 Der Katalog trennt funktional unterschiedliche Zustände von bloßen Varianten
@@ -28,7 +28,7 @@ von Datenwerten. Er umfasst folgende Gruppen:
 | Einstellungen | Allgemein, Destillerien (mit Suchfilter), Kategorien (Leerzustand, eigene Einträge und Anlegen-/Bearbeiten-Dialog), Tags, Datentransfer, Backups gesperrt/entsperrt, Archivliste und Jobverlauf einschließlich Fehler/Worker offline, Passwortwechsel, Nutzerverwaltung |
 | Lager und Landkarte | Raumübersicht mit 3D-Vorschauen, Raumplan 2D/3D und Vollbild, gemischte Schrankfronten/Schubladen, Regale, leeres Lager, Flaschensuche, Kartenausschnitte und Abfüllungsvorschau |
 | Verkostung | Gesamt- und Abfüllungsliste, Anzeige und Bearbeitung interner/externer Verkostungen, Flight geplant/in Durchführung/abgeschlossen/nicht verfügbare Flasche, Vorschlag/keine Kandidaten/gefilterter Bestand/Ähnlichkeitsfokus sowie Metadatenbearbeitung |
-| Schnellerfassung | Laptop- und Smartphone-Einrichtung, QR und manueller Code, gekoppelt/unerreichbar/wartend, Warteschlange einschließlich aufgeklappter Abschlussliste, aktive Fotoerfassung und Geräteoptionen, Uploadfehler, Bestätigungen, Scanner; globaler Header in allen drei Zuständen, lange Gerätenamen, Gegenstelle Laptop |
+| Schnellerfassung | Laptop- und Smartphone-Einrichtung, QR und manueller Code, gekoppelt/unerreichbar/wartend, offene und abgeschlossene Warteschlangen mit identischer Listenzeile und Detailaktion, einschließlich aufgeklappter Abschlussliste, aktive Fotoerfassung und Geräteoptionen, Uploadfehler, Bestätigungen, Scanner; globaler Header in allen drei Zuständen, lange Gerätenamen, Gegenstelle Laptop |
 | Gemeinsame Zustände | Fotoeditor mit Freistellung und Maske, Mehrbild-Lightbox mit Zoom und Verschiebung, Modaler Foto-Upload, minimierbarer Backup-Fortschrittsdialog und gruppierter Aufgaben-Toast, modaler Restore-Fortschritt, bestätigungspflichtiger Restore-Abschluss, Sicherheitskopienliste und Löschbestätigung, Toasts, ungespeicherte Eingaben, Feldkonflikt, Import bei geöffnetem Editor |
 | Lokale Debug Toolbar | Kompakte Leiste, alle fünf Detailpanels, minimierter Zustand; separater lokaler Opt-in-Server und feste synthetische Messwerte |
 | Authentifizierung und Hilfe | Login, erzwungener und freiwilliger Passwortwechsel, Verbindungsfehler, Hilfe; zusätzliche englische Stichproben |

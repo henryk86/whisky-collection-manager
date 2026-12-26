@@ -91,7 +91,8 @@ test('browser: QR pairing opens the phone capture view with the exact bottle and
     const completed = page.locator('[data-reconcile-key="capture-completed-list"]');
     await completed.waitFor();
     await completed.locator('summary').click();
-    const finishedBottle = completed.locator('[data-act="open"][data-bottle-id]');
+    const finishedBottle = completed.locator('.quick-capture-queue-item [data-act="open"][data-bottle-id]');
+    assert.equal(await finishedBottle.innerText(), 'Flaschendetails öffnen');
     assert.equal(await finishedBottle.getAttribute('data-bottle-id'), id);
     assert.equal(await finishedBottle.getAttribute('data-id'), bottling.id);
     await finishedBottle.click();
