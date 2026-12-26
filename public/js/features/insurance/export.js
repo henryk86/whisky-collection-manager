@@ -619,7 +619,7 @@ export async function buildInsuranceExport(state, format, progress = () => {}, s
  * @param {boolean} includeSamples Requested inventory scope.
  * @param {AbortSignal=} signal Cancellation of snapshot retrieval.
  * @param {boolean=} includeOpen Include opened bottles.
- * @return {Promise<{collection: Object, warehouse: Object, insuranceIncludeSamples: boolean, collectionETag: string, warehouseETag: string}>} Server snapshot and validators.
+ * @return {Promise<{collection: Object, warehouse: Object, insuranceIncludeSamples: boolean, insuranceIncludeOpen: boolean, collectionETag: string, warehouseETag: string}>} Server snapshot and validators.
  */
 export async function insuranceSnapshot(includeSamples, signal, includeOpen = true) {
   const [collection, warehouse] = await Promise.all([resource('/api/collection', {signal}), resource('/api/warehouse', {signal})]);

@@ -49,7 +49,8 @@ export function createAnalyticsActions({navigate, state, render}) {
       state.insurancePage = 1;
       if (controls) {
         replaceContent(controls, renderer.settingsInsuranceControls(state));
-        controls.querySelector('[data-act="insurance-open"]')?.focus();
+        const scopeButton = controls.querySelector('[data-act="insurance-open"]');
+        if (scopeButton instanceof HTMLElement) scopeButton.focus();
       } else render();
     },
     /** Toggles opened stock in financial analysis without altering other analytical sections. @param {!HTMLElement} button Finance scope control. */

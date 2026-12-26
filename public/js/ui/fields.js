@@ -62,7 +62,7 @@ function help(name, options = {}) {
  *
  * @param {string} label User-facing field label.
  * @param {string} name Field name used by the associated help elements.
- * @param {!import('./render-plan.js').RenderPlan} control Prepared input control.
+ * @param {import('./render-plan.js').RenderPlan|string} control Prepared input control.
  * @param {FieldOptions=} options Layout and message settings.
  * @return {!import('./render-plan.js').RenderPlan} Labeled field with optional accessible messages.
  */
