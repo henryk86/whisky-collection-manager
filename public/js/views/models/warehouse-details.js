@@ -113,7 +113,7 @@ export function createBottlePreviewFacts(w, bottle, bottling, physicalBottle) {
   return [
     [
       t('forms.bottle.inventoryNumber'),
-      bottle.number || t('imports.bottles.noInventoryNumber'),
+      bottle.number || null,
     ],
     [t('forms.bottle.statusLabel'), bottleStatusText(bottle.status, '') || null],
     [

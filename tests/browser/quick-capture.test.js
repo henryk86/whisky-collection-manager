@@ -8,16 +8,12 @@ test('browser: QR pairing opens the phone capture view with the exact bottle and
   await session(async ({page, peer, open, base}) => {
     await open({query: '?view=quick-capture'});
     assert.equal(await page.locator('#quick-capture-join-form').isVisible(), false);
-    assert.equal(await page.locator('.quick-capture-phone-setup').count(), 0);
+    assert.equal(await page.locator('[data-act="quick-capture-end"]').count(), 0);
+    await page.locator('[data-act="quick-capture-start"]').click();
+    await page.locator('[data-act="quick-capture-end"]').waitFor();
     await page.setViewportSize({width: 600, height: 900});
     assert.equal(await page.locator('.quick-capture-phone-setup').count(), 0);
-    assert.equal(await page.locator('[data-act="quick-capture-start"]').isVisible(), true);
-    await page.locator('[data-act="quick-capture-switch-role"]').click();
-    assert.equal(await page.locator('.quick-capture-laptop-setup').count(), 0);
-    assert.equal(await page.locator('[data-act="quick-capture-scan"]').isVisible(), true);
-    await page.locator('[data-act="quick-capture-switch-role"]').click();
     await page.setViewportSize({width: 1366, height: 900});
-    await page.locator('[data-act="quick-capture-start"]').click();
     const qr = page.locator('.quick-capture-qr');
     await qr.waitFor();
     await page.waitForFunction(() => document.querySelector('.quick-capture-qr')?.naturalWidth > 0);
@@ -89,6 +85,18 @@ test('browser: QR pairing opens the phone capture view with the exact bottle and
     const bottling = collection.bottlings.find(item => item.name === 'Quick capture test');
     assert.equal(bottling.bottles[0].id, id);
     assert.equal(bottling.bottles[0].photos.length, 1);
+    await page.locator('#menu-button').click();
+    await page.locator('#site-drawer [data-act="goto-quick-capture"]').click();
+    await page.locator('.quick-capture-device-status').waitFor();
+    const completed = page.locator('[data-reconcile-key="capture-completed-list"]');
+    await completed.waitFor();
+    await completed.locator('summary').click();
+    const finishedBottle = completed.locator('.quick-capture-queue-item [data-act="open"][data-bottle-id]');
+    assert.equal(await finishedBottle.innerText(), 'Flaschendetails öffnen');
+    assert.equal(await finishedBottle.getAttribute('data-bottle-id'), id);
+    assert.equal(await finishedBottle.getAttribute('data-id'), bottling.id);
+    await finishedBottle.click();
+    await page.locator(`#bottle-${id}.scanned-bottle`).waitFor();
     await page.locator('#menu-button').click();
     await page.locator('#site-drawer [data-act="goto-quick-capture"]').click();
     await page.locator('.quick-capture-device-status').waitFor();
@@ -449,7 +457,10 @@ test('browser: quick capture edits and deletes a stored photo in the shared edit
     assert.equal(Number(await page.locator('[data-photo-slider="exposure"]').inputValue()), .6);
     await page.locator('[data-photo-editor-tab="cutout"]').click();
     await page.locator('[data-act="photo-editor-remove-cutout"]').click();
-    await page.locator('[data-photo-editor]').waitFor({state: 'detached'});
+    await page.waitForFunction(() => document.querySelector('[data-photo-editor]')?.dataset.photoPreviewSource === 'original' &&
+      document.querySelector('[data-act="photo-editor-remove-cutout"]')?.hidden);
+    assert.equal(await page.locator('[data-photo-editor]').count(), 1, 'cutout removal preserves editor');
+    await page.locator('[data-photo-editor] [data-act="close-modal"]').click();
     await page.waitForFunction(() => {
       const tile = document.querySelector('.quick-capture-active [data-photo-tile]');
       return tile && !tile.querySelector('.photo-cutout-badge') && !tile.querySelector('[data-act="delete-photo"]').disabled;

@@ -12,10 +12,14 @@ const renderTemplate = await loadTemplates('analytics/insurance.html');
 /**
  * Renders the shared sample-scope switch for both insurance entry points.
  * @param {boolean} includeSamples Whether nonempty samples belong to the report.
+ * @param {boolean=} includeOpen Include opened physical bottles.
  * @return {!import('../ui/render-plan.js').RenderPlan} Scope description and action.
  */
-export function insuranceScope(includeSamples) {
-  return renderTemplate('scope', {button: actionButton({icon: includeSamples ? minusIcon : plusIcon, label: t(includeSamples ? 'insurance.excludeSamples' : 'insurance.includeSamples'), action: 'insurance-samples', attributes: {'aria-pressed': String(includeSamples)}})});
+export function insuranceScope(includeSamples, includeOpen = true) {
+  return renderTemplate('scope', {button: composeMarkup([
+    actionButton({icon: includeSamples ? minusIcon : plusIcon, label: t(includeSamples ? 'insurance.excludeSamples' : 'insurance.includeSamples'), action: 'insurance-samples', attributes: {'aria-pressed': String(includeSamples)}}),
+    actionButton({icon: includeOpen ? minusIcon : plusIcon, label: t(includeOpen ? 'insurance.excludeOpen' : 'insurance.includeOpen'), action: 'insurance-open', attributes: {'aria-pressed': String(includeOpen)}}),
+  ])});
 }
 
 /**
@@ -39,5 +43,8 @@ export function insuranceExportActions(count, id = 'insurance-export-formats') {
  */
 export function settingsInsuranceControls(state) {
   const counts = state.settingsResource?.insuranceCounts || countInsuranceStock(state.collection);
-  return composeMarkup(insuranceScope(Boolean(state.insuranceIncludeSamples)), insuranceExportActions(state.insuranceIncludeSamples ? counts.all : counts.standard, 'settings-insurance-export-formats'));
+  const count = state.insuranceIncludeSamples ? counts.all : counts.standard;
+  const closedCount = state.insuranceIncludeSamples ? counts.allClosed : counts.standardClosed;
+  return composeMarkup(insuranceScope(Boolean(state.insuranceIncludeSamples), state.insuranceIncludeOpen !== false),
+    insuranceExportActions(state.insuranceIncludeOpen === false ? closedCount ?? count : count, 'settings-insurance-export-formats'));
 }

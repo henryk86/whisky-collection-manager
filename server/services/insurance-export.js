@@ -89,9 +89,10 @@ async function receiveReport(req, destination) {
  * untrusted request paths. Only one export may occupy server resources at once.
  * @param {import('node:http').IncomingMessage} req PDF upload and snapshot headers.
  * @param {boolean} includeSamples Include nonempty sample bottles.
+ * @param {boolean=} includeOpen Include opened bottles.
  * @return {Promise<{id: string, name: string}>} Download capability and filename.
  */
-export async function prepareInsuranceExport(req, includeSamples) {
+export async function prepareInsuranceExport(req, includeSamples, includeOpen = true) {
   if (busy || prepared) throw fail('Insurance export already active', 409, 'api.errors.insuranceExportBusy');
   const collection = String(req.headers['x-wcm-collection-etag'] || '');
   const warehouse = String(req.headers['x-wcm-warehouse-etag'] || '');
@@ -105,7 +106,7 @@ export async function prepareInsuranceExport(req, includeSamples) {
     const reportSize = await receiveReport(req, report);
     authorizeRequest(req, new URL('/api/insurance/export', 'http://localhost'));
     verifySnapshot(collection, warehouse);
-    const {rows} = insuranceInventory(getCollection(), readWarehouse(), includeSamples);
+    const {rows} = insuranceInventory(getCollection(), readWarehouse(), includeSamples, includeOpen);
     /** @type {import('../exports/insurance-zip.js').EvidenceEntry[]} */
     const entries = [];
     const {t} = exportLocalization(String(req.headers['x-wcm-insurance-language'] || 'en'));
@@ -130,7 +131,7 @@ export async function prepareInsuranceExport(req, includeSamples) {
       }
       bottles.push(item);
     }
-    const manifest = Buffer.from(JSON.stringify({timestamp, includeSamples, report: reportName, bottles}, null, 2));
+    const manifest = Buffer.from(JSON.stringify({timestamp, includeSamples, includeOpen, report: reportName, bottles}, null, 2));
     entries.push({name: reportName, file: report, size: reportSize}, {name: 'manifest.json', bytes: manifest, size: manifest.length});
     const plan = planEvidenceZip(entries);
     prepared = {id, report, timestamp, name, collection, warehouse, plan};

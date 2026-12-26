@@ -93,7 +93,7 @@ test('CSV and Excel share physical inventory rows; old JSON transfer routes are 
     assert.match(await (await fetch(base + '/api/export/csv?lang=..%2F..%2Fpackage')).text(), /Inventarnummer/);
     assert.match(await (await fetch(base + '/api/export/csv?lang=de')).text(), /"42,5";"EUR"/);
     const settings = (await requestJson(base, '/api/collection/settings')).data;
-    assert.deepEqual(settings.insuranceCounts, {standard: 1, all: 2});
+    assert.deepEqual(settings.insuranceCounts, {standard: 1, all: 2, standardClosed: 1, allClosed: 2});
     assert.equal((await fetch(base + '/api/export/json')).status, 404);
     const before = (await requestJson(base, '/api/collection')).data;
     assert.equal((await requestJson(base, '/api/import/json', 'POST', before)).status, 404);

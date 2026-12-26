@@ -251,7 +251,7 @@ export function createExternalImport({
             formField: (existing.bottles || []).length ? renderTemplate('formField', {
               bottles: composeMarkup(existing.bottles.map(b => renderTemplate('processExtensionImportOption', {
                 id: b.id,
-                inventoryNumber: b.inventoryNumber || t("imports.bottles.noInventoryNumber"),
+                inventoryNumber: b.inventoryNumber || "",
                 volumeType: b.volumeType === 'sample' ? t("imports.bottles.sample") : t("imports.bottles.standard"),
               }))),
               importExistingPhotoButton: actionButton({icon: copyIcon, action: 'import-existing-photo', label: t('imports.images.copyToSelectedBottle'), mobileLabel: t('imports.images.copyShort')}),

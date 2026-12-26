@@ -85,7 +85,7 @@ export function collectionTableCell(columnId, model) {
   switch (columnId) {
     case 'tags': value = tagList(entryTags(bottling, bottle)); break;
     case 'name': value = renderTemplate('strong', {name: bottling.fullName ?? bottling.name, }); break;
-    case 'inventory': value = bottle?.inventoryNumber ? `#${String(bottle.inventoryNumber ?? '')}` : t('imports.bottles.noInventoryNumber'); break;
+    case 'inventory': value = bottle?.inventoryNumber ? `#${String(bottle.inventoryNumber ?? '')}` : ''; break;
     case 'distillery': value = String(origin ?? ''); break;
     case 'age': value = overviewField(bottling.ageYears); break;
     case 'abv': value = hasBottlingDetail(bottling.abv) ? `${formatNumber(Number(bottling.abv))} %` : ''; break;

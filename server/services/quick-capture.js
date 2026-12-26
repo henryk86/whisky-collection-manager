@@ -21,7 +21,7 @@ const deviceActivity = new Map();
 
 /** @typedef {import('../../shared/types.js').CaptureItem} CaptureItem */
 /** @typedef {import('../../shared/types.js').CaptureDevice} CaptureDevice */
-/** @typedef {{id?: string, owner: string, producer: string, receiver: string, receiverDevice?: CaptureDevice, code: string, expires: number, done: string[], items: CaptureItem[]}} CaptureSession */
+/** @typedef {{id?: string, owner: string, producer: string, receiver: string, receiverDevice?: CaptureDevice, code: string, expires: number, done: string[], doneDetails?: CaptureItem[], items: CaptureItem[]}} CaptureSession */
 /** @typedef {import('node:http').IncomingMessage} CaptureRequest */
 /** @typedef {import('../../shared/types.js').CaptureSnapshot} CaptureSnapshot */
 /** @type {CaptureSession[]|null} */
@@ -173,7 +173,7 @@ function snapshot(session, role, items = pendingItems(session)) {
       settings: projection.settings, storage: getBottlingStorage(bottlingId)[bottleId]?.label || null};
   }
   const device = peerDevice(session, role);
-  return {role, paired: Boolean(session.receiver), device, completed: session.done.length, items, active};
+  return {role, paired: Boolean(session.receiver), device, completed: session.done.length, completedItems: session.doneDetails || [], items, active};
 }
 
 /**
@@ -306,6 +306,7 @@ export function completeCapture(request, bottleId) {
   const items = snapshot(session, 'receiver').items;
   if (!items.length || items[0].bottleId !== bottleId) throw fail('Capture head changed', 409, 'api.errors.quickCaptureOutOfOrder');
   session.done.push(items[0].bottleId);
+  session.doneDetails = [...(session.doneDetails || []), items[0]];
   session.items = items.slice(1);
   persist(data);
   return snapshot(session, 'receiver');

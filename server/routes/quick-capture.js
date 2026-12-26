@@ -1,7 +1,26 @@
+import {getCaptureProfiles, putCaptureProfiles} from '../services/quick-capture-profiles.js';
 import {startCapture, joinCapture, readCapture, readCaptureStatus, updateCaptureDevice, enqueueCapture, completeCapture, disconnectCapture, closeCapture, listCaptureSessions, removeCaptureSession} from '../services/quick-capture.js';
 
 /** @type {import('./contract.js').ApiRoute[]} */
 export const quickCaptureRoutes = [
+  {method: 'GET', path: /^\/api\/quick-capture\/profiles$/,
+    /**
+     * Reads account-scoped entry profiles independently of pairing credentials.
+     * @param {string[]} _ Unused route captures.
+     * @param {unknown} body Unused body.
+     * @param {import('node:http').IncomingMessage} request Authenticated request.
+     * @return {ReturnType<typeof getCaptureProfiles>} Profile list and edit revision.
+     */
+    run: (_, body, request) => getCaptureProfiles(request)},
+  {method: 'PUT', path: /^\/api\/quick-capture\/profiles$/,
+    /**
+     * Persists validated entry profiles without touching the live capture session.
+     * @param {string[]} _ Unused route captures.
+     * @param {unknown} body Submitted profile configuration.
+     * @param {import('node:http').IncomingMessage} request Authenticated request.
+     * @return {ReturnType<typeof putCaptureProfiles>} Persisted profiles and revision.
+     */
+    run: (_, body, request) => putCaptureProfiles(request, body)},
   {method: 'GET', path: /^\/api\/quick-capture\/sessions$/,
     /**
      * Lists sessions visible to the account or administrator.

@@ -1,4 +1,5 @@
 import {successIcon} from '../ui/action-icons.js';
+import {bindInputSuggestions} from '../ui/fields.js';
 import {actionButton} from '../ui/buttons.js';
 import {replaceContent} from '../ui/dom-renderer.js';
 import {composeMarkup} from '../ui/render-plan.js';
@@ -109,6 +110,10 @@ export function createEditors({
       bottleForm({}, bottling.id, {fromOverview, importPhoto: Boolean(token)}),
       true
     );
+    if (typeof document !== 'undefined') {
+      const form = /** @type {HTMLFormElement|null} */ (query('#bottle-form'));
+      if (form) bindInputSuggestions(form);
+    }
     void suggestCaptureNumber(state.auth, 'bottle-form', 'inventoryNumber');
   }
 
@@ -138,6 +143,7 @@ export function createEditors({
     const title = b.inventoryNumber ? t('features.bottles.editNumbered', {number: b.inventoryNumber}) : t('features.bottles.edit');
     showModal(title, bottleForm(b, bottling.id), true);
     const form = /** @type {HTMLFormElement} */ (query('#bottle-form'));
+    bindInputSuggestions(form);
     form.dataset.id = id;
     if (b.editRevision) form.dataset.editRevision = b.editRevision;
     editBaselines.set(form, formValues(form));

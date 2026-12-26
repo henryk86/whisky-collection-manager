@@ -53,6 +53,8 @@ declare module '*/vendor/three.module.js' {
     x: number; y: number; z: number;
     set(x: number, y: number, z: number): this;
     copy(other: Vector3): this;
+    subVectors(a: Vector3, b: Vector3): this;
+    normalize(): this;
     applyMatrix4(matrix: Matrix4): this;
   }
   export class Color {

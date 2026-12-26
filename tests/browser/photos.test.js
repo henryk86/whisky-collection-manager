@@ -404,7 +404,10 @@ test(
       await page.locator(`[data-act="photo-editor-open"][data-photo-id="${photo.id}"]`).click();
       await page.locator('[data-photo-editor-tab="cutout"]').click();
       await page.locator('[data-act="photo-editor-remove-cutout"]').click();
-      await page.locator('[data-photo-editor]').waitFor({state: 'detached'});
+      await page.waitForFunction(() => document.querySelector('[data-photo-editor]')?.dataset.photoPreviewSource === 'original' &&
+        document.querySelector('[data-act="photo-editor-remove-cutout"]')?.hidden);
+      assert.equal(await page.locator('[data-photo-editor]').count(), 1, 'photo editor stays open after cutout removal');
+      await page.locator('[data-photo-editor] [data-act="close-modal"]').click();
       const photoAfterDelete = (await requestJson(base, '/api/collection')).data.bottlings[0].bottles[0].photos[0];
       assert.equal(photoAfterDelete.cutout, undefined);
       assert.equal(photoAfterDelete.path, photo.path, 'original image remains stored');

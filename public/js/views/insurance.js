@@ -18,14 +18,14 @@ const renderTemplate = await loadTemplates('analytics/insurance.html');
  * @return {import('../ui/render-plan.js').RenderPlan|string} Insurance analysis panel.
  */
 export function insuranceSection(state) {
-  const data = insuranceInventory(state.collection, state.warehouse, state.insuranceIncludeSamples);
+  const data = insuranceInventory(state.collection, state.warehouse, state.insuranceIncludeSamples, state.insuranceIncludeOpen !== false);
   const count = data.rows.length;
   const missing = state.insuranceMissing || 'all';
   const outstanding = data.rows.filter(row => missing === 'all' ? !row.complete : !row.checks[missing]);
   const missingPage = paginate(outstanding, state.insurancePage);
   const coverage = count ? `${number(data.complete / count * 100)} %` : '–';
   return composeMarkup(
-    insuranceScope(Boolean(state.insuranceIncludeSamples)),
+    insuranceScope(Boolean(state.insuranceIncludeSamples), state.insuranceIncludeOpen !== false),
     metricGrid([
       metric(t('insurance.stock'), number(count), `${t('home.status.closed')}: ${number(data.closed)} · ${t('analytics.inventory.openedStatus')}: ${number(data.open)}`),
       metric(t('insurance.value'), data.totals.map(([currency, value]) => money(value, currency)).join(' / ') || '–'),

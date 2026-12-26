@@ -2,6 +2,7 @@ import {composeMarkup} from './render-plan.js';
 import {loadTemplates} from './templates.js';
 
 const renderTemplate = await loadTemplates('components/fields.html');
+const boundInputSuggestions = new WeakSet();
 
 /**
  * Options shared by the design-system form controls.
@@ -17,6 +18,8 @@ const renderTemplate = await loadTemplates('components/fields.html');
  * @property {string|number} [max] Native numeric maximum (text input only).
  * @property {number} [maxlength] Maximum text input length.
  * @property {string} [placeholder] Empty text-input placeholder.
+ * @property {string[]} [suggestions] Known values for an editable select-and-type field.
+ * @property {string} [autocomplete] Browser autofill policy for text inputs.
  */
 
 /**
@@ -33,6 +36,7 @@ function props(name, options = {}) {
     required: options.required || null,
     disabled: options.disabled || null,
     'aria-invalid': options.error ? 'true' : null,
+    autocomplete: options.autocomplete ?? null,
     'aria-describedby': messages.length ? messages.join(' ') : null,
   };
 }
@@ -61,7 +65,7 @@ function help(name, options = {}) {
  *
  * @param {string} label User-facing field label.
  * @param {string} name Field name used by the associated help elements.
- * @param {!import('./render-plan.js').RenderPlan} control Prepared input control.
+ * @param {import('./render-plan.js').RenderPlan|string} control Prepared input control.
  * @param {FieldOptions=} options Layout and message settings.
  * @return {!import('./render-plan.js').RenderPlan} Labeled field with optional accessible messages.
  */
@@ -83,18 +87,105 @@ function wrapper(label, name, control, options = {}) {
  * @param {FieldOptions=} options Validation, type, hint and layout settings.
  * @return {!import('./render-plan.js').RenderPlan} Labeled input control.
  */
-export const textInput = (label, name, value = '', options = {}) => wrapper(
-  label,
-  name,
-  renderTemplate('textInputInput', {
-    props: {...props(name, options), maxlength: options.maxlength ?? null, min: options.min ?? null, max: options.max ?? null},
+export const textInput = (label, name, value = '', options = {}) => {
+  const input = renderTemplate('textInputInput', {
+    props: {...props(name, options), ...(Array.isArray(options.suggestions) ? {id: `ds-${name}-input`, role: 'combobox', 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': `ds-${name}-choices`} : {}), maxlength: options.maxlength ?? null, min: options.min ?? null, max: options.max ?? null},
     type: String((options.type || 'text') ?? ''),
-    stepAttributes: options.step != null ? {"step": options.step} : {},
+    stepAttributes: options.step != null ? {step: options.step} : {},
     value: String(value ?? ''),
-    placeholderAttributes: options.placeholder ? {"placeholder": options.placeholder} : {},
-  }),
-  options
-);
+    placeholderAttributes: options.placeholder ? {placeholder: options.placeholder} : {},
+    listAttributes: {},
+  });
+  if (!Array.isArray(options.suggestions)) return wrapper(label, name, input, options);
+  return renderTemplate('formFieldCombo', {
+    full: options.full ? ' full' : '',
+    id: `ds-${name}-input`,
+    label: String(label ?? ''),
+    control: renderTemplate('inputSuggestions', {
+      input,
+      label: String(label ?? ''),
+      name: String(name ?? ''),
+      options: composeMarkup(options.suggestions.map(item => renderTemplate('inputSuggestionOption', {value: item}))),
+    }),
+    help: help(name, options),
+  });
+};
+
+/**
+ * Binds a single editable combobox with a filtered list of known values.
+ * Only its text input has a form name; selecting a suggestion is optional.
+ *
+ * @param {HTMLFormElement} form Mounted form containing editable selections.
+ */
+export function bindInputSuggestions(form) {
+  if (!form || typeof form.querySelectorAll !== 'function') return;
+  for (const root of form.querySelectorAll('[data-input-suggestions]')) {
+    if (!(root instanceof HTMLElement) || boundInputSuggestions.has(root)) continue;
+    const input = /** @type {HTMLInputElement|null} */ (root.querySelector('input'));
+    const toggle = /** @type {HTMLButtonElement|null} */ (root.querySelector('[data-combo-toggle]'));
+    const list = /** @type {HTMLElement|null} */ (root.querySelector('[data-combo-list]'));
+    if (!input || !toggle || !list) continue;
+    boundInputSuggestions.add(root);
+    const choices = /** @type {HTMLButtonElement[]} */ ([...list.querySelectorAll('button[data-combo-value]')]);
+    /** Closes the suggestion list and updates its expanded state. */
+    const close = () => {
+      list.hidden = true;
+      input.setAttribute('aria-expanded', 'false');
+      toggle.setAttribute('aria-expanded', 'false');
+    };
+
+    /**
+     * Filters known merchant suggestions and synchronizes their visibility.
+     *
+     * @param {string} filter User-entered text, or empty to show all options.
+     */
+    const show = (filter) => {
+      const needle = filter.trim().toLocaleLowerCase();
+      let visible = 0;
+      for (const option of choices) {
+        option.hidden = Boolean(needle) && !option.textContent.toLocaleLowerCase().includes(needle);
+        if (!option.hidden) visible++;
+      }
+      list.hidden = !visible;
+      input.setAttribute('aria-expanded', String(Boolean(visible)));
+      toggle.setAttribute('aria-expanded', String(Boolean(visible)));
+    };
+    input.addEventListener('input', () => show(input.value));
+    input.addEventListener('focus', () => {if (input.value) show(input.value);});
+    toggle.addEventListener('click', () => {
+      if (!list.hidden) {close(); return;}
+      input.focus();
+      show('');
+    });
+    for (const option of choices) option.addEventListener('click', () => {
+      input.value = option.dataset.comboValue || '';
+      input.dispatchEvent(new Event('input', {bubbles: true}));
+      close();
+      input.focus();
+    });
+    root.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {close(); return;}
+      if (event.key === 'ArrowDown' && !list.hidden && event.target === input) {
+        const first = choices.find(option => !option.hidden);
+        if (first) {event.preventDefault(); first.focus();}
+      }
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        const index = choices.indexOf(/** @type {HTMLButtonElement} */ (event.target));
+        if (index < 0) return;
+        const available = choices.filter(option => !option.hidden);
+        const at = available.indexOf(choices[index]);
+        const next = available[at + (event.key === 'ArrowDown' ? 1 : -1)];
+        if (next) {event.preventDefault(); next.focus();}
+      }
+    });
+    root.addEventListener('focusout', event => {
+      if (!root.contains(/** @type {Node|null} */ (event.relatedTarget))) close();
+    });
+    document.addEventListener('pointerdown', event => {
+      if (!root.contains(/** @type {Node} */ (event.target))) close();
+    });
+  }
+}
 
 /**
  * Renders a labeled select with literal option values and captions.

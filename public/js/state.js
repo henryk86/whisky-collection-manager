@@ -72,6 +72,8 @@ export function createState(route) {
     pageSize: getPageSizePreference(),
     analyticsFilters: route.filters || {distillery: 'all', country: 'all', status: 'all', volumeType: 'all'},
     insuranceIncludeSamples: false,
+    insuranceIncludeOpen: true,
+    financeIncludeOpen: true,
     insuranceMissing: 'all',
     insurancePage: 1,
     analyticsPeriod: 'month',

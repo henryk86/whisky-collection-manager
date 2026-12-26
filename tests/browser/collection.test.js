@@ -1411,9 +1411,9 @@ test(
         4
       );
       await page.locator('#search').fill('Malt 044');
-      // Search leaves 10 results, not necessarily a complete row; no six-column
-      // squeeze.
-      assert.equal(await page.locator('.whisky-card').count(), 10);
+      // Substring matching also finds 'Malt 0044' alongside 0440–0449.
+      // The grid must not squeeze into six columns for these 11 results.
+      assert.equal(await page.locator('.whisky-card').count(), 11);
       assert.equal(
         await page.locator('.grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length),
         4

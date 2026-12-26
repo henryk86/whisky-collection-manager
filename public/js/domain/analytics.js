@@ -347,7 +347,7 @@ export function analyzeCollection(collection, filters = {}) {
     for (const id of idsOf(bottling)) {
       const c = distilleryCounts.get(id);
       if (!c) continue;
-      if (amount(bottle.purchasePrice) != null) {
+      if (amount(bottle.purchasePrice) != null && (filters.financeIncludeOpen !== false || bottle.status !== BOTTLE_STATUS.OPEN)) {
         const currency = currencyOf(bottle);
         c.costs.set(currency, (c.costs.get(currency) || 0) + bottle.purchasePrice);
       }
@@ -389,7 +389,8 @@ export function analyzeCollection(collection, filters = {}) {
   const bottlingYears = grouped(bottlings, b => String(yearOf(b.bottlingDate, b.bottlingYear) || ''));
   const edition = bottlings.filter(b => isNumber(b.limitedEditionCount) && b.limitedEditionCount > 0).map(b => ({id: b.id, name: b.fullName ?? b.name, value: b.limitedEditionCount}))
     .sort((a, b) => a.value - b.value);
-  const priceEntries = bottleEntries.filter(({bottle}) => amount(bottle.purchasePrice) != null);
+  const financeEntries = filters.financeIncludeOpen === false ? bottleEntries.filter(({bottle}) => bottle.status !== BOTTLE_STATUS.OPEN) : bottleEntries;
+  const priceEntries = financeEntries.filter(({bottle}) => amount(bottle.purchasePrice) != null);
   const byCurrency = new Map();
   for (const entry of priceEntries) {
     const currency = currencyOf(entry.bottle);

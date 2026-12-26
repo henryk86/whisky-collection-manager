@@ -39,6 +39,25 @@ export function createAnalyticsActions({navigate, state, render}) {
         if (scopeButton instanceof HTMLElement) scopeButton.focus();
       } else render();
     },
+    /** Toggles whether opened bottles belong to the insurance report and export. @param {!HTMLElement} button Scope control. @return {Promise<void>} Render completion. */
+    'insurance-open': async button => {
+      const controls = button?.closest?.('[data-insurance-export-controls]');
+      const renderer = controls ? await import('../views/insurance-export-controls.js') : null;
+      if (controls && !button.isConnected) return;
+      state.insuranceIncludeOpen = state.insuranceIncludeOpen === false;
+      state.insuranceMissing = 'all';
+      state.insurancePage = 1;
+      if (controls) {
+        replaceContent(controls, renderer.settingsInsuranceControls(state));
+        const scopeButton = controls.querySelector('[data-act="insurance-open"]');
+        if (scopeButton instanceof HTMLElement) scopeButton.focus();
+      } else render();
+    },
+    /** Toggles opened stock in financial analysis without altering other analytical sections. @param {!HTMLElement} button Finance scope control. */
+    'finance-open': button => {
+      state.financeIncludeOpen = state.financeIncludeOpen === false;
+      render();
+    },
     /** Filters the actionable list by one missing type of evidence. @param {!HTMLElement} button Checklist control. */
     'insurance-missing': button => {
       state.insuranceMissing = button.dataset.key;
@@ -65,10 +84,11 @@ export function createAnalyticsActions({navigate, state, render}) {
       status.signal.addEventListener('abort', () => controller.abort(), {once: true});
       const epoch = sessionRevision();
       const includeSamples = Boolean(state.insuranceIncludeSamples);
+      const includeOpen = state.insuranceIncludeOpen !== false;
       const format = button.dataset.format;
       try {
         const {buildInsuranceExport, insuranceSnapshot, prepareInsuranceZip, cancelInsuranceZip} = await import('../features/insurance/export.js');
-        const snapshot = await insuranceSnapshot(includeSamples, signal);
+        const snapshot = await insuranceSnapshot(includeSamples, signal, includeOpen);
         const report = await buildInsuranceExport(snapshot, format, (current, total) =>
           status.update(t('insurance.exportProgress', {current, total}), 'preparing', total ? 100 * current / total : undefined), signal);
         signal.throwIfAborted();

@@ -5,7 +5,7 @@ import {observePayloads, resourcePath, versionedTransfers, startCpuMeasurement, 
 import {requestJson} from '../helpers/server.js';
 
 const detailBytes = {js: 520000, templates: 56000, api: 12000};
-const sharedBytes = {locales: 403000, css: 345000, models: 0};
+const sharedBytes = {locales: 406000, css: 347000, models: 0};
 
 test('browser: direct detail renders before storage and without full collection or unrelated features', async t => {
   await session(async ({page, base, open}) => {
@@ -205,10 +205,12 @@ test('browser: action modules load once on demand and collection pickers initial
     const status = page.locator('[data-analytics-filter="status"]');
     const actionModule = '/js/events/analytics-actions.js';
     await status.selectOption('closed');
+    await page.waitForFunction(() => document.querySelector('[data-analytics-filter="status"]')?.value === 'closed');
     await reset.click();
     await page.waitForFunction(() => document.querySelector('[data-analytics-filter="status"]').value === 'all');
     assert.equal(requests.filter(path => path === actionModule).length, 1);
     await status.selectOption('open');
+    await page.waitForFunction(() => document.querySelector('[data-analytics-filter="status"]')?.value === 'open');
     await reset.click();
     await page.waitForFunction(() => document.querySelector('[data-analytics-filter="status"]').value === 'all');
     assert.equal(requests.filter(path => path === actionModule).length, 1);

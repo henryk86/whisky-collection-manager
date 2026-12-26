@@ -28,7 +28,7 @@ export function createTagActions({state, modal, action}) {
     if (!record || !bottling || pending.has(key)) return;
     const revision = record.editRevision;
     const name = bottling.fullName || bottling.name;
-    const inventory = physical ? record.inventoryNumber ? `#${record.inventoryNumber}` : t('imports.bottles.noInventoryNumber') : '';
+    const inventory = physical ? record.inventoryNumber ? `#${record.inventoryNumber}` : '' : '';
     const context = [t(physical ? 'tags.bottle' : 'tags.bottling'), name, inventory].filter(Boolean).join(' · ');
     openTagPicker({modal, state, names: record.tags || [], context,
       /**

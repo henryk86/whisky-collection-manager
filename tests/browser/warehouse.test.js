@@ -887,7 +887,7 @@ test(
       const shelfSelector = form.locator('[data-assignment-shelf]');
       assert.equal(await currentOccupancy.innerText(), '1 von 5 Plätzen belegt');
       assert.equal(await warning.innerText(), '');
-      assert.match(await shelfSelector.locator(`option[value="${target.id}"]`).innerText(), /0 von 7/);
+      assert.match(await shelfSelector.locator(`:scope > option[value="${target.id}"]`).innerText(), /0 von 7/);
       await shelfSelector.selectOption(full.id);
       assert.match(await warning.innerText(), /Kapazitätserhöhung auf 2 Plätze/);
       assert.doesNotMatch(await warning.innerText(), /Plätzen belegt/);

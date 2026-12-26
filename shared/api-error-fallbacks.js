@@ -316,6 +316,8 @@ export const apiErrorFallbacks = Object.freeze({
   "api.errors.userNotFound": "User not found.",
   "api.errors.weakPassword": "Password is too weak. Choose a different one.",
   "api.errors.usernameExists": "Username already exists.",
+  "api.errors.invalidCaptureProfiles": "Invalid capture profiles.",
+  "api.errors.captureProfilesChanged": "The capture profiles have changed. Please reload.",
   "api.errors.quickCaptureLimit": "The capture session or bottle limit has been reached. End a session and start a new one if needed.",
   "api.errors.quickCaptureOutOfOrder": "The current bottle has changed. Refresh quick capture.",
   "api.errors.quickCaptureUnavailable": "The quick capture session is unavailable, expired or not accessible to this account.",

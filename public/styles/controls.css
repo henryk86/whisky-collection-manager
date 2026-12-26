@@ -1126,7 +1126,71 @@ input:is([type="checkbox"], [type="radio"]):focus-visible {
 
   input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"], [type="file"]),
   select,
-  textarea {
+  textarea,
+  .collection-filter-choice,
+  .collection-overview-field summary,
+  .ds-multiselect input,
+  [role="combobox"] input {
     font-size: 16px !important;
   }
+}
+
+.ds-input-combo {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.ds-input-combo > input {
+  width: 100%;
+  min-width: 0;
+  padding-right: 42px;
+}
+
+.ds-input-combo-toggle {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ds-color-text);
+  cursor: pointer;
+}
+
+.ds-input-combo-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 240px;
+  overflow: auto;
+  border: 1px solid var(--ds-color-border);
+  border-radius: var(--ds-control-radius);
+  background: var(--ds-color-surface);
+  box-shadow: 0 6px 16px var(--ds-color-dropdown-shadow);
+}
+
+.ds-input-combo-list[hidden],
+.ds-input-combo-list > [hidden] {
+  display: none;
+}
+
+.ds-input-combo-list > button {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--ds-color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ds-input-combo-list > button:is(:hover, :focus-visible) {
+  background: var(--ds-color-button-hover-bg);
 }

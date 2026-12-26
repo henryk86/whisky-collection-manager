@@ -70,7 +70,7 @@ test(
         for (const width of [320, 390, 740, 741, 1440]) {
           await page.setViewportSize({width, height: 900});
           const mobile = width <= 740;
-          await checkGeometry(mobile ? 4 : 7);
+          await checkGeometry(mobile ? 5 : 8);
           for (const [id, count] of groups) {
             const toggle = panel.locator(`[aria-controls="${id}"]`);
             const items = panel.locator(`#${id}`);
@@ -82,7 +82,7 @@ test(
             await toggle.click();
             assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
             assert.equal(await items.isVisible(), true);
-            await checkGeometry(4 + count);
+            await checkGeometry(5 + count);
             await items.locator('a.btn, button').first().focus();
             await page.keyboard.press('Escape');
             assert.equal(await items.isVisible(), false);

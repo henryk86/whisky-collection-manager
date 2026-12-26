@@ -211,3 +211,26 @@ test('native select reconciliation preserves browser-owned labels across render 
     assert.equal(await field.locator('selectedcontent').textContent(), 'First choice');
   } finally {await page.locator('#component-layout').evaluate(node => node.remove());}
 });
+
+
+test('controlled select reconciliation resets the live value after repeated selections', async () => {
+  const page = await visibleComponentPage(new RenderPlan('<select name="status"><option value="all" selected>All</option><option value="closed">Closed</option><option value="open">Open</option></select>', {}));
+  try {
+    const field = page.locator('#component-layout select[name="status"]');
+    for (const status of ['closed', 'open']) {
+      await field.selectOption(status);
+      const result = await field.evaluate(async (node, status) => {
+        const {materialize} = await import(new URL('/js/ui/dom-renderer.js', document.baseURI).href);
+        const {reconcileChildren} = await import(new URL('/js/ui/dom-reconcile.js', document.baseURI).href);
+        const {RenderPlan} = await import(new URL('/js/ui/render-plan.js', document.baseURI).href);
+        const host = node.parentElement;
+        const html = selected => `<select name="status"><option value="all"${selected === 'all' ? ' selected' : ''}>All</option><option value="closed"${selected === 'closed' ? ' selected' : ''}>Closed</option><option value="open"${selected === 'open' ? ' selected' : ''}>Open</option></select>`;
+        reconcileChildren(host, materialize(new RenderPlan(html(status), {}), document, host));
+        const selected = node.value;
+        reconcileChildren(host, materialize(new RenderPlan(html('all'), {}), document, host));
+        return {selected, reset: node.value, sameNode: host.querySelector('select') === node};
+      }, status);
+      assert.deepEqual(result, {selected: status, reset: 'all', sameNode: true});
+    }
+  } finally {await page.locator('#component-layout').evaluate(node => node.remove());}
+});

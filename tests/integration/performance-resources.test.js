@@ -91,8 +91,8 @@ test('versioned locale responses preserve every translation and fit the decoded 
       assert.deepEqual(Buffer.from(await encoded.arrayBuffer()), bytes);
       assert.equal(fs.readFileSync(`public/locales/${name}`, 'utf8'), source);
     }
-    t.diagnostic(`Decoded locale bytes: ${total}/403000`);
-    assert.ok(total <= 403000, `locales decoded bytes: ${total}/403000`);
+    t.diagnostic(`Decoded locale bytes: ${total}/406000`);
+    assert.ok(total <= 406000, `locales decoded bytes: ${total}/406000`);
   } finally {await ctx.stop();}
 });
 

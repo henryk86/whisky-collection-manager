@@ -32,6 +32,7 @@ test('insurance: only current stock, personal photos, designated evidence and kn
   assert.deepEqual(data.rows[1].checks, {number: true, price: false, date: true, photo: false, receipt: false, location: false});
   assert.equal(data.rows[0].place.label, 'Room / Cabinet / Shelf');
   assert.equal(insuranceInventory(collection, warehouse, true).rows.length, 5);
+  assert.deepEqual(insuranceInventory(collection, warehouse, false, false).rows.map(row => row.bottle.id), ['001', '003', '006']);
   assert.deepEqual(collection, snapshot);
   assert.equal(insuranceInventory(null, null).rows.length, 0);
 });

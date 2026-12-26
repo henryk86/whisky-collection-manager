@@ -607,10 +607,10 @@ export async function mountWarehouseThree(
       button.setAttribute('aria-pressed', String(button.getAttribute('data-camera-mode') === canvas.dataset.cameraMode));
     }
     if (free) {
-      const [sx, sz] = cameraDirection(corner);
+      const direction = new THREE.Vector3().subVectors(controls.target, orbitCamera.position).normalize();
       navigation.activate(freePose || {
-        position: [model.roomWidth * (0.5 + sx * 0.35), 1.5, model.roomDepth * (0.5 + sz * 0.35)],
-        yaw: Math.atan2(-sx * model.roomWidth, sz * model.roomDepth), pitch: 0, zoom: 1,
+        position: [model.roomWidth / 2, 1.5, model.roomDepth / 2],
+        yaw: Math.atan2(direction.x, -direction.z), pitch: Math.asin(direction.y), zoom: 1,
       });
     } else cameraChanged();
   }

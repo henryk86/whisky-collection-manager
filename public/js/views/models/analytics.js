@@ -13,6 +13,7 @@ export function createAnalyticsViewModel(state, pages) {
   // the opened/emptied time series, while inventory filters stay global.
   const data = analyzeCollection(state.collection, {
     ...state.analyticsFilters,
+    financeIncludeOpen: state.financeIncludeOpen !== false,
     caskPhase: state.analyticsCaskPhase || 'any',
     consumptionStartDate: state.analyticsStartDate || '',
     consumptionEndDate: state.analyticsEndDate || '',

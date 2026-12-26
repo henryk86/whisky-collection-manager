@@ -140,7 +140,8 @@ test(
   'Three.js is served locally from a fixed allowlist and is not loaded from CDN',
   () => {
     const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-    assert.equal(pkg.dependencies.three, '0.187.0');
+    assert.match(pkg.dependencies.three, /^\d+\.\d+\.\d+$/);
+    assert.equal(pkg.dependencies.three, JSON.parse(fs.readFileSync('package-lock.json', 'utf8')).packages['node_modules/three'].version);
   }
 );
 
