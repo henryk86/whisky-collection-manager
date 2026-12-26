@@ -205,10 +205,12 @@ test('browser: action modules load once on demand and collection pickers initial
     const status = page.locator('[data-analytics-filter="status"]');
     const actionModule = '/js/events/analytics-actions.js';
     await status.selectOption('closed');
+    await page.waitForFunction(() => document.querySelector('[data-analytics-filter="status"]')?.value === 'closed');
     await reset.click();
     await page.waitForFunction(() => document.querySelector('[data-analytics-filter="status"]').value === 'all');
     assert.equal(requests.filter(path => path === actionModule).length, 1);
     await status.selectOption('open');
+    await page.waitForFunction(() => document.querySelector('[data-analytics-filter="status"]')?.value === 'open');
     await reset.click();
     await page.waitForFunction(() => document.querySelector('[data-analytics-filter="status"]').value === 'all');
     assert.equal(requests.filter(path => path === actionModule).length, 1);
