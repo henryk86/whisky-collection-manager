@@ -101,6 +101,15 @@ Abfüllungs- und Flaschenfelder werden an denselben Grenzen validiert, unabhäng
 
 Fachlogik liefert stabile sprachunabhängige IDs; Übersetzung und lokalisierte Formatierung erfolgen an der UI- oder Exportgrenze. CSV/XLSX übernehmen die aktive Sprache über `lang` und verwenden `server/exports/localization.js` mit den vorhandenen Katalogen. Benutzerinhalte, gespeicherte Fachwerte und wiederherstellbare Backup-Formate bleiben unverändert. Eingabealiase und ältere Filterwerte werden an der Eingabegrenze kompatibel aufgelöst. Die Browserpräferenzen für Sprache und Theme sind von Sammlungsdaten getrennt. Der Header-Button durchläuft Light, Dark und Auto (System), zeigt den gewählten Modus an und speichert ihn browserlokal. Auto folgt `prefers-color-scheme` auch während der Nutzung.
 
+Versicherungsumfang: Der gemeinsame `openedBottleScope()`-Renderer wird sowohl
+für Versicherungsreports als auch für die Finanzanalyse verwendet und verändert
+nur den jeweils zugehörigen Zustand. Die grundlegende `eligible()`-Prüfung und
+die kompakte `countInsuranceStock()`-Projektion bleiben in
+`shared/bottle-status.js`: Dieses bereits eingebundene Modul benötigt keine
+weiteren Imports. Ein Verschieben in `shared/insurance-inventory.js` würde die
+Foto- und Datumsabhängigkeiten unnötig in die Einstellungen-Startladung ziehen.
+Die fachliche Auswertung und ihre Exporte bleiben in `insurance-inventory.js`.
+
 ### Geräteübergreifende Schnellerfassung
 
 | Modul | Aufgabe |

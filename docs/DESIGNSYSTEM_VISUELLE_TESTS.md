@@ -61,9 +61,12 @@ Szenario im tatsächlich erfassten Checkout einmal pro Testserver angelegt. Jede
 Fixture-Provider ist eindeutig registriert; fehlende Provider oder fehlerhafte
 API-Antworten sind blockierende Fehler. Dadurch fragt ein älterer BASE-Stand
 keine erst später eingeführten Endpunkte ab, während HEAD sämtliche aktuellen
-Fixtures zwingend bereitstellen muss. Es gibt keine API-spezifischen
-BASE-Ausnahmen. Neue Funktionen erhalten einen eigenen Provider und verweisen
-im Katalog darauf, statt die globale Fixture-Erzeugung zu erweitern.
+Fixtures zwingend bereitstellen muss. Die Fixture-Erzeugung selbst hat keine
+API-spezifischen BASE-Ausnahmen. Allein der unten dokumentierte, eindeutig
+identifizierte 404 für die spätere Kategorien-API ist beim dynamischen
+Szenarienvergleich eines älteren BASE-Standes erlaubt. Neue Funktionen erhalten
+einen eigenen Provider und verweisen im Katalog darauf, statt die globale
+Fixture-Erzeugung zu erweitern.
 
 Der neue Block mit 60 Szenarien und 174 Aufnahmen wird in einem eigenen isolierten
 Server und Datenverzeichnis nach den bisherigen anonymen und authentifizierten

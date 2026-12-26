@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import {validCustomCategories} from '../../shared/custom-categories.js';
+import {customCategoryProblem} from '../../shared/custom-categories.js';
 import {requireEditRevision, editableRecord} from '../domain/edit-revision.js';
 import {validPhotoDisplayMaxSide} from '../../shared/photo-images.js';
 /**
@@ -100,8 +100,11 @@ export async function updateCategories(input, expected) {
       Object.keys(category).length === 1 && typeof category.name === 'string' ?
       {id: `custom_${crypto.randomUUID()}`, name: category.name} : category) : null;
   assert(input && typeof input === 'object' && !Array.isArray(input) &&
-    Object.keys(input).length === 1 && validCustomCategories(categories),
+    Object.keys(input).length === 1,
   'Ungültige Kategorien', 400, 'api.errors.invalidCollectionSettings');
+  const problem = customCategoryProblem(categories);
+  assert(problem !== 'invalid', 'Ungültige Kategorien', 400, 'api.errors.invalidCollectionSettings');
+  assert(problem !== 'duplicate', 'Kategoriename bereits vergeben', 409, 'api.errors.categoryNameTaken');
   return change(collection => {
     requireEditRevision(collection.settings || {}, expected);
     const old = collection.settings?.customCategories || [];

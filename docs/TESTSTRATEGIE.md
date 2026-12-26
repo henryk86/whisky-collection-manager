@@ -50,9 +50,30 @@ Der eigenständig versionierte Sidecar-Vertrag der Erfassungsprofile wird mit `t
 
 **Byte-Budgets:** Routenspezifische Obergrenzen für dekodierte JS-/Template-/API-Antwortkörper; gemeinsame Grenzen Übersetzungen 407.500 Byte, CSS 347.000 Byte, WASM/ONNX 0 beim geprüften Start. Das CSS-Referenzbudget wurde für das gemeinsame Händler-Combobox-Control nach einer Messung von 345.920 Byte maßvoll angehoben; vorhandene fachliche Kommentare bleiben unverändert. Eine weitere Erhöhung erfordert erneut eine begründete Prüfung der tatsächlich ausgelieferten Styles und eine synchrone Dokumentationsanpassung. Das JS-Budget der Lageransicht beträgt 810.000 Byte, einschließlich Möbelgruppen und Kameraausrichtung im Gruppenfokus. Die drei versionierten Sprachdateien `de.json`, `en.json` und `index.json` umfassen nach Erweiterung der Schnellerfassungs-Suche zusammen 405.054 dekodierte Byte; deshalb wurde die Grenze in Integrations- und Browser-Ressourcentests von 405.000 auf 406.000 Byte angepasst. Für den eigenständig versionierten Erfassungsprofil-Speicher sind zwei spezifische API-Fehler und vier Reparatur-/Sicherheitshinweise auf Deutsch und Englisch nötig. Die gemessenen drei dekodierten Locale-Antworten stiegen dadurch auf 407.143 Byte; daher wurde ausschließlich das Locale-Budget synchron auf 407.500 Byte angehoben. Bestehende Übersetzungen, Kommentare und Test-Assertions wurden nicht gekürzt. Keine Messung komprimierter Übertragungsgrößen.
 
+**E1 Umfangsschalter – gemessener JS-Startumfang:** Beim Zusammenführen der
+Versicherungs- und Finanzschalter in `openedBottleScope()` steigt die
+Einstellungs-Startlast von 589.958 auf 590.428 dekodierte JS-Byte. Der
+zusätzliche gemeinsame Renderer ersetzt voneinander abweichende Zustands- und
+ARIA-Implementierungen; ohne ihn wäre die Bedienung und Wartung weiter doppelt.
+Nur für `?view=settings` steigt deshalb die JS-Grenze von 590.000 auf
+591.000 Byte. Die anderen Routengrenzen, CSS-, Locale- und Test-Assertions
+bleiben unverändert. Bestehende Kommentare werden dafür nicht gekürzt.
+
 **Cache:** Native HTTP-Browser messen versionierte Ressourcen zusätzlich via Resource Timing. Warmnavigation: tatsächliche Build-Anfragen am Testserver, höchstens 10 % der kalten HTTP-Antwortkörper, Status 200/304, gleiche Build-Kennung und Pfade. Kein Vertrauen auf Resource-Timing-Treffer. Expliziter Reload nur Diagnose (unterschiedliche Engine-Revalidierung). DOM-only kann HTTP-Cache-Verträge nicht prüfen.
 
 Der Skalierungstest importiert isolierte Bestände mit 10, 100, 600 und 3000 Flaschen über die öffentliche API. Der Direktaufruf derselben einzelnen Abfüllung muss in allen Fällen ohne vollständige Sammlung oder Lagerverwaltung auskommen und insgesamt unter 4000 Byte API-Antworten bleiben. Die Tests messen keine Server-Laufzeitgrenze. Chromium protokolliert zusätzlich Skript- und Task-Zeit über CDP, ohne absolute Zeitgrenzen wegen unterschiedlicher Hardware und Runner-Last. Fotodaten, echte Mobilgeräte und langfristige CPU-/Speicherbelastung erfordern weiterhin getrennte Messungen.
+
+**Umfangsschalter und Kategorienamen (W-7/W-8):**
+`tests/browser/insurance-open-scope.test.js` prüft die gleiche, dauerhaft
+zugängliche Beschriftung sowie `aria-pressed` und Icon/Größe in Versicherungs-,
+Finanz- und Einstellungsansicht, einschließlich voneinander unabhängiger
+Fachzustände. `tests/integration/custom-categories.test.js` unterscheidet
+Kategorienamenkonflikte (409 `api.errors.categoryNameTaken`) von strukturell
+ungültigen Eingaben (400) und verwendeten IDs (409 `api.errors.categoryStillUsed`).
+Der gemeinsame Kategorienvalidator bleibt die alleinige Regelquelle.
+Die bisherigen Startup-Budgets bleiben unverändert und werden mit
+`tests/browser/performance-startup.test.js` sowie
+`tests/integration/performance-resources.test.js` nachgemessen.
 
 ## Ressourcen- und Cache-Lebenszyklen
 

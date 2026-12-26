@@ -605,6 +605,7 @@ internen `whiskyType`-IDs bleiben unverändert.
 `PUT /api/settings/categories` ersetzt die Liste der individuell angelegten Kategorien
 in den Sammlungseinstellungen. Anfrage: `{ "categories": [{ "id": "custom_17219328-2e95-47fb-9142-9088ed91cc6a", "name": "Vodka" }] }`.
 Die IDs bleiben beim Umbenennen stabil. Standardkategorien können nicht verändert werden.
+Eine nicht eindeutige eigene Kategoriebezeichnung (einschließlich einer vorhandenen Standardkategorie, ohne Beachtung der Groß-/Kleinschreibung) wird mit 409 `api.errors.categoryNameTaken` abgewiesen; ungültige IDs, Namen und Strukturen behalten 400 `api.errors.invalidCollectionSettings`.
 Eine von Abfüllungen, gespeicherten Ansichten oder Erfassungsprofilen eines beliebigen Kontos verwendete Kategorie kann nicht gelöscht werden (409 `api.errors.categoryStillUsed`). Dies gilt auch für beschädigte Profil-Einträge, deren ursprüngliche Referenz noch erkennbar ist. Eine erfolgreiche Entfernung setzt voraus, dass die Referenz zuvor explizit korrigiert oder entfernt wurde. Das bestehende
 `If-Match`-Verfahren für Sammlungseinstellungen schützt vor konkurrierenden Änderungen.
 Eigene Kategorien sind in `settings.json` enthalten und werden mit vollständigen Backups
