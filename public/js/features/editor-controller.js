@@ -110,7 +110,10 @@ export function createEditors({
       bottleForm({}, bottling.id, {fromOverview, importPhoto: Boolean(token)}),
       true
     );
-    bindInputSuggestions(/** @type {HTMLFormElement} */ (query('#bottle-form')));
+    if (typeof document !== 'undefined') {
+      const form = /** @type {HTMLFormElement|null} */ (query('#bottle-form'));
+      if (form) bindInputSuggestions(form);
+    }
     void suggestCaptureNumber(state.auth, 'bottle-form', 'inventoryNumber');
   }
 

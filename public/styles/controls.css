@@ -1172,7 +1172,7 @@ input:is([type="checkbox"], [type="radio"]):focus-visible {
   border: 1px solid var(--ds-color-border);
   border-radius: var(--ds-control-radius);
   background: var(--ds-color-surface);
-  box-shadow: var(--ds-shadow-dropdown, 0 6px 16px #0002);
+  box-shadow: 0 6px 16px var(--ds-color-dropdown-shadow);
 }
 
 .ds-input-combo-list[hidden],
