@@ -228,6 +228,11 @@
   align-items: end;
 }
 
+.quick-capture-entry-existing > [data-capture-existing-context] {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
 /* Profile settings span the workspace; the session belongs to the right
    rail. */
 .quick-capture-workspace-session {
