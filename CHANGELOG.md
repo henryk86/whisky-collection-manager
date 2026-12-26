@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.36.0 - 2026-12-26
+
+- test: align locale resource budgets with updated translations
+- feat: enhance search functionality with minimum character requirement and feedback messages
+- feat: implement profile selection persistence and enhance search feedback in quick capture
+- fix: show pending captures before completed captures
+- fix: enhance quick capture UI with unified item rendering and improved styling
+- feat: link completed capture entries to bottle details and cover expanded list visually
+- fix: guard combobox binding for lightweight form test doubles
+- fix: add comments for closing suggestion list and filtering merchant suggestions
+- fix: ensure form exists before binding input suggestions in createEditors
+- fix: reuse merchant combobox in quick capture and disable autofill
+- fix: implement merchant field as single editable combobox
+- fix: replace merchant datalist with editable standard selection
+- fix: update playwright-core to version 1.66.1 in package.json and package-lock.json
+- test: fix warehouse option locator and capture settings visual selector
+- fix: enhance controlled select reconciliation to reset live values after repeated selections
+- test: synchronize analytics filter selections before reset
+- chore(deps-dev): bump typescript from 7.0.2 to 7.1.2
+- fix: enhance focus handling for insurance controls and update return type in insurance snapshot
+- fix: clean up quick capture styles and improve test assertions for session management
+- fix: remove redundant capture hint and localize bottling ABV
+- fix: add styling for existing capture entry context in quick capture
+- feat: extend insurance and finance scopes and improve quick capture workflows
+- fix: repair quick capture checks and photo editor dirty state
+- fix: update sharedBytes value for accurate performance testing
+- fix: correct formatting of quick capture device identity outer element
+- fix: improve quick capture layout and enhance device status display
+- fix: enhance quick capture workspace layout and add device connection heading
+- fix: add shelf location support to quick capture profiles and enhance related functionality
+- fix: align quick capture workspace with approved layout
+- feat: add configurable profiles to quick capture
+
 ## 1.35.1 - 2026-12-22
 
 - fix: add closed bottle purchase price table to insurance reports
