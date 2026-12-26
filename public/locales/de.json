@@ -2916,6 +2916,8 @@
   "capture.entryHint": "Flaschen nacheinander erfassen. Kopplung bleibt aktiv.",
   "capture.search": "Vorhandene Abfüllungen durchsuchen",
   "capture.searchHint": "Destillerie, Abfüllung oder Abfüller",
+  "capture.searchNoMatches": "Keine passenden Abfüllungen gefunden",
+  "capture.searchMatches": "{count, plural, one {# passende Abfüllung gefunden} other {# passende Abfüllungen gefunden}}",
   "capture.existing": "Abfüllung zuordnen",
   "capture.createRelease": "Neue Abfüllung mit Flasche anlegen",
   "capture.photo": "Flaschenfotos",

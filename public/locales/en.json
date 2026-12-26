@@ -2916,6 +2916,8 @@
   "capture.entryHint": "Enter bottles in sequence. Pairing stays active.",
   "capture.search": "Search existing releases",
   "capture.searchHint": "Distillery, release or bottler",
+  "capture.searchNoMatches": "No matching bottlings found",
+  "capture.searchMatches": "{count, plural, one {# matching bottling found} other {# matching bottlings found}}",
   "capture.existing": "Assign release",
   "capture.createRelease": "Create release with first bottle",
   "capture.photo": "Bottle photos",

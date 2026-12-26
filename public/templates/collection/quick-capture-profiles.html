@@ -37,7 +37,15 @@
 
 <!-- wcm-template:existing -->
 <div class="quick-capture-entry-existing">
-  {{content:search}}
+  <div class="quick-capture-search-group">
+    {{content:search}}
+    <span
+      class="hint"
+      data-capture-search-count
+      role="status"
+      aria-live="polite"
+      hidden></span>
+  </div>
   {{content:select}}
   <div data-capture-existing-context>
   </div>

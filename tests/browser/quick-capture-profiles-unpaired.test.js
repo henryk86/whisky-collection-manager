@@ -47,6 +47,14 @@ test('browser: selecting an existing bottling hides immutable bottling fields an
     const collection = await api(base, '/api/collection');
     const bottling = collection.data.bottlings.find(item => item.name === 'Existing Sample Bottling');
     assert.ok(bottling);
+    const searchFeedback = page.locator('[data-capture-search-count]');
+    assert.equal(await searchFeedback.isVisible(), false);
+    await page.locator('[name="existingSearch"]').fill('no-such-bottling-98765');
+    await page.getByText('Keine passenden Abfüllungen gefunden').waitFor();
+    await page.locator('[name="existingSearch"]').fill('Existing Sample Bottling');
+    await page.getByText('1 passende Abfüllung gefunden').waitFor();
+    await page.locator('[name="existingSearch"]').fill('');
+    assert.equal(await searchFeedback.isVisible(), false);
     await page.locator('[name="existingSearch"]').fill('Existing Sample Bottling');
     await page.locator('[name="existingBottlingId"]').selectOption(bottling.id);
     assert.equal(await page.locator('[name="entry-name"]').isVisible(), false);
@@ -64,5 +72,37 @@ test('browser: selecting an existing bottling hides immutable bottling fields an
     assert.equal(result.name, 'Existing Sample Bottling');
     assert.equal(result.bottles.length, 2);
     assert.ok(result.bottles.some(item => item.volumeMl === 30));
+  });
+});
+
+test('browser: last active capture profile survives reload and invalid saved IDs fall back', async () => {
+  await session(async ({page, open}) => {
+    await open({query: '?view=quick-capture'});
+    await page.locator('[name="captureProfileId"]').waitFor();
+    await page.locator('[data-act="quick-capture-profile-manage"]').click();
+    await page.locator('[data-act="quick-capture-profile-new"]').click();
+    await page.locator('[name="profileName"]').fill('Remembered Samples');
+    await page.locator('#quick-capture-profile-form button[type="submit"]').click();
+    await page.locator('#quick-capture-entry-form').waitFor();
+    const selected = await page.locator('[name="captureProfileId"]').inputValue();
+    assert.notEqual(selected, 'standard');
+    await open({query: '?view=quick-capture'});
+    await page.waitForFunction(id => document.querySelector('[name="captureProfileId"]')?.value === id, selected);
+    await page.locator('#quick-capture-entry-form').waitFor();
+    await page.locator('[name="captureProfileId"]').selectOption('standard');
+    await open({query: '?view=quick-capture'});
+    await page.waitForFunction(id => {
+      const picker = document.querySelector('[name="captureProfileId"]');
+      return picker?.querySelector(`option[value="${id}"]`) && picker.value === 'standard';
+    }, selected);
+    await page.locator('[name="captureProfileId"]').selectOption(selected);
+    await page.locator('#quick-capture-entry-form').waitFor();
+    // Simulate a profile removed from the account after it was last selected.
+    await page.evaluate(id => localStorage.setItem('wcm-quick-capture-profile-guest', id + '-missing'), selected);
+    await open({query: '?view=quick-capture'});
+    await page.waitForFunction(id => {
+      const picker = document.querySelector('[name="captureProfileId"]');
+      return picker?.querySelector(`option[value="${id}"]`) && picker.value === 'standard';
+    }, selected);
   });
 });

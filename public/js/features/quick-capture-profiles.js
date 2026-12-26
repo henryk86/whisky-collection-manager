@@ -1,5 +1,6 @@
 import {CAPTURE_FIELDS, STANDARD_CAPTURE_PROFILE, newCaptureProfile, normalizeCaptureProfiles} from '../../../shared/capture-profiles.js';
 import {request} from '../api.js';
+import {getBrowserStorage} from '../browser-storage.js';
 import {newCreationId} from '../domain/creation-id.js';
 import {t, formatNumber} from '../i18n/index.js';
 import {composeMarkup} from '../ui/render-plan.js';
@@ -70,6 +71,32 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   function current() {return profiles.find(profile => profile.id === selected) || STANDARD_CAPTURE_PROFILE;}
 
   /**
+   * Namespaces the last active profile by account, matching the pairing preference.
+   * @param {Object} auth Current authentication state.
+   * @return {string} Browser preference key.
+   */
+  function selectionKey(auth) {return `wcm-quick-capture-profile-${auth?.user?.id || 'guest'}`;}
+
+  /**
+   * Reads the previous selection without requiring browser storage in Node tests.
+   * @param {Object} auth Current authentication state.
+   * @return {string} Last selected profile ID or the standard profile.
+   */
+  function savedSelection(auth) {
+    try {return getBrowserStorage()?.getItem(selectionKey(auth)) || 'standard';}
+    catch {return 'standard';}
+  }
+
+  /**
+   * Persists the active selection for this browser and account only.
+   * @param {string} id Selected profile identifier.
+   */
+  function rememberSelection(id) {
+    try {getBrowserStorage()?.setItem(selectionKey(state.auth), id);}
+    catch { /* Denied browser storage must not block profile selection. */ }
+  }
+
+  /**
    * Loads profiles for the authenticated account once per route or account transition.
    * @return {Promise<void>} Server profile read.
    */
@@ -82,7 +109,13 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
       profiles = normalizeCaptureProfiles(response.profiles);
       revision = response.revision;
       loaded = true;
-      if (!profiles.some(profile => profile.id === selected)) selected = 'standard';
+      const previous = savedSelection(auth);
+      selected = previous === 'standard' || profiles.some(profile => profile.id === previous) ? previous : 'standard';
+      if (previous !== selected) rememberSelection(selected);
+      if (selected !== 'standard') {
+        void loadCatalog();
+        if (current().fields?.some(field => field.key === 'shelfId')) void loadWarehouse();
+      }
       redraw();
     }).catch(error => {toast(error.message, true);}).finally(() => {pendingLoad = null;});
     return pendingLoad;
@@ -222,7 +255,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     const field = /** @type {HTMLSelectElement|null} */ (document.querySelector('[name="captureProfileId"]'));
     if (!field || field.value === selected || saving) return;
     if (dirty || committed) {toast(t('capture.unsaved'), true); field.value = selected; return;}
-    stopCamera(); resetEntry(); selected = field.value;
+    stopCamera(); resetEntry(); selected = field.value; rememberSelection(selected);
     if (selected !== 'standard') {
       void loadCatalog();
       if (current().fields?.some(field => field.key === 'shelfId')) void loadWarehouse();
@@ -249,9 +282,15 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     const select = /** @type {HTMLSelectElement|null} */ (document.querySelector('#quick-capture-entry-form [name="existingBottlingId"]'));
     if (!input || !select) return;
     const previous = select.value;
-    const matches = input.value.trim() ? matchingBottlings(catalog, input.value).slice(0, 30) : [];
+    const term = input.value.trim();
+    const matches = term ? matchingBottlings(catalog, term) : [];
+    const feedback = /** @type {HTMLElement|null} */ (document.querySelector('#quick-capture-entry-form [data-capture-search-count]'));
+    if (feedback) {
+      feedback.hidden = !term;
+      feedback.textContent = term ? (matches.length ? t('capture.searchMatches', {count: matches.length}) : t('capture.searchNoMatches')) : '';
+    }
     const items = [renderTemplate('existingOption', {id: '', label: t('capture.createRelease')}),
-      ...matches.map(item => renderTemplate('existingOption', {id: item.id, label: [item.fullName ?? item.name, item.abv == null ? '' : `${formatNumber(item.abv)} % Vol.`, item.bottler].filter(Boolean).join(' · ')}))];
+      ...matches.slice(0, 30).map(item => renderTemplate('existingOption', {id: item.id, label: [item.fullName ?? item.name, item.abv == null ? '' : `${formatNumber(item.abv)} % Vol.`, item.bottler].filter(Boolean).join(' · ')}))];
     replaceContent(select, composeMarkup(items));
     if (matches.some(item => item.id === previous)) select.value = previous;
     updateExisting();
@@ -358,7 +397,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   function useProfile(id) {
     if (!profiles.some(profile => profile.id === id) && id !== STANDARD_CAPTURE_PROFILE.id) return;
     if (dirty || committed || saving) {toast(t('capture.unsaved'), true); return;}
-    stopCamera(); resetEntry(); selected = id;
+    stopCamera(); resetEntry(); selected = id; rememberSelection(selected);
     if (selected !== 'standard') {
       void loadCatalog();
       if (current().fields?.some(field => field.key === 'shelfId')) void loadWarehouse();
@@ -807,7 +846,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     try {
       const next = [...profiles.filter(profile => profile.id !== editing.id), editing];
       await persist(next);
-      selected = editing.id;
+      selected = editing.id; rememberSelection(selected);
       if (!catalog) void loadCatalog();
       if (current().fields?.some(field => field.key === 'shelfId')) void loadWarehouse();
       editing = null;
@@ -841,7 +880,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     const profile = profiles.find(item => item.id === id);
     if (!profile || dirty || committed || saving) {if (dirty || committed) toast(t('capture.unsaved'), true); return;}
     const copy = {...structuredClone(profile), id: newCreationId(), name: `${profile.name} (${t('capture.copy')})`.slice(0, 80)};
-    try {await persist([...profiles, copy]); selected = copy.id; if (!catalog) void loadCatalog(); resetEntry(); modal.closeModal(); redraw();}
+    try {await persist([...profiles, copy]); selected = copy.id; rememberSelection(selected); if (!catalog) void loadCatalog(); resetEntry(); modal.closeModal(); redraw();}
     catch (error) {toast(error.message, true);}
   }
 
@@ -854,7 +893,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     const profile = profiles.find(item => item.id === id);
     if (!profile || profile.builtIn || dirty || saving) return;
     if (!await modal.confirm(t('capture.delete'), t('capture.deleteConfirm'), t('capture.delete'))) return;
-    try {await persist(profiles.filter(item => item.id !== profile.id)); if (selected === profile.id) {selected = 'standard'; resetEntry();} modal.closeModal(); redraw();}
+    try {await persist(profiles.filter(item => item.id !== profile.id)); if (selected === profile.id) {selected = 'standard'; rememberSelection(selected); resetEntry();} modal.closeModal(); redraw();}
     catch (error) {toast(error.message, true);}
   }
 

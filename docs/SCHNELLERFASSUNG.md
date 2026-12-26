@@ -73,8 +73,10 @@ weiterhin dieselbe Geräteverbindung, dieselbe Statusanzeige, dieselbe
 Foto-Warteschlange und denselben Abschlussablauf. Weitere, frei benannte
 Profile werden über **Erfassungsprofile** im gemeinsamen WCM-Dialog erstellt,
 bearbeitet, dupliziert und gelöscht. Die Auswahl des aktiven Profils erfolgt
-in der oberen Steuerleiste; sie verändert weder die Kopplung noch die
-Foto-Warteschlange. Sie steuern ausschließlich die zusätzliche Dateneingabe
+in der oberen Steuerleiste; die zuletzt aktiv verwendete Auswahl wird pro
+Browser und Konto gespeichert und nach einem Neuladen wiederhergestellt, sofern
+das Profil noch existiert. Andernfalls gilt wieder das Standardprofil. Die
+Auswahl verändert weder die Kopplung noch die Foto-Warteschlange. Sie steuern ausschließlich die zusätzliche Dateneingabe
 am Laptop.
 
 Ein Profil definiert den Flaschentyp (Sample oder Standard), auswählbare Felder
@@ -82,7 +84,7 @@ aus dem Feldkatalog der bestehenden Abfüllungs- und Flaschenverwaltung,
 Reihenfolge, Pflichtfelder, Standardwerte und die Übernahme des letzten
 Eingabewerts. Im Profil-Editor sind nur bereits ausgewählte Felder sichtbar;
 weitere können mit **Feld hinzufügen** ergänzt oder einzeln entfernt werden. Die Datenfelder stammen ausschließlich aus dem vorhandenen
-Abfüllungs- und Flaschenmodell. Bei neuen Abfüllungen ist ein Titel erforderlich;
+Abfüllungs- und Flaschenmodell. Die Suche zeigt unter dem Suchfeld die Anzahl passender Abfüllungen (auch bei mehr als 30 Treffern); die bestehende Auswahl bietet weiterhin die ersten 30 Treffer an. Bei neuen Abfüllungen ist ein Titel erforderlich;
 bei vorhandenen Abfüllungen wird nur eine zusätzliche physische Flasche
 angelegt. Das Volumen eines Samples ist das physische Flaschenvolumen in ml,
 nicht das Nennvolumen der zugrunde liegenden Abfüllung.
