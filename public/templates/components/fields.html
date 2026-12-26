@@ -39,15 +39,28 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:inputSuggestions -->
-<div class="ds-input-combo">
+<div class="ds-input-combo" data-input-suggestions>
   {{content:input}}
-  <select data-input-suggestions aria-label="{{attr:label}}">
-    <option value="">{{text:prompt}}</option>
+  <button
+    type="button"
+    class="ds-input-combo-toggle"
+    data-combo-toggle
+    aria-label="{{attr:label}}"
+    aria-expanded="false"
+    aria-controls="ds-{{attr:name}}-choices">
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <div
+    class="ds-input-combo-list"
+    id="ds-{{attr:name}}-choices"
+    role="listbox"
+    data-combo-list
+    hidden>
     {{content:options}}
-  </select>
+  </div>
 </div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:inputSuggestionOption -->
-<option value="{{attr:value}}">{{text:value}}</option>
+<button type="button" role="option" data-combo-value="{{attr:value}}">{{text:value}}</button>
 <!-- /wcm-template -->

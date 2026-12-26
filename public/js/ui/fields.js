@@ -1,6 +1,5 @@
 import {composeMarkup} from './render-plan.js';
 import {loadTemplates} from './templates.js';
-import {t} from '../i18n/index.js';
 
 const renderTemplate = await loadTemplates('components/fields.html');
 
@@ -87,7 +86,7 @@ function wrapper(label, name, control, options = {}) {
  */
 export const textInput = (label, name, value = '', options = {}) => {
   const input = renderTemplate('textInputInput', {
-    props: {...props(name, options), ...(options.suggestions?.length ? {id: `ds-${name}-input`} : {}), maxlength: options.maxlength ?? null, min: options.min ?? null, max: options.max ?? null},
+    props: {...props(name, options), ...(options.suggestions?.length ? {id: `ds-${name}-input`, role: 'combobox', 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': `ds-${name}-choices`} : {}), maxlength: options.maxlength ?? null, min: options.min ?? null, max: options.max ?? null},
     type: String((options.type || 'text') ?? ''),
     stepAttributes: options.step != null ? {step: options.step} : {},
     value: String(value ?? ''),
@@ -102,7 +101,7 @@ export const textInput = (label, name, value = '', options = {}) => {
     control: renderTemplate('inputSuggestions', {
       input,
       label: String(label ?? ''),
-      prompt: t('common.actions.select'),
+      name: String(name ?? ''),
       options: composeMarkup(options.suggestions.map(item => renderTemplate('inputSuggestionOption', {value: item}))),
     }),
     help: help(name, options),
@@ -110,19 +109,69 @@ export const textInput = (label, name, value = '', options = {}) => {
 };
 
 /**
- * Copies a selected known value into the editable field without changing its form name.
+ * Binds a single editable combobox with a filtered list of known values.
+ * Only its text input has a form name; selecting a suggestion is optional.
  *
  * @param {HTMLFormElement} form Mounted form containing editable selections.
  */
 export function bindInputSuggestions(form) {
-  for (const select of form.querySelectorAll('[data-input-suggestions]')) {
-    if (!(select instanceof HTMLSelectElement)) continue;
-    select.addEventListener('change', () => {
-      const input = /** @type {HTMLInputElement|null} */ (select.parentElement.querySelector('input'));
-      if (!input || !select.value) return;
-      input.value = select.value;
+  for (const root of form.querySelectorAll('[data-input-suggestions]')) {
+    if (!(root instanceof HTMLElement)) continue;
+    const input = /** @type {HTMLInputElement|null} */ (root.querySelector('input'));
+    const toggle = /** @type {HTMLButtonElement|null} */ (root.querySelector('[data-combo-toggle]'));
+    const list = /** @type {HTMLElement|null} */ (root.querySelector('[data-combo-list]'));
+    if (!input || !toggle || !list) continue;
+    const choices = /** @type {HTMLButtonElement[]} */ ([...list.querySelectorAll('button[data-combo-value]')]);
+    const close = () => {
+      list.hidden = true;
+      input.setAttribute('aria-expanded', 'false');
+      toggle.setAttribute('aria-expanded', 'false');
+    };
+
+    const show = (filter) => {
+      const needle = filter.trim().toLocaleLowerCase();
+      let visible = 0;
+      for (const option of choices) {
+        option.hidden = Boolean(needle) && !option.textContent.toLocaleLowerCase().includes(needle);
+        if (!option.hidden) visible++;
+      }
+      list.hidden = !visible;
+      input.setAttribute('aria-expanded', String(Boolean(visible)));
+      toggle.setAttribute('aria-expanded', String(Boolean(visible)));
+    };
+    input.addEventListener('input', () => show(input.value));
+    input.addEventListener('focus', () => {if (input.value) show(input.value);});
+    toggle.addEventListener('click', () => {
+      if (!list.hidden) {close(); return;}
+      input.focus();
+      show('');
+    });
+    for (const option of choices) option.addEventListener('click', () => {
+      input.value = option.dataset.comboValue || '';
       input.dispatchEvent(new Event('input', {bubbles: true}));
-      select.value = '';
+      close();
+      input.focus();
+    });
+    root.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {close(); return;}
+      if (event.key === 'ArrowDown' && !list.hidden && event.target === input) {
+        const first = choices.find(option => !option.hidden);
+        if (first) {event.preventDefault(); first.focus();}
+      }
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        const index = choices.indexOf(/** @type {HTMLButtonElement} */ (event.target));
+        if (index < 0) return;
+        const available = choices.filter(option => !option.hidden);
+        const at = available.indexOf(choices[index]);
+        const next = available[at + (event.key === 'ArrowDown' ? 1 : -1)];
+        if (next) {event.preventDefault(); next.focus();}
+      }
+    });
+    root.addEventListener('focusout', event => {
+      if (!root.contains(/** @type {Node|null} */ (event.relatedTarget))) close();
+    });
+    document.addEventListener('pointerdown', event => {
+      if (!root.contains(/** @type {Node} */ (event.target))) close();
     });
   }
 }
