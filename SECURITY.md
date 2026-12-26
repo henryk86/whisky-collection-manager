@@ -20,6 +20,13 @@ Recommended baseline:
 - keep backups encrypted,
 - install updates promptly.
 
+## Accepted limitations
+
+- **Insurance export:** the server keeps one export at a time. Any user who can
+  use WCM can therefore block the export for everyone else, for up to 15 minutes
+  per prepared package and repeatedly. No data is exposed or changed. This is
+  accepted for the trusted user group described above.
+
 ## Reporting a vulnerability
 
 Please **do not open a public GitHub issue** for undisclosed security

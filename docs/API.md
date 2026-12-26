@@ -147,7 +147,7 @@ Einzelne und gemeinsame Lagerzuordnungen akzeptieren `expectedAssignments` als O
 
 - `POST /api/insurance/export/standard` oder `/api/insurance/export/all`: roher PDF-Body (`Content-Type: application/pdf`, maximal 128 MiB), Header `X-WCM-Collection-ETag`, `X-WCM-Warehouse-ETag` (aus `X-WCM-Store-ETag` von `GET /api/warehouse`) und `X-WCM-Insurance-Timestamp` (ISO-UTC). Antwort 201 mit `{id, name}`. `all` schließt nicht leere Samples ein.
 - `GET /api/insurance/export/:id`: einmaliger ZIP64-Download mit Originalfotos, Anhängen, Report und Manifest. Das Paket wird stückweise übertragen, nicht als vollständige temporäre ZIP-Datei gespeichert. Der PDF-Zwischenspeicher verfällt nach 15 Minuten, wird beim Downloadabschluss oder Abbruch entfernt und bei Neustart bereinigt.
-- Bei geänderten Bestandsrevisionen oder bereits laufendem Export wird die Vorbereitung mit 409 abgelehnt. Änderungen während der Übertragung oder inkonsistente Dateiprüfsummen brechen den Download ab. Die normale Loginpflicht gilt für beide Endpunkte; das Paket ist unverschlüsselt.
+- Bei geänderten Bestandsrevisionen oder bereits laufendem Export wird die Vorbereitung mit 409 abgelehnt. Es gibt serverweit nur einen Export: Ein laufender Upload oder ein vorbereitetes, nicht abgeholtes Paket (bis zu 15 Minuten) sperrt die Vorbereitung auch für alle anderen Benutzer. Das ist für den vertrauten Benutzerkreis bewusst akzeptiert (siehe [SECURITY.md](../SECURITY.md)). Änderungen während der Übertragung oder inkonsistente Dateiprüfsummen brechen den Download ab. Die normale Loginpflicht gilt für beide Endpunkte; das Paket ist unverschlüsselt.
 
 ### Eigenständige Verkostungen je Abfüllung
 
