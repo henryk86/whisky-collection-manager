@@ -829,10 +829,27 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     fieldOrder = editing.fields.map(field => field.key);
     modal.showModal(t('capture.editor'), editorContent(), true, 'replace');
     modal.registerEditor({
+      /**
+       * Checks whether any profile field or the profile order differs from the opening snapshot.
+       * @return {boolean} Whether the current profile draft differs from its opening snapshot.
+       */
       isDirty: () => Boolean(editing && JSON.stringify(editorDraft()) !== JSON.stringify(normalizedEditor(editingBaseline))),
+      /**
+       * Shares the in-flight profile persistence with the modal exit guard.
+       * @return {Promise<boolean>|null} Any profile save currently shared with the exit guard.
+       */
       pending: () => profileSave,
+      /**
+       * Delegates guarded saves to the same single-flight handler as direct submission.
+       * @return {Promise<boolean>} True only after the profile was persisted successfully.
+       */
       save: () => saveProfile(),
+      /**
+       * Checks that the editor still owns a profile before offering a save.
+       * @return {boolean} Whether the editor still has a profile to save.
+       */
       canSave: () => Boolean(editing),
+      /** Discards the editor snapshot and field order after the user confirms dismissal. */
       discard: () => {editing = null; editingBaseline = null; editingIsNew = false; fieldOrder = [];},
     });
   }
@@ -855,7 +872,10 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     }))};
   }
 
-  /** Captures the current DOM values and field order without replacing the editor. */
+  /**
+   * Collects current DOM values and field order without replacing the editor.
+   * @return {Object} Canonical local profile draft for dirty checks and persistence.
+   */
   function editorDraft() {
     collectEditor();
     return normalizedEditor(editing);
@@ -886,6 +906,11 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     const original = profilesAtOpen();
     const {merged, resolved, conflicts} = mergeCaptureProfile(original, draft, remote);
     if (!conflicts.length) return merged;
+    /**
+     * Finds a localized description for a field or profile-level conflict.
+     * @param {string} path Property path reported by the merge algorithm.
+     * @return {string} Description shown in the conflict dialog.
+     */
     const describe = path => {
       if (path === 'deleted') return t('capture.conflictDeleted');
       if (path === 'id') return t('capture.profile');
@@ -900,6 +925,12 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
       return path === 'name' ? t('capture.name') : path === 'target' ? t('capture.type') : t('capture.queuePhotos');
     };
 
+    /**
+     * Formats one conflicting value without requiring the remote profile to exist.
+     * @param {Object|null} profile Local or remote profile, possibly deleted.
+     * @param {string} path Property path being compared.
+     * @return {string} Human-readable value for the conflict dialog.
+     */
     const value = (profile, path) => {
       if (!profile) return '–';
       if (path === 'deleted') return profile.name;
