@@ -118,6 +118,7 @@ export const textInput = (label, name, value = '', options = {}) => {
  * @param {HTMLFormElement} form Mounted form containing editable selections.
  */
 export function bindInputSuggestions(form) {
+  if (!form || typeof form.querySelectorAll !== 'function') return;
   for (const root of form.querySelectorAll('[data-input-suggestions]')) {
     if (!(root instanceof HTMLElement) || boundInputSuggestions.has(root)) continue;
     const input = /** @type {HTMLInputElement|null} */ (root.querySelector('input'));
