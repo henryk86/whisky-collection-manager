@@ -11,7 +11,7 @@
 <!-- /wcm-template -->
 
 <!-- wcm-template:textInputInput -->
-<input {{attrs:props}} type="{{attr:type}}"{{attrs:stepAttributes}} value="{{attr:value}}"{{attrs:placeholderAttributes}}>
+<input {{attrs:props}} type="{{attr:type}}"{{attrs:stepAttributes}} value="{{attr:value}}"{{attrs:placeholderAttributes}}{{attrs:listAttributes}}>
 <!-- /wcm-template -->
 
 <!-- wcm-template:selectInputOption -->
@@ -28,4 +28,12 @@
 
 <!-- wcm-template:formField2 -->
 <label class="form-field ds-checkbox-field{{attr:full}}"><input type="checkbox" {{attrs:props}}{{attrs:checkedAttributes}}><span>{{content:label}}</span>{{content:help}}</label>
+<!-- /wcm-template -->
+
+<!-- wcm-template:inputSuggestions -->
+<datalist id="{{attr:id}}">{{content:options}}</datalist>
+<!-- /wcm-template -->
+
+<!-- wcm-template:inputSuggestionOption -->
+<option value="{{attr:value}}"></option>
 <!-- /wcm-template -->

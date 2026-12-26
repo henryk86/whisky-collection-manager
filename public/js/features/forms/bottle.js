@@ -11,6 +11,40 @@ import {loadTemplates} from '../../ui/templates.js';
 const renderTemplate = await loadTemplates('forms/bottle.html');
 
 /**
+ * Renders the exact linked-bottling read-only block used by the physical bottle editor.
+ * @param {Object} owner Authoritative parent bottling.
+ * @param {string} distilleries Resolved parent distillery names.
+ * @param {Object=} settings Current category definitions.
+ * @return {import('../../ui/render-plan.js').RenderPlan} Shared read-only context.
+ */
+export function renderReadonlyBottlingContext(owner, distilleries, settings = {}) {
+  const facts = [
+      [t('analytics.filters.distillery'), distilleries],
+      [t('forms.bottling.whiskyCategory'), whiskyTypeName(owner, '', settings)],
+      [t('forms.bottling.bottler'), owner.bottler],
+      [
+        t('forms.bottling.ageYears'),
+        owner.ageYears == null ? '' : t('home.facts.years', {count: owner.ageYears}),
+      ],
+      [t('forms.bottling.abv'), owner.abv == null ? '' : `${formatNumber(owner.abv)} % Vol.`],
+      [
+        t('forms.bottling.nominalVolume'),
+        owner.volumeMl == null ? '' : `${formatNumber(owner.volumeMl)} ml`,
+      ],
+    ].filter(([, value]) => value);
+  return renderTemplate('bottlingContext', {
+      name: owner.fullName ?? owner.name,
+      facts: composeMarkup(facts.map(([label, value]) => renderTemplate(
+        'contextDiv',
+        {
+          label: label,
+          value: value,
+        }
+      ))),
+  });
+}
+
+/**
  * Creates a bottle-form builder bound to the collection state and selectors.
  *
  * @param {!Object} options Optional configuration for the operation.
@@ -32,30 +66,7 @@ export function createBottleForm({state, selectors}) {
     if (!owner) {
       throw Error(t('features.errors.parentBottlingNotFound'));
     }
-    const facts = [
-      [t('analytics.filters.distillery'), distilleryNames(owner)],
-      [t('forms.bottling.whiskyCategory'), whiskyTypeName(owner, '', state.collection?.settings)],
-      [t('forms.bottling.bottler'), owner.bottler],
-      [
-        t('forms.bottling.ageYears'),
-        owner.ageYears == null ? '' : t('home.facts.years', {count: owner.ageYears}),
-      ],
-      [t('forms.bottling.abv'), owner.abv == null ? '' : `${formatNumber(owner.abv)} % Vol.`],
-      [
-        t('forms.bottling.nominalVolume'),
-        owner.volumeMl == null ? '' : `${formatNumber(owner.volumeMl)} ml`,
-      ],
-    ].filter(([, value]) => value);
-    const context = renderTemplate('bottlingContext', {
-      name: owner.fullName ?? owner.name,
-      facts: composeMarkup(facts.map(([label, value]) => renderTemplate(
-        'contextDiv',
-        {
-          label: label,
-          value: value,
-        }
-      ))),
-    });
+    const context = renderReadonlyBottlingContext(owner, distilleryNames(owner), state.collection?.settings);
     return renderTemplate('bottleForm', {
       dataFromOverviewAttributes: fromOverview ? {"data-from-overview": "1"} : {},
       photoOption: importPhoto ? renderTemplate('importPhoto') : '',
@@ -111,7 +122,9 @@ export function createBottleForm({state, selectors}) {
         }
       ),
       currencyField: textInput(t("forms.bottle.currency"), 'currency', bottle.currency || 'EUR'),
-      merchantField: textInput(t("forms.bottle.seller"), 'merchant', bottle.merchant),
+      merchantField: textInput(t("forms.bottle.seller"), 'merchant', bottle.merchant, {
+        suggestions: [...new Set(state.collection.bottlings.flatMap(entry => (entry.bottles || []).map(item => item.merchant?.trim()).filter(Boolean)))].sort((a, b) => a.localeCompare(b, 'de')),
+      }),
       openedAtField: textInput(t("forms.bottle.openingDate"), 'openedAt', bottle.openedAt, {type: 'date', }),
       emptiedAtField: textInput(t("forms.bottle.emptyDate"), 'emptiedAt', bottle.emptiedAt, {type: 'date', }),
       commentField: areaInput(t("forms.bottle.personalComment"), 'comment', bottle.comment),

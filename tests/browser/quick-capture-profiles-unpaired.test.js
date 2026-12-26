@@ -3,19 +3,21 @@ import assert from 'node:assert/strict';
 import {session} from './support.js';
 import {requestJson as api} from '../helpers/server.js';
 
-test('browser: profile entry works without a smartphone or capture session', async () => {
+test('browser: profile entry works without a smartphone after explicitly starting a laptop session', async () => {
   await session(async ({page, open, base}) => {
     await open({query: '?view=quick-capture'});
     await page.locator('[name="captureProfileId"]').waitFor();
-    assert.equal(await page.locator('[data-act="quick-capture-start"]').count(), 1);
+    assert.equal(await page.locator('.quick-capture-qr').count(), 0);
+    await page.locator('[data-act="quick-capture-start"]').click();
+    await page.locator('.quick-capture-qr').waitFor();
     await page.locator('[data-act="quick-capture-profile-manage"]').click();
     await page.locator('[data-act="quick-capture-profile-new"]').click();
     await page.locator('#quick-capture-profile-form').waitFor();
     await page.locator('[name="profileName"]').fill('Unpaired Samples');
     await page.locator('#quick-capture-profile-form button[type="submit"]').click();
     await page.locator('#quick-capture-entry-form').waitFor();
-    assert.equal(await page.locator('[data-act="quick-capture-start"]').count(), 1);
-    assert.equal(await page.locator('[data-act="quick-capture-end"]').count(), 0);
+    assert.equal(await page.locator('.quick-capture-qr').count(), 1);
+    assert.equal(await page.locator('[data-act="quick-capture-end"]').count(), 1);
     await page.locator('[name="entry-name"]').fill('Unpaired Test Sample');
     await page.locator('#quick-capture-entry-form button[type="submit"]').click();
     await page.getByText('In diesem Durchgang erfasst: 1').waitFor();
@@ -23,10 +25,10 @@ test('browser: profile entry works without a smartphone or capture session', asy
     const entry = collection.data.bottlings.find(item => item.name === 'Unpaired Test Sample');
     assert.ok(entry);
     assert.equal(entry.bottles[0].volumeType, 'sample');
-    assert.equal(await page.locator('[data-act="quick-capture-end"]').count(), 0);
+    assert.equal(await page.locator('[data-act="quick-capture-end"]').count(), 1);
     await page.locator('[name="captureProfileId"]').selectOption('standard');
     assert.equal(await page.locator('#quick-capture-entry-form').count(), 0);
-    assert.equal(await page.locator('[data-act="quick-capture-start"]').count(), 1);
+    assert.equal(await page.locator('.quick-capture-qr').count(), 1);
   });
 });
 

@@ -219,7 +219,7 @@ test('browser: tag editor uses a human-readable bottle context without an invent
     await physical.locator('[data-act="edit-tags"]').click();
     const modal = page.locator('[data-tag-editor]');
     const context = await modal.locator('[data-tag-context]').textContent();
-    assert.equal(context, 'Flasche · Browser Test Blend · Ohne Inventarnummer');
+    assert.equal(context, 'Flasche · Browser Test Blend');
     assert.ok(!context.includes(bottle.id));
     await page.locator('#tag-editor-search').fill('Geschenk');
     await modal.locator('[data-tag-add="Geschenk"]').click();

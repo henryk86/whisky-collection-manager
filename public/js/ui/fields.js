@@ -17,6 +17,7 @@ const renderTemplate = await loadTemplates('components/fields.html');
  * @property {string|number} [max] Native numeric maximum (text input only).
  * @property {number} [maxlength] Maximum text input length.
  * @property {string} [placeholder] Empty text-input placeholder.
+ * @property {string[]} [suggestions] Known values for a free-text datalist.
  */
 
 /**
@@ -86,13 +87,17 @@ function wrapper(label, name, control, options = {}) {
 export const textInput = (label, name, value = '', options = {}) => wrapper(
   label,
   name,
-  renderTemplate('textInputInput', {
+  composeMarkup(renderTemplate('textInputInput', {
     props: {...props(name, options), maxlength: options.maxlength ?? null, min: options.min ?? null, max: options.max ?? null},
     type: String((options.type || 'text') ?? ''),
     stepAttributes: options.step != null ? {"step": options.step} : {},
     value: String(value ?? ''),
     placeholderAttributes: options.placeholder ? {"placeholder": options.placeholder} : {},
-  }),
+    listAttributes: options.suggestions?.length ? {list: `ds-${name}-suggestions`} : {},
+  }), options.suggestions?.length ? renderTemplate('inputSuggestions', {
+    id: `ds-${name}-suggestions`,
+    options: composeMarkup(options.suggestions.map(value => renderTemplate('inputSuggestionOption', {value}))),
+  }) : ''),
   options
 );
 

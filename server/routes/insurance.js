@@ -4,7 +4,7 @@ import {authorizeRequest} from '../services/auth.js';
 /** @type {import('./contract.js').ApiRoute[]} */
 export const insuranceRoutes = [
   {
-    method: 'POST', path: /^\/api\/insurance\/export\/(standard|all)$/, binaryUpload: true, status: 201,
+    method: 'POST', path: /^\/api\/insurance\/export\/(standard|all)(-closed)?$/, binaryUpload: true, status: 201,
     /**
      * Stages a PDF and validates the current server snapshot for native ZIP64 download.
      * @param {string[]} captures Sample scope.
@@ -12,7 +12,7 @@ export const insuranceRoutes = [
      * @param {import('node:http').IncomingMessage} req Report upload.
      * @return {ReturnType<typeof prepareInsuranceExport>} Prepared download.
      */
-    run: ([scope], _body, req) => prepareInsuranceExport(req, scope === 'all'),
+    run: ([scope, closedOnly], _body, req) => prepareInsuranceExport(req, scope === 'all', !closedOnly),
   },
   {
     method: 'DELETE', path: /^\/api\/insurance\/export\/([a-f0-9-]{36})$/, skipBody: true,

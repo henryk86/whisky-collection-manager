@@ -73,7 +73,7 @@ export function createCollectionEntryModels(entries, selectors, collection = {},
   return entries.map(({bottling, bottle}) => {
     const age = hasBottlingDetail(bottling.ageYears) ? t('home.facts.years', {count: bottling.ageYears}) : '';
     const abv = hasBottlingDetail(bottling.abv) ? `${formatNumber(Number(bottling.abv))} % Vol.` : '';
-    const bottleAccessibleName = bottle ? t('home.image.bottleAccessibleName', {name: bottling.fullName ?? bottling.name, number: bottle.inventoryNumber || t('home.inventory.withoutInventoryNumber')}) : null;
+    const bottleAccessibleName = bottle ? (bottle.inventoryNumber ? t('home.image.bottleAccessibleName', {name: bottling.fullName ?? bottling.name, number: bottle.inventoryNumber}) : (bottling.fullName ?? bottling.name)) : null;
     const inventoryNumber = String(bottle?.inventoryNumber ?? '').trim();
     const inventoryLabel = inventoryNumber ? `#${inventoryNumber}` : '';
     const volume = bottle?.volumeMl != null ? `${formatNumber(bottle.volumeMl)} ml` : '';

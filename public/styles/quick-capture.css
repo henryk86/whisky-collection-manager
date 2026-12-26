@@ -58,6 +58,17 @@
   align-items: flex-start;
   gap: var(--ds-space-3);
   min-width: 0;
+  width: 100%;
+}
+
+.quick-capture-pairing-copy > .hint {
+  margin: 0;
+  max-width: 65ch;
+}
+
+.quick-capture-pairing-copy > .btn,
+.quick-capture-pairing-copy > .quick-capture-fallback {
+  width: 100%;
 }
 
 .quick-capture-fallback {

@@ -91,7 +91,13 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
     const items = snapshot?.items || [];
     return panel({content: renderTemplate('summary', {
       summary: t('quickCapture.summary', {done: snapshot?.completed || 0, pending: items.length}),
-      items: composeMarkup(items.map(item => renderTemplate('item', {id: item.bottleId, name: item.name, number: item.inventoryNumber || '–'}))),
+      items: composeMarkup(items.map(item => renderTemplate('item', {id: item.bottleId, name: item.name, number: item.inventoryNumber || ''}))),
+      completedList: snapshot?.completed ? renderTemplate('completedList', {
+        count: snapshot.completed,
+        items: composeMarkup((snapshot.completedItems || []).map(item => renderTemplate('item', {
+          id: item.bottleId, name: item.name, number: item.inventoryNumber || '',
+        }))),
+      }) : '',
     })});
   }
 
@@ -200,7 +206,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
   function switchRole() {
     if (connection || busy) return;
     mobileOverride = !mobileSetup();
-    redraw();
+    render();
   }
 
   /** Renders the common setup, producer or receiver state without introducing another modal system. */

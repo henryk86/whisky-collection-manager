@@ -71,7 +71,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
           bottleMainSource: referencePhotoBadge(firstPhoto, 'bottleMainSource'),
           bottleMainCutout: firstPhoto.cutout ? renderTemplate('bottleMainCutout', {sparkleIcon: sparkleIcon, }) : '',
         }) : '',
-        inventoryNumber: entry.inventoryNumber ? `#${String(entry.inventoryNumber ?? '')}` : t('imports.bottles.noInventoryNumber'),
+        inventoryNumber: entry.inventoryNumber ? `#${String(entry.inventoryNumber ?? '')}` : '',
         status: entry.status,
         bottleStatusText: bottleStatusText(entry.status),
         badge: entry.volumeType === 'sample' ? renderTemplate('badge') : '',

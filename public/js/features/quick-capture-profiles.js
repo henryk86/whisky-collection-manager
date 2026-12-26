@@ -9,6 +9,8 @@ import {textInput, selectInput, checkboxInput, areaInput} from '../ui/fields.js'
 import {actionButton, fileAction} from '../ui/buttons.js';
 import {arrowUpIcon, arrowDownIcon, cameraIcon, copyIcon, deleteIcon, editIcon, plusIcon, successIcon, closeIcon} from '../ui/action-icons.js';
 import {matchingBottlings} from './forms/bottling-choice.js';
+import {renderReadonlyBottlingContext} from './forms/bottle.js';
+import {bottlingDistilleryIds} from '../../../shared/collection-selectors.js';
 import {bottleStatusOptions, categoryLabels} from '../domain/labels.js';
 import {propertyOptions} from '../domain/bottling-properties.js';
 import {startPhotoUploadStatus} from './photos.js';
@@ -248,7 +250,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     const previous = select.value;
     const matches = input.value.trim() ? matchingBottlings(catalog, input.value).slice(0, 30) : [];
     const items = [renderTemplate('existingOption', {id: '', label: t('capture.createRelease')}),
-      ...matches.map(item => renderTemplate('existingOption', {id: item.id, label: `${item.fullName ?? item.name} · ${item.bottler || ''}`}))];
+      ...matches.map(item => renderTemplate('existingOption', {id: item.id, label: [item.fullName ?? item.name, item.abv == null ? '' : `${item.abv} % Vol.`, item.bottler].filter(Boolean).join(' · ')}))];
     replaceContent(select, composeMarkup(items));
     if (matches.some(item => item.id === previous)) select.value = previous;
     updateExisting();
@@ -472,6 +474,16 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (!form) return;
     const existing = /** @type {HTMLSelectElement|null} */ (form.elements.namedItem('existingBottlingId'));
     const useExisting = Boolean(existing?.value);
+    const context = /** @type {HTMLElement|null} */ (form.querySelector('[data-capture-existing-context]'));
+    if (context && (context.dataset.bottlingId || '') !== (existing?.value || '')) {
+      const owner = catalog?.bottlings?.find(item => item.id === existing?.value);
+      if (owner) {
+        const names = new Map((catalog.distilleries || []).map(item => [item.id, item.name]));
+        replaceContent(context, renderReadonlyBottlingContext(owner,
+          bottlingDistilleryIds(owner).map(id => names.get(id)).filter(Boolean).join(', '), catalog.settings));
+      } else replaceContent(context, '');
+      context.dataset.bottlingId = existing?.value || '';
+    }
     for (const field of current().fields || []) {
       const spec = CAPTURE_FIELDS.find(item => item.key === field.key);
       if (spec?.section !== 'bottling') continue;

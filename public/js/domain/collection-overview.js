@@ -267,7 +267,7 @@ export function collectionOverviewEntries(collection, {
   warehouse = null,
   distilleryNames = () => '',
 } = {}) {
-  const needle = String(search).trim().toLocaleLowerCase('de');
+  const tokens = String(search).trim().toLocaleLowerCase('de').split(/\s+/).filter(Boolean);
   const entries = [];
   const physicalFilter = Object.keys(overviewFilters).some(key => OVERVIEW_FILTERS[key]?.panel === 'inventory');
   for (const bottling of collection.bottlings) {
@@ -285,7 +285,7 @@ export function collectionOverviewEntries(collection, {
         if (!isMatchingBottleType(bottle, volumeType) || !matchesOverviewFields(overviewFilters, true, bottling, bottle, collection, warehouse)) continue;
         if (!matchesTags(bottling, bottle, tags, tagMatch, tagScope, tagsMissing)) continue;
         const text = [...common, ...matchingBottleText(bottle)].join(' ').toLocaleLowerCase('de');
-        if (text.includes(needle)) entries.push({bottling, bottle});
+        if (tokens.every(token => text.includes(token))) entries.push({bottling, bottle});
       }
     } else {
       const eligibleBottles = relatedBottles.filter(bottle =>
@@ -297,7 +297,7 @@ export function collectionOverviewEntries(collection, {
       const matchingBottles = tagActive && !tagsMissing ? eligibleBottles.filter(bottle => matchesTags(bottling, bottle, tags, tagMatch, tagScope, false)) : eligibleBottles;
       if (tagActive && !tagsMissing && !matchingBottles.length && (eligibleBottles.length || !matchesTags(bottling, null, tags, tagMatch, tagScope, false))) continue;
       const text = [...common, ...matchingBottles.flatMap(matchingBottleText)].join(' ').toLocaleLowerCase('de');
-      if (text.includes(needle)) entries.push({bottling, bottle: null});
+      if (tokens.every(token => text.includes(token))) entries.push({bottling, bottle: null});
     }
   }
   entries.sort((left, right) => {

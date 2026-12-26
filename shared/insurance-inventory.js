@@ -15,9 +15,10 @@ export const evidenceKeys = {
  * @param {import('./types.js').Collection|null} collection Current collection.
  * @param {Object|null} warehouse Current warehouse data.
  * @param {boolean=} includeSamples Include nonempty physical samples.
+ * @param {boolean=} includeOpen Include opened bottles in the report.
  * @return {Object} Report rows, checklist counts and separate currency totals.
  */
-export function insuranceInventory(collection, warehouse, includeSamples = false) {
+export function insuranceInventory(collection, warehouse, includeSamples = false, includeOpen = true) {
   const locations = new Map();
   for (const room of warehouse?.rooms || []) {
     for (const furniture of room.furniture || []) {
@@ -27,7 +28,7 @@ export function insuranceInventory(collection, warehouse, includeSamples = false
     }
   }
   const rows = (collection?.bottlings || []).flatMap(bottling => bottling.bottles.filter(bottle =>
-    eligible(bottle, includeSamples)).map(bottle => {
+    eligible(bottle, includeSamples, includeOpen)).map(bottle => {
       const photos = (bottle.photos || []).filter(photo => photo.path && !isReferencePhoto(photo));
       const files = bottle.files || [];
       const place = locations.get(warehouse?.assignments?.[bottle.id]) || null;

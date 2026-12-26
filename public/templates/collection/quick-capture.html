@@ -89,6 +89,7 @@
 <!-- wcm-template:summary -->
 <p role="status">{{text:summary}}</p>
 <ol class="quick-capture-queue">{{content:items}}</ol>
+{{content:completedList}}
 <!-- /wcm-template -->
 
 <!-- wcm-template:item -->
@@ -152,4 +153,11 @@
   <p class="hint">{{text:hint}}</p>
   {{content:actions}}
 </div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:completedList -->
+<details class="quick-capture-fallback" data-reconcile="preserve-open" data-reconcile-key="capture-completed-list">
+  <summary>{{t:quickCapture.completedList}} ({{text:count}})</summary>
+  <ol class="quick-capture-queue">{{content:items}}</ol>
+</details>
 <!-- /wcm-template -->

@@ -503,7 +503,7 @@ class Report {
 export async function buildInsuranceExport(state, format, progress = () => {}, signal) {
   signal?.throwIfAborted();
   if (!['summary', 'detail', 'zip'].includes(format)) throw Error(t('insurance.exportFailed'));
-  const {rows, closed, open, totals} = insuranceInventory(state.collection, state.warehouse, state.insuranceIncludeSamples);
+  const {rows, closed, open, totals} = insuranceInventory(state.collection, state.warehouse, state.insuranceIncludeSamples, state.insuranceIncludeOpen !== false);
   const timestamp = new Date().toISOString();
   const language = currentLanguage();
   const archivePaths = format === 'zip' ? insuranceEvidencePaths(rows, t).paths : new Map();
@@ -618,13 +618,14 @@ export async function buildInsuranceExport(state, format, progress = () => {}, s
  * in-memory data after another device changes the collection.
  * @param {boolean} includeSamples Requested inventory scope.
  * @param {AbortSignal=} signal Cancellation of snapshot retrieval.
+ * @param {boolean=} includeOpen Include opened bottles.
  * @return {Promise<{collection: Object, warehouse: Object, insuranceIncludeSamples: boolean, collectionETag: string, warehouseETag: string}>} Server snapshot and validators.
  */
-export async function insuranceSnapshot(includeSamples, signal) {
+export async function insuranceSnapshot(includeSamples, signal, includeOpen = true) {
   const [collection, warehouse] = await Promise.all([resource('/api/collection', {signal}), resource('/api/warehouse', {signal})]);
   return {
     collection: await collection.json(), warehouse: await warehouse.json(),
-    insuranceIncludeSamples: includeSamples,
+    insuranceIncludeSamples: includeSamples, insuranceIncludeOpen: includeOpen,
     collectionETag: collection.headers.get('ETag'), warehouseETag: warehouse.headers.get('X-WCM-Store-ETag'),
   };
 }
@@ -637,7 +638,7 @@ export async function insuranceSnapshot(includeSamples, signal) {
  * @return {Promise<{url: string, name: string}>} Native ZIP download descriptor.
  */
 export async function prepareInsuranceZip(snapshot, report) {
-  const response = await resource(`/api/insurance/export/${snapshot.insuranceIncludeSamples ? 'all' : 'standard'}`, {
+  const response = await resource(`/api/insurance/export/${`${snapshot.insuranceIncludeSamples ? 'all' : 'standard'}${snapshot.insuranceIncludeOpen === false ? '-closed' : ''}`}`, {
     method: 'POST', body: report.file,
     headers: {
       'Content-Type': 'application/pdf',
