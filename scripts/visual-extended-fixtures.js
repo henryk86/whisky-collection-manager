@@ -77,6 +77,34 @@ export function visualFeatureFixtures(base) {
       const result = await requestJson(base, '/api/settings/categories', 'PUT', {categories: [{name: 'Rum'}]});
       if (result.status !== 200) throw new Error(`PUT /api/settings/categories: ${result.status} ${JSON.stringify(result.data)}`);
     },
+    /**
+     * Adds one bottling with a standard bottle and two samples, and one bottling
+     * that exists only as a sample. Every write uses the real collection API.
+     * @return {Promise<void>} Resolves after all physical entries are persisted.
+     */
+    'collection-samples': async () => {
+      /**
+       * Creates one entry and rejects any response other than 201.
+       * @param {string} endpoint Collection API path.
+       * @param {!Object} body Entry data.
+       * @return {Promise<*>} Created entry.
+       */
+      const create = async (endpoint, body) => {
+        const result = await requestJson(base, endpoint, 'POST', body);
+        if (result.status !== 201) throw new Error(`POST ${endpoint}: ${result.status} ${JSON.stringify(result.data)}`);
+        return result.data;
+      };
+      const mixed = await create('/api/bottlings', {
+        name: 'Visual sample mixed', whiskyType: 'single_malt', abv: 46, volumeMl: 700,
+        firstBottle: {inventoryNumber: '3001', status: 'closed'},
+      });
+      await create('/api/bottles', {bottlingId: mixed.bottling.id, inventoryNumber: '3002', status: 'closed', volumeType: 'sample', volumeMl: 50});
+      await create('/api/bottles', {bottlingId: mixed.bottling.id, inventoryNumber: '3003', status: 'open', volumeType: 'sample', volumeMl: 50});
+      await create('/api/bottlings', {
+        name: 'Visual sample only', whiskyType: 'single_malt', abv: 50,
+        firstBottle: {inventoryNumber: '3004', status: 'closed', volumeType: 'sample', volumeMl: 30},
+      });
+    },
   };
 }
 

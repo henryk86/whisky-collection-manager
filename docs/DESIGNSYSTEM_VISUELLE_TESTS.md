@@ -68,6 +68,12 @@ Szenarienvergleich eines älteren BASE-Standes erlaubt. Neue Funktionen erhalten
 einen eigenen Provider und verweisen im Katalog darauf, statt die globale
 Fixture-Erzeugung zu erweitern.
 
+`collection-samples` und `collection-samples-bottles` (6 Aufnahmen) zeigen die
+Sammlung mit geschlossenen und offenen Samples: Aufteilung in den Kacheln und
+Sample-Kennzeichnungen. Der Provider `collection-samples` legt die Daten erst nach
+allen übrigen Sammlungsszenarien an, damit deren Aufnahmen vergleichbar bleiben.
+Neue Szenarien mit dieser Sammlung gehören deshalb davor.
+
 Der neue Block mit 60 Szenarien und 174 Aufnahmen wird in einem eigenen isolierten
 Server und Datenverzeichnis nach den bisherigen anonymen und authentifizierten
 Szenarien erfasst. Er enthält mehrere reale Flaschen-/Foto-Datensätze, drei
