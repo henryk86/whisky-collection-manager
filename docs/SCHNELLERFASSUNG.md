@@ -100,6 +100,8 @@ angelegt. Das Volumen eines Samples ist das physische Flaschenvolumen in ml,
 nicht das Nennvolumen der zugrunde liegenden Abfüllung.
 Optional kann ein Profil auch den vorhandenen **Lagerort** erfassen. Die Auswahl zeigt Raum, Möbel und Fach aus der Lagerverwaltung; belegte Fächer ohne freie Kapazität werden nicht als neue Ziele angeboten. Die Fachzuordnung wird nach dem Anlegen der physischen Flasche über die bestehende Lager-API gespeichert. Sie ist kein Feld der Abfüllung und erfordert keine Smartphone-Kopplung.
 
+**Feste Vorgaben und Feldgrenzen:** Profilvorgaben werden unabhängig vom sichtbaren Eingabefeld beim Speichern und erneut bei der Erfassung gegen die gemeinsamen Feldregeln geprüft. Die Abfüllungs- und Flaschen-API verwendet dieselben Regeln für neu geschriebene Werte: Alkoholgehalt 0–100 % (zwei Dezimalstellen), Jahreszahlen 1–9999 (ganzzahlig), Flaschenvolumen einschließlich Samples ab 0,000001 bis 100.000 ml (auch 0,5 ml), Abfüllungs-Nennvolumen im selben Bereich, Kaufpreis ab 0 mit zwei Dezimalstellen und tatsächlich existierende ISO-Kalendertage. Status und Eigenschaftsvorgaben müssen gültige Auswahlschlüssel enthalten. Ungültige gespeicherte Profile bleiben gemäß dem Reparaturvertrag erhalten, werden aber nicht zur Erfassung angeboten. Bestehende Sammlungswerte werden beim Lesen oder bei einer Änderung anderer Metadaten nicht nachträglich gegen verschärfte Schreibregeln geprüft. Die Integritätsprüfung für Verweise auf Kategorien, Destillerien und Lagerplätze gehört zum anschließenden Paket C3.
+
 Der Schnellerfassungsarbeitsplatz zeigt links die Eingabe aus dem aktiven Profil
 und rechts die vorhandene QR-Kopplung sowie offene Fotoaufträge. Die
 Sitzungsverwaltung verwendet weiterhin den bisherigen WCM-Dialog und die

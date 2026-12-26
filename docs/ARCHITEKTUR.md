@@ -83,6 +83,8 @@ Zentrale Modal-Verwaltung (`public/js/ui/modal.js`): Stack, Fokus, Escape, Hinte
 
 ### Gemeinsame Fachregeln und Internationalisierung
 
+Abfüllungs- und Flaschenfelder werden an denselben Grenzen validiert, unabhängig davon, ob ein Wert aus dem normalen Editor, einer Schnellerfassungs-Profilvorgabe oder direkt aus der API stammt. `shared/collection-field-rules.js` bündelt den Zahlen- und Datumsvertrag sowie die Form der festen Profilwerte; `shared/capture-profiles.js` enthält nur den konfigurierbaren Feldkatalog. Die produktiven Formulare und `server/domain/normalization.js` importieren diesen gemeinsamen Vertrag. Die Schreibvalidierung erfolgt bei neuen/ausdrücklich geänderten Werten; Lesbarkeit und Teiländerungen älterer Datensätze bleiben erhalten. Die Freigabe des Shared-Moduls in `server/http/static-files.js` ist für den immutable Build erforderlich.
+
 | Modul | Vertrag |
 |---|---|
 | `shared/bottle-status.js` | Stabile englische Flaschenstatus- und Volumentyp-IDs, Übersetzungsschlüssel |

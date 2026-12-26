@@ -123,6 +123,10 @@ Neue Tests sollen vorhandene Abdeckung sinnvoll erweitern statt große redundant
 Für reproduzierbare Laufzeitmessungen auf dem Raspberry Pi getrennte Testdaten und wiederholte GET-/ETag-Anfragen benutzen; Schreibtests niemals unbeabsichtigt gegen erhaltenswerte Daten ausführen. Berichtete Praxisergebnisse aus dem laufenden Produktivbetrieb (einschließlich Backup und systemübergreifendem Restore) sind in den [Technischen Prüfungen](TECHNISCHE_SCHULDEN.md) von noch offenen Grenzfall- und Langzeitnachweisen getrennt dokumentiert.
 
 
+## Gemeinsame Feldvalidierung (C2)
+
+`tests/unit/collection-field-rules.test.js` vergleicht Zahlen- und ISO-Datumsgrenzen mit Profil-Festwerten und serverseitiger Normalisierung, insbesondere ABV 500, unmögliche Kalendertage und physische 0,5-ml-Flaschen; der Schutz unveränderter Altwerte wird separat geprüft. `tests/integration/capture-field-rules.test.js` testet Profile- und Schreibendpunkte mit einem isolierten Datenverzeichnis, einschließlich unveränderter Revisionen bei Ablehnung. `tests/browser/quick-capture-field-validation.test.js` prüft die tatsächliche 0,5-ml-Eingabe und eine unsichtbare gültige Festvorgabe. Die regulären Startup-Ressourcenbudgets bleiben bestehen; das neue Shared-Modul muss in der expliziten Browser-Allowlist stehen.
+
 ## Erweiterte Qualitätssicherung
 
 | Prüfung | Start | Umfang |

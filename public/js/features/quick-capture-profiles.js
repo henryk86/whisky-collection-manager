@@ -1,3 +1,4 @@
+import {numberInputOptions, validCaptureFieldValue} from '../../../shared/collection-field-rules.js';
 import {CAPTURE_FIELDS, STANDARD_CAPTURE_PROFILE, newCaptureProfile, normalizeCaptureProfiles} from '../../../shared/capture-profiles.js';
 import {editCondition, request} from '../api.js';
 import {mergeCaptureProfile} from '../../../shared/capture-profile-merge.js';
@@ -361,10 +362,8 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (field.key === 'merchant') return textInput(t(spec.label), key, initialValue(field), {
       ...options, autocomplete: 'off', suggestions: knownMerchants(catalog), maxlength: 180,
     });
-    if (spec.type === 'number') return textInput(t(spec.label), key, initialValue(field), {...options,
-      type: 'number', min: ['volumeMl', 'nominalVolumeMl', 'distillationYear', 'bottlingYear', 'releaseYear'].includes(field.key) ? 1 : 0,
-      max: field.key === 'abv' ? 100 : field.key === 'volumeMl' ? 100000 : undefined,
-      step: ['volumeMl', 'nominalVolumeMl', 'ageYears', 'distillationYear', 'bottlingYear', 'releaseYear', 'limitedEditionCount'].includes(field.key) ? 1 : '0.01'});
+    if (spec.type === 'number') return textInput(t(spec.label), key, initialValue(field),
+      {...options, ...numberInputOptions(field.key)});
     return textInput(t(spec.label), key, initialValue(field), {...options,
       type: ['date', 'url'].includes(spec.type) ? spec.type : 'text', maxlength: spec.type === 'text' ? 180 : undefined});
   }
@@ -669,6 +668,16 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     const title = /** @type {HTMLInputElement|null} */ (form.elements.namedItem('entry-name'));
     if (title) title.required = !parent && profile.fields.some(field => field.key === 'name' && field.required);
     if (!submitted && !form.reportValidity()) return false;
+    if (!submitted) for (const field of profile.fields) {
+      const spec = CAPTURE_FIELDS.find(item => item.key === field.key);
+      if (!spec || !validCaptureFieldValue(spec, valueOf(form, field.key))) {
+        toast(t(spec?.type === 'number' ? 'api.errors.invalidNumberField' :
+          spec?.type === 'date' ? 'api.errors.invalidDateField' : 'api.errors.invalidCaptureProfiles',
+        {field: t(spec?.label || 'capture.defaultValue')}), true);
+        return false;
+      }
+    }
+
     if (!submitted && !parent && !valueOf(form, 'name')) {toast(t('capture.nameRequired'), true); return false;}
     const requestedShelf = valueOf(form, 'shelfId');
     if (requestedShelf && !shelfChoices().some(([id]) => id === requestedShelf)) {
@@ -808,7 +817,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
       [['', '–'], ['complete', t('detail.status.complete')], ['incomplete', t('detail.status.incomplete')]], value);
     if (spec.type === 'distillery' && catalog?.distilleries) return selectInput(label, name,
       [['', '–'], ...catalog.distilleries.map(item => [item.id, item.name]).sort((a, b) => String(a[1]).localeCompare(String(b[1])))], value);
-    if (spec.type === 'number') return textInput(label, name, value, {type: 'number', min: 0, step: 'any'});
+    if (spec.type === 'number') return textInput(label, name, value, numberInputOptions(spec.key));
     return textInput(label, name, value, {type: ['date', 'url'].includes(spec.type) ? spec.type : 'text', maxlength: 180});
   }
 
