@@ -123,6 +123,7 @@ export function createBottleForm({state, selectors}) {
       ),
       currencyField: textInput(t("forms.bottle.currency"), 'currency', bottle.currency || 'EUR'),
       merchantField: textInput(t("forms.bottle.seller"), 'merchant', bottle.merchant, {
+        full: true,
         suggestions: [...new Set(state.collection.bottlings.flatMap(entry => (entry.bottles || []).map(item => item.merchant?.trim()).filter(Boolean)))].sort((a, b) => a.localeCompare(b, 'de')),
       }),
       openedAtField: textInput(t("forms.bottle.openingDate"), 'openedAt', bottle.openedAt, {type: 'date', }),

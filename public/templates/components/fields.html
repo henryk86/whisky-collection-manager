@@ -30,10 +30,24 @@
 <label class="form-field ds-checkbox-field{{attr:full}}"><input type="checkbox" {{attrs:props}}{{attrs:checkedAttributes}}><span>{{content:label}}</span>{{content:help}}</label>
 <!-- /wcm-template -->
 
+<!-- wcm-template:formFieldCombo -->
+<div class="form-field ds-form-field{{attr:full}}">
+  <label for="{{attr:id}}">{{text:label}}</label>
+  {{content:control}}
+  {{content:help}}
+</div>
+<!-- /wcm-template -->
+
 <!-- wcm-template:inputSuggestions -->
-<datalist id="{{attr:id}}">{{content:options}}</datalist>
+<div class="ds-input-combo">
+  {{content:input}}
+  <select data-input-suggestions aria-label="{{attr:label}}">
+    <option value="">{{text:prompt}}</option>
+    {{content:options}}
+  </select>
+</div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:inputSuggestionOption -->
-<option value="{{attr:value}}"></option>
+<option value="{{attr:value}}">{{text:value}}</option>
 <!-- /wcm-template -->

@@ -1134,3 +1134,15 @@ input:is([type="checkbox"], [type="radio"]):focus-visible {
     font-size: 16px !important;
   }
 }
+
+.ds-input-combo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 7px;
+  min-width: 0;
+}
+
+.ds-input-combo > :is(input, select) {
+  width: 100%;
+  min-width: 0;
+}

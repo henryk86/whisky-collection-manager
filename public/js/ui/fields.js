@@ -1,5 +1,6 @@
 import {composeMarkup} from './render-plan.js';
 import {loadTemplates} from './templates.js';
+import {t} from '../i18n/index.js';
 
 const renderTemplate = await loadTemplates('components/fields.html');
 
@@ -17,7 +18,7 @@ const renderTemplate = await loadTemplates('components/fields.html');
  * @property {string|number} [max] Native numeric maximum (text input only).
  * @property {number} [maxlength] Maximum text input length.
  * @property {string} [placeholder] Empty text-input placeholder.
- * @property {string[]} [suggestions] Known values for a free-text datalist.
+ * @property {string[]} [suggestions] Known values for an editable select-and-type field.
  */
 
 /**
@@ -84,22 +85,47 @@ function wrapper(label, name, control, options = {}) {
  * @param {FieldOptions=} options Validation, type, hint and layout settings.
  * @return {!import('./render-plan.js').RenderPlan} Labeled input control.
  */
-export const textInput = (label, name, value = '', options = {}) => wrapper(
-  label,
-  name,
-  composeMarkup(renderTemplate('textInputInput', {
-    props: {...props(name, options), maxlength: options.maxlength ?? null, min: options.min ?? null, max: options.max ?? null},
+export const textInput = (label, name, value = '', options = {}) => {
+  const input = renderTemplate('textInputInput', {
+    props: {...props(name, options), ...(options.suggestions?.length ? {id: `ds-${name}-input`} : {}), maxlength: options.maxlength ?? null, min: options.min ?? null, max: options.max ?? null},
     type: String((options.type || 'text') ?? ''),
-    stepAttributes: options.step != null ? {"step": options.step} : {},
+    stepAttributes: options.step != null ? {step: options.step} : {},
     value: String(value ?? ''),
-    placeholderAttributes: options.placeholder ? {"placeholder": options.placeholder} : {},
-    listAttributes: options.suggestions?.length ? {list: `ds-${name}-suggestions`} : {},
-  }), options.suggestions?.length ? renderTemplate('inputSuggestions', {
-    id: `ds-${name}-suggestions`,
-    options: composeMarkup(options.suggestions.map(value => renderTemplate('inputSuggestionOption', {value}))),
-  }) : ''),
-  options
-);
+    placeholderAttributes: options.placeholder ? {placeholder: options.placeholder} : {},
+    listAttributes: {},
+  });
+  if (!options.suggestions?.length) return wrapper(label, name, input, options);
+  return renderTemplate('formFieldCombo', {
+    full: options.full ? ' full' : '',
+    id: `ds-${name}-input`,
+    label: String(label ?? ''),
+    control: renderTemplate('inputSuggestions', {
+      input,
+      label: String(label ?? ''),
+      prompt: t('common.actions.select'),
+      options: composeMarkup(options.suggestions.map(item => renderTemplate('inputSuggestionOption', {value: item}))),
+    }),
+    help: help(name, options),
+  });
+};
+
+/**
+ * Copies a selected known value into the editable field without changing its form name.
+ *
+ * @param {HTMLFormElement} form Mounted form containing editable selections.
+ */
+export function bindInputSuggestions(form) {
+  for (const select of form.querySelectorAll('[data-input-suggestions]')) {
+    if (!(select instanceof HTMLSelectElement)) continue;
+    select.addEventListener('change', () => {
+      const input = /** @type {HTMLInputElement|null} */ (select.parentElement.querySelector('input'));
+      if (!input || !select.value) return;
+      input.value = select.value;
+      input.dispatchEvent(new Event('input', {bubbles: true}));
+      select.value = '';
+    });
+  }
+}
 
 /**
  * Renders a labeled select with literal option values and captions.
