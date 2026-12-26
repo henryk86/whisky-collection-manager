@@ -175,9 +175,9 @@ export function captureFixture(state, fixture) {
   const role = state.startsWith('producer-') ? 'producer' : 'receiver';
   const paired = state !== 'producer-waiting';
   const online = state !== 'producer-offline';
-  const items = state === 'receiver-waiting' || !paired ? [] : state === 'receiver-empty' ? fixture.items.slice(1) : fixture.items;
+  const items = state === 'receiver-waiting' || !paired ? [] : state === 'receiver-empty' ? fixture.items.slice(1) : state === 'producer-completed' ? fixture.items.slice(2) : fixture.items;
   const device = paired ? {name: role === 'receiver' ? '' : state === 'producer-long' ? 'Sehr langer Gerätename ' + 'W'.repeat(48) : 'Mein iPhone', type: role === 'receiver' ? 'computer' : 'iphone', browser: role === 'receiver' ? '' : 'Safari', ageSeconds: online ? 0 : 90, online, lastSeen: Date.parse(time) - (online ? 0 : 90000)} : null;
-  return {connection: {role, token: captureToken, ...(role === 'producer' ? {code: captureCode} : {})}, snapshot: {role, paired, device, completed: 2, items, active: role === 'producer' || !items.length ? null : state === 'receiver-empty' ? fixture.emptyActive : fixture.active}};
+  return {connection: {role, token: captureToken, ...(role === 'producer' ? {code: captureCode} : {})}, snapshot: {role, paired, device, completed: 2, completedItems: state === 'producer-completed' ? fixture.items.slice(0, 2) : [], items, active: role === 'producer' || !items.length ? null : state === 'receiver-empty' ? fixture.emptyActive : fixture.active}};
 }
 
 /**

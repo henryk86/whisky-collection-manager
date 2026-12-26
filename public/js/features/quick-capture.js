@@ -94,8 +94,13 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
       items: composeMarkup(items.map(item => renderTemplate('item', {id: item.bottleId, name: item.name, number: item.inventoryNumber || ''}))),
       completedList: snapshot?.completed ? renderTemplate('completedList', {
         count: snapshot.completed,
-        items: composeMarkup((snapshot.completedItems || []).map(item => renderTemplate('item', {
-          id: item.bottleId, name: item.name, number: item.inventoryNumber || '',
+        items: composeMarkup((snapshot.completedItems || []).map(item => renderTemplate('completedItem', {
+          id: item.bottleId,
+          action: actionButton({
+            label: [item.name, item.inventoryNumber].filter(Boolean).join(' · '),
+            action: 'open', variant: 'text', size: 'small',
+            data: {id: item.bottlingId, 'bottle-id': item.bottleId},
+          }),
         }))),
       }) : '',
     })});

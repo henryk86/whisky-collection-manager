@@ -15,6 +15,10 @@ test('pairing fixture has stable QR credentials, distinct device states and corr
   assert.equal(online.device.online, true);
   assert.equal(offline.device.online, false);
   assert.equal(online.items.length, 2);
+  const completed = captureFixture('producer-completed', fixture).snapshot;
+  assert.equal(completed.items.length, 0);
+  assert.deepEqual(completed.completedItems, fixture.items);
+  assert.equal(completed.completed, 2);
   assert.equal(captureFixture('receiver-waiting', fixture).snapshot.active, null);
   assert.equal(captureFixture('receiver-active', fixture).snapshot.active, fixture.active);
   assert.equal(captureFixture('receiver-empty', fixture).snapshot.active, fixture.emptyActive);
