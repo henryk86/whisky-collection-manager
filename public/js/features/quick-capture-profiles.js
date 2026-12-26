@@ -5,11 +5,11 @@ import {t, formatNumber} from '../i18n/index.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {loadTemplates} from '../ui/templates.js';
 import {replaceContent} from '../ui/dom-renderer.js';
-import {textInput, selectInput, checkboxInput, areaInput} from '../ui/fields.js';
+import {textInput, selectInput, checkboxInput, areaInput, bindInputSuggestions} from '../ui/fields.js';
 import {actionButton, fileAction} from '../ui/buttons.js';
 import {arrowUpIcon, arrowDownIcon, cameraIcon, copyIcon, deleteIcon, editIcon, plusIcon, successIcon, closeIcon} from '../ui/action-icons.js';
 import {matchingBottlings} from './forms/bottling-choice.js';
-import {renderReadonlyBottlingContext} from './forms/bottle.js';
+import {renderReadonlyBottlingContext, knownMerchants} from './forms/bottle.js';
 import {bottlingDistilleryIds} from '../../../shared/collection-selectors.js';
 import {bottleStatusOptions, categoryLabels} from '../domain/labels.js';
 import {propertyOptions} from '../domain/bottling-properties.js';
@@ -183,6 +183,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   function bindCamera() {
     updateExisting();
     const form = /** @type {HTMLFormElement|null} */ (document.getElementById('quick-capture-entry-form'));
+    if (form) bindInputSuggestions(form);
     if (form && form.querySelector('[data-draft-media]')) refreshDraftMedia(draftMedia(form));
     const video = /** @type {HTMLVideoElement|null} */ (document.getElementById('quick-capture-webcam'));
     if (!video || !camera) return;
@@ -290,6 +291,9 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (spec.type === 'completion') return selectInput(t(spec.label), key,
       [['', t('forms.bottling.notProvided')], ['complete', t('detail.status.complete')], ['incomplete', t('detail.status.incomplete')]], initialValue(field), options);
     if (spec.type === 'multiline') return areaInput(t(spec.label), key, initialValue(field), options);
+    if (field.key === 'merchant') return textInput(t(spec.label), key, initialValue(field), {
+      ...options, autocomplete: 'off', suggestions: knownMerchants(catalog), maxlength: 180,
+    });
     if (spec.type === 'number') return textInput(t(spec.label), key, initialValue(field), {...options,
       type: 'number', min: ['volumeMl', 'nominalVolumeMl', 'distillationYear', 'bottlingYear', 'releaseYear'].includes(field.key) ? 1 : 0,
       max: field.key === 'abv' ? 100 : field.key === 'volumeMl' ? 100000 : undefined,

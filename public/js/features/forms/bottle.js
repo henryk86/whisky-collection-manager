@@ -11,6 +11,16 @@ import {loadTemplates} from '../../ui/templates.js';
 const renderTemplate = await loadTemplates('forms/bottle.html');
 
 /**
+ * Lists known merchants from physical bottles for the shared editable combobox.
+ * @param {Object} collection Collection or capture catalog containing bottlings.
+ * @return {string[]} Distinct nonempty merchants sorted for display.
+ */
+export function knownMerchants(collection) {
+  return [...new Set((collection?.bottlings || []).flatMap(entry =>
+    (entry.bottles || []).map(item => item.merchant?.trim()).filter(Boolean)))].sort((a, b) => a.localeCompare(b, 'de'));
+}
+
+/**
  * Renders the exact linked-bottling read-only block used by the physical bottle editor.
  * @param {Object} owner Authoritative parent bottling.
  * @param {string} distilleries Resolved parent distillery names.
@@ -124,7 +134,8 @@ export function createBottleForm({state, selectors}) {
       currencyField: textInput(t("forms.bottle.currency"), 'currency', bottle.currency || 'EUR'),
       merchantField: textInput(t("forms.bottle.seller"), 'merchant', bottle.merchant, {
         full: true,
-        suggestions: [...new Set(state.collection.bottlings.flatMap(entry => (entry.bottles || []).map(item => item.merchant?.trim()).filter(Boolean)))].sort((a, b) => a.localeCompare(b, 'de')),
+        autocomplete: 'off',
+        suggestions: knownMerchants(state.collection),
       }),
       openedAtField: textInput(t("forms.bottle.openingDate"), 'openedAt', bottle.openedAt, {type: 'date', }),
       emptiedAtField: textInput(t("forms.bottle.emptyDate"), 'emptiedAt', bottle.emptiedAt, {type: 'date', }),

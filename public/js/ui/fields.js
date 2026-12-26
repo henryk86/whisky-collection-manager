@@ -2,6 +2,7 @@ import {composeMarkup} from './render-plan.js';
 import {loadTemplates} from './templates.js';
 
 const renderTemplate = await loadTemplates('components/fields.html');
+const boundInputSuggestions = new WeakSet();
 
 /**
  * Options shared by the design-system form controls.
@@ -18,6 +19,7 @@ const renderTemplate = await loadTemplates('components/fields.html');
  * @property {number} [maxlength] Maximum text input length.
  * @property {string} [placeholder] Empty text-input placeholder.
  * @property {string[]} [suggestions] Known values for an editable select-and-type field.
+ * @property {string} [autocomplete] Browser autofill policy for text inputs.
  */
 
 /**
@@ -34,6 +36,7 @@ function props(name, options = {}) {
     required: options.required || null,
     disabled: options.disabled || null,
     'aria-invalid': options.error ? 'true' : null,
+    autocomplete: options.autocomplete ?? null,
     'aria-describedby': messages.length ? messages.join(' ') : null,
   };
 }
@@ -86,14 +89,14 @@ function wrapper(label, name, control, options = {}) {
  */
 export const textInput = (label, name, value = '', options = {}) => {
   const input = renderTemplate('textInputInput', {
-    props: {...props(name, options), ...(options.suggestions?.length ? {id: `ds-${name}-input`, role: 'combobox', 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': `ds-${name}-choices`} : {}), maxlength: options.maxlength ?? null, min: options.min ?? null, max: options.max ?? null},
+    props: {...props(name, options), ...(Array.isArray(options.suggestions) ? {id: `ds-${name}-input`, role: 'combobox', 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': `ds-${name}-choices`} : {}), maxlength: options.maxlength ?? null, min: options.min ?? null, max: options.max ?? null},
     type: String((options.type || 'text') ?? ''),
     stepAttributes: options.step != null ? {step: options.step} : {},
     value: String(value ?? ''),
     placeholderAttributes: options.placeholder ? {placeholder: options.placeholder} : {},
     listAttributes: {},
   });
-  if (!options.suggestions?.length) return wrapper(label, name, input, options);
+  if (!Array.isArray(options.suggestions)) return wrapper(label, name, input, options);
   return renderTemplate('formFieldCombo', {
     full: options.full ? ' full' : '',
     id: `ds-${name}-input`,
@@ -116,11 +119,12 @@ export const textInput = (label, name, value = '', options = {}) => {
  */
 export function bindInputSuggestions(form) {
   for (const root of form.querySelectorAll('[data-input-suggestions]')) {
-    if (!(root instanceof HTMLElement)) continue;
+    if (!(root instanceof HTMLElement) || boundInputSuggestions.has(root)) continue;
     const input = /** @type {HTMLInputElement|null} */ (root.querySelector('input'));
     const toggle = /** @type {HTMLButtonElement|null} */ (root.querySelector('[data-combo-toggle]'));
     const list = /** @type {HTMLElement|null} */ (root.querySelector('[data-combo-list]'));
     if (!input || !toggle || !list) continue;
+    boundInputSuggestions.add(root);
     const choices = /** @type {HTMLButtonElement[]} */ ([...list.querySelectorAll('button[data-combo-value]')]);
     const close = () => {
       list.hidden = true;
