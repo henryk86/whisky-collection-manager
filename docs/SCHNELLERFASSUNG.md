@@ -116,4 +116,18 @@ vom Profilwechsel unabhängig.
 Erfassungsprofile werden pro Benutzer dauerhaft in
 `data/capture-profiles.json` gespeichert. Diese unabhängige Datei wird bei
 einer vollständigen Datensicherung und Wiederherstellung mit dem übrigen
-`data`-Verzeichnis übernommen. Sie ändert das Collection-JSON-Schema nicht.
+`data`-Verzeichnis übernommen. Die Datei hat eine eigene Schema-Version 1:
+`{ "schemaVersion": 1, "profilesByUser": { "<Konto-ID>": [...] } }`.
+Ältere Dateien mit direkt zugeordneten Konten werden verlustfrei gelesen und
+beim nächsten bestätigten Speichern in das neue Format überführt. Eine
+beschädigte einzelne Profildefinition wird nicht verwendet; die übrigen
+Profile und die Standarderfassung bleiben nutzbar. Im Profilmanager wird der
+betroffene Eintrag als reparaturbedürftig angezeigt. Die ursprüngliche
+JSON-Definition kann im geschützten Reparaturdialog ausdrücklich korrigiert
+werden; gespeicherte unbekannte Werte werden niemals stillschweigend entfernt.
+Bei einer syntaktisch unlesbaren Sidecar-Datei bleibt die Standarderfassung
+nutzbar, Profiländerungen sind gesperrt und die Originaldatei muss nach
+Sicherung außerhalb der Oberfläche repariert werden. Restore-Prüfungen lehnen
+ungültige enthaltene Profile vor einem Restore-Commit ab. Beim Löschen eines
+Kontos werden dessen Profile entfernt, nicht die Profile anderer Konten.
+Die Datei ändert das Collection-JSON-Schema nicht.

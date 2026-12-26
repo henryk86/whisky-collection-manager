@@ -29,7 +29,7 @@ test('profile storage is persistent and never alters producer pairing, queue or 
     assert.equal((await api(ctx.base, '/api/quick-capture/profiles', 'PUT', {revision: initial.data.revision, profiles: []})).status, 409);
     assert.equal((await api(ctx.base, '/api/quick-capture/profiles', 'PUT', {revision: stored.data.revision, profiles: [{...sample, fields: [{key: 'unsafe', required: false, remember: false, defaultValue: ''}]}]})).status, 400);
     const savedFile = path.join(ctx.dir, 'data', 'capture-profiles.json');
-    assert.deepEqual(JSON.parse(fs.readFileSync(savedFile, 'utf8')).guest, [sample]);
+    assert.deepEqual(JSON.parse(fs.readFileSync(savedFile, 'utf8')).profilesByUser.guest, [sample]);
     await ctx.restart();
     assert.deepEqual((await api(ctx.base, '/api/quick-capture/profiles')).data.profiles, [sample]);
     assert.deepEqual(await status(), before);

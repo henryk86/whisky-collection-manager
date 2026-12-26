@@ -33,6 +33,13 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   let profiles = [];
   let revision = '';
   let loaded = false;
+  let storageUnavailable = false;
+  /** @type {{index: number, name: string, source: string}[]} */
+  let invalidProfiles = [];
+  /** @type {{index: number, source: string, revision: string}|null} */
+  let repairing = null;
+  /** @type {Promise<boolean>|null} */
+  let repairSave = null;
   let catalog = null;
   let warehouse = null;
   let warehouseLoad = null;
@@ -115,6 +122,8 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     pendingLoad = request('/api/quick-capture/profiles', {cache: 'no-store'}).then(response => {
       if (state.auth !== auth) return;
       profiles = normalizeCaptureProfiles(response.profiles);
+      invalidProfiles = response.invalidProfiles || [];
+      storageUnavailable = false;
       revision = response.editRevision;
       loaded = true;
       if (!force) {
@@ -127,7 +136,14 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
         }
         redraw();
       }
-    }).catch(error => {if (force) throw error; toast(error.message, true);}).finally(() => {pendingLoad = null;});
+    }).catch(error => {
+      if (force) throw error;
+      // A damaged sidecar never prevents use of the independent standard pairing workflow.
+      // Do not permit a new profile write until the original file is repaired.
+      profiles = []; invalidProfiles = []; revision = ''; storageUnavailable = true;
+      selected = 'standard'; loaded = true;
+      toast(error.message, true); redraw();
+    }).finally(() => {pendingLoad = null;});
     return pendingLoad;
   }
 
@@ -370,9 +386,12 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
     if (!loaded) return '';
     const options = [[STANDARD_CAPTURE_PROFILE.id, t('capture.standard')], ...profiles.map(item => [item.id, item.name])];
     return renderTemplate('profileToolbar', {
+      warning: storageUnavailable || invalidProfiles.length ? renderTemplate('profileWarning', {
+        message: t(storageUnavailable ? 'capture.storageUnavailable' : 'capture.repairNotice'),
+      }) : '',
       controls: renderTemplate('selectorControls', {
         select: selectInput(t('capture.profile'), 'captureProfileId', options, selected),
-        manage: actionButton({icon: editIcon, label: t('capture.title'), action: 'quick-capture-profile-manage', disabled: dirty || Boolean(committed) || saving}),
+        manage: actionButton({icon: editIcon, label: t('capture.title'), action: 'quick-capture-profile-manage', disabled: storageUnavailable || dirty || Boolean(committed) || saving}),
       }),
     });
   }
@@ -381,9 +400,9 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
    * Opens the shared WCM modal to manage capture profiles, not an inline toolbar.
    */
   function manageProfiles() {
-    if (!loaded || saving || dirty || committed) return;
+    if (!loaded || storageUnavailable || saving || dirty || committed) return;
     modal.showModal(t('capture.title'), renderTemplate('profileManagement', {
-      profiles: composeMarkup([STANDARD_CAPTURE_PROFILE, ...profiles].map(profile => renderTemplate('profileManagementRow', {
+      profiles: composeMarkup([...[STANDARD_CAPTURE_PROFILE, ...profiles].map(profile => renderTemplate('profileManagementRow', {
         id: profile.id,
         name: profile.builtIn ? t('capture.standard') : profile.name,
         description: profile.builtIn ? t('quickCapture.producerHint') : profile.fields.map(field => t(CAPTURE_FIELDS.find(item => item.key === field.key)?.label || field.key)).join(' · '),
@@ -397,9 +416,80 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
           profile.builtIn ? '' : actionButton({icon: deleteIcon, label: t('capture.delete'),
             action: 'quick-capture-profile-delete-one', data: {id: profile.id}}),
         ]),
-      }))),
+      })), ...invalidProfiles.map(item => renderTemplate('profileManagementRow', {
+        id: `damaged-${item.index}`,
+        name: item.name || t('capture.repair'),
+        description: t('capture.repairNotice'),
+        actions: actionButton({icon: editIcon, label: t('capture.repair'),
+          action: 'quick-capture-profile-repair-one', data: {index: item.index}}),
+      }))]),
       newButton: actionButton({icon: plusIcon, label: t('capture.new'), action: 'quick-capture-profile-new'}),
     }), true);
+  }
+
+  /**
+   * Presents the original damaged JSON in a guarded editor without coercing
+   * unknown fields or silently discarding data from older installations.
+   * @param {number} index Original position in the account's stored array.
+   */
+  function openRepairProfile(index) {
+    const entry = invalidProfiles.find(item => item.index === index);
+    if (!entry || saving) return;
+    repairing = {index, source: entry.source, revision};
+    modal.showModal(t('capture.repair'), renderTemplate('profileRepairEditor', {
+      input: areaInput(t('capture.repairJson'), 'captureRepairJson', entry.source, {required: true}),
+      save: actionButton({icon: successIcon, variant: 'primary', type: 'submit', label: t('common.actions.save')}),
+    }), true, 'replace');
+    modal.registerEditor({
+      /** Detects a changed JSON repair draft without auto-normalizing its source.
+       * @return {boolean} Whether the original JSON has been edited. */
+      isDirty: () => Boolean(repairing && (/** @type {HTMLTextAreaElement|null} */ (document.querySelector('[name="captureRepairJson"]')))?.value !== repairing.source),
+      /** Exposes the current repair operation to the shared modal guard.
+       * @return {Promise<boolean>|null} Current repair operation. */
+      pending: () => repairSave,
+      /** Delegates guarded and direct saves to the same repair operation.
+       * @return {Promise<boolean>} Confirmed repair operation. */
+      save: () => saveRepairProfile(),
+      /** Prevents guard saves when the repair draft is no longer active.
+       * @return {boolean} Whether a damaged record is selected. */
+      canSave: () => Boolean(repairing),
+      /** Removes only the transient repair draft, leaving the server record intact. */
+      discard: () => {repairing = null;},
+    });
+  }
+
+  /**
+   * Repairs exactly one invalid profile with a strongly conditional write.
+   * @return {Promise<boolean>} True after the corrected record was persisted.
+   */
+  function saveRepairProfile() {
+    if (repairSave) return repairSave;
+    if (!repairing) return Promise.resolve(false);
+    const form = /** @type {HTMLFormElement|null} */ (document.getElementById('quick-capture-profile-repair-form'));
+    if (!form?.reportValidity()) return Promise.resolve(false);
+    let profile;
+    try {
+      profile = normalizeCaptureProfiles([JSON.parse(/** @type {HTMLTextAreaElement} */
+        (form.elements.namedItem('captureRepairJson')).value)])[0];
+    } catch {toast(t('api.errors.invalidCaptureProfiles'), true); return Promise.resolve(false);}
+    const index = repairing.index;
+    const task = request('/api/quick-capture/profiles/repair', {
+      method: 'PUT', headers: editCondition(repairing.revision), body: JSON.stringify({index, profile}),
+    }).then(result => {
+      profiles = normalizeCaptureProfiles(result.profiles);
+      invalidProfiles = result.invalidProfiles || [];
+      revision = result.editRevision;
+      repairing = null;
+      modal.closeModal(); redraw();
+      return true;
+    }).catch(async error => {
+      // Keep the original validator and JSON on a conflict. Retrying without
+      // reopening must not accidentally overwrite a different damaged record.
+      toast(error.status === 412 ? t('api.errors.editConflict') : error.message, true);
+      return false;
+    }).finally(() => {repairSave = null;});
+    repairSave = task;
+    return task;
   }
 
   /**
@@ -891,6 +981,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
       method: 'PUT', headers: editCondition(revision), body: JSON.stringify({profiles: normalizeCaptureProfiles(next)}),
     });
     profiles = normalizeCaptureProfiles(result.profiles);
+    invalidProfiles = result.invalidProfiles || [];
     revision = result.editRevision;
     return true;
   }
@@ -1107,7 +1198,7 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
 
   /** Resets account-owned profile state after an authentication boundary. */
   function reset() {
-    stopCamera(); resetEntry(); profiles = []; revision = ''; loaded = false; pendingLoad = null;
+    stopCamera(); resetEntry(); profiles = []; invalidProfiles = []; repairing = null; repairSave = null; storageUnavailable = false; revision = ''; loaded = false; pendingLoad = null;
     catalog = null; pendingCatalog = null; catalogError = '';
     warehouse = null; warehouseLoad = null; warehouseError = '';
     selected = 'standard'; count = 0; editing = null; editingBaseline = null; editingIsNew = false; fieldOrder = []; profileSave = null;
@@ -1145,6 +1236,11 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
      * @return {Promise<void>} Action completion.
      */
     'quick-capture-profile-delete-one': button => deleteProfile(button.dataset.id || ''),
+    /** Opens the original damaged profile for explicit JSON repair.
+     * @param {HTMLElement} button Repair action.
+     * @return {void} Opens the repair modal synchronously when the entry exists.
+     */
+    'quick-capture-profile-repair-one': button => openRepairProfile(Number(button.dataset.index)),
     /** Opens the currently selected profile editor.
      * @return {Promise<void>|undefined} Handler completion.
      */
@@ -1208,10 +1304,11 @@ export function createCaptureProfiles({state, modal, refresh, redraw}) {
   document.addEventListener('submit', event => {
     if (state.page !== 'quick-capture') return;
     const form = /** @type {HTMLFormElement} */ (event.target);
-    if (!['quick-capture-entry-form', 'quick-capture-profile-form'].includes(form.id)) return;
+    if (!['quick-capture-entry-form', 'quick-capture-profile-form', 'quick-capture-profile-repair-form'].includes(form.id)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    const task = form.id === 'quick-capture-entry-form' ? beginSaveNext(form) : saveProfile(form);
+    const task = form.id === 'quick-capture-entry-form' ? beginSaveNext(form) :
+      form.id === 'quick-capture-profile-repair-form' ? saveRepairProfile() : saveProfile(form);
     void task.catch(error => toast(error.message, true));
   }, {capture: true});
   document.addEventListener('input', event => {

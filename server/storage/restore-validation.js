@@ -7,6 +7,7 @@ import {loadCollectionFiles, writeCollectionFiles, hasCollectionTransaction} fro
 import {validateWarehouse, emptyWarehouse} from './warehouse-store.js';
 import {validateStore} from '../domain/auth-store.js';
 import {imageSignatureMatches} from './photos.js';
+import {validateCaptureProfileRestore} from './capture-profile-store.js';
 
 /**
  * Computes SHA-256 with bounded memory, including for large backup archives.
@@ -121,6 +122,8 @@ export function validatePreview(root, {writeMigrated = false} = {}) {
     try {validateStore(JSON.parse(fs.readFileSync(userFile, 'utf8')));}
     catch {throw fail('Ungültige Benutzerdatei in ZIP-Sicherung', 400, 'api.errors.invalidRestoreUsers');}
   }
+  try {validateCaptureProfileRestore(path.join(directory, 'capture-profiles.json'));}
+  catch {throw fail('Ungültige Erfassungsprofile in ZIP-Sicherung', 400, 'api.errors.invalidRestoreCaptureProfiles');}
   const db = migration.collection;
   validateMedia(root, db, warehouse);
   if (writeMigrated && migration.changed) {
