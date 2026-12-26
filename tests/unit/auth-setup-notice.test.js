@@ -20,7 +20,7 @@ test('new account store exposes a non-secret setup notice only until initial adm
   assert.match(id, /^[a-f0-9-]{36}$/);
   assert.notEqual(id, initial.users[0].id);
   assert.deepEqual(sessionInfo(request), {required: false, user: null, canManageUsers: false, setupNoticeId: id});
-  const password = lines.join('\n').match(/Startpasswort: ([A-Za-z0-9_-]+)/)[1];
+  const password = lines.join('\n').match(/initial password: ([A-Za-z0-9_-]+)/)[1];
   initializeAuth();
   assert.equal(sessionInfo(request).setupNoticeId, id, 'restart does not create another notice');
   const response = {setHeader(name, value) {if (name === 'Set-Cookie') request.headers.cookie = value.split(';')[0];}};

@@ -8,7 +8,7 @@ for (const [key, value] of Object.entries(readEnvironmentFile(envPath))) {
 }
 const configuredPort = Number(process.env.PORT ?? 3100);
 if (!Number.isInteger(configuredPort) || configuredPort < 1 || configuredPort > 65535) {
-  throw new Error('PORT muss eine ganze Zahl zwischen 1 und 65535 sein.');
+  throw new Error('PORT must be an integer between 1 and 65535.');
 }
 export const PORT = configuredPort;
 export const HOST = process.env.HOST || '0.0.0.0';
@@ -23,7 +23,7 @@ export const DATA_ROOT = path.resolve(process.env.WHISKY_DATA_DIR || process.cwd
 function boolConfig(name, fallback) {
   const value = String(process.env[name] ?? fallback).toLowerCase();
   if (!['true', 'false', '1', '0'].includes(value)) {
-    throw new Error(`${name} muss true oder false sein.`);
+    throw new Error(`${name} must be true or false.`);
   }
   return value === 'true' || value === '1';
 }
@@ -38,7 +38,7 @@ function boolConfig(name, fallback) {
 function portConfig(name, fallback) {
   const p = Number(process.env[name] ?? fallback);
   if (!Number.isInteger(p) || p < 1 || p > 65535) {
-    throw new Error(`${name} muss eine ganze Zahl zwischen 1 und 65535 sein.`);
+    throw new Error(`${name} must be an integer between 1 and 65535.`);
   }
   return p;
 }
@@ -49,10 +49,10 @@ export const HTTPS_PORT = portConfig('HTTPS_PORT', 3543);
 export const HTTPS_CERT_FILE = path.resolve(process.env.HTTPS_CERT_FILE || 'certs/server-cert.pem');
 export const HTTPS_KEY_FILE = path.resolve(process.env.HTTPS_KEY_FILE || 'certs/server-key.pem');
 if (!HTTPS_ENABLED && !HTTP_ENABLED) {
-  throw new Error('Mindestens HTTP_ENABLED oder HTTPS_ENABLED muss true sein.');
+  throw new Error('At least one of HTTP_ENABLED and HTTPS_ENABLED must be true.');
 }
 if (HTTPS_ENABLED && HTTP_ENABLED && HTTPS_PORT === PORT) {
-  throw new Error('HTTPS_PORT und PORT muessen unterschiedlich sein.');
+  throw new Error('HTTPS_PORT and PORT must be different.');
 }
 
 /** Browser requests may only address configured local/certificate hosts.

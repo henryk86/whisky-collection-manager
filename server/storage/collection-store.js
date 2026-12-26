@@ -131,7 +131,7 @@ export function initialize() {
     if (migration.conflicts.length) {
       const report = path.join(BACKUP_DIR, `inventory-conflicts-${Date.now()}-${crypto.randomUUID()}.json`);
       writeDurableFile(report, JSON.stringify(migration.conflicts, null, 2) + '\n');
-      console.warn(`Inventarnummern-Migration: ${migration.conflicts.length} Konflikte. Bericht: ${report}`);
+      console.warn(`Inventory number migration: ${migration.conflicts.length} conflicts. Report: ${report}`);
     }
     // warehouse.json, including rooms, furniture and bottle assignments,
     // is NEVER touched by a collection schema upgrade.

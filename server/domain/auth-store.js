@@ -23,12 +23,12 @@ export function validateStore(value) {
     value.users.length > 200 || value.users.some(u => !u || typeof u.id !== 'string' || !u.id || typeof u.username !== 'string' || !/^[a-z0-9._-]{3,32}$/.test(u.username) || !['admin', 'user'].includes(u.role) ||
       typeof u.mustChangePassword !== 'boolean' || typeof u.salt !== 'string' || !/^[a-f0-9]{32}$/.test(u.salt) ||
       typeof u.passwordHash !== 'string' || !/^[a-f0-9]{128}$/.test(u.passwordHash))) {
-    throw Error('user.json ist ungueltig. Der Anmeldeschutz wird nicht abgeschaltet.');
+    throw Error('user.json is invalid. Login protection is not disabled.');
   }
   if (!value.users.some(u => u.role === 'admin')) {
-    throw Error('user.json ist ungueltig: Kein Administratorkonto vorhanden. Der Anmeldeschutz wird nicht abgeschaltet.');
+    throw Error('user.json is invalid: no administrator account exists. Login protection is not disabled.');
   }
   if (new Set(value.users.map(u => u.username)).size !== value.users.length ||
-    new Set(value.users.map(u => u.id)).size !== value.users.length) throw Error('Doppelte Benutzer in user.json.');
+    new Set(value.users.map(u => u.id)).size !== value.users.length) throw Error('Duplicate users in user.json.');
   return value;
 }

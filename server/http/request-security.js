@@ -73,16 +73,16 @@ const HOST_REJECTION_MESSAGE =
 function rejectHost(raw, hostname) {
   // Log once per rejected hostname, with a hard limit to prevent noisy requests
   // from flooding logs or growing an unbounded diagnostic cache.
-  const label = String(hostname || raw || '(fehlend)').replace(/[\r\n\x00-\x1f\x7f]/g, '?').slice(0, 120);
+  const label = String(hostname || raw || '(missing)').replace(/[\r\n\x00-\x1f\x7f]/g, '?').slice(0, 120);
   if (!warnedHosts.has(label)) {
     if (warnedHosts.size < MAX_HOST_WARNINGS) {
       warnedHosts.add(label);
       console.warn(
-        `Abgelehnter HTTP-Host: ${label}. Erlaubte Adressen in ALLOWED_HOSTS oder CERT_DNS_NAMES/CERT_IP_ADDRESSES eintragen.`);
+        `Rejected HTTP host: ${label}. Add permitted addresses to ALLOWED_HOSTS or CERT_DNS_NAMES/CERT_IP_ADDRESSES.`);
     } else if (!warnedHostLimit) {
       warnedHostLimit = true;
       console.warn(
-        'Weitere abgelehnte Hosts werden nicht mehr einzeln protokolliert (Limit: 20). ALLOWED_HOSTS und CERT_DNS_NAMES/CERT_IP_ADDRESSES pruefen.');
+        'Further rejected hosts are no longer logged individually (limit: 20). Check ALLOWED_HOSTS and CERT_DNS_NAMES/CERT_IP_ADDRESSES.');
     }
   }
   throw fail(

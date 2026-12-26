@@ -102,7 +102,7 @@ async function launchTestServer(dir, backupControl, prepareAssets, measureMemory
   const passwordReady = new Promise(resolve => {resolvePassword = resolve;});
   const captureStartup = chunk => {
     startupOutput = (startupOutput + chunk.toString()).slice(-4096);
-    const password = startupOutput.match(/Startpasswort: ([A-Za-z0-9_-]+)\r?\n/)?.[1];
+    const password = startupOutput.match(/(?:initial password|Startpasswort): ([A-Za-z0-9_-]+)\r?\n/)?.[1];
     if (password) resolvePassword(password);
   };
   child.stdout.on('data', captureStartup);

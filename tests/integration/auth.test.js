@@ -76,7 +76,7 @@ test(
       );
       assert.equal((await call('/api/auth/users')).status, 401);
       assert.equal((await call('/api/auth/login', 'POST', {username: 'admin', password: 'wrong'})).status, 401);
-      const initialPassword = output.match(/Startpasswort: ([A-Za-z0-9_-]+)/)?.[1];
+      const initialPassword = output.match(/initial password: ([A-Za-z0-9_-]+)/)?.[1];
       assert.ok(initialPassword, `Initial password was not emitted to operator log: ${output}`);
       assert.equal(JSON.stringify(seed).includes(initialPassword), false);
       const first = await call('/api/auth/login', 'POST', {username: 'admin', password: initialPassword});
@@ -236,7 +236,7 @@ test(
           encoding: 'utf8',
         }
       );
-      assert.match(result, /Neues Startpasswort fuer admin: [A-Za-z0-9_-]+/);
+      assert.match(result, /New initial password for admin: [A-Za-z0-9_-]+/);
       const after = JSON.parse(fs.readFileSync(path.join(data, 'data/user.json'), 'utf8'));
       assert.equal(after.loginRequired, true);
       assert.equal(after.users[0].username, 'admin');
@@ -257,7 +257,7 @@ test(
         assert.equal(fs.readFileSync(file, 'utf8'), before);
       }
       const targeted = run('--user', 'second-admin');
-      const temporary = targeted.match(/Neues Startpasswort fuer second-admin: ([A-Za-z0-9_-]+)/)?.[1];
+      const temporary = targeted.match(/New initial password for second-admin: ([A-Za-z0-9_-]+)/)?.[1];
       assert.ok(temporary);
       const recovered = JSON.parse(fs.readFileSync(file, 'utf8'));
       assert.equal(recovered.loginRequired, true);
@@ -288,8 +288,8 @@ test('offline admin recovery rejects a store without administrators without modi
       for (const args of [[], ['--user', 'collector']]) {
         assert.throws(() => execFileSync(process.execPath, ['scripts/reset-admin-password.js', ...args], {
           cwd: root, env: {...process.env, WHISKY_DATA_DIR: data}, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
-        }), error => error.status === 1 && /Kein Administratorkonto vorhanden/.test(error.stderr) &&
-          !/Mehrere Administratorkonten vorhanden/.test(error.stderr) && !error.stdout);
+        }), error => error.status === 1 && /no administrator account exists/.test(error.stderr) &&
+          !/Multiple administrator accounts exist/.test(error.stderr) && !error.stdout);
         assert.equal(fs.readFileSync(file, 'utf8'), before);
       }
     }

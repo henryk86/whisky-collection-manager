@@ -172,10 +172,10 @@ test(
       assert.equal((await requestWithHost('localhost:3543')).status, 200);
       // stderr is streamed from a separate process; allow the last event to
       // arrive.
-      for (let i = 0; i < 20 && !warnings.join('').includes('Abgelehnter HTTP-Host:'); i++) {
+      for (let i = 0; i < 20 && !warnings.join('').includes('Rejected HTTP host:'); i++) {
         await new Promise(resolve => setTimeout(resolve, 10));
       }
-      const matches = warnings.join('').match(/Abgelehnter HTTP-Host: attacker\.example/g) || [];
+      const matches = warnings.join('').match(/Rejected HTTP host: attacker\.example/g) || [];
       assert.equal(matches.length, 1, warnings.join(''));
       assert.match(warnings.join(''), /ALLOWED_HOSTS/);
     } finally {await context.stop();}
@@ -265,13 +265,13 @@ test(
       }
       assert.equal(await statusWithHost('untrusted-23.example'), 421);
       // Collect any last stderr event from the child before checking the log.
-      for (let i = 0; i < 30 && !warnings.join('').includes('Weitere abgelehnte Hosts'); i++) {
+      for (let i = 0; i < 30 && !warnings.join('').includes('Further rejected hosts'); i++) {
         await new Promise(resolve => setTimeout(resolve, 10));
       }
       const output = warnings.join('');
-      assert.equal((output.match(/Abgelehnter HTTP-Host:/g) || []).length, 20, output);
+      assert.equal((output.match(/Rejected HTTP host:/g) || []).length, 20, output);
       assert.equal(
-        (output.match(/Weitere abgelehnte Hosts werden nicht mehr einzeln protokolliert/g) || []).length,
+        (output.match(/Further rejected hosts are no longer logged individually/g) || []).length,
         1,
         output
       );

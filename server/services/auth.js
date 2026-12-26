@@ -59,7 +59,7 @@ const identity = () => {
  * @throws {Error} If the file is missing or invalid; authentication does not silently fall back to anonymous access.
  */
 function store() {
-  if (!fs.existsSync(FILE)) throw Error('user.json fehlt; Anmeldung wird aus Sicherheitsgruenden nicht deaktiviert.');
+  if (!fs.existsSync(FILE)) throw Error('user.json is missing; for security reasons, login protection is not disabled.');
   const signature = identity();
   if (!current || signature !== fileIdentity) {
     // Restores and manual edits revoke all sessions, including administrator
@@ -212,8 +212,8 @@ export function initializeAuth() {
         JSON.stringify({schemaVersion: 1, loginRequired: false, users: [user], setupNoticeId: crypto.randomUUID()}, null, 2) + '\n',
         {exclusive: true}
       );
-      console.log(`WCM Erstzugang: Benutzer admin, einmaliges Startpasswort: ${password}`);
-      console.log('Das Passwort muss bei der ersten Anmeldung geaendert werden. Es wird nicht erneut angezeigt.');
+      console.log(`WCM first access: user admin, one-time initial password: ${password}`);
+      console.log('The password must be changed at the first sign-in. It will not be shown again.');
       console.warn('Login protection is initially disabled. Any device that can reach WCM can read and modify the collection. Enable login protection in shared networks.');
     } catch (error) {if (error.code !== 'EEXIST') throw error;}
   }
@@ -659,10 +659,10 @@ export async function resetAdminPassword(username) {
   const data = structuredClone(store());
   const admins = data.users.filter(user => user.role === 'admin');
   if (username === undefined && admins.length > 1) {
-    throw Error(`Mehrere Administratorkonten vorhanden: ${admins.map(user => user.username).join(', ')}. Bitte --user <username> angeben.`);
+    throw Error(`Multiple administrator accounts exist: ${admins.map(user => user.username).join(', ')}. Specify --user <username>.`);
   }
   const admin = username === undefined ? admins[0] : admins.find(user => user.username === username);
-  if (!admin) throw Error('Administratorkonto nicht gefunden. Bitte einen gueltigen Administrator mit --user <username> angeben.');
+  if (!admin) throw Error('Administrator account not found. Specify a valid administrator with --user <username>.');
   const password = crypto.randomBytes(18).toString('base64url');
   Object.assign(admin, await hashPassword(password), {mustChangePassword: true});
   save(data);

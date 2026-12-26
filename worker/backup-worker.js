@@ -28,7 +28,7 @@ const APP = process.env.APP_INTERNAL_URL || 'https://127.0.0.1:3543';
 if (process.env.NODE_ENV === 'production') {
   const url = new URL(APP);
   if (url.protocol !== 'https:' || !['127.0.0.1', 'localhost'].includes(url.hostname)) {
-    throw new Error('Backup-Verbindung muss HTTPS auf localhost verwenden.');
+    throw new Error('The backup connection must use HTTPS on localhost.');
   }
 }
 const SAFE_ID = /^[0-9a-f]{8}-[0-9a-f-]{20,50}$/i;
@@ -381,7 +381,7 @@ function localTargetIdentity(profile, repo) {
  */
 function recordWarning(warnings, code, error) {
   if (!warnings.includes(code)) warnings.push(code);
-  console.warn(`[Backup-Worker] ${code}: ${unexpectedBackupDiagnostic(error)}`);
+  console.warn(`[Backup worker] ${code}: ${unexpectedBackupDiagnostic(error)}`);
 }
 
 /**
@@ -863,13 +863,13 @@ export function createWorker() {
     await processQueue();
     // Unref is not used: the worker must stay alive to execute schedules.
     setInterval(() => {
-      processQueue().catch(error => console.error('Backup-Worker:', error));
+      processQueue().catch(error => console.error('Backup worker:', error));
     }, 15000);
     setInterval(
       () => {loadRemotes().then(flush).catch(console.error);},
       300000
     );
-    console.log(`Backup-Worker gestartet (Zeitzone: ${TZ})`);
+    console.log(`Backup worker started (time zone: ${TZ})`);
   }
   return {
     start, processQueue,

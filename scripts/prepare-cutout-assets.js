@@ -58,7 +58,7 @@ function valid(bytes, entry) {
 async function download(entry) {
   const target = path.join(root, 'public', entry.name);
   if (fs.existsSync(target) && valid(fs.readFileSync(target), entry)) return;
-  if (process.argv.includes('--verify')) throw new Error(`${entry.name} fehlt oder ist beschädigt. npm run cutout:prepare ausführen.`);
+  if (process.argv.includes('--verify')) throw new Error(`${entry.name} is missing or damaged. Run npm run cutout:prepare.`);
   fs.mkdirSync(path.dirname(target), {recursive: true});
   let content;
   let lastError;
@@ -67,27 +67,27 @@ async function download(entry) {
       const response = await fetch(url, {signal: AbortSignal.timeout(120000)});
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const candidate = Buffer.from(await response.arrayBuffer());
-      if (!valid(candidate, entry)) throw new Error('Dateigröße, Format oder Prüfsumme stimmt nicht');
+      if (!valid(candidate, entry)) throw new Error('File size, format or checksum does not match');
       content = candidate;
       break;
     } catch (error) {
       lastError = error;
-      console.warn(`${entry.name}: Downloadversuch fehlgeschlagen (${error.message})`);
+      console.warn(`${entry.name}: download attempt failed (${error.message})`);
     }
   }
-  if (!content) throw new Error(`${entry.name}: ${lastError?.message || 'Keine Quelle erreichbar'}`);
+  if (!content) throw new Error(`${entry.name}: ${lastError?.message || 'No source reachable'}`);
   const temp = `${target}.tmp-${process.pid}`;
   try {
     fs.writeFileSync(temp, content, {mode: 0o644}); fs.renameSync(temp, target);
   }
   finally {fs.rmSync(temp, {force: true});}
-  console.log(`${entry.name}: ${content.length} Bytes bereitgestellt`);
+  console.log(`${entry.name}: ${content.length} bytes ready`);
 }
 
 try {
   for (const item of targets) await download(item);
-  console.log('KI-Freistellung: lokale Laufzeit und Modell sind bereit.');
+  console.log('AI cutout: local runtime and model are ready.');
 } catch (error) {
-  console.error(`KI-Freistellung konnte nicht vorbereitet werden: ${error.message}`);
+  console.error(`AI cutout could not be prepared: ${error.message}`);
   process.exitCode = 1;
 }

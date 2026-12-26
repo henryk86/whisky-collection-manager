@@ -10,7 +10,7 @@ const key = path.join(certDir, 'server-key.pem');
 const cert = path.join(certDir, 'server-cert.pem');
 const args = process.argv.slice(2);
 if (args.includes('--help')) {
-  console.log('Aufruf: npm run https:setup -- --ip 192.168.1.50 [--hostname whisky.local]');
+  console.log('Usage: npm run https:setup -- --ip 192.168.1.50 [--hostname whisky.local]');
   process.exit(0);
 }
 const envPath = path.join(root, '.env');
@@ -26,7 +26,7 @@ else {
 }
 const httpsPort = Number(portValue);
 if (!Number.isInteger(httpsPort) || httpsPort < 1 || httpsPort > 65535) {
-  throw Error('HTTPS_PORT muss eine ganze Zahl zwischen 1 und 65535 sein.');
+  throw Error('HTTPS_PORT must be an integer between 1 and 65535.');
 }
 const ips = ['127.0.0.1'];
 const names = ['localhost'];
@@ -34,30 +34,30 @@ for (let i = 0; i < args.length; i++) {
   if (args[i] === '--ip') {
     const ip = args[++i];
     if (!ip || net.isIP(ip) === 0) {
-      throw Error('Nach --ip muss eine gueltige IP-Adresse folgen.');
+      throw Error('--ip must be followed by a valid IP address.');
     }
     ips.push(ip);
   }
   else if (args[i] === '--hostname') {
     const name = args[++i];
     if (!name || name.length > 253 || !/^(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/i.test(name)) {
-      throw Error('Ungueltiger Hostname.');
+      throw Error('Invalid hostname.');
     }
     names.push(name);
   }
   else {
-    throw Error(`Unbekanntes Argument: ${args[i]}`);
+    throw Error(`Unknown argument: ${args[i]}`);
   }
 }
 if (ips.length === 1) {
   const found = Object.values(os.networkInterfaces()).flat().filter(x => x && !x.internal && x.family === 'IPv4').map(x => x.address);
   if (found.length === 1) {
     ips.push(found[0]);
-    console.log(`Erkannte LAN-IP: ${found[0]}`);
+    console.log(`Detected LAN IP: ${found[0]}`);
   }
   else {
     console.warn(
-      'Mehrere oder keine LAN-IPs erkannt. Bitte --ip <Laptop-IP> angeben, damit das Zertifikat auf dem Smartphone funktioniert.');
+      'Multiple or no LAN IPs detected. Specify --ip <laptop IP> so that the certificate works on the smartphone.');
   }
 }
 const sans = [...new Set([...names.map(x => 'DNS:' + x), ...ips.map(x => 'IP:' + x)])];
@@ -79,7 +79,7 @@ if (!mkcert.error && mkcert.status === 0) {
   // automatically.
   const result = command('mkcert', ['-cert-file', cert, '-key-file', key, ...names, ...ips]);
   if (result.error || result.status !== 0) {
-    throw Error('mkcert-Zertifikat konnte nicht erstellt werden.');
+    throw Error('The mkcert certificate could not be created.');
   }
 }
 else {
@@ -105,7 +105,7 @@ else {
     ]
   );
   if (result.error || result.status !== 0) {
-    throw Error('OpenSSL fehlgeschlagen. Installiere OpenSSL oder mkcert.');
+    throw Error('OpenSSL failed. Install OpenSSL or mkcert.');
   }
 }
 try {
@@ -134,15 +134,15 @@ setEnv('HTTPS_KEY_FILE', 'certs/server-key.pem');
 // No insecure HTTP endpoint after setup; can be deliberately enabled later.
 setEnv('HTTP_ENABLED', 'false');
 fs.writeFileSync(envPath, env.endsWith('\n') ? env : env + '\n');
-console.log(`\nZertifikat erstellt (${generatedBy}). HTTPS in .env aktiviert, HTTP deaktiviert.`);
-console.log('Server starten: npm start');
+console.log(`\nCertificate created (${generatedBy}). HTTPS enabled and HTTP disabled in .env.`);
+console.log('Start the server: npm start');
 console.log(`URL: https://${ips.at(-1)}:${httpsPort}/`);
 if (generatedBy === 'mkcert') {
   console.log(
-    'WICHTIG: mkcert -install auf dem Laptop und Root-CA auf dem Smartphone als vertrauenswuerdig installieren.');
+    'IMPORTANT: Run mkcert -install on the laptop and install the root CA as trusted on the smartphone.');
 }
 else {
   console.log(
-    'WARNUNG: Selbstsigniertes Zertifikat. Der Browser wird es ohne explizite Vertrauensstellung ablehnen; Kamera/Scanner sind dann nicht garantiert verfuegbar. mkcert wird empfohlen.');
+    'WARNING: Self-signed certificate. The browser will reject it unless it is explicitly trusted; camera/scanner availability is then not guaranteed. mkcert is recommended.');
 }
-console.log('Zertifikat bei IP-/Hostname-Wechsel neu erzeugen. Private Keys niemals hochladen.');
+console.log('Regenerate the certificate when the IP address or hostname changes. Never upload private keys.');
