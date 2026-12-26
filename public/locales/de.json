@@ -2533,6 +2533,7 @@
   "insurance.evidenceNote": "Eigene Fotos und ausdrücklich markierte Kaufnachweise werden gezählt; Whiskybase-Bilder und sonstige Anhänge gelten nicht als Kauf- oder Besitznachweis. Die Prüfung betrifft erfasste Angaben, nicht deren Echtheit oder Anerkennung durch Versicherer. Anschaffungskosten sind keine Wiederbeschaffungswerte.",
   "insurance.includeSamples": "Samples einbeziehen",
   "insurance.includeOpen": "Offene Flaschen einschließen",
+  "insurance.excludeOpen": "Offene Flaschen ausschließen",
   "insurance.excludeSamples": "Samples ausschließen",
   "insurance.samplesIncluded": "Samples einbezogen",
   "insurance.samplesExcluded": "Samples ausgeschlossen",

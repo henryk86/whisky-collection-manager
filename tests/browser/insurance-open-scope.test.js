@@ -25,11 +25,21 @@ test('browser: insurance, finance and settings use the same accessible opened-bo
     assert.ok(await insurance.evaluate(node => node.getBoundingClientRect().height >= 44), 'insurance scope uses the standard action height');
     const initial = await snapshot(insurance);
     assert.equal(initial.pressed, 'true');
+    assert.equal(initial.label, 'Offene Flaschen ausschließen');
+    const samples = page.locator('[data-act="insurance-samples"]');
+    const samplesStart = await snapshot(samples);
     await insurance.click();
     await page.locator('[data-act="insurance-open"][aria-pressed="false"]').waitFor();
     const excluded = await snapshot(insurance);
-    assert.equal(excluded.label, initial.label);
+    assert.equal(excluded.label, 'Offene Flaschen einschließen');
     assert.notEqual(excluded.icon, initial.icon);
+    // Both scope switches pair the same icon with the same kind of action.
+    await samples.click();
+    await page.locator(`[data-act="insurance-samples"][aria-pressed="${samplesStart.pressed === 'true' ? 'false' : 'true'}"]`).waitFor();
+    for (const state of [samplesStart, await snapshot(samples)]) {
+      assert.equal(state.icon, state.pressed === 'true' ? initial.icon : excluded.icon);
+      assert.match(state.label, state.pressed === 'true' ? /ausschließen/ : /einbeziehen/);
+    }
     await page.locator('[data-act="analytics-section"][data-section="finance"]').first().click();
     const finance = page.locator('[data-act="finance-open"]');
     await finance.waitFor({state: 'visible'});
@@ -41,7 +51,7 @@ test('browser: insurance, finance and settings use the same accessible opened-bo
     assert.equal(financeStart.classes, initial.classes);
     await finance.click();
     await page.locator('[data-act="finance-open"][aria-pressed="false"]').waitFor();
-    assert.deepEqual(await snapshot(finance), {...financeStart, pressed: 'false', icon: excluded.icon});
+    assert.deepEqual(await snapshot(finance), {...financeStart, pressed: 'false', icon: excluded.icon, label: excluded.label});
     await page.locator('[data-act="analytics-section"][data-section="insurance"]').first().click();
     assert.equal(await insurance.getAttribute('aria-pressed'), 'false', 'finance does not override insurance state');
     await open({query: '?view=settings'});
@@ -54,7 +64,7 @@ test('browser: insurance, finance and settings use the same accessible opened-bo
     assert.equal(settingsState.pressed, 'true');
     await settings.click();
     await page.locator('[data-settings-panel="transfer"] [data-act="insurance-open"][aria-pressed="false"]').waitFor();
-    assert.equal(await settings.innerText(), initial.label);
+    assert.equal(await settings.innerText(), excluded.label);
     for (const [width, theme] of [[390, 'dark'], [1440, 'light']]) {
       await page.setViewportSize({width, height: 900});
       await page.evaluate(value => {document.documentElement.dataset.theme = value;}, theme);

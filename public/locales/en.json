@@ -2533,6 +2533,7 @@
   "insurance.evidenceNote": "Only personal photos and explicitly designated purchase evidence count; Whiskybase images and other attachments are not purchase or ownership evidence. The checklist concerns recorded details, not their authenticity or acceptance by insurers. Acquisition costs are not replacement values.",
   "insurance.includeSamples": "Include samples",
   "insurance.includeOpen": "Include opened bottles",
+  "insurance.excludeOpen": "Exclude opened bottles",
   "insurance.excludeSamples": "Exclude samples",
   "insurance.samplesIncluded": "Samples included",
   "insurance.samplesExcluded": "Samples excluded",

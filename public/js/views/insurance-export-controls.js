@@ -11,7 +11,8 @@ const renderTemplate = await loadTemplates('analytics/insurance.html');
 
 /**
  * Renders a shared opened-bottle scope control in insurance and finance with
- * identical accessible label, icon, size and pressed-state meaning.
+ * the same action label, icon, size and pressed-state meaning. As for samples,
+ * label and icon name the next action; `aria-pressed` reports the current scope.
  * @param {boolean} includeOpen Whether opened bottles are included.
  * @param {string=} action Delegated action of the owning section.
  * @return {!import('../ui/render-plan.js').RenderPlan} Scope toggle button.
@@ -19,7 +20,7 @@ const renderTemplate = await loadTemplates('analytics/insurance.html');
 export function openedBottleScope(includeOpen, action = 'insurance-open') {
   return actionButton({
     icon: includeOpen ? minusIcon : plusIcon,
-    label: t('insurance.includeOpen'),
+    label: t(includeOpen ? 'insurance.excludeOpen' : 'insurance.includeOpen'),
     action,
     attributes: {'aria-pressed': String(includeOpen)},
   });

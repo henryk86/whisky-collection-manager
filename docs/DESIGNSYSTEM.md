@@ -18,8 +18,10 @@ Die Anwendung verwendet bestehende Farben und Typografie; das Designsystem verei
 
 Der Umfangsschalter für offene Flaschen wird über `openedBottleScope()` in
 `public/js/views/insurance-export-controls.js` für Versicherung, Einstellungen
-und Finanzen identisch gerendert. Sein Label bleibt beim Schalten stabil;
-`aria-pressed="true"` bedeutet immer „offene Flaschen enthalten“. Jede Ansicht
+und Finanzen identisch gerendert. Wie beim Samples-Schalter benennen Label und
+Icon die nächste Aktion: Minus mit „ausschließen“, solange offene Flaschen
+enthalten sind, sonst Plus mit „einschließen“. `aria-pressed="true"` bedeutet
+immer „offene Flaschen enthalten“. Jede Ansicht
 behält ihren eigenen fachlichen Zustand und die eigene delegierte Aktion.
 Der beschriftete Schalter verwendet in allen drei Ansichten die reguläre
 44-px-Mindesthöhe der Standardaktionen, auch innerhalb des Exportbereichs.

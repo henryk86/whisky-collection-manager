@@ -64,8 +64,8 @@ bleiben unverändert. Bestehende Kommentare werden dafür nicht gekürzt.
 Der Skalierungstest importiert isolierte Bestände mit 10, 100, 600 und 3000 Flaschen über die öffentliche API. Der Direktaufruf derselben einzelnen Abfüllung muss in allen Fällen ohne vollständige Sammlung oder Lagerverwaltung auskommen und insgesamt unter 4000 Byte API-Antworten bleiben. Die Tests messen keine Server-Laufzeitgrenze. Chromium protokolliert zusätzlich Skript- und Task-Zeit über CDP, ohne absolute Zeitgrenzen wegen unterschiedlicher Hardware und Runner-Last. Fotodaten, echte Mobilgeräte und langfristige CPU-/Speicherbelastung erfordern weiterhin getrennte Messungen.
 
 **Umfangsschalter und Kategorienamen (W-7/W-8):**
-`tests/browser/insurance-open-scope.test.js` prüft die gleiche, dauerhaft
-zugängliche Beschriftung sowie `aria-pressed` und Icon/Größe in Versicherungs-,
+`tests/browser/insurance-open-scope.test.js` prüft die gleiche, zum
+Icon passende Aktionsbeschriftung sowie `aria-pressed` und Größe in Versicherungs-,
 Finanz- und Einstellungsansicht, einschließlich voneinander unabhängiger
 Fachzustände. `tests/integration/custom-categories.test.js` unterscheidet
 Kategorienamenkonflikte (409 `api.errors.categoryNameTaken`) von strukturell
