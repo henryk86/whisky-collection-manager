@@ -1,14 +1,14 @@
-# Teststatus - Whisky Collection Manager v1.36.0
+# Test status - Whisky Collection Manager v1.36.1
 
-**Stand:** 2026-12-26. Automatischer Release-Snapshot v1.36.0 aus Merge dfc6290be505. Vorheriger Release: v1.35.1.
+**Date:** 2026-12-26. Automated release snapshot v1.36.1 from merge 28cbba1e2d2a. Previous release: v1.36.0.
 
-## Pruefungen
+## Checks
 
-- `npm test`: **Noch nicht ausgeführt** auf dem Release-Snapshot; die Node-CI des Merge-Quellstands war vor Erstellung des Tags erfolgreich.
-- `npm run test:browser`: **Nicht lokal ausgeführt** auf dem Release-Snapshot; die Browser-CI des Merge-Quellstands war vor Erstellung des Tags erfolgreich.
-- Vor Erstellung des Tags: GitHub-CI fuer den Merge-Quellstand mit `npm run check`, `npm test` und `npm run test:browser`.
-- Release-Metadaten und SHA-256-Quellmanifest werden im Snapshot separat geprueft.
-- Docker/ARM64/AMD64 sowie ZIP-/Offline-Archive werden vom Release-Workflow vor der Veroeffentlichung geprueft.
-- Externe Hardware-/Pi-Pruefungen sind nicht Bestandteil dieses CI-Laufs.
+- `npm test`: **Not run yet** on the release snapshot; the Node CI for the merge source had passed before the tag was created.
+- `npm run test:browser`: **Not run locally** on the release snapshot; the browser CI for the merge source had passed before the tag was created.
+- Before the tag was created: GitHub CI for the merge source with `npm run check`, `npm test` and `npm run test:browser`.
+- Release metadata and the SHA-256 source manifest are checked separately in the snapshot.
+- Docker/ARM64/AMD64 as well as ZIP and offline archives are checked by the release workflow before publication.
+- External hardware/Pi checks are not part of this CI run.
 
-Aenderungen und fruehere Releases: [Changelog](../CHANGELOG.md).
+Changes and earlier releases: [Changelog](../CHANGELOG.md).

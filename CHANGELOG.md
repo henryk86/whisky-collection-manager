@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.36.1 - 2026-12-26
+
+- test: cover samples in the visual collection comparison
+- fix: show bottles and samples separately in the collection overview
+- chore: switch script and server console output to English
+- docs: document the accepted insurance export limitation
+- fix: keep backups restorable with damaged capture profiles and enforce a consistent profile size limit
+- fix: update opened bottle scope labels and improve accessibility in insurance controls
+- fix: enforce release soak gate and restore export control geometry
+- fix: unify opened bottle scope and category errors
+- refactor: reuse resources and scoped events in capture profiles
+- fix: protect capture profile references against category deletion
+- fix: unify capture profile and collection field validation
+- fix: validate and recover quick capture profile sidecar
+- fix: complete capture profile JSDoc contracts
+- fix: protect capture profile edits and resolve revision conflicts
+- fix: stabilize visual filter captures and reduce combobox startup payload
+- fix: prevent merchant combobox listener leaks
+
 ## 1.36.0 - 2026-12-26
 
 - test: align locale resource budgets with updated translations
