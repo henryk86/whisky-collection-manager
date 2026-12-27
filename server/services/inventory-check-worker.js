@@ -1,4 +1,6 @@
 /** Runs only in the isolated inventory scanner. Never modifies the data root. */
+import {randomUUID} from 'node:crypto';
+import {unusedImageIdentity} from '../storage/unused-image.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import {loadCollectionFiles} from '../storage/collection-files.js';
@@ -114,10 +116,14 @@ for (const room of warehouse.rooms) {
 for (const [id, shelf] of Object.entries(warehouse.assignments)) {
   if (!ids.has(id)) issues.push({code: 'stale', name: id, path: shelf});
 }
+const identities = [];
 for (const [file, size] of files) {
   if (live.has(file)) continue;
   sizes.unused += size;
-  issues.push({code: 'unused', path: file, size});
+  const identity = unusedImageIdentity(file);
+  const imageId = identity ? randomUUID() : null;
+  if (imageId) identities.push([imageId, identity]);
+  issues.push({code: 'unused', path: file, size, ...(imageId ? {imageId} : {})});
 }
 const disk = fs.statfsSync(ROOT);
-process.send?.({checked, deep, sizes, free: disk.bavail * disk.bsize, issues, date: new Date().toISOString()});
+process.send?.({identities, checked, deep, sizes, free: disk.bavail * disk.bsize, issues, date: new Date().toISOString()});

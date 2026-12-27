@@ -1,4 +1,4 @@
-import {startCheck, readCheck} from '../services/inventory-check.js';
+import {startCheck, readCheck, removeUnusedImage} from '../services/inventory-check.js';
 import * as settings from '../services/settings.js';
 
 /**
@@ -6,6 +6,16 @@ import * as settings from '../services/settings.js';
  * @type {import('./contract.js').ApiRoute[]}
  */
 export const settingsRoutes = [
+  {
+    method: 'DELETE', path: /^\/api\/inventory-check\/([a-f0-9-]+)\/images\/([a-f0-9-]+)$/,
+    /** Deletes one image authorized by a completed report.
+     * @param {string[]} args Opaque job and image identifiers.
+     * @param {unknown} _body No client path is consumed.
+     * @param {import('node:http').IncomingMessage} req Administrator request.
+     * @return {ReturnType<typeof removeUnusedImage>} Updated storage totals.
+     */
+    run: (args, _body, req) => removeUnusedImage(req, args[0], args[1]),
+  },
   {
     method: 'POST', path: /^\/api\/inventory-check$/,
     /** Starts a read-only scan.

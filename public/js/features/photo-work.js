@@ -1,5 +1,5 @@
 import {request, sessionRevision, invalidateResourceCache, resourceDomainRevision} from '../api.js';
-import {isReferencePhoto, basePhotoPath, activePhotoAdjustment} from '../../../shared/photo-images.js';
+import {isReferencePhoto, basePhotoPath, activePhotoAdjustment, displayPhotoPath} from '../../../shared/photo-images.js';
 import {t, formatNumber} from '../i18n/index.js';
 import {maintenance, maintenanceLink, maintenanceList} from './maintenance.js';
 import {actionButton} from '../ui/buttons.js';
@@ -8,7 +8,7 @@ import {actionToolbar} from '../ui/content.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {replaceContent} from '../ui/dom-renderer.js';
 import {displayImageUrl, formatDateTime} from '../ui/format.js';
-import {paginate} from '../domain/pagination.js';
+import {paginate, SETTINGS_LIST_PAGE_SIZE} from '../domain/pagination.js';
 import {toast, startBackgroundOperation} from '../ui/notifications.js';
 import {damagedPaths} from './inventory-check.js';
 import {markPhoto} from './photo-work-state.js';
@@ -98,7 +98,9 @@ export function photoActions({state, modal}) {
       !data.total ? t('photoWork.empty') : '',
       data.total && mode !== 'ignored' ? actionToolbar(control('run', t('photoWork.process', {count: selected.size}), '', undefined, !selected.size)) : '',
       data.total ? maintenanceList(data, t('detail.actions.addPhotosShort'), 'photo-work', composeMarkup(data.items.map(row => renderTemplate('photoRow', {
-        src: displayImageUrl(row.photo.path, 'thumb'), name: row.name,
+        thumbnail: renderTemplate('thumbnail', {src: displayImageUrl(row.damaged ? row.photo.path : displayPhotoPath(row.photo), 'thumb')}), name: row.name,
+        edit: row.damaged ? '' : actionButton({action: 'photo-editor-open', label: t('common.actions.edit'), icon: editIcon,
+          responsive: true, ariaLabel: t('common.actions.editNamed', {name: row.name}), data: {id: row.bottleId, 'photo-id': row.photo.id}}),
         open: maintenanceLink(row, 'photo-' + row.key),
         select: row.skip ? '' : control('select', t('common.actions.select'), row.key, selected.has(row.key)),
         skip: control('skip', row.skip ? t('common.actions.undo') : t('photoWork.skip'), row.key),
@@ -132,11 +134,16 @@ export function photoActions({state, modal}) {
     };
     displayMaxSide = collection.settings?.photoDisplayMaxSide;
     adjustCutouts = collection.settings?.photoAutomation?.adjustments === true;
-    rows = candidates(collection, state.auth, damagedPaths(state));
-    if (!initial) {
+    owner.refreshPhotoFindings = (refresh = true) => {
+      rows = candidates(collection, state.auth, damagedPaths(state));
       const current = new Set(rows.filter(row => !row.skip && row[mode]).map(row => row.key));
       for (const key of selected) if (!current.has(key)) selected.delete(key);
-    }
+      if (refresh) {
+        const target = document.querySelector('[data-photo-work]');
+        if (target instanceof HTMLElement) draw(target);
+      }
+    };
+    owner.refreshPhotoFindings(false);
     if (initial) {
       selected.clear();
       page = 1;
@@ -200,12 +207,31 @@ export function photoActions({state, modal}) {
      * @return {Promise<void>} Command completion.
      */
     'photo-work': async button => {
-      const host = button.closest('.photo-work')?.querySelector('[data-photo-work]');
+      const finding = button.dataset.command === 'finding';
+      const host = finding ? button.closest('[data-settings-panel]')?.querySelector('[data-photo-work]') :
+        button.closest('.photo-work')?.querySelector('[data-photo-work]');
       if (!(host instanceof HTMLElement) || busy) return;
       const {command, value} = button.dataset;
       const previousFocus = [...host.querySelectorAll('button')].indexOf(button);
       busy = true;
       try {
+        if (finding) {
+          await load(host, false);
+          if (!host.isConnected || maintenance(state) !== owner) return;
+          const row = rows.find(item => item.key === value && item.damaged);
+          if (!row) return toast(t('photoWork.unavailable'), true);
+          mode = row.skip ? 'ignored' : 'damaged';
+          selected.clear();
+          const matches = rows.filter(item => row.skip ? item.skip : !item.skip && item.damaged);
+          page = Math.floor(matches.indexOf(row) / SETTINGS_LIST_PAGE_SIZE) + 1;
+          draw(host);
+          const target = Array.from(host.querySelectorAll('button[data-value]')).find(el => el.getAttribute('data-value') === value);
+          if (target instanceof HTMLElement) {
+            target.focus({preventScroll: true});
+            target.scrollIntoView({block: 'center'});
+          }
+          return;
+        }
         if (!command || maintenance(state) !== owner) return await load(host, true);
         if (command === 'run') return await processSelected(host);
         if (command === 'filter') {mode = value; page = 1; selected.clear();}

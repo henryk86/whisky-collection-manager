@@ -851,11 +851,11 @@
 }
 
 @media (max-width: 740px) {
-  .photo-work .distillery-row {
+  .media-row {
     flex-wrap: wrap;
   }
 
-  .photo-work .distillery-row .ds-inline-actions {
+  .media-row .ds-inline-actions {
     width: 100%;
     justify-content: flex-end;
   }

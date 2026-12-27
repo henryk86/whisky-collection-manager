@@ -359,3 +359,39 @@ test('browser: photo review excludes references, remembers skips and repairs a s
     assert.equal((await requestJson(base, endpoint + '/' + original.id + '/cutout', 'PUT', {image, expectedPhoto: original})).status, 412);
   });
 });
+
+test('browser: maintenance uses the active cutout and targets the actual photo after a reference', async () => {
+  await session(async ({page, base, open, dir}) => {
+    const {bottle} = await seed(base, 'PHOTO-REVIEW');
+    const endpoint = '/api/bottles/' + bottle.id + '/photos';
+    const image = 'data:image/png;base64,' + png.toString('base64');
+    await requestJson(base, endpoint, 'POST', {image, source: 'whiskybase'});
+    const photos = [];
+    for (let i = 0; i < 3; i++) {
+      const {data} = await requestJson(base, endpoint, 'POST', {image});
+      const saved = await requestJson(base, endpoint + '/' + data.id + '/cutout', 'PUT', {image});
+      assert.equal(saved.status, 200);
+      photos.push(saved.data);
+    }
+    await open({query: '?view=settings'});
+    await openSettingsSection(page, 'maintenance');
+    const work = page.locator('.photo-work');
+    await work.locator('[data-act=photo-work]').first().click();
+    assert.match(await work.locator('[data-value=missing]').innerText(), /\(0\)/);
+    const thumbs = work.locator('.work-thumbnail');
+    assert.equal(await thumbs.count(), 3);
+    for (let i = 0; i < 3; i++) assert.equal(await thumbs.nth(i).getAttribute('src'), '/' + photos[i].cutout.path + '?variant=thumb');
+    const pen = work.locator('[data-act=photo-editor-open]').nth(1);
+    assert.equal(await pen.getAttribute('data-photo-id'), photos[1].id);
+    await pen.click();
+    await page.locator('[data-photo-editor]').waitFor();
+    await page.locator('#modal-root [data-act=close-modal]').first().click();
+    fs.renameSync(dir + '/' + photos[2].cutout.path, dir + '/images/moved.png');
+    await page.locator('.inventory-check [data-act=inventory-check]').first().click();
+    await page.locator('[data-command=finding]').click();
+    await work.locator('[data-value=damaged][aria-pressed=true]').waitFor();
+    assert.equal(await thumbs.count(), 1);
+    assert.equal(await thumbs.getAttribute('src'), '/' + photos[2].path + '?variant=thumb');
+    assert.equal(await work.locator('[data-command=select]:focus').count(), 1);
+  });
+});

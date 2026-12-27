@@ -191,7 +191,7 @@ export function bindEvents(
      * @param {HTMLButtonElement} button Scan control.
      * @return {Promise<void>} Action completion.
      */
-    'inventory-check': async button => (await import('./features/inventory-check.js')).inventoryCheck(button, state),
+    'inventory-check': async button => (await import('./features/inventory-check.js')).inventoryCheck(button, state, modal),
     ...createTagActions({state, modal, action}),
     /**
      * Opens the dedicated capture page.

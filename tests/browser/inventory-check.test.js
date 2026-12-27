@@ -80,3 +80,29 @@ test('browser: maintenance restores both paged lists, selection and focus withou
     assert.equal(catalogs, 1);
   });
 });
+
+test('browser: preview, download and confirm removal of only the selected orphan image', async () => {
+  await session(async ({page, dir, open}) => {
+    const file = dir + '/images/unused.png';
+    fs.writeFileSync(file, png);
+    await page.setViewportSize({width: 320, height: 844});
+    await open({query: '?view=settings'});
+    await openSettingsSection(page, 'maintenance');
+    await page.locator('.inventory-check [data-act="inventory-check"]').first().click();
+    const row = page.locator('[data-check-report] .distillery-row');
+    const remove = row.locator('[data-mode=remove]');
+    await remove.waitFor();
+    assert.equal(await row.locator('a[download]').getAttribute('href'), '/images/unused.png');
+    assert.equal(await row.locator('a[target="_blank"]').getAttribute('href'), '/images/unused.png');
+    assert.ok(await row.evaluate(el => el.scrollWidth <= el.clientWidth));
+    await remove.click();
+    assert.match(await page.locator('#modal-root').innerText(), /images\/unused.png/);
+    await page.locator('#modal-root [data-act=close-modal]').last().click();
+    assert.deepEqual(fs.readFileSync(file), png);
+    await remove.click();
+    await page.locator('[data-act=confirm-action]').click();
+    await remove.waitFor({state: 'detached'});
+    assert.equal(fs.existsSync(file), false);
+    assert.match(await page.locator('[data-check-report]').innerText(), /Keine Auffälligkeiten/);
+  });
+});

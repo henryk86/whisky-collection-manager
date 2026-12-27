@@ -1,12 +1,12 @@
 import {request, sessionRevision} from '../api.js';
 import {t} from '../i18n/index.js';
-import {formatFileSize, formatDateTime} from '../ui/format.js';
-import {actionButton} from '../ui/buttons.js';
+import {formatFileSize, formatDateTime, displayImageUrl} from '../ui/format.js';
+import {actionButton, actionLink} from '../ui/buttons.js';
 import {actionToolbar, detailGrid, detailField} from '../ui/content.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {replaceContent} from '../ui/dom-renderer.js';
 import {headingTitle} from '../ui/headers.js';
-import {closeIcon, downloadIcon} from '../ui/action-icons.js';
+import {closeIcon, downloadIcon, eyeIcon, editIcon, deleteIcon} from '../ui/action-icons.js';
 import {paginate} from '../domain/pagination.js';
 import {maintenance, maintenanceLink, maintenanceList} from './maintenance.js';
 import {loadTemplates} from '../ui/templates.js';
@@ -23,6 +23,29 @@ export function damagedPaths(state) {
 }
 
 const endpoint = '/api/inventory-check';
+
+/** Exposes existing media and editor actions without modifying the report or the files.
+ * @param {*} row Observed issue with an optional physical photo identity.
+ * @param {string} anchor Stable navigation anchor.
+ * @return {*} Row actions for the observed file type.
+ */
+function issueActions(row, anchor) {
+  if (row.code === 'unused' && row.imageId) {
+    const href = '/' + row.path;
+    return composeMarkup(
+      actionLink({href, responsive: true, icon: eyeIcon, label: t('analytics.actions.view'), attributes: {target: '_blank', rel: 'noopener noreferrer'}}),
+      actionLink({href, responsive: true, icon: downloadIcon, label: t('detail.documents.download'), attributes: {download: ''}}),
+      actionButton({action: 'inventory-check', variant: 'destructive', responsive: true, icon: deleteIcon,
+        label: t('common.actions.delete'), data: {mode: 'remove', image: row.imageId}}));
+  }
+  const link = maintenanceLink(row, anchor);
+  if (!row.bottleId || !row.photoId || !['missing', 'invalid', 'unreadable'].includes(row.code)) return link;
+  if (row.kind === 'original') return composeMarkup(link, actionButton({action: 'edit-bottle', responsive: true,
+    icon: editIcon, label: t('detail.actions.addPhotos'), data: {id: row.bottleId, photos: 'true'}}));
+  if (!['cutout', 'adjustment'].includes(row.kind)) return link;
+  return composeMarkup(link, actionButton({action: 'photo-work', responsive: true, icon: editIcon, label: t('photoWork.damaged'),
+    data: {command: 'finding', value: JSON.stringify([row.bottleId, row.photoId])}}));
+}
 
 /** Renders only the requested findings page. The export always contains the entire report.
  * @param {HTMLElement} host Mounted report region.
@@ -45,22 +68,40 @@ function showReport(host, workspace, page) {
     actionToolbar(actionButton({action: 'inventory-check', data: {mode: 'export'}, label: t('audit.download'), icon: downloadIcon})),
     headingTitle({title: rows.total ? t('audit.issues', {count: rows.total}) : t('audit.clean')}),
     rows.total ? maintenanceList(rows, t('audit.findings'), 'inventory-check', composeMarkup(rows.items.map((row, index) =>
-      renderTemplate('issueRow', {name: [t(`audit.${row.code}`), row.name].filter(Boolean).join(' · '), path: row.path,
-        open: maintenanceLink(row, 'issue-' + (rows.from + index))})))) : ''
+      renderTemplate('issueRow', {thumbnail: row.imageId ? renderTemplate('thumbnail', {src: displayImageUrl(row.path, 'thumb')}) : '',
+        name: [t(`audit.${row.code}`), row.name, row.imageId && formatFileSize(row.size)].filter(Boolean).join(' · '), path: row.path,
+        open: issueActions(row, 'issue-' + (rows.from + index))})))) : ''
   )}));
 }
 
 /** Starts a scan only on explicit request and stops polling after navigation.
  * @param {HTMLButtonElement} button Active inventory control.
  * @param {*} state Application instance.
+ * @param {*} modal Shared destructive confirmation controller.
  * @return {Promise<void>} Completion, cancellation or a localized request error.
  */
-export async function inventoryCheck(button, state) {
+export async function inventoryCheck(button, state, modal) {
   const panel = button.closest('.inventory-check');
   const host = panel?.querySelector('[data-check-report]');
   if (!(host instanceof HTMLElement) || !button.isConnected) return;
   const workspace = maintenance(state);
   const mode = button.dataset.mode;
+  if (mode === 'remove') {
+    const report = workspace.report;
+    const row = report?.issues.find(item => item.imageId && item.imageId === button.dataset.image);
+    if (!row || !workspace.jobId) return;
+    const url = endpoint + '/' + workspace.jobId + '/images/' + row.imageId;
+    modal.confirmAction(t('ui.confirmations.deletePhoto'), t('ui.confirmations.deletePhotoQuestion') + ' ' + row.path, async () => {
+      if (!host.isConnected || workspace.report !== report || maintenance(state) !== workspace) return false;
+      const totals = await request(url, {method: 'DELETE'});
+      report.issues = report.issues.filter(item => item !== row);
+      report.sizes.unused = totals.unused;
+      report.free = totals.free;
+      if (host.isConnected) showReport(host, workspace, workspace.page);
+      return true;
+    });
+    return;
+  }
   if (mode === 'page') {
     showReport(host, workspace, Number(button.dataset.page));
     host.querySelector('.distillery-list')?.scrollIntoView({block: 'start'});
@@ -96,7 +137,9 @@ export async function inventoryCheck(button, state) {
       const status = await request(url);
       if (!host.isConnected || host.dataset.cancel || revision !== sessionRevision()) break;
       if (status.result) {
+        workspace.jobId = id;
         workspace.report = status.result;
+        workspace.refreshPhotoFindings?.();
         workspace.reportView = target => showReport(target, workspace, workspace.page);
         url = '';
         showReport(host, workspace, 1);

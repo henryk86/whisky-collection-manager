@@ -1,21 +1,26 @@
+<!-- wcm-template:thumbnail -->
+<img
+  width="42"
+  height="60"
+  loading="lazy"
+  src="{{attr:src}}"
+  alt=""
+  class="work-thumbnail">
+<!-- /wcm-template -->
+
 <!-- wcm-template:photoRow -->
-<div class="distillery-row" role="listitem">
-  <img
-    width="42"
-    height="60"
-    loading="lazy"
-    src="{{attr:src}}"
-    alt=""
-    class="work-thumbnail">
+<div class="distillery-row media-row" role="listitem">
+  {{content:thumbnail}}
   <strong>{{text:name}}</strong>
-  <div class="ds-inline-actions">{{content:open}}{{content:select}}{{content:skip}}</div>
+  <div class="ds-inline-actions">{{content:open}}{{content:edit}}{{content:select}}{{content:skip}}</div>
 </div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:issueRow -->
-<div class="distillery-row" role="listitem">
+<div class="distillery-row media-row" role="listitem">
+  {{content:thumbnail}}
   <strong>{{text:name}}<br><span class="hint">{{text:path}}</span></strong>
-  {{content:open}}
+  <div class="ds-inline-actions">{{content:open}}</div>
 </div>
 <!-- /wcm-template -->
 
