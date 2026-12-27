@@ -333,11 +333,13 @@ test('browser: photo review excludes references, remembers skips and repairs a s
     await mockSegmentation(page);
     await page.setViewportSize({width: 390, height: 844});
     await open({query: '?view=settings'});
+    await openSettingsSection(page, 'maintenance');
     const panel = page.locator('.photo-work');
     const start = panel.locator('[data-act="photo-work"]').first();
     await start.click();
     await panel.locator('[data-command="skip"]').click();
     await page.reload();
+    await openSettingsSection(page, 'maintenance');
     await start.click();
     await panel.locator('[data-value="ignored"]').click();
     await panel.locator('[data-command="skip"]').click();

@@ -206,7 +206,8 @@ export function createSettingsView(state, auth = {
         label: t('settings.navigation.label'), switchKind: 'settings',
       },
       composeMarkup(
-        panel('general', composeMarkup(general, canManageBackups ? renderTemplate('inventoryCheck', {
+        panel('general', general),
+        panel('maintenance', composeMarkup(canManageBackups ? renderTemplate('inventoryCheck', {
           title: headingTitle({title: t('audit.title')}),
           deep: checkboxInput(t('audit.deep'), 'deep-check'),
           start: actionButton({action: 'inventory-check', label: t('audit.start'), icon: successIcon}),

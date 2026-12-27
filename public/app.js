@@ -170,6 +170,7 @@ const settingsView = lazyController(async () => {
   const view = createSettingsView(state, auth);
   return () => {
     shell(view());
+    state.maintenance?.restore();
     void auth.ensureUsers().catch(reportLoadFailure);
   };
 });

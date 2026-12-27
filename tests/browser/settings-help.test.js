@@ -230,7 +230,13 @@ test(
     await session(async ({page, open, base}) => {
       await open();
       await openSettingsFromMenu(page);
-      assert.equal(await page.locator('.settings-page .section-nav-item').count(), 6);
+      assert.deepEqual(await page.locator('.settings-page .section-nav-item').evaluateAll(items => items.map(item => item.dataset.settingsSection)),
+        ['general', 'maintenance', 'backups', 'transfer', 'distilleries', 'categories', 'tags']);
+      assert.equal(await page.locator('[data-settings-panel="general"] :is(.inventory-check, .photo-work)').count(), 0);
+      await openSettingsSection(page, 'maintenance');
+      assert.ok(await page.locator('.inventory-check').isVisible());
+      assert.ok(await page.locator('.photo-work').isVisible());
+      await openSettingsSection(page, 'general');
       const originalYear = (await requestJson(base, '/api/collection/settings')).data.settings.establishedYear;
       await page.locator('#established-year').fill('1998');
       await openSettingsSection(page, 'transfer');

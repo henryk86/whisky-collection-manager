@@ -841,11 +841,24 @@
   }
 }
 
-.settings-section > .photo-work,
-.settings-section > .inventory-check {
-  grid-column: 1 / -1;
-  min-width: 0;
-  overflow-wrap: anywhere;
+.settings-section > .panel.section .maintenance-results h3,
+.maintenance-results dl {
+  margin: 0;
+}
+
+.maintenance-results .collection-pagination {
+  margin-top: 0;
+}
+
+@media (max-width: 740px) {
+  .photo-work .distillery-row {
+    flex-wrap: wrap;
+  }
+
+  .photo-work .distillery-row .ds-inline-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
 }
 
 .work-thumbnail {

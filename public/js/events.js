@@ -191,7 +191,7 @@ export function bindEvents(
      * @param {HTMLButtonElement} button Scan control.
      * @return {Promise<void>} Action completion.
      */
-    'inventory-check': async button => (await import('./features/inventory-check.js')).inventoryCheck(button),
+    'inventory-check': async button => (await import('./features/inventory-check.js')).inventoryCheck(button, state),
     ...createTagActions({state, modal, action}),
     /**
      * Opens the dedicated capture page.
@@ -454,6 +454,7 @@ export function bindEvents(
      * @param {*} button Button control involved in the interaction.
      */
     open: async button => {
+      if (button.dataset.maintenance && state.maintenance) state.maintenance.anchor = button.dataset.maintenance;
       const bottleId = button.dataset.bottleId || null;
       await navigate('detail', button.dataset.id, {highlightBottleId: bottleId});
       // In bottle mode show the chosen physical bottle, not only its parent

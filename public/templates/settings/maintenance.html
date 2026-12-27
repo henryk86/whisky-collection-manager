@@ -1,0 +1,34 @@
+<!-- wcm-template:photoRow -->
+<div class="distillery-row" role="listitem">
+  <img
+    width="42"
+    height="60"
+    loading="lazy"
+    src="{{attr:src}}"
+    alt=""
+    class="work-thumbnail">
+  <strong>{{text:name}}</strong>
+  <div class="ds-inline-actions">{{content:open}}{{content:select}}{{content:skip}}</div>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:issueRow -->
+<div class="distillery-row" role="listitem">
+  <strong>{{text:name}}<br><span class="hint">{{text:path}}</span></strong>
+  {{content:open}}
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:results -->
+<div class="ds-section-stack maintenance-results">
+  <span class="hint">{{text:date}}</span>
+  {{content:body}}
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:progress -->
+<div class="ds-inline-actions">
+  <span role="status">{{text:message}}</span>
+  {{content:cancel}}
+</div>
+<!-- /wcm-template -->

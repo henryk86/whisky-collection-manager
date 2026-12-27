@@ -1,21 +1,22 @@
-import {request, sessionRevision, invalidateResourceCache} from '../api.js';
+import {request, sessionRevision, invalidateResourceCache, resourceDomainRevision} from '../api.js';
 import {isReferencePhoto, basePhotoPath, activePhotoAdjustment} from '../../../shared/photo-images.js';
 import {t, formatNumber} from '../i18n/index.js';
-import {loadTemplates} from '../ui/templates.js';
+import {maintenance, maintenanceLink, maintenanceList} from './maintenance.js';
 import {actionButton} from '../ui/buttons.js';
 import {eyeIcon, editIcon, closeIcon, resetIcon, successIcon} from '../ui/action-icons.js';
-import {actionToolbar, loadingState} from '../ui/content.js';
+import {actionToolbar} from '../ui/content.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {replaceContent} from '../ui/dom-renderer.js';
-import {displayImageUrl} from '../ui/format.js';
-import {paginationControls} from '../ui/pagination-controls.js';
+import {displayImageUrl, formatDateTime} from '../ui/format.js';
 import {paginate} from '../domain/pagination.js';
 import {toast, startBackgroundOperation} from '../ui/notifications.js';
 import {damagedPaths} from './inventory-check.js';
 import {markPhoto} from './photo-work-state.js';
 import {automatePhoto} from './photos.js';
+import {loadTemplates} from '../ui/templates.js';
 
-const renderTemplate = await loadTemplates('settings/photo-work.html');
+const renderTemplate = await loadTemplates('settings/maintenance.html');
+
 const modes = ['failed', 'damaged', 'missing', 'correction', 'ignored'];
 /** @typedef {{bottleId:string, id:string, name:string, index:number, photo:import('../../../shared/types.js').Photo, key:string, kind:string, failed:string, skip:boolean, missing:boolean, correction:boolean, damaged:boolean}} Row */
 
@@ -61,7 +62,9 @@ export function photoActions({state, modal}) {
   let rows = [];
   let displayMaxSide;
   let adjustCutouts = false;
+  let checked, revision;
   let owner;
+
 
   /** Produces one shared control scoped to this work list.
    * @param {string} command Local command.
@@ -72,8 +75,9 @@ export function photoActions({state, modal}) {
    * @return {import('../ui/render-plan.js').RenderPlan} Action button.
    */
   function control(command, label, value = '', pressed, disabled = false) {
-    return actionButton({action: 'photo-work', label, wrapLabel: true, disabled, data: {command, value},
-      icon: command === 'skip' ? (mode === 'ignored' ? resetIcon : closeIcon) : pressed ? successIcon : editIcon,
+    const rowAction = command === 'select' || command === 'skip';
+    return actionButton({action: 'photo-work', label, ariaLabel: command === 'select' && pressed ? t('warehouse.selection.clear') : undefined, responsive: rowAction, wrapLabel: !rowAction, disabled, data: {command, value},
+      icon: command === 'skip' ? (mode === 'ignored' ? resetIcon : closeIcon) : pressed || command === 'select' ? successIcon : command === 'filter' ? eyeIcon : editIcon,
       variant: pressed || command === 'run' ? 'primary' : 'secondary',
       attributes: pressed === undefined ? {} : {'aria-pressed': String(pressed)}});
   }
@@ -83,24 +87,23 @@ export function photoActions({state, modal}) {
    */
   function draw(host) {
     const visible = rows.filter(row => mode === 'ignored' ? row.skip : !row.skip && row[mode]);
-    const data = paginate(visible, page, 12);
+    const data = paginate(visible, page);
     page = data.page;
-    replaceContent(host, composeMarkup(
-      t('photoWork.scope'),
+    host.hidden = false;
+    replaceContent(host, renderTemplate('results', {
+      date: t('photoWork.checked', {date: formatDateTime(checked)}), body: composeMarkup(
+      mode === 'damaged' ? t('photoWork.scope') : '',
       actionToolbar(composeMarkup(modes.map(key => control('filter', t(`photoWork.${key}`) + ' (' +
         formatNumber(rows.filter(row => key === 'ignored' ? row.skip : !row.skip && row[key]).length) + ')', key, key === mode)))),
       !data.total ? t('photoWork.empty') : '',
       data.total && mode !== 'ignored' ? actionToolbar(control('run', t('photoWork.process', {count: selected.size}), '', undefined, !selected.size)) : '',
-      composeMarkup(data.items.map(row => renderTemplate('photoRow', {
-        src: displayImageUrl(row.photo.path, 'thumb'), label: row.name, name: row.name,
-        open: actionButton({action: 'open', label: t('analytics.actions.view'), icon: eyeIcon, data: {id: row.id, 'bottle-id': row.bottleId}}),
-        controls: actionToolbar(composeMarkup(
-          row.skip ? '' : control('select', selected.has(row.key) ? t('warehouse.selection.clear') : t('common.actions.select'), row.key, selected.has(row.key)),
-          control('skip', row.skip ? t('common.actions.undo') : t('photoWork.skip'), row.key)
-        )),
-      }))),
-      data.pageCount > 1 ? paginationControls({...data, action: 'photo-work', data: {command: 'page'}, pageAttribute: 'page'}) : ''
-    ));
+      data.total ? maintenanceList(data, t('detail.actions.addPhotosShort'), 'photo-work', composeMarkup(data.items.map(row => renderTemplate('photoRow', {
+        src: displayImageUrl(row.photo.path, 'thumb'), name: row.name,
+        open: maintenanceLink(row, 'photo-' + row.key),
+        select: row.skip ? '' : control('select', t('common.actions.select'), row.key, selected.has(row.key)),
+        skip: control('skip', row.skip ? t('common.actions.undo') : t('photoWork.skip'), row.key),
+      })))) : ''
+    )}));
   }
 
   /** Reloads authoritative records after the batch, including any concurrent edits.
@@ -110,15 +113,32 @@ export function photoActions({state, modal}) {
    */
   async function load(host, initial) {
     const epoch = sessionRevision();
-    replaceContent(host, loadingState(t('photoWork.inspect')));
-    const collection = await request('/api/collection');
+    const trigger = host.closest('.photo-work')?.querySelector('button');
+    trigger?.setAttribute('aria-busy', 'true');
+    let collection;
+    try {collection = await request('/api/collection');}
+    finally {trigger?.removeAttribute('aria-busy');}
     if (!host.isConnected || epoch !== sessionRevision()) return;
-    owner = host;
+    owner = maintenance(state);
+    revision = resourceDomainRevision('collection');
+    checked = new Date().toISOString();
+    owner.photosView = target => {
+      if (!(target instanceof HTMLElement)) return;
+      draw(target);
+      if (revision !== resourceDomainRevision('collection') && !busy) {
+        busy = true;
+        load(target, false).catch(error => toast(error.message, true)).finally(() => {busy = false;});
+      }
+    };
     displayMaxSide = collection.settings?.photoDisplayMaxSide;
     adjustCutouts = collection.settings?.photoAutomation?.adjustments === true;
-    rows = candidates(collection, state.auth, damagedPaths(host.closest('.settings-section')));
-    selected.clear();
+    rows = candidates(collection, state.auth, damagedPaths(state));
+    if (!initial) {
+      const current = new Set(rows.filter(row => !row.skip && row[mode]).map(row => row.key));
+      for (const key of selected) if (!current.has(key)) selected.delete(key);
+    }
     if (initial) {
+      selected.clear();
       page = 1;
       mode = modes.find(key => rows.some(row => key === 'ignored' ? row.skip : !row.skip && row[key])) || 'missing';
     }
@@ -168,6 +188,7 @@ export function photoActions({state, modal}) {
       }
     } finally {status.close();}
     if (epoch !== sessionRevision()) return;
+    selected.clear();
     invalidateResourceCache();
     toast(t('photoWork.finished', {count, failed, unchanged}), failed > 0);
     if (host.isConnected) await load(host, false);
@@ -185,7 +206,7 @@ export function photoActions({state, modal}) {
       const previousFocus = [...host.querySelectorAll('button')].indexOf(button);
       busy = true;
       try {
-        if (!command || host !== owner) return await load(host, true);
+        if (!command || maintenance(state) !== owner) return await load(host, true);
         if (command === 'run') return await processSelected(host);
         if (command === 'filter') {mode = value; page = 1; selected.clear();}
         if (command === 'page') page = Number(button.dataset.page);
@@ -200,7 +221,7 @@ export function photoActions({state, modal}) {
         }
         draw(host);
         if (command === 'select' || command === 'filter') host.querySelectorAll('button')[previousFocus]?.focus({preventScroll: true});
-        if (command === 'page') host.scrollIntoView({block: 'start'});
+        if (command === 'page') host.querySelector('.distillery-list')?.scrollIntoView({block: 'start'});
       } finally {busy = false;}
     },
   };

@@ -201,10 +201,12 @@
 <!-- wcm-template:inventoryCheck -->
 <section class="panel section inventory-check">
   {{content:title}}
-  <p class="hint">{{t:audit.hint}}</p>
-  {{content:deep}}
-  <div class="actions">{{content:start}}</div>
-  <div data-check-report>
+  <div class="ds-section-stack">
+    <span class="hint">{{t:audit.hint}}</span>
+    {{content:deep}}
+    <div class="actions">{{content:start}}</div>
+    <div data-check-report hidden>
+    </div>
   </div>
 </section>
 <!-- /wcm-template -->
@@ -212,9 +214,15 @@
 <!-- wcm-template:photoWork -->
 <section class="panel section photo-work">
   {{content:title}}
-  <p class="hint">{{t:photoWork.hint}}</p>
-  <div class="actions">{{content:start}}</div>
-  <div data-photo-work>
+  <div class="ds-section-stack">
+    <span class="hint">{{t:photoWork.hint}}</span>
+    <div class="actions">{{content:start}}</div>
+    <div data-photo-work hidden>
+    </div>
   </div>
 </section>
+<!-- /wcm-template -->
+
+<!-- wcm-template:rows -->
+<div class="distillery-list" role="list" aria-label="{{attr:label}}">{{content:rows}}</div>
 <!-- /wcm-template -->
