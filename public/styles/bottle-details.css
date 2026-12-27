@@ -393,8 +393,11 @@
   max-width: 100%;
 }
 
-.bottling-choice #bottling-choice-count {
-  margin: 0;
+.bottling-search-group {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: var(--ds-space-1);
+  min-width: 0;
 }
 
 .bottling-choice-divider {

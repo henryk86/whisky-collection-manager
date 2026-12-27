@@ -2988,7 +2988,7 @@
   "capture.searchNoMatches": "No matching bottlings found",
   "capture.searchMatches": "{count, plural, one {# matching bottling found} other {# matching bottlings found}}",
   "capture.existing": "Assign release",
-  "capture.createRelease": "Create release with first bottle",
+  "capture.createRelease": "New release with bottle",
   "capture.photo": "Bottle photos",
   "capture.selectPhotos": "Choose photos",
   "capture.startCamera": "Start webcam",

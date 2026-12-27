@@ -253,12 +253,6 @@
   align-items: end;
 }
 
-.quick-capture-search-group {
-  display: grid;
-  gap: var(--ds-space-1);
-  min-width: 0;
-}
-
 .quick-capture-entry-existing > [data-capture-existing-context] {
   grid-column: 1 / -1;
   min-width: 0;
@@ -288,10 +282,6 @@
   .quick-capture-workspace-session > .ds-inline-actions {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-.quick-capture-entry-existing .hint {
-  grid-column: 1 / -1;
 }
 
 .quick-capture-camera-stage {

@@ -13,7 +13,7 @@ import {formValues, compareEditFields, applyEditFields} from './forms/values.js'
 import {startPhotoUploadStatus} from './photos.js';
 import {clearDraftMediaSelection, draftMedia, updateDraftMediaSelection, prepareDraftMedia, persistDraftMedia, refreshDraftMedia, assertDraftActive, handleDraftAttachmentAction} from './forms/media-selection.js';
 import {captureConnection, publishCaptureBottle, suggestCaptureNumber} from './quick-capture-client.js';
-import {bottlingChoiceDialog, bottlingChoiceOptions, matchingBottlings}
+import {bottlingChoiceDialog, updateBottlingPicker}
   from './forms/bottling-choice.js';
 
 /**
@@ -64,13 +64,7 @@ export function createEditors({
    */
   function filterExistingBottlings(term) {
     const select = /** @type {HTMLSelectElement} */ (query('#bottling-choice-select'));
-    if (!select) return;
-    const previous = select.value;
-    const matches = matchingBottlings(state.collection, term);
-    replaceContent(select, bottlingChoiceOptions(state.collection, term));
-    if (matches.some(item => item.id === previous)) select.value = previous;
-    const counter = query('#bottling-choice-count');
-    if (counter) counter.textContent = t("features.bottlings.searchResults", {count: matches.length});
+    if (select) updateBottlingPicker(select, state.collection, term);
   }
 
   /**

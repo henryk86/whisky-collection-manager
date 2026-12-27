@@ -2988,7 +2988,7 @@
   "capture.searchNoMatches": "Keine passenden Abfüllungen gefunden",
   "capture.searchMatches": "{count, plural, one {# passende Abfüllung gefunden} other {# passende Abfüllungen gefunden}}",
   "capture.existing": "Abfüllung zuordnen",
-  "capture.createRelease": "Neue Abfüllung mit Flasche anlegen",
+  "capture.createRelease": "Neue Abfüllung mit Flasche",
   "capture.photo": "Flaschenfotos",
   "capture.selectPhotos": "Fotos auswählen",
   "capture.startCamera": "Webcam starten",

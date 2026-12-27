@@ -6,21 +6,28 @@
 <option value="{{text:id}}">{{text:name}}{{content:details}}</option>
 <!-- /wcm-template -->
 
+<!-- wcm-template:picker -->
+<div class="bottling-search-group">
+  <label class="form-field full">{{t:capture.search}}
+    <input type="search" autocomplete="off" placeholder="{{t:capture.searchHint}}"{{attrs:search}}>
+  </label>
+  <span
+    class="hint"
+    data-bottling-feedback
+    role="status"
+    aria-live="polite"
+    hidden{{attrs:feedback}}></span>
+</div>
+<label class="form-field full">{{t:capture.existing}}
+  <select{{attrs:select}}>{{content:options}}</select>
+</label>
+<!-- /wcm-template -->
+
 <!-- wcm-template:bottlingChoice -->
 <div class="bottling-choice">
   <p>{{t:forms.bottle.existingBottlingHint}}</p>
   <form id="new-bottle-choice-form">
-    <label class="form-field full">{{t:forms.bottling.searchExisting}}
-      <input
-        id="bottling-choice-search"
-        type="search"
-        placeholder="{{t:forms.bottling.searchNameDistilleryBottler}}"
-        autocomplete="off">
-    </label>
-    <label class="form-field full">{{t:forms.bottling.select}}
-      <select id="bottling-choice-select" name="bottlingId" required>{{content:bottlingChoiceOptions}}</select>
-    </label>
-    <p class="hint" id="bottling-choice-count" aria-live="polite">{{content:availableCount}}</p>
+    {{content:picker}}
     <div class="actions">{{content:actionButton}}
     </div>
   </form>

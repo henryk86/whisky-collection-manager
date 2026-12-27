@@ -37,8 +37,10 @@ test(
     assert.ok((await domElements(html, '[data-act="new-bottling-direct"]')).length > 0);
     assert.ok((await domElements(html, '[name="bottlingId"][required]')).length > 0);
     await assertDom(html, "option[value=\"\"]"); // no implicit parent selection
-    assert.ok((await domElements(html, '[value="whisky-a"]')).length > 0);
-    assert.equal((await domElements(bottlingChoiceOptions(collection, 'unmatched'), '[value="whisky-a"]')).length, 0);
+    assert.equal((await domElements(html, 'option')).length, 1);
+    const matches = bottlingChoiceOptions(matchingBottlings(collection, 'islay'));
+    assert.equal((await domElements(matches, '[value="whisky-a"]')).length, 1);
+    assert.equal((await domElements(bottlingChoiceOptions(matchingBottlings(collection, 'unmatched')), '[value="whisky-a"]')).length, 0);
     assert.equal(collection.bottlings.length, 2);
     assert.equal(collection.bottlings[0].bottles.length, 1);
   }
@@ -51,7 +53,7 @@ test('chooser escapes untrusted whisky names and identifiers', async () => {
       name: '<img src=x onerror=alert(1)>', bottles: [],
     }],
   };
-  const html = bottlingChoiceDialog(malicious);
+  const html = bottlingChoiceOptions(matchingBottlings(malicious, "img"));
   assert.match(await domText(html), new RegExp("<img src=x onerror=alert\\(1\\)>"));
   await assertDom(html, "img[src=\"x\"]", {}, true);
   await assertDom(html, "[value=\"x\"][onclick]", {}, true);

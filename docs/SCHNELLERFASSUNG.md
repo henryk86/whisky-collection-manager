@@ -144,3 +144,9 @@ Die Datei ändert das Collection-JSON-Schema nicht.
 **Speichern und Suche:** Beim erstmaligen Verwenden eines individuellen Profils wird die Sammlung für die Abfüllungssuche geladen. Nach jeder bestätigten Flaschenerfassung wird der Katalog über die vorhandenen, revisionsgesicherten Mutationsergebnisse aktualisiert; eine vollständige Sammlung wird nicht für jede weitere Flasche erneut abgerufen. Bei zwischenzeitlichen Änderungen auf einem anderen Gerät oder fehlendem passenden Validator erfolgt stattdessen eine reguläre erneute Servervalidierung. Neu erfasste Abfüllungen sind sofort in der vorhandenen Suche verfügbar. Die Standard-Schnellerfassung lädt dadurch weiterhin nicht ungefragt die Sammlung und startet keine Kopplungssitzung. Der gemeinsame Bearbeitungsschutz, die getrennte Lagerzuweisung und die lokalen Fotoentwürfe bleiben bestehen.
 
 Bei fehlgeschlagener Automatik bleibt das eigene Original gespeichert. **Einstellungen → Allgemein → Bildbearbeitung prüfen** bietet die [Nachbearbeitung](PHOTO_FREISTELLUNG.md) an. Die konkrete Fehlermarkierung gilt für das Konto im Aufnahmebrowser.
+
+### Gemeinsame Abfüllungssuche
+
+Der Dialog „Neue Flasche erfassen“ und individuelle Erfassungsprofile verwenden dieselbe Suche. Trefferzahl und Hinweise stehen direkt unter dem Suchfeld. Die Auswahl zeigt ab drei Zeichen alle passenden Abfüllungen mit den verfügbaren Angaben zu Alkoholgehalt, Abfüller und Flaschenanzahl. Eine bewusst gewählte Zuordnung bleibt bei einer verfeinerten Suche erhalten, solange die ID weiterhin zu den Treffern gehört.
+
+Im Dialog muss für die Zuordnung eine Abfüllung ausgewählt werden. „Neue Abfüllung anlegen“ öffnet dort separat die Neuanlage. Im Erfassungsprofil ist die Neuanlage die erste Option der Auswahlliste.

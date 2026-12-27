@@ -364,12 +364,21 @@ test(
       );
       // Search does not silently create a second bottling or preselect a
       // result.
+      const feedback = page.locator('#bottling-choice-count');
+      assert.ok(await feedback.isHidden());
+      await page.locator('#bottling-choice-search').fill('Br');
+      assert.match(await feedback.innerText(), /Mindestens 3/);
+      assert.equal(await page.locator('#bottling-choice-select option').count(), 1);
       await page.locator('#bottling-choice-search').fill('nicht vorhanden');
+      assert.match(await feedback.innerText(), /Keine passenden/);
       assert.equal(await page.locator('#bottling-choice-select option').count(), 1);
       await page.locator('#bottling-choice-search').fill('Browser Test');
       assert.equal(await page.locator('#bottling-choice-select option').count(), 2);
       assert.equal(await page.locator('#bottling-choice-select').inputValue(), '');
       await page.locator('#bottling-choice-select').selectOption(existing.bottling.id);
+      assert.match(await page.locator('#bottling-choice-select option').nth(1).innerText(), /46 % Vol\./);
+      await page.locator('#bottling-choice-search').fill('Blend');
+      assert.equal(await page.locator('#bottling-choice-select').inputValue(), existing.bottling.id);
       await page.locator('#new-bottle-choice-form button[type="submit"]').click();
       await page.waitForSelector('#bottle-form[data-from-overview="1"]');
       assert.equal(await page.locator('.bottling-context-name').innerText(), 'Browser Test Blend');
