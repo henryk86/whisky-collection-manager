@@ -569,3 +569,40 @@ test('browser: device-local 3D rendering preferences are persisted in the change
     assert.equal(await page.locator('[name="warehouse-texture-dynamic"]').isChecked(), false);
   });
 });
+
+test('browser: help loads one catalog on demand and keeps it across topic changes and return visits', async () => {
+  await session(async ({page, open}) => {
+    const catalogs = [];
+    page.on('request', request => {
+      const match = new URL(request.url()).pathname.match(/\/locales\/help\/([^/]+\.json)$/);
+      if (match) catalogs.push(match[1]);
+    });
+    await open();
+    assert.deepEqual(catalogs, []);
+    for (let visit = 0; visit < 2; visit++) {
+      if (visit) await openSettingsFromMenu(page);
+      await page.locator('#menu-button').click();
+      await page.locator('#site-drawer [data-act="goto-help"]').click();
+      await page.locator('[data-help-topic="maintenance"]').click();
+      const panel = page.locator('#help-panel-maintenance');
+      await panel.waitFor();
+      assert.match(await panel.innerText(), /Als OK markieren/);
+      assert.deepEqual(catalogs, ['de.json']);
+    }
+    await page.setViewportSize({width: 390, height: 844});
+    await open({query: '?view=help&lang=en'});
+    const select = page.locator('[data-section-switch="help"]');
+    for (const [id, text] of [['casks', 'Receive bottles'], ['capture', 'Retry uploads'], ['maintenance', 'Missing adjustment'], ['analysis', 'Intentionally unknown']]) {
+      await select.selectOption(id);
+      const panel = page.locator('#help-panel-' + id);
+      await panel.waitFor();
+      assert.ok((await panel.innerText()).includes(text));
+      assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
+    }
+    await select.selectOption('backups');
+    const manual = page.locator('#help-panel-backups details').filter({hasText: 'ZIP64'});
+    await manual.locator('summary').click();
+    assert.match(await manual.innerText(), /64 GiB/);
+    assert.deepEqual(catalogs, ['de.json', 'en.json']);
+  });
+});

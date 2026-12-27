@@ -1,5 +1,5 @@
 import {composeMarkup} from '../ui/render-plan.js';
-import {t} from '../i18n/index.js';
+import {helpText} from './models/help.js';
 import {loadTemplates} from '../ui/templates.js';
 
 const renderTemplate = await loadTemplates('help/help-guides.html');
@@ -33,10 +33,10 @@ export function helpGuides(topic) {
   return renderTemplate('helpTechnicalGuides', {
     guides: composeMarkup(guides.map(id =>
       renderTemplate('helpGuide', {
-        t: t(`help.guide.${topic}.${id}.title`),
+        t: helpText(`help.guide.${topic}.${id}.title`),
         from: composeMarkup(Array.from(
-          {length: Number(t(`help.guide.${topic}.${id}.count`))},
-          (_, index) => renderTemplate('li', {t: t(`help.guide.${topic}.${id}.${index + 1}`), })
+          {length: Number(helpText(`help.guide.${topic}.${id}.count`))},
+          (_, index) => renderTemplate('li', {t: helpText(`help.guide.${topic}.${id}.${index + 1}`), })
         )),
       }))),
   });

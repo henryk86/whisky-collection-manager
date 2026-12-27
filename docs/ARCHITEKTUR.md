@@ -12,7 +12,8 @@ Node.js-Server, native Browser-ES-Module, JSON-Persistenz; kein Frontend-Framewo
 | `public/templates/` | HTML- und SVG-Struktur der UI |
 | `public/js/ui/`, `public/styles/` | Designsystem, Dialoge, Widgets, 3D-Renderer, Fachstyles |
 | `public/js/domain/` | Abgeleitete Anzeige-/Analyseberechnungen |
-| `public/locales/de.json`, `en.json` | Übersetzungsschlüssel und Sprachvarianten |
+| `public/locales/de.json`, `en.json` | Gemeinsame Oberflächentexte einschließlich des Menüeintrags Hilfe |
+| `public/locales/help/<Sprache>.json` | Die Hilfeseite importiert beim ersten Aufruf nur den aktiven Sprachkatalog. Weitere Aufrufe im selben Dokument nutzen den Modulcache. |
 | `server/app.js`, `server/http/` | Zentraler HTTP-Einstieg, Sicherheitsprüfungen, Header, statische Dateien |
 | `server/routes/` | Fachlich gruppierte HTTP-Endpunkte und gemeinsamer API-Dispatcher |
 | `server/services/` | Server-Anwendungsfälle und Schreibabläufe |

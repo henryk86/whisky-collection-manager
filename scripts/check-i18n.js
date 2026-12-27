@@ -7,8 +7,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {parseJavaScript, forEachChild} from './javascript-ast.js';
 
-const catalog = JSON.parse(fs.readFileSync('public/locales/de.json', 'utf8'));
-const english = JSON.parse(fs.readFileSync('public/locales/en.json', 'utf8'));
+/** Validate the same keys and placeholders across both loading scopes.
+ * @param {string} code Registered language.
+ * @return {Record<string, string>} Combined catalog for static checks only.
+ */
+function readCatalog(code) {
+  const main = JSON.parse(fs.readFileSync(`public/locales/${code}.json`, 'utf8'));
+  const help = JSON.parse(fs.readFileSync(`public/locales/help/${code}.json`, 'utf8'));
+  if (Object.keys(main).some(key => key.startsWith('help.')) || Object.keys(help).some(key => !key.startsWith('help.'))) {
+    throw new Error(`Invalid help catalog scope: ${code}`);
+  }
+  return {...main, ...help};
+}
+const catalog = readCatalog('de');
+const english = readCatalog('en');
 const germanDisplayValues = new Set(Object.keys(catalog).filter(key => catalog[key] !== english[key]).map(key => catalog[key].trim()));
 
 /**
@@ -69,7 +81,7 @@ for (const file of files) {
   if (/\bt\(\s*['"][^'"]+['"]\s*\+/u.test(source)) {
     throw new Error(`Dynamically assembled translation key in ${file}`);
   }
-  for (const match of source.matchAll(/\bt\(\s*(['"])([a-zA-Z][a-zA-Z0-9.]*)\1/gu)) {
+  for (const match of source.matchAll(/\b(?:t|helpText)\(\s*(['"])([a-zA-Z][a-zA-Z0-9.]*)\1/gu)) {
     if (!match[2].endsWith('.')) keys.add(match[2]);
   }
 }
@@ -94,7 +106,7 @@ for (const [, key] of warehouseSource.matchAll(
 const registry = JSON.parse(fs.readFileSync('public/locales/index.json', 'utf8'));
 for (const code of Object.keys(registry)) {
   if (code === 'de') continue;
-  const other = JSON.parse(fs.readFileSync(`public/locales/${code}.json`, 'utf8'));
+  const other = readCatalog(code);
   const sourceKeys = Object.keys(catalog).sort();
   const translatedKeys = Object.keys(other).sort();
   if (JSON.stringify(translatedKeys) !== JSON.stringify(sourceKeys)) {

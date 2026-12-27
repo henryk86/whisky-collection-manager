@@ -17,6 +17,7 @@ Implementierter Funktionsumfang; technische Verträge: [Architektur](ARCHITEKTUR
 | Fotos | Reihenfolge, Original und optionale Freistellung, nicht-destruktiver Bildeditor; Dokumente pro physischer Flasche |
 | Daten | Lokalisierte Sammlungslisten als CSV und XLSX, Versicherungsreport (PDF/ZIP), Tasting-Unterlagen (PDF), vollständiges verschlüsseltes ZIP, Backup-Zeitpläne, vor dem Commit abbrechbarer Restore mit Abschlussbestätigung sowie gezielte Verwaltung automatischer Sicherheitskopien; kein allgemeiner JSON-Sammlungstransfer |
 | Kategorien und Destillerien | Eigene Kategorien verwalten, Standardkategorien lesen; Destillerien suchen und bearbeiten, Whiskyregion frei eingeben oder aus vorhandenen Regionen wählen; Listen mit gemeinsamer Paginierung (24 Einträge je Seite) |
+| Hilfe | Themenauswahl für Desktop und Smartphone mit Anleitungen zu Sammlung und Filtern, Schnellerfassung, Fassanteilen, Datenqualität, Wartung und Sicherung. Die Texte werden erst beim Öffnen in der gewählten Sprache geladen. |
 | Anmeldung | Optionales Login; Administrator verwaltet Nutzer, normale Nutzer bearbeiten die gemeinsame Sammlung (keine getrennten Mandanten) |
 
 ## Grundregeln

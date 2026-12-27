@@ -1,4 +1,4 @@
-import {createHelpViewModel} from './models/help.js';
+import {createHelpViewModel, helpText} from './models/help.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {headingTitle, pageHeader} from '../ui/headers.js';
 /** Contextual guidance belongs on this page, not on everyday work screens. */
@@ -12,15 +12,19 @@ const renderTemplate = await loadTemplates('help/help.html');
 
 export const HELP_TOPICS = Object.freeze([
   {id: 'basics', items: 4},
+  {id: 'collection', items: 5},
   {id: 'bottlings', items: 10},
   {id: 'tastings', items: 8},
   {id: 'flights', items: 6},
+  {id: 'capture', items: 6},
+  {id: 'casks', items: 4},
   {id: 'storage', items: 7},
-  {id: 'map', items: 3},
+  {id: 'map', items: 4},
   {id: 'photos', items: 3},
-  {id: 'analysis', items: 2},
+  {id: 'analysis', items: 5},
+  {id: 'maintenance', items: 7},
   {id: 'backups', items: 4},
-  {id: 'data', items: 4},
+  {id: 'data', items: 6},
 ]);
 
 /**
@@ -43,7 +47,7 @@ export function helpView(activeTopic = 'basics') {
         className: 'analytics-section-title',
         id: `help-title-${topic.id}`,
       }),
-      helpDescription: topic.id === 'basics' ? renderTemplate('helpDescription', {description: t('help.description'), }) : '',
+      helpDescription: topic.id === 'basics' ? renderTemplate('helpDescription', {description: helpText('help.description'), }) : '',
       from: composeMarkup(topic.entries.map(entry => renderTemplate('li', {t: entry}))),
       helpGuides: helpGuides(topic.id),
     }
@@ -51,13 +55,13 @@ export function helpView(activeTopic = 'basics') {
   const workspace = sectionWorkspace({
     sections: topics,
     activeId: current, action: 'help-tab', itemAttribute: 'data-help-topic',
-    label: t('help.contents'), switchKind: 'help',
+    label: helpText('help.contents'), switchKind: 'help',
   }, renderTemplate('helpPanels', {panels: panels, }));
   return renderTemplate('analyticsPage', {
     pageHeader: pageHeader({
       title: t('navigation.help'),
-      eyebrow: t('help.eyebrow'),
-      intro: t('help.intro'),
+      eyebrow: helpText('help.eyebrow'),
+      intro: helpText('help.intro'),
       className: 'help-heading',
     }),
     workspace: workspace,

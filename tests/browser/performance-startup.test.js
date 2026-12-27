@@ -105,6 +105,8 @@ for (const entry of routes) {
       const cpu = await startCpuMeasurement(page, browserEngine);
       await open({query: entry.query});
       await page.locator(entry.selector).waitFor();
+      assert.deepEqual(requests.filter(path => path.startsWith('/locales/help/')),
+        entry.query === '?view=help' ? ['/locales/help/de.json'] : [], 'Only help loads its active catalog');
       const data = requests.filter(path => path.startsWith('/api/') && !['/api/auth/session', '/api/version'].includes(path));
       assert.deepEqual(data.sort(), [...entry.expected].sort());
       if (!['?view=settings', '?view=analysis'].includes(entry.query)) assertNoInsuranceResources(requests);
