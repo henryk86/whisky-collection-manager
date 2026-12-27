@@ -1,6 +1,5 @@
 import {getBrowserStorage} from '../browser-storage.js';
 import {paginate} from '../domain/pagination.js';
-import {paginationControls} from '../ui/pagination-controls.js';
 import {editIcon, eyeIcon, resetIcon, closeIcon} from '../ui/action-icons.js';
 import {filterAnalyticsCollection} from '../domain/analytics.js';
 import {isReferencePhoto} from '../../../shared/photo-images.js';
@@ -16,7 +15,7 @@ import {actionButton} from '../ui/buttons.js';
 import {actionToolbar} from '../ui/content.js';
 import {openedBottleScope} from './insurance-export-controls.js';
 import {loadTemplates} from '../ui/templates.js';
-import {number, money, categoryLabel, countryName, currencyName, empty, panel, metric, metricGrid, sectionHeading, two, rankBars, composition, detailsTable, bottlingLink, timeChart} from './analytics-components.js';
+import {number, money, categoryLabel, countryName, currencyName, empty, panel, analysisPager, metric, metricGrid, sectionHeading, two, rankBars, composition, detailsTable, bottlingLink, timeChart} from './analytics-components.js';
 
 const renderTemplate = await loadTemplates('analytics/analytics.html');
 
@@ -343,19 +342,31 @@ function qualityWork(state, row) {
     return {id, bottleId, mark, hidden};
   }).filter(item => item.hidden === ignored);
   const releases = new Map(state.collection.bottlings.map(b => [b.id, b]));
-  const list = paginate(items, state.qualityPage, 12);
+  const list = paginate(items, state.qualityPage);
+  const rows = list.items.map(({id, bottleId, mark}) => {
+    const b = releases.get(id);
+    const inventory = bottleId && b.bottles.find(x => x.id === bottleId)?.inventoryNumber;
+    const name = (b.fullName || b.name) + (inventory ? ' · ' + inventory : '');
+    return renderTemplate('qualityRow', {
+      link: bottlingLink({id, bottleId, name}),
+      edit: ['rating', 'location', 'photo'].includes(row.name) ? '' : actionButton({
+        responsive: true, ariaLabel: t('common.actions.editNamed', {name}),
+        action: bottleId ? 'edit-bottle' : 'edit-bottling', data: {id: bottleId || id},
+        icon: editIcon, label: t('common.actions.edit'),
+      }),
+      exception: actionButton({
+        responsive: true, action: 'quality-work', data: {mark}, icon: ignored ? resetIcon : closeIcon,
+        label: t(ignored ? 'qualityWork.undo' : 'qualityWork.unknown'),
+      }),
+    });
+  });
   return panel(categoryLabel(row) + ' (' + number(list.total) + ')', composeMarkup(
-    actionToolbar(actionButton({action: 'quality-work', data: {mode: 'toggle'}, icon: eyeIcon,
-      label: t(ignored ? 'qualityWork.pending' : 'qualityWork.exceptions') + ' (' + number(row.count - list.total) + ')'})),
-    list.items.map(({id, bottleId, mark}) => {
-      const b = releases.get(id);
-      const inventory = bottleId && b.bottles.find(x => x.id === bottleId)?.inventoryNumber;
-      const name = (b.fullName || b.name) + (inventory ? ' · ' + inventory : '');
-      return actionToolbar(composeMarkup(bottlingLink({id, bottleId, name}),
-        ['rating', 'location', 'photo'].includes(row.name) ? '' : actionButton({action: bottleId ? 'edit-bottle' : 'edit-bottling', data: {id: bottleId || id}, icon: editIcon, label: t('common.actions.edit')}),
-        actionButton({action: 'quality-work', data: {mark}, icon: ignored ? resetIcon : closeIcon, label: t(ignored ? 'qualityWork.undo' : 'qualityWork.unknown')})));
+    renderTemplate('qualityList', {
+      toggle: actionToolbar(actionButton({action: 'quality-work', data: {mode: 'toggle'}, icon: eyeIcon,
+        label: t(ignored ? 'qualityWork.pending' : 'qualityWork.exceptions') + ' (' + number(row.count - list.total) + ')'})),
+      results: list.total ? renderTemplate('qualityResults', {label: categoryLabel(row), rows: composeMarkup(rows)}) : empty(),
     }),
-    list.pageCount > 1 ? paginationControls({page: list.page, pageCount: list.pageCount, action: 'quality-work', pageAttribute: 'page'}) : ''
+    analysisPager(list, 'quality-work', items[0]?.bottleId ? t('forms.bottle.plural') : t('analytics.inventory.bottlings'))
   ), t(state.qualityStorageError ? 'qualityWork.error' : 'qualityWork.note'), 'quality-work-list');
 }
 

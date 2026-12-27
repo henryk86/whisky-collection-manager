@@ -26,7 +26,7 @@ behält ihren eigenen fachlichen Zustand und die eigene delegierte Aktion.
 Der beschriftete Schalter verwendet in allen drei Ansichten die reguläre
 44-px-Mindesthöhe der Standardaktionen, auch innerhalb des Exportbereichs.
 
-Die Sammlungsübersicht, Destillerien, Kategorien und fehlenden Versicherungsnachweise verwenden denselben Renderer für Seitenbuttons (`public/js/ui/pagination-controls.js`). Die betreffenden Verwaltungslisten zeigen standardmäßig 24 Einträge pro Seite; Abschnittsabstände entstehen über die bestehenden Layout-Stacks, nicht über benachbarte Selektoren.
+Die Sammlungsübersicht, Destillerien, Kategorien, Arbeitslisten der Datenqualität und fehlenden Versicherungsnachweise verwenden denselben Renderer für Seitenbuttons (`public/js/ui/pagination-controls.js`). Die betreffenden Verwaltungslisten zeigen standardmäßig 24 Einträge pro Seite; Abschnittsabstände entstehen über die bestehenden Layout-Stacks, nicht über benachbarte Selektoren.
 
 Die Landkarte und die interaktive 3D-Raumansicht verwenden denselben Vollbild-Controller (`public/js/ui/viewport-fullscreen.js`), jeweils mit fachspezifischen CSS-Flächen und identischen Ein-/Ausgangsaktionen. In beiden Fällen bleibt die App-Modalebene verwendbar.
 
