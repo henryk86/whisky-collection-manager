@@ -111,7 +111,7 @@
   "help.guide.backups.usb.title": "USB stick as backup destination",
   "help.intro": "Guides and answers for Whisky Collection Manager.",
   "help.maintenance.1": "Under Settings → Maintenance, “Check inventory” verifies media references, image signatures and document checksums. This requires an administrator if sign-in is enabled. The check leaves files untouched. Decoding images takes longer.",
-  "help.maintenance.2": "Under “No current reference”, preview and download eligible images. Save any you want to keep before deleting them.",
+  "help.maintenance.2": "Under “No current reference”, preview and download eligible images. Save any you want to keep before deleting them. Make a manual backup before checking the inventory. If you back up after the check, select “Check inventory” again before deleting images.",
   "help.maintenance.3": "Select images using the checkboxes. Selecting a page keeps selections on other pages. Review the entire selection before confirming permanent deletion. An error stops the operation. Files already deleted stay deleted.",
   "help.maintenance.4": "Returning from details keeps the report visible in the same tab. It authorises deletion for up to ten minutes. Run the check again after changes or expiry.",
   "help.maintenance.5": "“Review photos” checks personal photos. “No separate WCM cutout” means WCM has no saved cutout for that photo. The uploaded image may already have a transparent background.",

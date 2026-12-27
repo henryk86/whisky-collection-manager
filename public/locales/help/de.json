@@ -111,7 +111,7 @@
   "help.guide.backups.usb.title": "USB-Stick als Sicherungsziel",
   "help.intro": "Anleitungen und Antworten zum Whisky Collection Manager.",
   "help.maintenance.1": "Öffne Einstellungen → Wartung. Mit „Bestand prüfen“ kontrollierst du Medienverweise, Bildsignaturen und Dokumentprüfsummen. Bei Loginpflicht brauchst du dafür ein Administratorkonto. Die Prüfung ändert keine Dateien. Das zusätzliche Dekodieren der Bilder dauert länger.",
-  "help.maintenance.2": "Unter „Ohne aktuelle Zuordnung“ kannst du geeignete Bilder ansehen und herunterladen. Sichere Bilder, die du behalten möchtest, vor dem Löschen.",
+  "help.maintenance.2": "Unter „Ohne aktuelle Zuordnung“ kannst du geeignete Bilder ansehen und herunterladen. Sichere Bilder, die du behalten möchtest, vor dem Löschen. Erstelle ein manuelles Backup vor der Bestandsprüfung. Wenn du das Backup erst danach erstellst, wähle vor dem Löschen erneut „Bestand prüfen“.",
   "help.maintenance.3": "Markiere Bilder über die Kontrollkästchen. Die Seitenauswahl gilt nur für die sichtbare Seite. Markierungen auf anderen Seiten bleiben erhalten. Prüfe vor dem endgültigen Löschen die gesamte Auswahl. Bei einem Fehler stoppt der Vorgang. Bereits gelöschte Dateien bleiben gelöscht.",
   "help.maintenance.4": "Bei der Rückkehr aus den Details bleibt der Bericht im selben Tab sichtbar. Zum Löschen ist er höchstens zehn Minuten gültig. Prüfe nach Änderungen oder Ablauf erneut.",
   "help.maintenance.5": "„Fotos prüfen“ zeigt eigene Aufnahmen. „Keine separate WCM-Freistellung“ bedeutet, dass WCM keine eigene Freistellung gespeichert hat. Ein bereits vor dem Hochladen freigestelltes Bild kann hier erscheinen.",
