@@ -261,4 +261,6 @@ Der Server prüft jede Datei unmittelbar vor dem Löschen erneut. Beim ersten Fe
 
 Der Bericht zeigt den Prüfzeitpunkt. Bei der Rückkehr aus einer Detailansicht im selben Tab bleiben Bericht, Seite und Dekodierungsoption erhalten. Nach Abbruch einer neuen Prüfung bleibt der letzte vollständige Bericht im Tab sichtbar. Neuladen oder ein Sitzungswechsel verwirft diese Ansicht. Mit **Prüfbericht speichern** kannst du den vollständigen Bericht aller Seiten aufbewahren.
 
+Erstelle ein manuelles Backup vor der Bestandsprüfung. Wenn du zwischen Prüfung und Löschen ein manuelles Backup erstellst, prüfe den Bestand vor dem Löschen erneut.
+
 Zum Löschen braucht das prüfende Konto einen gültigen Prüfstand. Dieser gilt höchstens zehn Minuten nach Abschluss. Eine neue Prüfung ersetzt ihn sofort. Bei Änderungen an Sammlung oder Lager, einer zwischenzeitlich geänderten Datei oder einem abgelaufenen Auftrag prüfe den Bestand erneut und kontrolliere die Auswahl.

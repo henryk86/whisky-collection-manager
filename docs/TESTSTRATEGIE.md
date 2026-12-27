@@ -57,6 +57,7 @@ Der eigenständig versionierte Sidecar-Vertrag der Erfassungsprofile wird mit `t
 | Ansicht | JavaScript (Byte) | Templates (Byte) | API (Byte) |
 |---|---:|---:|---:|
 | Sammlung | 591.000 | 74.000 | 80.000 |
+| Abfüllungsdetails | 520.000 | 56.000 | 12.000 |
 | Hilfe | 465.000 | 48.000 | 8.000 |
 | Einstellungen | 593.000 | 78.000 | 80.000 |
 | Karte | 560.000 | 61.000 | 80.000 |
