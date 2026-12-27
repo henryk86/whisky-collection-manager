@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.36.2 - 2026-12-27
+
+- fix: match help instructions to map, collection, storage and tasting controls
+- fix: explain when to repeat the inventory check after a manual backup
+- docs: clarify backup timing before image deletion and list detail page budgets
+- fix: update in-app help and load its translations only on demand
+- docs: align maintenance, data quality and startup budgets with current behavior
+- fix: select maintenance images with checkboxes and delete orphan selections
+- fix: review active photo variants and safely delete individual orphan images
+- fix: align quality list actions and open the relevant editors
+- fix: edit whisky regions at the producing distillery
+- fix: restore maintenance lists on return and align settings controls
+- fix: align data quality rows and restore standard list pagination
+- fix: unify bottling search in bottle entry and quick capture
+- fix: turn data quality findings into filtered work lists
+- fix: review and retry photo processing without replacing originals
+- fix: add read-only inventory checks and storage reports
+- fix: reuse photo IDs when retrying quick capture uploads
+- fix: optimize bottling and physical bottle metadata updates with selective copying
+- fix: reduce collection save latency by caching serialized snapshots and computing delta metadata selectively
+
 ## 1.36.1 - 2026-12-26
 
 - test: cover samples in the visual collection comparison
