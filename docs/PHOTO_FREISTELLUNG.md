@@ -66,3 +66,11 @@ Hintergrundlauf nach Start, Import/Restore und Größenänderung; bei Foto-/Korr
 - Warteschlange voll: exaktes oder kleineres vorhandenes Derivat (kleineres nicht langfristig cachen), sonst begrenzt warten; bei Überlast HTTP 503 mit `Retry-After: 2`, kein großes Original.
 - Sichtbare fehlgeschlagene Varianten: maximal zwei Wiederholungen nach 2 und 4 s; danach statische Flaschensilhouette. Nativer Bildfehler verrät keinen HTTP-Status, daher auch bei anderen Bildfehlern.
 - Fehlender Konverter, GIF, nicht unterstützte Quelle, Installations-/Konvertierungsfehler: private Originalauslieferung.
+
+## Vorhandene Fotos nachbearbeiten
+
+Unter **Einstellungen → Allgemein → Bildbearbeitung prüfen** öffnet **Fotos prüfen** eine Liste eigener Aufnahmen. Externe Referenzbilder bleiben ausgeschlossen. Fehlende Freistellungen oder Korrekturen können beabsichtigt sein. Die Liste bietet sie auch ohne aktivierte Automatik an. Fehler aus Schnellerfassung, Detail-Upload und Nachbearbeitung sowie übersprungene Fotos werden pro Konto in diesem Browser markiert. Auf anderen Geräten sind fehlende Varianten anhand der gemeinsamen Sammlung auffindbar.
+
+Für defekte Varianten zuerst die Bestandsprüfung im selben Einstellungsbereich ausführen, anschließend **Fotos prüfen**. Die Liste berücksichtigt defekte Freistellungen und aktive Korrekturen aus diesem Bericht. Bei defektem Original ist zunächst die Quelldatei wiederherzustellen. Die Auswahl gilt für den aktiven Filter über mehrere Seiten. Ein Filterwechsel verwirft die Auswahl. **Überspringen** lässt sich im Filter **Übersprungen** zurücknehmen.
+
+Erst die Bestätigung startet die serielle Verarbeitung. Freistellungen werden aus dem Original erzeugt und bei aktivierter automatischer Korrektur zusätzlich angepasst. Korrekturen verwenden die aktive Bildquelle. Die Automatik kann neutrale Werte ermitteln und dann auf eine neue Datei verzichten. Vorhandene manuelle Bearbeitungen defekter Varianten können beim Ersetzen verloren gehen. Bereits gespeicherte Ergebnisse bleiben bei Abbruch bestehen. Nach einem Konflikt die Liste erneut prüfen.

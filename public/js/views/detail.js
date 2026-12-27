@@ -355,7 +355,7 @@ export function createDetailView({state, selectors, shell, navigate, action}) {
       if (!progress) return true;
       try {
         const settings = state.detailResource?.bottling?.id === state.selected ? state.detailResource.settings : state.collection?.settings;
-        const result = await action(() => uploadPhotos(input.dataset.bottlePhotos, files, {...settings?.photoAutomation, maxSide: settings?.photoMaxSide, displayMaxSide: settings?.photoDisplayMaxSide}, progress.report, progress.signal), {
+        const result = await action(() => uploadPhotos(input.dataset.bottlePhotos, files, {...settings?.photoAutomation, maxSide: settings?.photoMaxSide, displayMaxSide: settings?.photoDisplayMaxSide}, progress.report, progress.signal, state.auth), {
           scope: 'collection',
           /**
            * Reports the failed background upload without replacing another task.

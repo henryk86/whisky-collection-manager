@@ -85,6 +85,7 @@ export function createActionLoader({state, controllers, ensureResources}) {
  */
 export function registerDeferredActionGroups(loader, options, prepareDependencies = true) {
   const {backup, navigate, state, render, externalImport, editors, warehouseView, tastingsView, action, modal, photoEditor} = options;
+  loader.defer(['photo-work'], async () => (await import('../features/photo-work.js')).photoActions({state, modal}));
   loader.defer([
     'backup-refresh', 'backup-manual-download', 'backup-lock', 'backup-new',
     'backup-edit', 'backup-run', 'backup-test', 'backup-check',

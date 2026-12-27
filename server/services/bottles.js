@@ -1,5 +1,5 @@
 import {appendPhysicalBottle} from '../domain/create-physical-bottle.js';
-import {requireEditRevision, requireDeleteRevision} from '../domain/edit-revision.js';
+import {requireEditRevision, requireDeleteRevision, deleteRevision} from '../domain/edit-revision.js';
 import {PublishedWriteError} from '../../shared/durable-files.js';
 import {read, change, changeBottleMetadata} from '../storage/collection-store.js';
 import {saveImage, deleteImage, validateImageData} from '../storage/photos.js';
@@ -227,6 +227,7 @@ export async function savePhotoCutout(bottleId, photoId, input) {
       const {bottle} = requireBottle(collection, bottleId);
       const item = (bottle.photos || []).find(p => p.id === photoId);
       if (!item) throw fail('Foto nicht gefunden', 404, "api.errors.photoNotFound");
+      if (input.expectedPhoto !== undefined) requireDeleteRevision(item, deleteRevision(input.expectedPhoto));
       previous = item.cutout?.path;
       previousAdjusted = item.cutout?.adjustment?.path;
       // Older projects kept both edit variants in one slot. Discard only
@@ -337,6 +338,7 @@ export async function savePhotoAdjustments(bottleId, photoId, input) {
       const {bottle} = requireBottle(collection, bottleId);
       const item = (bottle.photos || []).find(entry => entry.id === photoId);
       if (!item || basePhotoPath(item) !== sourcePath) throw fail('Bildquelle hat sich geändert', 409, "api.errors.imageSourceHasChanged");
+      if (input.expectedPhoto !== undefined) requireDeleteRevision(item, deleteRevision(input.expectedPhoto));
       const cutoutActive = item.cutout?.selected && item.cutout.path === sourcePath;
       if (cutoutActive) {
         previous = item.cutout.adjustment?.path || (item.adjustment?.sourcePath === sourcePath ? item.adjustment.path : null);

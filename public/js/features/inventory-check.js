@@ -11,6 +11,16 @@ import {paginate} from '../domain/pagination.js';
 import {paginationControls} from '../ui/pagination-controls.js';
 
 const reports = new WeakMap();
+/**
+ * Returns only observed faulty paths from the current settings report.
+ * @param {Element} panel Mounted settings workspace.
+ * @return {Set<string>} Paths requiring manual review.
+ */
+export function damagedPaths(panel) {
+  const report = reports.get(panel.querySelector('[data-check-report]'));
+  return new Set((report?.issues || []).filter(item => item.photoId && ['missing', 'invalid', 'unreadable'].includes(item.code)).map(item => item.path));
+}
+
 const endpoint = '/api/inventory-check';
 
 /** Renders only the requested findings page. The export always contains the entire report.

@@ -210,7 +210,10 @@ export function createSettingsView(state, auth = {
           title: headingTitle({title: t('audit.title')}),
           deep: checkboxInput(t('audit.deep'), 'deep-check'),
           start: actionButton({action: 'inventory-check', label: t('audit.start'), icon: successIcon}),
-        }) : '')),
+        }) : '', renderTemplate('photoWork', {
+          title: headingTitle({title: t('photoWork.title')}),
+          start: actionButton({action: 'photo-work', label: t('photoWork.inspect'), icon: editIcon}),
+        }))),
         canManageBackups ? panel('backups', renderBackupSection(state)) : '',
         panel('transfer', transfer),
         panel('distilleries', distilleryPanel),

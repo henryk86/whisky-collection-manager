@@ -841,8 +841,13 @@
   }
 }
 
+.settings-section > .photo-work,
 .settings-section > .inventory-check {
   grid-column: 1 / -1;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.work-thumbnail {
+  object-fit: contain;
 }

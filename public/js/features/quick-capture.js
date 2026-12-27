@@ -1,3 +1,4 @@
+import {markPhoto} from './photo-work-state.js';
 import {newCreationId} from '../domain/creation-id.js';
 import {request, sessionRevision} from '../api.js';
 import {t, currentLanguage} from '../i18n/index.js';
@@ -558,7 +559,12 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
     automationTask = automationTask.then(async () => {
       if (signal.aborted) return;
       try {await automatePhoto(job.bottleId, photo, job.preferences, () => {}, signal);}
-      catch {if (!signal.aborted) automationFailures++;}
+      catch {
+        if (!signal.aborted) {
+          automationFailures++;
+          markPhoto(state.auth, job.bottleId, photo.id, 'failed', job.preferences.cutout ? 'cutout' : 'adjustment');
+        }
+      }
       finally {
         if (!signal.aborted) {
           processing--; pendingPhotoIds.delete(photo.id);

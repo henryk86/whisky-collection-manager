@@ -614,3 +614,5 @@ wiederhergestellt. Das bestehende Abfüllungsfeld `whiskyType` bleibt unverände
 ## Bestandsprüfung
 
 `POST /api/inventory-check` mit `{"deep":false}` liefert eine Auftrags-ID. `GET /api/inventory-check/:id` meldet die Anzahl geprüfter Verweise und nach Abschluss `result` mit Zeitpunkt, Prüfmodus, Größen in Byte, freiem Platz und Befunden mit relativen Pfaden. `DELETE /api/inventory-check/:id` beendet den Auftrag. Bei Loginpflicht ist das startende Administratorkonto erforderlich. Pro Instanz läuft eine Prüfung. Änderungen an Sammlung oder Lager verwerfen das Ergebnis (409). Der letzte Bericht bleibt höchstens zehn Minuten nach Abschluss abrufbar.
+
+Bei der Nachbearbeitung senden die PUT-Anfragen für Freistellungen und Bildkorrekturen optional `expectedPhoto` mit dem zuvor gelesenen Fotoobjekt. Eine seitdem geänderte Bildversion führt innerhalb der Schreibwarteschlange zu 412. Bereits vorhandene Aufrufer ohne diese Bedingung behalten ihr Verhalten.

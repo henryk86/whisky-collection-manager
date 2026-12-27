@@ -322,3 +322,38 @@ test('browser: large camera photos are encoded within the configured edge and up
     }
   });
 });
+
+test('browser: photo review excludes references, remembers skips and repairs a selected original', async () => {
+  await session(async ({base, page, open}) => {
+    const {bottle} = await seed(base, 'REVIEW-1');
+    const endpoint = '/api/bottles/' + bottle.id + '/photos';
+    const image = 'data:image/png;base64,' + png.toString('base64');
+    await requestJson(base, endpoint, 'POST', {image, source: 'whiskybase'});
+    const {data: original} = await requestJson(base, endpoint, 'POST', {image});
+    await mockSegmentation(page);
+    await page.setViewportSize({width: 390, height: 844});
+    await open({query: '?view=settings'});
+    const panel = page.locator('.photo-work');
+    const start = panel.locator('[data-act="photo-work"]').first();
+    await start.click();
+    await panel.locator('[data-command="skip"]').click();
+    await page.reload();
+    await start.click();
+    await panel.locator('[data-value="ignored"]').click();
+    await panel.locator('[data-command="skip"]').click();
+    await panel.locator('[data-value="missing"]').click();
+    assert.equal(await panel.locator('.work-thumbnail').count(), 1);
+    await panel.locator('[data-command="select"]').click();
+    await panel.locator('[data-command="run"]').click();
+    const saved = page.waitForResponse(response => response.url().endsWith('/' + original.id + '/cutout'));
+    await page.locator('[data-act="modal-confirm-accept"]').click();
+    assert.equal((await saved).status(), 200);
+    await panel.getByText('Keine passenden Fotos.', {exact: false}).waitFor();
+    const photos = (await requestJson(base, '/api/collection')).data.bottlings[0].bottles[0].photos;
+    assert.equal(photos.length, 2);
+    assert.equal(photos[0].cutout, undefined);
+    assert.equal(photos[1].path, original.path);
+    assert.ok(photos[1].cutout.selected);
+    assert.equal((await requestJson(base, endpoint + '/' + original.id + '/cutout', 'PUT', {image, expectedPhoto: original})).status, 412);
+  });
+});

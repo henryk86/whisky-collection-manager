@@ -147,10 +147,11 @@ test('deferred groups reject mismatched handlers and retry failed initialization
   assert.equal(attempts, 2);
 });
 
-test('all six deferred feature action registrations match their real handler maps', async () => {
+test('all deferred feature action registrations match their real handler maps', async () => {
   const groups = [];
   registerDeferredActionGroups({defer: (names, factory, spec) => groups.push({names, factory, spec})}, {});
-  assert.equal(groups.length, 6);
+  assert.equal(groups.length, 7);
+  assert.ok(groups.some(({names}) => names.length === 1 && names[0] === 'photo-work'), 'photo processing loads independently of other action groups');
   const registered = new Set();
   for (const {names, factory} of groups) {
     const handlers = await factory();

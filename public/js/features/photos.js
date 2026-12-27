@@ -139,20 +139,22 @@ export async function preparePhotoAutomation(sourceUrl, preferences, report, sig
  * @param {{cutout?: boolean, adjustments?: boolean, maxSide?: number|null, displayMaxSide?: number}} preferences Enabled automation.
  * @param {(stage: string) => void} report Stage feedback.
  * @param {AbortSignal=} signal Authentication-bound cancellation.
- * @return {Promise<void>} Confirmed derivative persistence.
+ * @param {import('../../../shared/types.js').Photo=} expected Optional complete photo snapshot for a guarded retry.
+ * @return {Promise<boolean>} True when a derivative was persisted.
  */
-export async function automatePhoto(bottleId, photo, preferences, report, signal) {
+export async function automatePhoto(bottleId, photo, preferences, report, signal, expected) {
   const {hasEdits, cutoutDataUrl, imageDataUrl, settings} = await preparePhotoAutomation(imageUrl(photo.path), preferences, report, signal);
   const endpoint = `/api/bottles/${encodeURIComponent(bottleId)}/photos/${encodeURIComponent(photo.id)}`;
   if (preferences.cutout === true) {
     await request(`${endpoint}/cutout`, {
-      method: 'PUT', signal, body: JSON.stringify({image: cutoutDataUrl, ...(hasEdits ? {adjustment: {image: imageDataUrl, settings}} : {})}),
+      method: 'PUT', signal, body: JSON.stringify({expectedPhoto: expected, image: cutoutDataUrl, ...(hasEdits ? {adjustment: {image: imageDataUrl, settings}} : {})}),
     });
   } else if (hasEdits) {
     await request(`${endpoint}/adjustments`, {
-      method: 'PUT', signal, body: JSON.stringify({image: imageDataUrl, settings}),
+      method: 'PUT', signal, body: JSON.stringify({expectedPhoto: expected, image: imageDataUrl, settings}),
     });
-  }
+  } else return false;
+  return true;
 }
 
 /**
@@ -199,15 +201,21 @@ export async function uploadPreparedPhoto(bottleId, original, report = () => {},
  * @param {{cutout?: boolean, adjustments?: boolean, maxSide?: number|null, displayMaxSide?: number}=} preferences Collection-wide automation and resize options.
  * @param {(stage: string, index: number) => void=} report Visual stage identifier and zero-based file index.
  * @param {AbortSignal=} signal Authentication-bound cancellation.
+ * @param {{user?: {id?: string}}=} auth Account for local retry markers.
  * @return {!Promise<number>} Number of photos saved but not fully processed.
  */
-export async function uploadPhotos(bottleId, files, preferences = {}, report = () => {}, signal) {
+export async function uploadPhotos(bottleId, files, preferences = {}, report = () => {}, signal, auth) {
   let failed = 0;
   for (const [index, file] of files.entries()) {
     const photo = await uploadOriginalPhoto(bottleId, file, preferences, stage => report(stage, index), signal);
     if (preferences.cutout === true || preferences.adjustments === true) {
       try {await automatePhoto(bottleId, photo, preferences, stage => report(stage, index), signal);}
-      catch {signal?.throwIfAborted(); failed++;} // The original has already been committed. Never retry its POST.
+      catch {
+        signal?.throwIfAborted();
+        failed++; // The original has already been committed. Never retry its POST.
+        const markers = await import('./photo-work-state.js').catch(() => null);
+        markers?.markPhoto(auth, bottleId, photo.id, 'failed', preferences.cutout ? 'cutout' : 'adjustment');
+      }
     }
   }
   if (files.length) report('refreshing', files.length - 1);
