@@ -1,3 +1,4 @@
+import {startCheck, readCheck} from '../services/inventory-check.js';
 import * as settings from '../services/settings.js';
 
 /**
@@ -5,6 +6,26 @@ import * as settings from '../services/settings.js';
  * @type {import('./contract.js').ApiRoute[]}
  */
 export const settingsRoutes = [
+  {
+    method: 'POST', path: /^\/api\/inventory-check$/,
+    /** Starts a read-only scan.
+     * @param {string[]} _args No captures.
+     * @param {Record<string,unknown>} body Scan options.
+     * @param {import('node:http').IncomingMessage} req Administrator request.
+     * @return {{id:string}} Polling handle.
+     */
+    run: (_args, body, req) => startCheck(req, body?.deep === true),
+  },
+  .../** @type {const} */ (['GET', 'DELETE']).map(method => ({
+    method, path: /^\/api\/inventory-check\/([a-f0-9-]+)$/,
+    /** Reads or cancels an owned check.
+     * @param {string[]} args Job identifier.
+     * @param {unknown} _body No request payload.
+     * @param {import('node:http').IncomingMessage} req Administrator request.
+     * @return {ReturnType<typeof readCheck>} Job state.
+     */
+    run: (args, _body, req) => readCheck(req, args[0], method === 'DELETE'),
+  })),
   {
     method: 'PATCH',
     path: /^\/api\/settings$/,

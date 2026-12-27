@@ -242,3 +242,7 @@ Ein vollständiges verschlüsseltes ZIP sichert den gesamten `data/`-Ordner eins
 ## KI-Freistellung (lokale Modell-Dateien)
 
 Beim Build des GHCR-Containers werden ONNX Runtime Web und U²-Netp einmalig heruntergeladen und im Image unter `public/ai/` abgelegt. Während des normalen Raspberry-Pi-Betriebs gibt es **keine** KI-Netzwerkanfragen und keine Modell-Berechnung auf dem Pi; es werden nur HTML/JS/Modell-Dateien ausgeliefert. Die persistenten `storage/images/`-Dateien enthalten Originale und freigestellte Ableitungen. Beide werden im vorhandenen ZIP-Backup gesichert. Siehe [Freistellungs-Dokumentation](PHOTO_FREISTELLUNG.md).
+
+## Laufenden Bestand prüfen
+
+Unter **Einstellungen → Allgemein → Bestand und Speicherplatz** startet **Bestand prüfen** eine lesende Kontrolle. Die optionale Dekodierung dauert auf dem Raspberry Pi bei vielen Fotos länger. Die Übersicht zeigt Medien, Dokumente, Bildcache, lokale Sicherheitskopien vor Wiederherstellungen und freien Platz auf dem Datenlaufwerk. Dateien ohne aktuelle Zuordnung können zu gelöschten Flaschen gehören. Sie bleiben erhalten. Den JSON-Bericht mit Namen und Dateipfaden vertraulich behandeln. Eine erfolgreiche Bestandsprüfung sagt nichts über die Lesbarkeit eines externen Backups aus.

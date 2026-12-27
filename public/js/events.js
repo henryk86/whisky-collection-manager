@@ -187,6 +187,11 @@ export function bindEvents(
   actionLoader?.require(['quick-capture-start', 'quick-capture-switch-role', 'quick-capture-save-device', 'quick-capture-disconnect-receiver', 'quick-capture-copy', 'quick-capture-end', 'quick-capture-finish', 'quick-capture-retry', 'quick-capture-discard', 'quick-capture-detail'], {features: ['quickCapture']});
   const handlers = {
     ...createCollectionActions({home, tastingsView}),
+    /** Loads the read-only scanner on explicit request.
+     * @param {HTMLButtonElement} button Scan control.
+     * @return {Promise<void>} Action completion.
+     */
+    'inventory-check': async button => (await import('./features/inventory-check.js')).inventoryCheck(button),
     ...createTagActions({state, modal, action}),
     /**
      * Opens the dedicated capture page.

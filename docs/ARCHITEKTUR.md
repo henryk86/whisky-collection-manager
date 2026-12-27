@@ -242,3 +242,7 @@ Darstellungsvertrag, Cache, Konvertierung und Fehlerfälle: [Anzeigevarianten](P
 ### Fassanteile
 
 Die optionale Eigenschaft `caskParticipations` in der Kernsammlung enthält Beteiligungen mit mehreren Fasspositionen, Dokumentreferenzen und unveränderlichen Lieferbelegen. Sie bleibt bis zur ersten Nutzung vollständig optional (Schema 14). Die Übernahme physischer Flaschen und der Lieferbeleg werden gemeinsam in einer serialisierten Sammlungstransaktion veröffentlicht; Fehler erzeugen keine Teilübernahmen. Vertragsdokumente liegen wie Flaschendokumente im privaten Dokumentverzeichnis und werden bei der Backup-Wiederherstellung auf Größe und SHA-256 geprüft.
+
+## Bestandsprüfung
+
+Der Prüfdienst liest die validierten Sammlungs- und Lagerdateien in einem separaten, auf eine Stunde begrenzten Prozess. Er folgt keinen symbolischen Verknüpfungen im Medienbaum. Er vergleicht Dokumentgrößen und SHA-256-Prüfsummen und prüft Bildsignaturen. Optional dekodiert Sharp das erste Bild mit maximal 20 MiB Eingabe und 64 Megapixeln. Abweichungen werden protokolliert. Es gibt keine automatische Bereinigung. Der Bericht ist an die Revisionen von Sammlung und Lager gebunden.

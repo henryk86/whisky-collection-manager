@@ -206,7 +206,11 @@ export function createSettingsView(state, auth = {
         label: t('settings.navigation.label'), switchKind: 'settings',
       },
       composeMarkup(
-        panel('general', general),
+        panel('general', composeMarkup(general, canManageBackups ? renderTemplate('inventoryCheck', {
+          title: headingTitle({title: t('audit.title')}),
+          deep: checkboxInput(t('audit.deep'), 'deep-check'),
+          start: actionButton({action: 'inventory-check', label: t('audit.start'), icon: successIcon}),
+        }) : '')),
         canManageBackups ? panel('backups', renderBackupSection(state)) : '',
         panel('transfer', transfer),
         panel('distilleries', distilleryPanel),

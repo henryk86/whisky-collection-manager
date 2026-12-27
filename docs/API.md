@@ -610,3 +610,7 @@ Eine von Abfüllungen, gespeicherten Ansichten oder Erfassungsprofilen eines bel
 `If-Match`-Verfahren für Sammlungseinstellungen schützt vor konkurrierenden Änderungen.
 Eigene Kategorien sind in `settings.json` enthalten und werden mit vollständigen Backups
 wiederhergestellt. Das bestehende Abfüllungsfeld `whiskyType` bleibt unverändert.
+
+## Bestandsprüfung
+
+`POST /api/inventory-check` mit `{"deep":false}` liefert eine Auftrags-ID. `GET /api/inventory-check/:id` meldet die Anzahl geprüfter Verweise und nach Abschluss `result` mit Zeitpunkt, Prüfmodus, Größen in Byte, freiem Platz und Befunden mit relativen Pfaden. `DELETE /api/inventory-check/:id` beendet den Auftrag. Bei Loginpflicht ist das startende Administratorkonto erforderlich. Pro Instanz läuft eine Prüfung. Änderungen an Sammlung oder Lager verwerfen das Ergebnis (409). Der letzte Bericht bleibt höchstens zehn Minuten nach Abschluss abrufbar.
