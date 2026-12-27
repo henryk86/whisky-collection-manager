@@ -11,6 +11,7 @@ Basisadresse: `https://<SERVER-IP>:3543`; Collection `schemaVersion: 14`. Betrie
 
 - `POST /api/map/find-distillery`: nutzerinitiierte OpenStreetMap-/Nominatim-Suche nach Destillerien; liefert pro Treffer Name, Koordinaten und, falls verfügbar, `country` aus den Adressdetails. Keine Hintergrundabfragen.
 - `POST /api/distilleries` und `PATCH /api/distilleries/:id`: optionales `country` (Land der produzierenden Destillerie, maximal 100 Zeichen), zusammen mit Name, Status und Koordinaten. Fehlende Länderangaben bleiben erlaubt; beim Bearbeiten ohne `country` bleibt der vorhandene Wert erhalten.
+- Beide Endpunkte akzeptieren zusammen mit dem erforderlichen Namen eine optionale Whiskyregion (`region`, Text bis 100 Zeichen ohne Steuerzeichen). Der Dienst entfernt umgebende Leerzeichen. Beim Bearbeiten bleibt ein ausgelassenes Feld unverändert. Ein leerer Text löscht die Region ausdrücklich. Land und Region sind unabhängig voneinander.
 
 ### Anmeldung und Nutzerverwaltung
 

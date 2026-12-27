@@ -402,6 +402,7 @@
   "api.errors.invalidCutout": "Ungültige Freistellung",
   "api.errors.invalidDateField": "Ungültiges Datum: {field}",
   "api.errors.invalidDeletionOption": "Ungültige Löschoption",
+  "api.errors.invalidDistilleryRegion": "Ungültige Whiskyregion.",
   "api.errors.invalidDistilleryCountry": "Ungültiges Herkunftsland.",
   "api.errors.invalidDistillery": "Ungültige Destillerie.",
   "api.errors.invalidDistilleryLatitude": "Ungültiger Breitengrad der Destillerie",

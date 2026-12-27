@@ -2,6 +2,7 @@ import {closeIcon, deleteIcon, locationIcon, plusIcon, successIcon} from '../ui/
 import {validPhotoDisplayMaxSide} from '../../../shared/photo-images.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {replaceContent} from '../ui/dom-renderer.js';
+import {textInput, bindInputSuggestions} from '../ui/fields.js';
 import {actionButton} from '../ui/buttons.js';
 import {t} from '../i18n/index.js';
 import {locationFor} from '../domain/distillery-map.js';
@@ -39,6 +40,8 @@ export function createSettingsController({state, action, closeModal,
     }
     if (id && !current) return toast(t("features.errors.distilleryNotFound"), true);
     const nested = Boolean(query('#bottling-form') && state.modal);
+    const sites = (state.page === 'settings' ? state.settingsResource : state.page === 'map' ? state.mapResource : state.collection)?.distilleries || [];
+    const regions = [...new Set(sites.map(site => site.region?.trim()).filter(Boolean))].sort();
     const coordinates = current ? locationFor(current) : null;
     showModal(
       id ? t("features.distilleries.edit") : t("forms.bottling.newDistillery"),
@@ -46,6 +49,9 @@ export function createSettingsController({state, action, closeModal,
         id: id || '',
         name: current?.name || '',
         country: current?.country || '',
+        region: textInput(t('home.extended.region'), 'region', current?.region || '', {
+          maxlength: 100, autocomplete: 'off', suggestions: regions.length ? regions : undefined,
+        }),
         content: composeMarkup([
           ["active", t("map.status.active")],
           ["closed", t("home.status.closed")],
@@ -75,6 +81,7 @@ export function createSettingsController({state, action, closeModal,
       nested
     );
     const form = /** @type {HTMLFormElement|null} */ (query('#distillery-form'));
+    if (form) bindInputSuggestions(form);
     if (form && current?.editRevision) form.dataset.editRevision = current.editRevision;
     /** @type {HTMLElement} */ (query('#distillery-name'))?.focus();
   }
@@ -94,6 +101,7 @@ export function createSettingsController({state, action, closeModal,
     const previousLocation = previousDistillery ? locationFor(previousDistillery) : null;
     const status = /** @type {HTMLSelectElement} */ (form.elements.namedItem('status')).value;
     const country = /** @type {HTMLInputElement} */ (form.elements.namedItem('country')).value.trim();
+    const region = /** @type {HTMLInputElement} */ (form.elements.namedItem('region')).value.trim();
     if (!name) return toast(t("features.validation.distilleryNameRequired"), true);
     const rawLat = /** @type {HTMLInputElement} */ (form.elements.namedItem('latitude')).value.trim().replace(',', '.');
     const rawLon = /** @type {HTMLInputElement} */ (form.elements.namedItem('longitude')).value.trim().replace(',', '.');
@@ -112,7 +120,7 @@ export function createSettingsController({state, action, closeModal,
       {
         method: id ? 'PATCH' : 'POST',
         ...(id ? {headers: editCondition(form.dataset.editRevision)} : {}),
-        body: JSON.stringify({name, status, country, latitude, longitude}),
+        body: JSON.stringify({name, status, country, region, latitude, longitude}),
       }
     ));
     if (!saved.ok) {submit.disabled = false; return;}

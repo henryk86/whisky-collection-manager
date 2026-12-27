@@ -62,6 +62,17 @@ function countryFromInput(value) {
   return value.trim();
 }
 
+/** Validates the optional whisky region without limiting it to a fixed catalogue.
+ * @param {unknown} value Region supplied for this producing site.
+ * @return {string} Trimmed name or an explicit blank to clear it.
+ */
+function regionFromInput(value) {
+  if (typeof value !== 'string' || value.length > 100 || /[\x00-\x1f\x7f]/.test(value)) {
+    throw fail('Invalid whisky region', 400, 'api.errors.invalidDistilleryRegion');
+  }
+  return value.trim();
+}
+
 /**
  * Creates a distillery with a unique name, validated status and normalized location.
  *
@@ -75,6 +86,7 @@ export function createDistillery(input) {
       name: uniqueName(collection, input.name),
       status: validStatus(input.status || 'unknown'),
       ...(Object.hasOwn(input, 'country') ? {country: countryFromInput(input.country)} : {}),
+      ...(Object.hasOwn(input, 'region') ? {region: regionFromInput(input.region)} : {}),
       ...locationFromInput(input),
     };
     collection.distilleries.push(distillery);
@@ -111,6 +123,7 @@ export function updateDistillery(id, input, expected) {
     distillery.name = uniqueName(collection, input.name, id);
     if (Object.hasOwn(input, 'status')) distillery.status = validStatus(input.status);
     if (Object.hasOwn(input, 'country')) distillery.country = countryFromInput(input.country);
+    if (Object.hasOwn(input, 'region')) distillery.region = regionFromInput(input.region);
     if (Object.hasOwn(input, 'latitude') || Object.hasOwn(input, 'longitude')) {
       Object.assign(distillery, locationFromInput(input));
     }

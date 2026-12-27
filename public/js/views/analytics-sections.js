@@ -1,3 +1,5 @@
+import {bottlingDistilleryIds, countryId} from '../domain/distillery-origin.js';
+import {COUNTRY} from '../domain/countries.js';
 import {getBrowserStorage} from '../browser-storage.js';
 import {paginate} from '../domain/pagination.js';
 import {editIcon, eyeIcon, resetIcon, closeIcon} from '../ui/action-icons.js';
@@ -342,14 +344,20 @@ function qualityWork(state, row) {
     return {id, bottleId, mark, hidden};
   }).filter(item => item.hidden === ignored);
   const releases = new Map(state.collection.bottlings.map(b => [b.id, b]));
+  const sites = new Map((state.collection.distilleries || []).map(site => [site.id, site]));
   const list = paginate(items, state.qualityPage);
   const rows = list.items.map(({id, bottleId, mark}) => {
     const b = releases.get(id);
     const inventory = bottleId && b.bottles.find(x => x.id === bottleId)?.inventoryNumber;
     const name = (b.fullName || b.name) + (inventory ? ' · ' + inventory : '');
+    const targets = row.name === 'scotch_region' ? bottlingDistilleryIds(b).map(key => sites.get(key))
+      .filter(site => site && countryId(site.country) === COUNTRY.SCOTLAND && !site.region?.trim()) : [];
+    const link = bottlingLink({id, bottleId, name});
     return renderTemplate('qualityRow', {
-      link: bottlingLink({id, bottleId, name}),
-      edit: ['rating', 'location', 'photo'].includes(row.name) ? '' : actionButton({
+      link: targets.length ? renderTemplate('regionTargets', {link, actions: composeMarkup(targets.map(site => actionButton({
+        action: 'rename-distillery', data: {id: site.id}, label: site.name, ariaLabel: t('common.actions.editNamed', {name: site.name}), icon: editIcon,
+      })))}) : link,
+      edit: targets.length || ['rating', 'location', 'photo'].includes(row.name) ? '' : actionButton({
         responsive: true, ariaLabel: t('common.actions.editNamed', {name}),
         action: bottleId ? 'edit-bottle' : 'edit-bottling', data: {id: bottleId || id},
         icon: editIcon, label: t('common.actions.edit'),

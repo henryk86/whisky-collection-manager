@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {session} from './support.js';
+import {session, openSettingsSection} from './support.js';
 import {requestJson} from '../helpers/server.js';
 
 test('browser: quality work keeps pending edits and reversible local exceptions separate', async () => {
@@ -70,5 +70,45 @@ test('browser: quality list aligns actions and uses the shared pager on desktop 
     await pager.locator('[aria-current="page"][data-page="2"]').waitFor();
     assert.equal(await rows.count(), 2);
     assert.match(await pager.innerText(), /25–26 von 26/);
+  });
+});
+
+test('browser: edit a producing site from missing Scotch regions and resolve every linked release', async() => {
+  await session(async({page, base, open}) => {
+    const site = (await requestJson(base, '/api/distilleries', 'POST', {name: 'Quality Test Distillery', country: 'Schottland'})).data;
+    for (const n of [1, 2]) {
+      const created = await requestJson(base, '/api/bottlings', 'POST', {name: 'Test Malt ' + n, distilleryIds: [site.id], whiskyType: 'single_malt', firstBottle: {inventoryNumber: 'REG' + n, status: 'closed'}});
+      assert.equal(created.status, 201);
+    }
+    await page.setViewportSize({width: 390, height: 844});
+    await open({query: '?view=analysis&section=quality'});
+    const missing = page.locator('[data-field="scotch_region"]');
+    await missing.click();
+    const targets = page.locator('.quality-work-list [data-act="rename-distillery"]');
+    await targets.first().waitFor();
+    assert.equal(await targets.count(), 2);
+    await targets.first().click();
+    const form = page.locator('#distillery-form');
+    const region = form.locator('[name="region"]');
+    assert.equal(await form.locator('[name="name"]').inputValue(), site.name);
+    assert.equal(await region.count(), 1);
+    await region.fill('Isl');
+    await region.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    assert.equal(await region.inputValue(), 'Islay');
+    await form.locator('[type="submit"]').click();
+    await form.waitFor({state: 'hidden'});
+    await missing.waitFor({state: 'detached'});
+    assert.equal(await targets.count(), 0);
+    assert.equal((await requestJson(base, '/api/distilleries/' + site.id)).data.region, 'Islay');
+    await open({query: '?view=settings'});
+    await openSettingsSection(page, 'distilleries');
+    await page.locator('#distillery-search').fill(site.name);
+    await page.locator('[data-act="rename-distillery"][data-id="' + site.id + '"]').click();
+    assert.equal(await region.inputValue(), 'Islay');
+    await region.fill('Test Region');
+    await form.locator('[type="submit"]').click();
+    await form.waitFor({state: 'hidden'});
+    assert.equal((await requestJson(base, '/api/distilleries/' + site.id)).data.region, 'Test Region');
   });
 });

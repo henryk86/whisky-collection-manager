@@ -284,6 +284,8 @@ export function migrateDistilleryOrigins(db) {
       changed = true;
     }
     for (const key of ['country', 'region']) {
+      // A deliberately cleared whisky region must survive a restart.
+      if (key === 'region' && site.region === '') continue;
       if (!site[key]?.trim() && known[key]) {
         site[key] = known[key];
         changed = true;

@@ -118,8 +118,8 @@
  * @property {string} [status]
  * @property {string} [country] Geography of the producing site, not the
  * bottler.
- * @property {string} [region] Whisky region when supported by curated
- * reference data.
+ * @property {string} [region] Whisky region from the catalogue or a user entry. An explicit
+ * empty string keeps a cleared region blank during catalogue enrichment.
  * @property {number|null} [latitude] Optional surveyed coordinate; takes
  * precedence over curated locations.
  * @property {number|null} [longitude]
