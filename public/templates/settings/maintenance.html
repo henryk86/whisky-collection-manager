@@ -10,15 +10,15 @@
 
 <!-- wcm-template:photoRow -->
 <div class="distillery-row media-row" role="listitem">
-  {{content:thumbnail}}
+  {{content:select}}{{content:thumbnail}}
   <strong>{{text:name}}</strong>
-  <div class="ds-inline-actions">{{content:open}}{{content:edit}}{{content:select}}{{content:skip}}</div>
+  <div class="ds-inline-actions">{{content:open}}{{content:edit}}{{content:skip}}</div>
 </div>
 <!-- /wcm-template -->
 
 <!-- wcm-template:issueRow -->
 <div class="distillery-row media-row" role="listitem">
-  {{content:thumbnail}}
+  {{content:select}}{{content:thumbnail}}
   <strong>{{text:name}}<br><span class="hint">{{text:path}}</span></strong>
   <div class="ds-inline-actions">{{content:open}}</div>
 </div>
@@ -35,5 +35,20 @@
 <div class="ds-inline-actions">
   <span role="status">{{text:message}}</span>
   {{content:cancel}}
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:mediaCheck -->
+<input
+  type="checkbox"
+  data-command="select"
+  data-value="{{attr:key}}"
+  value="{{attr:key}}"
+  aria-label="{{attr:label}}"
+  {{attrs:checkedAttributes}}>
+<!-- /wcm-template -->
+
+<!-- wcm-template:mediaSelectionBar -->
+<div class="ds-inline-actions">{{content:page}}<span data-media-action></span>
 </div>
 <!-- /wcm-template -->

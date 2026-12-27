@@ -1,3 +1,4 @@
+import {mediaCheck, mediaSelectionBar, bindMediaSelection} from './media-selection.js';
 import {request, sessionRevision} from '../api.js';
 import {t} from '../i18n/index.js';
 import {formatFileSize, formatDateTime, displayImageUrl} from '../ui/format.js';
@@ -59,6 +60,7 @@ function showReport(host, workspace, page) {
   const input = host.closest('.inventory-check')?.querySelector('[name="deep-check"]');
   if (input instanceof HTMLInputElement) input.checked = report.deep;
   const rows = paginate(report.issues, page);
+  const selected = workspace.selectedImages ??= new Set();
   const sizes = {...report.sizes, free: report.free};
   replaceContent(host, renderTemplate('results', {
     date: t('audit.snapshot', {date: formatDateTime(report.date)}), body: composeMarkup(
@@ -67,11 +69,15 @@ function showReport(host, workspace, page) {
       detailField({label: t(`audit.${key}`), value: bytes ? formatFileSize(bytes) : '0 KB'}))), {tag: 'dl'}),
     actionToolbar(actionButton({action: 'inventory-check', data: {mode: 'export'}, label: t('audit.download'), icon: downloadIcon})),
     headingTitle({title: rows.total ? t('audit.issues', {count: rows.total}) : t('audit.clean')}),
+    rows.items.some(row => row.imageId) || selected.size ? mediaSelectionBar() : '',
     rows.total ? maintenanceList(rows, t('audit.findings'), 'inventory-check', composeMarkup(rows.items.map((row, index) =>
-      renderTemplate('issueRow', {thumbnail: row.imageId ? renderTemplate('thumbnail', {src: displayImageUrl(row.path, 'thumb')}) : '',
+      renderTemplate('issueRow', {select: row.imageId ? mediaCheck(row.imageId, row.path, selected) : '',
+        thumbnail: row.imageId ? renderTemplate('thumbnail', {src: displayImageUrl(row.path, 'thumb')}) : '',
         name: [t(`audit.${row.code}`), row.name, row.imageId && formatFileSize(row.size)].filter(Boolean).join(' · '), path: row.path,
         open: issueActions(row, 'issue-' + (rows.from + index))})))) : ''
   )}));
+  bindMediaSelection(host, selected, count => actionButton({action: 'inventory-check', variant: 'destructive',
+    label: t('audit.deleteSelection', {count}), icon: deleteIcon, data: {mode: 'remove-selected'}, disabled: !count}));
 }
 
 /** Starts a scan only on explicit request and stops polling after navigation.
@@ -86,19 +92,32 @@ export async function inventoryCheck(button, state, modal) {
   if (!(host instanceof HTMLElement) || !button.isConnected) return;
   const workspace = maintenance(state);
   const mode = button.dataset.mode;
-  if (mode === 'remove') {
+  if (mode === 'remove' || mode === 'remove-selected') {
     const report = workspace.report;
-    const row = report?.issues.find(item => item.imageId && item.imageId === button.dataset.image);
-    if (!row || !workspace.jobId) return;
-    const url = endpoint + '/' + workspace.jobId + '/images/' + row.imageId;
-    modal.confirmAction(t('ui.confirmations.deletePhoto'), t('ui.confirmations.deletePhotoQuestion') + ' ' + row.path, async () => {
-      if (!host.isConnected || workspace.report !== report || maintenance(state) !== workspace) return false;
-      const totals = await request(url, {method: 'DELETE'});
-      report.issues = report.issues.filter(item => item !== row);
-      report.sizes.unused = totals.unused;
-      report.free = totals.free;
-      if (host.isConnected) showReport(host, workspace, workspace.page);
-      return true;
+    const rows = report?.issues.filter(item => item.imageId && (mode === 'remove' ?
+      item.imageId === button.dataset.image : workspace.selectedImages.has(item.imageId)));
+    if (!rows?.length || !workspace.jobId) return;
+    const url = endpoint + '/' + workspace.jobId + '/images/';
+    const question = rows.length === 1 ? t('ui.confirmations.deletePhotoQuestion') + ' ' + rows[0].path :
+      t('audit.deleteQuestion', {count: rows.length, size: formatFileSize(rows.reduce((sum, row) => sum + row.size, 0))});
+    modal.confirmAction(rows.length === 1 ? t('ui.confirmations.deletePhoto') :
+      t('audit.deleteSelection', {count: rows.length}), question, async () => {
+      try {
+        for (const row of rows) {
+          if (!host.isConnected || workspace.report !== report || maintenance(state) !== workspace) return false;
+          const totals = await request(url + row.imageId, {method: 'DELETE'});
+          workspace.selectedImages.delete(row.imageId);
+          report.issues = report.issues.filter(item => item !== row);
+          report.sizes.unused = totals.unused;
+          report.free = totals.free;
+        }
+        return true;
+      } catch (error) {
+        if (host.isConnected && workspace.report === report) modal.closeModal();
+        throw error;
+      } finally {
+        if (host.isConnected && workspace.report === report) showReport(host, workspace, workspace.page);
+      }
     });
     return;
   }
@@ -137,6 +156,7 @@ export async function inventoryCheck(button, state, modal) {
       const status = await request(url);
       if (!host.isConnected || host.dataset.cancel || revision !== sessionRevision()) break;
       if (status.result) {
+        workspace.selectedImages = new Set();
         workspace.jobId = id;
         workspace.report = status.result;
         workspace.refreshPhotoFindings?.();

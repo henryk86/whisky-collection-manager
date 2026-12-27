@@ -1,9 +1,10 @@
+import {mediaCheck, mediaSelectionBar, bindMediaSelection} from './media-selection.js';
 import {request, sessionRevision, invalidateResourceCache, resourceDomainRevision} from '../api.js';
 import {isReferencePhoto, basePhotoPath, activePhotoAdjustment, displayPhotoPath} from '../../../shared/photo-images.js';
 import {t, formatNumber} from '../i18n/index.js';
 import {maintenance, maintenanceLink, maintenanceList} from './maintenance.js';
 import {actionButton} from '../ui/buttons.js';
-import {eyeIcon, editIcon, closeIcon, resetIcon, successIcon} from '../ui/action-icons.js';
+import {eyeIcon, editIcon, resetIcon, successIcon} from '../ui/action-icons.js';
 import {actionToolbar} from '../ui/content.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {replaceContent} from '../ui/dom-renderer.js';
@@ -75,9 +76,9 @@ export function photoActions({state, modal}) {
    * @return {import('../ui/render-plan.js').RenderPlan} Action button.
    */
   function control(command, label, value = '', pressed, disabled = false) {
-    const rowAction = command === 'select' || command === 'skip';
-    return actionButton({action: 'photo-work', label, ariaLabel: command === 'select' && pressed ? t('warehouse.selection.clear') : undefined, responsive: rowAction, wrapLabel: !rowAction, disabled, data: {command, value},
-      icon: command === 'skip' ? (mode === 'ignored' ? resetIcon : closeIcon) : pressed || command === 'select' ? successIcon : command === 'filter' ? eyeIcon : editIcon,
+    const rowAction = command === 'skip';
+    return actionButton({action: 'photo-work', label, responsive: rowAction, wrapLabel: !rowAction, disabled, data: {command, value},
+      icon: command === 'skip' ? (mode === 'ignored' ? resetIcon : successIcon) : pressed ? successIcon : command === 'filter' ? eyeIcon : editIcon,
       variant: pressed || command === 'run' ? 'primary' : 'secondary',
       attributes: pressed === undefined ? {} : {'aria-pressed': String(pressed)}});
   }
@@ -96,16 +97,17 @@ export function photoActions({state, modal}) {
       actionToolbar(composeMarkup(modes.map(key => control('filter', t(`photoWork.${key}`) + ' (' +
         formatNumber(rows.filter(row => key === 'ignored' ? row.skip : !row.skip && row[key]).length) + ')', key, key === mode)))),
       !data.total ? t('photoWork.empty') : '',
-      data.total && mode !== 'ignored' ? actionToolbar(control('run', t('photoWork.process', {count: selected.size}), '', undefined, !selected.size)) : '',
+      data.total && mode !== 'ignored' ? mediaSelectionBar() : '',
       data.total ? maintenanceList(data, t('detail.actions.addPhotosShort'), 'photo-work', composeMarkup(data.items.map(row => renderTemplate('photoRow', {
         thumbnail: renderTemplate('thumbnail', {src: displayImageUrl(row.damaged ? row.photo.path : displayPhotoPath(row.photo), 'thumb')}), name: row.name,
         edit: row.damaged ? '' : actionButton({action: 'photo-editor-open', label: t('common.actions.edit'), icon: editIcon,
           responsive: true, ariaLabel: t('common.actions.editNamed', {name: row.name}), data: {id: row.bottleId, 'photo-id': row.photo.id}}),
         open: maintenanceLink(row, 'photo-' + row.key),
-        select: row.skip ? '' : control('select', t('common.actions.select'), row.key, selected.has(row.key)),
+        select: row.skip ? '' : mediaCheck(row.key, row.name, selected),
         skip: control('skip', row.skip ? t('common.actions.undo') : t('photoWork.skip'), row.key),
       })))) : ''
     )}));
+    bindMediaSelection(host, selected, count => control('run', t('photoWork.process', {count}), '', undefined, !count));
   }
 
   /** Reloads authoritative records after the batch, including any concurrent edits.
@@ -225,7 +227,7 @@ export function photoActions({state, modal}) {
           const matches = rows.filter(item => row.skip ? item.skip : !item.skip && item.damaged);
           page = Math.floor(matches.indexOf(row) / SETTINGS_LIST_PAGE_SIZE) + 1;
           draw(host);
-          const target = Array.from(host.querySelectorAll('button[data-value]')).find(el => el.getAttribute('data-value') === value);
+          const target = Array.from(host.querySelectorAll('[data-value]')).find(el => el.getAttribute('data-value') === value);
           if (target instanceof HTMLElement) {
             target.focus({preventScroll: true});
             target.scrollIntoView({block: 'center'});
@@ -236,17 +238,13 @@ export function photoActions({state, modal}) {
         if (command === 'run') return await processSelected(host);
         if (command === 'filter') {mode = value; page = 1; selected.clear();}
         if (command === 'page') page = Number(button.dataset.page);
-        if (command === 'select') {
-          if (selected.has(value)) selected.delete(value);
-          else selected.add(value);
-        }
         if (command === 'skip') {
           const row = rows.find(item => item.key === value);
           row.skip = Boolean(markPhoto(state.auth, row.bottleId, row.photo.id, 'skip', row.skip ? '' : '1'));
           selected.delete(value);
         }
         draw(host);
-        if (command === 'select' || command === 'filter') host.querySelectorAll('button')[previousFocus]?.focus({preventScroll: true});
+        if (command === 'filter') host.querySelectorAll('button')[previousFocus]?.focus({preventScroll: true});
         if (command === 'page') host.querySelector('.distillery-list')?.scrollIntoView({block: 'start'});
       } finally {busy = false;}
     },

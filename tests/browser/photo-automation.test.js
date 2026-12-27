@@ -381,6 +381,18 @@ test('browser: maintenance uses the active cutout and targets the actual photo a
     const thumbs = work.locator('.work-thumbnail');
     assert.equal(await thumbs.count(), 3);
     for (let i = 0; i < 3; i++) assert.equal(await thumbs.nth(i).getAttribute('src'), '/' + photos[i].cutout.path + '?variant=thumb');
+    const boxes = work.locator('input[data-command=select]');
+    const all = work.locator('[name=media-page]');
+    assert.equal(await boxes.count(), 3);
+    assert.equal(await work.locator('button[data-command=select]').count(), 0);
+    assert.match(await work.locator('[data-command=skip]').first().innerText(), /Als OK markieren/);
+    await all.check();
+    await boxes.first().press('Space');
+    assert.ok(await all.evaluate(el => el.indeterminate));
+    assert.match(await work.locator('[data-command=run]').innerText(), /\(2\)/);
+    await all.check();
+    await all.uncheck();
+    assert.equal(await work.locator('input[data-command=select]:checked').count(), 0);
     const pen = work.locator('[data-act=photo-editor-open]').nth(1);
     assert.equal(await pen.getAttribute('data-photo-id'), photos[1].id);
     await pen.click();

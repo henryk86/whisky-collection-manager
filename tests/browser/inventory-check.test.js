@@ -71,7 +71,7 @@ test('browser: maintenance restores both paged lists, selection and focus withou
         assert.equal(await list.locator('.distillery-list [role="listitem"]').count(), 2);
         assert.equal(await list.locator('[aria-current="page"]').innerText(), '2');
       }
-      assert.equal(await photos.locator('[data-command="select"][aria-pressed=true]').count(), 1);
+      assert.equal(await photos.locator('input[data-command="select"]:checked').count(), 1);
       assert.equal(await photos.locator('[data-value="correction"]').getAttribute('aria-pressed'), 'true');
       assert.ok(await page.locator('[name="deep-check"]').isChecked());
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -96,6 +96,7 @@ test('browser: preview, download and confirm removal of only the selected orphan
     assert.equal(await row.locator('a[target="_blank"]').getAttribute('href'), '/images/unused.png');
     assert.ok(await row.evaluate(el => el.scrollWidth <= el.clientWidth));
     await remove.click();
+    await page.locator('[data-act=confirm-action]').waitFor();
     assert.match(await page.locator('#modal-root').innerText(), /images\/unused.png/);
     await page.locator('#modal-root [data-act=close-modal]').last().click();
     assert.deepEqual(fs.readFileSync(file), png);
@@ -104,5 +105,44 @@ test('browser: preview, download and confirm removal of only the selected orphan
     await remove.waitFor({state: 'detached'});
     assert.equal(fs.existsSync(file), false);
     assert.match(await page.locator('[data-check-report]').innerText(), /Keine Auffälligkeiten/);
+  });
+});
+
+test('browser: page checkbox and confirmed orphan selection span pages without deleting other images', async () => {
+  await session(async ({page, dir, open}) => {
+    const files = Array.from({length: 26}, (_, index) => '/images/orphan-' + index + '.png');
+    for (const file of files) fs.writeFileSync(dir + file, png);
+    await open({query: '?view=settings'});
+    await openSettingsSection(page, 'maintenance');
+    await page.locator('.inventory-check [data-act="inventory-check"]').first().click();
+    const report = page.locator('[data-check-report]');
+    const all = report.locator('[name=media-page]');
+    const boxes = report.locator('input[data-command=select]');
+    const remove = report.locator('[data-mode=remove-selected]');
+    await all.check();
+    assert.equal(await report.locator('input[data-command=select]:checked').count(), 24);
+    await all.uncheck();
+    assert.ok(await remove.isDisabled());
+    await boxes.first().check();
+    assert.ok(await all.evaluate(el => el.indeterminate));
+    const selected = [await report.locator('a[download]').first().getAttribute('href')];
+    await report.locator('[data-page="2"]').first().click();
+    await boxes.nth(2).waitFor({state: 'detached'});
+    assert.equal(await boxes.count(), 2);
+    assert.equal(await all.isChecked(), false);
+    await all.check();
+    selected.push(...await report.locator('a[download]').evaluateAll(links => links.map(link => link.getAttribute('href'))));
+    await remove.click();
+    const confirm = page.locator('[data-act=confirm-action]');
+    await confirm.waitFor();
+    assert.match(await page.locator('#modal-root').innerText(), /3 ausgewählte Bilder \(1 KB\)/);
+    await page.locator('#modal-root [data-act=close-modal]').last().click();
+    assert.ok(files.every(file => fs.existsSync(dir + file)));
+    await remove.click();
+    await confirm.click();
+    await report.locator('input[data-command=select]').nth(22).waitFor();
+    assert.equal(await boxes.count(), 23);
+    assert.ok(await remove.isDisabled());
+    for (const file of files) assert.equal(fs.existsSync(dir + file), !selected.includes(file), file);
   });
 });
