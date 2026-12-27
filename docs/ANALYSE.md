@@ -1,6 +1,6 @@
 # Analysen und Statistiken
 
-Route: `/?view=analysis`; Überblick und sieben Themenbereiche. Mobil: Abschnittsauswahl statt Seitennavigation. Datenbasis: Collection (Schema 14), für Versicherungsdokumentation zusätzlich Lager.
+Route: `/?view=analysis`; Überblick und sieben Themenbereiche. Mobil: Abschnittsauswahl statt Seitennavigation. Datenbasis: Collection (Schema 14), für Datenqualität und Versicherungsdokumentation zusätzlich die Lagerdaten zur Prüfung der Flaschenzuordnung.
 
 | Abschnitt (`section`) | Inhalt |
 |---|---|

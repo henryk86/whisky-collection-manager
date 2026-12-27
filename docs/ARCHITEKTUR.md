@@ -208,12 +208,14 @@ Mutationen/Sitzungswechsel brechen Cache-GETs ab; verspätete Antworten auch bei
 
 | Route / Aktion | Ressource |
 |---|---|
-| Hilfe | Keine Sammlung |
-| Karte, Einstellungen | Je eigene Projektion |
+| Hilfe, Schnellerfassung | Kein vollständiger Sammlungsabruf für den Routenstart. Die Profilsuche lädt die Sammlung bei Bedarf. |
+| Karte, Einstellungen, Fassanteile | Je eigene Projektion über `/api/collection/map`, `/api/collection/settings` bzw. `/api/cask-participations` |
 | Lager | Flaschenprojektion inkl. Vorschaufakten; ohne volle Sammlung kombinierte Lager-/Sammlungsrevision validieren |
 | Inventarnummer | Serverseitige Einzelauflösung |
 | Sammlung, Verkostungen, reguläre Analysen | Vollständige Sammlung |
-| Versicherungsdokumentation, Flight-Details mit Plan | Zusätzlich Lager (Flights ohne Plan nicht) |
+| Datenqualität und Versicherungsdokumentation | Zusätzlich Lager zur Prüfung der Zuordnungen |
+| Physische Flaschen in der Sammlungsübersicht | Zusätzlich Lager bei eingeblendeter Lagerortspalte oder Sortierung nach Lagerfach |
+| Flight-Details | Zusätzlich Lager bei geplanten Flights oder vorhandenen Planpositionen |
 | Eingabeaktionen | Weitere Daten bei Bedarf |
 
 Teilprojektionen niemals als vollständige Sammlung publizieren.
@@ -247,4 +249,4 @@ Die optionale Eigenschaft `caskParticipations` in der Kernsammlung enthält Bete
 
 Der Prüfdienst liest die validierten Sammlungs- und Lagerdateien in einem separaten, auf eine Stunde begrenzten Prozess. Er folgt keinen symbolischen Verknüpfungen im Medienbaum. Er vergleicht Dokumentgrößen und SHA-256-Prüfsummen und prüft Bildsignaturen. Optional dekodiert Sharp das erste Bild mit maximal 20 MiB Eingabe und 64 Megapixeln. Abweichungen werden protokolliert. Es gibt keine automatische Bereinigung. Der Worker liefert dem Server für löschbare Einzelbilder eine zufällige Kennung und einen internen Dateistand aus Gerät, Inode, Größe und Zeitstempeln. Die Löschaktion prüft in der Schreibwarteschlange Berechtigung, Auftrag, Revisionen, aktuelle Verweise aus Sammlung und Lager, Verzeichnisbaum, Dateistand, Linkzahl und Bildsignatur erneut. Nur die Kennung und der Bericht, keine internen Dateimerkmale, gehen an den Client. Der Bericht ist an die Revisionen von Sammlung und Lager gebunden.
 
-Die Wartungsansicht hält den letzten vollständigen Bericht und die Fotoauswahl mit dem jeweiligen Seitenstand im Arbeitsspeicher des Tabs. Beim erneuten Einhängen der Einstellungen wird der Zustand anhand von Sitzung und Konto geprüft. Die Detailnavigation verwendet stabile Eintragskennungen für die Fokusrückgabe. Nach einer Änderung der Sammlungsrevision wird die bereits geöffnete Fotoliste anhand des aktuellen Katalogs abgeglichen. Der datierte Bestandsbericht bleibt eine Momentaufnahme.
+Die Wartungsansicht hält den letzten vollständigen Bericht, die Fotoliste und beide Auswahlen mit dem jeweiligen Seitenstand im Arbeitsspeicher des Tabs. Beim erneuten Einhängen der Einstellungen wird der Zustand anhand von Sitzung und Konto geprüft. Die Detailnavigation verwendet stabile Eintragskennungen für die Fokusrückgabe. Nach einer Änderung der Sammlungsrevision wird die bereits geöffnete Fotoliste anhand des aktuellen Katalogs abgeglichen. Der datierte Bestandsbericht bleibt eine Momentaufnahme. Die gemeinsame Auswahlkomponente `public/js/features/media-selection.js` verwaltet die Kontrollkästchen der sichtbaren Seite. Die Listen halten ihre Auswahlen getrennt über Seitenwechsel hinweg. Die Bildkennungen zum Löschen gelten nur für den aktuellen Serverauftrag. Ein im Tab weiterhin sichtbarer Bericht verlängert dessen Gültigkeit nicht.
