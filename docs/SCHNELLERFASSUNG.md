@@ -60,7 +60,7 @@ Browser nicht schließen/neu laden, bevor Original-Uploads bestätigt sind: auss
 | QR-Code wird abgelehnt | Dieselbe WCM-Adresse in beiden Browsern verwenden, mit demselben Konto anmelden und den aktuellen Code nutzen. Alternativ den Kopplungscode manuell eingeben. |
 | Gerät wird gelb angezeigt | WCM auf dem anderen Gerät sichtbar öffnen, Netzwerkverbindung und Anmeldung prüfen. Gelb bedeutet nicht automatisch Entkopplung. |
 | Flasche fehlt in der Warteschlange | Prüfen, ob die Flasche tatsächlich gespeichert wurde. Bei fehlgeschlagener Übergabe **Für Fotos bereitstellen** in den Flaschendetails verwenden; nicht erneut dieselbe physische Flasche anlegen. Gelöschte Flaschen werden nicht mehr angezeigt. |
-| Foto-Upload fehlgeschlagen | Vor **Uploads erneut versuchen** zuerst die Flaschendetails prüfen: Ein Upload kann bei unterbrochener Antwort bereits gespeichert worden sein. **Nicht bestätigte Uploads verwerfen** entfernt nur lokale ausstehende Dateien, keine gespeicherten Fotos. |
+| Foto-Upload fehlgeschlagen | **Uploads erneut versuchen** verwendet dieselbe Foto-ID. Bleibt die Serverantwort aus, erkennt WCM ein bereits gespeichertes Foto beim Wiederholen. Eine erneute Dateiauswahl erzeugt eine neue ID. **Nicht bestätigte Uploads verwerfen** entfernt nur lokale ausstehende Dateien, keine gespeicherten Fotos. |
 | Freistellung oder Korrektur fehlgeschlagen | Das Original bleibt erhalten. Die Bearbeitung kann direkt am gespeicherten Foto in der Schnellerfassung oder in den Flaschendetails wiederholt werden. |
 | Kopplung ist abgelaufen oder entzogen | Bei Bedarf erneut anmelden und neu koppeln. Eine abgelaufene Laptop-Sitzung neu starten; bereits gespeicherte Flaschen können in der neuen Sitzung gezielt bereitgestellt werden. |
 

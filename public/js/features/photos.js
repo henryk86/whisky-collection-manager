@@ -162,13 +162,14 @@ export async function automatePhoto(bottleId, photo, preferences, report, signal
  * @param {{maxSide?: number|null}=} preferences Original image size settings.
  * @param {(stage: string) => void=} report Stage feedback.
  * @param {AbortSignal=} signal Optional authentication-bound cancellation.
+ * @param {string=} creationId Stable identity for this selection across uncertain responses.
  * @return {Promise<import('../../../shared/types.js').Photo>} Confirmed photo metadata.
  */
-export async function uploadOriginalPhoto(bottleId, file, preferences = {}, report = () => {}, signal) {
+export async function uploadOriginalPhoto(bottleId, file, preferences = {}, report = () => {}, signal, creationId) {
   signal?.throwIfAborted();
   report('preparing');
   const original = await prepareOriginalPhoto(file, preferences.maxSide ?? null, true);
-  return uploadPreparedPhoto(bottleId, original, report, signal);
+  return uploadPreparedPhoto(bottleId, original, report, signal, creationId);
 }
 
 /**

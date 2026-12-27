@@ -2694,7 +2694,7 @@
   "quickCapture.qrHint": "Open your phone camera and scan the QR code to open Quick capture directly. Sign in with the same WCM account if needed.",
   "quickCapture.qrUnavailable": "The QR code could not be generated. Use the pairing link or code instead.",
   "quickCapture.queueChanged": "The queue was changed on another device. Check the unconfirmed photos.",
-  "quickCapture.retryConfirm": "Check the bottle details first: after a connection loss, a photo may already have been saved. Upload again?",
+  "quickCapture.retryConfirm": "Retry unconfirmed uploads? WCM recognizes previously saved photos by their ID.",
   "quickCapture.retryPhotos": "Retry uploads",
   "quickCapture.scanPairing": "Scan pairing QR code",
   "quickCapture.scanQr": "Connect your phone with a QR code",

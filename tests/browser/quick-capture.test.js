@@ -480,3 +480,31 @@ test('browser: quick capture edits and deletes a stored photo in the shared edit
     assert.ok(await active.isVisible());
   });
 });
+
+test('browser: retry after a lost photo response reuses the saved original', async () => {
+  await session(async ({page, open, base}) => {
+    const {data: producer} = await api(base, '/api/quick-capture/start', 'POST', {});
+    const {data: {bottling, bottle}} = await api(base, '/api/bottlings', 'POST', {name: 'Retry'});
+    const response = await fetch(`${base}/api/quick-capture/items`, {
+      method: 'POST', headers: {'Content-Type': 'application/json', 'X-WCM-Capture': producer.token},
+      body: JSON.stringify({bottlingId: bottling.id, bottleId: bottle.id}),
+    });
+    assert.ok(response.ok);
+    await open({query: `?view=quick-capture#wcm-capture=${producer.code}`});
+    const ids = [];
+    await page.route(`**/api/bottles/${bottle.id}/photos`, async route => {
+      ids.push(route.request().postDataJSON().creationId);
+      const saved = await route.fetch();
+      assert.ok(saved.ok());
+      if (ids.length === 1) await route.abort();
+      else await route.fulfill({response: saved});
+    });
+    await page.locator('input[data-bottle-photos]').first().setInputFiles('tests/fixtures/photo-import-reference.png');
+    await page.locator('[data-act="quick-capture-retry"]').click();
+    await page.locator('[data-act="modal-confirm-accept"]').click();
+    await page.waitForFunction(() => !document.querySelector('[data-act="quick-capture-finish"]')?.disabled && document.querySelectorAll('[data-photo-tile]').length === 1);
+    const photos = (await api(base, '/api/collection')).data.bottlings[0].bottles[0].photos;
+    assert.equal(photos.length, 1);
+    assert.deepEqual(ids, [photos[0].id, photos[0].id]);
+  });
+});

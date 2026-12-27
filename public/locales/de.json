@@ -2694,7 +2694,7 @@
   "quickCapture.qrHint": "Öffne die Kamera am Smartphone und scanne den QR-Code. Die Schnellerfassung öffnet sich direkt. Melde dich bei Bedarf mit demselben WCM-Konto an.",
   "quickCapture.qrUnavailable": "Der QR-Code konnte nicht erstellt werden. Nutze den Kopplungslink oder den Kopplungscode.",
   "quickCapture.queueChanged": "Die Warteschlange wurde auf einem anderen Gerät geändert. Prüfe die noch nicht bestätigten Fotos.",
-  "quickCapture.retryConfirm": "Prüfe zuerst die Flaschendetails: Bei einem Verbindungsabbruch kann ein Foto bereits gespeichert worden sein. Erneut hochladen?",
+  "quickCapture.retryConfirm": "Nicht bestätigte Uploads wiederholen? Bereits gespeicherte Fotos erkennt WCM an ihrer ID.",
   "quickCapture.retryPhotos": "Uploads erneut versuchen",
   "quickCapture.scanPairing": "Kopplungs-QR-Code scannen",
   "quickCapture.scanQr": "Smartphone per QR-Code verbinden",
