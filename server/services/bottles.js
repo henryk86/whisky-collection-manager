@@ -1,7 +1,7 @@
 import {appendPhysicalBottle} from '../domain/create-physical-bottle.js';
 import {requireEditRevision, requireDeleteRevision} from '../domain/edit-revision.js';
 import {PublishedWriteError} from '../../shared/durable-files.js';
-import {read, change} from '../storage/collection-store.js';
+import {read, change, changeBottleMetadata} from '../storage/collection-store.js';
 import {saveImage, deleteImage, validateImageData} from '../storage/photos.js';
 import {basePhotoPath, isReferencePhoto} from '../../shared/photo-images.js';
 import {validateAdjustmentValues as validatePhotoAdjustments}
@@ -9,7 +9,6 @@ import {validateAdjustmentValues as validatePhotoAdjustments}
 import {saveDocument, readDocument, deleteDocument}
   from '../storage/documents.js';
 import {normalizeBottle} from '../domain/normalization.js';
-import {markNumber} from '../domain/inventory.js';
 import {findBottle, now, uid, creationId} from '../domain/collection.js';
 import {fail} from '../domain/errors.js';
 // Canvas.toBlob('image/webp') may return a PNG on browsers without WebP
@@ -69,15 +68,10 @@ export function createBottle(input) {
  * @return {!Promise<*>} Updated physical bottle record.
  */
 export function updateBottle(id, input, expected) {
-  return change(collection => {
-    const {bottle} = requireBottle(collection, id);
+  return changeBottleMetadata(id, (bottle, collection) => {
     requireEditRevision(bottle, expected);
     const next = normalizeBottle(input, bottle, collection);
-    if (next.inventoryNumber !== bottle.inventoryNumber) {
-      markNumber(collection, next.inventoryNumber);
-    }
-    Object.assign(bottle, next, {updatedAt: now(), });
-    return bottle;
+    Object.assign(bottle, next, {updatedAt: now()});
   });
 }
 

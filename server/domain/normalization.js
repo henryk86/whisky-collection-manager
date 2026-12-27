@@ -94,7 +94,7 @@ export function validateBottlingReferences(fields) {
  *
  * @param {*} input Input to process.
  * @param {!Object=} old Previously stored bottling fields retained unless explicitly replaced.
- * @param {import('../../shared/types.js').Collection=} collection Current collection for tag spelling.
+ * @param {Parameters<typeof writableTags>[1] & {settings?: {customCategories?: import('../../shared/types.js').Collection['settings']['customCategories']}}=} collection Tag spelling and configured categories.
  * @return {!Object} Normalized bottling fields merged with existing data where permitted.
  */
 export function normalizeBottling(input, old = {}, collection) {
@@ -246,7 +246,7 @@ export function normalizeBottling(input, old = {}, collection) {
  *
  * @param {*} input Input to process.
  * @param {!Object=} old Previously stored physical bottle fields retained unless explicitly replaced.
- * @param {import('../../shared/types.js').Collection=} collection Current collection for tag spelling.
+ * @param {Parameters<typeof writableTags>[1]=} collection Inventory labels for tag spelling.
  * @return {!Object} Normalized physical-bottle fields merged with existing data where permitted.
  */
 export function normalizeBottle(input, old = {}, collection) {

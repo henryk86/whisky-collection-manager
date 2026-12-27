@@ -168,11 +168,10 @@ function publish(directory, filename, content) {
 /**
  * Prepares a private, validated snapshot for synchronous live publication.
  * Keeping file contents with the snapshot avoids serializing the baseline again.
- * @param {Collection} value Candidate state owned by the caller.
+ * @param {Collection} snapshot Store-owned state. No caller may mutate it during or after publication.
  * @return {(directory: string, before: SerializedFiles) => {snapshot: Collection, files: SerializedFiles, cleanupStatus: CleanupStatus}} Commit against the canonical baseline and expose the snapshot only on success.
  */
-export function prepareCollectionWrite(value) {
-  const snapshot = structuredClone(value);
+export function prepareCollectionWrite(snapshot) {
   const files = serializeCollectionFiles(snapshot);
   return (directory, before) => ({
     snapshot, files, cleanupStatus: publishChanges(directory, snapshot, files, before),
