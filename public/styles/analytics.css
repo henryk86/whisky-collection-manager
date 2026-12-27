@@ -800,3 +800,7 @@ button.analytics-pie-item {
     overflow-wrap: anywhere;
   }
 }
+
+.quality-work-list .actions + .actions {
+  margin-top: var(--ds-space-3);
+}

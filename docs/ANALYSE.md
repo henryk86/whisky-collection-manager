@@ -46,3 +46,9 @@ Bestand: unabhängig von Analysefiltern, ohne leere Flaschen, Samples optional; 
 ## Umsetzung und Abnahme
 
 `public/js/domain/analytics.js` berechnet, `public/js/views/analytics.js` rendert, `public/styles/analytics.css` gestaltet. Gemeinsame Panels und der Seitenrahmen kommen aus dem Designsystem. Tests: `tests/unit/analytics.test.js`, `tests/unit/analytics-origin.test.js`, `tests/unit/analytics-period.test.js` und `tests/browser/map-analytics.test.js`. Versicherungslogik: `public/js/domain/insurance.js`, Ansicht: `public/js/views/insurance.js`, Export: `public/js/features/insurance/`, ZIP-Streaming: `server/services/insurance-export.js` und `server/exports/insurance-zip.js`. iOS-spezifische native Datumsfelder brauchen reale Geräteprüfung.
+
+## Arbeitslisten für Datenqualität
+
+„Alle anzeigen“ öffnet die Treffer zum jeweiligen Feld im aktuellen Analysefilter. Die Liste zeigt zwölf Einträge pro Seite. Abfüllungs- und Kaufdaten lassen sich direkt bearbeiten. Nach dem Speichern rücken offene Treffer nach. Der Name führt zur Detailansicht, bei physischen Flaschen mit der zugehörigen Inventarnummer. Für fehlende Bewertungen, eigene Fotos und Lagerplätze erfolgt die Bearbeitung über die Detailansicht. Ein Whiskybase-Referenzbild zählt nicht als eigenes Foto.
+
+„Bewusst unbekannt“ nimmt einen Treffer für dieses Feld aus der Arbeitsliste, etwa das Alter einer NAS-Abfüllung. Unter „Ausnahmen“ lässt sich das rückgängig machen. Die Zuordnung gilt je Konto im lokalen Browserspeicher. Beim Löschen der Websitedaten geht sie verloren. Sammlungsdaten und statistische Fehlmengen bleiben unverändert.

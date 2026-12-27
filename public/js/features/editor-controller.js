@@ -86,9 +86,10 @@ export function createEditors({
 
   /**
    * Opens the editor for the selected bottling.
+   * @param {string=} id Work list target, defaulting to the current detail page.
    */
-  function editBottling() {
-    const b = state.collection.bottlings.find(x => x.id === state.selected);
+  function editBottling(id = state.selected) {
+    const b = state.collection.bottlings.find(x => x.id === id);
     if (!b) {toast(t('api.errors.bottlingNotFound'), true); return;}
     showModal(t("features.bottlings.edit"), bottlingForm(b), true);
     const form = /** @type {HTMLFormElement} */ (query('#bottling-form'));
@@ -400,7 +401,7 @@ export function createEditors({
     }
     closeModal();
     toast(captureError || t(first ? 'features.bottlings.saved' : 'features.notifications.bottleSaved'), Boolean(captureError));
-    if (!leave && !editGuard?.isLeaving()) {
+    if (!leave && !editGuard?.isLeaving() && !(editedId && state.page === "analytics" && state.selected === "quality")) {
       const capture = !editedId && captureConnection(state.auth)?.role === 'producer';
       if (first || (!editedId && (form.dataset.fromOverview === '1' || capture))) {
         await navigate('detail', id, capture || (!first && bottleId) ? {highlightBottleId: bottleId} : undefined);

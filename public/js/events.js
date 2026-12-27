@@ -476,9 +476,10 @@ export function bindEvents(
     },
     /**
      * Opens the editor for the selected bottling.
+     * @param {!HTMLElement} button Optional work list target.
      * @return {*} Delegated completion or result; the event dispatcher does not consume the value.
      */
-    'edit-bottling': () => editors.editBottling(),
+    'edit-bottling': button => editors.editBottling(button?.dataset?.id),
     /**
      * Applies the explicitly selected completion status without opening the editor.
      * @param {!HTMLButtonElement} button Menu item identifying the record and target status.

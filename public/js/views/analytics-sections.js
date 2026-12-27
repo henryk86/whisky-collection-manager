@@ -1,3 +1,9 @@
+import {getBrowserStorage} from '../browser-storage.js';
+import {paginate} from '../domain/pagination.js';
+import {paginationControls} from '../ui/pagination-controls.js';
+import {editIcon, eyeIcon, resetIcon, closeIcon} from '../ui/action-icons.js';
+import {filterAnalyticsCollection} from '../domain/analytics.js';
+import {isReferencePhoto} from '../../../shared/photo-images.js';
 import {BOTTLE_STATUS, BOTTLE_STATUSES, VOLUME_TYPE} from '../../../shared/bottle-status.js';
 import {categoryLabels} from '../domain/labels.js';
 import {createFinanceViewModel, sortAnalyticsPeriods} from './models/analytics.js';
@@ -320,33 +326,75 @@ export function timeline(analytics, state) {
   );
 }
 
+/** Renders a page of filtered missing values without modifying collection metadata.
+ * @param {*} state Current analysis state.
+ * @param {*} row Selected missing field and matching IDs.
+ * @return {*} Work list panel.
+ */
+function qualityWork(state, row) {
+  if (!row) return '';
+  const storage = getBrowserStorage();
+  const ignored = Boolean(state.qualityIgnored);
+  const items = row.ids.map(value => {
+    const {id, bottleId} = typeof value === 'string' ? {id: value} : value;
+    const mark = JSON.stringify(['wcm-quality', state.auth?.user?.id || 'guest', row.name, id, bottleId]);
+    let hidden = false;
+    try {hidden = storage?.getItem(mark) === '1';} catch { /* Reading is optional. */ }
+    return {id, bottleId, mark, hidden};
+  }).filter(item => item.hidden === ignored);
+  const releases = new Map(state.collection.bottlings.map(b => [b.id, b]));
+  const list = paginate(items, state.qualityPage, 12);
+  return panel(categoryLabel(row) + ' (' + number(list.total) + ')', composeMarkup(
+    actionToolbar(actionButton({action: 'quality-work', data: {mode: 'toggle'}, icon: eyeIcon,
+      label: t(ignored ? 'qualityWork.pending' : 'qualityWork.exceptions') + ' (' + number(row.count - list.total) + ')'})),
+    list.items.map(({id, bottleId, mark}) => {
+      const b = releases.get(id);
+      const inventory = bottleId && b.bottles.find(x => x.id === bottleId)?.inventoryNumber;
+      const name = (b.fullName || b.name) + (inventory ? ' · ' + inventory : '');
+      return actionToolbar(composeMarkup(bottlingLink({id, bottleId, name}),
+        ['rating', 'location', 'photo'].includes(row.name) ? '' : actionButton({action: bottleId ? 'edit-bottle' : 'edit-bottling', data: {id: bottleId || id}, icon: editIcon, label: t('common.actions.edit')}),
+        actionButton({action: 'quality-work', data: {mark}, icon: ignored ? resetIcon : closeIcon, label: t(ignored ? 'qualityWork.undo' : 'qualityWork.unknown')})));
+    }),
+    list.pageCount > 1 ? paginationControls({page: list.page, pageCount: list.pageCount, action: 'quality-work', pageAttribute: 'page'}) : ''
+  ), t(state.qualityStorageError ? 'qualityWork.error' : 'qualityWork.note'), 'quality-work-list');
+}
+
 /**
  * Prepares metadata completeness and missing-data panels.
  *
  * @param {*} analytics Calculated analytics data for this view.
+ * @param {*} state Current analysis filters and queue selection.
  * @return {import('../ui/render-plan.js').RenderPlan|string} Metadata completeness and missing-data panels (or scalar/empty text when no plan is needed).
  */
-export function quality(analytics) {
+export function quality(analytics, state) {
   const d = analytics.quality;
+  const physical = [...d.missingPurchase];
+  const {bottleEntries} = filterAnalyticsCollection(state.collection, state.analyticsFilters);
+  for (const name of ['photo', 'location']) {
+    if (name === 'location' && !state.warehouse) continue;
+    const ids = bottleEntries.filter(({bottle}) => name === 'photo' ?
+      !(bottle.photos || []).some(photo => !isReferencePhoto(photo)) : !state.warehouse.assignments?.[bottle.id])
+      .map(({bottling, bottle}) => ({id: bottling.id, bottleId: bottle.id}));
+    physical.push({name, ids, count: ids.length, labelKey: 'qualityWork.' + name});
+  }
   /**
    * Prepares table rows for the supplied overview data.
    *
-   * @param {*} entries Missing-field summary entries, each with a count and optional example bottling identifiers.
+   * @param {*} entries Missing-field summary entries, each with a count and matching bottling or bottle identifiers.
    * @return {!import('../ui/render-plan.js').RenderPlan} Table rows for the supplied overview data.
    */
   const rows = entries => detailsTable(
     [
       t("analytics.table.missingField"),
       t("analytics.table.count"),
-      t("analytics.table.example"),
+      t("analytics.table.list"),
     ],
     entries.map(row => [
       categoryLabel(row),
       number(row.count),
       row.count && row.ids?.length
         ? renderTemplate('open2', {
-          id: String((typeof row.ids[0] === 'string' ? row.ids[0] : row.ids[0].id) ?? ''),
-          objectAttributes: typeof row.ids[0] === 'object' ? {"data-bottle-id": row.ids[0].bottleId} : {},
+          field: row.name,
         }) : '–',
     ])
   );
@@ -363,9 +411,9 @@ export function quality(analytics) {
       rows(d.missing),
       t("analytics.notes.missingFieldsCountedSeparately")
     ),
-    panel(t("analytics.quality.missingBottleFields"), rows(d.missingPurchase),
+    panel(t("analytics.quality.missingBottleFields"), rows(physical),
       t("analytics.notes.overlappingMissingFields"))
-  ));
+  ), qualityWork(state, [...d.missing, ...physical].find(row => row.name === state.qualityField)));
 }
 
 /**

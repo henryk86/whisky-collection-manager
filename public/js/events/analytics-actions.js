@@ -1,3 +1,4 @@
+import {getBrowserStorage} from '../browser-storage.js';
 import {sessionRevision} from '../api.js';
 import {isBottleStatus} from '../../../shared/bottle-status.js';
 import {t} from '../i18n/index.js';
@@ -13,6 +14,28 @@ import {CASK_PHASES} from '../domain/cask-classification.js';
  */
 export function createAnalyticsActions({navigate, state, render}) {
   return {
+    /** Selects a filtered task queue or updates a local exception.
+     * @param {!HTMLElement} button Queue operation and record key.
+     */
+    'quality-work': button => {
+      const {field, mark, mode, page} = button.dataset;
+      if (field) {
+        state.qualityField = field;
+        state.qualityIgnored = false;
+      }
+      if (mode === 'toggle') state.qualityIgnored = !state.qualityIgnored;
+      if (mark) {
+        const storage = getBrowserStorage();
+        try {
+          if (!storage) throw Error();
+          if (state.qualityIgnored) storage.removeItem(mark);
+          else storage.setItem(mark, '1');
+          state.qualityStorageError = false;
+        } catch {state.qualityStorageError = true;}
+      } else state.qualityPage = Number(page) || 1;
+      render();
+      if (typeof document !== 'undefined') (/** @type {HTMLElement|null} */ (document.querySelector('.quality-work-list button')))?.focus();
+    },
     /**
      * Navigates to the analytics subsection specified by the action.
      * @param {!HTMLElement} button Action element carrying data-section.
