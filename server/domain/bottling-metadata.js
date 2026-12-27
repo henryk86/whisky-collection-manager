@@ -31,15 +31,23 @@ export function externalTastingMetadata(record) {
 }
 
 /**
+ * Selects public collection fields before deriving per-record validators.
+ * @param {import('../../shared/types.js').Collection} collection Canonical snapshot.
+ * @return {import('../../shared/types.js').CollectionResponse} Shallow inventory with private contracts replaced by their count.
+ */
+export function collectionInventory(collection) {
+  const {caskParticipations, ...inventory} = collection;
+  return {...inventory, caskParticipationCount: caskParticipations?.length || 0};
+}
+
+/**
  * Projects the complete collection response and state-delta baseline from canonical storage.
  * @param {import('../../shared/types.js').Collection} collection Validated logical collection.
  * @return {import('../../shared/types.js').CollectionResponse} Response snapshot with derived release labels and cask count.
  */
 export function collectionMetadata(collection) {
-  const {caskParticipations, ...inventory} = collection;
   return {
-    ...inventory,
-    caskParticipationCount: caskParticipations?.length || 0,
+    ...collectionInventory(collection),
     bottlings: collection.bottlings.map(editableBottlingMetadata),
     externalTastings: collection.externalTastings.map(externalTastingMetadata),
     tastingFlights: collection.tastingFlights.map(editableRecord),

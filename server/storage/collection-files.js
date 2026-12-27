@@ -166,6 +166,20 @@ function publish(directory, filename, content) {
 }
 
 /**
+ * Prepares a private, validated snapshot for synchronous live publication.
+ * Keeping file contents with the snapshot avoids serializing the baseline again.
+ * @param {Collection} value Candidate state owned by the caller.
+ * @return {(directory: string, before: SerializedFiles) => {snapshot: Collection, files: SerializedFiles, cleanupStatus: CleanupStatus}} Commit against the canonical baseline and expose the snapshot only on success.
+ */
+export function prepareCollectionWrite(value) {
+  const snapshot = structuredClone(value);
+  const files = serializeCollectionFiles(snapshot);
+  return (directory, before) => ({
+    snapshot, files, cleanupStatus: publishChanges(directory, snapshot, files, before),
+  });
+}
+
+/**
  * Commits only changed files. A multi-file change publishes a durable redo record before replacing any data file; recovery is idempotent.
  * @param {string} directory Data directory.
  * @param {Collection} collection Validated target state.
@@ -173,9 +187,21 @@ function publish(directory, filename, content) {
  * @return {CleanupStatus} Acknowledged commit and cleanup state. A durable redo that cannot yet be replayed raises a pending-commit error.
  */
 export function writeCollectionFiles(directory, collection, previous = null) {
-  if (hasCollectionTransaction(directory)) throw Error('Unfinished collection transaction');
   const files = serializeCollectionFiles(collection);
   const before = previous ? serializeCollectionFiles(previous) : {};
+  return publishChanges(directory, collection, files, before);
+}
+
+/**
+ * Publishes the changed documents using the same journal rules for live writes and restores.
+ * @param {string} directory Data directory.
+ * @param {Collection} collection Validated journal payload.
+ * @param {SerializedFiles} files Canonical target documents.
+ * @param {SerializedFiles} before Canonical baseline, empty for initialization.
+ * @return {CleanupStatus} Cleanup state after acknowledged publication.
+ */
+function publishChanges(directory, collection, files, before) {
+  if (hasCollectionTransaction(directory)) throw Error('Unfinished collection transaction');
   const changed = COLLECTION_FILES.filter(name => files[name] !== before[name]);
   if (!changed.length) return 'complete';
   if (changed.length === 1) {

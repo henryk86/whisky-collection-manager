@@ -7,14 +7,13 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {DATA_DIR, IMAGE_DIR, DOCUMENT_DIR, BACKUP_DIR, DATA_FILE}
   from './paths.js';
-import {validate} from '../domain/validation.js';
 import {countInsuranceStock} from '../../shared/insurance-inventory.js';
 import {collectionTags} from '../../shared/collection-tags.js';
 import {DEFAULT_PHOTO_DISPLAY_MAX_SIDE} from '../../shared/photo-images.js';
 import {fail} from '../domain/errors.js';
 import {PublishedWriteError, ensureDurableDirectory, syncFile, syncDirectory, writeDurableFile} from '../../shared/durable-files.js';
 import {trackMutation} from '../domain/mutation-tracker.js';
-import {COLLECTION_FILES, loadCollectionFiles, recoverCollectionTransaction, writeCollectionFiles, hasCollectionTransaction} from './collection-files.js';
+import {COLLECTION_FILES, loadCollectionFiles, recoverCollectionTransaction, prepareCollectionWrite, serializeCollectionFiles, hasCollectionTransaction} from './collection-files.js';
 const seedFile = new URL('../../seed/distillery.json', import.meta.url);
 
 /**
@@ -35,6 +34,8 @@ export const empty = () => ({
 });
 
 let cached = null;
+/** @type {ReturnType<typeof serializeCollectionFiles>|null} */
+let cachedFiles = null;
 let cachedIdentity = null;
 let pendingSync = false;
 let revision = crypto.randomUUID();
@@ -55,6 +56,7 @@ const identity = () => {
  */
 export function invalidateCollectionCache() {
   cached = null;
+  cachedFiles = null;
   cachedIdentity = null;
   revision = crypto.randomUUID();
 }
@@ -85,6 +87,7 @@ function loadCurrent() {
   if (cached === null || cachedIdentity !== current) {
     // A foreign file replacement or restore is never silently reused.
     cached = structuredClone(loadCollectionFiles(DATA_DIR).collection);
+    cachedFiles = null;
     cachedIdentity = current;
     revision = crypto.randomUUID();
   }
@@ -210,10 +213,12 @@ export function readPhotoDisplayMaxSide() {
  * @throws {Error} If validation or the atomic file write fails.
  */
 export function atomicWrite(value) {
-  validate(value);
-  const snapshot = structuredClone(value);
+  const commit = prepareCollectionWrite(value);
   try {
-    const cleanupStatus = writeCollectionFiles(DATA_DIR, snapshot, cached);
+    const before = cachedFiles ?? (cached ? serializeCollectionFiles(cached) : {});
+    const {snapshot, files, cleanupStatus} = commit(DATA_DIR, before);
+    cached = snapshot;
+    cachedFiles = files;
     pendingSync = cleanupStatus !== 'complete';
   } catch (error) {
     if (error instanceof PublishedWriteError) pendingSync = true;
@@ -221,7 +226,6 @@ export function atomicWrite(value) {
     throw error;
   }
   // Data publication is confirmed. A subsequent metadata/cache failure cannot undo it.
-  cached = snapshot;
   revision = crypto.randomUUID();
   try {cachedIdentity = identity();}
   catch (error) {

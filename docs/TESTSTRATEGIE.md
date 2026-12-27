@@ -20,6 +20,8 @@ Die AST-basierte View-Prüfung in `scripts/check.js` erfasst direkte und optiona
 
 ## Persistenz- und Migrationstests
 
+`tests/unit/collection-save.test.js` vergleicht das Delta einer Alkoholgehaltsänderung bei 580 Flaschen sowie gemischter Änderungen mit der vollständigen Antwortprojektion. Der Test prüft die Anzahl der Prüfsummenberechnungen und Serialisierungen ohne hardwareabhängige Zeitgrenzen sowie Validierungsfehler, Dateiaustausch und erneutes Speichern nach einem Schreibfehler.
+
 Startup-Migrationen verwenden den echten Neustart des isolierten Testservers (`ctx.restart(prepare)`). Legacy-Dateien und Transaktionsjournale werden erst nach dem vollständigen Beenden des vorherigen Prozesses vorbereitet; der neue Prozess übernimmt dasselbe Datenverzeichnis und meldet seine eigene HTTP-Bereitschaft. Anschließende API-Prüfungen verwenden seine aktuelle Adresse. Synchrone ZIP-Prüfungen zwischen HTTP-Aufrufen erfolgen ebenfalls im gestoppten Zustand, damit keine ungenutzten HTTP-Verbindungen während der blockierenden Arbeit bestehen bleiben. Keine pauschalen Wiederholungen fehlgeschlagener HTTP-Mutationen.
 
 `tests/unit/backup-zip64.test.js` prüft ZIP64-Verzeichniseinträge und widersprüchliche Offsets. Der Test mit einem echten 4-GiB-Eintrag ist optional (`WCM_TEST_LARGE_BACKUP=1 node --test tests/unit/backup-zip64.test.js`, in PowerShell vorher `$env:WCM_TEST_LARGE_BACKUP = "1"` setzen). Er benötigt ausreichend temporären Speicherplatz und Zeit. Ein übersprungener Großtest ist kein Nachweis einer erfolgreichen Sicherung und Wiederherstellung großer realer Bestände.
