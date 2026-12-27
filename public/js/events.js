@@ -497,7 +497,7 @@ export function bindEvents(
      * @param {!HTMLElement} button Action element carrying data-id.
      * @return {*} Delegated completion or result; the event dispatcher does not consume the value.
      */
-    'edit-bottle': button => editors.editBottle(button.dataset.id),
+    'edit-bottle': button => editors.editBottle(button.dataset.id, button.dataset.photos === 'true'),
     /**
      * Clears a pending media selection in the already mounted editor.
      * @param {!HTMLElement} button Clear action inside the draft media field.

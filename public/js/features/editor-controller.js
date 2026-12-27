@@ -127,9 +127,10 @@ export function createEditors({
    * Opens the requested bottle editor and reports a missing bottle.
    *
    * @param {*} id Identifier of the affected record.
+   * @param {boolean=} photos Focus the existing photo picker without opening it.
    * @return {*} Notification when the requested bottle cannot be resolved.
    */
-  function editBottle(id) {
+  function editBottle(id, photos = false) {
     const found = findBottle(id);
     if (!found) {
       return toast(t("features.errors.bottleNotFound"), true);
@@ -142,6 +143,13 @@ export function createEditors({
     form.dataset.id = id;
     if (b.editRevision) form.dataset.editRevision = b.editRevision;
     editBaselines.set(form, formValues(form));
+    if (photos) {
+      const picker = form.querySelector('input[name="photos"]');
+      if (picker instanceof HTMLInputElement) {
+        picker.focus({preventScroll: true});
+        picker.closest('[data-draft-media]')?.scrollIntoView({block: 'center'});
+      }
+    }
   }
 
   /**

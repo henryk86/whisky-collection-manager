@@ -1,9 +1,7 @@
-import {bottlingDistilleryIds, countryId} from '../domain/distillery-origin.js';
-import {COUNTRY} from '../domain/countries.js';
 import {getBrowserStorage} from '../browser-storage.js';
 import {paginate} from '../domain/pagination.js';
 import {editIcon, eyeIcon, resetIcon, closeIcon} from '../ui/action-icons.js';
-import {filterAnalyticsCollection} from '../domain/analytics.js';
+import {filterAnalyticsCollection, qualitySites} from '../domain/analytics.js';
 import {isReferencePhoto} from '../../../shared/photo-images.js';
 import {BOTTLE_STATUS, BOTTLE_STATUSES, VOLUME_TYPE} from '../../../shared/bottle-status.js';
 import {categoryLabels} from '../domain/labels.js';
@@ -350,16 +348,16 @@ function qualityWork(state, row) {
     const b = releases.get(id);
     const inventory = bottleId && b.bottles.find(x => x.id === bottleId)?.inventoryNumber;
     const name = (b.fullName || b.name) + (inventory ? ' · ' + inventory : '');
-    const targets = row.name === 'scotch_region' ? bottlingDistilleryIds(b).map(key => sites.get(key))
-      .filter(site => site && countryId(site.country) === COUNTRY.SCOTLAND && !site.region?.trim()) : [];
-    const link = bottlingLink({id, bottleId, name});
+    const targets = qualitySites(b, sites, row.name);
+    const site = targets.length === 1 ? targets[0] : null;
+    const mode = targets.length > 1 ? 'sites' : row.name === 'rating' ? 'rating' : '';
+    const action = mode ? 'quality-work' : site ? 'rename-distillery' : row.name === 'location' ?
+      'warehouse-assign' : bottleId ? 'edit-bottle' : 'edit-bottling';
     return renderTemplate('qualityRow', {
-      link: targets.length ? renderTemplate('regionTargets', {link, actions: composeMarkup(targets.map(site => actionButton({
-        action: 'rename-distillery', data: {id: site.id}, label: site.name, ariaLabel: t('common.actions.editNamed', {name: site.name}), icon: editIcon,
-      })))}) : link,
-      edit: targets.length || ['rating', 'location', 'photo'].includes(row.name) ? '' : actionButton({
-        responsive: true, ariaLabel: t('common.actions.editNamed', {name}),
-        action: bottleId ? 'edit-bottle' : 'edit-bottling', data: {id: bottleId || id},
+      link: bottlingLink({id, bottleId, name}),
+      edit: actionButton({
+        responsive: true, ariaLabel: t('common.actions.editNamed', {name: site?.name || name}),
+        action, data: {id: site?.id || bottleId || id, ...(mode ? {mode} : {}), ...(row.name === 'photo' ? {photos: 'true'} : {})},
         icon: editIcon, label: t('common.actions.edit'),
       }),
       exception: actionButton({
@@ -392,7 +390,7 @@ export function quality(analytics, state) {
   for (const name of ['photo', 'location']) {
     if (name === 'location' && !state.warehouse) continue;
     const ids = bottleEntries.filter(({bottle}) => name === 'photo' ?
-      !(bottle.photos || []).some(photo => !isReferencePhoto(photo)) : !state.warehouse.assignments?.[bottle.id])
+      !(bottle.photos || []).some(photo => !isReferencePhoto(photo)) : bottle.status !== BOTTLE_STATUS.EMPTY && !state.warehouse.assignments?.[bottle.id])
       .map(({bottling, bottle}) => ({id: bottling.id, bottleId: bottle.id}));
     physical.push({name, ids, count: ids.length, labelKey: 'qualityWork.' + name});
   }

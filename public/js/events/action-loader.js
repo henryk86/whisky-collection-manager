@@ -96,7 +96,7 @@ export function registerDeferredActionGroups(loader, options, prepareDependencie
   loader.defer([
     'quality-work', 'analytics-section', 'insurance-samples', 'insurance-open', 'finance-open', 'insurance-missing', 'insurance-page', 'insurance-export',
     'analytics-reset', 'analytics-distillery', 'analytics-drill-filter', 'analytics-cask-phase',
-  ], async () => (await import('./analytics-actions.js')).createAnalyticsActions({navigate, state, render}));
+  ], async () => (await import('./analytics-actions.js')).createAnalyticsActions({navigate, state, render, modal}));
   loader.defer([
     'import-apply', 'import-continue', 'import-existing-bottle', 'import-existing-photo',
     'import-existing-edit',

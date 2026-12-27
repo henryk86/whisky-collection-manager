@@ -264,3 +264,16 @@ test('analytics category IDs and labels are independent of stored free text', ()
   assert.equal(merchants.find(row => row.labelKey).labelKey, 'analytics.category.merchantUnknown');
   assert.equal(merchants.find(row => !row.labelKey).count, 1);
 });
+
+test('quality checks each Scottish site and accepts calendar years outside chart bounds', () => {
+  const data = collection();
+  data.distilleries[0].region = '';
+  data.distilleries[1].region = 'Bayern';
+  const blend = data.bottlings[0];
+  blend.distillationYear = 1598;
+  blend.bottlingYear = 1599;
+  const missing = analyzeCollection(data).quality.missing.filter(row => row.ids.includes('blend')).map(row => row.name);
+  assert.ok(missing.includes('scotch_region'));
+  assert.ok(!missing.includes('distillation_year'));
+  assert.ok(!missing.includes('bottling_year'));
+});

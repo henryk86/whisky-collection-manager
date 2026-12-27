@@ -204,6 +204,7 @@ export function createAnalyticsView({state, shell}) {
         }),
         workspace: workspace,
       }));
+      if (current.id === 'quality') state.qualityReturn?.();
     }
   );
 }

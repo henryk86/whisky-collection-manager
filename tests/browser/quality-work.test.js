@@ -1,3 +1,5 @@
+import {warehouseFixture} from '../helpers/quality-fixtures.js';
+import {fileURLToPath} from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {session, openSettingsSection} from './support.js';
@@ -110,5 +112,94 @@ test('browser: edit a producing site from missing Scotch regions and resolve eve
     await form.locator('[type="submit"]').click();
     await form.waitFor({state: 'hidden'});
     assert.equal((await requestJson(base, '/api/distilleries/' + site.id)).data.region, 'Test Region');
+  });
+});
+
+test('browser: region and country edits stay in the standard action columns including blends', async () => {
+  await session(async ({page, base, open}) => {
+    page.setDefaultTimeout(5000);
+    const ids = [];
+    for (const name of ['Shetland Distillery Company', 'Another site']) {
+      const site = await requestJson(base, '/api/distilleries', 'POST', {name});
+      ids.push(site.data.id);
+    }
+    for (const [i, name] of ['Ann Cleeves Wild Fire', 'Original', 'Blend'].entries()) {
+      const created = await requestJson(base, '/api/bottlings', 'POST', {name: 'Shetland Reel · ' + name,
+        distilleryIds: i === 2 ? ids : [ids[0]], whiskyType: 'blended_malt', firstBottle: {inventoryNumber: 'SITE' + i, status: 'closed'}});
+      assert.equal(created.status, 201);
+    }
+    await open({query: '?view=analysis&section=quality'});
+    const work = page.locator('.quality-work-list');
+    const form = page.locator('#distillery-form');
+    for (const [field, key, value] of [['origin', 'country', 'Schottland'], ['scotch_region', 'region', 'Islands']]) {
+      await page.locator('[data-field="' + field + '"]').click();
+      const rows = work.locator('.distillery-row');
+      await rows.nth(2).waitFor();
+      for (const width of [1360, 390, 320]) {
+        await page.setViewportSize({width, height: 844});
+        const positions = await rows.evaluateAll(items => items.map(item => [...item.querySelectorAll(':scope > button')].map(button =>
+          [button.offsetLeft, button.offsetHeight, button.getBoundingClientRect().top - item.getBoundingClientRect().top - Math.max(0, item.querySelector("strong").getBoundingClientRect().height - button.offsetHeight) / 2])));
+        for (const pair of positions) {
+          assert.equal(pair.length, 2);
+          assert.deepEqual(pair, positions[0]);
+          for (const [, height, top] of pair) {
+            assert.equal(height, 44);
+            assert.equal(top, 9);
+          }
+        }
+        assert.ok(await work.evaluate(el => el.scrollWidth <= el.clientWidth));
+      }
+      await work.locator('[data-mode=sites]').click();
+      await page.locator('#modal-root [data-act=rename-distillery][data-id="' + ids[1] + '"]').click();
+      assert.equal(await form.locator('[name=name]').inputValue(), 'Another site');
+      await form.locator('[name=' + key + ']').fill(value);
+      await form.locator('[type=submit]').press('Enter');
+      await form.waitFor({state: 'hidden'});
+      await work.locator('[data-act=rename-distillery]').first().click();
+      assert.equal(await form.locator('[name=name]').inputValue(), 'Shetland Distillery Company');
+      await form.locator('[name=' + key + ']').fill(value);
+      await form.locator('[type=submit]').press('Enter');
+      await form.waitFor({state: 'hidden'});
+      await page.locator('[data-field="' + field + '"]').waitFor({state: 'detached'});
+    }
+  });
+});
+
+test('browser: quality opens assignment, media and tasting for the matching record', async () => {
+  await session(async ({page, base, open}) => {
+    page.setDefaultTimeout(6000);
+    const {room, cabinet, shelves} = await warehouseFixture((url, method, body) => requestJson(base, url, method, body));
+    for (const status of ['closed', 'empty']) {
+      const created = await requestJson(base, '/api/bottlings', 'POST', {name: 'Check ' + status, firstBottle: {inventoryNumber: status, status}});
+      assert.equal(created.status, 201);
+    }
+    await open({query: '?view=analysis&section=quality'});
+    const work = page.locator('.quality-work-list');
+    await page.locator('[data-field=location]').click();
+    await work.locator('[data-act=warehouse-assign]').click();
+    const form = page.locator('#warehouse-form');
+    await form.locator('[data-assignment-room]').selectOption(room.id);
+    await form.locator('[data-assignment-furniture]').selectOption(cabinet.id);
+    await form.locator('[data-assignment-shelf]').selectOption(shelves[0].id);
+    await form.locator('[type=submit]').press('Enter');
+    await page.locator('[data-field=location]').waitFor({state: 'detached'});
+    await page.locator('[data-field=photo]').click();
+    await work.locator('[data-act=edit-bottle]').first().click();
+    const picker = page.locator('#bottle-form [name=photos]');
+    await picker.waitFor({state: 'attached'});
+    assert.ok(await picker.evaluate(el => el === document.activeElement));
+    await picker.setInputFiles(fileURLToPath(new URL('../fixtures/photo-import-reference.png', import.meta.url)));
+    await page.locator('#bottle-form [type=submit]').click();
+    await page.locator('#bottle-form').waitFor({state: 'detached'});
+    assert.equal(await work.locator('[data-act=edit-bottle]').count(), 1);
+    await page.locator('[data-field=rating]').click();
+    const edit = work.locator('[data-mode=rating]').last();
+    const id = await edit.getAttribute('data-id');
+    await edit.click();
+    await page.locator('[data-act=tasting-create]').waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('bottling'), id);
+    await page.goBack();
+    await edit.waitFor();
+    assert.ok(await edit.evaluate(el => el === document.activeElement));
   });
 });

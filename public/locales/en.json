@@ -203,7 +203,7 @@
   "analytics.quality.missingOrigin": "Origin cannot be determined",
   "analytics.quality.missingPurchaseDate": "Purchase date",
   "analytics.quality.missingPurchasePrice": "Purchase price",
-  "analytics.quality.missingRating": "Rating",
+  "analytics.quality.missingRating": "Latest tasting rating",
   "analytics.quality.missingScotchRegion": "Whisky region (Scotland)",
   "analytics.quality.missingWhiskyType": "Whisky type",
   "analytics.quality.sectionDescription": "Completeness and missing information",
