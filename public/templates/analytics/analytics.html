@@ -127,8 +127,8 @@
 <button
   type="button"
   class="analytics-link"
-  data-act="open"
-  data-id="{{attr:id}}"{{attrs:objectAttributes}}>{{t:analytics.actions.view}}</button>
+  data-act="quality-work"
+  data-field="{{attr:field}}">{{t:qualityWork.all}}</button>
 <!-- /wcm-template -->
 
 <!-- wcm-template:analyticsSection -->
@@ -199,5 +199,31 @@
   <div class="ds-segmented-control analytics-cask-phases" role="group" aria-label="{{t:analytics.casks.phaseLabel}}">{{content:segments}}</div>
   {{content:chart}}
   <p class="analytics-cask-phase-note">{{content:phaseNote}}</p>
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:analysisPager -->
+<nav class="collection-pagination" aria-label="{{t:insurance.pagination.label}}">
+  <span class="pagination-summary">{{text:rangeSummary}}</span>
+  <div class="pagination-pages">{{content:controls}}</div>
+</nav>
+<!-- /wcm-template -->
+
+<!-- wcm-template:qualityList -->
+<div class="ds-section-stack">
+  {{content:toggle}}
+  {{content:results}}
+</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:qualityResults -->
+<div class="distillery-list" role="list" aria-label="{{attr:label}}">{{content:rows}}</div>
+<!-- /wcm-template -->
+
+<!-- wcm-template:qualityRow -->
+<div class="distillery-row" role="listitem">
+  <strong>{{content:link}}</strong>
+  {{content:edit}}
+  {{content:exception}}
 </div>
 <!-- /wcm-template -->

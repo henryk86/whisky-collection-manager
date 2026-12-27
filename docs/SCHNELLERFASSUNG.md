@@ -60,7 +60,7 @@ Browser nicht schließen/neu laden, bevor Original-Uploads bestätigt sind: auss
 | QR-Code wird abgelehnt | Dieselbe WCM-Adresse in beiden Browsern verwenden, mit demselben Konto anmelden und den aktuellen Code nutzen. Alternativ den Kopplungscode manuell eingeben. |
 | Gerät wird gelb angezeigt | WCM auf dem anderen Gerät sichtbar öffnen, Netzwerkverbindung und Anmeldung prüfen. Gelb bedeutet nicht automatisch Entkopplung. |
 | Flasche fehlt in der Warteschlange | Prüfen, ob die Flasche tatsächlich gespeichert wurde. Bei fehlgeschlagener Übergabe **Für Fotos bereitstellen** in den Flaschendetails verwenden; nicht erneut dieselbe physische Flasche anlegen. Gelöschte Flaschen werden nicht mehr angezeigt. |
-| Foto-Upload fehlgeschlagen | Vor **Uploads erneut versuchen** zuerst die Flaschendetails prüfen: Ein Upload kann bei unterbrochener Antwort bereits gespeichert worden sein. **Nicht bestätigte Uploads verwerfen** entfernt nur lokale ausstehende Dateien, keine gespeicherten Fotos. |
+| Foto-Upload fehlgeschlagen | **Uploads erneut versuchen** verwendet dieselbe Foto-ID. Bleibt die Serverantwort aus, erkennt WCM ein bereits gespeichertes Foto beim Wiederholen. Eine erneute Dateiauswahl erzeugt eine neue ID. **Nicht bestätigte Uploads verwerfen** entfernt nur lokale ausstehende Dateien, keine gespeicherten Fotos. |
 | Freistellung oder Korrektur fehlgeschlagen | Das Original bleibt erhalten. Die Bearbeitung kann direkt am gespeicherten Foto in der Schnellerfassung oder in den Flaschendetails wiederholt werden. |
 | Kopplung ist abgelaufen oder entzogen | Bei Bedarf erneut anmelden und neu koppeln. Eine abgelaufene Laptop-Sitzung neu starten; bereits gespeicherte Flaschen können in der neuen Sitzung gezielt bereitgestellt werden. |
 
@@ -142,3 +142,11 @@ Schreibvorgänge keinen neuen verwaisten Kategorieverweis erzeugen.
 Die Datei ändert das Collection-JSON-Schema nicht.
 
 **Speichern und Suche:** Beim erstmaligen Verwenden eines individuellen Profils wird die Sammlung für die Abfüllungssuche geladen. Nach jeder bestätigten Flaschenerfassung wird der Katalog über die vorhandenen, revisionsgesicherten Mutationsergebnisse aktualisiert; eine vollständige Sammlung wird nicht für jede weitere Flasche erneut abgerufen. Bei zwischenzeitlichen Änderungen auf einem anderen Gerät oder fehlendem passenden Validator erfolgt stattdessen eine reguläre erneute Servervalidierung. Neu erfasste Abfüllungen sind sofort in der vorhandenen Suche verfügbar. Die Standard-Schnellerfassung lädt dadurch weiterhin nicht ungefragt die Sammlung und startet keine Kopplungssitzung. Der gemeinsame Bearbeitungsschutz, die getrennte Lagerzuweisung und die lokalen Fotoentwürfe bleiben bestehen.
+
+Bei fehlgeschlagener Automatik bleibt das eigene Original gespeichert. **Einstellungen → Wartung → Bildbearbeitung prüfen** bietet die [Nachbearbeitung](PHOTO_FREISTELLUNG.md) an. Die konkrete Fehlermarkierung gilt für das Konto im Aufnahmebrowser.
+
+### Gemeinsame Abfüllungssuche
+
+Der Dialog „Neue Flasche erfassen“ und individuelle Erfassungsprofile verwenden dieselbe Suche. Trefferzahl und Hinweise stehen direkt unter dem Suchfeld. Die Auswahl zeigt ab drei Zeichen alle passenden Abfüllungen mit den verfügbaren Angaben zu Alkoholgehalt, Abfüller und Flaschenanzahl. Eine bewusst gewählte Zuordnung bleibt bei einer verfeinerten Suche erhalten, solange die ID weiterhin zu den Treffern gehört.
+
+Im Dialog muss für die Zuordnung eine Abfüllung ausgewählt werden. „Neue Abfüllung anlegen“ öffnet dort separat die Neuanlage. Im Erfassungsprofil ist die Neuanlage die erste Option der Auswahlliste.

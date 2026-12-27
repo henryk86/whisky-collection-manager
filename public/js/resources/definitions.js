@@ -26,7 +26,7 @@ export function routeResources(state) {
     case 'warehouse': return ['warehouse'];
     case 'home': return state.collectionStorageRequired ? ['collection', 'warehouse'] : ['collection'];
     case 'tasting-flight': return flightNeedsWarehouse(state, state.collection) ? ['collection', 'warehouse'] : ['collection'];
-    case 'analytics': return state.selected === 'insurance' ? ['collection', 'warehouse'] : ['collection'];
+    case 'analytics': return ['insurance', 'quality'].includes(state.selected) ? ['collection', 'warehouse'] : ['collection'];
     default: return ['collection'];
   }
 }

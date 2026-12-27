@@ -46,6 +46,8 @@ All data is stored locally in versioned JSON files. WCM is especially useful for
 | Photos and evidence | Bottle photo editing and ordering, optional local AI cutouts; documents per physical bottle with preview and download |
 | Insurance documentation | Evidence completeness per physical bottle, purchase evidence markers, PDF reports and ZIP package with originals |
 | Analytics and map | Collection and value analytics, paginated missing-insurance-evidence list and an OpenStreetMap distillery map |
+| [Data quality](docs/ANALYSE.md#arbeitslisten-für-datenqualität) | Edit missing details or mark them as intentionally unknown |
+| Settings → Maintenance | [Check inventory and disk space](docs/DOCKER_BACKUP.md#laufenden-bestand-prüfen), preview and delete unreferenced images individually or in batches, and [review photo processing](docs/PHOTO_FREISTELLUNG.md) |
 | Data transfer | Localised CSV and Excel list exports, insurance report, generic external import with editable preview |
 | Backup | Encrypted backups with scheduled profiles, different targets and restore support |
 | UI and access | Responsive, German/English, light/dark/auto mode and optional authentication with user management |

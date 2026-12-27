@@ -37,16 +37,7 @@
 
 <!-- wcm-template:existing -->
 <div class="quick-capture-entry-existing">
-  <div class="quick-capture-search-group">
-    {{content:search}}
-    <span
-      class="hint"
-      data-capture-search-count
-      role="status"
-      aria-live="polite"
-      hidden></span>
-  </div>
-  {{content:select}}
+  {{content:picker}}
   <div data-capture-existing-context>
   </div>
 </div>
@@ -126,10 +117,6 @@
   {{content:picker}}
   {{content:add}}
 </div>
-<!-- /wcm-template -->
-
-<!-- wcm-template:existingOption -->
-<option value="{{attr:id}}">{{text:label}}</option>
 <!-- /wcm-template -->
 
 

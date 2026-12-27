@@ -322,3 +322,88 @@ test('browser: large camera photos are encoded within the configured edge and up
     }
   });
 });
+
+test('browser: photo review excludes references, remembers skips and repairs a selected original', async () => {
+  await session(async ({base, page, open}) => {
+    const {bottle} = await seed(base, 'REVIEW-1');
+    const endpoint = '/api/bottles/' + bottle.id + '/photos';
+    const image = 'data:image/png;base64,' + png.toString('base64');
+    await requestJson(base, endpoint, 'POST', {image, source: 'whiskybase'});
+    const {data: original} = await requestJson(base, endpoint, 'POST', {image});
+    await mockSegmentation(page);
+    await page.setViewportSize({width: 390, height: 844});
+    await open({query: '?view=settings'});
+    await openSettingsSection(page, 'maintenance');
+    const panel = page.locator('.photo-work');
+    const start = panel.locator('[data-act="photo-work"]').first();
+    await start.click();
+    await panel.locator('[data-command="skip"]').click();
+    await page.reload();
+    await openSettingsSection(page, 'maintenance');
+    await start.click();
+    await panel.locator('[data-value="ignored"]').click();
+    await panel.locator('[data-command="skip"]').click();
+    await panel.locator('[data-value="missing"]').click();
+    assert.equal(await panel.locator('.work-thumbnail').count(), 1);
+    await panel.locator('[data-command="select"]').click();
+    await panel.locator('[data-command="run"]').click();
+    const saved = page.waitForResponse(response => response.url().endsWith('/' + original.id + '/cutout'));
+    await page.locator('[data-act="modal-confirm-accept"]').click();
+    assert.equal((await saved).status(), 200);
+    await panel.getByText('Keine passenden Fotos.', {exact: false}).waitFor();
+    const photos = (await requestJson(base, '/api/collection')).data.bottlings[0].bottles[0].photos;
+    assert.equal(photos.length, 2);
+    assert.equal(photos[0].cutout, undefined);
+    assert.equal(photos[1].path, original.path);
+    assert.ok(photos[1].cutout.selected);
+    assert.equal((await requestJson(base, endpoint + '/' + original.id + '/cutout', 'PUT', {image, expectedPhoto: original})).status, 412);
+  });
+});
+
+test('browser: maintenance uses the active cutout and targets the actual photo after a reference', async () => {
+  await session(async ({page, base, open, dir}) => {
+    const {bottle} = await seed(base, 'PHOTO-REVIEW');
+    const endpoint = '/api/bottles/' + bottle.id + '/photos';
+    const image = 'data:image/png;base64,' + png.toString('base64');
+    await requestJson(base, endpoint, 'POST', {image, source: 'whiskybase'});
+    const photos = [];
+    for (let i = 0; i < 3; i++) {
+      const {data} = await requestJson(base, endpoint, 'POST', {image});
+      const saved = await requestJson(base, endpoint + '/' + data.id + '/cutout', 'PUT', {image});
+      assert.equal(saved.status, 200);
+      photos.push(saved.data);
+    }
+    await open({query: '?view=settings'});
+    await openSettingsSection(page, 'maintenance');
+    const work = page.locator('.photo-work');
+    await work.locator('[data-act=photo-work]').first().click();
+    assert.match(await work.locator('[data-value=missing]').innerText(), /\(0\)/);
+    const thumbs = work.locator('.work-thumbnail');
+    assert.equal(await thumbs.count(), 3);
+    for (let i = 0; i < 3; i++) assert.equal(await thumbs.nth(i).getAttribute('src'), '/' + photos[i].cutout.path + '?variant=thumb');
+    const boxes = work.locator('input[data-command=select]');
+    const all = work.locator('[name=media-page]');
+    assert.equal(await boxes.count(), 3);
+    assert.equal(await work.locator('button[data-command=select]').count(), 0);
+    assert.match(await work.locator('[data-command=skip]').first().innerText(), /Als OK markieren/);
+    await all.check();
+    await boxes.first().press('Space');
+    assert.ok(await all.evaluate(el => el.indeterminate));
+    assert.match(await work.locator('[data-command=run]').innerText(), /\(2\)/);
+    await all.check();
+    await all.uncheck();
+    assert.equal(await work.locator('input[data-command=select]:checked').count(), 0);
+    const pen = work.locator('[data-act=photo-editor-open]').nth(1);
+    assert.equal(await pen.getAttribute('data-photo-id'), photos[1].id);
+    await pen.click();
+    await page.locator('[data-photo-editor]').waitFor();
+    await page.locator('#modal-root [data-act=close-modal]').first().click();
+    fs.renameSync(dir + '/' + photos[2].cutout.path, dir + '/images/moved.png');
+    await page.locator('.inventory-check [data-act=inventory-check]').first().click();
+    await page.locator('[data-command=finding]').click();
+    await work.locator('[data-value=damaged][aria-pressed=true]').waitFor();
+    assert.equal(await thumbs.count(), 1);
+    assert.equal(await thumbs.getAttribute('src'), '/' + photos[2].path + '?variant=thumb');
+    assert.equal(await work.locator('[data-command=select]:focus').count(), 1);
+  });
+});

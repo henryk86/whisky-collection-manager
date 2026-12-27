@@ -4,12 +4,14 @@ import {fail} from './errors.js';
 /**
  * Validates submitted labels using the latest serialized collection state.
  * @param {unknown} value Submitted label list.
- * @param {import('../../shared/types.js').Collection=} collection Current inventory for canonical spelling.
+ * @param {Parameters<typeof collectionTags>[0]|{tagCatalog: () => ReturnType<typeof collectionTags>}=} collection Current inventory for canonical spelling.
  * @return {string[]} Validated unique labels.
  */
 export function writableTags(value, collection) {
   try {
-    const known = new Map((collection ? collectionTags(collection) : []).map(item => [tagKey(item.name), item.name]));
+    if (!collection) return normalizeTags(value);
+    const catalog = 'bottlings' in collection ? collectionTags(collection) : collection.tagCatalog();
+    const known = new Map(catalog.map(item => [tagKey(item.name), item.name]));
     return normalizeTags(value, known);
   } catch {
     throw fail('Ungültige Tags', 400, 'api.errors.invalidTags');

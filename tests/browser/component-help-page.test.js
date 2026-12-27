@@ -3,25 +3,26 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {HELP_TOPICS, helpView} from '../../public/js/views/help.js';
+import {HELP_GUIDES} from '../../public/js/views/help-guides.js';
 import {mapLegendHtml} from '../../public/js/views/map.js';
 
 test(
   'help topics are translated in both languages and render in the shared sidebar',
   async () => {
-    const de = JSON.parse(fs.readFileSync('public/locales/de.json', 'utf8'));
-    const en = JSON.parse(fs.readFileSync('public/locales/en.json', 'utf8'));
-    assert.equal(de['navigation.help'], 'Hilfe');
-    assert.equal(en['navigation.help'], 'Help');
+    const de = JSON.parse(fs.readFileSync('public/locales/help/de.json', 'utf8'));
+    const en = JSON.parse(fs.readFileSync('public/locales/help/en.json', 'utf8'));
+    assert.equal(JSON.parse(fs.readFileSync('public/locales/de.json', 'utf8'))['navigation.help'], 'Hilfe');
+    assert.equal(JSON.parse(fs.readFileSync('public/locales/en.json', 'utf8'))['navigation.help'], 'Help');
     // Keep the headline short, with concrete guidance in the help body instead.
     assert.equal(de['help.intro'], 'Anleitungen und Antworten zum Whisky Collection Manager.');
     assert.equal(en['help.intro'], 'Guides and answers for Whisky Collection Manager.');
     assert.equal(
       de['help.description'],
-      'Hier findest du Anleitungen zu Abfüllungen, Verkostungsnotizen, Tasting-Flights, Lager, Landkarte, Fotos, Analysen, Backups und Datenspeicherung.'
+      'Wähle ein Thema für die einzelnen Schritte. Am Smartphone findest du die Themenauswahl oberhalb der Anleitung.'
     );
     assert.equal(
       en['help.description'],
-      'Find guides for bottlings, tasting notes, tasting flights, storage, maps, photos, analytics, backups and data storage.'
+      'Choose a topic for step-by-step instructions. On a phone, use the selector above the guide.'
     );
     // Long help text belongs inside the first topic panel, not under the page
     // heading.
@@ -36,6 +37,17 @@ test(
       for (const catalog of [de, en]) {
         assert.ok(catalog[`help.${topic.id}.title`]);
         for (let i = 1; i <= topic.items; i++) assert.ok(catalog[`help.${topic.id}.${i}`]);
+      }
+    }
+    for (const [topic, guides] of Object.entries(HELP_GUIDES)) {
+      for (const id of guides) {
+        const prefix = 'help.guide.' + topic + '.' + id + '.';
+        for (const catalog of [de, en]) {
+          const count = Number(catalog[prefix + 'count']);
+          assert.ok(catalog[prefix + 'title'] && Number.isInteger(count) && count > 0);
+          for (let i = 1; i <= count; i++) assert.ok(catalog[prefix + i], prefix + i);
+          assert.equal(catalog[prefix + (count + 1)], undefined);
+        }
       }
     }
     const html = helpView();
@@ -60,12 +72,13 @@ test(
 test(
   'help covers current tasting notes and flights in both languages without old bottling editing advice',
   async () => {
-    const de = JSON.parse(fs.readFileSync('public/locales/de.json', 'utf8'));
-    const en = JSON.parse(fs.readFileSync('public/locales/en.json', 'utf8'));
+    const de = JSON.parse(fs.readFileSync('public/locales/help/de.json', 'utf8'));
+    const en = JSON.parse(fs.readFileSync('public/locales/help/en.json', 'utf8'));
     const ids = HELP_TOPICS.map(topic => topic.id);
     assert.equal(ids.indexOf('tastings'), ids.indexOf('bottlings') + 1);
     assert.equal(ids.indexOf('flights'), ids.indexOf('tastings') + 1);
-    for (const catalog of [de, en]) {
+    for (const [language, catalog] of [['de', de], ['en', en]]) {
+      const main = JSON.parse(fs.readFileSync(`public/locales/${language}.json`, 'utf8'));
       const tasting = Array.from({length: 8}, (_, i) => catalog[`help.tastings.${i + 1}`]).join(' ');
       const flight = Array.from({length: 6}, (_, i) => catalog[`help.flights.${i + 1}`]).join(' ');
       assert.match(tasting, /100/);
@@ -73,7 +86,7 @@ test(
       assert.match(flight, /[Dd]rag|Ziehgriff/);
       assert.match(flight, /[Oo]ne flight|einem Flight/);
       assert.match(flight, /[Dd]elet|Löschen/);
-      assert.ok(flight.includes(catalog['flightPlan.suggestAgain']));
+      assert.ok(flight.includes(main['flightPlan.suggestAgain']));
       assert.match(catalog['help.flights.6'], /gesperrt|disabled/);
       assert.doesNotMatch(catalog['help.bottlings.6'], /directly in the second|direkt im zweiten/);
     }

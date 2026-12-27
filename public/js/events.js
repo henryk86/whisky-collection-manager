@@ -187,6 +187,11 @@ export function bindEvents(
   actionLoader?.require(['quick-capture-start', 'quick-capture-switch-role', 'quick-capture-save-device', 'quick-capture-disconnect-receiver', 'quick-capture-copy', 'quick-capture-end', 'quick-capture-finish', 'quick-capture-retry', 'quick-capture-discard', 'quick-capture-detail'], {features: ['quickCapture']});
   const handlers = {
     ...createCollectionActions({home, tastingsView}),
+    /** Loads the read-only scanner on explicit request.
+     * @param {HTMLButtonElement} button Scan control.
+     * @return {Promise<void>} Action completion.
+     */
+    'inventory-check': async button => (await import('./features/inventory-check.js')).inventoryCheck(button, state, modal),
     ...createTagActions({state, modal, action}),
     /**
      * Opens the dedicated capture page.
@@ -449,6 +454,7 @@ export function bindEvents(
      * @param {*} button Button control involved in the interaction.
      */
     open: async button => {
+      if (button.dataset.maintenance && state.maintenance) state.maintenance.anchor = button.dataset.maintenance;
       const bottleId = button.dataset.bottleId || null;
       await navigate('detail', button.dataset.id, {highlightBottleId: bottleId});
       // In bottle mode show the chosen physical bottle, not only its parent
@@ -471,9 +477,10 @@ export function bindEvents(
     },
     /**
      * Opens the editor for the selected bottling.
+     * @param {!HTMLElement} button Optional work list target.
      * @return {*} Delegated completion or result; the event dispatcher does not consume the value.
      */
-    'edit-bottling': () => editors.editBottling(),
+    'edit-bottling': button => editors.editBottling(button?.dataset?.id),
     /**
      * Applies the explicitly selected completion status without opening the editor.
      * @param {!HTMLButtonElement} button Menu item identifying the record and target status.
@@ -490,7 +497,7 @@ export function bindEvents(
      * @param {!HTMLElement} button Action element carrying data-id.
      * @return {*} Delegated completion or result; the event dispatcher does not consume the value.
      */
-    'edit-bottle': button => editors.editBottle(button.dataset.id),
+    'edit-bottle': button => editors.editBottle(button.dataset.id, button.dataset.photos === 'true'),
     /**
      * Clears a pending media selection in the already mounted editor.
      * @param {!HTMLElement} button Clear action inside the draft media field.

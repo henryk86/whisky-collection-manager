@@ -1,3 +1,5 @@
+import {markPhoto} from './photo-work-state.js';
+import {newCreationId} from '../domain/creation-id.js';
 import {request, sessionRevision} from '../api.js';
 import {t, currentLanguage} from '../i18n/index.js';
 import {formatDateTime} from '../ui/format.js';
@@ -25,7 +27,7 @@ const MAX_PENDING_PHOTOS = 12;
 /** @typedef {import('./quick-capture-client.js').CaptureConnection} CaptureConnection */
 /** @typedef {import('../../../shared/types.js').Photo} Photo */
 /** @typedef {{cutout?: boolean, adjustments?: boolean, maxSide?: number|null, displayMaxSide?: number}} PhotoPreferences */
-/** @typedef {{bottleId: string, file: File, preferences: PhotoPreferences}} Upload */
+/** @typedef {{bottleId: string, creationId: string, file: File, preferences: PhotoPreferences}} Upload */
 
 /**
  * Owns a dedicated capture view. The receiver follows the server's FIFO head, never a guessed latest release.
@@ -557,7 +559,12 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
     automationTask = automationTask.then(async () => {
       if (signal.aborted) return;
       try {await automatePhoto(job.bottleId, photo, job.preferences, () => {}, signal);}
-      catch {if (!signal.aborted) automationFailures++;}
+      catch {
+        if (!signal.aborted) {
+          automationFailures++;
+          markPhoto(state.auth, job.bottleId, photo.id, 'failed', job.preferences.cutout ? 'cutout' : 'adjustment');
+        }
+      }
       finally {
         if (!signal.aborted) {
           processing--; pendingPhotoIds.delete(photo.id);
@@ -577,11 +584,12 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
     while (uploads.length && !signal.aborted) {
       const job = uploads[0];
       try {
-        const photo = await uploadOriginalPhoto(job.bottleId, job.file, job.preferences, () => {}, signal);
+        const photo = await uploadOriginalPhoto(job.bottleId, job.file, job.preferences, () => {}, signal, job.creationId);
         if (signal.aborted) return false;
         if (snapshot?.active?.bottle?.id === job.bottleId) {
           photoSnapshotCurrent = false;
-          snapshot.active.bottle.photos = [...(snapshot.active.bottle.photos || []), photo];
+          const photos = snapshot.active.bottle.photos || [];
+          if (!photos.some(item => item.id === photo.id)) snapshot.active.bottle.photos = [...photos, photo];
         }
         scheduleAutomation(job, photo, signal);
       } catch (error) {
@@ -618,7 +626,7 @@ export function createQuickCaptureView({state, shell, navigate, modal, refresh, 
     if (uploads.length + failures.length + processing + files.length > MAX_PENDING_PHOTOS) {toast(t('quickCapture.photoLimit'), true); return;}
     const settings = current.settings;
     const preferences = {...settings?.photoAutomation, maxSide: settings?.photoMaxSide, displayMaxSide: settings?.photoDisplayMaxSide};
-    uploads.push(...files.map(file => ({bottleId: current.bottle.id, file, preferences})));
+    uploads.push(...files.map(file => ({bottleId: current.bottle.id, creationId: newCreationId(), file, preferences})));
     startUploads();
   }
 

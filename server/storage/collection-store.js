@@ -1,4 +1,5 @@
-import {bottlingDistilleryIds} from '../../shared/collection-selectors.js';
+import {markNumber} from '../domain/inventory.js';
+import {bottlingDistilleryIds, findBottle} from '../../shared/collection-selectors.js';
 /**
  * The only writer of the logical collection and its five physical JSON files.
  */
@@ -7,14 +8,16 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {DATA_DIR, IMAGE_DIR, DOCUMENT_DIR, BACKUP_DIR, DATA_FILE}
   from './paths.js';
-import {validate} from '../domain/validation.js';
 import {countInsuranceStock} from '../../shared/insurance-inventory.js';
 import {collectionTags} from '../../shared/collection-tags.js';
 import {DEFAULT_PHOTO_DISPLAY_MAX_SIDE} from '../../shared/photo-images.js';
 import {fail} from '../domain/errors.js';
 import {PublishedWriteError, ensureDurableDirectory, syncFile, syncDirectory, writeDurableFile} from '../../shared/durable-files.js';
 import {trackMutation} from '../domain/mutation-tracker.js';
-import {COLLECTION_FILES, loadCollectionFiles, recoverCollectionTransaction, writeCollectionFiles, hasCollectionTransaction} from './collection-files.js';
+import {COLLECTION_FILES, loadCollectionFiles, recoverCollectionTransaction, prepareCollectionWrite, serializeCollectionFiles, hasCollectionTransaction} from './collection-files.js';
+/** @typedef {import('../../shared/types.js').Collection} Collection */
+/** @typedef {import('../../shared/types.js').Bottling} Bottling */
+/** @typedef {import('../../shared/types.js').Bottle} Bottle */
 const seedFile = new URL('../../seed/distillery.json', import.meta.url);
 
 /**
@@ -35,6 +38,8 @@ export const empty = () => ({
 });
 
 let cached = null;
+/** @type {ReturnType<typeof serializeCollectionFiles>|null} */
+let cachedFiles = null;
 let cachedIdentity = null;
 let pendingSync = false;
 let revision = crypto.randomUUID();
@@ -55,6 +60,7 @@ const identity = () => {
  */
 export function invalidateCollectionCache() {
   cached = null;
+  cachedFiles = null;
   cachedIdentity = null;
   revision = crypto.randomUUID();
 }
@@ -85,6 +91,7 @@ function loadCurrent() {
   if (cached === null || cachedIdentity !== current) {
     // A foreign file replacement or restore is never silently reused.
     cached = structuredClone(loadCollectionFiles(DATA_DIR).collection);
+    cachedFiles = null;
     cachedIdentity = current;
     revision = crypto.randomUUID();
   }
@@ -157,6 +164,14 @@ export function read() {
  */
 export function readCaptureReferenceCatalog() {
   loadCurrent();
+  return referenceCatalog();
+}
+
+/**
+ * Projects detached category and distillery references from the loaded revision.
+ * @return {{settings: {customCategories: NonNullable<Collection['settings']['customCategories']>}, distilleries: {id: string}[]}} Normalization inputs.
+ */
+function referenceCatalog() {
   return {
     settings: {customCategories: structuredClone(cached.settings?.customCategories || [])},
     distilleries: cached.distilleries.map(item => ({id: item.id})),
@@ -210,10 +225,21 @@ export function readPhotoDisplayMaxSide() {
  * @throws {Error} If validation or the atomic file write fails.
  */
 export function atomicWrite(value) {
-  validate(value);
-  const snapshot = structuredClone(value);
+  publishSnapshot(structuredClone(value));
+}
+
+/**
+ * Publishes a private snapshot. Unchanged branches may be shared only inside
+ * the store. Serialization still validates the entire resulting collection.
+ * @param {Collection} snapshot State with no references owned by callers.
+ */
+function publishSnapshot(snapshot) {
+  const commit = prepareCollectionWrite(snapshot);
   try {
-    const cleanupStatus = writeCollectionFiles(DATA_DIR, snapshot, cached);
+    const before = cachedFiles ?? (cached ? serializeCollectionFiles(cached) : {});
+    const {files, cleanupStatus} = commit(DATA_DIR, before);
+    cached = snapshot;
+    cachedFiles = files;
     pendingSync = cleanupStatus !== 'complete';
   } catch (error) {
     if (error instanceof PublishedWriteError) pendingSync = true;
@@ -221,7 +247,6 @@ export function atomicWrite(value) {
     throw error;
   }
   // Data publication is confirmed. A subsequent metadata/cache failure cannot undo it.
-  cached = snapshot;
   revision = crypto.randomUUID();
   try {cachedIdentity = identity();}
   catch (error) {
@@ -245,16 +270,80 @@ export function change(mutator) {
   const work = queue.then(async () => {
     const collection = read();
     const result = await mutator(collection);
-    const previous = cached;
-    const beforeEtag = collectionETag();
-    atomicWrite(collection);
-    // The commit is already durable. Do not retry cleanup inside the successful response.
-    trackMutation('collection', previous, collection, beforeEtag, `W/"collection-${revision}"`);
+    commitMutation(structuredClone(collection));
     return result;
   });
   queue = work.catch(() => {
   });
   return work;
+}
+
+/**
+ * Publishes a queued mutation and records its delta only after durable success.
+ * @param {Collection} snapshot Private candidate for the next cache revision.
+ */
+function commitMutation(snapshot) {
+  const beforeEtag = collectionETag();
+  const previous = cached;
+  publishSnapshot(snapshot);
+  // The commit is already durable. Do not retry cleanup inside the successful response.
+  trackMutation('collection', previous, snapshot, beforeEtag, `W/"collection-${revision}"`);
+}
+
+/**
+ * Builds detached labels only when a metadata edit actually submits tags.
+ * @return {ReturnType<typeof collectionTags>} Current spelling and usage counts.
+ */
+function tagCatalog() {
+  return collectionTags(cached);
+}
+
+/**
+ * Edits one release in the write queue. The service receives only a private
+ * release and detached catalogs. A second local copy isolates the response
+ * and submitted arrays from the committed snapshot.
+ * @param {string} id Release identifier.
+ * @param {(record: Bottling, context: {tagCatalog: typeof tagCatalog} & ReturnType<typeof referenceCatalog>) => void} edit Synchronous metadata edit.
+ * @return {Promise<Bottling>} Edited release detached from the cache.
+ */
+export function changeBottlingMetadata(id, edit) {
+  return runExclusive(() => {
+    const index = cached.bottlings.findIndex(entry => entry.id === id);
+    if (index < 0) throw fail('Abfüllung nicht gefunden', 404, 'api.errors.bottlingNotFound');
+    const record = structuredClone(cached.bottlings[index]);
+    edit(record, {...referenceCatalog(), tagCatalog});
+    const bottlings = cached.bottlings.slice();
+    bottlings[index] = structuredClone(record);
+    commitMutation({...cached, bottlings});
+    return record;
+  });
+}
+
+/**
+ * Copies only the edited bottle and its ancestor arrays. Inventory history
+ * is detached before reservation so rejected writes cannot consume numbers.
+ * @param {string} id Physical bottle identifier.
+ * @param {(record: Bottle, context: {tagCatalog: typeof tagCatalog}) => void} edit Synchronous metadata edit with detached labels.
+ * @return {Promise<Bottle>} Edited bottle detached from the cache.
+ */
+export function changeBottleMetadata(id, edit) {
+  return runExclusive(() => {
+    const match = findBottle(cached, id);
+    if (!match) throw fail('Flasche nicht gefunden', 404, 'api.errors.bottleNotFound');
+    const {bottling, bottle} = match;
+    const record = structuredClone(bottle);
+    edit(record, {tagCatalog});
+    const bottles = bottling.bottles.slice();
+    bottles[bottles.indexOf(bottle)] = structuredClone(record);
+    const snapshot = {...cached, bottlings: cached.bottlings.slice()};
+    snapshot.bottlings[snapshot.bottlings.indexOf(bottling)] = {...bottling, bottles};
+    if (record.inventoryNumber !== bottle.inventoryNumber) {
+      snapshot.reservedInventoryNumbers = cached.reservedInventoryNumbers.slice();
+      markNumber(snapshot, record.inventoryNumber);
+    }
+    commitMutation(snapshot);
+    return record;
+  });
 }
 
 /**

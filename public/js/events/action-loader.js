@@ -85,6 +85,7 @@ export function createActionLoader({state, controllers, ensureResources}) {
  */
 export function registerDeferredActionGroups(loader, options, prepareDependencies = true) {
   const {backup, navigate, state, render, externalImport, editors, warehouseView, tastingsView, action, modal, photoEditor} = options;
+  loader.defer(['photo-work'], async () => (await import('../features/photo-work.js')).photoActions({state, modal}));
   loader.defer([
     'backup-refresh', 'backup-manual-download', 'backup-lock', 'backup-new',
     'backup-edit', 'backup-run', 'backup-test', 'backup-check',
@@ -93,9 +94,9 @@ export function registerDeferredActionGroups(loader, options, prepareDependencie
     'backup-safety-page', 'backup-safety-delete', 'backup-safety-confirm-delete', 'backup-finish-restore',
   ], async () => (await import('./backup-actions.js')).createBackupActions({backup}), prepareDependencies ? {features: ['backup']} : {});
   loader.defer([
-    'analytics-section', 'insurance-samples', 'insurance-open', 'finance-open', 'insurance-missing', 'insurance-page', 'insurance-export',
+    'quality-work', 'analytics-section', 'insurance-samples', 'insurance-open', 'finance-open', 'insurance-missing', 'insurance-page', 'insurance-export',
     'analytics-reset', 'analytics-distillery', 'analytics-drill-filter', 'analytics-cask-phase',
-  ], async () => (await import('./analytics-actions.js')).createAnalyticsActions({navigate, state, render}));
+  ], async () => (await import('./analytics-actions.js')).createAnalyticsActions({navigate, state, render, modal}));
   loader.defer([
     'import-apply', 'import-continue', 'import-existing-bottle', 'import-existing-photo',
     'import-existing-edit',

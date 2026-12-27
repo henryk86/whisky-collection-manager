@@ -20,6 +20,10 @@ Die AST-basierte View-Prüfung in `scripts/check.js` erfasst direkte und optiona
 
 ## Persistenz- und Migrationstests
 
+`tests/unit/collection-save.test.js` vergleicht das Delta einer Alkoholgehaltsänderung bei 580 Flaschen sowie gemischter Änderungen mit der vollständigen Antwortprojektion. Der Test prüft die Anzahl der Prüfsummenberechnungen und Serialisierungen ohne hardwareabhängige Zeitgrenzen sowie Validierungsfehler, Dateiaustausch und erneutes Speichern nach einem Schreibfehler.
+
+`tests/unit/metadata-save.test.js` prüft für Abfüllungen und physische Flaschen, dass der Store beim Bearbeiten ohne tiefe Kopie der gesamten Sammlung auskommt. Die Tests decken isolierte Eingaben, Antworten und Deltas, Tag-Schreibweisen, Fotoverweise, Inventarnummern, Schreibfehler, konkurrierende Bearbeitungen und das erneute Laden vom Datenträger ab.
+
 Startup-Migrationen verwenden den echten Neustart des isolierten Testservers (`ctx.restart(prepare)`). Legacy-Dateien und Transaktionsjournale werden erst nach dem vollständigen Beenden des vorherigen Prozesses vorbereitet; der neue Prozess übernimmt dasselbe Datenverzeichnis und meldet seine eigene HTTP-Bereitschaft. Anschließende API-Prüfungen verwenden seine aktuelle Adresse. Synchrone ZIP-Prüfungen zwischen HTTP-Aufrufen erfolgen ebenfalls im gestoppten Zustand, damit keine ungenutzten HTTP-Verbindungen während der blockierenden Arbeit bestehen bleiben. Keine pauschalen Wiederholungen fehlgeschlagener HTTP-Mutationen.
 
 `tests/unit/backup-zip64.test.js` prüft ZIP64-Verzeichniseinträge und widersprüchliche Offsets. Der Test mit einem echten 4-GiB-Eintrag ist optional (`WCM_TEST_LARGE_BACKUP=1 node --test tests/unit/backup-zip64.test.js`, in PowerShell vorher `$env:WCM_TEST_LARGE_BACKUP = "1"` setzen). Er benötigt ausreichend temporären Speicherplatz und Zeit. Ein übersprungener Großtest ist kein Nachweis einer erfolgreichen Sicherung und Wiederherstellung großer realer Bestände.
@@ -48,21 +52,22 @@ Der eigenständig versionierte Sidecar-Vertrag der Erfassungsprofile wird mit `t
 
 `tests/browser/performance-startup.test.js` prüft mit isolierten Browser-Kontexten bei 390 px Breite den tatsächlichen Ressourcenbedarf beim Direktaufruf. Versionierte Regressionsbudgets für JavaScript- und Template-Anfragen sowie eine API-Allowlist pro Route verhindern das versehentliche Vorladen nicht benötigter Ressourcen. Die Budgets sind projektbezogene Referenzwerte, keine absoluten Leistungsgrenzen. Fachlich sinnvolle zusätzliche Module oder Übersetzungen dürfen eine begründete Anpassung auslösen; tatsächliche Ladezeiten, übertragene Daten, Lazy Loading und Bedienbarkeit sind getrennt zu bewerten. Die Build-Kennung wird aus den Pfaden entfernt, damit die Prüfung auch für inhaltsadressierte Ressourcen greift. Die Sitzungsprüfung bleibt beim Start verpflichtend; Authentifizierungscontroller und dessen Templates werden erst bei einer blockierten Sitzung, einer offenen Ersteinrichtung, einer Kontoaktion oder der benötigten Benutzerverwaltung geladen. Der Detailtest prüft zusätzlich, dass die Lagerabfrage die Anzeige nicht blockiert und Formulare ihre weiteren Daten erst beim Öffnen laden. Die Tests laufen automatisch mit `npm run test:browser` im Chromium-Job des Checks-Workflows. Parallel führt der WebKit-Job dieselben Performance-Verträge aus (`WHISKY_BROWSER_ENGINE=webkit node --test tests/browser/performance-startup.test.js`). Das ist eine Engine-Prüfung, keine Abnahme auf einem iPhone.
 
-**Byte-Budgets:** Routenspezifische Obergrenzen für dekodierte JS-/Template-/API-Antwortkörper; gemeinsame Grenzen Übersetzungen 408.000 Byte, CSS 347.000 Byte, WASM/ONNX 0 beim geprüften Start. Das CSS-Referenzbudget wurde für das gemeinsame Händler-Combobox-Control nach einer Messung von 345.920 Byte maßvoll angehoben; vorhandene fachliche Kommentare bleiben unverändert. Eine weitere Erhöhung erfordert erneut eine begründete Prüfung der tatsächlich ausgelieferten Styles und eine synchrone Dokumentationsanpassung. Das JS-Budget der Lageransicht beträgt 810.000 Byte, einschließlich Möbelgruppen und Kameraausrichtung im Gruppenfokus. Die drei versionierten Sprachdateien `de.json`, `en.json` und `index.json` umfassen nach Erweiterung der Schnellerfassungs-Suche zusammen 405.054 dekodierte Byte; deshalb wurde die Grenze in Integrations- und Browser-Ressourcentests von 405.000 auf 406.000 Byte angepasst. Für den eigenständig versionierten Erfassungsprofil-Speicher sind zwei spezifische API-Fehler und vier Reparatur-/Sicherheitshinweise auf Deutsch und Englisch nötig. Die gemessenen drei dekodierten Locale-Antworten stiegen dadurch auf 407.143 Byte; daher wurde ausschließlich das Locale-Budget synchron auf 407.500 Byte angehoben. Der Restore-Hinweis auf beschädigte Profile und die Meldung zur Größengrenze ergeben gemessene 407.705 Byte; die Grenze beträgt deshalb 408.000 Byte. Bestehende Übersetzungen, Kommentare und Test-Assertions wurden nicht gekürzt. Keine Messung komprimierter Übertragungsgrößen.
+**Byte-Budgets:** Gemessen werden die dekodierten Antwortkörper. Die Obergrenzen pro Direktaufruf stehen in `tests/browser/performance-startup.test.js`.
 
-**E1 Umfangsschalter – gemessener JS-Startumfang:** Beim Zusammenführen der
-Versicherungs- und Finanzschalter in `openedBottleScope()` steigt die
-Einstellungs-Startlast von 589.958 auf 590.428 dekodierte JS-Byte. Der
-zusätzliche gemeinsame Renderer ersetzt voneinander abweichende Zustands- und
-ARIA-Implementierungen; ohne ihn wäre die Bedienung und Wartung weiter doppelt.
-Nur für `?view=settings` steigt deshalb die JS-Grenze von 590.000 auf
-591.000 Byte. Die anderen Routengrenzen, CSS-, Locale- und Test-Assertions
-bleiben unverändert. Bestehende Kommentare werden dafür nicht gekürzt.
+| Ansicht | JavaScript (Byte) | Templates (Byte) | API (Byte) |
+|---|---:|---:|---:|
+| Sammlung | 591.000 | 74.000 | 80.000 |
+| Abfüllungsdetails | 520.000 | 56.000 | 12.000 |
+| Hilfe | 465.000 | 48.000 | 8.000 |
+| Einstellungen | 593.000 | 78.000 | 80.000 |
+| Karte | 560.000 | 61.000 | 80.000 |
+| Analyse | 559.000 | 55.000 | 80.000 |
+| Verkostungen | 690.000 | 92.000 | 80.000 |
+| Lager | 810.000 | 108.000 | 8.000 |
 
-**Sammlungsübersicht – Aufteilung nach Flaschen und Samples:** Die Kacheln
-weisen beide Arten getrennt aus. Die JS-Startlast der Startseite steigt dadurch
-knapp über 590.000 Byte; ihre Grenze beträgt deshalb wie bei den Einstellungen
-591.000 Byte.
+Gemeinsam gelten 347.000 Byte für CSS, 414.500 Byte für die Summe aller beim jeweiligen Start geladenen Sprachantworten sowie 0 Byte für WASM/ONNX beim geprüften Start. Auch `tests/integration/performance-resources.test.js` prüft das Sprachbudget. Beim Direktaufruf der Hilfe zählt der aktive Hilfekatalog zum selben Budget. Die übrigen Routen laden nur die gemeinsamen Kataloge `de.json`, `en.json` und das Sprachverzeichnis `index.json`. Die Trennung spart dort 37.577 dekodierte Byte für die bisher enthaltenen Hilfetexte. Die Browsertests prüfen die Anfragen beim Start, beim ersten und erneuten Öffnen der Hilfe sowie den englischen Direktaufruf. Der Sprachwechsel lädt die Anwendung neu.
+
+Für die Startlast sind unter anderem die getrennten Flaschen- und Sample-Kacheln, der gemeinsame Umfangsschalter `openedBottleScope()` für Versicherungs- und Finanzansichten, die Händler-Combobox sowie Möbelgruppen und Kameraausrichtung im Lager relevant. Der gemeinsame Schalter verwendet dieselbe Zustands- und ARIA-Logik in beiden Ansichten. Vor einer Budgetänderung sind die tatsächlich ausgelieferten Ressourcen, unnötige globale Imports und doppelte Regeln zu prüfen. Fachliche Kommentare und Prüfaussagen bleiben erhalten. Begründete Anpassungen müssen in Tests und Dokumentation übereinstimmen.
 
 **Cache:** Native HTTP-Browser messen versionierte Ressourcen zusätzlich via Resource Timing. Warmnavigation: tatsächliche Build-Anfragen am Testserver, höchstens 10 % der kalten HTTP-Antwortkörper, Status 200/304, gleiche Build-Kennung und Pfade. Kein Vertrauen auf Resource-Timing-Treffer. Expliziter Reload nur Diagnose (unterschiedliche Engine-Revalidierung). DOM-only kann HTTP-Cache-Verträge nicht prüfen.
 
@@ -186,3 +191,15 @@ Der Workflow `quality.yml` startet die Barrierefreiheitsprüfung bei PRs und bei
 Die Accessibility-Matrix umfasst Sammlung, Abfüllungsdetails, Abfüllungseditor, Bildeditor, Hilfe, Einstellungen, Lager und 3D-Raumansicht, Analyse und Abfüllungsprofil, Verkostungsübersicht, Flight-Planer, Verkostungsdetails und -editor, Flight-Details, Destilleriekarte und aktive Schnellerfassung. Die Fixtures enthalten reale Zuordnungen, Fotos, Verkostungen und gekoppelte Sitzungen. Kartenkacheln werden lokal bereitgestellt; die 3D-Prüfung benötigt ein tatsächlich gerendertes Three.js-Canvas (Chromium mit Software-WebGL). Fehlende Voraussetzungen gelten nicht als bestandene Prüfung. Vor und nach jedem Audit wird das aktive Theme kontrolliert.
 
 Der visuelle Abdeckungsvertrag prüft jede Hauptseite aus der tatsächlichen Navigation sowie die expliziten fachlich verschiedenen UI-Zustände. Die erweiterte visuelle Testfixture umfasst Schnellerfassung und Kopplungsheader, Flight-Ergebnisse und Durchführung, Foto-/Masken-/Mehrbildzustände, Backup- und Restore-Dialoge mit abbrechbarer Vorbereitung, bestätigtem Abschluss und Sicherheitskopienverwaltung, gemischte Lagerfronten und gemeinsame Fortschritts- und Konfliktdialoge. Verwendet werden isolierte Datenbestände und gezielt kontrollierte API-Antworten; native Betriebssystemdialoge und externe Dienste bleiben funktionalen Tests bzw. der praktischen Abnahme vorbehalten. Siehe [Visuelle Tests und Freigabe](DESIGNSYSTEM_VISUELLE_TESTS.md).
+
+## Bestandsprüfung
+
+Die ausdrücklich gestartete Prüfung lädt das Berichtsmodul erst beim Klick. Der Einstieg in den Einstellungen und die delegierte Aktion ergeben 592.590 dekodierte JS-Byte (Grenze 593.000). Der Integrationstest prüft defekte und fehlende Bilder, ungenutzte Dateien, unveränderte Bestandsdaten und konkurrierende Änderungen. Der Browsertest prüft den expliziten Start und den Bericht auf einem schmalen Bildschirm.
+
+Bildverarbeitung und Arbeitsliste werden erst auf Anforderung geladen. Der mobile Browsertest verwendet eine deterministische Segmentierung, prüft Originalerhalt, Ausnahmen, erneutes Öffnen und eine veraltete Bearbeitungsanfrage.
+
+Die Datenqualitätsliste nutzt die vorhandenen Analyse-, Formular- und Paginierungskomponenten. Der Analysestart benötigt mit der gefilterten Arbeitsliste, Ausnahmeanzeige und gemeinsamen Seitennavigation 558.941 dekodierte JS-Byte in weiterhin 86 Modulen. Das JS-Budget dieser Route beträgt 559.000 Byte. Die Lagerdaten werden nur für die Unterseiten Datenqualität und Versicherung geladen.
+
+Die Wartungstests prüfen die aktive Vorschau nach einem Referenzbild, den Sprung zum beschädigten Foto, die Abbruchfunktion und die Einzelbestätigung zur Löschung. Bei 26 unzugeordneten Bildern prüft der Browser die seitenweise Auswahl, den gemischten Zustand der Seiten-Checkbox, den Abbruch ohne Dateiverlust und die bestätigte Löschung von genau drei Bildern auf zwei Seiten. Die Integrationstests prüfen auch fremde Rollen, ausgetauschte oder veränderte Dateien, Mehrfachverknüpfungen, Dokumente, Wiederholungen und überholte Revisionen. Der Browsertest in `tests/browser/inventory-check.test.js` prüft die Höhe der Prüfaktionen sowie die Rückkehr über beide Detailverweise mit zwei Seiten, Filter, Markierung und Fokus.
+
+Die Regionsvorschläge im Destillerienformular und die direkte Auswahl der betroffenen Brennereien in der Datenqualität nutzen bereits geladene Module. Die gemessenen Startgrößen lassen bis zu den JS-Grenzen 410 Byte bei den Einstellungen und 59 Byte bei der Analyse frei. Der Browser prüft Vorschläge per Tastatur, freie Eingabe und die Aktualisierung mehrerer Abfüllungen. Der Integrationstest prüft zusätzlich das Leeren der Region über einen Neustart hinweg.

@@ -5,14 +5,14 @@ import {editCondition, request, requestCachedJson} from '../api.js';
 import {mergeCaptureProfile} from '../../../shared/capture-profile-merge.js';
 import {getBrowserStorage} from '../browser-storage.js';
 import {newCreationId} from '../domain/creation-id.js';
-import {t, formatNumber} from '../i18n/index.js';
+import {t} from '../i18n/index.js';
 import {composeMarkup} from '../ui/render-plan.js';
 import {loadTemplates} from '../ui/templates.js';
 import {replaceContent} from '../ui/dom-renderer.js';
 import {textInput, selectInput, checkboxInput, areaInput, bindInputSuggestions} from '../ui/fields.js';
 import {actionButton, fileAction} from '../ui/buttons.js';
 import {arrowUpIcon, arrowDownIcon, cameraIcon, copyIcon, deleteIcon, editIcon, plusIcon, successIcon, closeIcon} from '../ui/action-icons.js';
-import {matchingBottlings} from './forms/bottling-choice.js';
+import {bottlingPicker, updateBottlingPicker} from './forms/bottling-choice.js';
 import {captureEntryPayload} from '../../../shared/capture-profile-entry.js';
 import {loadResources} from '../ui/refresh-resources.js';
 import {entryField as renderEntryField, profileDefault as renderProfileDefault, shelfChoices as availableShelfChoices} from './quick-capture/profile-fields.js';
@@ -303,8 +303,7 @@ export function createCaptureProfiles({state, modal, redraw}) {
    */
   function existingPicker() {
     return renderTemplate('existing', {
-      search: textInput(t('capture.search'), 'existingSearch', '', {placeholder: t('capture.searchHint'), full: true}),
-      select: selectInput(t('capture.existing'), 'existingBottlingId', [['', t('capture.createRelease')]], '', {full: true}),
+      picker: bottlingPicker(true),
     });
   }
 
@@ -315,20 +314,7 @@ export function createCaptureProfiles({state, modal, redraw}) {
     const input = /** @type {HTMLInputElement|null} */ (document.querySelector('#quick-capture-entry-form [name="existingSearch"]'));
     const select = /** @type {HTMLSelectElement|null} */ (document.querySelector('#quick-capture-entry-form [name="existingBottlingId"]'));
     if (!input || !select) return;
-    const previous = select.value;
-    const term = input.value.trim();
-    const ready = Array.from(term).length >= 3;
-    const matches = ready ? matchingBottlings(catalog, term) : [];
-    const feedback = /** @type {HTMLElement|null} */ (document.querySelector('#quick-capture-entry-form [data-capture-search-count]'));
-    if (feedback) {
-      feedback.hidden = term.length === 0;
-      feedback.textContent = !term ? '' : !ready ? t('capture.searchMinLength') :
-        matches.length ? t('capture.searchMatches', {count: matches.length}) : t('capture.searchNoMatches');
-    }
-    const items = [renderTemplate('existingOption', {id: '', label: t('capture.createRelease')}),
-      ...matches.map(item => renderTemplate('existingOption', {id: item.id, label: [item.fullName ?? item.name, item.abv == null ? '' : `${formatNumber(item.abv)} % Vol.`, item.bottler].filter(Boolean).join(' · ')}))];
-    replaceContent(select, composeMarkup(items));
-    if (matches.some(item => item.id === previous)) select.value = previous;
+    updateBottlingPicker(select, catalog, input.value);
     updateExisting();
   }
 

@@ -8,13 +8,16 @@ Implementierter Funktionsumfang; technische Verträge: [Architektur](ARCHITEKTUR
 | Schnellerfassung | Gekoppelte Laptop-/Smartphone-Sitzung, automatische Übergabe neuer physischer Flaschen, Inventarnummern- und Lagerfachvorschlag, Fotoerfassung ohne Etikettenscan, Bearbeiten und Löschen gespeicherter Fotos, fortsetzbare Warteschlange und globaler Gerätestatus; [Bedienung](SCHNELLERFASSUNG.md) |
 | Verkostung | 0–n Verkostungen je Abfüllung; zusätzlich einzelne Verkostungen externer Whiskys; Datum, 10 Profilachsen, Farbe, Notizen, Bewertung 0–100 |
 | Tasting-Flights | Dokumentation einer geordneten Verkostungsgruppe und deterministische Planung auf Basis vorhandener Flaschen; keine externe KI |
-| Lager | Räume, Möbel, Fächer, Kapazitäten, Zuweisungen/Umlagerung, 2D-/3D-Raumplan, Möbel-/Fachfotos, Suche |
+| Lager | Räume, Möbel, Fächer, Kapazitäten, Zuweisungen/Umlagerung, 2D-/3D-Raumplan, Möbelfotos, Suche |
 | Fassanteile | Beteiligungen, einzelne Fasspositionen und Flaschenansprüche oder ganze Fässer; Dokumente, Liefertermine und Übernahme von Teillieferungen als physische Flaschen |
 | Analysen | Sieben Themenbereiche mit Kennzahlen und Diagrammen; gemeinsame Fassklassifikation mit Sammlungsfiltern und Flights, Reifung/Finish und Untertypen; Versicherungsdokumentation mit Nachweisprüfung, Kaufnachweis-Kennzeichnung und PDF-/ZIP-Export; unbekannte Werte und Währungen bleiben getrennt |
+| [Datenqualität](ANALYSE.md#arbeitslisten-für-datenqualität) | Fehlende Angaben je Feld auflisten und direkt bearbeiten. Ausnahmen gelten je Konto und Browser. Die Statistik zählt weiterhin alle fehlenden Angaben. |
+| [Wartung](DOCKER_BACKUP.md#laufenden-bestand-prüfen) | Medienverweise, Dateiintegrität und Speicherbelegung prüfen, Prüfbericht speichern, unzugeordnete Bilder sichten und nach Bestätigung löschen, [eigene Fotos nachbearbeiten](PHOTO_FREISTELLUNG.md) |
 | Karte | OpenStreetMap mit Destilleriestandorten, Bestandsbezug, Detailnavigation und Vollbildmodus analog zur 3D-Raumansicht |
 | Fotos | Reihenfolge, Original und optionale Freistellung, nicht-destruktiver Bildeditor; Dokumente pro physischer Flasche |
 | Daten | Lokalisierte Sammlungslisten als CSV und XLSX, Versicherungsreport (PDF/ZIP), Tasting-Unterlagen (PDF), vollständiges verschlüsseltes ZIP, Backup-Zeitpläne, vor dem Commit abbrechbarer Restore mit Abschlussbestätigung sowie gezielte Verwaltung automatischer Sicherheitskopien; kein allgemeiner JSON-Sammlungstransfer |
-| Kategorien und Destillerien | Eigene Kategorien verwalten, Standardkategorien lesen; Destillerien suchen und bearbeiten; Listen mit gemeinsamer Paginierung (24 Einträge je Seite) |
+| Kategorien und Destillerien | Eigene Kategorien verwalten, Standardkategorien lesen; Destillerien suchen und bearbeiten, Whiskyregion frei eingeben oder aus vorhandenen Regionen wählen; Listen mit gemeinsamer Paginierung (24 Einträge je Seite) |
+| Hilfe | Themenauswahl für Desktop und Smartphone mit Anleitungen zu Sammlung und Filtern, Schnellerfassung, Fassanteilen, Datenqualität, Wartung und Sicherung. Die Texte werden erst beim Öffnen in der gewählten Sprache geladen. |
 | Anmeldung | Optionales Login; Administrator verwaltet Nutzer, normale Nutzer bearbeiten die gemeinsame Sammlung (keine getrennten Mandanten) |
 
 ## Grundregeln

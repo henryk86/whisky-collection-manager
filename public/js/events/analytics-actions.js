@@ -1,3 +1,4 @@
+import {getBrowserStorage} from '../browser-storage.js';
 import {sessionRevision} from '../api.js';
 import {isBottleStatus} from '../../../shared/bottle-status.js';
 import {t} from '../i18n/index.js';
@@ -11,8 +12,36 @@ import {CASK_PHASES} from '../domain/cask-classification.js';
  * @param {!Object} options Dependencies of the event group.
  * @return {!Object} Action handlers keyed by action name.
  */
-export function createAnalyticsActions({navigate, state, render}) {
+export function createAnalyticsActions({navigate, state, render, modal}) {
   return {
+    /** Selects a filtered task queue or updates a local exception.
+     * @param {!HTMLElement} button Queue operation and record key.
+     * @return {Promise<*>|void} Deferred editor opening or synchronous work list update.
+     */
+    'quality-work': button => {
+      const {field, mark, mode, page} = button.dataset;
+      if (mode === 'rating' || mode === 'sites') {
+        return import('./quality-actions.js').then(({openQualityEditor}) => {
+          if (button.isConnected) return openQualityEditor(state, button, navigate, modal);
+        });
+      }
+      if (field) {
+        state.qualityField = field;
+        state.qualityIgnored = false;
+      }
+      if (mode === 'toggle') state.qualityIgnored = !state.qualityIgnored;
+      if (mark) {
+        const storage = getBrowserStorage();
+        try {
+          if (!storage) throw Error();
+          if (state.qualityIgnored) storage.removeItem(mark);
+          else storage.setItem(mark, '1');
+          state.qualityStorageError = false;
+        } catch {state.qualityStorageError = true;}
+      } else state.qualityPage = Number(page) || 1;
+      render();
+      if (typeof document !== 'undefined') (/** @type {HTMLElement|null} */ (document.querySelector('.quality-work-list button')))?.focus();
+    },
     /**
      * Navigates to the analytics subsection specified by the action.
      * @param {!HTMLElement} button Action element carrying data-section.

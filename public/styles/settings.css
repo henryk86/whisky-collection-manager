@@ -840,3 +840,27 @@
     flex: none;
   }
 }
+
+.settings-section > .panel.section .maintenance-results h3,
+.maintenance-results dl {
+  margin: 0;
+}
+
+.maintenance-results .collection-pagination {
+  margin-top: 0;
+}
+
+@media (max-width: 740px) {
+  .media-row {
+    flex-wrap: wrap;
+  }
+
+  .media-row .ds-inline-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+.work-thumbnail {
+  object-fit: contain;
+}

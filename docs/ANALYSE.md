@@ -1,6 +1,6 @@
 # Analysen und Statistiken
 
-Route: `/?view=analysis`; Überblick und sieben Themenbereiche. Mobil: Abschnittsauswahl statt Seitennavigation. Datenbasis: Collection (Schema 14), für Versicherungsdokumentation zusätzlich Lager.
+Route: `/?view=analysis`; Überblick und sieben Themenbereiche. Mobil: Abschnittsauswahl statt Seitennavigation. Datenbasis: Collection (Schema 14), für Datenqualität und Versicherungsdokumentation zusätzlich die Lagerdaten zur Prüfung der Flaschenzuordnung.
 
 | Abschnitt (`section`) | Inhalt |
 |---|---|
@@ -46,3 +46,13 @@ Bestand: unabhängig von Analysefiltern, ohne leere Flaschen, Samples optional; 
 ## Umsetzung und Abnahme
 
 `public/js/domain/analytics.js` berechnet, `public/js/views/analytics.js` rendert, `public/styles/analytics.css` gestaltet. Gemeinsame Panels und der Seitenrahmen kommen aus dem Designsystem. Tests: `tests/unit/analytics.test.js`, `tests/unit/analytics-origin.test.js`, `tests/unit/analytics-period.test.js` und `tests/browser/map-analytics.test.js`. Versicherungslogik: `public/js/domain/insurance.js`, Ansicht: `public/js/views/insurance.js`, Export: `public/js/features/insurance/`, ZIP-Streaming: `server/services/insurance-export.js` und `server/exports/insurance-zip.js`. iOS-spezifische native Datumsfelder brauchen reale Geräteprüfung.
+
+## Arbeitslisten für Datenqualität
+
+„Alle anzeigen“ öffnet die Treffer zum jeweiligen Feld im aktuellen Analysefilter. Die Liste zeigt wie die Destillerienverwaltung 24 Einträge pro Seite. Der Name steht links und die Aktionen stehen rechts. Auf kleinen Bildschirmen erscheinen die Zeilenaktionen als Symbole. Abfüllungs- und Kaufdaten lassen sich direkt bearbeiten. Nach dem Speichern rücken offene Treffer nach. Der Name führt zur Detailansicht, bei physischen Flaschen mit der zugehörigen Inventarnummer. „Bearbeiten“ öffnet für Bewertungen die jüngste Verkostung oder die Erfassung der ersten Verkostung. Bei einem fehlenden Foto springt der Flascheneditor zur Fotoauswahl. Ein fehlender Lagerplatz öffnet die Umlagerung. Leere Flaschen benötigen keinen Lagerplatz. Ein Whiskybase-Referenzbild zählt nicht als eigenes Foto.
+
+Bei fehlender Herkunft oder Whiskyregion öffnet „Bearbeiten“ die Stammdaten der betroffenen Destillerie. Sind mehrere betroffen, erscheint eine Auswahlliste. Die Prüfung kontrolliert das Land je beteiligter Destillerie und die Whiskyregion je schottischer Destillerie. Eine Abfüllung zählt pro Feld einmal. Das Feld „Whiskyregion“ bietet bereits verwendete Regionen an und erlaubt freie Eingaben. Die Änderung gilt für alle verknüpften Abfüllungen. Dieselbe Eingabe steht beim Anlegen und Bearbeiten von Destillerien zur Verfügung. Fehlt die Zuordnung zur Destillerie, bearbeite zuerst die Abfüllung.
+
+Die Vollständigkeitsprüfung akzeptiert die im Editor zulässigen Kalenderjahre von 1 bis 9999 und vollständige Datumsangaben. Die Zeitdiagramme verwenden weiterhin den Auswertungsbereich 1600 bis 2300.
+
+„Bewusst unbekannt“ nimmt einen Treffer für dieses Feld aus der Arbeitsliste, etwa das Alter einer NAS-Abfüllung. Unter „Ausnahmen“ lässt sich das rückgängig machen. Die Zuordnung gilt je Konto im lokalen Browserspeicher. Beim Löschen der Websitedaten geht sie verloren. Sammlungsdaten und statistische Fehlmengen bleiben unverändert.

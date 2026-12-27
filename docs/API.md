@@ -11,6 +11,7 @@ Basisadresse: `https://<SERVER-IP>:3543`; Collection `schemaVersion: 14`. Betrie
 
 - `POST /api/map/find-distillery`: nutzerinitiierte OpenStreetMap-/Nominatim-Suche nach Destillerien; liefert pro Treffer Name, Koordinaten und, falls verfügbar, `country` aus den Adressdetails. Keine Hintergrundabfragen.
 - `POST /api/distilleries` und `PATCH /api/distilleries/:id`: optionales `country` (Land der produzierenden Destillerie, maximal 100 Zeichen), zusammen mit Name, Status und Koordinaten. Fehlende Länderangaben bleiben erlaubt; beim Bearbeiten ohne `country` bleibt der vorhandene Wert erhalten.
+- Beide Endpunkte akzeptieren zusammen mit dem erforderlichen Namen eine optionale Whiskyregion (`region`, Text bis 100 Zeichen ohne Steuerzeichen). Der Dienst entfernt umgebende Leerzeichen. Beim Bearbeiten bleibt ein ausgelassenes Feld unverändert. Ein leerer Text löscht die Region ausdrücklich. Land und Region sind unabhängig voneinander.
 
 ### Anmeldung und Nutzerverwaltung
 
@@ -388,7 +389,7 @@ Bei Anlage und Änderung müssen übermittelte numerische Abfüllungsangaben end
 
 `POST /api/bottles` erwartet `bottlingId` sowie die individuellen Flaschendaten. `bottlingId` ist ein API-Zuordnungsparameter und wird nicht in der verschachtelten Flasche gespeichert. PATCH auf eine Flasche ändert keine Abfüllungsdaten.
 
-Der Foto-Endpunkt akzeptiert `{ "image": "data:image/jpeg;base64,..." }`. Das ist nur das Uploadformat: Auf dem Datenträger entsteht eine separate Bilddatei, im JSON lediglich `{ "id", "path", "createdAt" }`. Unterstützte Bildtypen: JPEG, PNG, WebP, GIF. Base64-Bilddaten werden nicht in der Sammlung gespeichert. Die Reihenfolge entspricht der Reihenfolge des `photos[]`-Arrays; bei Umordnung bleiben IDs und relative Pfade unverändert. Ein extern übergebenes Foto kann als fremdes Referenzbild gekennzeichnet sein; diese Information wird bei bestehenden Fotos beibehalten. Das temporäre Server-Staging liegt nur im Arbeitsspeicher, verfällt nach 15 Minuten und ist kein persistenter externer Link.
+Der Foto-Endpunkt akzeptiert `{ "image": "data:image/jpeg;base64,..." }`. Das ist nur das Uploadformat: Auf dem Datenträger entsteht eine separate Bilddatei, im JSON stehen die Metadaten `id`, `path` und `createdAt`. Bei Referenzbildern kommt `source` mit `external` oder `whiskybase` hinzu. Bei einem Wiederholungsversuch mit derselben `creationId` für dieselbe Flasche liefert der Server das bereits gespeicherte Foto und behält dessen Bilddatei bei. Unterstützte Bildtypen: JPEG, PNG, WebP, GIF. Base64-Bilddaten werden nicht in der Sammlung gespeichert. Die Reihenfolge entspricht der Reihenfolge des `photos[]`-Arrays; bei Umordnung bleiben IDs und relative Pfade unverändert. Ein extern übergebenes Foto kann als fremdes Referenzbild gekennzeichnet sein; diese Information wird bei bestehenden Fotos beibehalten. Das temporäre Server-Staging liegt nur im Arbeitsspeicher, verfällt nach 15 Minuten und ist kein persistenter externer Link.
 
 ## Bildkorrekturen
 
@@ -610,3 +611,13 @@ Eine von Abfüllungen, gespeicherten Ansichten oder Erfassungsprofilen eines bel
 `If-Match`-Verfahren für Sammlungseinstellungen schützt vor konkurrierenden Änderungen.
 Eigene Kategorien sind in `settings.json` enthalten und werden mit vollständigen Backups
 wiederhergestellt. Das bestehende Abfüllungsfeld `whiskyType` bleibt unverändert.
+
+## Bestandsprüfung
+
+`POST /api/inventory-check` mit `{"deep":false}` liefert eine Auftrags-ID. `GET /api/inventory-check/:id` meldet die Anzahl geprüfter Verweise und nach Abschluss `result` mit Zeitpunkt, Prüfmodus, Größen in Byte, freiem Platz und Befunden mit relativen Pfaden. `DELETE /api/inventory-check/:id` beendet den Auftrag. Bei Loginpflicht ist das startende Administratorkonto erforderlich. Pro Instanz läuft eine Prüfung. Änderungen an Sammlung oder Lager verwerfen das Ergebnis (409). Eine zweite gleichzeitig gestartete Prüfung liefert 409. Der letzte Bericht bleibt höchstens zehn Minuten nach Abschluss abrufbar. Ein neuer Auftrag ersetzt den abgeschlossenen Auftrag sofort. Bei einer unbekannten oder abgelaufenen Auftrags-ID sowie beim Abruf durch ein anderes Administratorkonto antwortet der Server mit 404.
+
+Für geeignete unzugeordnete Bilder enthält der Befund eine temporäre `imageId`. `DELETE /api/inventory-check/:id/images/:imageId` entfernt genau das bestätigte Bild aus dem aktuellen abgeschlossenen Auftrag des prüfenden Administrators (bei abgeschalteter Anmeldung im Gastbetrieb). Der Server verwendet ausschließlich die gespeicherte Zuordnung der Kennungen. Er akzeptiert keinen vom Client gewählten Dateipfad. Die Antwort enthält `unused` und `free` in Byte. Ein unbekannter oder abgelaufener Auftrag ergibt 404, eine ungültige Zuordnung, eine geänderte Datei oder ein veralteter Prüfstand 409.
+
+Die Mehrfachauswahl verwendet pro Bild einen eigenen DELETE-Aufruf. Jeder Aufruf prüft die Berechtigung und den Dateistand erneut. Beim ersten Fehler sendet die Oberfläche keine weiteren Löschanfragen für diese Auswahl. Frühere erfolgreiche Löschungen bleiben wirksam.
+
+Bei der Nachbearbeitung senden die PUT-Anfragen für Freistellungen und Bildkorrekturen optional `expectedPhoto` mit dem zuvor gelesenen Fotoobjekt. Eine seitdem geänderte Bildversion führt innerhalb der Schreibwarteschlange zu 412. Bereits vorhandene Aufrufer ohne diese Bedingung behalten ihr Verhalten.

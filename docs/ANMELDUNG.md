@@ -16,6 +16,7 @@ Wird die Ersteinrichtung in einem anderen Browser abgeschlossen, lädt ein noch 
 |---|---|
 | Nutzer anlegen | Administrator; Name 3–32 Zeichen (`a-z`, `0-9`, `.`, `_`, `-`), temporäres Passwort mind. 12 Zeichen, Rolle `user`, Erstlogin-Passwortwechsel |
 | Normale Nutzer | Gemeinsame Sammlung bearbeiten; keine Nutzer-/Loginverwaltung, bei Loginpflicht keine administrativen Backup-Funktionen |
+| Einstellungen → Wartung | Alle Nutzer können die Bildbearbeitung prüfen. Bei Loginpflicht sind Bestandsprüfung, Prüfbericht und Löschen unzugeordneter Bilder dem prüfenden Administratorkonto vorbehalten. Ohne Loginpflicht sind diese Funktionen auch im Gastbetrieb verfügbar. |
 | Rolle ändern | Administrator, Bestätigung, Widerruf aller Zielsitzungen; Erstlogin-Passwortwechsel bleibt Pflicht. Mindestens ein Administrator mit abgeschlossenem Passwortwechsel bleibt; eigene Herabstufung meldet ab. |
 | Passwort zurücksetzen / Nutzer löschen | Administrator; betroffene Sitzungen sofort widerrufen. Administratorkonten vor dem Löschen herabstufen. |
 | Eigenes Passwort / Abmelden | Jeder angemeldete Nutzer über das Seitenmenü |

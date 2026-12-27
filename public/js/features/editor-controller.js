@@ -13,7 +13,7 @@ import {formValues, compareEditFields, applyEditFields} from './forms/values.js'
 import {startPhotoUploadStatus} from './photos.js';
 import {clearDraftMediaSelection, draftMedia, updateDraftMediaSelection, prepareDraftMedia, persistDraftMedia, refreshDraftMedia, assertDraftActive, handleDraftAttachmentAction} from './forms/media-selection.js';
 import {captureConnection, publishCaptureBottle, suggestCaptureNumber} from './quick-capture-client.js';
-import {bottlingChoiceDialog, bottlingChoiceOptions, matchingBottlings}
+import {bottlingChoiceDialog, updateBottlingPicker}
   from './forms/bottling-choice.js';
 
 /**
@@ -64,13 +64,7 @@ export function createEditors({
    */
   function filterExistingBottlings(term) {
     const select = /** @type {HTMLSelectElement} */ (query('#bottling-choice-select'));
-    if (!select) return;
-    const previous = select.value;
-    const matches = matchingBottlings(state.collection, term);
-    replaceContent(select, bottlingChoiceOptions(state.collection, term));
-    if (matches.some(item => item.id === previous)) select.value = previous;
-    const counter = query('#bottling-choice-count');
-    if (counter) counter.textContent = t("features.bottlings.searchResults", {count: matches.length});
+    if (select) updateBottlingPicker(select, state.collection, term);
   }
 
   /**
@@ -86,9 +80,10 @@ export function createEditors({
 
   /**
    * Opens the editor for the selected bottling.
+   * @param {string=} id Work list target, defaulting to the current detail page.
    */
-  function editBottling() {
-    const b = state.collection.bottlings.find(x => x.id === state.selected);
+  function editBottling(id = state.selected) {
+    const b = state.collection.bottlings.find(x => x.id === id);
     if (!b) {toast(t('api.errors.bottlingNotFound'), true); return;}
     showModal(t("features.bottlings.edit"), bottlingForm(b), true);
     const form = /** @type {HTMLFormElement} */ (query('#bottling-form'));
@@ -132,9 +127,10 @@ export function createEditors({
    * Opens the requested bottle editor and reports a missing bottle.
    *
    * @param {*} id Identifier of the affected record.
+   * @param {boolean=} photos Focus the existing photo picker without opening it.
    * @return {*} Notification when the requested bottle cannot be resolved.
    */
-  function editBottle(id) {
+  function editBottle(id, photos = false) {
     const found = findBottle(id);
     if (!found) {
       return toast(t("features.errors.bottleNotFound"), true);
@@ -147,6 +143,13 @@ export function createEditors({
     form.dataset.id = id;
     if (b.editRevision) form.dataset.editRevision = b.editRevision;
     editBaselines.set(form, formValues(form));
+    if (photos) {
+      const picker = form.querySelector('input[name="photos"]');
+      if (picker instanceof HTMLInputElement) {
+        picker.focus({preventScroll: true});
+        picker.closest('[data-draft-media]')?.scrollIntoView({block: 'center'});
+      }
+    }
   }
 
   /**
@@ -400,7 +403,7 @@ export function createEditors({
     }
     closeModal();
     toast(captureError || t(first ? 'features.bottlings.saved' : 'features.notifications.bottleSaved'), Boolean(captureError));
-    if (!leave && !editGuard?.isLeaving()) {
+    if (!leave && !editGuard?.isLeaving() && !(editedId && state.page === "analytics" && state.selected === "quality")) {
       const capture = !editedId && captureConnection(state.auth)?.role === 'producer';
       if (first || (!editedId && (form.dataset.fromOverview === '1' || capture))) {
         await navigate('detail', id, capture || (!first && bottleId) ? {highlightBottleId: bottleId} : undefined);

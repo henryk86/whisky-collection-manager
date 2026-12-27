@@ -1,3 +1,4 @@
+import {paginationControls} from '../ui/pagination-controls.js';
 import {countryTranslationKey} from '../domain/countries.js';
 import {UNKNOWN_CURRENCY} from '../domain/analytics.js';
 import {createRankBarViewModel, aggregateAnalyticsPeriods, createCompositionViewModel, sortAnalyticsPeriods} from './models/analytics.js';
@@ -9,6 +10,20 @@ import {formatMoney} from '../ui/format.js';
 import {loadTemplates} from '../ui/templates.js';
 
 const renderTemplate = await loadTemplates('analytics/analytics.html');
+
+/** Wraps shared page buttons and their visible range for analysis work lists.
+ * @param {ReturnType<typeof import('../domain/pagination.js').paginate>} list Filtered page.
+ * @param {string} action Delegated navigation action.
+ * @param {string} label Localized unit of the visible range.
+ * @return {import('../ui/render-plan.js').RenderPlan|string} Navigation for multi-page lists.
+ */
+export function analysisPager(list, action, label) {
+  const {from, to, total, page, pageCount} = list;
+  return pageCount > 1 ? renderTemplate('analysisPager', {
+    rangeSummary: t('home.pagination.rangeSummary', {from, to, total, label}),
+    controls: paginationControls({page, pageCount, action, pageAttribute: 'page'}),
+  }) : '';
+}
 
 /**
  * Derives the number numeric value from its input.

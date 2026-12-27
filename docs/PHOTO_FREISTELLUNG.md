@@ -66,3 +66,21 @@ Hintergrundlauf nach Start, Import/Restore und Größenänderung; bei Foto-/Korr
 - Warteschlange voll: exaktes oder kleineres vorhandenes Derivat (kleineres nicht langfristig cachen), sonst begrenzt warten; bei Überlast HTTP 503 mit `Retry-After: 2`, kein großes Original.
 - Sichtbare fehlgeschlagene Varianten: maximal zwei Wiederholungen nach 2 und 4 s; danach statische Flaschensilhouette. Nativer Bildfehler verrät keinen HTTP-Status, daher auch bei anderen Bildfehlern.
 - Fehlender Konverter, GIF, nicht unterstützte Quelle, Installations-/Konvertierungsfehler: private Originalauslieferung.
+
+## Vorhandene Fotos nachbearbeiten
+
+Unter **Einstellungen → Wartung → Bildbearbeitung prüfen** öffnet **Fotos prüfen** eine Liste eigener Aufnahmen. Als extern oder Whiskybase gekennzeichnete Referenzbilder bleiben ausgeschlossen. Die Vorschau verwendet wie die Flaschendetails die aktive Bildvariante. **Bearbeiten** öffnet den Editor für genau diese Aufnahme. Bei beschädigten Varianten zeigt die Liste das Original.
+
+Die Filter prüfen gespeicherte Bildvarianten. Eine Aufnahme kann in mehreren Filtern erscheinen, auch wenn die Automatik für neue Fotos ausgeschaltet ist.
+
+- **Keine separate WCM-Freistellung** erfasst eigene Fotos ohne gespeicherte Freistellungsvariante. Ein bereits vor dem Hochladen freigestelltes Original kann dazugehören. Eine vorhandene, aber abgewählte Freistellung zählt weiterhin als vorhanden.
+- **Ohne Bildkorrektur** prüft die aktive Bildquelle. Ist die Freistellung ausgewählt, erscheint sie in der Vorschau, auch wenn nur das Original farblich korrigiert wurde. Eine für diese Quelle als neutral erkannte automatische Korrektur nimmt das Foto für das aktuelle Konto in diesem Browser aus dem Filter.
+- **Bearbeitung fehlgeschlagen** zeigt noch offene Fehler aus Schnellerfassung, Detail-Upload oder Nachbearbeitung. Die Fehlermarkierungen gelten wie **Als OK markiert** für das jeweilige Konto in diesem Browser. Die gespeicherten Varianten selbst stehen auf allen Geräten mit Zugriff auf die Sammlung zur Verfügung.
+
+Für defekte Varianten zuerst die Bestandsprüfung im selben Einstellungsbereich ausführen, anschließend beim betroffenen Bild **Beschädigte Ableitung** wählen oder **Fotos prüfen** öffnen. Der direkte Sprung fokussiert das Foto ohne die Verarbeitung zu starten. Eine bereits geöffnete Fotoliste berücksichtigt einen neuen Prüfbericht. Bei einem fehlenden eigenen Original öffnet die Aktion zum Hinzufügen den Fotoabschnitt der betroffenen Flasche. Ein zusätzlicher Upload ersetzt keinen defekten Dateiverweis. Die Liste berücksichtigt defekte Freistellungen und aktive Korrekturen aus diesem Bericht. Bei defektem Original ist zunächst die Quelldatei wiederherzustellen. Die Auswahl gilt für den aktiven Filter über mehrere Seiten. Ein Filterwechsel verwirft die Auswahl.
+
+Markiere einzelne Fotos mit den Kontrollkästchen oder nutze **Alle auf dieser Seite**. **Auswahl bearbeiten** umfasst alle markierten Fotos des Filters, auch auf anderen Seiten. **Als OK markieren** nimmt eine Aufnahme aus den offenen Listen, ohne die Bilddateien zu verändern. Im Filter **Als OK markiert** kannst du das rückgängig machen.
+
+Erst die Bestätigung startet die serielle Verarbeitung. Freistellungen werden aus dem Original erzeugt und bei aktivierter automatischer Korrektur zusätzlich angepasst. Korrekturen verwenden die aktive Bildquelle. Die Automatik kann neutrale Werte ermitteln und dann auf eine neue Datei verzichten. Vorhandene manuelle Bearbeitungen defekter Varianten können beim Ersetzen verloren gehen. Bereits gespeicherte Ergebnisse bleiben bei Abbruch bestehen. Nach einem Konflikt die Liste erneut prüfen.
+
+Beim Zurückkehren aus einer Detailansicht im selben Tab bleiben Fotoliste, Filter, Seite und Auswahl erhalten. Nach erkannten Änderungen wird der Fotokatalog aktualisiert. Nur noch passende Fotos bleiben ausgewählt. Eine erneute Bestandsprüfung startet ausschließlich auf Anforderung. Neuladen oder ein Sitzungswechsel beendet die temporäre Arbeitsansicht.

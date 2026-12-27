@@ -46,6 +46,8 @@ Alle Daten werden lokal in versionierten JSON-Dateien gespeichert. WCM eignet si
 | Fotos und Nachweise | Flaschenfotos bearbeiten und sortieren, optionale lokale KI-Freistellung; Dokumente je physischer Flasche mit Vorschau und Download |
 | Versicherungsdokumentation | Nachweisvollständigkeit pro physischer Flasche, Kaufnachweis-Markierungen, PDF-Berichte und ZIP-Paket mit Originalen |
 | Analysen und Karte | Sammlungs- und Wertauswertungen, Versicherungsanalyse mit seitenweiser Fehlstellenliste sowie eine Destilleriekarte mit OpenStreetMap |
+| [Datenqualität](docs/ANALYSE.md#arbeitslisten-für-datenqualität) | Fehlende Angaben gezielt bearbeiten oder als bewusst unbekannt markieren |
+| Einstellungen → Wartung | [Bestand und Speicherplatz prüfen](docs/DOCKER_BACKUP.md#laufenden-bestand-prüfen), unzugeordnete Bilder ansehen und einzeln oder gesammelt löschen, [eigene Fotos nachbearbeiten](docs/PHOTO_FREISTELLUNG.md) |
 | Datenaustausch | Lokalisierte CSV- und Excel-Listenexporte, Versicherungsreport, generischer externer Import mit bearbeitbarer Vorschau |
 | Datensicherung | Verschlüsselte Backups mit geplanten Sicherungen, verschiedenen Speicherzielen und Wiederherstellung |
 | Oberfläche und Zugriff | Responsive, Deutsch/Englisch, Light/Dark/Auto-Modus und optionale Anmeldung mit Nutzerverwaltung |

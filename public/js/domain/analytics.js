@@ -1,5 +1,5 @@
 import {BOTTLE_STATUS, BOTTLE_STATUS_DEFINITIONS, VOLUME_TYPE, isBottleStatus} from '../../../shared/bottle-status.js';
-import {distillationYearsOf} from '../../../shared/bottling-properties.js';
+import {distillationYearsOf, validDistillationYear, validDistillationDate} from '../../../shared/bottling-properties.js';
 import {displayedTastingRating, latestTasting}
   from '../../../shared/tasting-records.js';
 /**
@@ -7,7 +7,7 @@ import {displayedTastingRating, latestTasting}
  * inferred market values.
  */
 import {bottlingOrigins, bottlingDistilleryIds} from './distillery-origin.js';
-import {COUNTRY, analyticsCountryId} from './countries.js';
+import {COUNTRY, analyticsCountryId, countryId} from './countries.js';
 import {readAnalyticsDate} from './analytics-period.js';
 import {aggregateCasks} from './analytics-casks.js';
 
@@ -117,6 +117,18 @@ const isNumber = v => typeof v === 'number' && Number.isFinite(v);
  * @return {string} Trimmed text or an empty string.
  */
 const text = v => typeof v === 'string' && v.trim() ? v.trim() : '';
+
+/** Finds the producing sites whose own metadata needs correction.
+ * @param {*} bottling Release with contributing site IDs.
+ * @param {Map<string, *>} sites Site lookup for the current collection.
+ * @param {string} field Quality category.
+ * @return {Array<*>} Missing countries or missing regions of Scottish sites.
+ */
+export function qualitySites(bottling, sites, field) {
+  if (field !== CATEGORY.ORIGIN && field !== CATEGORY.SCOTCH_REGION) return [];
+  return idsOf(bottling).map(id => sites.get(id)).filter(site => site && (field === CATEGORY.ORIGIN ?
+    !text(site.country) : countryId(site.country) === COUNTRY.SCOTLAND && !text(site.region)));
+}
 
 /**
  * Accepts safe integer years within the supported reporting range.
@@ -453,13 +465,13 @@ export function analyzeCollection(collection, filters = {}) {
     [CATEGORY.ABV, b => isNumber(b.abv)],
     [
       CATEGORY.DISTILLATION_YEAR,
-      b => distillationYearsOf(b).some(usableYear),
+      b => distillationYearsOf(b).length > 0,
     ],
-    [CATEGORY.BOTTLING_YEAR, b => !!yearOf(b.bottlingDate, b.bottlingYear)],
-    [CATEGORY.ORIGIN, b => originFor(b).countries.length > 0],
+    [CATEGORY.BOTTLING_YEAR, b => validDistillationYear(b.bottlingYear) || validDistillationDate(b.bottlingDate)],
+    [CATEGORY.ORIGIN, b => originFor(b).countries.length > 0 && !qualitySites(b, distilleryLookup, CATEGORY.ORIGIN).length],
     [
       CATEGORY.SCOTCH_REGION,
-      b => !originFor(b).countries.includes(COUNTRY.SCOTLAND) || originFor(b).regions.length > 0,
+      b => !qualitySites(b, distilleryLookup, CATEGORY.SCOTCH_REGION).length,
     ],
     [CATEGORY.CASK_TYPE, b => !!text(b.caskType)],
     [CATEGORY.WHISKY_TYPE, b => !!text(b.whiskyType)],

@@ -1,7 +1,7 @@
 import {appendPhysicalBottle} from '../domain/create-physical-bottle.js';
 import {requireEditRevision, requireDeleteRevision} from '../domain/edit-revision.js';
 import {bottlingMetadata} from '../domain/bottling-metadata.js';
-import {change} from '../storage/collection-store.js';
+import {change, changeBottlingMetadata} from '../storage/collection-store.js';
 import {normalizeBottling} from '../domain/normalization.js';
 import {now, creationId, findBottle} from '../domain/collection.js';
 import {fail} from '../domain/errors.js';
@@ -63,11 +63,7 @@ export function createBottling(input) {
  * @return {Promise<import('../../shared/types.js').Bottling>} Updated bottling after the collection change is persisted.
  */
 export function updateBottling(id, input, expected) {
-  return change(collection => {
-    const bottling = collection.bottlings.find(entry => entry.id === id);
-    if (!bottling) {
-      throw fail('Abfüllung nicht gefunden', 404, "api.errors.bottlingNotFound");
-    }
+  return changeBottlingMetadata(id, (bottling, collection) => {
     requireEditRevision(bottling, expected);
     if ([
       'rating',
@@ -84,8 +80,7 @@ export function updateBottling(id, input, expected) {
     const updated = normalizeBottling(input, bottling, collection);
     checkDistilleries(collection, updated);
     Object.assign(bottling, updated, {updatedAt: now(), });
-    return bottlingMetadata(bottling);
-  });
+  }).then(bottlingMetadata);
 }
 
 /**

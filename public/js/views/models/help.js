@@ -1,4 +1,12 @@
-import {t} from '../../i18n/index.js';
+import {createTranslator, currentLanguage} from '../../i18n/index.js';
+
+// The help route loads after language initialization. A language change reloads
+// the app, so the module cache also covers repeated visits in the same tab.
+const language = currentLanguage();
+const {default: messages} = await import(
+  `../../../locales/help/${language}.json`, {with: {type: 'json'}}
+);
+export const helpText = createTranslator(messages, {}, language);
 
 /**
  * Prepares localized help topics and the active selection.
@@ -11,8 +19,8 @@ export function createHelpViewModel(topics, activeTopic) {
   return {
     current, topics: topics.map(topic => ({
       id: topic.id,
-      label: t(`help.${topic.id}.title`),
-      entries: Array.from({length: topic.items}, (_, index) => t(`help.${topic.id}.${index + 1}`)),
+      label: helpText(`help.${topic.id}.title`),
+      entries: Array.from({length: topic.items}, (_, index) => helpText(`help.${topic.id}.${index + 1}`)),
     })),
   };
 }

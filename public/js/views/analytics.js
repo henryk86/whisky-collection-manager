@@ -174,7 +174,7 @@ export function createAnalyticsView({state, shell}) {
          * Prepares data-quality analysis for the current filters.
          * @return {import('../ui/render-plan.js').RenderPlan|string} Data-quality analysis for the current filters (or scalar/empty text when no plan is needed).
          */
-        quality: () => quality(data),
+        quality: () => quality(data, state),
         /** Renders the unfiltered physical insurance inventory. @return {import('../ui/render-plan.js').RenderPlan|string} Insurance section. */
         insurance: () => insuranceSection(state),
       };
@@ -204,6 +204,7 @@ export function createAnalyticsView({state, shell}) {
         }),
         workspace: workspace,
       }));
+      if (current.id === 'quality') state.qualityReturn?.();
     }
   );
 }

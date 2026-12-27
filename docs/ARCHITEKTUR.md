@@ -12,7 +12,8 @@ Node.js-Server, native Browser-ES-Module, JSON-Persistenz; kein Frontend-Framewo
 | `public/templates/` | HTML- und SVG-Struktur der UI |
 | `public/js/ui/`, `public/styles/` | Designsystem, Dialoge, Widgets, 3D-Renderer, Fachstyles |
 | `public/js/domain/` | Abgeleitete Anzeige-/Analyseberechnungen |
-| `public/locales/de.json`, `en.json` | Übersetzungsschlüssel und Sprachvarianten |
+| `public/locales/de.json`, `en.json` | Gemeinsame Oberflächentexte einschließlich des Menüeintrags Hilfe |
+| `public/locales/help/<Sprache>.json` | Die Hilfeseite importiert beim ersten Aufruf nur den aktiven Sprachkatalog. Weitere Aufrufe im selben Dokument nutzen den Modulcache. |
 | `server/app.js`, `server/http/` | Zentraler HTTP-Einstieg, Sicherheitsprüfungen, Header, statische Dateien |
 | `server/routes/` | Fachlich gruppierte HTTP-Endpunkte und gemeinsamer API-Dispatcher |
 | `server/services/` | Server-Anwendungsfälle und Schreibabläufe |
@@ -49,13 +50,17 @@ Node.js-Server, native Browser-ES-Module, JSON-Persistenz; kein Frontend-Framewo
 ## Persistenz
 
 - `collection.json`: **Schema 14**, Abfüllungen, physische Flaschen, Fotos/Nachweise als Metadaten, abfüllungsbezogene Verkostungen unter `bottlings[].tastings[]`, optionale `tags: string[]` direkt an Abfüllungen und physischen Flaschen. Der Tag-Katalog wird abgeleitet; globale Änderungen einschließlich gespeicherter Filter erfolgen in einer Collection-Transaktion.
-- `settings.json`, `tastingFlights.json`, `distilleries.json`: jeweils **Schema 1**; `externalTastings.json`: **Schema 2**. Sammlungseinstellungen, externe Verkostungen, Flights und Destillerien liegen in getrennten Dateien. Die Sammlungs-API führt die fünf Dateien zu einer vollständigen Sammlung zusammen.
+- `settings.json`, `tastingFlights.json`, `distilleries.json`: jeweils **Schema 1**; `externalTastings.json`: **Schema 2**. Sammlungseinstellungen, externe Verkostungen, Flights und Destillerien liegen in getrennten Dateien. Die Sammlungs-API führt die fünf Dateien zu einer vollständigen Sammlung zusammen. Die optionale Whiskyregion gehört zur produzierenden Destillerie. Bei fehlendem Feld darf die Herkunftsmigration den Katalogwert übernehmen. Ein gespeicherter Leerstring gilt auch beim Neustart als ausdrücklich leere Region.
 - `warehouse.json`: **Schema 1**, Räume, Möbel, Fächer und Zuweisungen anhand stabiler IDs; getrennt von der Sammlung.
 - `user.json`: optionale Login- und Kontenverwaltung; nicht im Repository veröffentlichen.
 - `data/capture-profiles.json`: Unabhängig versioniertes Sidecar, aktuell Schema 1 `{schemaVersion: 1, profilesByUser: {<accountId>: [...]}}`, mit verlustfreier Leseunterstützung für das historische unversionierte Kontomap-Format. Bestehende Daten werden beim Lesen nicht umgeschrieben; eine bestätigte Mutation veröffentlicht das neue Format atomar. Die Restore-Vorprüfung meldet beschädigte Profile als `captureProfilesDamaged`, macht die Sammlung aber nicht davon abhängig: Dieselben Bytes werden übernommen. Abgelehnt wird nur ein Pfad, der keine reguläre Datei ist. Lesen und Schreiben verwenden dieselbe Grenze `MAX_CAPTURE_PROFILE_BYTES` (4 MiB), damit jeder bestätigte Stand wieder lesbar ist. Im Live-Betrieb bleiben ungültige einzelne Profile isoliert und als Original-JSON ausdrücklich reparierbar; syntaktisch beschädigte Dateien bleiben unangetastet und sperren die Profilverwaltung sowie die davon abhängige Kategorien- und Kontolöschung (503 `api.errors.captureProfilesStorageInvalid`), nicht die Fotoerfassung. Die Kontolöschung bereinigt eigene Profile vor Abschluss. Bestandteil vollständiger Backups, unabhängig von Kopplungsdatei und Collection-Schema 14.
 - `.wcm-quick-capture.json` direkt unter `WHISKY_DATA_DIR`: atomar geschriebene, befristete Kopplungen und Flaschenwarteschlangen, Zugangsdaten ausschließlich als Hashes. Diese Datei liegt außerhalb von `data/`, `images/` und `documents/` und ist nicht Bestandteil des Sammlungs-ZIP-Backups. Bereits gespeicherte Flaschen und Fotos werden regulär gesichert.
 - Fotos, Dokumente und lokale Modell-Dateien liegen in eigenen Verzeichnissen. Listenexporte enthalten keine Bilddateien; vollständige ZIP-Backups umfassen die gespeicherten Dateien.
 - Schreibzugriffe werden validiert und serialisiert; Bestandsdateien werden über `shared/durable-files.js` atomar aktualisiert: temporäre Datei schreiben, Datei synchronisieren, veröffentlichen, Elternverzeichnis synchronisieren (POSIX). Referenzierte Medien werden vor den zugehörigen JSON-Metadaten veröffentlicht. Bei einer nachträglichen Synchronisationsstörung dürfen bereits referenzierte neue Dateien nicht gelöscht werden. API-Clients können ETags für Revalidierung und optionale State-Deltas verwenden (siehe [API](API.md)).
+
+- Der Collection-Store hält neben dem bestätigten Bestand die kanonischen JSON-Texte seiner fünf Dateien im Arbeitsspeicher. Beim ersten Schreiben nach dem Laden baut er die Vergleichsbasis aus dem geladenen Bestand auf. Bei einem Dateiaustausch, einer Cache-Invalidierung oder einem Veröffentlichungsfehler verwirft er sie. Jede neue Arbeitskopie wird vor der Veröffentlichung als vollständiger Snapshot validiert und serialisiert. Nur nach bestätigter Veröffentlichung übernimmt der Store Snapshot und Texte gemeinsam.
+- Bei Metadatenänderungen an bestehenden Abfüllungen und physischen Flaschen kopiert der Store innerhalb der gemeinsamen Schreibwarteschlange nur den bearbeiteten Datensatz tief. Bei einer Abfüllung gehören ihre Flaschen und Verkostungen dazu. Bei einer einzelnen Flasche ersetzt der Store lediglich deren Eintrag in einer flach kopierten Abfüllung mit eigener Flaschenliste. Unveränderte Daten bleiben intern gemeinsam genutzt. Die Bearbeitung erhält unabhängige Referenzdaten, der Cache eine eigene Kopie des bearbeiteten Datensatzes. Bei einer neuen Inventarnummer werden Nummernhistorie und Zähler im selben Vorgang aktualisiert. Die vollständige Validierung und die dauerhafte Veröffentlichung gelten auch für diese Änderungen. Allgemeine Mutationen wie Neuanlage und Löschung arbeiten mit einer vollständigen privaten Kopie.
+- Für das Collection-Delta vergleicht der Server die gespeicherten Felder mit der bisherigen Version. Fassanteile gehen nur als Anzahl ein. Anzeigenamen und Bearbeitungs- und Löschprüfwerte berechnet er für die geänderten oder neuen Datensätze einschließlich ihrer Untereinträge. Die vollständige Leseantwort verwendet dieselben Projektionsfunktionen.
 
 - Dateiübergreifende Sammlungsänderungen verwenden ein dauerhaftes Redo-Journal (`.collection-transaction.json`). Vor weiteren Zugriffen wird eine unterbrochene Veröffentlichung vollständig wiederholt. Fehlende oder widersprüchliche Teildateien werden nicht durch leere Daten ersetzt. Einzeldateiänderungen benötigen kein Journal. Ein bestätigter Daten-Commit bleibt auch bei fehlgeschlagener Journalbereinigung erfolgreich; fehlende Dauerhaftigkeit und ausstehende Veröffentlichung werden separat gemeldet.
 
@@ -204,12 +209,14 @@ Mutationen/Sitzungswechsel brechen Cache-GETs ab; verspätete Antworten auch bei
 
 | Route / Aktion | Ressource |
 |---|---|
-| Hilfe | Keine Sammlung |
-| Karte, Einstellungen | Je eigene Projektion |
+| Hilfe, Schnellerfassung | Kein vollständiger Sammlungsabruf für den Routenstart. Die Profilsuche lädt die Sammlung bei Bedarf. |
+| Karte, Einstellungen, Fassanteile | Je eigene Projektion über `/api/collection/map`, `/api/collection/settings` bzw. `/api/cask-participations` |
 | Lager | Flaschenprojektion inkl. Vorschaufakten; ohne volle Sammlung kombinierte Lager-/Sammlungsrevision validieren |
 | Inventarnummer | Serverseitige Einzelauflösung |
 | Sammlung, Verkostungen, reguläre Analysen | Vollständige Sammlung |
-| Versicherungsdokumentation, Flight-Details mit Plan | Zusätzlich Lager (Flights ohne Plan nicht) |
+| Datenqualität und Versicherungsdokumentation | Zusätzlich Lager zur Prüfung der Zuordnungen |
+| Physische Flaschen in der Sammlungsübersicht | Zusätzlich Lager bei eingeblendeter Lagerortspalte oder Sortierung nach Lagerfach |
+| Flight-Details | Zusätzlich Lager bei geplanten Flights oder vorhandenen Planpositionen |
 | Eingabeaktionen | Weitere Daten bei Bedarf |
 
 Teilprojektionen niemals als vollständige Sammlung publizieren.
@@ -238,3 +245,9 @@ Darstellungsvertrag, Cache, Konvertierung und Fehlerfälle: [Anzeigevarianten](P
 ### Fassanteile
 
 Die optionale Eigenschaft `caskParticipations` in der Kernsammlung enthält Beteiligungen mit mehreren Fasspositionen, Dokumentreferenzen und unveränderlichen Lieferbelegen. Sie bleibt bis zur ersten Nutzung vollständig optional (Schema 14). Die Übernahme physischer Flaschen und der Lieferbeleg werden gemeinsam in einer serialisierten Sammlungstransaktion veröffentlicht; Fehler erzeugen keine Teilübernahmen. Vertragsdokumente liegen wie Flaschendokumente im privaten Dokumentverzeichnis und werden bei der Backup-Wiederherstellung auf Größe und SHA-256 geprüft.
+
+## Bestandsprüfung
+
+Der Prüfdienst liest die validierten Sammlungs- und Lagerdateien in einem separaten, auf eine Stunde begrenzten Prozess. Er folgt keinen symbolischen Verknüpfungen im Medienbaum. Er vergleicht Dokumentgrößen und SHA-256-Prüfsummen und prüft Bildsignaturen. Optional dekodiert Sharp das erste Bild mit maximal 20 MiB Eingabe und 64 Megapixeln. Abweichungen werden protokolliert. Es gibt keine automatische Bereinigung. Der Worker liefert dem Server für löschbare Einzelbilder eine zufällige Kennung und einen internen Dateistand aus Gerät, Inode, Größe und Zeitstempeln. Die Löschaktion prüft in der Schreibwarteschlange Berechtigung, Auftrag, Revisionen, aktuelle Verweise aus Sammlung und Lager, Verzeichnisbaum, Dateistand, Linkzahl und Bildsignatur erneut. Nur die Kennung und der Bericht, keine internen Dateimerkmale, gehen an den Client. Der Bericht ist an die Revisionen von Sammlung und Lager gebunden.
+
+Die Wartungsansicht hält den letzten vollständigen Bericht, die Fotoliste und beide Auswahlen mit dem jeweiligen Seitenstand im Arbeitsspeicher des Tabs. Beim erneuten Einhängen der Einstellungen wird der Zustand anhand von Sitzung und Konto geprüft. Die Detailnavigation verwendet stabile Eintragskennungen für die Fokusrückgabe. Nach einer Änderung der Sammlungsrevision wird die bereits geöffnete Fotoliste anhand des aktuellen Katalogs abgeglichen. Der datierte Bestandsbericht bleibt eine Momentaufnahme. Die gemeinsame Auswahlkomponente `public/js/features/media-selection.js` verwaltet die Kontrollkästchen der sichtbaren Seite. Die Listen halten ihre Auswahlen getrennt über Seitenwechsel hinweg. Die Bildkennungen zum Löschen gelten nur für den aktuellen Serverauftrag. Ein im Tab weiterhin sichtbarer Bericht verlängert dessen Gültigkeit nicht.
